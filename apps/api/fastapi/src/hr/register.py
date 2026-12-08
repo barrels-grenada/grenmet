@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="hr",
@@ -138,5 +138,18 @@ DOMAIN = Domain(
         PermissionDef("workflow.template.view", "View workflow templates"),
         PermissionDef("workflow.instance.action", "Act on workflow instances"),
         PermissionDef("workflow.instance.view", "View workflow instances"),
+    ),
+    jobs=(
+        # Employment past its last day ends (roles with it), 00:10 Grenada (UTC-4);
+        # idempotent. Access already stops on the date through the read-time gate.
+        WorkerJob(
+            "src.hr.jobs:end_due_employment_records", cron={"hour": 4, "minute": 10}
+        ),
+        # Former staff date of birth and address, 6 years after employment ends
+        # (#1431), 03:50 UTC; idempotent and batched.
+        WorkerJob(
+            "src.hr.jobs:clear_former_staff_personal_details",
+            cron={"hour": 3, "minute": 50},
+        ),
     ),
 )

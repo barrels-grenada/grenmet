@@ -18,9 +18,8 @@ from arq import cron
 from arq.connections import RedisSettings
 
 from src import operational_metrics
-from src.domains import worker_jobs, worker_modules
+from src.domains import job_schedule, worker_jobs, worker_modules
 from src.logging_config import configure_logging
-from src.models_guidance.config import guidance_settings
 from src.telemetry import sentry_options
 from src.worker.config import worker_settings
 from src.worker.cron_monitor import monitored
@@ -45,7 +44,6 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
         "src.worker.dispatch",
         "src.notifications.dispatch",
         "src.notifications.scheduler",
-        "src.eregister.publisher",
         "src.billing.reminders",
         "src.worker.retention",
         "src.worker.outbox_health",
@@ -97,46 +95,6 @@ async def process_cap_jobs(ctx: dict[str, Any]) -> int:
             ctx.get("redis"), "process_cap_jobs", str(ctx.get("job_id", "")), True
         )
         await operational_metrics.worker_completed(ctx.get("redis"))
-        return result
-
-
-@monitored(schedule="*/5 * * * *", checkin_margin=5, max_runtime=5)
-async def expire_cap_alerts(ctx: dict[str, Any]) -> int:
-    """Expire published CAP warnings whose every info block has ended (idempotent)."""
-    from src.cap import expiry
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await expiry.expire_due_alerts(session=session)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"), "expire_cap_alerts", str(ctx.get("job_id", "")), False
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"), "expire_cap_alerts", str(ctx.get("job_id", "")), True
-        )
-        return result
-
-
-@monitored(schedule="*/5 * * * *", checkin_margin=5, max_runtime=5)
-async def ingest_cap_feeds(ctx: dict[str, Any]) -> int:
-    from src.cap import service as cap_service
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await cap_service.ingest_all_active_feeds(session=session)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"), "ingest_cap_feeds", str(ctx.get("job_id", "")), False
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"), "ingest_cap_feeds", str(ctx.get("job_id", "")), True
-        )
-        await operational_metrics.record_feed_success(ctx.get("redis"), "cap_feeds")
         return result
 
 
@@ -230,26 +188,6 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
     return result
 
 
-@monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
-async def backfill_cap_webhook_secrets(ctx: dict[str, Any]) -> int:
-    """Seal a bounded batch of plain CAP webhook signing secrets (#2112).
-
-    Idempotent: only plain rows are selected, and a run that dies before its
-    commit is redone. Never logs a secret, only the count."""
-    from src.cap import webhook_secrets
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        sealed = await webhook_secrets.backfill_batch(session, limit=100)
-        await session.commit()
-    logger.info(
-        "backfill_cap_webhook_secrets sealed=%s job_id=%s",
-        sealed,
-        ctx.get("job_id", ""),
-    )
-    return sealed
-
-
 @monitored(schedule="40 4 * * *", checkin_margin=30, max_runtime=30)
 async def reconcile_provider_refunds(ctx: dict[str, Any]) -> int:
     """Daily: compare captured Stripe payments' refunds with Stripe's full refund
@@ -338,38 +276,6 @@ async def release_social_posts(ctx: dict[str, Any]) -> int:
     return result
 
 
-@monitored(
-    schedule="* * * * *", checkin_margin=2, max_runtime=5, min_interval_seconds=60
-)
-async def send_wis2_publications(ctx: dict[str, Any]) -> int:
-    """Move queued eRegister CSV files to wis2box; no-op unless configured."""
-    from src.database import async_session_factory
-    from src.eregister import publisher
-    from src.eregister.config import wis2box_settings
-
-    async with async_session_factory() as session:
-        try:
-            run = await publisher.run_due_publications(session=session)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "send_wis2_publications",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"), "send_wis2_publications", str(ctx.get("job_id", "")), True
-        )
-        # Only a run in which every transfer landed counts as fresh. A row that
-        # failed (retrying or dead) leaves the timestamp where it was.
-        if wis2box_settings.sink is not None and run.failed == 0:
-            await operational_metrics.record_feed_success(
-                ctx.get("redis"), "wis2box_publications"
-            )
-        return run.handled
-
-
 @monitored(schedule="0 11 * * *", checkin_margin=30, max_runtime=30)
 async def send_invoice_reminders(ctx: dict[str, Any]) -> int:
     """Queue payment reminders for open invoices (7 days before, due day, 7 days after)."""
@@ -389,38 +295,6 @@ async def send_invoice_reminders(ctx: dict[str, Any]) -> int:
             raise
         await operational_metrics.record_job(
             ctx.get("redis"), "send_invoice_reminders", str(ctx.get("job_id", "")), True
-        )
-        return result
-
-
-@monitored(schedule="10 4 * * *", checkin_margin=30, max_runtime=30)
-async def end_due_employment_records(ctx: dict[str, Any]) -> int:
-    """End employment whose last day has passed; its roles end with it (#797).
-
-    Uses the Grenada calendar date. Idempotent: only ACTIVE records are ended.
-    """
-    from src.database import async_session_factory
-    from src.hr import employment_status
-    from src.utils.timezones import local_today
-
-    async with async_session_factory() as session:
-        try:
-            result = await employment_status.end_due_employments(
-                session, today=local_today()
-            )
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "end_due_employment_records",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"),
-            "end_due_employment_records",
-            str(ctx.get("job_id", "")),
-            True,
         )
         return result
 
@@ -485,57 +359,6 @@ async def run_gms_notification_sweeps(ctx: dict[str, Any]) -> int:
             "run_gms_notification_sweeps",
             str(ctx.get("job_id", "")),
             True,
-        )
-        return result
-
-
-@monitored(schedule="*/5 * * * *", checkin_margin=5, max_runtime=5)
-async def check_nhc_failures(ctx: dict[str, Any]) -> int:
-    from src.database import async_session_factory
-    from src.wxwatch import alerts, database
-
-    archive = database.create_session()
-    if archive is None:
-        return 0
-    async with archive, async_session_factory() as session:
-        try:
-            result = await alerts.notify_failed_jobs(session=session, archive=archive)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "check_nhc_failures",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"), "check_nhc_failures", str(ctx.get("job_id", "")), True
-        )
-        return result
-
-
-@monitored(schedule="12,42 * * * *", checkin_margin=10, max_runtime=5)
-async def check_feed_freshness(ctx: dict[str, Any]) -> int:
-    """Tell people when a weather image collector has stopped finishing runs."""
-    from src.database import async_session_factory
-    from src.wxwatch import alerts, database
-
-    archive = database.create_session()
-    if archive is None:
-        return 0
-    async with archive, async_session_factory() as session:
-        try:
-            result = await alerts.notify_stale_feeds(session=session, archive=archive)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "check_feed_freshness",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"), "check_feed_freshness", str(ctx.get("job_id", "")), True
         )
         return result
 
@@ -743,33 +566,6 @@ async def purge_superuser_invitations(ctx: dict[str, Any]) -> int:
     return deleted
 
 
-@monitored(schedule="50 3 * * *", checkin_margin=30, max_runtime=60)
-async def clear_former_staff_personal_details(ctx: dict[str, Any]) -> int:
-    """Remove date of birth and address of anonymised former staff past the retention
-    period (#1431). Idempotent and batched; logs counts only."""
-    from src.database import async_session_factory
-    from src.hr import retention
-
-    async with async_session_factory() as session:
-        try:
-            cleared = await retention.clear_expired_personal_details(session)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "clear_former_staff_personal_details",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"),
-        "clear_former_staff_personal_details",
-        str(ctx.get("job_id", "")),
-        True,
-    )
-    return cleared
-
-
 @monitored(schedule="20 1,7,13,19 * * *", checkin_margin=30, max_runtime=15)
 async def fetch_marine_environment(ctx: dict[str, Any]) -> int:
     """Fetch Copernicus Marine series. No-op unless credentials are set."""
@@ -802,59 +598,13 @@ async def fetch_air_environment(ctx: dict[str, Any]) -> int:
     return stored
 
 
-@monitored(schedule="7,37 * * * *", checkin_margin=10, max_runtime=5)
-async def crosscheck_awc_metars(ctx: dict[str, Any]) -> int:
-    """Advisory METAR cross-check against the Aviation Weather Center (#2424).
-
-    Quiet on failure: the fetch is recorded in awc_fetch_failure, never alerted.
-    """
-    from src.eregister import crosscheck
-    from src.eregister import database as register_database
-
-    try:
-        register = register_database.create_session()
-        if register is None:
-            return 0
-        async with register:
-            return await crosscheck.run(register=register, redis=ctx.get("redis"))
-    except Exception as exc:  # advisory: never fail the job or alert (#2424)
-        logger.info(
-            "AWC METAR cross-check job skipped",
-            extra={"area": "worker", "error_type": type(exc).__name__},
-        )
-        return 0
-
-
-@monitored(
-    schedule=f"{guidance_settings.POLL_MINUTE} * * * *",
-    checkin_margin=10,
-    max_runtime=60,
-)
-async def fetch_model_guidance(ctx: dict[str, Any]) -> dict[str, str]:
-    """Store the newest ECMWF/GFS runs not yet held. No-op unless enabled."""
-    from src.database import async_session_factory
-    from src.models_guidance import ingest
-    from src.models_guidance.config import guidance_settings
-
-    if not guidance_settings.ENABLED:
-        return {}
-    outcomes = await ingest.refresh_all(async_session_factory)
-    healthy = "error" not in outcomes.values()
-    await operational_metrics.record_job(
-        ctx.get("redis"),
-        "fetch_model_guidance",
-        str(ctx.get("job_id", "")),
-        healthy,
-    )
-    if healthy:
-        await operational_metrics.record_feed_success(
-            ctx.get("redis"), "model_guidance"
-        )
-    return outcomes
-
-
 # Jobs that domain manifests contribute (ADR-0031 step 5), with their schedules.
 _DOMAIN_JOBS = worker_jobs()
+_DOMAIN_SCHEDULES = [
+    (function, schedule)
+    for function, job in _DOMAIN_JOBS
+    if (schedule := job_schedule(job)) is not None
+]
 
 
 def __getattr__(name: str) -> Any:
@@ -873,34 +623,24 @@ class WorkerSettings:
     on_startup = startup
     functions = [
         process_cap_jobs,
-        ingest_cap_feeds,
-        expire_cap_alerts,
         send_notification_emails,
         send_outbound_emails,
         drain_outbox,
-        backfill_cap_webhook_secrets,
         reconcile_provider_refunds,
-        send_wis2_publications,
         run_notification_sweeps,
         run_gms_notification_sweeps,
         send_invoice_reminders,
-        end_due_employment_records,
         send_daily_newsletter,
         release_social_posts,
         purge_expired_data,
         sweep_booking_uploads,
         backfill_erased_contact_copies,
         purge_superuser_invitations,
-        clear_former_staff_personal_details,
-        check_nhc_failures,
-        check_feed_freshness,
         check_alert_outbox,
         check_cap_job_failures,
         check_outbox_backlog,
         fetch_marine_environment,
         fetch_air_environment,
-        fetch_model_guidance,
-        crosscheck_awc_metars,
         # Jobs listed in domain manifests (ADR-0031).
         *(function for function, _ in _DOMAIN_JOBS),
     ]
@@ -920,14 +660,6 @@ class WorkerSettings:
             second=set(range(0, 60, worker_settings.CAP_JOB_POLL_SECONDS)),
             run_at_startup=True,
         ),
-        # Expire published warnings whose every info block has ended, every 5 minutes.
-        cron(expire_cap_alerts, minute=set(range(0, 60, 5)), run_at_startup=False),
-        # Poll external CAP feeds every 5 minutes.
-        cron(
-            ingest_cap_feeds,
-            minute=set(range(0, 60, 5)),
-            run_at_startup=False,
-        ),
         # Drain the notification email outbox every 30 seconds.
         cron(send_notification_emails, second={0, 30}, run_at_startup=True),
         # Drain the public-flow email outbox (subscriptions, contact) too.
@@ -935,16 +667,8 @@ class WorkerSettings:
         # Platform outbox (ADR-0026): emails and other side effects, offset so the
         # email worker (seconds 15 and 45) sends what this run queues.
         cron(drain_outbox, second={10, 40}, run_at_startup=False),
-        # Plain CAP webhook secrets sealed in batches (#2112); a no-op once none remain.
-        cron(
-            backfill_cap_webhook_secrets,
-            minute=set(range(3, 60, 10)),
-            run_at_startup=False,
-        ),
         # Stripe refunds beyond a webhook's ten-refund list (#869), daily 00:40 Grenada.
         cron(reconcile_provider_refunds, hour=4, minute=40, run_at_startup=False),
-        # eRegister observations queued for wis2box (retries live on the row).
-        cron(send_wis2_publications, second={20, 50}, run_at_startup=False),
         # Daily reminders (expiries, overdue approvals) at 06:00 Grenada (UTC-4).
         cron(run_notification_sweeps, hour=10, minute=0, run_at_startup=False),
         # GMS time-based notifications every 5 minutes: forecast overdue (15 minutes
@@ -957,9 +681,6 @@ class WorkerSettings:
         ),
         # Invoice payment reminders at 07:00 Grenada (UTC-4); idempotent per stage.
         cron(send_invoice_reminders, hour=11, minute=0, run_at_startup=False),
-        # Employment past its last day ends (roles with it), 00:10 Grenada (UTC-4);
-        # idempotent. Access already stops on the date through the read-time gate.
-        cron(end_due_employment_records, hour=4, minute=10, run_at_startup=False),
         # Daily climate newsletter at 07:30 Grenada (UTC-4, no daylight saving);
         # no-op until NEWSLETTER_DIGEST_ENABLED is set. Idempotent per day.
         cron(send_daily_newsletter, hour=11, minute=30, run_at_startup=False),
@@ -972,18 +693,6 @@ class WorkerSettings:
         cron(sweep_booking_uploads, minute=20, run_at_startup=False),
         # Superuser invitations ended over 90 days ago, 04:25 UTC (00:25 Grenada).
         cron(purge_superuser_invitations, hour=4, minute=25, run_at_startup=False),
-        # Former staff date of birth and address, 6 years after employment ends
-        # (#1431), 03:50 UTC; idempotent and batched.
-        cron(
-            clear_former_staff_personal_details,
-            hour=3,
-            minute=50,
-            run_at_startup=False,
-        ),
-        # NHC job failures every 5 minutes; the 1-hour window stops repeat messages.
-        cron(check_nhc_failures, minute=set(range(0, 60, 5)), run_at_startup=False),
-        # Quiet weather image collectors, twice an hour; one message a day per source.
-        cron(check_feed_freshness, minute={12, 42}, run_at_startup=False),
         # Is the email outbox draining? Every 15 minutes.
         cron(check_alert_outbox, minute={0, 15, 30, 45}, run_at_startup=False),
         # CAP jobs that used all their attempts (logged as an error for Sentry).
@@ -1007,23 +716,8 @@ class WorkerSettings:
             run_at_startup=False,
             timeout=1800,
         ),
-        # Model guidance (ECMWF IFS/AIFS, NOAA GFS point series): hourly check,
-        # fetches only runs not stored yet; no-op unless MODELS_GUIDANCE_ENABLED.
-        cron(
-            fetch_model_guidance,
-            minute={guidance_settings.POLL_MINUTE},
-            run_at_startup=False,
-            timeout=3600,
-        ),
-        # Advisory METAR cross-check against the Aviation Weather Center (#2424), at
-        # :07 and :37 so it sees each hour's report once AWC has posted it.
-        cron(crosscheck_awc_metars, minute={7, 37}, run_at_startup=False, timeout=60),
         # Schedules listed in domain manifests (ADR-0031).
-        *(
-            cron(function, **job.cron)
-            for function, job in _DOMAIN_JOBS
-            if job.cron is not None
-        ),
+        *(cron(function, **schedule) for function, schedule in _DOMAIN_SCHEDULES),
     ]
 
 

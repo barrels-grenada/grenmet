@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount
+from src.domain_manifest import Domain, Mount, WorkerJob
 
 DOMAIN = Domain(
     name="wxwatch",
@@ -16,5 +16,13 @@ DOMAIN = Domain(
         Mount("wxwatch.nhc", "src.wxwatch.nhc_router:router"),
         Mount("wxwatch.ingestion", "src.wxwatch.ingestion:router"),
         Mount("wxwatch.weather_images", "src.wxwatch.image_router:router"),
+    ),
+    jobs=(
+        # NHC job failures every 5 minutes; the 1-hour window stops repeat messages.
+        WorkerJob(
+            "src.wxwatch.jobs:check_nhc_failures", cron={"minute": set(range(0, 60, 5))}
+        ),
+        # Quiet weather image collectors, twice an hour; one message a day per source.
+        WorkerJob("src.wxwatch.jobs:check_feed_freshness", cron={"minute": {12, 42}}),
     ),
 )

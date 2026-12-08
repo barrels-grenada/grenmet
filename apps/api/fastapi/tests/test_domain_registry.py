@@ -23,6 +23,7 @@ from src.domain_manifest import Domain, Mount, WorkerJob, resolve_router
 from src.domains import (
     DOMAINS,
     MOUNT_ORDER,
+    job_schedule,
     ordered_mounts,
     run_registrations,
     tracked_schemas,
@@ -322,3 +323,66 @@ def test_an_upload_reference_that_names_a_relationship_fails() -> None:
     bad = Domain("auth", upload_references=("src.auth.models:User.user_image",))
     with pytest.raises(TypeError, match="not a mapped column"):
         upload_reference_columns((bad,))
+
+
+def test_cap_and_guidance_jobs_come_from_their_manifests() -> None:
+    worker = _worker()
+    from src.cap import jobs as cap_jobs
+    from src.models_guidance import jobs as guidance_jobs
+
+    schedules = {c.coroutine: c for c in worker.WorkerSettings.cron_jobs}
+    for function in (cap_jobs.expire_cap_alerts, cap_jobs.ingest_cap_feeds):
+        assert schedules[function].minute == set(range(0, 60, 5))
+        assert not schedules[function].run_at_startup
+    backfill = schedules[cap_jobs.backfill_cap_webhook_secrets]
+    assert backfill.minute == set(range(3, 60, 10))
+    assert worker.fetch_model_guidance is guidance_jobs.fetch_model_guidance
+    guidance = schedules[guidance_jobs.fetch_model_guidance]
+    assert not guidance.run_at_startup
+    assert guidance.timeout_s == 3600
+
+
+def test_a_schedule_path_reads_settings_when_the_worker_starts(monkeypatch) -> None:
+    from src.models_guidance.config import guidance_settings
+
+    (job,) = next(d for d in DOMAINS if d.name == "models_guidance").jobs
+    monkeypatch.setattr(guidance_settings, "POLL_MINUTE", 41)
+    assert job_schedule(job) == {
+        "minute": {41},
+        "run_at_startup": False,
+        "timeout": 3600,
+    }
+
+
+def test_a_schedule_outside_its_domain_fails() -> None:
+    stray = Domain(
+        "cap",
+        jobs=(
+            WorkerJob(
+                "src.cap.jobs:expire_cap_alerts",
+                cron="src.models_guidance.jobs:fetch_model_guidance_schedule",
+            ),
+        ),
+    )
+    with pytest.raises(ValueError, match="must live in src.cap"):
+        worker_jobs((stray,))
+
+
+def test_a_schedule_that_is_not_a_mapping_fails() -> None:
+    job = WorkerJob("src.cap.jobs:expire_cap_alerts", cron="builtins:list")
+    with pytest.raises(TypeError, match="must return a mapping"):
+        job_schedule(job)
+
+
+def test_product_outbox_handlers_and_startup_imports_come_from_manifests() -> None:
+    """The worker imports these through ``worker_modules()`` (#2873): dropping a
+    manifest line would leave payment rows pending with no handler."""
+    modules = worker_modules()
+    for module in (
+        "src.bookings.outbox_handlers",
+        "src.bookings.reminders",
+        "src.events.outbox",
+        "src.events.payment_handlers",
+        "src.eregister.publisher",
+    ):
+        assert module in modules

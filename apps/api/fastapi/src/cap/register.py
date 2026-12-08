@@ -6,13 +6,30 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="cap",
     mounts=(
         Mount("cap.cap", "src.cap.router:router"),
         Mount("cap.public", "src.cap.router:public_router", versioned=False),
+    ),
+    jobs=(
+        # Expire published warnings whose every info block has ended, every 5 minutes.
+        WorkerJob(
+            "src.cap.jobs:expire_cap_alerts",
+            cron={"minute": set(range(0, 60, 5)), "run_at_startup": False},
+        ),
+        # Poll external CAP feeds every 5 minutes.
+        WorkerJob(
+            "src.cap.jobs:ingest_cap_feeds",
+            cron={"minute": set(range(0, 60, 5)), "run_at_startup": False},
+        ),
+        # Plain CAP webhook secrets sealed in batches (#2112); a no-op once none remain.
+        WorkerJob(
+            "src.cap.jobs:backfill_cap_webhook_secrets",
+            cron={"minute": set(range(3, 60, 10)), "run_at_startup": False},
+        ),
     ),
     permissions=(
         # CAP — alert lifecycle

@@ -79,11 +79,14 @@ class WorkerJob:
     (import task dependencies inside the function), because the worker health
     probe loads ``WorkerSettings`` without them. ``cron`` holds the keyword
     arguments of ``arq.cron`` (for example ``{"minute": {5, 35}}``); without it
-    the job is only enqueued on demand.
+    the job is only enqueued on demand. A schedule read from settings is the
+    ``"module:function"`` path of a function, in the job's own domain, that takes
+    no arguments and returns those keyword arguments (``src.domains.job_schedule``
+    calls it when the worker starts).
     """
 
     function: str
-    cron: Mapping[str, Any] | None = None
+    cron: Mapping[str, Any] | str | None = None
 
 
 @dataclass(frozen=True)

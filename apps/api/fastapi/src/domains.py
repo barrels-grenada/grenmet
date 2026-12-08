@@ -19,7 +19,7 @@ paths; ``worker_jobs()`` imports job modules when called), so
 ``src.database`` and ``alembic/env.py`` can read it without a circular import.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -286,6 +286,12 @@ def worker_jobs(
         for job in domain.jobs:
             if not job.function.startswith(f"src.{domain.name}."):
                 raise ValueError(f"job {job.function!r} must live in src.{domain.name}")
+            if isinstance(job.cron, str) and not job.cron.startswith(
+                f"src.{domain.name}."
+            ):
+                raise ValueError(
+                    f"schedule {job.cron!r} must live in src.{domain.name}"
+                )
             function = resolve_function(job.function)
             if function.__name__ in names:
                 raise ValueError(
@@ -294,6 +300,17 @@ def worker_jobs(
             names.add(function.__name__)
             jobs.append((function, job))
     return jobs
+
+
+def job_schedule(job: WorkerJob) -> Mapping[str, Any] | None:
+    """The ``arq.cron`` keyword arguments of a job: its ``cron`` mapping, or what
+    the function its ``cron`` path names returns (a schedule read from settings)."""
+    if isinstance(job.cron, str):
+        schedule = resolve_function(job.cron)()
+        if not isinstance(schedule, Mapping):
+            raise TypeError(f"schedule {job.cron!r} must return a mapping")
+        return schedule
+    return job.cron
 
 
 def declared_domains() -> tuple[Domain, ...]:

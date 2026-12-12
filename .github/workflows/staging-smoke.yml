@@ -156,6 +156,10 @@ jobs:
           # Base32 authenticator secret of the test account, which keeps two-step
           # verification on so the code step is tested too (#2899).
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
+          # Events sits behind Cloudflare Access on staging. The journeys send
+          # this service token to events.staging.* only (tests/staging/staging.ts).
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           # The commit under test: the run aborts untested if the API ready
           # response reports another release, and fails as "staging changed" if
           # it changes mid-run (tests/staging/global-setup.mjs, global-teardown.mjs).

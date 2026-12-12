@@ -24,9 +24,6 @@ import { env } from "@/lib/env";
 import { mailLinksFor } from "@/lib/mail-links";
 import { useHydrated } from "@/lib/use-hydrated";
 
-/** The button is the agreement (#3419): the line above it links the Terms and Privacy Notice. */
-const AGREE_LABEL = "Agree and create account";
-
 interface EmailCodeFormProps {
   readonly returnTo: string | null;
 }
@@ -137,7 +134,6 @@ function EmailCodeStep({
     });
   }
 
-  const buttonLabel = sent ? "Continue" : AGREE_LABEL;
   const canResend = hydrated && !pending && secondsLeft === 0 && !check.waiting;
 
   return (
@@ -223,13 +219,13 @@ function EmailCodeStep({
         </>
       ) : null}
 
-      {sent ? null : <AgreementLine buttonLabel={AGREE_LABEL} />}
+      {sent ? null : <AgreementLine />}
       <button
         className={primaryButtonClass}
         disabled={pending || !hydrated || (!sent && check.waiting)}
         type="submit"
       >
-        {pending ? "Please wait…" : buttonLabel}
+        {pending ? "Please wait…" : "Continue"}
       </button>
 
       {sent ? (

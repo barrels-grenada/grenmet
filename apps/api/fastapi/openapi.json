@@ -12782,7 +12782,7 @@
           "payments"
         ],
         "summary": "Save the business's own WiPay account",
-        "description": "Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts.",
+        "description": "Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts. Needs a fresh \"Confirm it's you\" on the session (`POST /auth/users/me/confirm`, within AUTH_STEP_UP_MAX_AGE_MINUTES); 403 `recent_sign_in_required` otherwise.",
         "operationId": "paymentsSaveMerchantAccount",
         "security": [
           {
@@ -101570,18 +101570,6 @@
             ],
             "title": "Last Name"
           },
-          "turnstile_token": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2048
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Turnstile Token"
-          },
           "terms_version": {
             "anyOf": [
               {
@@ -101605,6 +101593,18 @@
               }
             ],
             "title": "Privacy Version"
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
           }
         },
         "type": "object",
@@ -103659,6 +103659,30 @@
               }
             ],
             "title": "Last Name"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
           }
         },
         "type": "object",

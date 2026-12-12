@@ -37,8 +37,8 @@ async function sendCode(
       "/auth/email-code/start",
       messageSchema,
       {
-        // The button is the agreement: the versions this page showed are recorded
-        // when the code creates a new account (#3419).
+        // Continuing is the agreement: the versions the agreement line names are
+        // recorded when the code creates a new account (#3419, #3444).
         body: turnstileToken
           ? { email, turnstile_token: turnstileToken, ...versions }
           : { email, ...versions },

@@ -9,7 +9,8 @@ const EMAIL = /email/iu;
 const AUTH_HOST = /auth\./u;
 
 // One screen for sign-in and sign-up (since 24 Nov 2026): the email, then
-// Continue sends a code; a password sits behind "More ways to sign in".
+// Continue sends a code; a password sits behind "More ways to sign in". The
+// agreement line above Continue says that continuing is the agreement (#3419).
 const CONTINUE = /^continue$/iu;
 const MORE_WAYS = /more ways to sign in/iu;
 const WITH_PASSWORD = /sign in with a password/iu;

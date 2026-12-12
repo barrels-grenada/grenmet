@@ -30,6 +30,11 @@ class AppEmailCodeStart(BaseModel):
     #: Used only when this creates a new account.
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
+    #: The versions of the Terms and Privacy Notice the person agreed to on the
+    #: "Agree and create account" button (#3419, #3444). Only a new account needs
+    #: them; the verify step records them after the second factor.
+    terms_version: str | None = Field(default=None, max_length=20)
+    privacy_version: str | None = Field(default=None, max_length=20)
 
 
 class AccountEmailCodeStart(AppEmailCodeStart):
@@ -37,12 +42,6 @@ class AccountEmailCodeStart(AppEmailCodeStart):
 
     #: Required only while AUTH_TURNSTILE_SECRET_KEY is set on the API.
     turnstile_token: str | None = Field(default=None, max_length=2048)
-    #: The versions of the Terms and Privacy Notice the person agreed to on the
-    #: "Agree and create account" button (#3419). Only a new account needs them:
-    #: the code is verified first and creating the account without the current
-    #: versions is refused with 400.
-    terms_version: str | None = Field(default=None, max_length=20)
-    privacy_version: str | None = Field(default=None, max_length=20)
 
 
 class AppEmailCodeVerify(BaseModel):

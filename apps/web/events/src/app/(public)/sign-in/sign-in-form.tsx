@@ -5,6 +5,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { AgreementLine } from "./agreement-line";
 
 type Step = "email" | "code";
 
@@ -116,8 +117,9 @@ export function SignInForm({ returnTo }: { returnTo: string }) {
           {error}
         </p>
       ) : null}
+      {step === "email" ? <AgreementLine /> : null}
       <Button disabled={pending} type="submit">
-        {step === "email" ? "Email me a code" : "Sign in"}
+        {step === "email" ? "Continue" : "Sign in"}
       </Button>
     </form>
   );

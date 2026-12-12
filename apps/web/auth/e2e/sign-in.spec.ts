@@ -46,9 +46,7 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
     await expect(
       page.getByRole("heading", { name: "Sign in or create an account" })
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Agree and create account" })
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
     await expect(password(page)).toHaveCount(0);
     await page.getByText("More ways to sign in").click();
     await page.getByRole("link", { name: "Sign in with a password" }).click();

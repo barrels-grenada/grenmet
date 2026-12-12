@@ -134,6 +134,9 @@ function EnableToggle({
   }
   return (
     <form action={action} className="space-y-2">
+      {/* The wanted value is a field, not the button's: a save resent after
+          "Confirm it's you" has no submit button (#3672). */}
+      <input name="enabled" type="hidden" value={enabled ? "false" : "true"} />
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-medium" id={labelId}>
           Take WiPay deposits: {enabled ? "on" : "off"}
@@ -143,11 +146,9 @@ function EnableToggle({
           aria-labelledby={labelId}
           className={TARGET}
           disabled={pending || !hasSecrets}
-          name="enabled"
           role="switch"
           size="touch"
           type="submit"
-          value={enabled ? "false" : "true"}
           variant={enabled ? "default" : "outline"}
         >
           {switchLabel}

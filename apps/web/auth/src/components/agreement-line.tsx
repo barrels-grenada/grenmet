@@ -1,23 +1,19 @@
 import { textLinkClass } from "@/components/form-styles";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/terms";
 
-interface AgreementLineProps {
-  /** The exact label of the button right below this line. */
-  readonly buttonLabel: string;
-}
-
 const linkClass = `${textLinkClass} min-h-0 text-foreground underline`;
 
 /**
- * "By selecting <button>, you agree to the Terms and acknowledge the Privacy
- * Notice." The agreement is the button itself, so this line sits directly above it,
- * at a readable size (#3419). The links are underlined, not only coloured, keep the
- * foreground colour and open in a new tab so the typed email is not lost.
+ * "By continuing, you agree to the Terms and acknowledge the Privacy Notice."
+ * Continuing is the agreement (#3419, #3444), so this line sits directly above the
+ * sign-in button it covers ("Continue" or "Continue with Google"), at a readable
+ * size. The links are underlined, not only coloured, keep the foreground colour and
+ * open in a new tab so the typed email is not lost.
  */
-export function AgreementLine({ buttonLabel }: AgreementLineProps) {
+export function AgreementLine() {
   return (
     <p className="text-body-sm text-muted-foreground text-center">
-      By selecting {buttonLabel}, you agree to the{" "}
+      By continuing, you agree to the{" "}
       <a
         className={linkClass}
         href={TERMS_URL}

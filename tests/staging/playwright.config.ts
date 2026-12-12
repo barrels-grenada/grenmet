@@ -17,6 +17,13 @@ function basicAuth(): { username: string; password: string } | undefined {
   return { username: value.slice(0, index), password: value.slice(index + 1) };
 }
 
+/** The Cloudflare Access service token for the Events site; unset sends nothing. */
+function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
+  const clientId = process.env.CF_ACCESS_CLIENT_ID;
+  const clientSecret = process.env.CF_ACCESS_CLIENT_SECRET;
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
 function account(): StagingOptions["account"] {
   const email = process.env.STAGING_E2E_EMAIL;
   const password = process.env.STAGING_E2E_PASSWORD;
@@ -128,6 +135,7 @@ export default defineConfig<StagingOptions>({
     requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
     stagingDomain,
     basicAuth: basicAuth(),
+    cloudflareAccess: cloudflareAccess(),
     printixRehearsal: printixRehearsal(),
     // The privacy prompt (#2703) has its own tests. These journeys start with
     // the choice already made for every staging site (the staging cookie of

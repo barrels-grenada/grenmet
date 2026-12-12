@@ -47,6 +47,42 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/events/org", tags=["events"])
 
 CANCEL_REFUND_KEY = "events.listings.cancel_refund"
+ORDER_REFUND_KEY = "events.refunds.issue"
+STAFF_REFUND_KEY = "events.ops.refunds"
+
+
+def _refund_gate(
+    session: SessionDep,
+    org: EventsActor,
+    member_key: str,
+    extra: dict[str, str],
+) -> Callable[[], Awaitable[None]]:
+    """A check that refuses (403) a caller without the key that moves money:
+    staff need ``events.ops.refunds``, members ``member_key``."""
+
+    async def gate() -> None:
+        key = STAFF_REFUND_KEY if org.is_staff else member_key
+        if org.is_staff:
+            allowed = await has_staff_access(session, org.user, key)
+        else:
+            allowed = org.membership is not None and await grants.has_org_permission(
+                session, membership=org.membership, permission_key=key
+            )
+        if not allowed:
+            logger.warning(
+                "Organisation permission denied",
+                extra={
+                    "user_id": str(org.user.id),
+                    "organisation_id": org.organisation_id,
+                    "permission_key": key,
+                    **extra,
+                },
+            )
+            raise OrganisationPermissionError()
+
+    return gate
+
+
 STAFF_WRITE_LIMIT_MONEY = "20/minute"
 STAFF_WRITE_LIMIT_TILL = "120/minute"
 STAFF_READ_LIMIT = "120/minute"
@@ -207,25 +243,9 @@ async def cancel_event(
     # lock (service), so a payment landing while the cancel waits is covered.
     # Staff need events.ops.refunds (events.ops.listings alone must not move
     # money); members need events.listings.cancel_refund (#3505).
-    async def refund_gate() -> None:
-        key = "events.ops.refunds" if org.is_staff else CANCEL_REFUND_KEY
-        if org.is_staff:
-            allowed = await has_staff_access(session, org.user, key)
-        else:
-            allowed = org.membership is not None and await grants.has_org_permission(
-                session, membership=org.membership, permission_key=key
-            )
-        if not allowed:
-            logger.warning(
-                "Organisation permission denied",
-                extra={
-                    "user_id": str(org.user.id),
-                    "organisation_id": org.organisation_id,
-                    "event_id": str(listing_id),
-                    "permission_key": key,
-                },
-            )
-            raise OrganisationPermissionError()
+    refund_gate = _refund_gate(
+        session, org, CANCEL_REFUND_KEY, {"event_id": str(listing_id)}
+    )
 
     async with org_orders.conflict_on_deadlock(session):
         return await service.cancel_event_for_organisation(
@@ -352,9 +372,21 @@ async def cancel_order(
     order_id: uuid.UUID,
     body: schemas.OrgOrderCancel,
 ) -> Any:
+    # A cancel that sends money back also needs the refund key: staff
+    # events.ops.refunds, members events.refunds.issue (#3424). A cancel-only
+    # holder may cancel an unpaid order, or a paid one with `refund` `none`.
+    refund_gate = _refund_gate(
+        session, org, ORDER_REFUND_KEY, {"order_id": str(order_id)}
+    )
     async with org_orders.conflict_on_deadlock(session):
         result = await org_orders.cancel_order(
-            session, org.organisation_id, org.user, order_id, body, _sees_email(org)
+            session,
+            org.organisation_id,
+            org.user,
+            order_id,
+            body,
+            _sees_email(org),
+            refund_gate=refund_gate,
         )
         await session.commit()
     return result

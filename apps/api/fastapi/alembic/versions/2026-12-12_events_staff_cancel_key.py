@@ -25,7 +25,7 @@ NEW_KEYS = (
     (
         "events.ops.cancel",
         "cancel",
-        "Staff: cancel orders for any organiser's event (needs two-step sign-in)",
+        "Staff: cancel orders for any organiser's event; a cancel that refunds money also needs events.ops.refunds (needs two-step sign-in)",
         "events.ops.refunds",
     ),
 )

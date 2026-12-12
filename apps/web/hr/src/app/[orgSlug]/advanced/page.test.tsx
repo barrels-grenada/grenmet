@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import AdvancedPage from "./page";
 
-vi.mock("@/env", () => ({
-  env: { GAA_ADMIN_APP_URL: "http://localhost:3001" },
+const envMock = vi.hoisted(() => ({
+  GAA_ADMIN_APP_URL: "http://localhost:3001" as string | undefined,
 }));
+vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
@@ -31,6 +32,7 @@ function params(orgSlug: string) {
 }
 
 beforeEach(() => {
+  envMock.GAA_ADMIN_APP_URL = "http://localhost:3001";
   vi.mocked(loadMyOrganisations).mockReset();
 });
 
@@ -66,5 +68,19 @@ describe("advanced (/<orgSlug>/advanced)", () => {
       screen.getByText("No access to this organisation")
     ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Payroll" })).toBeNull();
+  });
+
+  it("shows names without links when the portal address is unset or invalid", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    for (const value of [undefined, "not a url"]) {
+      envMock.GAA_ADMIN_APP_URL = value;
+      const { unmount } = render(await AdvancedPage(params("gaa")));
+      expect(screen.getByText("Payroll").tagName).toBe("SPAN");
+      expect(screen.queryByRole("link", { name: "Payroll" })).toBeNull();
+      unmount();
+    }
   });
 });

@@ -279,9 +279,7 @@ export async function openPasswordSignIn(page: Page): Promise<void> {
 async function waitForFormHydration(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
-      const form = document
-        .querySelector("input[type=password]")
-        ?.closest("form");
+      const form = document.querySelector("#password")?.closest("form");
       return (
         !!form &&
         Object.keys(form).some((key) => key.startsWith("__reactProps$"))
@@ -303,6 +301,9 @@ export async function signInWithPassword(
   account: StagingAccount
 ): Promise<void> {
   await openPasswordSignIn(page);
+  // Before filling: hydration can reset a controlled field, and a click before
+  // it submits the form natively.
+  await waitForFormHydration(page);
   const email = page.getByLabel(EMAIL).first();
   await fillSecret(email, account.email, "the email field");
   await expect(email).toHaveValue(account.email);
@@ -313,7 +314,6 @@ export async function signInWithPassword(
   );
   // Retries, so a late reset of the form is caught before submitting.
   await expect(email).toHaveValue(account.email);
-  await waitForFormHydration(page);
   await page.getByRole("button", { name: SIGN_IN }).click();
   if (account.totpSecret) {
     await enterAuthenticatorCode(page, account.totpSecret);

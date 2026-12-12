@@ -1065,6 +1065,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     ".husky/pre-commit",
     "package.json",
     "scripts/guardrails/risk-tier.mjs",
+    "infra/backups/age-recipients.txt",
     "scripts/verification/receipt.mjs",
     ".claude/skills/land/SKILL.md",
     ".agents/rules/ultracite.mdc",

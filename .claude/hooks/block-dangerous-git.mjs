@@ -106,6 +106,7 @@ const OWNER_ONLY_PATHS = [
   /^\.agents\/(?:.*\/)?[^/]*settings[^/]*$/,
   // Factory, CI, production and operations scripts.
   /^scripts\/(?:agents|ci|production|ops|monitoring)\//,
+  /^infra\/backups\//,
   // Developer environment, MCP servers, secret scanning and vendored skills.
   /^\.devcontainer\//,
   /^\.vscode\//,

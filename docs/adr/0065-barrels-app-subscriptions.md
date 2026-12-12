@@ -162,8 +162,8 @@ events tickets, not for Barrels' subscriptions.
   endpoint; (2) Stripe wiring for the per-seat quantity and the Premium add-on, and the
   Premium entitlement, gating only features that do not exist yet; (3) the web plan page
   reads the endpoint, and the notice email goes out before the first new invoice. The
-  `plan_price` row of `bookings-monthly` moved from XCD 3000 to 2000 on 12 Dec 2026
-  (`bookingsplanprice20261212`); running subscriptions keep their Stripe price until
+  `plan_price` row of `bookings-monthly` moves from XCD 3000 to 2000 by `bookingsplanprice20261212`
+  (merged 12 Dec 2026) when the release deploys; running subscriptions keep their Stripe price until
   the owner moves them.
   Changing the live Stripe prices is an owner action
   (`docs/operations/bookings-pricing-runbook.md`).
@@ -204,7 +204,7 @@ refused with 503.
 Owner steps, in order:
 
 1. In the live Stripe dashboard (NZ account), create the live Product and a recurring
-   monthly XCD price for `bookings-monthly` (3000 minor units, as in `billing.plan_price`).
+   monthly XCD price for `bookings-monthly` (3000 minor units, as in `billing.plan_price` at the time; 2000 once `bookingsplanprice20261212` deploys).
    Confirm Stripe accepts XCD presentment on this account first (open uncertainty above).
 2. Create a live webhook endpoint at `https://api.<BASE_DOMAIN>/api/v1/billing/webhooks/stripe`
    with exactly these five events: `checkout.session.completed`,

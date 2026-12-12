@@ -159,7 +159,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `FLIGHTS_OPENSKY_ENABLED` | api: flights | no | no | `false` |
 | `FLIGHTS_WINDOW_HOURS` | api: flights | no | no | `48` |
 | `FRONTEND_HOST` | api: settings | no | no | unset |
-| `GAA_ADMIN_APP_URL` | api: auth | no | no | `"http://localhost:3001"` |
+| `GAA_ADMIN_APP_URL` | api: auth; web: hr | no | no | `"http://localhost:3001"` |
 | `GAA_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: gaa-admin | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `GMSDASH_APP_URL` | api: auth | no | no | `"http://localhost:3013"` |
 | `GMSDASH_SESSION_COOKIE_NAME` | web: gmsdash | no | no | `"gmsdash_session"` |

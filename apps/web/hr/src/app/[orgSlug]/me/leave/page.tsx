@@ -53,8 +53,8 @@ function daysWords(days: string): string {
 
 /**
  * The signed-in person's own leave requests in one organisation, at
- * `/<orgSlug>/me/leave`. Read only for now: the API's request form needs the
- * department id and a signature step the HR app cannot yet read (#2273).
+ * `/<orgSlug>/me/leave`, with a link to the request form (`./new`). Signature
+ * and co-approvers are not asked yet (#2273).
  */
 export default async function MyLeavePage({ params }: MyLeaveProps) {
   const { orgSlug } = await params;
@@ -105,12 +105,22 @@ export default async function MyLeavePage({ params }: MyLeaveProps) {
           {organisation.name}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">My leave</h1>
-        <Link
-          className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
-          href={`/${organisation.slug}/me` as Route}
-        >
-          View my leave balances
-        </Link>
+        <div className="flex flex-wrap gap-x-6">
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me` as Route}
+          >
+            View my leave balances
+          </Link>
+          {load.ok ? (
+            <Link
+              className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+              href={`/${organisation.slug}/me/leave/new` as Route}
+            >
+              Request leave
+            </Link>
+          ) : null}
+        </div>
       </header>
       {load.ok ? (
         <Requests count={load.list.count} requests={load.list.data} />

@@ -91,6 +91,18 @@ describe("my leave (/<orgSlug>/me/leave)", () => {
     expect(rows[1]).toHaveTextContent("Reason returned: Add a date");
   });
 
+  it("links to the request form", async () => {
+    vi.mocked(loadMyLeaveRequests).mockResolvedValue({
+      ok: true,
+      list: { count: 0, page: 1, size: 50, data: [] } as never,
+    });
+    render(await MyLeavePage(params("gaa")));
+    expect(screen.getByRole("link", { name: "Request leave" })).toHaveAttribute(
+      "href",
+      "/gaa/me/leave/new"
+    );
+  });
+
   it("says plainly when there are no requests", async () => {
     vi.mocked(loadMyLeaveRequests).mockResolvedValue({
       ok: true,

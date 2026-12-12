@@ -28,7 +28,7 @@ import argparse
 import asyncio
 import sys
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -52,6 +52,13 @@ from .billing_hooks import studio_plan_page
 TEMPLATE = "bookings-price-notice"
 #: What every Bookings business paid before #2898 (the old flat plan price).
 PREVIOUS_FLAT_MONTHLY_MINOR = 3000
+#: When checkout began selling the new prices (commit 1134168d4, 2026-12-10 20:00
+#: -04:00 = 2026-12-11 00:00 UTC; the price list landed 2026-12-10 17:58 -04:00).
+#: The cutoff is the start of 2026-12-10 UTC, a day early on purpose. A subscription
+#: created from then on may carry the new items or Premium without ``bought_logins``
+#: (it was only recorded from df716195f, 2026-12-11), so it is never mailed a figure.
+#: Naive UTC, like ``created_at``.
+NEW_PRICES_LAUNCHED = datetime(2026, 12, 10)
 NOTICE_DAYS = 14
 COMPANY_NAME = "Barrels Grenada"
 _NOTIFIED_STATUSES = (
@@ -85,13 +92,20 @@ class Recipient:
     #: From the subscription: set once it was bought or synced on the new items.
     bought_logins: int | None = None
     premium: bool = False
+    created_at: datetime | None = None
 
     @property
     def on_old_flat_price(self) -> bool:
         """True for a subscription still on the single flat XCD 30 item: no bought
-        logins recorded and no Premium. Only these get the notice, because only for
-        them are both figures in the letter known to be right."""
-        return self.bought_logins is None and not self.premium
+        logins recorded, no Premium and created before the new prices launched. Only
+        these get the notice, because only for them are both figures in the letter
+        known to be right. A newer row with no bought logins is unknown, not old."""
+        return (
+            self.bought_logins is None
+            and not self.premium
+            and self.created_at is not None
+            and self.created_at < NEW_PRICES_LAUNCHED
+        )
 
     @property
     def previous_minor(self) -> int:
@@ -149,6 +163,7 @@ async def recipients(session: AsyncSession) -> list[Recipient]:
             logins,
             AppSubscription.bought_logins,
             AppSubscription.premium,
+            AppSubscription.created_at,
         )
         .join(
             AppSubscription, AppSubscription.organisation_id == PlatformOrganisation.id
@@ -177,6 +192,7 @@ async def recipients(session: AsyncSession) -> list[Recipient]:
             staff_logins=int(count),
             bought_logins=bought,
             premium=bool(premium),
+            created_at=created_at,
         )
         for (
             org_id,
@@ -188,6 +204,7 @@ async def recipients(session: AsyncSession) -> list[Recipient]:
             count,
             bought,
             premium,
+            created_at,
         ) in rows.all()
     ]
 
@@ -297,7 +314,7 @@ def _print(
     out.write(f"{mode}: first new invoice {format_day(options.first_invoice_date)}\n")
     for r in report.recipients:
         if r in report.skipped:
-            mark = " [skipped: new items or Premium, not sent, contact directly]"
+            mark = " [skipped: new items, Premium or newer than the launch, not sent, contact directly]"
             price = "price not stated"
         else:
             mark = (

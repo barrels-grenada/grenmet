@@ -10,7 +10,7 @@ This directory records durable architecture decisions for Barrels Grenada. ADRs 
 | [0002](0002-shared-auth-session.md) | Use shared auth with opaque browser sessions | Partly superseded (0016, 0017) |
 | [0003](0003-domain-databases.md) | One main database with a schema per module; separate databases only where owner, retention or risk differ | Accepted (rewritten 2026-10-20); amended by 0077 |
 | [0004](0004-generated-api-client.md) | Generate the TypeScript API client from FastAPI OpenAPI | Accepted |
-| [0005](0005-compose-traefik-deployment.md) | Deploy with Docker Compose and Traefik on dedicated droplets | Accepted |
+| [0005](0005-compose-traefik-deployment.md) | Deploy with Docker Compose and Traefik on dedicated droplets | Accepted; narrowed by 0073 (web front ends move to Cloudflare; Compose keeps the essential services) |
 | [0006](0006-design-system-governance.md) | Govern shared UI through Barrels design-system tokens and packages | Superseded by 0011 |
 | [0007](0007-cap-warning-lifecycle.md) | Model warning operations with a CAP-aware lifecycle | Partly superseded (0013, 0023) |
 | [0008](0008-hr-approval-workflow.md) | Route HR forms through a named-approver approval workflow | Accepted, built |
@@ -41,7 +41,7 @@ This directory records durable architecture decisions for Barrels Grenada. ADRs 
 | [0033](0033-data-ownership.md) | Data ownership: Barrels Grenada owns the software; since the 21 Nov 2026 amendment GAA and GMS own their data and Barrels processes it, and Barrels products keep Barrels as platform owner with each business controlling its records | Accepted 2026-10-20, amended 2026-11-21 (GAA and GMS own their data); health records excepted by 0062; Commerce business records by 0063 |
 | [0034](0034-go-live-checklist.md) | A simple go-live checklist: backups with a verified restore, and monitoring | Accepted |
 | [0035](0035-secrets-management.md) | Secrets: one source per environment, restricted payment keys, yearly rotation, named owners | Accepted |
-| [0036](0036-hosting-split.md) | Static sites on Cloudflare Pages; everything with sign-in or data on the droplets | Accepted; amended by 0061 (browser-only apps that sign in may be served from Cloudflare Pages) |
+| [0036](0036-hosting-split.md) | Static sites on Cloudflare Pages; everything with sign-in or data on the droplets | Accepted; amended by 0061 (browser-only apps that sign in may be served from Cloudflare Pages) and 0073 (Next.js front ends move to Cloudflare Workers in phases) |
 | [0037](0037-monitoring-vendors.md) | Monitoring vendors receive technical data and internal IDs, never personal data | Accepted |
 | [0038](0038-background-jobs.md) | ARQ on Redis is the only background-job runner | Accepted |
 | [0039](0039-gaa-staff-platform.md) | GAA staff platform (replaces 0009) | Accepted; decision 7 amended by 0070; extended by 0079 |

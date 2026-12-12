@@ -271,6 +271,28 @@ export async function openPasswordSignIn(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until React has attached to the sign-in form. The form is a server
+ * action form: a click before hydration submits it natively, which reloads the
+ * same password URL with empty fields and no authenticator step ever appears
+ * (#3731). React stores its props on the DOM node once it has hydrated it.
+ */
+async function waitForFormHydration(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const form = document
+        .querySelector("input[type=password]")
+        ?.closest("form");
+      return (
+        !!form &&
+        Object.keys(form).some((key) => key.startsWith("__reactProps$"))
+      );
+    },
+    undefined,
+    { timeout: STEP_TIMEOUT_MS }
+  );
+}
+
+/**
  * Signs in by password from the sign-in page and clicks Sign in. Confirms the
  * Email value stuck before submitting, so a lost keystroke fails here, not as
  * a browser "fill out this field" tooltip. When the account has two-step
@@ -291,6 +313,7 @@ export async function signInWithPassword(
   );
   // Retries, so a late reset of the form is caught before submitting.
   await expect(email).toHaveValue(account.email);
+  await waitForFormHydration(page);
   await page.getByRole("button", { name: SIGN_IN }).click();
   if (account.totpSecret) {
     await enterAuthenticatorCode(page, account.totpSecret);

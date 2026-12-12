@@ -81,7 +81,7 @@ const securityLine = (sha = HEAD_SHA, reviewer = "security-reviewer") =>
 const codexLine = (sha = HEAD_SHA) =>
   `Codex review: no blocking findings (${sha})`;
 const bothLines = (sha = HEAD_SHA) => `${securityLine(sha)}\n${codexLine(sha)}`;
-const NO_REVIEW_LINES = /without both review lines/u;
+const NO_REVIEW_LINES = /without the Security review line/u;
 const NEEDS_SECURITY_LINE = /needs: Security review: no open findings/u;
 // Owner decision, 3 Dec 2026: a Codex review is advisory and never gates a
 // merge, so the security line is the only line the hook asks for. A Codex line

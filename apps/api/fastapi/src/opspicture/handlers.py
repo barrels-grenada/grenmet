@@ -26,9 +26,9 @@ _INCIDENT_STEPS = {
     "incidents.incident_opened": True,
     "incidents.incident_closed": False,
 }
-#: Step suffix to whether the warning is active afterwards. ``amended`` (#3492) needs
-#: more than an entry here: the superseded item (``supersedes_id``) must be ended too.
-_STEPS = {"issued": True, "cancelled": False, "expired": False}
+#: Step suffix to whether the warning is active afterwards. ``amended`` also ends the
+#: item of the warning it replaces (``supersedes_id``): that warning gets no event.
+_STEPS = {"issued": True, "amended": True, "cancelled": False, "expired": False}
 _KINDS = {
     "aerodrome_warning": "Aerodrome warning",
     "wind_shear_warning": "Wind shear warning",
@@ -39,15 +39,15 @@ def _naive(moment: datetime) -> datetime:
     return moment.replace(tzinfo=None) if moment.tzinfo else moment
 
 
-def _parse(name: str) -> tuple[str, bool] | None:
-    """``(noun, active)`` of an ``aviationmet.<noun>_<step>`` name, else ``None``."""
+def _parse(name: str) -> tuple[str, str] | None:
+    """``(noun, step)`` of an ``aviationmet.<noun>_<step>`` name, else ``None``."""
     publisher, _, rest = name.partition(".")
     if publisher != AVIATIONMET:
         return None
     for noun in _KINDS:
         step = rest.removeprefix(f"{noun}_")
         if step != rest and step in _STEPS:
-            return noun, _STEPS[step]
+            return noun, step
     return None
 
 
@@ -58,7 +58,8 @@ async def on_aviationmet_warning(
     session: AsyncSession, event: IntegrationEvent
 ) -> None:
     """Keep the active-warnings section: an issue adds the item, a cancel or an
-    expiry ends it. Anything else is ignored."""
+    expiry ends it, and an amendment adds its item and ends the one it replaces.
+    Anything else is ignored."""
     parsed = _parse(event.name)
     data = event.data.model_dump()
     organisation_id = event.organisation_id
@@ -70,7 +71,8 @@ async def on_aviationmet_warning(
             extra={"area": "opspicture"},
         )
         return
-    noun, active = parsed
+    noun, step = parsed
+    active = _STEPS[step]
     phenomenon = str(data.get("phenomenon", "")).replace("_", " ")
     title = f"{_KINDS[noun]} {data.get('aerodrome', '')}: {phenomenon}"
     now = utc_now()
@@ -93,6 +95,38 @@ async def on_aviationmet_warning(
             index_elements=_KEY, set_={"active": False, "updated_at": now}
         )
     await session.execute(statement)
+    superseded_id = data.get("supersedes_id")
+    if step == "amended" and superseded_id:
+        await _end(session, organisation_id, str(superseded_id), title, event, now)
+
+
+async def _end(
+    session: AsyncSession,
+    organisation_id: str,
+    source_id: str,
+    title: str,
+    event: IntegrationEvent,
+    now: datetime,
+) -> None:
+    """End one warning item; an item not seen yet is stored ended, so its late
+    issue event cannot open it."""
+    await session.execute(
+        pg_insert(PictureItem)
+        .values(
+            organisation_id=organisation_id,
+            section=AVIATIONMET,
+            source_id=source_id,
+            title=title[:200],
+            severity="warning",
+            occurred_at=_naive(event.occurred_at),
+            valid_until=None,
+            active=False,
+            updated_at=now,
+        )
+        .on_conflict_do_update(
+            index_elements=_KEY, set_={"active": False, "updated_at": now}
+        )
+    )
 
 
 async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:

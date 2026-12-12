@@ -28,7 +28,12 @@ pytestmark = pytest.mark.asyncio
 
 
 def _event(
-    name: str, organisation_id: str | None, warning_id: str, *, hours: int = 4
+    name: str,
+    organisation_id: str | None,
+    warning_id: str,
+    *,
+    hours: int = 4,
+    supersedes_id: str | None = None,
 ) -> IntegrationEvent:
     return IntegrationEvent(
         id=uuid.uuid4(),
@@ -44,6 +49,7 @@ def _event(
             phenomenon="heavy_rain",
             valid_from=utc_now() - timedelta(hours=1),
             valid_to=utc_now() + timedelta(hours=hours),
+            supersedes_id=supersedes_id,
         ),
     )
 
@@ -76,7 +82,7 @@ async def _org(db: AsyncSession, *apps: str) -> tuple[str, User, User, User]:
 # --- Handlers -------------------------------------------------------------------
 
 
-async def test_the_manifest_follows_the_six_declared_warning_events() -> None:
+async def test_the_manifest_follows_every_declared_warning_event() -> None:
     warnings = [
         c for c in DOMAIN.consumes if c.handler.endswith(":on_aviationmet_warning")
     ]
@@ -122,6 +128,33 @@ async def test_an_issue_repeated_changes_nothing(db_async: AsyncSession) -> None
     assert rows[0].title == "Aerodrome warning TGPY: heavy rain"
 
 
+async def test_an_amendment_adds_its_item_and_ends_the_one_it_replaces(
+    db_async: AsyncSession,
+) -> None:
+    org = (await _org(db_async, "opspicture", "aviationmet"))[0]
+    issue = _event(EVENT_NAMES[("aerodrome", "issue")], org, "w1")
+    amend = _event(EVENT_NAMES[("aerodrome", "amend")], org, "w2", supersedes_id="w1")
+    for event in (issue, amend, amend):
+        await handlers.on_aviationmet_warning(db_async, event)
+        await db_async.commit()
+    rows = {r.source_id: r.active for r in await _items(db_async, org)}
+    assert rows == {"w1": False, "w2": True}
+
+
+async def test_an_amendment_before_the_issue_it_replaces_keeps_that_ended(
+    db_async: AsyncSession,
+) -> None:
+    org = (await _org(db_async, "opspicture", "aviationmet"))[0]
+    amend = _event(EVENT_NAMES[("aerodrome", "amend")], org, "w2", supersedes_id="w1")
+    await handlers.on_aviationmet_warning(db_async, amend)
+    await handlers.on_aviationmet_warning(
+        db_async, _event(EVENT_NAMES[("aerodrome", "issue")], org, "w1")
+    )
+    await db_async.commit()
+    rows = {r.source_id: r.active for r in await _items(db_async, org)}
+    assert rows == {"w1": False, "w2": True}
+
+
 async def test_an_end_that_arrives_before_its_issue_keeps_the_item_ended(
     db_async: AsyncSession,
 ) -> None:
@@ -139,7 +172,6 @@ async def test_an_end_that_arrives_before_its_issue_keeps_the_item_ended(
 @pytest.mark.parametrize(
     "name",
     [
-        "aviationmet.aerodrome_warning_amended",
         "aviationmet.something_new_happened",
         "wxwatch.warning_issued",
     ],

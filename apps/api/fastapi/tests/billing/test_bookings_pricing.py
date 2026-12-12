@@ -97,7 +97,8 @@ async def test_unbuilt_premium_features_are_not_listed_as_available(
     async_client: httpx.AsyncClient,
 ) -> None:
     body = (await async_client.get(_URL)).json()
-    assert body["premium_features_available"] == list(
-        bookings_pricing.PREMIUM_FEATURES_AVAILABLE
-    )
+    # Nothing is built yet: a feature joins the tuple only with its require_premium
+    # gate, and that change updates this test.
+    assert body["premium_features_available"] == []
+    assert bookings_pricing.PREMIUM_FEATURES_AVAILABLE == ()
     assert set(body["premium_features_available"]) <= set(body["premium_features"])

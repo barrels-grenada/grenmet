@@ -61,7 +61,7 @@ export function PriceList({ pricing }: { pricing: BookingsPricing }) {
                 {key === "text_whatsapp_reminders"
                   ? `: ${pricing.premium_messages_included} messages a month included`
                   : ""}
-                {pricing.premium_features_available.includes(key)
+                {(pricing.premium_features_available ?? []).includes(key)
                   ? ""
                   : " (coming soon)"}
               </li>

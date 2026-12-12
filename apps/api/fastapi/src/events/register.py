@@ -75,7 +75,11 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "events.ops.refunds",
-            "Staff: refund and cancel orders for any organiser's event (needs two-step sign-in)",
+            "Staff: refund orders for any organiser's event, and cancel an event that has paid online sales together with events.ops.listings (needs two-step sign-in)",
+        ),
+        PermissionDef(
+            "events.ops.cancel",
+            "Staff: cancel orders for any organiser's event (needs two-step sign-in)",
         ),
         PermissionDef(
             "events.ops.settlement",

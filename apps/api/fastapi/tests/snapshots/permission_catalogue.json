@@ -1064,6 +1064,14 @@
       "audit_reads": false,
       "description": "Review reports and resident event suggestions"
     },
+    "events.ops.cancel": {
+      "binding": "global",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Staff: cancel orders for any organiser's event (needs two-step sign-in)"
+    },
     "events.ops.door": {
       "binding": "global",
       "entitlement": "events",
@@ -1086,7 +1094,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Staff: refund and cancel orders for any organiser's event (needs two-step sign-in)"
+      "description": "Staff: refund orders for any organiser's event, and cancel an event that has paid online sales together with events.ops.listings (needs two-step sign-in)"
     },
     "events.ops.settlement": {
       "binding": "global",
@@ -2655,6 +2663,7 @@
       "keys": [
         "app.events.access",
         "events.member.write",
+        "events.ops.cancel",
         "events.ops.refunds"
       ]
     },
@@ -2985,6 +2994,7 @@
     "events.ops.door",
     "events.ops.till",
     "events.ops.refunds",
+    "events.ops.cancel",
     "events.ops.settlement",
     "events.ops.listings"
   ],

@@ -1207,7 +1207,7 @@ the request, so a retry cannot refund twice. Follow it on the order's `refund_st
 
 The same `/events/org/*` routes also accept Barrels staff who hold a global staff key through a
 role (never implied for a superuser): orders list and detail `events.ops.settlement`, attendees
-`events.ops.door`, manual payment `events.ops.till`, refund and order cancel `events.ops.refunds`,
+`events.ops.door`, manual payment `events.ops.till`, refund `events.ops.refunds`, order cancel `events.ops.cancel` (#3424),
 event cancel `events.ops.listings`. A member holding the organisation key is a member call;
 otherwise the staff path applies and an unknown organisation or missing staff key gives the member
 path's own answer (404, or 403 for a member without the key). Suspended organisation or `events`

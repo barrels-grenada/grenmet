@@ -59,7 +59,7 @@ ROUTE_KEYS: dict[str, tuple[str, str]] = {
     "eventsOrgListAttendees": ("events.door.scan", "events.ops.door"),
     "eventsOrgRecordManualPayment": ("events.tickets.sell", "events.ops.till"),
     "eventsOrgRefundOrder": ("events.refunds.issue", "events.ops.refunds"),
-    "eventsOrgCancelOrder": ("events.orders.cancel", "events.ops.refunds"),
+    "eventsOrgCancelOrder": ("events.orders.cancel", "events.ops.cancel"),
     "eventsOrgCancelEvent": ("events.listings.cancel", "events.ops.listings"),
 }
 

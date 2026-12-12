@@ -319,7 +319,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "events-staff-refunds": (
         "Barrels Events staff: refunds and order cancels for any organiser's event",
-        ("app.events.access", "events.member.write", "events.ops.refunds"),
+        (
+            "app.events.access",
+            "events.member.write",
+            "events.ops.refunds",
+            "events.ops.cancel",
+        ),
     ),
     "events-staff-manager": (
         "Barrels Events staff manager: door, till, settlement and listings for any organiser's event",

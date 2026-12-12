@@ -36,7 +36,11 @@ const STATUS: Record<
 };
 
 function statusOf(request: LeaveRequestPublic) {
-  const key = request.workflow_status ?? "DRAFT";
+  // workflow_status is only set when a workflow instance exists; older rows
+  // carry their state in `status` alone.
+  const key =
+    request.workflow_status ??
+    (request.status === "SUBMITTED" ? "PENDING" : request.status);
   return (
     STATUS[key] ?? { label: codeLabel(key), variant: "solid-light" as const }
   );
@@ -109,7 +113,7 @@ export default async function MyLeavePage({ params }: MyLeaveProps) {
         </Link>
       </header>
       {load.ok ? (
-        <Requests requests={load.list.data} />
+        <Requests count={load.list.count} requests={load.list.data} />
       ) : (
         <Unavailable notEmployed={load.reason === "not-employed"} />
       )}
@@ -133,12 +137,23 @@ function Unavailable({ notEmployed }: { notEmployed: boolean }) {
   );
 }
 
-function Requests({ requests }: { requests: LeaveRequestPublic[] }) {
+function Requests({
+  count,
+  requests,
+}: {
+  count: number;
+  requests: LeaveRequestPublic[];
+}) {
   return (
     <section aria-labelledby="requests-heading" className="space-y-3">
       <h2 className="text-lg font-semibold" id="requests-heading">
         My requests
       </h2>
+      {count > requests.length ? (
+        <p className="text-muted-foreground text-sm">
+          Showing {requests.length} of {count} requests.
+        </p>
+      ) : null}
       {requests.length === 0 ? (
         <p className="text-muted-foreground">No leave requests yet.</p>
       ) : (

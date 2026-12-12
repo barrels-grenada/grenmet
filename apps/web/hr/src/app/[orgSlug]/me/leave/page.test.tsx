@@ -23,6 +23,8 @@ const GAA = {
   scope: "SELF" as const,
 };
 
+const NO_RECORD = /no current employment record in this organisation/u;
+
 function request(overrides: Record<string, unknown>) {
   return {
     id: "44444444-4444-4444-8444-444444444444",
@@ -34,6 +36,7 @@ function request(overrides: Record<string, unknown>) {
     days_requested: "4",
     days_with_pay: "4",
     days_without_pay: "0",
+    status: "SUBMITTED",
     workflow_status: "PENDING",
     ...overrides,
   };
@@ -117,5 +120,46 @@ describe("my leave (/<orgSlug>/me/leave)", () => {
       screen.getByText("No access to this organisation")
     ).toBeInTheDocument();
     expect(loadMyLeaveRequests).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the request's own status when there is no workflow status", async () => {
+    vi.mocked(loadMyLeaveRequests).mockResolvedValue({
+      ok: true,
+      list: {
+        count: 3,
+        page: 1,
+        size: 50,
+        data: [
+          request({ status: "APPROVED", workflow_status: null }),
+          request({ status: "CANCELLED", workflow_status: null }),
+          request({ status: "SUBMITTED", workflow_status: null }),
+        ],
+      } as never,
+    });
+    render(await MyLeavePage(params("gaa")));
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Approved");
+    expect(rows[1]).toHaveTextContent("Cancelled");
+    expect(rows[2]).toHaveTextContent("Waiting for approval");
+    expect(screen.queryByText("Draft")).not.toBeInTheDocument();
+  });
+
+  it("says how many are shown when there are more than one page", async () => {
+    vi.mocked(loadMyLeaveRequests).mockResolvedValue({
+      ok: true,
+      list: { count: 72, page: 1, size: 50, data: [request({})] } as never,
+    });
+    render(await MyLeavePage(params("gaa")));
+    expect(screen.getByText("Showing 1 of 72 requests.")).toBeInTheDocument();
+  });
+
+  it("says there is no employment record, without an alert", async () => {
+    vi.mocked(loadMyLeaveRequests).mockResolvedValue({
+      ok: false,
+      reason: "not-employed",
+    });
+    render(await MyLeavePage(params("gaa")));
+    expect(screen.getByText(NO_RECORD)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

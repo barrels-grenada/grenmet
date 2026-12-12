@@ -177,10 +177,11 @@ app also needs the CI bot's UI smoke comment to say `passed` for that head
   `Head: <40-char sha>`, the findings, then `Verdict: ...`. The lead never
   writes its own review record.
 - The risk tier comes from paths and is broader than the label. For example
-  `apps/web/hr` and `opspicture` come out `risk:high`, so plan an Opus security
-  review for those.
-- Attesting edits the PR body and re-runs "Apply risk tier". Wait about 5
-  minutes before merging.
+  `apps/web/hr` and `opspicture` come out `risk:high`, so they need the `risk:high`
+  security review set in [roles.md](roles.md).
+- Attesting edits the PR body and re-runs "Apply risk tier". Wait for the
+  "Apply risk tier" run on the head to finish, then rerun the review gate
+  (`scripts/agents/review-gate.mjs`) before merging.
 - Builders check `origin/dev` before building, so slices that are already
   merged are not rebuilt.
 - New permission keys have three parts (`area.resource.action`, enforced by

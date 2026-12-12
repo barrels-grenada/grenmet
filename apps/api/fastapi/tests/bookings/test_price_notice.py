@@ -5,7 +5,7 @@ queues mail, once per owner and first-invoice date. Nothing here reaches Stripe.
 """
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
@@ -32,6 +32,10 @@ def _render_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+#: Before the new prices launched (cutoff 2026-12-10), so the old flat plan.
+OLD_SUBSCRIPTION = datetime(2026, 11, 1, tzinfo=UTC).replace(tzinfo=None)
+
+
 async def _plan(db: AsyncSession) -> None:
     if await db.get(Plan, PLAN) is None:
         db.add(
@@ -56,6 +60,7 @@ async def _business(
     sub_id: str | None = "",
     bought_logins: int | None = None,
     premium: bool = False,
+    created_at: datetime = OLD_SUBSCRIPTION,
 ) -> tuple[str, str]:
     """A business whose first login is the owner; returns (org id, owner email)."""
     await _plan(db)
@@ -84,6 +89,7 @@ async def _business(
                 status=status,
                 bought_logins=bought_logins,
                 premium=premium,
+                created_at=created_at,
                 stripe_subscription_id=(
                     f"sub_test_notice_{uuid.uuid4().hex[:8]}"
                     if sub_id == ""
@@ -235,10 +241,29 @@ async def test_subscriptions_on_new_items_or_premium_are_never_mailed(
     price_notice._print(report, _options())
     out = capsys.readouterr().out
     assert (
-        "price not stated [skipped: new items or Premium, not sent, contact directly]"
+        "price not stated [skipped: new items, Premium or newer than the launch, not sent, contact directly]"
         in out
     )
     assert "XCD" not in out
+
+
+@pytest.mark.parametrize(
+    ("created_at", "mailed"),
+    [
+        (price_notice.NEW_PRICES_LAUNCHED - timedelta(seconds=1), True),
+        (price_notice.NEW_PRICES_LAUNCHED, False),
+        (price_notice.NEW_PRICES_LAUNCHED + timedelta(days=1), False),
+    ],
+)
+async def test_a_null_bought_logins_row_created_after_launch_is_never_mailed(
+    db_async: AsyncSession, created_at: datetime, mailed: bool
+) -> None:
+    await _business(db_async, "Cutoff", logins=3, created_at=created_at)
+
+    report = await price_notice.run(db_async, _options(), send=True)
+
+    assert report.queued == (1 if mailed else 0)
+    assert len(report.skipped) == (0 if mailed else 1)
 
 
 async def test_a_send_for_another_date_is_refused_unless_forced(

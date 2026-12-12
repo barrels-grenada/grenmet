@@ -115,7 +115,7 @@ here on purpose, with the reason.
 | --- | --- | --- | --- |
 | door | admissions, manifest, attendees (`GET /events/org/events/{id}/attendees`) | `events.door.scan` | `events.ops.door` |
 | till | outlet overview, till open, till close, cash sale, sale reprint, manual payment (`POST /events/org/orders/{id}/manual-payments`) | `events.tickets.sell` | `events.ops.till` |
-| refunds | cash or bank ticket refund, online order refund (`POST /events/org/orders/{id}/refunds`) with `events.refunds.issue`; order cancel (`POST /events/org/orders/{id}/cancel`) with `events.orders.cancel` | `events.refunds.issue`, `events.orders.cancel` | `events.ops.refunds` |
+| refunds | cash or bank ticket refund, online order refund (`POST /events/org/orders/{id}/refunds`) with `events.refunds.issue`; order cancel (`POST /events/org/orders/{id}/cancel`) with `events.orders.cancel` | `events.refunds.issue`, `events.orders.cancel` | `events.ops.refunds`, `events.ops.cancel` |
 | settlement | settlement summary, settlement report, CSV, order list and detail (`GET /events/org/events/{id}/orders`, `GET /events/org/orders/{id}`) | `events.settlement.view` | `events.ops.settlement` |
 | listings | workspace read, create, update, postpone, logo, activity; cancel event (`POST /events/org/events/{id}/cancel`) needs `events.listings.cancel`, plus `events.listings.cancel_refund` when the event has paid sales | `events.listings.manage`, `events.listings.cancel`, `events.listings.cancel_refund` | `events.ops.listings` |
 

@@ -15,15 +15,48 @@ DOMAIN = Domain(
         # eRegister
         PermissionDef(
             "eregister.observe",
-            "Record, approve and correct register observations and read the register; approving sends the observation to WIS2 and email (the observer)",
+            "Record register observations and read the register (the observer)",
         ),
         PermissionDef(
             "eregister.send",
-            "Email a register observation or queue it for WIS2 by hand (approval sends it automatically)",
+            "Read the register and its send history (hand sends need the email and publish keys)",
         ),
         PermissionDef(
             "eregister.qc",
-            "Accept, reject or reopen a register observation and change station settings (QC; reviewing another observer's record is optional)",
+            "Read the register and review a whole day at once (QC)",
+        ),
+        # Actions split from the keys above (#3424); every holder got them.
+        PermissionDef(
+            "eregister.observations.accept",
+            "Accept a register observation (acceptance sends it to WIS2 and email)",
+        ),
+        PermissionDef("eregister.observations.reject", "Reject a register observation"),
+        PermissionDef(
+            "eregister.observations.reopen",
+            "Reopen an accepted or rejected register observation",
+        ),
+        PermissionDef(
+            "eregister.observations.review",
+            "Record a review of another observer's register observation",
+        ),
+        PermissionDef(
+            "eregister.observations.correct",
+            "Save a correction that supersedes a register observation",
+        ),
+        PermissionDef(
+            "eregister.observations.email", "Email a register observation by hand"
+        ),
+        PermissionDef(
+            "eregister.observations.publish",
+            "Queue a register observation for WIS2 by hand",
+        ),
+        PermissionDef(
+            "eregister.bufr.override",
+            "Let a failed BUFR check of another observer's observation be sent anyway",
+        ),
+        PermissionDef(
+            "eregister.stations.manage",
+            "Add and edit register stations and change their pressure settings",
         ),
         PermissionDef(
             "eregister.observations.export",

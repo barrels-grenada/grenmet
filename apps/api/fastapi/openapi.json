@@ -60067,7 +60067,7 @@
           "eregister"
         ],
         "summary": "Correct a register observation",
-        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
         "operationId": "eregisterCorrectRegisterObservation",
         "security": [
           {
@@ -60139,7 +60139,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.observations.correct`",
             "content": {
               "application/json": {
                 "schema": {
@@ -60177,7 +60177,7 @@
           "eregister"
         ],
         "summary": "Email a register observation",
-        "description": "Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.send`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).",
+        "description": "Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).",
         "operationId": "eregisterEmailRegisterObservation",
         "security": [
           {
@@ -60286,7 +60286,7 @@
           "eregister"
         ],
         "summary": "Queue a register observation for WIS2",
-        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.send`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
+        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
         "operationId": "eregisterPublishRegisterObservation",
         "security": [
           {
@@ -60395,7 +60395,7 @@
           "eregister"
         ],
         "summary": "Accept a register observation",
-        "description": "Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. Audited.",
+        "description": "Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observations.accept`. Audited.",
         "operationId": "eregisterAcceptRegisterObservation",
         "security": [
           {
@@ -60466,7 +60466,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -60582,7 +60582,7 @@
           "eregister"
         ],
         "summary": "Record a review of a register observation",
-        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
         "operationId": "eregisterReviewRegisterObservation",
         "security": [
           {
@@ -60654,7 +60654,7 @@
             }
           },
           "403": {
-            "description": "Not register staff, or the observer reviewing their own",
+            "description": "Missing `eregister.observations.review`, or the observer reviewing their own",
             "content": {
               "application/json": {
                 "schema": {
@@ -60692,7 +60692,7 @@
           "eregister"
         ],
         "summary": "Reject a register observation (QC)",
-        "description": "Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires register staff access. Audited.",
+        "description": "Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires `eregister.observations.reject`. Audited.",
         "operationId": "eregisterRejectRegisterObservation",
         "security": [
           {
@@ -60763,7 +60763,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -60801,7 +60801,7 @@
           "eregister"
         ],
         "summary": "Let a failed BUFR check be sent anyway (reviewer override)",
-        "description": "Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.qc`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.",
+        "description": "Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.bufr.override`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.",
         "operationId": "eregisterOverrideRegisterObservationBufr",
         "security": [
           {
@@ -60873,7 +60873,7 @@
             }
           },
           "403": {
-            "description": "Not an eRegister QC reviewer, or the observer of this observation or of an observation it corrects",
+            "description": "Missing `eregister.bufr.override`, or the observer of this observation or of an observation it corrects",
             "content": {
               "application/json": {
                 "schema": {
@@ -60911,7 +60911,7 @@
           "eregister"
         ],
         "summary": "Reopen an accepted or rejected observation",
-        "description": "Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires register staff access. Audited.",
+        "description": "Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires `eregister.observations.reopen`. Audited.",
         "operationId": "eregisterReopenRegisterObservation",
         "security": [
           {
@@ -60982,7 +60982,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -61162,7 +61162,7 @@
           "eregister"
         ],
         "summary": "Add a station",
-        "description": "Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. A `manual` station needs an explicit, non-empty `manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity `eregister_station`). Requires `eregister.qc`.",
+        "description": "Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. A `manual` station needs an explicit, non-empty `manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity `eregister_station`). Requires `eregister.stations.manage`.",
         "operationId": "eregisterAddStation",
         "security": [
           {
@@ -61207,7 +61207,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {
@@ -61324,7 +61324,7 @@
           "eregister"
         ],
         "summary": "Edit a station",
-        "description": "Changes the keys sent (`station_id` is fixed). An explicit null clears `name`. A `wigos_id` can be set once, while empty, and never changed or cleared. Station 78958 can only be renamed (422 otherwise). Switching to `manual` needs explicit hours; `automatic` has none. An inactive station is refused by the WIS2 publish gate. Recorded in the change history (entity `eregister_station`) with the fields before and after. Requires `eregister.qc`.",
+        "description": "Changes the keys sent (`station_id` is fixed). An explicit null clears `name`. A `wigos_id` can be set once, while empty, and never changed or cleared. Station 78958 can only be renamed (422 otherwise). Switching to `manual` needs explicit hours; `automatic` has none. An inactive station is refused by the WIS2 publish gate. Recorded in the change history (entity `eregister_station`) with the fields before and after. Requires `eregister.stations.manage`.",
         "operationId": "eregisterEditStation",
         "security": [
           {
@@ -61380,7 +61380,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {
@@ -61497,7 +61497,7 @@
           "eregister"
         ],
         "summary": "Set the station pressure amounts",
-        "description": "Replaces all four amounts; every key is required and an explicit null clears one. The change is recorded in the change history (entity `eregister_station_settings`) with the amounts before and after and the actor. Requires `eregister.qc`.",
+        "description": "Replaces all four amounts; every key is required and an explicit null clears one. The change is recorded in the change history (entity `eregister_station_settings`) with the amounts before and after and the actor. Requires `eregister.stations.manage`.",
         "operationId": "eregisterPutStationSettings",
         "security": [
           {
@@ -61560,7 +61560,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {

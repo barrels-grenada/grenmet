@@ -208,7 +208,7 @@ test("one added operation adds exactly one table row", () => {
   assert.deepEqual(after.filter((line) => !before.includes(line)).length, 1);
 });
 
-test("renders the header, totals and one section per domain", () => {
+test("renders the header (no totals line, #3468) and one section per domain", () => {
   const text = renderRouteIndex({
     paths: {
       "/api/v1/auth/token": { post: op("authToken", { tags: ["auth"] }) },
@@ -220,7 +220,7 @@ test("renders the header, totals and one section per domain", () => {
       "**Last updated:** generated from `apps/api/fastapi/openapi.json`; do not edit by hand"
     )
   );
-  assert.ok(text.includes("Totals: 1 paths and 1 operations."));
+  assert.ok(!text.includes("Totals:"));
   assert.ok(
     text.includes(
       "## auth\n\n| Method | Path | Zone | Auth | Summary | Operation ID |"

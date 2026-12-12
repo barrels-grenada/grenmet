@@ -9,6 +9,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
+  access: vi.fn(),
   correct: vi.fn(),
   create: vi.fn(),
   sends: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   eregisterCorrectRegisterObservation: mocks.correct,
   eregisterGetStationSettings: mocks.settings,
   eregisterPutStationSettings: vi.fn(),
+  useAuthGetEffectiveAccess: () => mocks.access(),
 }));
 vi.mock("@barrelsgd/auth", () => ({
   useSessionUser: () => ({
@@ -70,6 +72,9 @@ beforeEach(() => {
   mocks.sends.mockReset();
   mocks.sends.mockResolvedValue({ data: { sends: [QUEUED] } });
   mocks.settings.mockReturnValue(new Promise(() => undefined));
+  mocks.access.mockReturnValue({
+    data: { is_superuser: true, permission_keys: [] },
+  });
 });
 
 it("shows loading placeholders and no sample rows while the read is pending", () => {
@@ -690,4 +695,36 @@ it("Email waits for an accepted observation and is disabled with the reason unti
 
   editAirTemperature();
   expect(isEnabled("Email observation")).toBe(false);
+});
+
+it("hides approve and the hand sends from an observer without their keys (#3424)", async () => {
+  mocks.access.mockReturnValue({
+    data: { is_superuser: false, permission_keys: ["eregister.observe"] },
+  });
+  checked([]);
+  await openEntryForm();
+
+  expect(screen.queryByRole("button", { name: "Save and approve" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Email observation" })
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send last obs" })).toBeNull();
+  expect(screen.queryByText(EMAIL_REASON)).toBeNull();
+  expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
+});
+
+it("shows each action to the holder of its key alone (#3424)", async () => {
+  mocks.access.mockReturnValue({
+    data: {
+      is_superuser: false,
+      permission_keys: ["eregister.observe", "eregister.observations.accept"],
+    },
+  });
+  checked([]);
+  await openEntryForm();
+
+  expect(screen.getByRole("button", { name: "Save and approve" })).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Email observation" })
+  ).toBeNull();
 });

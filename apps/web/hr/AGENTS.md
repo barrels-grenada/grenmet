@@ -63,6 +63,7 @@ src/app/
   [orgSlug]/staff/page.tsx ← staff list for HR admins; Add staff form (grades read first; API decides access)
   [orgSlug]/staff/[userId]/page.tsx ← one staff record, read from that org's list (no per-person route)
   [orgSlug]/me/page.tsx    ← own employment and leave balances (slug checked first)
+  [orgSlug]/me/leave/page.tsx ← own leave requests, read only (`GET /hr/leave-requests/me`); request form waits on a department id and the signature step (slice 3, #2273)
   [orgSlug]/advanced/page.tsx ← advanced settings, each linking to its portal screen (GAA_ADMIN_APP_URL; slice 8)
   signin/page.tsx          ← hand-off to auth; `sign_in=expired` says so
   auth/start|callback|logout

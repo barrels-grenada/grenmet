@@ -127063,6 +127063,17 @@
             ],
             "title": "Position"
           },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
           "department_name": {
             "type": "string",
             "title": "Department Name"

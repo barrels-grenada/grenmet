@@ -2327,7 +2327,7 @@ organisation input and omits employers whose platform slug is missing. Individua
 HR operations continue to enforce their own permissions.
 
 `GET /api/v1/hr/me/employment?organisation_id=<id>` returns the caller's own live
-employment in that organisation: `status`, `position`, `department_name`,
+employment in that organisation: `status`, `position`, `department_id`, `department_name`,
 `employment_type`, `start_date`, `end_date` and `leave_balances` (`leave_type`,
 `balance_days`, for every type with a ledger entry). No permission key applies
 because only the caller's record is read; there is no user parameter, and

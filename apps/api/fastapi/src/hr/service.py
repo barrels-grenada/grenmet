@@ -245,6 +245,7 @@ async def my_employment(
         organisation_id=employment.organisation_id,
         status=employment.status,
         position=employment.position,
+        department_id=employment.department_id,
         department_name=department_name,
         employment_type=employment.employment_type,
         start_date=employment.start_date,

@@ -19,6 +19,7 @@ import {
 } from "@/lib/work-queue";
 import {
   countCalls,
+  type Handler,
   json,
   loginBody,
   ORIGIN,
@@ -85,7 +86,7 @@ function stored() {
   };
 }
 
-function routes(overrides: Record<string, () => Response> = {}) {
+function routes(overrides: Record<string, Handler> = {}) {
   return {
     [SHIFTS]: () => json(200, [shift]),
     [VISITS]: () => json(200, [visit]),

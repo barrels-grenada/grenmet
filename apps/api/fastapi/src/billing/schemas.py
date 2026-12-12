@@ -288,4 +288,6 @@ class BookingsPricing(BaseModel):
     premium_monthly_minor: int
     premium_messages_included: int
     premium_features: list[str]
+    #: The part of ``premium_features`` that is built; the rest is coming soon.
+    premium_features_available: list[str]
     quote: BookingsPriceQuote | None = None

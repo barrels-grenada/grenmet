@@ -47,8 +47,10 @@ run queues nothing new. It is a **dry run unless `--send` is given**. A send is 
 with nothing queued, when the first invoice is under 14 days away, or `EMAIL_RENDER_URL`
 or `BOOKINGS_APP_URL` is unset (the template has no Jinja fallback). Suppressed
 addresses are skipped and listed: reach those owners directly. Only subscriptions still
-on the old flat price (no bought logins recorded, no Premium) are mailed; one already on
-the new items or with Premium is skipped and listed as "contact directly", because the
+on the old flat price (no bought logins recorded, no Premium, created before 10 Dec 2026
+UTC, the day before checkout sold the new prices; `NEW_PRICES_LAUNCHED` in the sender) are
+mailed; one already on the new items, with Premium, or created on or after that date
+(bought logins were only recorded from 11 Dec, so its plan is unknown) is skipped and listed as "contact directly", because the
 letter's figures would be wrong for it. The output masks addresses (`a***@domain`);
 add `--show-emails` to print them in full.
 

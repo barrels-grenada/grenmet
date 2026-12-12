@@ -73,3 +73,41 @@ export function parseDaysRequested(value: string): number | null | "invalid" {
   }
   return days;
 }
+
+/** More than this many co-approvers is refused before sending. */
+export const MAX_CO_APPROVERS = 10;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** True for a canonical UUID, the form of a signature version and a user ID. */
+export function isUuid(value: string): boolean {
+  return UUID.test(value);
+}
+
+/**
+ * The co-approvers ticked on the form: each must be a user ID, duplicates are
+ * dropped, and the person cannot name themselves. Whether each one is an active
+ * employee of the organisation is the API's check. Returns the IDs, or the
+ * message to show.
+ */
+export function parseCoApprovers(
+  values: readonly string[],
+  selfUserId: string
+): { ok: true; userIds: string[] } | { ok: false; message: string } {
+  const userIds = [...new Set(values.map((value) => value.trim()))].filter(
+    (value) => value !== ""
+  );
+  if (!userIds.every(isUuid)) {
+    return { ok: false, message: "Choose co-approvers from the list." };
+  }
+  if (userIds.some((id) => id.toLowerCase() === selfUserId.toLowerCase())) {
+    return { ok: false, message: "You cannot co-approve your own request." };
+  }
+  if (userIds.length > MAX_CO_APPROVERS) {
+    return {
+      ok: false,
+      message: `Choose at most ${MAX_CO_APPROVERS} co-approvers.`,
+    };
+  }
+  return { ok: true, userIds };
+}

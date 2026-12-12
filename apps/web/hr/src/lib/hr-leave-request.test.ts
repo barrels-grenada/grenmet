@@ -50,12 +50,17 @@ function workingDaysBody(days: number) {
   };
 }
 
+const VERSION = "55555555-5555-4555-8555-555555555555";
+const COLLEAGUE = "66666666-6666-4666-8666-666666666666";
+
 const FIELDS = {
+  coApproverUserIds: [] as string[],
   daysRequested: null,
   departmentId: "dept-1",
   endDate: "2026-12-24",
   leaveType: "VACATION" as const,
   note: "",
+  signatureVersion: VERSION,
   startDate: "2026-12-21",
 };
 
@@ -112,9 +117,33 @@ describe("submitLeaveRequest", () => {
       days_requested: "4",
       reason: null,
       as_draft: false,
+      signature_version: VERSION,
+      co_approver_user_ids: [],
     });
-    expect(created[0]).not.toHaveProperty("signature_version");
-    expect(created[0]).not.toHaveProperty("co_approver_user_ids");
+  });
+
+  it("sends the chosen co-approvers with the signature version", async () => {
+    await submitLeaveRequest("tok-1", {
+      ...FIELDS,
+      coApproverUserIds: [COLLEAGUE],
+    });
+    expect(created[0]).toMatchObject({
+      signature_version: VERSION,
+      co_approver_user_ids: [COLLEAGUE],
+    });
+  });
+
+  it("passes on the API's refusal of a changed signature", async () => {
+    createReply = problem(
+      400,
+      "Your saved signature changed or was deleted. Review it again before signing."
+    );
+    expect(await submitLeaveRequest("tok-1", FIELDS)).toEqual({
+      ok: false,
+      reason: "refused",
+      message:
+        "Your saved signature changed or was deleted. Review it again before signing.",
+    });
   });
 
   it("sends typed days and the note without counting working days", async () => {

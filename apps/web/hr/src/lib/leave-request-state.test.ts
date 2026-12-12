@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   checkLeaveDates,
   FORM_LEAVE_TYPES,
+  isUuid,
+  parseCoApprovers,
   parseDaysRequested,
 } from "@/lib/leave-request-state";
 
@@ -49,5 +51,30 @@ describe("FORM_LEAVE_TYPES", () => {
   it("leaves out professional appointment, which needs a sub-type", () => {
     expect(FORM_LEAVE_TYPES).not.toContain("PROFESSIONAL_APPOINTMENT");
     expect(FORM_LEAVE_TYPES).toContain("VACATION");
+  });
+});
+
+describe("parseCoApprovers", () => {
+  const SELF = "22222222-2222-4222-8222-222222222222";
+  const ANN = "66666666-6666-4666-8666-666666666666";
+
+  it("accepts none, and drops blanks and duplicates", () => {
+    expect(parseCoApprovers([], SELF)).toEqual({ ok: true, userIds: [] });
+    expect(parseCoApprovers([ANN, " ", ANN], SELF)).toEqual({
+      ok: true,
+      userIds: [ANN],
+    });
+  });
+
+  it("refuses the person themselves, in any letter case", () => {
+    expect(parseCoApprovers([SELF.toUpperCase()], SELF)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("refuses anything that is not a user ID", () => {
+    expect(parseCoApprovers(["../admin"], SELF)).toMatchObject({ ok: false });
+    expect(isUuid(ANN)).toBe(true);
+    expect(isUuid(`${ANN}x`)).toBe(false);
   });
 });

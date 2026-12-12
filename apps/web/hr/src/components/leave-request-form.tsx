@@ -4,8 +4,15 @@ import type { LeaveType } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { type FormEvent, useActionState, useId, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useActionState,
+  useId,
+  useState,
+} from "react";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
 import {
   checkLeaveDates,
@@ -17,6 +24,18 @@ import {
 } from "@/lib/leave-request-state";
 import { codeLabel } from "@/lib/my-record-format";
 
+/** The person's saved signature, as the page read it. */
+export type SignatureChoice =
+  | { state: "saved"; imageDataUrl: string; version: string }
+  | { state: "missing" }
+  | { state: "unavailable" };
+
+/** Colleagues offered as co-approvers: only a user ID and a name each. */
+export type CoApproverChoices =
+  | { state: "ready"; choices: { name: string; userId: string }[] }
+  | { state: "not-granted" }
+  | { state: "unavailable" };
+
 const FIELD_CLASS =
   "border-input bg-background block min-h-11 w-full rounded-md border px-3";
 
@@ -24,13 +43,22 @@ const FIELD_CLASS =
  * The staff leave request form. A plain form with a server action, so it
  * submits with scripts off; with scripts on it checks the dates first. The
  * department is shown from the person's own employment and is not a field.
+ * Co-approvers are plain checkboxes and signing is a consent checkbox that
+ * sends the saved signature version shown, so both work with scripts off.
  */
 export function LeaveRequestForm({
+  coApprovers,
   departmentName,
   orgSlug,
+  signature,
+  signatureHref,
 }: {
+  coApprovers: CoApproverChoices;
   departmentName: string;
   orgSlug: string;
+  signature: SignatureChoice;
+  /** The portal screen where a signature is saved; absent when not configured. */
+  signatureHref?: string;
 }) {
   const id = useId();
   const [state, action, pending] = useActionState<LeaveRequestState, FormData>(
@@ -158,9 +186,11 @@ export function LeaveRequestForm({
           ? "Enter the jury summons reference."
           : "Needed for jury duty and other leave."}
       </p>
+      <CoApproverField choices={coApprovers} id={id} />
+      <SignatureField href={signatureHref} id={id} signature={signature} />
       <div>
-        <Button disabled={pending} type="submit">
-          {pending ? "Sending…" : "Send leave request"}
+        <Button disabled={pending || signature.state !== "saved"} type="submit">
+          {pending ? "Sending…" : "Sign and send leave request"}
         </Button>
       </div>
       {message ? (
@@ -169,5 +199,133 @@ export function LeaveRequestForm({
         </p>
       ) : null}
     </form>
+  );
+}
+
+function CoApproverField({
+  choices,
+  id,
+}: {
+  choices: CoApproverChoices;
+  id: string;
+}) {
+  let body: ReactNode;
+  if (choices.state === "unavailable") {
+    body = (
+      <p className="text-muted-foreground text-sm">
+        We could not load your colleagues just now. You can send the request
+        without co-approvers, or refresh the page to try again.
+      </p>
+    );
+  } else if (choices.state === "not-granted") {
+    body = (
+      <p className="text-muted-foreground text-sm">
+        You cannot choose co-approvers here. Your request goes to your
+        department&apos;s approvers.
+      </p>
+    );
+  } else if (choices.choices.length === 0) {
+    body = (
+      <p className="text-muted-foreground text-sm">
+        No colleagues in your department to choose.
+      </p>
+    );
+  } else {
+    body = (
+      <div className="grid max-h-64 gap-1 overflow-y-auto rounded-md border p-2">
+        {choices.choices.map((choice) => (
+          <label
+            className="flex min-h-11 items-center gap-3 rounded-md px-2"
+            htmlFor={`${id}-co-${choice.userId}`}
+            key={choice.userId}
+          >
+            <input
+              className="size-4"
+              id={`${id}-co-${choice.userId}`}
+              name="co_approver_user_ids"
+              type="checkbox"
+              value={choice.userId}
+            />
+            {choice.name}
+          </label>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <fieldset aria-describedby={`${id}-co-hint`} className="grid gap-2">
+      <legend className="text-sm font-medium">Co-approvers (optional)</legend>
+      <p className="text-muted-foreground text-sm" id={`${id}-co-hint`}>
+        Everyone you tick must approve before your request goes to your
+        department&apos;s approvers.
+      </p>
+      {body}
+    </fieldset>
+  );
+}
+
+function SignatureField({
+  href,
+  id,
+  signature,
+}: {
+  href: string | undefined;
+  id: string;
+  signature: SignatureChoice;
+}) {
+  if (signature.state === "unavailable") {
+    return (
+      <p className="text-muted-foreground" role="alert">
+        We could not load your saved signature just now. Refresh the page to try
+        again.
+      </p>
+    );
+  }
+  if (signature.state === "missing") {
+    return (
+      <div className="space-y-1">
+        <p className="text-sm font-medium">Signature</p>
+        <p className="text-muted-foreground text-sm">
+          Save your signature before you send a leave request.{" "}
+          {href ? (
+            <a
+              className="font-medium underline-offset-4 hover:underline"
+              href={href}
+            >
+              Save it in your staff portal profile
+            </a>
+          ) : (
+            "Save it in your staff portal profile."
+          )}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="text-sm font-medium">Signature</legend>
+      <Image
+        alt="Your saved signature"
+        className="bg-background rounded-md border object-contain dark:invert"
+        height={90}
+        src={signature.imageDataUrl}
+        unoptimized
+        width={240}
+      />
+      <input name="signature_version" type="hidden" value={signature.version} />
+      <label
+        className="flex min-h-11 items-center gap-3"
+        htmlFor={`${id}-sign`}
+      >
+        <input
+          className="size-4"
+          id={`${id}-sign`}
+          name="sign_consent"
+          required
+          type="checkbox"
+        />
+        I sign this leave request with my saved signature.
+      </label>
+    </fieldset>
   );
 }

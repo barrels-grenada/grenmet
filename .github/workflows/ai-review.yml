@@ -1,5 +1,5 @@
 # Retained as a manual retirement notice so re-enabling this workflow cannot
-# restart API billing. Subscription review runs on the trusted local worker.
+# restart API billing. Advisory subscription review runs on the trusted local worker.
 name: AI review
 
 on:
@@ -13,5 +13,5 @@ jobs:
     name: API review retired
     runs-on: ubuntu-latest
     steps:
-      - name: Subscription review owns the merge decision
-        run: echo 'Use scripts/agents/review-worker.mjs; this workflow makes no model calls.'
+      - name: Review worker is advisory; review-gate.mjs and the fresh-context review decide merges
+        run: echo 'Advisory review runs in scripts/agents/review-worker.mjs; merges follow scripts/agents/review-gate.mjs. This workflow makes no model calls.'

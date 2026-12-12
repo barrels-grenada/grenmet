@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
 from src.auth.models import User
+from src.auth.policy import require_permission
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict, TooManyReports
@@ -377,15 +378,20 @@ async def photo_link(
     return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)
 
 
+VISIT_PHOTOS_OPEN = "janitorial.visit_photos.open"
+
+
 async def visit_photo_link(
     session: AsyncSession, user: User, visit_id: UUID, photo_id: UUID
 ) -> schemas.PhotoLink:
     """A short-lived link to one photo of a visit the supervisor can see.
 
-    Same rule as a problem photo: ``janitorial.shifts.manage`` and the area's
-    building in scope. Anything else is the same 404.
+    Needs ``janitorial.visit_photos.open`` (no role holds it by default) and the
+    area's building in scope; ``janitorial.shifts.manage`` alone is not enough.
+    Superusers pass the key check and see every building, as for problem photos.
+    Anything else out of scope is the same 404.
     """
-    access.require_shifts(user)
+    require_permission(current_user=user, permission_key=VISIT_PHOTOS_OPEN)
     found = (
         await session.execute(
             select(ProofPhoto, Area)

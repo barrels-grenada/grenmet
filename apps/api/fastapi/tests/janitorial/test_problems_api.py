@@ -25,6 +25,8 @@ pytestmark = pytest.mark.usefixtures("clock")
 
 REPORT = {"areaId": 10, "category": "spill", "description": "Water on the floor"}
 PUBLIC = "/public/problems"
+VISIT_PHOTOS = "janitorial.visit_photos.open"
+VISIT_VIEWER = (*SUPERVISOR, VISIT_PHOTOS)
 
 
 @pytest.fixture(autouse=True)
@@ -872,7 +874,7 @@ async def test_a_supervisor_with_the_building_can_fetch_its_visit_photo(
             f"{BASE}/grants", json={"email": "sup@gaa.example.com", "buildingIds": [2]}
         )
     tower, terminal = visits["tower"], visits["terminal"]
-    async with api(*SUPERVISOR, user_id=sup.id) as client:
+    async with api(*VISIT_VIEWER, user_id=sup.id) as client:
         own = await client.get(f"{BASE}/visits/{tower}/photos/{photo['tower']}/link")
         other_site = await client.get(
             f"{BASE}/visits/{terminal}/photos/{photo['terminal']}/link"
@@ -881,7 +883,7 @@ async def test_a_supervisor_with_the_building_can_fetch_its_visit_photo(
             f"{BASE}/visits/{tower}/photos/{photo['terminal']}/link"
         )
         unknown = await client.get(f"{BASE}/visits/{tower}/photos/{uuid4()}/link")
-    async with api(*SUPERVISOR, user_id=outsider.id) as client:  # no grants
+    async with api(*VISIT_VIEWER, user_id=outsider.id) as client:  # no grants
         ungranted = await client.get(
             f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
         )
@@ -889,9 +891,42 @@ async def test_a_supervisor_with_the_building_can_fetch_its_visit_photo(
         by_cleaner = await client.get(
             f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
         )
+    async with api(*SUPERVISOR, user_id=sup.id) as client:  # grant, but no key
+        no_key = await client.get(f"{BASE}/visits/{tower}/photos/{photo['tower']}/link")
+    async with api(*MANAGER) as client:  # scope.manage sees all buildings, no key
+        manager_no_key = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
+        )
+    async with api(*MANAGER, VISIT_PHOTOS, user_id=uuid4()) as client:
+        manager_with_key = await client.get(
+            f"{BASE}/visits/{terminal}/photos/{photo['terminal']}/link"
+        )
+    async with api(*SUPERVISOR, superuser=True, user_id=uuid4()) as client:
+        root = await client.get(
+            f"{BASE}/visits/{terminal}/photos/{photo['terminal']}/link"
+        )
+    async with api(*MANAGER) as client:
+        grants = (await client.get(f"{BASE}/grants")).json()
+        for grant in grants:
+            if grant["userId"] == str(sup.id):
+                await client.post(f"{BASE}/grants/{grant['id']}/revoke")
+    async with api(*VISIT_VIEWER, user_id=sup.id) as client:
+        revoked = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
+        )
+    assert no_key.status_code == 403
+    assert manager_no_key.status_code == 403
+    assert manager_with_key.status_code == 200
+    assert root.status_code == 200
+    assert revoked.status_code == 404
     assert own.status_code == 200
     assert own.json()["url"] == f"https://files.example.test/{file_ids['tower']}"
-    assert served == [(file_ids["tower"], orgs["other-cleaners"], "janitorial-photo")]
+    assert served[0] == (
+        file_ids["tower"],
+        orgs["other-cleaners"],
+        "janitorial-photo",
+    )
+    assert len(served) == 3  # own, manager with the key, superuser
     assert other_site.status_code == 404
     assert crossed.status_code == 404
     assert unknown.status_code == 404

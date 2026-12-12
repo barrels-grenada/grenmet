@@ -217,7 +217,7 @@ async def problem_photo_link(
     "/visits/{visit_id}/photos/{photo_id}/link",
     response_model=schemas.PhotoLink,
     summary="Get a short-lived link to a visit photo",
-    description="Returns a signed link (5 minutes) to one photo of an area visit. Needs janitorial.shifts.manage and the area's building in scope; it does not need membership of the contractor's organisation. Anything else, including an unknown photo, is a 404. At most 120 a minute per account.",
+    description="Returns a signed link (5 minutes) to one photo of an area visit. Needs janitorial.visit_photos.open (not janitorial.shifts.manage) and the area's building in scope; it does not need membership of the contractor's organisation. Without the key 403; an unknown photo or a building out of scope is a 404. At most 120 a minute per account.",
     responses={**FORBIDDEN, **NOT_FOUND, **UNAVAILABLE},
 )
 @limiter.limit(

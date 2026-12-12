@@ -50,7 +50,7 @@ export function eregisterReviewRegisterDayMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.qc`.
+ * @description Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. When `seen` (id and `updated_at` as loaded) is sent, a record saved or added since is skipped and counted as `skipped_changed`, not marked. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record review key does not allow it).
  * @summary Record a review of every reviewable SYNOP of one day
  * {@link /api/v1/eregister/observations/review-day}
  */

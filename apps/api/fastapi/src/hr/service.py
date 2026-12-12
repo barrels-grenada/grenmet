@@ -87,7 +87,9 @@ from .schemas import (
 async def create_department(
     *, session: AsyncSession, current_user: User, payload: DepartmentCreate
 ) -> Department:
-    require_permission(current_user=current_user, permission_key="user.manage")
+    require_permission(
+        current_user=current_user, permission_key="hr.departments.manage"
+    )
     existing = await session.get(Department, payload.id)
     if existing:
         raise HRValidationError(hr_constants.ERROR_DEPARTMENT_ALREADY_EXISTS)
@@ -95,7 +97,7 @@ async def create_department(
         session, current_user, payload.organisation_id
     )
     await require_organisation_permission(
-        session, current_user, organisation_id, "user.manage"
+        session, current_user, organisation_id, "hr.departments.manage"
     )
     department = Department(
         id=payload.id,
@@ -120,12 +122,18 @@ async def update_department(
     department_id: str,
     payload: DepartmentUpdate,
 ) -> Department:
-    require_permission(current_user=current_user, permission_key="user.manage")
+    require_permission(
+        current_user=current_user, permission_key="hr.departments.manage"
+    )
     department = await session.get(Department, department_id)
     if not department:
         raise DepartmentNotFoundError()
     await require_organisation_permission(
-        session, current_user, department.organisation_id, "user.manage", department.id
+        session,
+        current_user,
+        department.organisation_id,
+        "hr.departments.manage",
+        department.id,
     )
     department.name = payload.name
     department.updated_at = utc_now()
@@ -237,6 +245,7 @@ async def my_employment(
         organisation_id=employment.organisation_id,
         status=employment.status,
         position=employment.position,
+        department_id=employment.department_id,
         department_name=department_name,
         employment_type=employment.employment_type,
         start_date=employment.start_date,

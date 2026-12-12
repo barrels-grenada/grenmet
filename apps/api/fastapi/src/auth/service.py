@@ -30,6 +30,7 @@ from src.auth.audit_events import PASSWORD_CHANGED, record_auth_event
 from src.auth.config import auth_settings
 from src.auth.eligibility import (
     has_effective_permission,
+    holds_user_admin_key,
     is_eligible_for_app,
     is_staff_eligible,
     request_staff_access,
@@ -146,6 +147,7 @@ __all__ = [
     "get_users",
     "get_users_by_ids",
     "has_effective_permission",
+    "holds_user_admin_key",
     "is_eligible_for_app",
     "is_session_active",
     "is_staff_eligible",

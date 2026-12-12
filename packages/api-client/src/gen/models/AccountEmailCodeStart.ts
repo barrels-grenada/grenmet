@@ -16,7 +16,7 @@ export type AccountEmailCodeStart = {
   email: string;
   first_name?: string | null;
   last_name?: string | null;
-  turnstile_token?: string | null;
   terms_version?: string | null;
   privacy_version?: string | null;
+  turnstile_token?: string | null;
 };

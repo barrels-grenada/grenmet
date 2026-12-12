@@ -1,5 +1,15 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Page,
+  type Response,
+} from "@playwright/test";
 import { claimTotp } from "../kit/totp";
+import {
+  accessHeadersFor,
+  type CloudflareAccessCredentials,
+  routeEventsRequest,
+} from "./access-headers";
 import {
   conditionsFor,
   type NetworkProfileName,
@@ -34,6 +44,17 @@ export interface StagingOptions {
   adminAccount: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
+  /**
+   * The Cloudflare Access service token for the Events site (CF_ACCESS_CLIENT_ID
+   * and CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to the exact
+   * Events origin (access-headers.ts); never printed.
+   */
+  cloudflareAccess: CloudflareAccessCredentials | undefined;
+  /**
+   * True only in the journeys that reach the Events site (access-headers.ts
+   * EVENTS_ACCESS_USE). Off everywhere else, so no other journey carries the token.
+   */
+  eventsAccess: boolean;
   /**
    * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
@@ -128,6 +149,53 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   requireAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
+  cloudflareAccess: [undefined, { option: true }],
+  eventsAccess: [false, { option: true }],
+  // Adds the Access headers to requests for the Events origin, and only in the
+  // journeys that opt in (eventsAccess). The request is made with Node's fetch, not
+  // a Playwright request, so no Playwright log can hold the headers; see
+  // routeEventsRequest for the redirect and error rules.
+  accessHeaders: [
+    async ({ context, cloudflareAccess, eventsAccess, stagingDomain }, use) => {
+      if (
+        eventsAccess &&
+        accessHeadersFor(
+          `https://events.${stagingDomain}/`,
+          stagingDomain,
+          cloudflareAccess
+        )
+      ) {
+        await context.route(
+          `https://events.${stagingDomain}/**`,
+          async (route) => {
+            const request = route.request();
+            const decision = await routeEventsRequest(
+              {
+                url: request.url(),
+                method: request.method(),
+                headers: request.headers(),
+                body: request.postDataBuffer(),
+              },
+              { domain: stagingDomain, credentials: cloudflareAccess }
+            );
+            if (decision.kind === "fallback") {
+              await route.fallback();
+            } else if (decision.kind === "abort") {
+              await route.abort("failed").catch(() => undefined);
+            } else {
+              await route.fulfill({
+                status: decision.status,
+                headers: decision.headers,
+                body: Buffer.from(decision.body),
+              });
+            }
+          }
+        );
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   printixRehearsal: [undefined, { option: true }],
 });
 
@@ -147,6 +215,17 @@ export function watchPageErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
   return errors;
+}
+
+/** The URLs a navigation was redirected through, newest first (the final address is not included). */
+export function redirectChain(response: Response | null): string[] {
+  const urls: string[] = [];
+  let hop = response?.request().redirectedFrom() ?? null;
+  while (hop) {
+    urls.push(hop.url());
+    hop = hop.redirectedFrom();
+  }
+  return urls;
 }
 
 /** Images that finished loading but have no pixels (a broken src). */
@@ -209,12 +288,32 @@ export async function signInWithPassword(
   if (account.totpSecret) {
     await enterAuthenticatorCode(page, account.totpSecret);
   }
+  await answerAgreeScreen(page);
+}
+
+const AGREE_PAGE = /\/agree(\?|$)/u;
+const AGREE_BUTTON = /^agree$/iu;
+
+/**
+ * An account that has not agreed to the current Terms lands on the auth host's
+ * /agree screen after its sign-in (#3419). Wait until the sign-in either reaches
+ * the portal or shows /agree, then click Agree when it is shown. Mirrors
+ * apps/web/auth/e2e/agree.ts.
+ */
+async function answerAgreeScreen(page: Page): Promise<void> {
+  await page.waitForURL(
+    (url) => !url.hostname.startsWith("auth.") || AGREE_PAGE.test(url.href),
+    { timeout: STEP_TIMEOUT_MS }
+  );
+  if (AGREE_PAGE.test(page.url())) {
+    await page.getByRole("button", { name: AGREE_BUTTON }).click();
+  }
 }
 
 /**
  * Waits for the authenticator step after a password, or for the redirect away
- * from the auth host when the account was not asked for a code. Fails when
- * neither happens within STEP_TIMEOUT_MS.
+ * from the auth host (or to /agree) when the account was not asked for a code.
+ * Fails when neither happens within STEP_TIMEOUT_MS.
  */
 async function enterAuthenticatorCode(
   page: Page,
@@ -226,9 +325,10 @@ async function enterAuthenticatorCode(
       .waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS })
       .then(() => true),
     page
-      .waitForURL((url) => !url.hostname.startsWith("auth."), {
-        timeout: STEP_TIMEOUT_MS,
-      })
+      .waitForURL(
+        (url) => !url.hostname.startsWith("auth.") || AGREE_PAGE.test(url.href),
+        { timeout: STEP_TIMEOUT_MS }
+      )
       .then(() => false),
   ]);
   if (!asked) {

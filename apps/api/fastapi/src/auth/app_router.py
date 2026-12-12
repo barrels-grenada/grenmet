@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, status
 from starlette.requests import Request
 
-from src.auth import app_service, cms_access
+from src.auth import app_service, cms_access, terms
 from src.auth.app_dependencies import OptionalBearer, unauthorized, user_for_app
 from src.auth.app_schemas import (
     AccountAppPublic,
@@ -112,7 +112,11 @@ async def app_email_code_start(
     *, request: Request, session: SessionDep, app: AppDep, body: AppEmailCodeStart
 ) -> Message:
     return await app_service.email_code_start(
-        session=session, app=app, body=body, client_ip=mail_limit_address(request)
+        session=session,
+        app=app,
+        body=body,
+        client_ip=mail_limit_address(request),
+        agreement=terms.Agreement(body.terms_version, body.privacy_version),
     )
 
 

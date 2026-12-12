@@ -160,12 +160,35 @@ Every PR, in this order:
    recap. A run never ends leaving an open PR nobody was told about (#1990).
 
 Helpers (headers document the details): `land.mjs <num> --gate` gives the verdict
-(`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) and `--merge` merges when ready;
+(`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) and `--merge` merges when ready (a non-required check pending over 45 min is
+reported `stale` and does not block, #3508);
 `land-flow.mjs <num> [--dry-run]` runs the whole routine in code (CI repair is
 capped at two rounds; a third failed head prints "stop and report", exit 7);
 `attest.mjs` writes the `Security review:` line. A PR that changes a covered web
 app also needs the CI bot's UI smoke comment to say `passed` for that head
 (`--no-ui-check "<reason>"` overrides it).
+
+**Landing checklist** (lessons from the Sprint 2 framework review):
+
+- Every PR gets a `security-reviewer` pass, not only `risk:high`: see step 2
+  above. The gate cannot check it for other PRs, so the lead must.
+- The review-gate record is a PR comment from a separate reviewer agent in this
+  format: `**Fresh-context review**`, `Reviewer: <code-reviewer|security-reviewer>`,
+  `Head: <40-char sha>`, the findings, then `Verdict: ...`. The lead never
+  writes its own review record.
+- The risk tier comes from paths and is broader than the label. For example
+  `apps/web/hr` and `opspicture` come out `risk:high`, so they need the `risk:high`
+  security review set in [roles.md](roles.md).
+- Attesting edits the PR body and re-runs "Apply risk tier". Wait for the
+  "Apply risk tier" run on the head to finish, then rerun the review gate
+  (`scripts/agents/review-gate.mjs`) before merging.
+- Builders check `origin/dev` before building, so slices that are already
+  merged are not rebuilt.
+- New permission keys have three parts (`area.resource.action`, enforced by
+  `tests/test_permission_key_naming.py`). A bulk action gets its own key,
+  copied only from the old key's holders, never a key that more roles hold.
+- Owner-merge PRs: `land.mjs` prints `OWNER-MERGE` and refuses. Give the owner
+  `gh pr merge <n> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>`.
 
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
@@ -256,8 +279,8 @@ pinned to the PR head.
   Codex-authored one): advisory since 3 Dec 2026, never blocks (the Codex GitHub
   app is not connected, #1991). Run `node scripts/agents/codex-pr-review.mjs
   <num> --model gpt-6-luna` (owner, 9 Dec 2026: Luna at high effort, only
-  `risk:high` and agent-rules PRs, one at a time; the script default is still
-  `gpt-6-sol`); its header documents the sandbox, model, effort and exit codes. Exit 0
+  `risk:high` and agent-rules PRs, one at a time; the script default is the same);
+  its header documents the sandbox, model, effort and exit codes. Exit 0
   is evidence, not a gate. Scan its output for secrets and never paste it raw
   into this public repo. A directory kept with `--keep` holds the copied Codex
   login (`codex-home/auth.json`): delete it when done; redaction catches exact

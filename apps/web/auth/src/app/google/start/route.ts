@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
     const versions = await currentTermsVersions();
     const result = await googleStart({
       browser_binding: createHash("sha256").update(binding).digest("hex"),
-      // The button is the agreement (#3419); a new account needs these versions.
+      // Continuing with Google is the agreement (#3419); a new account needs these versions.
       ...versions,
     });
     const jar = await cookies();

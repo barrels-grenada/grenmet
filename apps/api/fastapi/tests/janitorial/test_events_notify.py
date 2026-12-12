@@ -300,5 +300,6 @@ async def test_the_notice_holds_no_description_photo_link_or_contact(
     assert notice is not None
     text = f"{notice.title} {notice.body}".lower()
     assert "water" not in text  # the description stays in the problem list
-    assert "http" not in text and "photo" not in text
+    assert "http" not in text
+    assert "photo" not in text
     assert "@" not in text  # no reporter or supervisor email

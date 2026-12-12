@@ -337,7 +337,10 @@ async def activate_totp_with_codes(
 
     A wrong authenticator code counts on ``lockout.factor_lockout`` (#1533). That key is
     checked first, so a locked account gets 429 even with the right code, and a right
-    code clears the count."""
+    code clears the count.
+
+    Activation clears every "Confirm it's you" stamp on the account's sessions (#3679):
+    one made without the new factor no longer counts."""
     from src.auth import totp
     from src.auth.account_security import record_factor_failure
     from src.exceptions import AppException
@@ -379,6 +382,23 @@ async def activate_totp_with_codes(
         )
         await session.flush()
     user.totp_enabled = True
+    # A "Confirm it's you" made before two-step was on used the password or an emailed
+    # code only, so it is not proof of the new factor (#3679): clear it on every session
+    # of the account, and the step-up stamp that proof wrote (a passkey's stamp names
+    # its credential and stays). The account row is locked above, then the sessions.
+    await session.execute(
+        update(AuthSession)
+        .where(AuthSession.user_id == user.id)
+        .values(identity_confirmed_at=None)
+    )
+    await session.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.user_id == user.id,
+            AuthSession.step_up_credential_id.is_(None),
+        )
+        .values(step_up_verified_at=None)
+    )
     from src.auth.account_security import make_recovery_codes, record_security
 
     recovery_codes = make_recovery_codes(user)

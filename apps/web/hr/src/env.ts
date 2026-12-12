@@ -13,6 +13,13 @@ export const env = createEnv({
     // cookie; the secret redeems single sign-on codes (unset switches sign-in
     // off). The API reads the same secret as HR_SSO_CLIENT_SECRET.
     AUTH_APP_URL: z.string().url().optional().default("http://localhost:3000"),
+    // The GMS/GAA staff portal, where the advanced HR screens still live
+    // (#2273). The Advanced page links there.
+    GAA_ADMIN_APP_URL: z
+      .string()
+      .url()
+      .optional()
+      .default("http://localhost:3001"),
     HR_SESSION_COOKIE_NAME: z.string().optional().default("hr_session"),
     // Deployment passes "" when the secret isn't set: treat that as off.
     HR_SSO_CLIENT_SECRET: z.preprocess(
@@ -33,6 +40,7 @@ export const env = createEnv({
     AUTH_API_URL: process.env.AUTH_API_URL,
     AUTH_API_V1_STR: process.env.AUTH_API_V1_STR,
     AUTH_APP_URL: process.env.AUTH_APP_URL,
+    GAA_ADMIN_APP_URL: process.env.GAA_ADMIN_APP_URL,
     HR_SESSION_COOKIE_NAME: process.env.HR_SESSION_COOKIE_NAME,
     HR_SSO_CLIENT_SECRET: process.env.HR_SSO_CLIENT_SECRET,
     NEXT_PUBLIC_SENTRY_DSN: readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"),

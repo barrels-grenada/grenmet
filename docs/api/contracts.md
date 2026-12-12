@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -24,13 +24,13 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 ## Scoped HR account administration
 
-`GET /api/v1/auth/users` calculates rows and counts from the caller's active employer and department `user.manage` assignments; per-ID reads and profile corrections use the same boundary. Global account creation, activation, credentials, app/platform privilege changes and deletion require a superuser. `POST /api/v1/auth/users` and `PATCH /api/v1/auth/users/{user_id}` never grant superuser status: `is_superuser: true` is refused with 403 (use a superuser invitation). `is_superuser: false` needs a superuser with an authenticator and a two-step sign-in, leaves one audit row, emails the other active superusers, and is refused with 409 when it would leave no active superuser. Deactivating the last active superuser (`is_active: false`) and `DELETE /api/v1/auth/users/{user_id}` are refused with 409 in the same way (#1481). `POST /api/v1/hr/setup/staff/{user_id}/offboard` needs `hr.setup.manage` but, for a superuser target, also a superuser caller with a two-step sign-in (403 otherwise, #1491); its last-superuser 409 uses generic wording, not the auth routes' text. Unplaced and personal accounts are excluded from departmental management.
+`GET /api/v1/auth/users` calculates rows and counts from the caller's active employer and department `user.manage` assignments; per-ID reads and profile corrections use the same boundary. Global account creation, activation, credentials, app/platform privilege changes and deletion require a superuser. Since #3424 (D2) the account actions have their own keys, copied to every `user.manage` role: `user.accounts.create` (`POST /auth/users` and the account step of `POST /hr/org/staff`), `user.accounts.deactivate` (`is_active: false`), `user.roles.assign` (`/auth/role-assignments` and the delegation ceiling), `user.sign_in_setup.issue` (sign-in setup links) and `hr.departments.manage` (`POST`/`PATCH /hr/departments`); `user.manage` alone keeps listing, reading and name corrections. `POST /api/v1/auth/users` and `PATCH /api/v1/auth/users/{user_id}` never grant superuser status: `is_superuser: true` is refused with 403 (use a superuser invitation). `is_superuser: false` needs a superuser with an authenticator and a two-step sign-in, leaves one audit row, emails the other active superusers, and is refused with 409 when it would leave no active superuser. Deactivating the last active superuser (`is_active: false`) and `DELETE /api/v1/auth/users/{user_id}` are refused with 409 in the same way (#1481). `POST /api/v1/hr/setup/staff/{user_id}/offboard` needs `hr.setup.manage` but, for a superuser target, also a superuser caller with a two-step sign-in (403 otherwise, #1491); its last-superuser 409 uses generic wording, not the auth routes' text. Unplaced and personal accounts are excluded from departmental management.
 
 **Editing a deleted account (#2906, #3457).** An account that was deleted (anonymised) cannot be edited: `PATCH /api/v1/auth/users/me`, `PATCH /api/v1/auth/users/me/profile`, `PATCH /api/v1/auth/users/{user_id}` and `PATCH /api/v1/hr/profile/me` answer 409 "That account has been deleted." and change nothing. Every edit takes the account row lock first (after the active superusers when a superuser would be deactivated or demoted), so an edit and a deletion never interleave; the HR save takes it even when it sends no name.
 
 `GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` also needs an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
-**Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`step_up_verified_at`, the ADR-0070 stamp, `AUTH_STEP_UP_MAX_AGE_MINUTES`) without signing anyone out. A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
+**Confirm it's you (#3083).** `POST /api/v1/auth/users/me/confirm` takes `{password?, email_code?, code?}` and stamps the request's own session (`identity_confirmed_at`, the confirm stamp the account checks read, valid for `AUTH_STEP_UP_MAX_AGE_MINUTES` and answered as `expires_at`; it also writes the ADR-0070 `step_up_verified_at` with no passkey named, which never satisfies an admin step-up on an account with no authenticator) without signing anyone out. Turning two-step on clears every confirm stamp of the account, and the step-up stamp a confirmation wrote, so a proof made without the new factor no longer counts (#3679). A password account sends its password; an account with none sends `email_code` from `POST /auth/users/me/confirm/code` (single use, sign-in mailbox cooldown and hourly cap); an account with two-step on also sends an authenticator `code` (recovery codes are refused). Wrong proofs count on the sign-in and factor lockouts (429 when locked, 5 a minute per account). `DELETE /auth/users/me` accepts a fresh stamp in place of a sign-in under ten minutes old; the 403 `recent_sign_in_required` body is unchanged. A fresh sign-in or stamp (same 403) is also required by `PATCH /auth/users/me` when it changes the email, `PATCH /auth/users/me/password`, `POST /auth/users/me/security/2fa/setup` and `POST /auth/users/me/email-change/code`. `POST .../2fa/disable` and `POST /auth/users/me/security/recovery-codes` need the confirm stamp itself (a recent sign-in alone gets the same 403; a passkey stamp does not count) or, instead of it, the full proof in the body: the password and an authenticator or recovery code (`code` sent; an account with no password also sends `email_code`, the code from `POST /auth/users/me/security/2fa/code`, on both routes), so someone who signed in with a recovery code after losing the app can still turn two-step off or replace the codes. Their old proofs are optional and still checked when sent: `password`, `code` and `email_code` (disable answers 422 for a password or emailed code with no authenticator code), `current_password` (password change). A password or email change keeps the requesting session signed in and ends every other one; `PATCH /auth/users/me/password` answers 400 for an account with no password. **New email:** `POST /auth/users/me/email-change/code` takes `{email}` and mails a 6-digit code to that NEW address (the reply is the same for an address another account uses; nothing is sent then). `PATCH /auth/users/me` with a different `email` needs that code as `email_code` (400 `email_change_proof_required` without it, 400 for a wrong, expired or used code, 409 if the address was taken meanwhile); the old address stays the sign-in and reset address until then, the proven address is marked verified and the old address is told. Sends and changes share 10 attempts an hour per account (429). The per-mailbox code cooldown and hourly cap answer the same 200 as a sent code and send nothing, so they say nothing about a mailbox. A completed change deletes the account's other pending email-change codes. `current_password` is no longer read for an email change. Studio sessions (#3618): an `app="bookings"` token may call `GET /auth/users/me/security`, `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` (`CONFIRM_IDENTITY_APPS`) and no other own-account route; `GET /auth/users/me/security` then returns only `has_password`, `totp_enabled` and `email_verified` (empty `sessions`, zero counts, no google or role flags).
 
 **Terms agreement (#3419).** `GET /api/v1/auth/terms/current` is public (60 a minute, `no-store`) and answers the two versions in force, `{terms_version, privacy_version}`; the API is the only source of versions. Sign-up and sign-in start (`POST /auth/email-code/start`, `POST /auth/google/start`) take them back as optional `terms_version` and `privacy_version`. A new account needs a version this API has published (current or past): anything else, or nothing, is a 400 and no account is made. A returning account signs in with or without them. A version is recorded only after the second factor passed. `GET` and `POST /auth/users/me/terms` report and record the signed-in account's agreement (409 when the versions posted are not the current ones); an account with no row or an older version is sent to the Agree screen.
 
@@ -817,7 +817,8 @@ Each event is one `audit_entry` under the account (`entity_type` `account`, `rec
 `password_sign_in`, `sign_in_failed`, `sign_in_locked`, `factor_failed`, `factor_locked`,
 `password_changed`, `password_reset`, `session_revoked`, `sessions_revoked_all`, plus the
 earlier `code_sign_in`, `totp_enabled`, `totp_disabled`, `recovery_code_used`,
-`recovery_replaced`, `step_up` and `step_up_failed`.
+`recovery_replaced`, `step_up`, `step_up_failed`, `identity_confirmed` and
+`identity_conf_failed` (a wrong "Confirm it's you" proof).
 
 - No password, code, token, hash, address or IP is written. A failed sign-in of an address
   with no account writes nothing.
@@ -1206,7 +1207,7 @@ the request, so a retry cannot refund twice. Follow it on the order's `refund_st
 
 The same `/events/org/*` routes also accept Barrels staff who hold a global staff key through a
 role (never implied for a superuser): orders list and detail `events.ops.settlement`, attendees
-`events.ops.door`, manual payment `events.ops.till`, refund and order cancel `events.ops.refunds`,
+`events.ops.door`, manual payment `events.ops.till`, refund `events.ops.refunds`, order cancel `events.ops.cancel` (#3424; a cancel that refunds money also needs `events.ops.refunds`, members `events.refunds.issue`, else 403),
 event cancel `events.ops.listings`. A member holding the organisation key is a member call;
 otherwise the staff path applies and an unknown organisation or missing staff key gives the member
 path's own answer (404, or 403 for a member without the key). Suspended organisation or `events`
@@ -1321,7 +1322,7 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   (superuser, `payments.connect.fees`) sets Barrels' fee in basis points, New Zealand only, at most the platform cap.
   WiPay (Grenada, ADR-0027 amendment, 21 Nov 2026): a business's own
   account, `GET /payments/org/merchant-accounts` and `PUT /payments/org/merchant-accounts/{provider}`
-  (organisation admin; secrets encrypted, never returned; 503 without the organisation secret keys);
+  (organisation admin; secrets encrypted, never returned; 503 without the organisation secret keys; the PUT also needs a fresh "Confirm it's you" on the session, 403 `recent_sign_in_required` otherwise, #3672);
   A refund the business made in its WiPay dashboard is recorded with `POST /payments/org/intents/{intent_id}/wipay-refunds` (organisation admin, Studio session `bookings`, key `payments.refund`; body `amount_minor`, `wipay_reference`, `refunded_on`, `reason`; 201 with the refund; a repeat of the same reference is the same refund; 409 for another amount, day or payment and for a non-WiPay payment; 422 above what was captured or for a future day). WiPay has no refund API, so no provider call is made.
   the customer returns to `GET /payments/public/returns/wipay` (browser redirect, hidden from
   OpenAPI, 303 to the business's page, 400 when WiPay's hash does not verify); live checkouts need
@@ -1681,7 +1682,7 @@ price. Premium features and keys may be added (additive).
 
 ### Barrels app subscriptions (ADR-0065)
 
-Barrels sells its own app plans (first plan: `bookings-monthly`, flat XCD 30.00 a month until the new price list is wired to Stripe, #2898)
+Barrels sells its own app plans (first plan: `bookings-monthly`; its `plan_price` row moves to XCD 20.00 a month when `bookingsplanprice20261212` deploys, matching the price list in `src/billing/bookings_pricing.py`; running subscriptions keep their Stripe price until the owner moves them, #2898)
 through Stripe Billing. Live money is intended for Bookings (ADR-0065, 11 Dec 2026
 amendment): `BILLING_STRIPE_LIVE_ENABLED=false` (default, and staging) accepts only test keys
 and refuses a live key with 503 before any request is sent; `true` accepts only live keys. Access is gated by the organisation role alone: an
@@ -2326,7 +2327,7 @@ organisation input and omits employers whose platform slug is missing. Individua
 HR operations continue to enforce their own permissions.
 
 `GET /api/v1/hr/me/employment?organisation_id=<id>` returns the caller's own live
-employment in that organisation: `status`, `position`, `department_name`,
+employment in that organisation: `status`, `position`, `department_id`, `department_name`,
 `employment_type`, `start_date`, `end_date` and `leave_balances` (`leave_type`,
 `balance_days`, for every type with a ledger entry). No permission key applies
 because only the caller's record is read; there is no user parameter, and
@@ -2344,7 +2345,7 @@ metadata correction and archive validate the stored filing organisation.
 
 Role assignment creation accepts an organisation ID or derives ownership from its
 department/employment when unambiguous. Management and listing use active scoped
-`user.manage` grants. `ALL` is organisation-wide; platform superusers remain global.
+`user.roles.assign` grants (split from `user.manage`, #3424). `ALL` is organisation-wide; platform superusers remain global.
 An assignment's organisation is immutable, department/org mismatches are rejected,
 and explicit null scope returns 400. Employment derives organisation from its
 department; transfers and supervisors across organisations are rejected.
@@ -2917,7 +2918,7 @@ is pending"): accepting the correction drops the held file (`failed`, "Replaced 
 correction before it was delivered"); rejecting the correction releases it so the
 original reading is retried as before.
 
-`POST .../{id}/bufr-override` (`eregister.qc`, never the observer of the observation or
+`POST .../{id}/bufr-override` (`eregister.bufr.override`, never the observer of the observation or
 of any observation it corrects) records a reviewer
 override of a failed or mismatched BUFR check with a required reason of 10 to 500
 characters after cleaning. It lets email and WIS2 send that record as it is; the
@@ -2939,6 +2940,20 @@ Recording and reading the register (`POST` and `GET
 `eregister.send`; anyone else gets `403`. A saved SYNOP shows on the public
 weather site as provisional, so a signed-in account alone is not enough.
 
+*Action keys (#3424, migration `eregistersplits20261212`).* Each action has its own
+key and no longer accepts the broad one: accept, reject, reopen, review and correct
+need `eregister.observations.accept`, `.reject`, `.reopen`, `.review` and `.correct`
+(any register key admitted them before, so every holder of `eregister.observe`,
+`eregister.qc` or `eregister.send` got all five); email and publish need
+`eregister.observations.email` and `.publish` (copied from `eregister.send`); the BUFR
+override needs `eregister.bufr.override` and station add, edit and settings need
+`eregister.stations.manage` (both copied from `eregister.qc`). Review-day has its own
+key, `eregister.days.review`, copied only from `eregister.qc` holders (migration
+`eregisterdaysreview20261216`; role `eregister-qc`). Observers and senders hold
+`eregister.observations.review` but cannot review a whole day. Apart from that
+key, nobody gained or lost access; an organisation can now narrow one
+action through roles.
+
 *Historical records (additive, 11 Nov 2026).* Register state `historical` marks imported
 archive records (the hourly sheet importer with `--historical`, or the one-off
 `scripts/mark_imported_historical.py` for drafts it saved earlier). They are official
@@ -2947,12 +2962,12 @@ as recorded: never sent (email and WIS2 answer `409` whatever
 (`state=draft,qc_pending`), cannot be accepted, rejected or reopened, but can be reviewed
 (`reviewed` or `query` with a note) and corrected (the original becomes `superseded`; the
 correction is saved as `historical` too). The `state` filter of the list accepts
-`historical`. `POST /api/v1/eregister/observations/review-day` (`eregister.qc`) takes
+`historical`. `POST /api/v1/eregister/observations/review-day` (`eregister.days.review`) takes
 `station_id`, `date` (a Grenada local day, `YYYY-MM-DD`), `outcome` (`reviewed` or
 `query`) and a `note` (required for a query); it marks every reviewable SYNOP of that
 day (historical, draft, qc_pending and accepted) that is not yet reviewed, skips the
 reviewer's own records and records already reviewed, audits each mark, and answers
-`{reviewed, skipped_own, skipped_already}`. Problems in a record do not exclude it. The call has no `updated_at` version check (a bulk action: records changed after the reviewer loaded the day are still marked), and it needs `eregister.qc`, while the single review also accepts `eregister.observe` and `eregister.send` holders. A correction of a historical record is saved as `historical`, so it is never sent or queued for acceptance. `GET .../public/current` ignores historical records.
+`{reviewed, skipped_own, skipped_already, skipped_changed}`. Problems in a record do not exclude it. The optional `seen` (a list of `{id, updated_at}` as loaded, at most 500) is the stale-record guard: when sent, a record missing from it or saved since (compared to the whole second, as in the single review) is skipped and counted in `skipped_changed`, never marked; omitted, nothing is guarded and `skipped_changed` is 0. The call needs `eregister.days.review` (the single review needs `eregister.observations.review`, which does not allow it). A correction of a historical record is saved as `historical`, so it is never sent or queued for acceptance. `GET .../public/current` ignores historical records.
 Public `PublicObservation.status` gains `historical`, and a month summary's
 `provisional` flag does not count historical records as provisional.
 
@@ -2983,7 +2998,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   hold the four amounts. 78958 is seeded by migration `eregister_0006`; another
   station's amounts are `null` (listed in `pending`) until staff enter them, and
   nothing is assumed for it. Reading needs register staff access; `PUT` needs
-  `eregister.qc` and all four keys (an explicit `null` clears one; a missing key is
+  `eregister.stations.manage` and all four keys (an explicit `null` clears one; a missing key is
   `422`, so `{}` can no longer clear everything). Each change writes a change-history
   entry (`eregister_station_settings`, readable by `eregister.qc` or
   `eregister.send`) with the amounts before and after and the actor.
@@ -2994,7 +3009,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   taken), `source_kind` (`manual` observer or `automatic`), `manual_hours_utc`
   (manual only and required, non-empty; the derived `schedule` is `manual`, `hybrid`
   or `automatic`) and `active`. An automatic station with hours, or a manual one with
-  none, is `422`. Reading needs register staff access; changes need `eregister.qc`
+  none, is `422`. Reading needs register staff access; changes need `eregister.stations.manage`
   and write a change-history entry (`eregister_station`, create or the fields before
   and after). The WIS2 publish gate refuses an inactive station. 78958 stays the
   manual station; the automatic station is added here once GMS confirms its WIGOS
@@ -3428,7 +3443,7 @@ system administrators retain full CMS access.
 - `POST /api/v1/auth/onboarding/{user_id}/admin-activate` (`authAdminActivateAccount`): superuser with an enrolled authenticator vouches for an existing active, non-superuser account (also one with `email_verification_required` true). Body `{reason, expected_email}` (reason 10 to 500 characters; `expected_email` must equal the account's address or the call is refused with 409, and it is stored in the audit entry). Clears `email_verification_required` and writes the `account_activation`/`activated` audit entry (actor, reason, `admin_override`), so `require_verified_or_admin_activated` passes (staff role, owner/admin membership); `email_verified_at` stays empty and the deposit and organiser-request gate (`require_verified_email`) still refuses. Idempotent (a repeat writes an `admin_activate_noop` audit entry); returns the onboarding status (`admin_activated`). 409 for inactive or superuser targets.
 - `POST /api/v1/auth/onboarding/{user_id}/resend-verification` (`authAdminResendVerification`): same caller rule and body; rate limited (5/minute). Sends the existing verification email again and answers `{delivered, message}` (`delivered: false` when mail is unconfigured or fails); audited as `resend_sent` / `resend_failed`.
 - `DELETE /api/v1/auth/onboarding/{user_id}/activation` (`authRevokeActivation`): superuser revokes outstanding links.
-- `POST /api/v1/auth/onboarding/{user_id}/sign-in-setup` (`authIssueSignInSetup`): holder of `user.manage` in scope (or a superuser) with an MFA-verified session (`get_current_mfa_user_manager`, enforced in every environment). Requires `identity_confirmed: true`; returns the same private-fragment URL shape (`/activate#token=`) and expiry once with `Cache-Control: no-store`. Valid for 24 hours, one use, replaces earlier sign-in links. Body `{identity_confirmed, reason?}`: a reason is required unless the email is unverified or password setup is pending, and must be 3 to 500 characters, or at least 10 when the email is verified (422 otherwise; 400 when identity is not confirmed). It is stored in the audit row as a sensitive field, so readers without `audit.view_sensitive` see it masked. Anyone privileged, holding `user.manage` or a department-manager-or-above role, or holding a permission the caller lacks, is refused (403) unless the caller is a superuser, as is a privileged account without an authenticator. A courtesy notice without the link goes to the address on file on issue and on completion. Out-of-scope and unknown ids return 404; the caller's own account, owners (unless the caller is a superuser), and inactive or ended-employment accounts are refused (403/409); 429 when the per-administrator (20 per hour) or per-account (5 per hour) limit is reached. Counters read the `sign_in_setup`/`issued` audit rows. Never verifies email, changes `email_verification_required`, grants roles or app access, or reveals the password to the administrator.
+- `POST /api/v1/auth/onboarding/{user_id}/sign-in-setup` (`authIssueSignInSetup`): holder of `user.sign_in_setup.issue` in scope (or a superuser) with an MFA-verified session (`get_current_mfa_sign_in_setup_issuer`, enforced in every environment). Requires `identity_confirmed: true`; returns the same private-fragment URL shape (`/activate#token=`) and expiry once with `Cache-Control: no-store`. Valid for 24 hours, one use, replaces earlier sign-in links. Body `{identity_confirmed, reason?}`: a reason is required unless the email is unverified or password setup is pending, and must be 3 to 500 characters, or at least 10 when the email is verified (422 otherwise; 400 when identity is not confirmed). It is stored in the audit row as a sensitive field, so readers without `audit.view_sensitive` see it masked. Anyone privileged, holding `user.manage` or a department-manager-or-above role, or holding a permission the caller lacks, is refused (403) unless the caller is a superuser, as is a privileged account without an authenticator. A courtesy notice without the link goes to the address on file on issue and on completion. Out-of-scope and unknown ids return 404; the caller's own account, owners (unless the caller is a superuser), and inactive or ended-employment accounts are refused (403/409); 429 when the per-administrator (20 per hour) or per-account (5 per hour) limit is reached. Counters read the `sign_in_setup`/`issued` audit rows. Never verifies email, changes `email_verification_required`, grants roles or app access, or reveals the password to the administrator.
 - `DELETE /api/v1/auth/onboarding/{user_id}/sign-in-setup` (`authRevokeSignInSetup`): same caller rule; cancels outstanding sign-in setup links (404 outside scope).
 - `POST /api/v1/auth/onboarding/activate` (`authConfirmActivation`): public, rate-limited; takes the one-use token and a 12–128 character password. Accepts both administrator activation links (`staff_activation`, 30 minutes) and sign-in setup links (`sign_in_setup`, 24 hours), dispatching on the challenge purpose. Requires an active eligible target and an active superuser issuer (activation) or an issuer still holding the scope and eligibility checks (sign-in setup), unchanged email and credentials. Atomically consumes proof, sets password, clears password setup (and, for activation, the email requirement), revokes sessions and outstanding challenges. Sign-in setup confirmation also revokes Google identities, remembered devices and API keys the account created (the squatting-retirement clean-up, #984), and keeps the authenticator and recovery codes. Does not verify email, approve pending staff, grant roles, change CMS access or reset MFA.
 

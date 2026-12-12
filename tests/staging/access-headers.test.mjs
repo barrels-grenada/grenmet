@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import {
+  accessHeadersFor,
+  EVENTS_ACCESS_USE,
+  routeEventsRequest,
+} from "./access-headers.ts";
+
+const DOMAIN = "staging.example.test";
+const CREDENTIALS = {
+  clientId: "access-test-client-id-01",
+  clientSecret: "access-test-client-secret-01",
+};
+const EXPECTED = {
+  "CF-Access-Client-Id": CREDENTIALS.clientId,
+  "CF-Access-Client-Secret": CREDENTIALS.clientSecret,
+};
+const EVENTS_URL = `https://events.${DOMAIN}/tickets?x=1`;
+
+/** A fetch stub that records each call and answers with `reply(url, init)`. */
+function fetchStub(reply) {
+  const calls = [];
+  const fetchImpl = (url, init) => {
+    calls.push({ url, init });
+    return Promise.resolve(reply(url, init));
+  };
+  return { calls, fetchImpl };
+}
+
+const ok = () =>
+  new Response("<h1>Events</h1>", {
+    status: 200,
+    headers: {
+      "content-type": "text/html",
+      "set-cookie": "session=abc; Path=/",
+      "content-encoding": "gzip",
+    },
+  });
+
+const routed = (url, extra = {}) => ({
+  url,
+  method: "GET",
+  headers: { accept: "text/html", host: `events.${DOMAIN}`, ...extra },
+  body: null,
+});
+
+test("the Events origin gets both headers", () => {
+  assert.deepEqual(accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS), EXPECTED);
+});
+
+test("other hosts, including the API and look-alike hosts, get none", () => {
+  for (const url of [
+    `https://api.${DOMAIN}/api/v1/health`,
+    `https://auth.${DOMAIN}/`,
+    `https://events.${DOMAIN}.evil.example.test/`,
+    `https://evil-events.${DOMAIN}/`,
+    `http://events.${DOMAIN}/`,
+    `https://events.${DOMAIN}:8443/`,
+    "not a url",
+  ]) {
+    assert.equal(accessHeadersFor(url, DOMAIN, CREDENTIALS), null, url);
+  }
+});
+
+test("nothing is sent when either credential is unset or empty", () => {
+  const url = `https://events.${DOMAIN}/`;
+  assert.equal(accessHeadersFor(url, DOMAIN, undefined), null);
+  assert.equal(
+    accessHeadersFor(url, DOMAIN, {
+      clientId: "",
+      clientSecret: CREDENTIALS.clientSecret,
+    }),
+    null
+  );
+  assert.equal(
+    accessHeadersFor(url, DOMAIN, {
+      clientId: CREDENTIALS.clientId,
+      clientSecret: "",
+    }),
+    null
+  );
+});
+
+test("the Events journey records no trace, screenshot or video", () => {
+  assert.equal(EVENTS_ACCESS_USE.eventsAccess, true);
+  assert.equal(EVENTS_ACCESS_USE.trace, "off");
+  assert.equal(EVENTS_ACCESS_USE.screenshot, "off");
+  assert.equal(EVENTS_ACCESS_USE.video, "off");
+});
+
+test("the Events origin is fetched with Node, with the headers, never following a redirect", async () => {
+  const stub = fetchStub(ok);
+  const decision = await routeEventsRequest(routed(EVENTS_URL), {
+    domain: DOMAIN,
+    credentials: CREDENTIALS,
+    fetchImpl: stub.fetchImpl,
+  });
+  assert.equal(stub.calls.length, 1);
+  const { url, init } = stub.calls[0];
+  assert.equal(url, EVENTS_URL);
+  assert.equal(init.redirect, "manual");
+  assert.ok(init.signal, "a timeout signal is set");
+  assert.equal(init.headers["CF-Access-Client-Id"], CREDENTIALS.clientId);
+  assert.equal(
+    init.headers["CF-Access-Client-Secret"],
+    CREDENTIALS.clientSecret
+  );
+  assert.equal(init.headers.accept, "text/html");
+  assert.equal(
+    init.headers.host,
+    undefined,
+    "the client's host header is dropped"
+  );
+  assert.equal(decision.kind, "fulfill");
+  assert.equal(decision.status, 200);
+  assert.equal(decision.headers["content-type"], "text/html");
+  assert.equal(
+    decision.headers["set-cookie"],
+    undefined,
+    "set-cookie is not copied"
+  );
+  assert.equal(decision.headers["content-encoding"], undefined);
+  assert.equal(new TextDecoder().decode(decision.body), "<h1>Events</h1>");
+});
+
+test("other origins and missing credentials fall back, and nothing is fetched", async () => {
+  const urls = [
+    `https://api.${DOMAIN}/api/v1/health`,
+    `https://events.${DOMAIN}.evil.example.test/`,
+  ];
+  for (const url of urls) {
+    const stub = fetchStub(ok);
+    const decision = await routeEventsRequest(routed(url), {
+      domain: DOMAIN,
+      credentials: CREDENTIALS,
+      fetchImpl: stub.fetchImpl,
+    });
+    assert.deepEqual(decision, { kind: "fallback" }, url);
+    assert.equal(stub.calls.length, 0, url);
+  }
+  const stub = fetchStub(ok);
+  const unset = await routeEventsRequest(routed(EVENTS_URL), {
+    domain: DOMAIN,
+    credentials: undefined,
+    fetchImpl: stub.fetchImpl,
+  });
+  assert.deepEqual(unset, { kind: "fallback" });
+  assert.equal(stub.calls.length, 0);
+});
+
+test("an Access redirect goes back to the browser as it is, once", async () => {
+  const login = "https://access.example.test/cdn-cgi/access/login";
+  const stub = fetchStub(
+    () => new Response(null, { status: 302, headers: { location: login } })
+  );
+  const decision = await routeEventsRequest(routed(EVENTS_URL), {
+    domain: DOMAIN,
+    credentials: CREDENTIALS,
+    fetchImpl: stub.fetchImpl,
+  });
+  assert.equal(stub.calls.length, 1, "the redirect is not followed");
+  assert.equal(decision.kind, "fulfill");
+  assert.equal(decision.status, 302);
+  assert.equal(decision.headers.location, login);
+});
+
+test("a failed fetch aborts, and the token never reaches the result", async () => {
+  const secret = CREDENTIALS.clientSecret;
+  const leaky = new Error(
+    `connect failed, sent CF-Access-Client-Secret: ${secret}`
+  );
+  leaky.cause = new Error(`cause echoes ${secret}`);
+  for (const thrown of [leaky, `string echoes ${secret}`]) {
+    const decision = await routeEventsRequest(routed(EVENTS_URL), {
+      domain: DOMAIN,
+      credentials: CREDENTIALS,
+      fetchImpl: () => Promise.reject(thrown),
+    });
+    assert.deepEqual(decision, { kind: "abort" });
+    assert.equal(JSON.stringify(decision).includes(secret), false);
+    assert.equal(
+      JSON.stringify(decision).includes(CREDENTIALS.clientId),
+      false
+    );
+  }
+});
+
+test("a timeout or unreadable body aborts too", async () => {
+  const decision = await routeEventsRequest(routed(EVENTS_URL), {
+    domain: DOMAIN,
+    credentials: CREDENTIALS,
+    fetchImpl: async () => ({
+      status: 200,
+      headers: new Headers(),
+      arrayBuffer: () => Promise.reject(new Error("socket closed")),
+    }),
+  });
+  assert.deepEqual(decision, { kind: "abort" });
+});
+
+test("the Events spec is the only spec that opts in to the token, at file level before its describes", () => {
+  const specs = readdirSync(new URL("./", import.meta.url)).filter((name) =>
+    name.endsWith(".spec.ts")
+  );
+  const optingIn = specs.filter((name) =>
+    readFileSync(new URL(`./${name}`, import.meta.url), "utf8").includes(
+      "EVENTS_ACCESS_USE"
+    )
+  );
+  assert.deepEqual(optingIn, ["products.spec.ts"]);
+  const source = readFileSync(
+    new URL("./products.spec.ts", import.meta.url),
+    "utf8"
+  );
+  const use = source.indexOf("test.use(EVENTS_ACCESS_USE)");
+  assert.ok(use >= 0, "the Events spec sets the options");
+  assert.ok(
+    use < source.indexOf("test.describe("),
+    "set at file level, before the describes"
+  );
+});

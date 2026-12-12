@@ -22,6 +22,7 @@ from src.dependencies import (
     CurrentUser,
     SessionDep,
     StepUpAdminUser,
+    TokenDep,
     require_global_permission,
     require_global_permission_step_up,
 )
@@ -43,7 +44,7 @@ from src.organisations.dependencies import (
 from src.pagination import PaginationDep
 from src.rate_limit import account_address, limiter, remember_account
 
-from . import merchant_accounts, schemas, service
+from . import confirmation, merchant_accounts, schemas, service
 from .connect import accounts as connect_accounts
 from .connect import disputes as connect_disputes
 from .connect import webhook as connect_webhook
@@ -391,7 +392,10 @@ async def list_merchant_accounts(
     description=(
         "Stores the business's WiPay account number, API key and webhook secret, "
         "encrypted. A blank secret keeps the stored one. 503 while the platform has no "
-        "secret keys. Live payments need the owner's approval before a checkout starts."
+        "secret keys. Live payments need the owner's approval before a checkout starts. "
+        'Needs a fresh "Confirm it\'s you" on the session '
+        "(`POST /auth/users/me/confirm`, within AUTH_STEP_UP_MAX_AGE_MINUTES); "
+        "403 `recent_sign_in_required` otherwise."
     ),
     operation_id="paymentsSaveMerchantAccount",
     responses={**WRITE_ERRORS, **_UNAVAILABLE},
@@ -402,8 +406,11 @@ async def save_merchant_account(
     org: PaymentsMerchantManager,
     provider: MerchantProvider,
     payload: schemas.MerchantAccountUpsert,
+    token: TokenDep,
 ) -> Any:
     del provider  # the path names the provider; WiPay is the only one
+    # Where the business is paid: a fresh "Confirm it's you" first (#3672).
+    await confirmation.require_merchant_account_confirmation(session, org.user, token)
     result = await merchant_accounts.save(
         session, organisation_id=org.organisation_id, actor=org.user, payload=payload
     )

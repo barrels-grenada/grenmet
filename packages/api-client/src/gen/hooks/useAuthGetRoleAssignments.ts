@@ -62,7 +62,7 @@ export function authGetRoleAssignmentsQueryOptions(
 }
 
 /**
- * @description Return role assignments, optionally filtered by user_id (within active user.manage scope).
+ * @description Return role assignments, optionally filtered by user_id (within active user.roles.assign scope).
  * @summary List role assignments
  * {@link /api/v1/auth/role-assignments}
  */

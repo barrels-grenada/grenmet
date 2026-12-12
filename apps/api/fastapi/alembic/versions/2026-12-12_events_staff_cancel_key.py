@@ -6,7 +6,7 @@ role that already exists, hence this data migration. Additive; the old key is
 kept; re-running is harmless.
 
 Revision ID: eventsstaffcancel20261212
-Revises: preferredname20261212
+Revises: bookingsplanprice20261212
 """
 
 import uuid
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "eventsstaffcancel20261212"
-down_revision = "preferredname20261212"
+down_revision = "bookingsplanprice20261212"
 branch_labels = None
 depends_on = None
 

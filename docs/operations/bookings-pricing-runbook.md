@@ -2,7 +2,7 @@
 
 **Status:** Active runbook (owner actions; nothing here has been applied yet)  
 **Owner:** Barrels platform  
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-12
 
 Agents never touch live Stripe; these steps are the owner's. Amounts: `apps/api/fastapi/src/billing/bookings_pricing.py` (ADR-0065 amendment, 10 Dec 2026).
 
@@ -19,10 +19,11 @@ Slice 2 (the plan page and checkout quantity) is built; this step and the notice
    the old flat price id: **replace it before release**, because until then a one-login checkout charges the old XCD 30), `bookings-monthly-extra-login:XCD` and
    `bookings-monthly-premium:XCD`. Checkout sends the base at quantity 1, the extra-login
    price at quantity staff logins minus one (left out at 0) and Premium at quantity 1;
-   a missing id answers 503 before Stripe is called, and the plan page hides checkout for a choice whose price is not listed. A repeat checkout with other options expires the old open session and makes a new one. Also update the `bookings-monthly`
-   `plan_price` row (still 3000, read as `amount_minor` in the subscription list) in the
-   same change. Do not edit or delete the old price: existing subscriptions
-   keep it until they are moved.
+   a missing id answers 503 before Stripe is called, and the plan page hides checkout for a choice whose price is not listed. A repeat checkout with other options expires the old open session and makes a new one. The `bookings-monthly`
+   `plan_price` row (read as `amount_minor` in the subscription list) is moved from 3000
+   to 2000 by migration `bookingsplanprice20261212` when the release deploys; it changes
+   no subscription and no Stripe id. Do not edit or delete the old Stripe price: existing
+   subscriptions keep it until they are moved.
 4. Move every subscription to the new items in one pass (everyone moves at once), with
    proration off, effective from the next invoice.
 5. Check the first new invoice for a two-login business and a Premium one.
@@ -39,18 +40,39 @@ Do not move subscriptions before the notice date.
 
 ## Send the notice (owner-triggered; nothing sends it by itself)
 
-The template is `bookings-price-notice` in `packages/email-templates` (see its tests
-for the fields: the minor units from the price endpoint, the business's staff logins,
-the old flat price in minor units, the first-invoice date). There is no FastAPI sender
-or Jinja fallback yet, by design: a send is a decision, not a job. To send:
+The sender is `src/bookings/price_notice.py` (template `bookings-price-notice`). It mails
+each active owner of a business with a paying Bookings subscription (Stripe subscription
+id set; active, past due or unpaid), once per owner and first-invoice date, so a repeat
+run queues nothing new. It is a **dry run unless `--send` is given**. A send is refused,
+with nothing queued, when the first invoice is under 14 days away, or `EMAIL_RENDER_URL`
+or `BOOKINGS_APP_URL` is unset (the template has no Jinja fallback). Suppressed
+addresses are skipped and listed: reach those owners directly. Only subscriptions still
+on the old flat price (no bought logins recorded, no Premium) are mailed; one already on
+the new items or with Premium is skipped and listed as "contact directly", because the
+letter's figures would be wrong for it. The output masks addresses (`a***@domain`);
+add `--show-emails` to print them in full.
 
-1. Pick the first-invoice date; it is at least 14 days after the send.
-2. List each Bookings business owner's name, address and staff-login count (read-only
-   query on the production replica or admin console).
-3. Render with `renderTemplate("bookings-price-notice", props)` per owner and send
-   through the transactional mail route you normally use, from a Barrels address with
-   the unsubscribe link. Check a preview for a one-, two- and three-login business first.
-4. Record the send date here before moving any subscription.
+**Pick the date once.** A send is deduplicated per owner and first-invoice date, so a
+send with a different date mails every owner again. The sender refuses a `--send` when
+notices were already queued for another date; pass `--force-new-date` only for a
+deliberate corrected notice.
+
+1. Pick the first-invoice date, at least 14 days after the send.
+2. Dry run in the production API container (from `apps/api/fastapi`), and check the list:
+
+   ```bash
+   python -m src.bookings.price_notice --first-invoice-date 2027-01-15 \
+     --sender-first-name <name> --postal-address "<postal address>"
+   ```
+
+   It prints one line per recipient (business, masked owner address, staff logins, old
+   and new monthly price, or why it is skipped) and the totals, and says if a send would
+   be refused.
+3. Preview the mail for a one-, two- and three-login business with
+   `renderTemplate("bookings-price-notice", props)` (the `PreviewProps` in the template).
+4. With the owner's approval, run the same command with `--send`. The notices go out
+   through the outbox (delivery log: `notifications.outbound_email`).
+5. Record the send date here before moving any subscription.
 
 ## Not built yet
 

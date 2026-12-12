@@ -2,7 +2,7 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11 (framework v2: Scrumban, two-week sprints from Sprint 3)  
+**Last updated:** 2026-12-12 (framework v2: Scrumban, two-week sprints from Sprint 3)  
 **Started:** Monday 30 November 2026
 
 This page is the one home of how the team plans, builds, reviews and releases.
@@ -46,9 +46,16 @@ pipeline) comes first.
   at the review and goes back to the backlog in order.
 - The **sprint goal** is one sentence about one product outcome. About 70% of
   capacity serves it; about 30% goes to safety, bugs and factory work.
-- **Capacity cap:** the issues planned are at most last sprint's throughput
-  (issues done) minus 10%. Count issues, not points. Every issue has a size S, M or
-  L, and an L is split before it enters a sprint. Points are dropped.
+- **Capacity cap** (from Sprint 3): capacity counts only sized issues in the
+  sprint milestone. Each issue is weighted by its size: `size:S` = 1,
+  `size:M` = 2, `size:L` = 4. An L is split before it is pulled. Tracking
+  issues and owner jobs are not counted. The cap is last sprint's done weight
+  minus 10%. Counting every closed issue is not used: it mixes one-line chores
+  with epics, so Sprint 2's 212 closures would allow about 190 issues, which
+  means nothing.
+- **Owner work is reported apart.** The sprint is reported as two numbers:
+  agent work done (weight) and owner jobs done (count). Each owner job carries
+  a date, in one of the owner's two daily slots.
 - The goal is protected. A new request goes to the backlog unless production
   is broken, data is at risk, or the owner says so.
 
@@ -89,8 +96,10 @@ anything outside the goal waits for planning.
 - When open agent pull requests exceed 15, builders stop starting new items
   and land or review first: stop starting, start finishing.
 
-**Measures** replace velocity: **throughput** (issues done per sprint) and
-**cycle time** (from ready to merged). Throughput sets the capacity cap.
+**Measures** replace velocity: **done weight** (the size weights of the sized
+issues finished in a sprint, owner jobs excluded) and **cycle time** (from
+ready to merged). Done weight sets the capacity cap. Owner jobs done are
+counted and reported separately.
 
 **Product bets.** Each Bookings or Events bet gets a fixed time budget, called
 its appetite (borrowed from Shape Up), set at planning. If a bet overruns,
@@ -223,6 +232,6 @@ Sprint 2 ran for two weeks because Sprint 2 and Sprint 3 were merged on
 21 December. It covered the safety backlog, the first full refinement of all
 open issues (9 December), the daily release train and the factory flow, where
 agents merge into `dev` and the owner approves production. The final numbers
-(issues finished, carried over) are recorded as a comment on the sprint
+(done weight, owner jobs done, carried over) are recorded as a comment on the sprint
 tracking issue at the review on Sunday 20 December, and the capacity cap for
 Sprint 3 is taken from them.

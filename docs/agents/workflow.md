@@ -168,6 +168,28 @@ capped at two rounds; a third failed head prints "stop and report", exit 7);
 app also needs the CI bot's UI smoke comment to say `passed` for that head
 (`--no-ui-check "<reason>"` overrides it).
 
+**Landing checklist** (lessons from the Sprint 2 framework review):
+
+- Every PR gets a `security-reviewer` pass before merge (Sonnet for ordinary
+  PRs, Opus for `risk:high`), not only `risk:high`. The review gate checks it
+  only for `risk:high`, so the lead must check it.
+- The review-gate record is a PR comment from a separate reviewer agent in this
+  format: `**Fresh-context review**`, `Reviewer: <code-reviewer|security-reviewer>`,
+  `Head: <40-char sha>`, the findings, then `Verdict: ...`. The lead never
+  writes its own review record.
+- The risk tier comes from paths and is broader than the label. For example
+  `apps/web/hr` and `opspicture` come out `risk:high`, so plan an Opus security
+  review for those.
+- Attesting edits the PR body and re-runs "Apply risk tier". Wait about 5
+  minutes before merging.
+- Builders check `origin/dev` before building, so slices that are already
+  merged are not rebuilt.
+- New permission keys have three parts (`area.resource.action`, enforced by
+  `tests/test_permission_key_naming.py`). A bulk action gets its own key,
+  copied only from the old key's holders, never a key that more roles hold.
+- Owner-merge PRs: `land.mjs` prints `OWNER-MERGE` and refuses. Give the owner
+  `gh pr merge <n> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>`.
+
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 

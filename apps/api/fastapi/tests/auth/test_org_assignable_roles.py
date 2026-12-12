@@ -57,7 +57,7 @@ async def test_an_administrator_with_the_ceiling_lists_the_staff_role(
     async_client: AsyncClient, db_async: AsyncSession
 ) -> None:
     admin = await _administrator(
-        db_async, "auth.roles.read", "user.manage", *STAFF_KEYS
+        db_async, "auth.roles.read", "user.roles.assign", *STAFF_KEYS
     )
     assert await _names(async_client, admin) == ["staff"]
 
@@ -65,7 +65,7 @@ async def test_an_administrator_with_the_ceiling_lists_the_staff_role(
 async def test_roles_above_the_callers_own_access_are_not_listed(
     async_client: AsyncClient, db_async: AsyncSession
 ) -> None:
-    admin = await _administrator(db_async, "auth.roles.read", "user.manage")
+    admin = await _administrator(db_async, "auth.roles.read", "user.roles.assign")
     assert await _names(async_client, admin) == []
 
 
@@ -79,7 +79,7 @@ async def test_a_holder_without_user_manage_lists_nothing(
 async def test_the_read_key_is_required(
     async_client: AsyncClient, db_async: AsyncSession
 ) -> None:
-    admin = await _administrator(db_async, "user.manage", *STAFF_KEYS)
+    admin = await _administrator(db_async, "user.roles.assign", *STAFF_KEYS)
     response = await async_client.get(
         URL, params={"organisation_id": "gaa"}, headers=_headers(admin)
     )
@@ -90,7 +90,7 @@ async def test_another_organisation_is_refused(
     async_client: AsyncClient, db_async: AsyncSession
 ) -> None:
     admin = await _administrator(
-        db_async, "auth.roles.read", "user.manage", *STAFF_KEYS
+        db_async, "auth.roles.read", "user.roles.assign", *STAFF_KEYS
     )
     response = await async_client.get(
         URL, params={"organisation_id": "somewhere-else"}, headers=_headers(admin)
@@ -117,7 +117,7 @@ async def test_a_caller_without_live_employment_lists_nothing(
     await seed_permissions_and_roles_async(db_async)
     admin = await make_user(db_async)
     role, _ = await make_role_with_permission(
-        db_async, "auth.roles.read", "user.manage", *STAFF_KEYS
+        db_async, "auth.roles.read", "user.roles.assign", *STAFF_KEYS
     )
     await assign_role(
         db_async,
@@ -132,10 +132,10 @@ async def test_a_caller_without_live_employment_lists_nothing(
 async def test_keys_spread_over_two_sources_do_not_make_a_role_listable(
     async_client: AsyncClient, db_async: AsyncSession
 ) -> None:
-    admin = await _administrator(db_async, "auth.roles.read", "user.manage")
+    admin = await _administrator(db_async, "auth.roles.read", "user.roles.assign")
     half = len(STAFF_KEYS) // 2
     for keys in (STAFF_KEYS[:half], STAFF_KEYS[half:]):
-        role, _ = await make_role_with_permission(db_async, "user.manage", *keys)
+        role, _ = await make_role_with_permission(db_async, "user.roles.assign", *keys)
         await assign_role(
             db_async,
             user=admin,
@@ -149,8 +149,10 @@ async def test_keys_spread_over_two_sources_do_not_make_a_role_listable(
 
 def test_every_default_role_holding_user_manage_holds_the_read_key() -> None:
     """Fresh databases match migrated ones: the migration copies the key to every
-    role that holds `user.manage`."""
-    holders = {n for n, (_d, keys) in DEFAULT_ROLES.items() if "user.manage" in keys}
+    role that holds `user.roles.assign`."""
+    holders = {
+        n for n, (_d, keys) in DEFAULT_ROLES.items() if "user.roles.assign" in keys
+    }
     assert {"hr-admin", "department-manager"} <= holders
     for name in holders:
         assert "auth.roles.read" in DEFAULT_ROLES[name][1], name

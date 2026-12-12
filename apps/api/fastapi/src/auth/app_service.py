@@ -670,6 +670,11 @@ async def email_code_verify(
     require_method(app, "email_code")
     email = str(body.email).lower()
     challenge = await _verify_sign_in_code(session, app, email, body.code)
+    agreement = terms.Agreement(
+        challenge.data.get("terms_version") or None,
+        challenge.data.get("privacy_version") or None,
+    )
+    created = False
     user = await service.get_user_by_email(session=session, email=email)
     if user is None:
         if not app.self_signup:
@@ -685,10 +690,14 @@ async def email_code_verify(
             first_name=challenge.data.get("first_name") or None,
             last_name=challenge.data.get("last_name") or None,
         )
+        created = True
     if not user.is_active:
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
     await _retire_unverified_password(session, user)
     await _require_totp(session, user, body.totp_code)
+    # Only now is the sign-in complete (second factor passed): record the agreement
+    # the form sent, if any (#3444). Same helper as the account's own sign-up.
+    await terms.record_given(session, user.id, agreement, created=created)
     await session.delete(challenge)
     if user.email_verified_at is None:
         user.email_verified_at = utc_now()

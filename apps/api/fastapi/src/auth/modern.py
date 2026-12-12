@@ -168,6 +168,17 @@ async def google_finish(
     return await service.google_finish(request=request, session=session, body=body)
 
 
+#: Sessions that see the whole ``GET /users/me/security`` answer: the account app's and
+#: an unscoped one. Any other app (on ``CONFIRM_IDENTITY_APPS`` now or later) gets the
+#: minimal answer (#3673).
+FULL_SECURITY_VIEW_APPS: frozenset[str | None] = frozenset({None, "account"})
+
+
+def gets_full_security_view(app: str | None) -> bool:
+    """True only for the account app's session or a session with no ``app`` claim."""
+    return app in FULL_SECURITY_VIEW_APPS
+
+
 @router.get(
     "/users/me/security",
     response_model=AccountSecurityPublic,
@@ -185,9 +196,10 @@ async def read_account_security(
     result = await service.account_security(
         session=session, user=current_user, token=token
     )
-    if token_app_claim(token) == "bookings":
-        # The Studio dialog needs only these: which proof to ask for. Session
-        # addresses, recovery-code counts and role flags stay with the account app.
+    if not gets_full_security_view(token_app_claim(token)):
+        # Another app's dialog (Bookings Studio) needs only these: which proof to ask
+        # for. Session addresses, recovery-code counts and role flags stay with the
+        # account app.
         return AccountSecurityPublic(
             email_verified=result.email_verified,
             google_configured=False,

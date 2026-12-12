@@ -11,7 +11,7 @@ import type {
 } from "../models/HrAddStaffMember.js";
 
 /**
- * @description Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.manage and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.
+ * @description Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.
  * @summary Add a staff member in one step
  * {@link /api/v1/hr/org/staff}
  */

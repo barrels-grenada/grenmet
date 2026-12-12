@@ -139,7 +139,7 @@ async def test_an_end_that_arrives_before_its_issue_keeps_the_item_ended(
 @pytest.mark.parametrize(
     "name",
     [
-        "aviationmet.aerodrome_warning_amended",
+        "aviationmet.aerodrome_warning_superseded",
         "aviationmet.something_new_happened",
         "wxwatch.warning_issued",
     ],

@@ -44,6 +44,7 @@ from src.auth.constants import (
 from src.auth.exceptions import SuperuserByInvitationError
 from src.auth.models import AddressParish, User
 from src.auth.modern_schemas import TermsAccept, TermsStatus
+from src.auth.policy import require_permission
 from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     AccountProfilePublic,
@@ -140,12 +141,14 @@ async def create_user(
     *,
     session: SessionDep,
     user_in: UserCreate,
-    current_user: Annotated[User, Depends(get_current_user_manager)],
+    current_user: CurrentUser,
     background_tasks: BackgroundTasks,
 ) -> Any:
     """
     Create new user.
     """
+    # user.accounts.create (split from user.manage, #3424); global creation stays superuser-only.
+    require_permission(current_user=current_user, permission_key="user.accounts.create")
     if not current_user.is_superuser:
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     if user_in.is_superuser:
@@ -936,6 +939,11 @@ async def update_user(
     if not db_user:
         raise NotFoundError(ERROR_USER_NOT_FOUND)
     await service.require_user_management(session, current_user, db_user)
+    if user_in.is_active is False:
+        # user.accounts.deactivate (split from user.manage, #3424); still superuser-only below.
+        require_permission(
+            current_user=current_user, permission_key="user.accounts.deactivate"
+        )
     if user_in.is_active is True:
         # Reactivation revives the console roles a deactivation left in place (#3453).
         # Read-only, before any lock or write, so a refusal changes nothing.

@@ -9,4 +9,6 @@ export const appEmailCodeStartSchema = z.object({
   email: z.email(),
   first_name: z.union([z.string().max(100), z.null()]).optional(),
   last_name: z.union([z.string().max(100), z.null()]).optional(),
+  terms_version: z.union([z.string().max(20), z.null()]).optional(),
+  privacy_version: z.union([z.string().max(20), z.null()]).optional(),
 });

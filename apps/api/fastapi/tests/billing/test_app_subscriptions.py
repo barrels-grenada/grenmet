@@ -73,6 +73,7 @@ class FakeAppGateway:
         self.portal_calls: list[dict[str, Any]] = []
         self.portal_error: Exception | None = None
         self.expired: list[str] = []
+        self.expire_error: Exception | None = None
 
     def create_billing_portal_session(self, **kwargs: Any) -> str:
         self.portal_calls.append(kwargs)
@@ -108,6 +109,8 @@ class FakeAppGateway:
         )
 
     def expire_app_subscription_checkout(self, *, session_id: str) -> None:
+        if self.expire_error is not None:
+            raise self.expire_error
         self.expired.append(session_id)
         self.session_status[session_id] = "expired"
 
@@ -1310,6 +1313,66 @@ def test_retrieve_refuses_a_live_key_before_any_call(
         gateway.get_app_subscription_checkout(session_id="cs_live_1")
 
 
+def _expiring_client(
+    monkeypatch: pytest.MonkeyPatch, seen: list[str], error: Exception | None
+) -> None:
+    class Sessions:
+        def expire(self, session_id: str) -> None:
+            if error is not None:
+                raise error
+            seen.append(session_id)
+
+    def client(*_args: object, **_kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(
+            v1=SimpleNamespace(checkout=SimpleNamespace(sessions=Sessions()))
+        )
+
+    monkeypatch.setattr(stripe, "StripeClient", client)
+
+
+def test_expire_calls_stripe_with_the_session_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[str] = []
+    _expiring_client(monkeypatch, seen, None)
+    gateway = StripeSdkGateway(
+        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=TEST_KEY)
+    )
+
+    gateway.expire_app_subscription_checkout(session_id="cs_open_1")
+
+    assert seen == ["cs_open_1"]
+
+
+def test_expire_turns_a_stripe_error_into_a_provider_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.billing.exceptions import BillingProviderError
+
+    _expiring_client(monkeypatch, [], stripe.APIConnectionError("network down"))
+    gateway = StripeSdkGateway(
+        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=TEST_KEY)
+    )
+
+    with pytest.raises(BillingProviderError):
+        gateway.expire_app_subscription_checkout(session_id="cs_open_1")
+
+
+def test_expire_refuses_a_live_key_before_any_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def must_not_be_called(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("a live key reached the Stripe client")
+
+    monkeypatch.setattr(stripe, "StripeClient", must_not_be_called)
+    gateway = StripeSdkGateway(
+        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=LIVE_KEY)
+    )
+
+    with pytest.raises(BillingLiveModeRefusedError):
+        gateway.expire_app_subscription_checkout(session_id="cs_live_1")
+
+
 # --- Transition table (no database) ------------------------------------------------
 
 
@@ -2314,3 +2377,29 @@ async def test_a_refused_active_event_on_a_canceled_row_does_not_grant_premium(
     )
     fresh = await _fresh(db_async, row_id)
     assert (fresh.status, refused) == ("canceled", False)
+
+
+@pytest.mark.usefixtures("plan_seed", "seat_prices")
+async def test_repeat_checkout_when_expiring_fails_keeps_the_pending_row(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    fake_gateway: FakeAppGateway,
+) -> None:
+    from src.billing.exceptions import BillingProviderError
+
+    user, org = await _org(db_async, MembershipRole.OWNER)
+    headers = headers_for(user, org.id)
+    first = await async_client.post(
+        f"{API}/checkout", json={"plan_key": PLAN}, headers=headers
+    )
+    fake_gateway.expire_error = BillingProviderError()
+    second = await async_client.post(
+        f"{API}/checkout",
+        json={"plan_key": PLAN, "staff_logins": 5},
+        headers=headers,
+    )
+
+    assert second.status_code == 502
+    assert len(fake_gateway.calls) == 1
+    old = await _fresh(db_async, uuid.UUID(first.json()["id"]))
+    assert old.status == "incomplete"

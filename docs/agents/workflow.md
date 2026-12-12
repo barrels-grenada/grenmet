@@ -170,9 +170,8 @@ app also needs the CI bot's UI smoke comment to say `passed` for that head
 
 **Landing checklist** (lessons from the Sprint 2 framework review):
 
-- Every PR gets a `security-reviewer` pass before merge (Sonnet for ordinary
-  PRs, Opus for `risk:high`), not only `risk:high`. The review gate checks it
-  only for `risk:high`, so the lead must check it.
+- Every PR gets a `security-reviewer` pass, not only `risk:high`: see step 2
+  above. The gate cannot check it for other PRs, so the lead must.
 - The review-gate record is a PR comment from a separate reviewer agent in this
   format: `**Fresh-context review**`, `Reviewer: <code-reviewer|security-reviewer>`,
   `Head: <40-char sha>`, the findings, then `Verdict: ...`. The lead never

@@ -20,7 +20,7 @@ services:
   db:
     # Same major as docker-compose.deploy.yml. A 17 data volume will not start on 18:
     # the image refuses rather than starting an empty database.
-    image: postgres:18
+    image: postgres:19
     restart: always
     volumes:
       - pgdata-staging:/var/lib/postgresql
@@ -320,7 +320,7 @@ services:
 
   # ── Database UI ──────────────────────────────────────────────────────────────
   adminer:
-    image: adminer:6.3.1@sha256:7fee0b5a0992f5641b47d4dc788468dbf044fd0487a57500b349f135dbd65886
+    image: adminer:6.3.1@sha256:f80d7046f15b716c3f04cd68a3572c649d26a6f1296784c038f4092bb6897ff7
     restart: always
     environment:
       ADMINER_DESIGN: pepa-linha-dark

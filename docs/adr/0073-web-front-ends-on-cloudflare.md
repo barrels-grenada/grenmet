@@ -126,8 +126,8 @@ gaa-admin builds for Workers like gmsdash (`wrangler.jsonc`, `open-next.config.t
 build script that also copies the MapLibre worker, Sentry flush, baseline
 security headers in `next.config.ts` and `public/_headers`, visitor address from
 `CF-Connecting-IP`). `deploy-gaa-admin-workers.yml` (added 11 Dec 2026)
-deploys the staging Worker when `staging` moves, once the owner steps in the
-runbook are done; Docker still serves traffic until the owner cuts over.
+deploys the staging Worker when `staging` moves (first successful run 11 Dec
+2026); Docker still serves traffic until the owner cuts over.
 Runbook: `docs/operations/gaa-admin-on-workers.md`.
 
 ### Phase 4, account (9 December 2026, #2654)

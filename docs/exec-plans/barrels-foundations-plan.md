@@ -134,7 +134,7 @@ section decides.
 - Email identity for the Cloudflare Access policy on the admin tools (item 22).
 - Security contact address for `security.txt` (item 28).
 - Later, each on its own go: DMARC `quarantine`, CSP enforcement, HSTS preload.
-- Optional: compact Docker Desktop's disk (`diskpart /s C:\Users\eugin\compact-docker.txt` after `wsl --shutdown`).
+- Optional: compact Docker Desktop's disk (run `diskpart` with a script that compacts the Docker virtual disk, after `wsl --shutdown`).
 
 ## Next work list (from the 2026-10-18 codebase audit)
 

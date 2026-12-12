@@ -11562,6 +11562,7 @@ export type { RequisitionUpdate } from "./RequisitionUpdate.js";
 export type { ReviewAssignment } from "./ReviewAssignment.js";
 export type { ReviewDayRequest } from "./ReviewDayRequest.js";
 export type { ReviewDayResult } from "./ReviewDayResult.js";
+export type { ReviewDaySeen } from "./ReviewDaySeen.js";
 export type { ReviewInput } from "./ReviewInput.js";
 export type { ReviewInputPropertiesDecisionEnum } from "./ReviewInputPropertiesDecisionEnum.js";
 export { reviewInputPropertiesDecisionEnum } from "./ReviewInputPropertiesDecisionEnum.js";

@@ -260,7 +260,12 @@ async def test_review_day_counts_skips_own_and_already_reviewed(
         },
     )
     assert response.status_code == 200, response.text
-    assert response.json() == {"reviewed": 2, "skipped_own": 1, "skipped_already": 1}
+    assert response.json() == {
+        "reviewed": 2,
+        "skipped_own": 1,
+        "skipped_already": 1,
+        "skipped_changed": 0,
+    }
     marked = await register_rows(
         "SELECT to_char(observed_at AT TIME ZONE 'UTC', 'DD HH24') AS at, review_note,"
         " reviewed_by FROM register_observations WHERE reviewed_at IS NOT NULL"
@@ -278,7 +283,12 @@ async def test_review_day_counts_skips_own_and_already_reviewed(
         REVIEW_DAY_URL,
         json={"station_id": STATION, "date": "2026-10-01", "outcome": "reviewed"},
     )
-    assert again.json() == {"reviewed": 0, "skipped_own": 1, "skipped_already": 3}
+    assert again.json() == {
+        "reviewed": 0,
+        "skipped_own": 1,
+        "skipped_already": 3,
+        "skipped_changed": 0,
+    }
     # Each mark is audited, and the state is untouched.
     audit = (
         await db_async.scalars(
@@ -291,6 +301,52 @@ async def test_review_day_counts_skips_own_and_already_reviewed(
     assert len(audit) == 2
     assert (await states())["01 13"] == "accepted"
     assert (await states())["01 12"] == "historical"
+
+
+async def test_review_day_skips_records_changed_since_the_reviewer_loaded_them(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, importer = send_client
+    await import_hours(
+        db_async,
+        importer,
+        cl1_tests.cells(c2=1, c3=8),
+        cl1_tests.cells(c2=1, c3=9),
+        cl1_tests.cells(c2=1, c3=10),
+    )
+    await as_staff(db_async, "eregister.days.review")
+    loaded = await register_rows(
+        "SELECT id, updated_at FROM register_observations ORDER BY observed_at"
+    )
+    seen = [
+        {"id": str(r["id"]), "updated_at": r["updated_at"].isoformat()} for r in loaded
+    ]
+    # One record is saved after the day was loaded; the reviewer never saw its new version.
+    await register_exec(
+        "UPDATE register_observations SET updated_at = updated_at + interval '5 minutes'"
+        " WHERE id = :id",
+        id=str(loaded[0]["id"]),
+    )
+    response = await client.post(
+        REVIEW_DAY_URL,
+        json={
+            "station_id": STATION,
+            "date": "2026-10-01",
+            "outcome": "reviewed",
+            "seen": seen[:2],  # the third record is new to the reviewer too
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "reviewed": 1,
+        "skipped_own": 0,
+        "skipped_already": 0,
+        "skipped_changed": 2,
+    }
+    marked = await register_rows(
+        "SELECT id FROM register_observations WHERE reviewed_at IS NOT NULL"
+    )
+    assert [str(r["id"]) for r in marked] == [str(loaded[1]["id"])]
 
 
 async def test_review_day_needs_a_note_for_a_query_and_the_days_review_key(

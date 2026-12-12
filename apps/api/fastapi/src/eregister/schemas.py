@@ -312,6 +312,11 @@ class ReviewRequest(BaseModel):
     )
 
 
+class ReviewDaySeen(BaseModel):
+    id: UUID
+    updated_at: Annotated[UtcDateTime, AwareDatetime()]
+
+
 class ReviewDayRequest(BaseModel):
     station_id: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
@@ -325,6 +330,16 @@ class ReviewDayRequest(BaseModel):
         max_length=1000,
         description="Required for a query; optional for reviewed.",
     )
+    seen: list[ReviewDaySeen] | None = Field(
+        default=None,
+        max_length=500,
+        description=(
+            "The records and `updated_at` values the reviewer loaded for the day. "
+            "When sent, a record missing from the list or saved since is skipped "
+            "and counted in `skipped_changed`, never marked. Omit it to mark "
+            "every unreviewed record (no stale-record guard)."
+        ),
+    )
 
 
 class ReviewDayResult(BaseModel):
@@ -334,6 +349,13 @@ class ReviewDayResult(BaseModel):
     )
     skipped_already: int = Field(
         description="Left alone: already reviewed (reviewed or query)."
+    )
+    skipped_changed: int = Field(
+        default=0,
+        description=(
+            "Left alone: saved or added after the reviewer loaded the day "
+            "(only when `seen` was sent); open the day again to review them."
+        ),
     )
 
 

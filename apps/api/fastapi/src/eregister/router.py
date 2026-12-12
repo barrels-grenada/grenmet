@@ -528,7 +528,8 @@ async def accept_register_observation(
         "(UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is "
         "required for a query). Historical and accepted records are included; "
         "records you recorded yourself and records already reviewed are skipped "
-        "and counted. Problems in a record do not exclude it. It changes no state "
+        "and counted. When `seen` (id and `updated_at` as loaded) is sent, a record "
+        "saved or added since is skipped and counted as `skipped_changed`, not marked. Problems in a record do not exclude it. It changes no state "
         "and never holds back sending; each mark is audited. "
         "Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record "
         "review key does not allow it)."
@@ -560,6 +561,11 @@ async def review_register_day(
         day=body.date,
         outcome=body.outcome,
         note=body.note,
+        seen=(
+            None
+            if body.seen is None
+            else {str(item.id): item.updated_at for item in body.seen}
+        ),
     )
     return ReviewDayResult(**result._asdict())
 

@@ -21,6 +21,7 @@ state change commits first; the audit entry follows in its own commit.
 """
 
 import logging
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, NamedTuple
 from uuid import UUID
@@ -500,7 +501,7 @@ async def review(
 _DAY_ROWS = text(
     """
     SELECT id, actor_id, reviewed_at IS NOT NULL AS already,
-           review_outcome, review_note
+           review_outcome, review_note, updated_at
     FROM register_observations
     WHERE station_id = :station AND kind = 'SYNOP'
       AND state::text = ANY(CAST(:states AS text[]))
@@ -524,6 +525,7 @@ class DayReview(NamedTuple):
     reviewed: int
     skipped_own: int
     skipped_already: int
+    skipped_changed: int = 0
 
 
 async def review_day(
@@ -535,6 +537,7 @@ async def review_day(
     day: date,
     outcome: str,
     note: str | None,
+    seen: Mapping[str, datetime] | None = None,
 ) -> DayReview:
     """Review every reviewable SYNOP of one Grenada local day not yet reviewed.
 
@@ -543,6 +546,12 @@ async def review_day(
     already carry a review are left alone. Problems in a record do not exclude it:
     those are for the one-by-one review. State and sending are untouched; each
     mark is audited like ``review``.
+
+    ``seen`` maps record ids to the ``updated_at`` the reviewer loaded. When it is
+    given, a record that is not in it or whose version differs (to the whole
+    second, as in ``review``) was saved or created since, so it is skipped and
+    counted in ``skipped_changed``, never marked. ``None`` keeps the unguarded
+    behaviour for older clients.
     """
     clean = (note or "").strip() or None
     if outcome == "query" and (clean is None or len(clean) < MIN_REASON):
@@ -560,7 +569,17 @@ async def review_day(
     rows = result.mappings().all()
     own = [row for row in rows if str(row["actor_id"]) == str(user.id)]
     others = [row for row in rows if str(row["actor_id"]) != str(user.id)]
-    todo = [row for row in others if not row["already"]]
+    fresh = [row for row in others if not row["already"]]
+    if seen is None:
+        todo = fresh
+    else:
+        todo = [
+            row
+            for row in fresh
+            if str(row["id"]) in seen
+            and _whole_seconds(row["updated_at"])
+            == _whole_seconds(seen[str(row["id"])])
+        ]
     if todo:
         await register.execute(
             _MARK_REVIEWED,
@@ -592,7 +611,8 @@ async def review_day(
     return DayReview(
         reviewed=len(todo),
         skipped_own=len(own),
-        skipped_already=len(others) - len(todo),
+        skipped_already=len(others) - len(fresh),
+        skipped_changed=len(fresh) - len(todo),
     )
 
 

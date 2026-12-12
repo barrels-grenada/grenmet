@@ -60,7 +60,7 @@ export function paymentsSaveMerchantAccountMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts.
+ * @description Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts. Needs a fresh "Confirm it's you" on the session (`POST /auth/users/me/confirm`, within AUTH_STEP_UP_MAX_AGE_MINUTES); 403 `recent_sign_in_required` otherwise.
  * @summary Save the business's own WiPay account
  * {@link /api/v1/payments/org/merchant-accounts/:provider}
  */

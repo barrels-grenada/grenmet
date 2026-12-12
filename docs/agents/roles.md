@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-12  
 
 Agents merge their own PRs into `dev` once CI is green on the head and a
 fresh-context review has no open blocking finding (owner, 21 Nov and 3 Dec 2026);

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12
 
 The one home of the merge procedure, the review records, the file groups, the
 blast-radius gate and the hooks. Other docs link here and do not restate it.
@@ -53,7 +53,8 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   a tool without symlinks: create worktrees inside WSL.
 - A clean worktree may back another live session. Removal rules:
   [worktree-cleanup.md](worktree-cleanup.md) (`land.mjs --merge` removes the
-  merged PR's worktree when safe; `worktree-clean.mjs --merged` sweeps older ones).
+  merged PR's worktree when safe; nothing else is automatic, so merged worktrees
+  pile up until someone runs the `worktree-clean.mjs --merged` sweep).
 
 ## Before you push
 
@@ -324,8 +325,10 @@ environments do not, so there the author posts the block `pnpm agents:handoff`
 prints as a PR comment ([roles.md](roles.md)). `SESSION_LOG.md` (main checkout
 root, gitignored, shared by every worktree) is large: read the newest entries,
 which the `SessionStart` hook shows, never the whole file. After meaningful work
-append one entry (timestamp, tool, summary, files, friction issues, next step,
-newest at the top, as the `session-log` skill says). A read-only reviewer appends nothing; the author records
+append one entry at the top of the file: a line starting
+`- YYYY-MM-DD ~HH:MM UTC (tool, role).`, then summary, files, friction issues and
+next step. The hook orders entries by that date and time, so an entry without
+them sorts as midnight of its day. A read-only reviewer appends nothing; the author records
 the review outcome. If you worked around anything, run the `file-friction`
 skill. Tool switches: [tool-usage.md](tool-usage.md).
 

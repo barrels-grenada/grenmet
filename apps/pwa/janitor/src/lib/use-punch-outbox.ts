@@ -37,16 +37,25 @@ export function usePunchOutbox(
     if (session === null || personId === null) {
       return null;
     }
-    if (lastPerson.current !== null && lastPerson.current !== personId) {
-      clearQueuedPunches();
-    }
-    lastPerson.current = personId;
     return createPunchOutbox({
       ownerId: personId,
       send: punchSender(session),
       store: localStorageOutboxStore(personId, sessionStorageOrNull()),
     });
   }, [session, personId]);
+
+  // A different person on this phone starts with nothing queued. This runs in
+  // an effect, not while rendering, so a discarded render never wipes storage.
+  useEffect(() => {
+    if (outbox === null || personId === null) {
+      return;
+    }
+    if (lastPerson.current !== null && lastPerson.current !== personId) {
+      clearQueuedPunches();
+      outbox.clear();
+    }
+    lastPerson.current = personId;
+  }, [outbox, personId]);
 
   useEffect(() => {
     if (session === null) {

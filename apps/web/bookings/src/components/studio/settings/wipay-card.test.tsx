@@ -101,6 +101,20 @@ describe("WipayCard", () => {
     expect(toggle).toBeEnabled();
   });
 
+  it("keeps the wanted switch value in the form, so a save resent after confirming it's you keeps it", () => {
+    // After "Confirm it's you" the form is resubmitted with no submit button
+    // (#3672), so the value cannot ride on the button itself.
+    for (const enabled of [false, true]) {
+      const { unmount } = card({ account: account({ enabled }) });
+      const form = screen.getByRole("switch").closest("form");
+      expect(form).not.toBeNull();
+      expect(new FormData(form as HTMLFormElement).get("enabled")).toBe(
+        enabled ? "false" : "true"
+      );
+      unmount();
+    }
+  });
+
   it("never shows a saved secret: the secret boxes are empty and say saved", () => {
     const { container } = card({ account: account() });
     const secrets = container.querySelectorAll<HTMLInputElement>(

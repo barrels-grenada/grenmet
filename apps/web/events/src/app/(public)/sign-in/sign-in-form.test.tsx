@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SignInForm } from "./sign-in-form";
 
 const CODE_LABEL = /6-digit code/u;
+const AGREE_LINE = /By continuing, you agree to the/u;
+const TERMS_LINK = /^Terms/u;
+const PRIVACY_LINK = /^Privacy Notice/u;
+const CONTINUING = /By continuing/u;
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), replace }),
@@ -21,7 +25,7 @@ describe("SignInForm", () => {
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "a@b.gd" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const code = await screen.findByLabelText(CODE_LABEL);
 
     fireEvent.change(code, { target: { value: "123456" } });
@@ -48,7 +52,7 @@ describe("SignInForm", () => {
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "a@b.gd" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(await screen.findByLabelText(CODE_LABEL), {
       target: { value: "000000" },
     });
@@ -78,7 +82,7 @@ it("adds the enrolled authenticator challenge and supports a recovery code", asy
   fireEvent.change(screen.getByLabelText("Email"), {
     target: { value: "a@b.gd" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.change(await screen.findByLabelText(CODE_LABEL), {
     target: { value: "123456" },
   });
@@ -93,5 +97,28 @@ it("adds the enrolled authenticator challenge and supports a recovery code", asy
     code: "123456",
     email: "a@b.gd",
     totp_code: "SAVED-RECOVERY-CODE",
+  });
+});
+
+describe("SignInForm agreement line", () => {
+  it("names the Terms and Privacy Notice above the Continue button on the email step only", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({})));
+    render(<SignInForm returnTo="/me" />);
+    expect(screen.getByText(AGREE_LINE)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: TERMS_LINK })).toHaveAttribute(
+      "href",
+      "https://barrels.gd/terms"
+    );
+    expect(screen.getByRole("link", { name: PRIVACY_LINK })).toHaveAttribute(
+      "href",
+      "https://barrels.gd/privacy"
+    );
+
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "a@b.gd" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByLabelText(CODE_LABEL);
+    expect(screen.queryByText(CONTINUING)).toBeNull();
   });
 });

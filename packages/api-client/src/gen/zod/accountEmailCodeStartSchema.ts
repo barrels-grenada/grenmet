@@ -10,9 +10,9 @@ export const accountEmailCodeStartSchema = z
     email: z.email(),
     first_name: z.union([z.string().max(100), z.null()]).optional(),
     last_name: z.union([z.string().max(100), z.null()]).optional(),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
     terms_version: z.union([z.string().max(20), z.null()]).optional(),
     privacy_version: z.union([z.string().max(20), z.null()]).optional(),
+    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
   })
   .describe(
     "The account's code start: also carries the Turnstile token (#959)."

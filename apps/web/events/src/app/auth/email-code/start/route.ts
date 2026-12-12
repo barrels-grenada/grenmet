@@ -5,6 +5,7 @@ import { z } from "zod";
 import { APP_AUTH_PATH, authConfig } from "@/lib/auth-config";
 import { authErrorResponse } from "@/lib/auth-errors";
 import { reportError } from "@/lib/report-error";
+import { currentTermsVersions } from "@/lib/terms";
 
 const bodySchema = z.object({
   email: z.string().email().max(254),
@@ -21,6 +22,9 @@ export async function POST(request: Request) {
     );
   }
   try {
+    // Continuing is the agreement: the versions the line names go with the request
+    // and are recorded when the code creates the account (#3444).
+    const versions = await currentTermsVersions();
     const message = await authApiFetch(
       authConfig,
       `${APP_AUTH_PATH}/email-code/start`,
@@ -30,6 +34,7 @@ export async function POST(request: Request) {
           email: parsed.data.email,
           first_name: parsed.data.firstName,
           last_name: parsed.data.lastName,
+          ...versions,
         },
         method: "POST",
       }

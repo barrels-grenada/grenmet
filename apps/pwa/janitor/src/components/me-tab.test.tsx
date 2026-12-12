@@ -369,4 +369,18 @@ describe("usePunchOutbox", () => {
       window.sessionStorage.getItem("pwa-kit.punches.old-user")
     ).toBeNull();
   });
+
+  it("does not wipe storage while rendering, only in an effect", () => {
+    const active = session();
+    window.sessionStorage.setItem("pwa-kit.punches.old-user", "[]");
+    const spy = vi.spyOn(Storage.prototype, "removeItem");
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string }) => usePunchOutbox(active, id),
+      { initialProps: { id: "old-user" } }
+    );
+    expect(spy).not.toHaveBeenCalled();
+    rerender({ id: USER_ID });
+    expect(result.current?.list()).toEqual([]);
+    spy.mockRestore();
+  });
 });

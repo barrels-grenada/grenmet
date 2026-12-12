@@ -454,6 +454,20 @@ async def get_current_user_manager(current_user: CurrentUser) -> User:
     return current_user
 
 
+async def get_current_role_assigner(current_user: CurrentUser) -> User:
+    """Allow superusers and holders of user.roles.assign (split from user.manage, #3424).
+
+    Each grant is still checked against the caller's scope and delegation ceiling."""
+    from src.auth.policy import has_permission
+
+    if not (
+        current_user.is_superuser
+        or has_permission(current_user=current_user, permission_key="user.roles.assign")
+    ):
+        raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
+    return current_user
+
+
 AdminUser = Annotated[User, Depends(get_current_active_superuser)]
 
 
@@ -564,22 +578,25 @@ def require_global_permission_step_up(
     return dependency
 
 
-async def get_current_mfa_user_manager(
+async def get_current_mfa_sign_in_setup_issuer(
     current_user: CurrentUser, session: SessionDep, token: TokenDep
 ) -> User:
-    """Holder of user.manage (or a superuser) whose session passed the authenticator.
+    """Holder of user.sign_in_setup.issue (or a superuser) whose session passed the
+    authenticator (split from user.manage, #3424).
 
     Unlike ``get_current_user`` this applies in every environment, whatever
     ``AUTH_PRIVILEGED_MFA_MODE`` says, for account-recovery powers."""
     from src.auth import privileged_mfa
     from src.auth.policy import require_permission
 
-    require_permission(current_user=current_user, permission_key="user.manage")
+    require_permission(
+        current_user=current_user, permission_key="user.sign_in_setup.issue"
+    )
     await privileged_mfa.require_mfa_session(session, current_user, token=token)
     return current_user
 
 
-MfaUserManager = Annotated[User, Depends(get_current_mfa_user_manager)]
+MfaSignInSetupIssuer = Annotated[User, Depends(get_current_mfa_sign_in_setup_issuer)]
 
 
 async def optional_account(

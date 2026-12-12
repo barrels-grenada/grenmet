@@ -1272,6 +1272,14 @@
       "audit_reads": false,
       "description": "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department"
     },
+    "hr.departments.manage": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create and rename departments in the organisation you administer"
+    },
     "hr.document.create": {
       "binding": "global",
       "entitlement": "hr",
@@ -2272,6 +2280,22 @@
       "audit_reads": false,
       "description": "View the bus admin portal"
     },
+    "user.accounts.create": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only"
+    },
+    "user.accounts.deactivate": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Deactivate an account; still superuser-only until an organisation route uses it"
+    },
     "user.date_of_birth.override": {
       "binding": "global",
       "entitlement": "user",
@@ -2303,6 +2327,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "List people across every organisation in the admin console (name, email, organisations, roles and status; every read is logged)"
+    },
+    "user.roles.assign": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Grant and revoke ordinary staff roles in your scope, never above your own access"
+    },
+    "user.sign_in_setup.issue": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Issue or cancel a one-use sign-in setup link for an account in your scope (needs a two-step session)"
     },
     "user.support.manage": {
       "binding": "global",
@@ -2602,6 +2642,7 @@
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
+        "hr.departments.manage",
         "hr.document.create",
         "hr.document.read.department",
         "hr.employment.manage",
@@ -2623,7 +2664,11 @@
         "timesheet.read.department",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
+        "user.roles.assign",
+        "user.sign_in_setup.issue",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -2637,6 +2682,7 @@
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
+        "hr.departments.manage",
         "hr.document.create",
         "hr.document.read.department",
         "hr.employment.manage",
@@ -2658,7 +2704,11 @@
         "timesheet.read.department",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
+        "user.roles.assign",
+        "user.sign_in_setup.issue",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -2805,6 +2855,7 @@
         "calendar.manage",
         "calendar.view",
         "hr.catalogue.apply",
+        "hr.departments.manage",
         "hr.document.create",
         "hr.document.manage",
         "hr.document.read.department",
@@ -2828,7 +2879,11 @@
         "timesheet.approve",
         "timesheet.read.department",
         "timesheet.submit.proxy",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
+        "user.roles.assign",
+        "user.sign_in_setup.issue",
         "workflow.instance.action",
         "workflow.instance.view",
         "workflow.template.manage",
@@ -3117,6 +3172,11 @@
     "hr.training.read.department",
     "calendar.manage",
     "user.manage",
+    "user.accounts.create",
+    "user.accounts.deactivate",
+    "user.roles.assign",
+    "user.sign_in_setup.issue",
+    "hr.departments.manage",
     "auth.roles.read",
     "hr.employment.manage",
     "roster.manage",

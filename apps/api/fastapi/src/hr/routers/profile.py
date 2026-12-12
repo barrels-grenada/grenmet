@@ -181,7 +181,7 @@ async def list_departments_endpoint(
     response_model=DepartmentPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create department",
-    description="Create a department. Requires user.manage permission.",
+    description="Create a department. Requires hr.departments.manage permission.",
     responses={
         status.HTTP_201_CREATED: {"description": "Department created"},
         status.HTTP_400_BAD_REQUEST: {
@@ -206,7 +206,7 @@ async def create_department_endpoint(
     "/departments/{department_id}",
     response_model=DepartmentPublic,
     summary="Rename department",
-    description="Update a department's name. Requires user.manage permission.",
+    description="Update a department's name. Requires hr.departments.manage permission.",
     responses={
         status.HTTP_200_OK: {"description": "Department updated"},
         status.HTTP_400_BAD_REQUEST: {

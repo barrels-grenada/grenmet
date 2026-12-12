@@ -577,18 +577,19 @@ async def test_superuser_on_other_apps_and_sid_less_tokens_needs_step_up(
 async def test_delegated_manager_is_never_asked_for_step_up(
     async_client, db_async: AsyncSession, kind: str
 ) -> None:
-    # ADR-0070 section 6: delegated user.manage assignment is unchanged.
+    # ADR-0070 section 6: delegated assignment (user.roles.assign, split from
+    # user.manage in #3424) is unchanged.
     admin = await make_admin(
         db_async, app_name=None if kind == "sid-less" else kind, superuser=False
     )
     role = Role(name=f"UM_{uuid.uuid4().hex[:8].upper()}")
     role.permissions.append(
         Permission(
-            key="user.manage",
-            action="manage",
-            entity="user",
+            key="user.roles.assign",
+            action="assign",
+            entity="user.roles",
             access="all",
-            description="Manage user accounts",
+            description="Grant ordinary staff roles",
         )
     )
     await db_async.refresh(admin.user, attribute_names=["roles"])

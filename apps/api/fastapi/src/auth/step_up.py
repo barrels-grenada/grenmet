@@ -135,7 +135,7 @@ async def require_step_up_on_console(
 ) -> None:
     """Step-up for a superuser's role writes, except the GMS portal's own session.
 
-    A delegated non-superuser manager (``user.manage``) is never asked: those routes
+    A delegated non-superuser manager (``user.manage`` or a key split from it) is never asked: those routes
     keep their permission checks (ADR-0070 section 6). A superuser on any other
     session, or with a token that has no session (``POST /auth/token``), cannot step
     up and gets 403 ``step_up_required``. ``allow_gms_portal=False`` removes the

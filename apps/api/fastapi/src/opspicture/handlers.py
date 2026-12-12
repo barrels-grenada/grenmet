@@ -88,8 +88,17 @@ async def on_aviationmet_warning(
         updated_at=now,
     )
     if active:
-        # An issue never reopens an item an end event already closed.
-        statement = statement.on_conflict_do_nothing(index_elements=_KEY)
+        # An issue never reopens an item an end event already closed, but it
+        # fills in the details of one an early end or amendment created.
+        statement = statement.on_conflict_do_update(
+            index_elements=_KEY,
+            set_={
+                "title": statement.excluded.title,
+                "occurred_at": statement.excluded.occurred_at,
+                "valid_until": statement.excluded.valid_until,
+                "updated_at": now,
+            },
+        )
     else:
         statement = statement.on_conflict_do_update(
             index_elements=_KEY, set_={"active": False, "updated_at": now}

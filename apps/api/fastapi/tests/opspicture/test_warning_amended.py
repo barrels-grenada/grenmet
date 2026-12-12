@@ -11,11 +11,13 @@ from datetime import timedelta
 
 import pytest
 from pydantic import BaseModel
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.aviationmet.register import EVENT_NAMES, PUBLISHER
 from src.integration_events import IntegrationEvent
 from src.opspicture import handlers
+from src.opspicture.models import PictureItem
 from src.utils.datetime import utc_now
 from tests.opspicture.test_picture import _event, _items, _org
 
@@ -125,3 +127,35 @@ async def test_a_wind_shear_amendment_and_a_missing_organisation(
     await handlers.on_aviationmet_warning(db_async, _amended(None, "w6", "w5"))
     await db_async.commit()
     assert await _state(db_async, org) == {"w3": False, "w4": True}
+    count = await db_async.scalar(
+        select(func.count())
+        .select_from(PictureItem)
+        .where(PictureItem.source_id.in_(["w5", "w6"]))
+    )
+    assert count == 0
+
+
+async def test_the_late_issue_corrects_the_details_of_an_ended_stub(
+    db_async: AsyncSession,
+) -> None:
+    org = (await _org(db_async, "opspicture", "aviationmet"))[0]
+    await handlers.on_aviationmet_warning(db_async, _amended(org, "w2", "w1"))
+    await db_async.commit()
+    issue = _event(EVENT_NAMES[("aerodrome", "issue")], org, "w1", hours=9)
+    issue = issue.model_copy(
+        update={
+            "data": AmendedPayload(
+                warning_id="w1",
+                phenomenon="thunderstorm",
+                valid_from=utc_now(),
+                valid_to=utc_now() + timedelta(hours=9),
+            )
+        }
+    )
+    await handlers.on_aviationmet_warning(db_async, issue)
+    await db_async.commit()
+    old = next(r for r in await _items(db_async, org) if r.source_id == "w1")
+    assert old.active is False
+    assert old.title == "Aerodrome warning TGPY: thunderstorm"
+    assert old.valid_until is not None
+    assert old.valid_until > utc_now().replace(tzinfo=None) + timedelta(hours=8)

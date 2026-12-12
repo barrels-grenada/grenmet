@@ -26,9 +26,9 @@ _INCIDENT_STEPS = {
     "incidents.incident_opened": True,
     "incidents.incident_closed": False,
 }
-#: Step suffix to whether the warning is active afterwards. ``amended`` (#3492) needs
-#: more than an entry here: the superseded item (``supersedes_id``) must be ended too.
-_STEPS = {"issued": True, "cancelled": False, "expired": False}
+#: Step suffix to whether the warning is active afterwards. ``amended`` (#3492) also
+#: ends the superseded item (``supersedes_id``), see ``on_aviationmet_warning``.
+_STEPS = {"issued": True, "cancelled": False, "expired": False, "amended": True}
 _KINDS = {
     "aerodrome_warning": "Aerodrome warning",
     "wind_shear_warning": "Wind shear warning",
@@ -58,7 +58,9 @@ async def on_aviationmet_warning(
     session: AsyncSession, event: IntegrationEvent
 ) -> None:
     """Keep the active-warnings section: an issue adds the item, a cancel or an
-    expiry ends it. Anything else is ignored."""
+    expiry ends it, an amendment adds the new item and ends the one it supersedes
+    (in the same organisation; an end that came first stays ended). Anything else
+    is ignored."""
     parsed = _parse(event.name)
     data = event.data.model_dump()
     organisation_id = event.organisation_id
@@ -93,6 +95,25 @@ async def on_aviationmet_warning(
             index_elements=_KEY, set_={"active": False, "updated_at": now}
         )
     await session.execute(statement)
+    superseded = data.get("supersedes_id")
+    if event.name.endswith("_amended") and superseded and superseded != warning_id:
+        await session.execute(
+            pg_insert(PictureItem)
+            .values(
+                organisation_id=organisation_id,
+                section=AVIATIONMET,
+                source_id=str(superseded),
+                title=title[:200],
+                severity="warning",
+                occurred_at=_naive(event.occurred_at),
+                valid_until=None,
+                active=False,
+                updated_at=now,
+            )
+            .on_conflict_do_update(
+                index_elements=_KEY, set_={"active": False, "updated_at": now}
+            )
+        )
 
 
 async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:

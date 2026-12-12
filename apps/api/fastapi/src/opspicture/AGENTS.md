@@ -18,7 +18,7 @@ Ops picture: a per-organisation read model kept up to date by integration events
 - An end event (cancelled, expired) sets `active` false; an issue never reopens it, so an end that
   arrives first stays ended. The read also hides items past `valid_until`.
 - An unknown or new event name is ignored (logged at info), never an error.
-  `aviationmet.*_amended` (#2884) needs a handler and a `consumes` entry once it is declared.
+  `aviationmet.*_amended` (#3492): the handler adds the new item and ends the one in `supersedes_id`; only the `consumes` entry waits for the publisher to declare it (add `"amended"` to `_STEPS` in `register.py`).
 - A section whose product the organisation has not switched on is returned empty with
   `enabled: false`. Rows hold titles and times only, no personal details.
 - Incidents section (#2887 slice 2): `incidents.incident_opened`/`incident_closed` feed it through `on_incident` (an opening never reopens a closed item; a reopening publishes nothing yet; exercises publish nothing).

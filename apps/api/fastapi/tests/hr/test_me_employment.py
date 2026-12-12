@@ -57,6 +57,7 @@ async def test_returns_own_live_employment_and_leave_balance(
         "organisation_id": "gaa",
         "status": "ACTIVE",
         "position": "Duty Officer",
+        "department_id": department.id,
         "department_name": department.name,
         "employment_type": "FULL_TIME",
         "start_date": employment.start_date.isoformat(),

@@ -94,6 +94,7 @@ class HrMeEmploymentPublic(BaseModel):
     organisation_id: str
     status: EmploymentStatus
     position: str | None = None
+    department_id: str | None = None
     department_name: str
     employment_type: EmploymentType | None = None
     start_date: date | None = None

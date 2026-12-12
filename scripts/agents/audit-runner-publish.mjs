@@ -35,6 +35,9 @@ import { GRENMET_REPO, isAllowedRepo } from "../lib/repo.mjs";
 
 export const REPO = GRENMET_REPO;
 export const BOT_LOGIN = "github-actions[bot]";
+// The droplet timers publish as this user (`gh api user`). GITHUB_REPOSITORY_OWNER
+// is the organisation login, so it cannot stand in for it (#646/#3401 duplicates).
+export const TIMER_LOGIN = "Marcus100";
 const ENVIRONMENTS = ["staging", "production"];
 const RECEIPT_FILE = /^daily-receipt-(staging|production)\.json$/u;
 const MAX_BYTES = 65_536;
@@ -264,11 +267,14 @@ export async function main(
     dryRun: !publish,
     nowISO: new Date(now).toISOString(),
     // GITHUB_TOKEN cannot read `gh api user`; it acts as the Actions bot. The
-    // existing issues were opened by the repository owner's audit identity.
+    // existing issues were opened by the timers' user, which is not the
+    // repository owner now that the repository belongs to an organisation.
     login: BOT_LOGIN,
-    trustedAuthors: env.GITHUB_REPOSITORY_OWNER
-      ? [env.GITHUB_REPOSITORY_OWNER]
-      : [],
+    trustedAuthors: [
+      ...new Set(
+        [TIMER_LOGIN, env.GITHUB_REPOSITORY_OWNER].filter(Boolean)
+      ),
+    ],
   });
   if (env.GITHUB_STEP_SUMMARY)
     appendFileSync(

@@ -47,7 +47,7 @@ everything else about planning is a label.
 | --- | --- |
 | `horizon:next` | Not in a sprint yet; likely in the next sprint or two. Ordered at planning |
 | `horizon:later` | Not scheduled; revisit at refinement |
-| `size:S`, `size:M`, `size:L` | Under half a day, about a day, two or three days. Bigger is split. Issues are counted, not weighted |
+| `size:S`, `size:M`, `size:L` | Under half a day, about a day, two or three days. Bigger is split. Capacity weights them S = 1, M = 2, L = 4; tracking issues and owner jobs are not counted (`docs/scrum.md`) |
 | `area:web`, `area:api`, `area:docs`, `area:ci`, `area:infra`, `area:security` | One area per ready issue. `area:ci`, `area:infra` and `area:security` are human work or owner-merge |
 | `stretch` | In the sprint but outside the commitment; never blocks the goal |
 | `needs-owner-review` | A visible design change: the owner reviews it on staging before and after the merge |

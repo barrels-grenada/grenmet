@@ -177,13 +177,13 @@ async def test_adding_a_station_needs_the_stations_key(
     ).status_code != 403
 
 
-async def test_review_day_stays_on_the_qc_key(
+async def test_review_day_needs_the_review_key(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:
     client, _ = send_client
     body = {"station_id": "78958", "date": "2026-03-30", "outcome": "reviewed"}
-    await _holder(db_async, "eregister.observations.review")
+    await _holder(db_async, "eregister.qc")
     url = "/api/v1/eregister/observations/review-day"
     assert (await client.post(url, json=body)).status_code == 403
-    await _holder(db_async, "eregister.qc")
+    await _holder(db_async, "eregister.observations.review")
     assert (await client.post(url, json=body)).status_code == 200

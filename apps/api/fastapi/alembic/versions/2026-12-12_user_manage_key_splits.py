@@ -8,7 +8,7 @@ Role seeding never adds a key to an existing role, hence this data migration.
 Additive; re-running is harmless.
 
 Revision ID: usermanagesplits20261212
-Revises: preferredname20261212
+Revises: bookingsplanprice20261212
 """
 
 import uuid
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "usermanagesplits20261212"
-down_revision = "preferredname20261212"
+down_revision = "bookingsplanprice20261212"
 branch_labels = None
 depends_on = None
 

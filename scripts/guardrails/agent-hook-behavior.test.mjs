@@ -49,6 +49,7 @@ import {
 } from "../../.claude/hooks/protect-files.mjs";
 import {
   MAX_OUTPUT_CHARS,
+  entrySortKey,
   renderHandoff,
 } from "../../.claude/hooks/session-handoff.mjs";
 import {
@@ -121,6 +122,9 @@ const SECOND_NEWEST_ENTRY = /entry 58 /u;
 const ELLIPSIS = /…/u;
 const FIRST_BULLET = /first/u;
 const SECOND_BULLET = /second\n {2}continued/u;
+const TODAY_LATE = /2026-12-12 ~20:45 UTC today late/u;
+const TODAY_EARLY = /2026-12-12 ~09:05 UTC today early/u;
+const YESTERDAY = /2026-12-11 ~15:30 UTC yesterday/u;
 
 const hooksDir = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -1905,6 +1909,25 @@ test("session-handoff: splits bullet entries that have no blank line between the
   const body = output.split("\n\n").slice(1);
   assert.match(body[0], SECOND_BULLET);
   assert.match(body[1], FIRST_BULLET);
+});
+
+test("session-handoff: orders by each entry's own date and time, not file position", () => {
+  // Newest-first head with an appended oldest-first tail, as the real log has.
+  const log = [
+    "- 2026-12-12 ~09:05 UTC today early",
+    "- 2026-12-12 ~20:45 UTC today late",
+    "- 2026-12-07 afternoon UTC undated time",
+    "- 2026-12-08 ~11:55 UTC tail",
+    "- 2026-12-11 ~15:30 UTC yesterday",
+  ].join("\n");
+  const body = renderHandoff(log, "/repo/SESSION_LOG.md").split("\n").slice(2);
+  assert.match(body[0], TODAY_LATE);
+  assert.match(body[2], TODAY_EARLY);
+  assert.match(body[4], YESTERDAY);
+  assert.equal(entrySortKey("2026-12-07 afternoon"), "2026-12-07T00:00:00");
+  assert.equal(entrySortKey("- 2026-10-03T21:52:15Z x"), "2026-10-03T21:52:15");
+  assert.equal(entrySortKey("2026-12-12 ~9:05 UTC"), "2026-12-12T09:05:00");
+  assert.equal(entrySortKey("no date"), "");
 });
 
 test("session-handoff: runs from encoded paths and reads only the main checkout log", () => {

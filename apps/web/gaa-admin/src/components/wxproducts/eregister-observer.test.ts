@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { observerInitials } from "./eregister-observer";
 
 it("takes the first letter of each name", () => {
-  expect(observerInitials("Marcus Whint")).toBe("MW");
+  expect(observerInitials("Marcus Example")).toBe("ME");
   expect(observerInitials("anne-marie o. clarke")).toBe("AMO");
 });
 

@@ -32,7 +32,7 @@ const PUNCH = {
   kind: "ARRIVE",
   punched_at: "2026-07-06T09:40:00Z",
   status: "PENDING",
-  employee_name: "Gerad Tamar",
+  employee_name: "Grove Example07",
   site_name: "Main gate",
   shift_date: "2026-07-06",
   shift_code: "M",
@@ -92,7 +92,7 @@ describe("PunchApprovals", () => {
     const list = await screen.findByRole("list", {
       name: "Pending phone punches",
     });
-    expect(list).toHaveTextContent("Gerad Tamar");
+    expect(list).toHaveTextContent("Grove Example07");
     expect(list).toHaveTextContent("Arrival");
     expect(list).toHaveTextContent("Main gate");
     expect(list).toHaveTextContent("Shift M");
@@ -101,7 +101,9 @@ describe("PunchApprovals", () => {
   it("approves a punch and shows the empty state", async () => {
     renderQueue();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Approve Gerad Tamar arrival" })
+      await screen.findByRole("button", {
+        name: "Approve Grove Example07 arrival",
+      })
     );
     expect(await screen.findByText("No phone punches waiting")).toBeVisible();
   });
@@ -118,7 +120,9 @@ describe("PunchApprovals", () => {
   it("requires a reason before rejecting", async () => {
     renderQueue();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Reject Gerad Tamar arrival" })
+      await screen.findByRole("button", {
+        name: "Reject Grove Example07 arrival",
+      })
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Reject punch" })
@@ -130,7 +134,9 @@ describe("PunchApprovals", () => {
   it("sends the reason when rejecting", async () => {
     renderQueue();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Reject Gerad Tamar arrival" })
+      await screen.findByRole("button", {
+        name: "Reject Grove Example07 arrival",
+      })
     );
     fireEvent.change(await screen.findByLabelText("Reason"), {
       target: { value: "Not on site" },
@@ -152,7 +158,9 @@ describe("PunchApprovals", () => {
     );
     renderQueue();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Approve Gerad Tamar arrival" })
+      await screen.findByRole("button", {
+        name: "Approve Grove Example07 arrival",
+      })
     );
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
@@ -176,7 +184,7 @@ describe("PunchApprovals", () => {
   it("lets a superuser load the list", async () => {
     access = { is_superuser: true, permission_keys: [] };
     renderQueue();
-    expect(await screen.findByText("Gerad Tamar")).toBeVisible();
+    expect(await screen.findByText("Grove Example07")).toBeVisible();
   });
 
   it("still explains a 403 from the list", async () => {
@@ -198,7 +206,9 @@ describe("PunchApprovals", () => {
     );
     renderQueue();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Approve Gerad Tamar arrival" })
+      await screen.findByRole("button", {
+        name: "Approve Grove Example07 arrival",
+      })
     );
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
@@ -213,7 +223,9 @@ describe("PunchApprovals", () => {
     );
     renderQueue();
     fireEvent.click(
-      await screen.findByRole("button", { name: "Reject Gerad Tamar arrival" })
+      await screen.findByRole("button", {
+        name: "Reject Grove Example07 arrival",
+      })
     );
     const reasonBox = await screen.findByLabelText("Reason");
     expect(reasonBox).toHaveFocus();

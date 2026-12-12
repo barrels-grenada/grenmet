@@ -8,8 +8,8 @@ import type { DepartmentMemberPublic } from "@barrelsgd/api-client";
  * the one exception: it is a dense name x day sheet that staff read alongside
  * the printed roster, so it prints what the roster prints.
  *
- * Those two can disagree. The GMS roster prints "J. Charles" for Jude Andre
- * Charles and "K. Bedeau" for Kenrick Dieonne Bedeau, so an initial + surname
+ * Those two can disagree. The GMS roster prints "A. Example01" for Alder Andre
+ * Example01 and "B. Example02" for Briar Dieonne Example02, so an initial + surname
  * derivation is wrong for both. `roster_name` on the employment record is
  * authoritative; the derivation is only a fallback for staff who have none
  * recorded yet.
@@ -21,7 +21,7 @@ export type NamedMember = Pick<
   "first_name" | "last_name" | "full_name" | "roster_name"
 >;
 
-/** Personnel-record name: "Jude Andre Charles". */
+/** Personnel-record name: "Alder Andre Example01". */
 export function displayName(member: NamedMember): string {
   const full = member.full_name?.trim();
   if (full) return full;
@@ -32,7 +32,7 @@ export function displayName(member: NamedMember): string {
   return joined || "Unknown staff member";
 }
 
-/** Duty-roster name: the recorded `roster_name`, else "J. Charles". */
+/** Duty-roster name: the recorded `roster_name`, else "A. Example01". */
 export function rosterLabel(member: NamedMember): string {
   const recorded = member.roster_name?.trim();
   if (recorded) return recorded;

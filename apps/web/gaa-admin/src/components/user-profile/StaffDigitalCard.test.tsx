@@ -5,7 +5,7 @@ import { DigitalStaffCard } from "./StaffDigitalCard";
 const card = {
   user_id: "staff-1",
   number: "GAA-PERMANENT-ID",
-  name: "Eugine Whint",
+  name: "Example Admin",
   department: "Meteorological Department",
   grade: "Manager",
   status: "active",
@@ -18,7 +18,7 @@ describe("Digital ID", () => {
     render(<DigitalStaffCard card={card} />);
     expect(screen.getByText("Active credential")).toBeInTheDocument();
     expect(screen.getByText("Pending completion")).toBeInTheDocument();
-    expect(screen.getByText("Eugine Whint")).toBeInTheDocument();
+    expect(screen.getByText("Example Admin")).toBeInTheDocument();
   });
   it("copies the permanent identifier", async () => {
     const copy = vi.fn().mockResolvedValue(undefined);

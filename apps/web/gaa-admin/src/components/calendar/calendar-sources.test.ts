@@ -18,8 +18,8 @@ import {
 function entry(overrides: Partial<RosterCalendarEntry>): RosterCalendarEntry {
   return {
     user_id: "u1",
-    display_name: "Jude Andre Charles",
-    roster_name: "J. Charles",
+    display_name: "Alder Andre Example01",
+    roster_name: "A. Example01",
     assignment_date: "2026-07-06",
     shift_code: "M",
     label: "Morning",
@@ -45,7 +45,7 @@ function event(overrides: Partial<CalendarEventPublic>): CalendarEventPublic {
     location: "Conference room",
     is_cancelled: false,
     created_by_user_id: "u1",
-    created_by_name: "Jude Andre Charles",
+    created_by_name: "Alder Andre Example01",
     created_at: "2026-07-01T00:00:00+0000",
     ...overrides,
   };
@@ -115,7 +115,9 @@ describe("toRosterLayer — the duty roster read onto the calendar", () => {
         { showPerson: true }
       )
     );
-    expect(mapped.title).toBe("Jude Andre Charles · Night · Approved absence");
+    expect(mapped.title).toBe(
+      "Alder Andre Example01 · Night · Approved absence"
+    );
     expect(mapped.extendedProps.code).toBe("N");
     expect(mapped.start).toBe("2026-09-26T22:30:00");
     expect(mapped.end).toBe("2026-09-27T06:00:00");
@@ -201,7 +203,7 @@ describe("toRosterLayer — the duty roster read onto the calendar", () => {
     );
 
     expect(mapped).toHaveLength(1);
-    expect(mapped[0]?.title).toBe("Jude Andre Charles · Vacation");
+    expect(mapped[0]?.title).toBe("Alder Andre Example01 · Vacation");
   });
 
   it("names the person on department views and marks draft rosters", () => {
@@ -211,7 +213,7 @@ describe("toRosterLayer — the duty roster read onto the calendar", () => {
       })
     );
 
-    expect(mapped.title).toBe("Jude Andre Charles · Morning (draft)");
+    expect(mapped.title).toBe("Alder Andre Example01 · Morning (draft)");
     expect(mapped.extendedProps.isDraft).toBe(true);
   });
 

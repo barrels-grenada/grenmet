@@ -73,7 +73,7 @@ function FeedState({
 
 const NAME_SEPARATORS = /[\s._-]+/u;
 
-/** "Eugine Whint" gives "EW"; one word gives its first two letters; no name gives "GMS". */
+/** "Example Admin" gives "EA"; one word gives its first two letters; no name gives "GMS". */
 export function avatarInitials(name: string | null | undefined): string {
   const words = (name ?? "").split(NAME_SEPARATORS).filter(Boolean);
   if (words.length === 0) return "GMS";

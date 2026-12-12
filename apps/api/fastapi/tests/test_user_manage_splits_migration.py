@@ -113,11 +113,11 @@ async def holders(
                 )
 
 
-def test_the_revision_follows_the_bookings_plan_price_head() -> None:
+def test_the_revision_follows_the_eregister_splits_head() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     target = script.get_revision(REVISION)
     assert target is not None
-    assert target.down_revision == "bookingsplanprice20261212"
+    assert target.down_revision == "eregistersplits20261212"
 
 
 def test_every_old_key_holder_gains_exactly_the_split_keys(

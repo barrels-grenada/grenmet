@@ -19,4 +19,10 @@ export type ReviewDayResult = {
    * @type integer
    */
   skipped_already: number;
+  /**
+   * @description Left alone: saved or added after the reviewer loaded the day (only when `seen` was sent); open the day again to review them.
+   * @default 0
+   * @type integer | undefined
+   */
+  skipped_changed?: number;
 };

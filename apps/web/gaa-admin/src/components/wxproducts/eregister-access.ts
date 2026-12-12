@@ -5,6 +5,7 @@ import { useAuthGetEffectiveAccess } from "@barrelsgd/api-client";
 /** eRegister action keys split from the broad register keys (#3424). */
 export type EregisterActionKey =
   | "eregister.bufr.override"
+  | "eregister.days.review"
   | "eregister.stations.manage"
   | "eregister.observations.accept"
   | "eregister.observations.reject"

@@ -60504,7 +60504,7 @@
           "eregister"
         ],
         "summary": "Record a review of every reviewable SYNOP of one day",
-        "description": "Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record review key does not allow it).",
+        "description": "Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. When `seen` (id and `updated_at` as loaded) is sent, a record saved or added since is skipped and counted as `skipped_changed`, not marked. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record review key does not allow it).",
         "operationId": "eregisterReviewRegisterDay",
         "requestBody": {
           "content": {
@@ -149265,6 +149265,22 @@
             ],
             "title": "Note",
             "description": "Required for a query; optional for reviewed."
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewDaySeen"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen",
+            "description": "The records and `updated_at` values the reviewer loaded for the day. When sent, a record missing from the list or saved since is skipped and counted in `skipped_changed`, never marked. Omit it to mark every unreviewed record (no stale-record guard)."
           }
         },
         "type": "object",
@@ -149291,6 +149307,12 @@
             "type": "integer",
             "title": "Skipped Already",
             "description": "Left alone: already reviewed (reviewed or query)."
+          },
+          "skipped_changed": {
+            "type": "integer",
+            "title": "Skipped Changed",
+            "description": "Left alone: saved or added after the reviewer loaded the day (only when `seen` was sent); open the day again to review them.",
+            "default": 0
           }
         },
         "type": "object",
@@ -149300,6 +149322,26 @@
           "skipped_already"
         ],
         "title": "ReviewDayResult"
+      },
+      "ReviewDaySeen": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "updated_at"
+        ],
+        "title": "ReviewDaySeen"
       },
       "ReviewInput": {
         "properties": {

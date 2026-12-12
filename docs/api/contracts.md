@@ -2947,8 +2947,11 @@ need `eregister.observations.accept`, `.reject`, `.reopen`, `.review` and `.corr
 `eregister.qc` or `eregister.send` got all five); email and publish need
 `eregister.observations.email` and `.publish` (copied from `eregister.send`); the BUFR
 override needs `eregister.bufr.override` and station add, edit and settings need
-`eregister.stations.manage` (both copied from `eregister.qc`). Review-day uses
-`eregister.observations.review` too. Nobody gained or lost access; an organisation can now narrow one
+`eregister.stations.manage` (both copied from `eregister.qc`). Review-day has its own
+key, `eregister.days.review`, copied only from `eregister.qc` holders (migration
+`eregisterdaysreview20261216`; role `eregister-qc`). Observers and senders hold
+`eregister.observations.review` but cannot review a whole day. Apart from that
+key, nobody gained or lost access; an organisation can now narrow one
 action through roles.
 
 *Historical records (additive, 11 Nov 2026).* Register state `historical` marks imported
@@ -2959,12 +2962,12 @@ as recorded: never sent (email and WIS2 answer `409` whatever
 (`state=draft,qc_pending`), cannot be accepted, rejected or reopened, but can be reviewed
 (`reviewed` or `query` with a note) and corrected (the original becomes `superseded`; the
 correction is saved as `historical` too). The `state` filter of the list accepts
-`historical`. `POST /api/v1/eregister/observations/review-day` (`eregister.observations.review`) takes
+`historical`. `POST /api/v1/eregister/observations/review-day` (`eregister.days.review`) takes
 `station_id`, `date` (a Grenada local day, `YYYY-MM-DD`), `outcome` (`reviewed` or
 `query`) and a `note` (required for a query); it marks every reviewable SYNOP of that
 day (historical, draft, qc_pending and accepted) that is not yet reviewed, skips the
 reviewer's own records and records already reviewed, audits each mark, and answers
-`{reviewed, skipped_own, skipped_already}`. Problems in a record do not exclude it. The call has no `updated_at` version check (a bulk action: records changed after the reviewer loaded the day are still marked), and it needs the same `eregister.observations.review` as the single review. A correction of a historical record is saved as `historical`, so it is never sent or queued for acceptance. `GET .../public/current` ignores historical records.
+`{reviewed, skipped_own, skipped_already}`. Problems in a record do not exclude it. The call has no `updated_at` version check (a bulk action: records changed after the reviewer loaded the day are still marked), and it needs `eregister.days.review` (the single review needs `eregister.observations.review`, which does not allow it). A correction of a historical record is saved as `historical`, so it is never sent or queued for acceptance. `GET .../public/current` ignores historical records.
 Public `PublicObservation.status` gains `historical`, and a month summary's
 `provisional` flag does not count historical records as provisional.
 

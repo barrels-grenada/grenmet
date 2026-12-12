@@ -992,6 +992,14 @@
       "audit_reads": false,
       "description": "Let a failed BUFR check of another observer's observation be sent anyway"
     },
+    "eregister.days.review": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark every observation of a station day as reviewed at once"
+    },
     "eregister.observations.accept": {
       "binding": "global",
       "entitlement": "eregister",
@@ -2734,6 +2742,7 @@
       "description": "eRegister QC: duty or senior forecaster who accepts observations",
       "keys": [
         "eregister.bufr.override",
+        "eregister.days.review",
         "eregister.observations.accept",
         "eregister.observations.correct",
         "eregister.observations.email",

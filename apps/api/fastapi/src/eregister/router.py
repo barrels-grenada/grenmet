@@ -530,13 +530,14 @@ async def accept_register_observation(
         "records you recorded yourself and records already reviewed are skipped "
         "and counted. Problems in a record do not exclude it. It changes no state "
         "and never holds back sending; each mark is audited. "
-        "Requires `eregister.observations.review`."
+        "Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record "
+        "review key does not allow it)."
     ),
     responses={
         **AUTHENTICATED,
         403: {
             "model": ApiError,
-            "description": "Missing `eregister.observations.review`",
+            "description": "Missing `eregister.days.review`",
         },
         422: {
             "model": DecisionRefusedBody,
@@ -550,9 +551,7 @@ async def review_register_day(
     register: RegisterSession,
     session: SessionDep,
 ) -> ReviewDayResult:
-    require_permission(
-        current_user=user, permission_key="eregister.observations.review"
-    )
+    require_permission(current_user=user, permission_key="eregister.days.review")
     result = await qc.review_day(
         register=register,
         app_session=session,

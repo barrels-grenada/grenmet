@@ -2,8 +2,21 @@ import type { RegisterObservationRead } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const ALL_DECISIONS = {
+  data: {
+    is_superuser: false,
+    permission_keys: [
+      "eregister.observations.accept",
+      "eregister.observations.reject",
+      "eregister.observations.reopen",
+      "eregister.observations.review",
+    ],
+  },
+};
+
 const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
+  access: vi.fn(),
   list: vi.fn(),
   reject: vi.fn(),
   reopen: vi.fn(),
@@ -17,7 +30,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   eregisterRejectRegisterObservation: mocks.reject,
   eregisterReopenRegisterObservation: mocks.reopen,
   eregisterReviewRegisterObservation: mocks.review,
-  useAuthGetEffectiveAccess: () => ({ data: undefined }),
+  useAuthGetEffectiveAccess: () => mocks.access(),
 }));
 
 import {
@@ -88,6 +101,7 @@ beforeEach(() => {
   for (const mock of Object.values(mocks)) {
     mock.mockReset();
   }
+  mocks.access.mockReturnValue(ALL_DECISIONS);
 });
 
 describe("QcBadge", () => {
@@ -182,6 +196,32 @@ describe("QcQueue", () => {
     await waitFor(() =>
       expect(mocks.list.mock.calls.length).toBeGreaterThan(2)
     );
+  });
+
+  it("shows each button only to the holder of its key (#3424)", async () => {
+    mocks.access.mockReturnValue({
+      data: {
+        is_superuser: false,
+        permission_keys: ["eregister.observations.accept"],
+      },
+    });
+    serve({
+      awaiting: [observation({})],
+      review: [observation({ id: DONE, state: "accepted" })],
+    });
+    render(<QcQueue onDecided={vi.fn()} userId={ME} />);
+    expect(await screen.findByRole("button", { name: "Accept" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
+  });
+
+  it("shows no decision buttons before access has loaded", async () => {
+    mocks.access.mockReturnValue({ data: undefined });
+    serve({ awaiting: [observation({})] });
+    render(<QcQueue onDecided={vi.fn()} userId={ME} />);
+    expect(await screen.findByText(RECORDED_BY)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   });
 
   it("offers only what the API's allowed_actions permits (#1181)", async () => {

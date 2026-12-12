@@ -2917,7 +2917,7 @@ is pending"): accepting the correction drops the held file (`failed`, "Replaced 
 correction before it was delivered"); rejecting the correction releases it so the
 original reading is retried as before.
 
-`POST .../{id}/bufr-override` (`eregister.qc`, never the observer of the observation or
+`POST .../{id}/bufr-override` (`eregister.bufr.override`, never the observer of the observation or
 of any observation it corrects) records a reviewer
 override of a failed or mismatched BUFR check with a required reason of 10 to 500
 characters after cleaning. It lets email and WIS2 send that record as it is; the
@@ -2939,6 +2939,17 @@ Recording and reading the register (`POST` and `GET
 `eregister.send`; anyone else gets `403`. A saved SYNOP shows on the public
 weather site as provisional, so a signed-in account alone is not enough.
 
+*Action keys (#3424, migration `eregistersplits20261212`).* Each action has its own
+key and no longer accepts the broad one: accept, reject, reopen, review and correct
+need `eregister.observations.accept`, `.reject`, `.reopen`, `.review` and `.correct`
+(any register key admitted them before, so every holder of `eregister.observe`,
+`eregister.qc` or `eregister.send` got all five); email and publish need
+`eregister.observations.email` and `.publish` (copied from `eregister.send`); the BUFR
+override needs `eregister.bufr.override` and station add, edit and settings need
+`eregister.stations.manage` (both copied from `eregister.qc`). Review-day stays on
+`eregister.qc`. Nobody gained or lost access; an organisation can now narrow one
+action through roles.
+
 *Historical records (additive, 11 Nov 2026).* Register state `historical` marks imported
 archive records (the hourly sheet importer with `--historical`, or the one-off
 `scripts/mark_imported_historical.py` for drafts it saved earlier). They are official
@@ -2952,7 +2963,7 @@ correction is saved as `historical` too). The `state` filter of the list accepts
 `query`) and a `note` (required for a query); it marks every reviewable SYNOP of that
 day (historical, draft, qc_pending and accepted) that is not yet reviewed, skips the
 reviewer's own records and records already reviewed, audits each mark, and answers
-`{reviewed, skipped_own, skipped_already}`. Problems in a record do not exclude it. The call has no `updated_at` version check (a bulk action: records changed after the reviewer loaded the day are still marked), and it needs `eregister.qc`, while the single review also accepts `eregister.observe` and `eregister.send` holders. A correction of a historical record is saved as `historical`, so it is never sent or queued for acceptance. `GET .../public/current` ignores historical records.
+`{reviewed, skipped_own, skipped_already}`. Problems in a record do not exclude it. The call has no `updated_at` version check (a bulk action: records changed after the reviewer loaded the day are still marked), and it needs `eregister.qc`, while the single review needs `eregister.observations.review`. A correction of a historical record is saved as `historical`, so it is never sent or queued for acceptance. `GET .../public/current` ignores historical records.
 Public `PublicObservation.status` gains `historical`, and a month summary's
 `provisional` flag does not count historical records as provisional.
 
@@ -2983,7 +2994,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   hold the four amounts. 78958 is seeded by migration `eregister_0006`; another
   station's amounts are `null` (listed in `pending`) until staff enter them, and
   nothing is assumed for it. Reading needs register staff access; `PUT` needs
-  `eregister.qc` and all four keys (an explicit `null` clears one; a missing key is
+  `eregister.stations.manage` and all four keys (an explicit `null` clears one; a missing key is
   `422`, so `{}` can no longer clear everything). Each change writes a change-history
   entry (`eregister_station_settings`, readable by `eregister.qc` or
   `eregister.send`) with the amounts before and after and the actor.
@@ -2994,7 +3005,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   taken), `source_kind` (`manual` observer or `automatic`), `manual_hours_utc`
   (manual only and required, non-empty; the derived `schedule` is `manual`, `hybrid`
   or `automatic`) and `active`. An automatic station with hours, or a manual one with
-  none, is `422`. Reading needs register staff access; changes need `eregister.qc`
+  none, is `422`. Reading needs register staff access; changes need `eregister.stations.manage`
   and write a change-history entry (`eregister_station`, create or the fields before
   and after). The WIS2 publish gate refuses an inactive station. 78958 stays the
   manual station; the automatic station is added here once GMS confirms its WIGOS

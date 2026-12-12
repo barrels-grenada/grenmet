@@ -57,7 +57,7 @@ export function eregisterRejectRegisterObservationMutationOptions<
 }
 
 /**
- * @description Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires register staff access. Audited.
+ * @description Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires `eregister.observations.reject`. Audited.
  * @summary Reject a register observation (QC)
  * {@link /api/v1/eregister/observations/:observation_id/reject}
  */

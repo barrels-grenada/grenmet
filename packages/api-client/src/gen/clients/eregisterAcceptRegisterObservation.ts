@@ -11,7 +11,7 @@ import type {
 } from "../models/EregisterAcceptRegisterObservation.js";
 
 /**
- * @description Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. Audited.
+ * @description Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observations.accept`. Audited.
  * @summary Accept a register observation
  * {@link /api/v1/eregister/observations/:observation_id/accept}
  */

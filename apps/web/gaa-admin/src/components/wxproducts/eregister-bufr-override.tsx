@@ -5,7 +5,6 @@ import {
   type EregisterValidationError,
   eregisterOverrideRegisterObservationBufr,
   type RegisterObservationRead,
-  useAuthGetEffectiveAccess,
   type ValidationErrorResponse,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
@@ -20,6 +19,7 @@ import {
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
 import { reportError } from "@/lib/report-error";
+import { useEregisterCan } from "./eregister-access";
 
 /** The API's reason limits, after the server's cleaning (the server has the last word). */
 export const OVERRIDE_REASON_MIN = 10;
@@ -174,7 +174,7 @@ function OverrideDialog({
   );
 }
 
-/** The override action, shown only to a QC reviewer who is not the observer. */
+/** The override action, shown only to a holder of `eregister.bufr.override` who is not the observer. */
 function OverrideAction({
   observation,
   onOverridden,
@@ -185,12 +185,9 @@ function OverrideAction({
   problem: string;
 }) {
   const [open, setOpen] = useState(false);
-  const access = useAuthGetEffectiveAccess();
+  const can = useEregisterCan();
   // The server re-checks every call; this only hides an action it would refuse.
-  const canReview =
-    access.data?.is_superuser === true ||
-    access.data?.permission_keys.includes("eregister.qc") === true;
-  if (!canReview) return null;
+  if (!can("eregister.bufr.override")) return null;
   return (
     <>
       <Button onClick={() => setOpen(true)} size="sm" variant="outline">

@@ -655,7 +655,7 @@ async def override_bufr(
 ) -> RegisterObservationRead:
     """Let a failed or mismatched BUFR check pass for sending, recording who, when and why.
 
-    Register QC only (the route checks ``eregister.qc``), and never an observer: not the
+    Register QC only (the route checks ``eregister.bufr.override``), and never an observer: not the
     one who recorded this row, nor anyone who recorded a row it supersedes (directly or
     through earlier corrections). The override is stored on the current BUFR record and is
     bound to that record's digest: a correction (a new row) or a re-encoding does not

@@ -11,7 +11,7 @@ import type {
 } from "../models/EregisterEmailRegisterObservation.js";
 
 /**
- * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.send`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).
+ * @description Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).
  * @summary Email a register observation
  * {@link /api/v1/eregister/observations/:observation_id/email}
  */

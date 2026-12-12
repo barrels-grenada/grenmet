@@ -4,7 +4,7 @@
 station-hour. Staff keep it here instead of by SQL. 78958 stays the manual
 observer station (all 24 UTC hours); the automatic weather station and any other
 station are separate rows with their own identifier and WIGOS identifier.
-Reading is open to register staff; changing needs ``eregister.qc``. The register
+Reading is open to register staff; changing needs ``eregister.stations.manage``. The register
 database cannot share a transaction with the audit log, so the audit entry is a
 second commit (as for the pressure amounts in ``stations.py``).
 """

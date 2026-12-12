@@ -4,7 +4,7 @@ The register works the pressures out of the barometer as read with four fixed
 amounts per station: the total barometer correction (station pressure), and the
 QFE, mean sea level and QNH offsets. 78958 is seeded by migration
 ``eregister_0006``; any other station stays empty until staff enter its amounts.
-Reading is open to register staff; changing them needs ``eregister.qc``.
+Reading is open to register staff; changing them needs ``eregister.stations.manage``.
 """
 
 from typing import Any

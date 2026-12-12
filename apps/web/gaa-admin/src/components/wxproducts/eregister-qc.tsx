@@ -23,6 +23,7 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
+import { type EregisterActionKey, useEregisterCan } from "./eregister-access";
 import { BufrCheck } from "./eregister-bufr-override";
 import { iwxxmStatus } from "./eregister-iwxxm";
 import { isSynopRefusal } from "./eregister-refusal";
@@ -398,6 +399,14 @@ interface RowAction {
   label: string;
 }
 
+/** The key each row action needs (#3424). */
+export const ACTION_KEYS: Record<QcAction, EregisterActionKey> = {
+  accept: "eregister.observations.accept",
+  reject: "eregister.observations.reject",
+  reopen: "eregister.observations.reopen",
+  review: "eregister.observations.review",
+};
+
 /** The actions the API's lifecycle table decides per row (`allowed_actions`, #1181). */
 const SERVER_DECIDED: ReadonlySet<QcAction> = new Set<QcAction>([
   "accept",
@@ -556,14 +565,20 @@ export function QcQueue({
   );
   const onAct = (action: QcAction, observation: RegisterObservationRead) =>
     setActive({ action, observation });
+  const can = useEregisterCan();
+  // One key per action (#3424): a button the server would refuse is not shown.
+  const held = (entries: RowAction[]) =>
+    entries.filter((entry) => can(ACTION_KEYS[entry.action]));
 
   return (
     <SectionCard title="Acceptance and review">
       <QueueSection
-        actions={() => [
-          { action: "accept", label: "Accept" },
-          { action: "reject", label: "Reject" },
-        ]}
+        actions={() =>
+          held([
+            { action: "accept", label: "Accept" },
+            { action: "reject", label: "Reject" },
+          ])
+        }
         empty="No observations are waiting for acceptance."
         heading="Awaiting acceptance"
         onAct={onAct}
@@ -573,10 +588,12 @@ export function QcQueue({
         userId={userId}
       />
       <QueueSection
-        actions={(_item, own) => [
-          { action: "review", disabled: own, label: "Review" },
-          { action: "reopen", label: "Reopen" },
-        ]}
+        actions={(_item, own) =>
+          held([
+            { action: "review", disabled: own, label: "Review" },
+            { action: "reopen", label: "Reopen" },
+          ])
+        }
         empty="No accepted observations are waiting for a review."
         heading="Review queue"
         onAct={onAct}

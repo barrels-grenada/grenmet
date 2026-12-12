@@ -984,6 +984,38 @@
       "audit_reads": false,
       "description": "API key: change Barrels Contacts data"
     },
+    "eregister.bufr.override": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Let a failed BUFR check of another observer's observation be sent anyway"
+    },
+    "eregister.observations.accept": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Accept a register observation (acceptance sends it to WIS2 and email)"
+    },
+    "eregister.observations.correct": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Save a correction that supersedes a register observation"
+    },
+    "eregister.observations.email": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Email a register observation by hand"
+    },
     "eregister.observations.export": {
       "binding": "global",
       "entitlement": "eregister",
@@ -992,13 +1024,45 @@
       "audit_reads": false,
       "description": "Download register observations as CSV or JSON for a date range (no observer initials)"
     },
+    "eregister.observations.publish": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Queue a register observation for WIS2 by hand"
+    },
+    "eregister.observations.reject": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reject a register observation"
+    },
+    "eregister.observations.reopen": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reopen an accepted or rejected register observation"
+    },
+    "eregister.observations.review": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a review of another observer's register observation"
+    },
     "eregister.observe": {
       "binding": "global",
       "entitlement": "eregister",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record, approve and correct register observations and read the register; approving sends the observation to WIS2 and email (the observer)"
+      "description": "Record register observations and read the register (the observer)"
     },
     "eregister.qc": {
       "binding": "global",
@@ -1006,7 +1070,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Accept, reject or reopen a register observation and change station settings (QC; reviewing another observer's record is optional)"
+      "description": "Read the register and review a whole day at once (QC)"
     },
     "eregister.send": {
       "binding": "global",
@@ -1014,7 +1078,15 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Email a register observation or queue it for WIS2 by hand (approval sends it automatically)"
+      "description": "Read the register and its send history (hand sends need the email and publish keys)"
+    },
+    "eregister.stations.manage": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add and edit register stations and change their pressure settings"
     },
     "events.door.scan": {
       "binding": "organisation",
@@ -2592,19 +2664,40 @@
     "eregister-observer": {
       "description": "eRegister observer: records the hourly observations",
       "keys": [
+        "eregister.observations.accept",
+        "eregister.observations.correct",
+        "eregister.observations.reject",
+        "eregister.observations.reopen",
+        "eregister.observations.review",
         "eregister.observe"
       ]
     },
     "eregister-qc": {
       "description": "eRegister QC: duty or senior forecaster who accepts observations",
       "keys": [
+        "eregister.bufr.override",
+        "eregister.observations.accept",
+        "eregister.observations.correct",
+        "eregister.observations.email",
+        "eregister.observations.publish",
+        "eregister.observations.reject",
+        "eregister.observations.reopen",
+        "eregister.observations.review",
         "eregister.qc",
-        "eregister.send"
+        "eregister.send",
+        "eregister.stations.manage"
       ]
     },
     "eregister-sender": {
       "description": "eRegister: email observations and queue them for WIS2",
       "keys": [
+        "eregister.observations.accept",
+        "eregister.observations.correct",
+        "eregister.observations.email",
+        "eregister.observations.publish",
+        "eregister.observations.reject",
+        "eregister.observations.reopen",
+        "eregister.observations.review",
         "eregister.send"
       ]
     },

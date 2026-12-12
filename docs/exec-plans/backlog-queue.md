@@ -263,7 +263,7 @@ Each answer is from the owner's 29 Nov 2026 decision comment on the issue (for #
 - #1971 Codex instruction budget: trim, and keep the 65,536-byte ceiling; detail moves into docs with one-line pointers.
 - #1859, #2069 `biome.jsonc`: both edits approved. For #1859, raise `files.maxSize` to 4 MiB for `packages/api-client/src/gen/**` only, then reformat the generated client once.
 - #915 Traefik header aliases: not configured, because only Cloudflare reaches the origin; closed.
-- #636 tropical systems: renaming, merging, closing or reopening needs its own permission, `wxproducts.systems.manage`; the audit trail stores the user id and looks the name up when shown.
+- #636 tropical systems: each action needs its own permission: `wxproducts.systems.manage` renames or links NHC ids, `wxproducts.systems.merge` merges, `wxproducts.systems.close` closes or reopens (split on 11 Dec 2026, #3424); the audit trail stores the user id and looks the name up when shown.
 - #810 event categories: a category can be changed but not cleared.
 - #911 CAP basemap: self-hosted map tiles under the warning image; the builder states the tile source and download size before fetching anything.
 - #992 Climpact baseline: 1991-2020 (or the longest complete 78958 record if shorter). Start with the extremes: hottest day, coldest night, wettest day, total rain, dry spells.

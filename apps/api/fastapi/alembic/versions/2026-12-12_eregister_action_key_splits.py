@@ -12,7 +12,7 @@ The old keys stay where they are.
 - ``eregister.send`` -> ``eregister.observations.email``, ``.publish``
 
 Revision ID: eregistersplits20261212
-Revises: preferredname20261212
+Revises: eventsstaffcancel20261212
 """
 
 import uuid
@@ -22,7 +22,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "eregistersplits20261212"
-down_revision = "preferredname20261212"
+down_revision = "eventsstaffcancel20261212"
 branch_labels = None
 depends_on = None
 

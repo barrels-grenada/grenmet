@@ -741,6 +741,7 @@ export { janitorialUpdateShiftPattern } from "./janitorialUpdateShiftPattern.js"
 export { janitorialUpdateStaff } from "./janitorialUpdateStaff.js";
 export { janitorialUpdateTask } from "./janitorialUpdateTask.js";
 export { janitorialUpdateZone } from "./janitorialUpdateZone.js";
+export { janitorialVisitPhotoLink } from "./janitorialVisitPhotoLink.js";
 export { modelsCreateAccessRequest } from "./modelsCreateAccessRequest.js";
 export { modelsDecideAccessRequest } from "./modelsDecideAccessRequest.js";
 export { modelsGetAccessStatus } from "./modelsGetAccessStatus.js";

@@ -1576,6 +1576,14 @@
       "audit_reads": false,
       "description": "View the janitorial admin portal"
     },
+    "janitorial.visit_photos.open": {
+      "binding": "global",
+      "entitlement": "janitorial",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Open the photos cleaners attach to area visits, in granted buildings"
+    },
     "janitorial.work": {
       "binding": "global",
       "entitlement": "janitorial",

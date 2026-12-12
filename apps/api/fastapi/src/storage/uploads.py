@@ -430,8 +430,8 @@ async def authorised_private_link(
     """Presigned GET for a completed private file whose reader the *caller* has
     already authorised, else 404.
 
-    For a domain that decides who may see its own records' files (janitorial problem
-    photos: a supervisor with building access is not a member of the contractor's
+    For a domain that decides who may see its own records' files (janitorial problem and
+    visit photos: a supervisor with building access is not a member of the contractor's
     organisation). It skips the organisation-membership and ``read_key`` checks of
     ``private_read_url`` and nothing else: the file must belong to ``organisation_id``,
     be of ``purpose`` and be complete, and the caller must have checked access to the

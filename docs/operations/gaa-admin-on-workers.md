@@ -1,6 +1,6 @@
 # GAA Admin on Cloudflare Workers: runbook
 
-**Status:** Built, additive and off; `deploy-gaa-admin-workers.yml` deploys the staging Worker when the `staging` branch moves (needs the owner steps below); Docker `web-gaa-admin` serves gms.barrels.gd until the owner cuts over  
+**Status:** Built, additive and off; `deploy-gaa-admin-workers.yml` deploys the staging Worker when the `staging` branch moves (first successful run 11 Dec 2026); Docker `web-gaa-admin` serves gms.barrels.gd until the owner cuts over  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
 **Last updated:** 2026-12-11  
 **Issue:** #2653 (ADR-0073 phase 3)

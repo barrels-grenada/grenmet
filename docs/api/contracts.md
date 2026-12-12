@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -1682,7 +1682,7 @@ price. Premium features and keys may be added (additive).
 
 ### Barrels app subscriptions (ADR-0065)
 
-Barrels sells its own app plans (first plan: `bookings-monthly`, flat XCD 30.00 a month until the new price list is wired to Stripe, #2898)
+Barrels sells its own app plans (first plan: `bookings-monthly`; its `plan_price` row is XCD 20.00 a month since `bookingsplanprice20261212`, matching the price list in `src/billing/bookings_pricing.py`; running subscriptions keep their Stripe price until the owner moves them, #2898)
 through Stripe Billing. Live money is intended for Bookings (ADR-0065, 11 Dec 2026
 amendment): `BILLING_STRIPE_LIVE_ENABLED=false` (default, and staging) accepts only test keys
 and refuses a live key with 503 before any request is sent; `true` accepts only live keys. Access is gated by the organisation role alone: an

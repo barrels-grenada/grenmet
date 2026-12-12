@@ -162,7 +162,9 @@ events tickets, not for Barrels' subscriptions.
   endpoint; (2) Stripe wiring for the per-seat quantity and the Premium add-on, and the
   Premium entitlement, gating only features that do not exist yet; (3) the web plan page
   reads the endpoint, and the notice email goes out before the first new invoice. The
-  `plan_price` row of `bookings-monthly` (XCD 3000) stays until slice 2 moves it.
+  `plan_price` row of `bookings-monthly` moved from XCD 3000 to 2000 on 12 Dec 2026
+  (`bookingsplanprice20261212`); running subscriptions keep their Stripe price until
+  the owner moves them.
   Changing the live Stripe prices is an owner action
   (`docs/operations/bookings-pricing-runbook.md`).
 - **Naming:** the domain is `billing`. The word "subscriptions" in routes is the

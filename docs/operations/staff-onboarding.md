@@ -2,7 +2,7 @@
 
 Owner: Barrels platform. Client acceptance: GAA/GMS.
 **Status:** Active reference  
-**Last updated:** 2026-10-08
+**Last updated:** 2026-12-12
 
 ## Create and activate an account
 
@@ -21,7 +21,7 @@ Closing the panel hides the link. **Replace activation link** invalidates the ol
 
 Use this when a person cannot get sign-in codes by email: their work mailbox is not live yet, or the address on their account is wrong. A manager can set this up only after the person's email has been verified (they sign in once with the emailed code, which verifies it); for an address nobody has verified, only a superuser can. Otherwise the refusal reads "This person hasn't confirmed their email yet." Sign-in is passwordless by default, so they need a password for this route.
 
-1. Open **Users**, select **Manage** on the person's row, and expand **Set up sign-in for this person**. You need the `user.manage` permission over them (their department or organisation) and an authenticator on your account, verified at sign-in. Owners can be set up only by a superuser. You cannot set up your own account.
+1. Open **Users**, select **Manage** on the person's row, and expand **Set up sign-in for this person**. You need the `user.sign_in_setup.issue` permission over them (their department or organisation; split from `user.manage`, #3424, and held by every role that holds `user.manage`) and an authenticator on your account, verified at sign-in. Owners can be set up only by a superuser. You cannot set up your own account.
 2. Confirm the person's identity in person or through a trusted direct channel, tick the box, enter a reason (kept in the audit trail; required unless the person's email is unverified or their password setup is pending; at least 10 characters when the email is verified), and select **Create setup link**.
 3. Copy the private link and send it to the person directly. Do not put it in tickets, group chats or logs. The link expires in 24 hours and works once. Creating another link replaces it; **Revoke link** cancels it.
 4. The person opens the link, chooses their own password, and signs in normally with their email and password. You never see the password, and nothing in the record shows it.
@@ -38,7 +38,7 @@ Use this for a person who works for an organisation. Open **Users → Add staff*
 2. Select **Add staff** (or **Approve staff access**). One request finds or creates the account by email, saves the department and grade, approves staff access (the manager adding the person is the approval), grants the ordinary staff role and the ticked roles, writes an audit entry and sends the person one email. If anything is refused, nothing is saved.
 3. The success line says what was done. The person signs in with an emailed code; no password is needed.
 
-You need `hr.employment.manage`, `user.manage`, `hr.setup.manage` and `hr.staff.approve_registration` for the organisation (the last one approves the person's staff access; the HR administrator role holds all four), and you must be allowed to grant each role you tick (an ordinary manager can grant the staff role only; other roles are a superuser's). A person who already has a Barrels account but is not placed in any organisation can be placed only by a superuser: an organisation administrator gets a refusal and should ask a superuser to add them. Platform and inactive accounts are refused for everyone.
+You need `hr.employment.manage`, `user.accounts.create`, `user.roles.assign`, `hr.setup.manage` and `hr.staff.approve_registration` for the organisation (the last one approves the person's staff access; the HR administrator role holds all five; the two `user.*` keys were split from `user.manage`, #3424), and you must be allowed to grant each role you tick (an ordinary manager can grant the staff role only; other roles are a superuser's). A person who already has a Barrels account but is not placed in any organisation can be placed only by a superuser: an organisation administrator gets a refusal and should ask a superuser to add them. Platform and inactive accounts are refused for everyone.
 
 Running it again for the same person updates the department and grade, keeps the existing supervisor (it is cleared when the person moves department or the supervisor is no longer an active employee there), grants any role the person does not hold right now, and sends an email only when something changed (a new department or grade, access or a role). It never duplicates and never removes a role. Ordinary roles are granted on the person's own records, department manager roles in the chosen department, and every other role organisation-wide. Moving a person to another department ends their live roles other than the baseline staff role, because the move re-assigns everything; run Add staff again with the roles they need at the new department (an ended role is granted again, not reported as already held). An existing account that is not waiting for approval is also given the ordinary staff role. Roles other than staff need the person's email verified, so for a brand-new person add them first, let them sign in once with their emailed code, then add the role. The three older screens (Users, role assignments, **Approve registration**) still work.
 

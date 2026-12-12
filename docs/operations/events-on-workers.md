@@ -2,7 +2,7 @@
 
 **Status:** Built. `deploy-events-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves events.barrels.gd (Docker `web-events` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-12  
 **Issue:** #2652 (ADR-0073 phase 2)
 
 The Events web app (`apps/web/events`) builds for Cloudflare Workers through
@@ -108,7 +108,7 @@ Do staging first, production only after staging passes the acceptance runbook ([
 
 - Without Node's diagnostics channel the SDK logs one warning at start ("Failed to register diagnostics-channel injection hooks") and records no automatic spans. Tracing is off for Events (`tracesSampleRate: 0`), so nothing is lost today.
 - The isolate can stop once the response is sent, so `src/lib/flush-sentry.ts` asks the platform (`waitUntil`) to keep it alive until queued events are sent. It does nothing on Node.js.
-- Stack frames come from the minified Worker bundle. Source maps for the Worker bundle are not uploaded yet; until they are, Worker stack traces are hard to read. Follow-up.
+- Stack frames come from the minified Worker bundle. `deploy-events-workers.yml` passes `SENTRY_AUTH_TOKEN` and `SENTRY_PROJECT` to the build, so the Sentry build plugin uploads source maps under the `sha-<commit>` release; without the token it skips the upload with a warning (#3398).
 
 `@sentry/cloudflare` was not needed. If the Next.js SDK ever stops loading on Workers, switch to it with a custom worker entry (OpenNext "custom worker").
 

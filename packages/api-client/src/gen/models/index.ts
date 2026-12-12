@@ -9761,6 +9761,18 @@ export type {
   JanitorialUpdateZoneStatus422,
   JanitorialUpdateZoneStatus503,
 } from "./JanitorialUpdateZone.js";
+export type {
+  JanitorialVisitPhotoLinkOptions,
+  JanitorialVisitPhotoLinkPath,
+  JanitorialVisitPhotoLinkResponse,
+  JanitorialVisitPhotoLinkResponses,
+  JanitorialVisitPhotoLinkStatus200,
+  JanitorialVisitPhotoLinkStatus401,
+  JanitorialVisitPhotoLinkStatus403,
+  JanitorialVisitPhotoLinkStatus404,
+  JanitorialVisitPhotoLinkStatus422,
+  JanitorialVisitPhotoLinkStatus503,
+} from "./JanitorialVisitPhotoLink.js";
 export type { JanitorialZone } from "./JanitorialZone.js";
 export type { JobFreshness } from "./JobFreshness.js";
 export type { JsonValue } from "./JsonValue.js";

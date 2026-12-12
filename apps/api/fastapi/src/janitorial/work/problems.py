@@ -21,7 +21,7 @@ from src.auth.models import User
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict, TooManyReports
-from src.janitorial.models import Area, Building, Problem, ProofPhoto
+from src.janitorial.models import Area, Building, Problem, ProofPhoto, Visit
 from src.storage import uploads
 from src.utils import signed_token
 
@@ -363,6 +363,35 @@ async def photo_link(
             .join(Problem, Problem.id == ProofPhoto.problem_id)
             .join(Area, Area.id == Problem.area_id)
             .where(ProofPhoto.id == photo_id, ProofPhoto.problem_id == problem_id)
+        )
+    ).first()
+    scope = await access.building_scope(session, user)
+    if found is None or (scope is not None and found[1].building_id not in scope):
+        raise NotFoundError("Photo not found")
+    photo = found[0]
+    url = await uploads.authorised_private_link(
+        photo.file_id,
+        organisation_id=photo.organisation_id,
+        purpose=photos_module.PURPOSE,
+    )
+    return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)
+
+
+async def visit_photo_link(
+    session: AsyncSession, user: User, visit_id: UUID, photo_id: UUID
+) -> schemas.PhotoLink:
+    """A short-lived link to one photo of a visit the supervisor can see.
+
+    Same rule as a problem photo: ``janitorial.shifts.manage`` and the area's
+    building in scope. Anything else is the same 404.
+    """
+    access.require_shifts(user)
+    found = (
+        await session.execute(
+            select(ProofPhoto, Area)
+            .join(Visit, Visit.id == ProofPhoto.visit_id)
+            .join(Area, Area.id == Visit.area_id)
+            .where(ProofPhoto.id == photo_id, ProofPhoto.visit_id == visit_id)
         )
     ).first()
     scope = await access.building_scope(session, user)

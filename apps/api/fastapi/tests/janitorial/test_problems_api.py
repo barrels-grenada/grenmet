@@ -830,6 +830,75 @@ async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
     assert by_cleaner.status_code == 403
 
 
+@pytest.mark.usefixtures("usable")
+@pytest.mark.usefixtures("fresh_weather_engine")
+async def test_a_supervisor_with_the_building_can_fetch_its_visit_photo(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    orgs: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = await _roster(api, accounts)
+    await _own(api, "CleanCo", "cleanco")
+    await _own(api, "Other Cleaners", "other-cleaners")
+    sup = accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
+    outsider = accounts.add("out@gaa.example.com", "Olu", "Outsider")
+    file_ids = {"terminal": uuid4(), "tower": uuid4()}
+    visits: dict[str, str] = {}
+    photo: dict[str, str] = {}
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        visits["terminal"] = await _visit(client, qr.sign_area("GND-A0010"))
+        sent = await client.post(
+            f"{BASE}/me/visits/{visits['terminal']}/photos",
+            json={"fileId": str(file_ids["terminal"])},
+        )
+        photo["terminal"] = sent.json()["id"]
+    async with api(*WORK, user_id=ids["sam"]) as client:
+        visits["tower"] = await _visit(client, qr.sign_area("GND-A0020"))
+        sent = await client.post(
+            f"{BASE}/me/visits/{visits['tower']}/photos",
+            json={"fileId": str(file_ids["tower"])},
+        )
+        photo["tower"] = sent.json()["id"]
+    served: list[tuple[UUID, str, str]] = []
+
+    async def link(file_id: UUID, *, organisation_id: str, purpose: str) -> str:
+        served.append((file_id, organisation_id, purpose))
+        return f"https://files.example.test/{file_id}"
+
+    monkeypatch.setattr(uploads, "authorised_private_link", link)
+    async with api(*MANAGER) as client:
+        await client.post(
+            f"{BASE}/grants", json={"email": "sup@gaa.example.com", "buildingIds": [2]}
+        )
+    tower, terminal = visits["tower"], visits["terminal"]
+    async with api(*SUPERVISOR, user_id=sup.id) as client:
+        own = await client.get(f"{BASE}/visits/{tower}/photos/{photo['tower']}/link")
+        other_site = await client.get(
+            f"{BASE}/visits/{terminal}/photos/{photo['terminal']}/link"
+        )
+        crossed = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['terminal']}/link"
+        )
+        unknown = await client.get(f"{BASE}/visits/{tower}/photos/{uuid4()}/link")
+    async with api(*SUPERVISOR, user_id=outsider.id) as client:  # no grants
+        ungranted = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
+        )
+    async with api(*WORK, user_id=ids["maria"]) as client:  # not a supervisor
+        by_cleaner = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
+        )
+    assert own.status_code == 200
+    assert own.json()["url"] == f"https://files.example.test/{file_ids['tower']}"
+    assert served == [(file_ids["tower"], orgs["other-cleaners"], "janitorial-photo")]
+    assert other_site.status_code == 404
+    assert crossed.status_code == 404
+    assert unknown.status_code == 404
+    assert ungranted.status_code == 404
+    assert by_cleaner.status_code == 403
+
+
 def test_the_janitor_photo_purpose_is_private_and_owned_by_an_organisation_product() -> (
     None
 ):

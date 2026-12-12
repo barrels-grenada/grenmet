@@ -9818,6 +9818,19 @@ export {
   janitorialUpdateZoneStatus422Schema,
   janitorialUpdateZoneStatus503Schema,
 } from "./janitorialUpdateZoneSchema.js";
+export {
+  janitorialVisitPhotoLinkErrorSchema,
+  janitorialVisitPhotoLinkPathPhotoIdSchema,
+  janitorialVisitPhotoLinkPathSchema,
+  janitorialVisitPhotoLinkPathVisitIdSchema,
+  janitorialVisitPhotoLinkResponseSchema,
+  janitorialVisitPhotoLinkStatus200Schema,
+  janitorialVisitPhotoLinkStatus401Schema,
+  janitorialVisitPhotoLinkStatus403Schema,
+  janitorialVisitPhotoLinkStatus404Schema,
+  janitorialVisitPhotoLinkStatus422Schema,
+  janitorialVisitPhotoLinkStatus503Schema,
+} from "./janitorialVisitPhotoLinkSchema.js";
 export { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./jobFreshnessSchema.js";
 export { jsonValueSchema } from "./jsonValueSchema.js";

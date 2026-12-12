@@ -65,7 +65,7 @@ catalog:
   # Core
   react: ^19.3.1
   react-dom: ^19.3.1
-  next: 16.5.1
+  next: 16.5.0
   babel-plugin-react-compiler: "^1.0.0"
   server-only: "0.0.1"
   # Barcode reading where the browser has no BarcodeDetector (iPhone Safari):
@@ -162,12 +162,12 @@ catalog:
   "@kubb/plugin-zod": 5.8.3
 
   # Repository tooling
-  "@biomejs/biome": "2.6.10"
+  "@biomejs/biome": "2.6.8"
   turbo: "^2.11.14"
-  ultracite: "8.3.2"
+  ultracite: "8.2.1"
   husky: "^9.1.7"
   knip: "^6.53.0"
-  lint-staged: 17.7.0
+  lint-staged: 17.6.2
 
   # MDX — content-collections stack (docs, signal)
   "@content-collections/core": "^0.15.5"
@@ -192,7 +192,7 @@ catalog:
   # 1.20.20 and its @opennextjs/aws 4.2.2 (both 4 Dec 2026): the owner approved it on 10 Dec 2026 as an exception
   # to the age rule because it fixes #3415 (Next 16.5 500s on 1.20.18).
   "@opennextjs/cloudflare": "1.20.20"
-  wrangler: "4.171.1"
+  wrangler: "4.168.0"
 
   # Passkeys (ADR-0082): browser side of WebAuthn
   "@simplewebauthn/browser": ^14.0.0

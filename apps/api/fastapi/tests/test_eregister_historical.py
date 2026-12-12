@@ -237,7 +237,7 @@ async def test_review_day_counts_skips_own_and_already_reviewed(
         at=datetime(2026, 10, 1, 13, tzinfo=UTC),
     )
     await set_state(str(accepted[0]["id"]), "accepted")
-    reviewer = await as_staff(db_async, "eregister.qc")
+    reviewer = await as_staff(db_async, "eregister.days.review")
     # The reviewer typed one of the day's records themselves, and one was reviewed.
     await register_exec(
         "UPDATE register_observations SET actor_id = :a WHERE observed_at = :at",
@@ -293,7 +293,7 @@ async def test_review_day_counts_skips_own_and_already_reviewed(
     assert (await states())["01 12"] == "historical"
 
 
-async def test_review_day_needs_a_note_for_a_query_and_the_qc_permission(
+async def test_review_day_needs_a_note_for_a_query_and_the_days_review_key(
     send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
 ) -> None:
     client, importer = send_client
@@ -302,6 +302,8 @@ async def test_review_day_needs_a_note_for_a_query_and_the_qc_permission(
     await as_staff(db_async, "eregister.observe")
     assert (await client.post(REVIEW_DAY_URL, json=body)).status_code == 403
     await as_staff(db_async, "eregister.qc")
+    assert (await client.post(REVIEW_DAY_URL, json=body)).status_code == 403
+    await as_staff(db_async, "eregister.days.review")
     assert (await client.post(REVIEW_DAY_URL, json=body)).status_code == 422
     done = await client.post(REVIEW_DAY_URL, json={**body, "note": "Odd wind"})
     assert done.status_code == 200, done.text

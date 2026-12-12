@@ -35,7 +35,7 @@ from tests.factories import (
 
 BASE = "/api/v1/auth/onboarding"
 PASSWORD = "My-new-password-123!"
-MANAGE = "user.manage"
+MANAGE = "user.sign_in_setup.issue"
 ISSUE = {"identity_confirmed": True, "reason": "Work mailbox not live yet"}
 
 

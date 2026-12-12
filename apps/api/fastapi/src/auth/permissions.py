@@ -63,6 +63,21 @@ TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
 )
 
 
+# The single-action keys split from ``user.manage`` (#3424, D2). Every default role
+# holding ``user.manage`` holds them, and migration usermanagesplits20261212 copies
+# them to every existing role that holds it, so nobody gains or loses access.
+USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
+    "user.create",
+    "user.deactivate",
+    "user.roles.assign",
+    "user.sign_in_setup.issue",
+    "hr.departments.manage",
+)
+# Account-administration keys whose holders always need an authenticator and are
+# never set up by another manager (sign-in setup ceiling, account security page).
+USER_ADMIN_KEYS: tuple[str, ...] = ("user.manage", *USER_MANAGE_SPLIT_KEYS)
+
+
 # --- Default roles -> permission bundles -----------------------------------------
 # Names and bundles are sensible starting points; adjust to taste. Superusers
 # (``User.is_superuser``) bypass all checks and need no role.
@@ -175,6 +190,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "HR administrator: full HR + workflow management",
         (
             "user.manage",
+            *USER_MANAGE_SPLIT_KEYS,
             "auth.roles.read",
             "hr.employment.manage",
             "hr.setup.manage",
@@ -493,6 +509,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *DEFAULT_ROLES["staff"][1],
             *DEFAULT_ROLES["hr-supervisor"][1],
             "user.manage",
+            *USER_MANAGE_SPLIT_KEYS,
             "auth.roles.read",
             "hr.employment.manage",
             "roster.manage",

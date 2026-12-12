@@ -679,10 +679,7 @@ async def account_security(
         .all()
     )
     return AccountSecurityPublic(
-        privileged_mfa_required=user.is_superuser
-        or await service.has_effective_permission(
-            session=session, user=user, permission_key="user.manage"
-        ),
+        privileged_mfa_required=await service.holds_user_admin_key(session, user),
         privileged_mfa_enforced=auth_settings.AUTH_PRIVILEGED_MFA_MODE == "enforce",
         authenticator_storage_ready=bool(auth_settings.AUTH_TOTP_ENCRYPTION_KEYS),
         recovery_codes_remaining=len(user.mfa_recovery_hashes),

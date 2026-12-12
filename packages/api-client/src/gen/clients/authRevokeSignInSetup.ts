@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthRevokeSignInSetup.js";
 
 /**
- * @description Manager with `user.manage` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.
+ * @description Holder of `user.sign_in_setup.issue` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.
  * @summary Revoke a sign-in setup link
  * {@link /api/v1/auth/onboarding/:user_id/sign-in-setup}
  */

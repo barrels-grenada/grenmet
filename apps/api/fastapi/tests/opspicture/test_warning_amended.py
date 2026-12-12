@@ -141,16 +141,19 @@ async def test_the_late_issue_corrects_the_details_of_an_ended_stub(
     org = (await _org(db_async, "opspicture", "aviationmet"))[0]
     await handlers.on_aviationmet_warning(db_async, _amended(org, "w2", "w1"))
     await db_async.commit()
-    issue = _event(EVENT_NAMES[("aerodrome", "issue")], org, "w1", hours=9)
-    issue = issue.model_copy(
-        update={
-            "data": AmendedPayload(
-                warning_id="w1",
-                phenomenon="thunderstorm",
-                valid_from=utc_now(),
-                valid_to=utc_now() + timedelta(hours=9),
-            )
-        }
+    issue = IntegrationEvent(
+        id=uuid.uuid4(),
+        name=EVENT_NAMES[("aerodrome", "issue")],
+        version=1,
+        publisher=PUBLISHER,
+        organisation_id=org,
+        occurred_at=utc_now(),
+        data=AmendedPayload(
+            warning_id="w1",
+            phenomenon="thunderstorm",
+            valid_from=utc_now(),
+            valid_to=utc_now() + timedelta(hours=9),
+        ),
     )
     await handlers.on_aviationmet_warning(db_async, issue)
     await db_async.commit()

@@ -113470,6 +113470,13 @@
             "type": "array",
             "title": "Premium Features"
           },
+          "premium_features_available": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Premium Features Available"
+          },
           "quote": {
             "anyOf": [
               {
@@ -113488,7 +113495,8 @@
           "extra_login_monthly_minor",
           "premium_monthly_minor",
           "premium_messages_included",
-          "premium_features"
+          "premium_features",
+          "premium_features_available"
         ],
         "title": "BookingsPricing",
         "description": "The Bookings price list in XCD minor units, with an optional worked quote."

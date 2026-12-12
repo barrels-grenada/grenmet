@@ -32,6 +32,11 @@ PREMIUM_FEATURES: tuple[str, ...] = (
     "marketing",
 )
 
+#: The subset of ``PREMIUM_FEATURES`` that is built and gated. A feature joins this
+#: tuple in the same change that makes its route or job call ``require_premium``; until
+#: then the plan page words it as coming soon, so nobody buys Premium for nothing.
+PREMIUM_FEATURES_AVAILABLE: tuple[str, ...] = ()
+
 
 @dataclass(frozen=True)
 class Quote:

@@ -91,3 +91,13 @@ async def test_premium_features_are_new_features_only(
     for existing in ("reminders", "waitlist", "branding"):
         assert existing not in body["premium_features"]
     assert "max-age" in resp.headers["cache-control"]
+
+
+async def test_unbuilt_premium_features_are_not_listed_as_available(
+    async_client: httpx.AsyncClient,
+) -> None:
+    body = (await async_client.get(_URL)).json()
+    assert body["premium_features_available"] == list(
+        bookings_pricing.PREMIUM_FEATURES_AVAILABLE
+    )
+    assert set(body["premium_features_available"]) <= set(body["premium_features"])

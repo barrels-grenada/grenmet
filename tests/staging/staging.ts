@@ -156,7 +156,10 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
   // a Playwright request, so no Playwright log can hold the headers; see
   // routeEventsRequest for the redirect and error rules.
   accessHeaders: [
-    async ({ context, cloudflareAccess, eventsAccess, stagingDomain }, use) => {
+    async (
+      { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
+      use
+    ) => {
       if (
         eventsAccess &&
         accessHeadersFor(
@@ -176,7 +179,11 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
                 headers: request.headers(),
                 body: request.postDataBuffer(),
               },
-              { domain: stagingDomain, credentials: cloudflareAccess }
+              {
+                domain: stagingDomain,
+                credentials: cloudflareAccess,
+                basicAuth,
+              }
             );
             if (decision.kind === "fallback") {
               await route.fallback();

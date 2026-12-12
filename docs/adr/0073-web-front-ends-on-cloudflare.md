@@ -40,8 +40,10 @@ Cloudflare (ADR-0036 amendment, 27 Oct 2026).
    on the Workers Paid plan ($5 a month).
 3. **Docker on DigitalOcean is kept only for essential services:** api, worker,
    nhc-worker, Postgres, Redis, Traefik (with its socket proxy), Payload CMS
-   (`web-cms`, `cms-migrate`) and the CAP desk (`web-cap`, ADR-0054). The CAP
-   desk is safety-critical; it may move later only by a separate decision.
+   (`web-cms`, `cms-migrate`), the CAP desk (`web-cap`, ADR-0054) and, since
+   the 10 Dec 2026 amendment and the owner's 11 Dec 2026 decision, the public
+   weather hosts (`web-gms`, `weather.barrels.gd`). The CAP desk is
+   safety-critical; it may move later only by a separate decision.
 4. **Auth moves last**, after every other app is proven on Workers.
 5. Backend logic stays in FastAPI. A Worker may only validate, proxy to the API
    or render, the same rule as Next.js route handlers today.
@@ -53,7 +55,7 @@ Cloudflare (ADR-0036 amendment, 27 Oct 2026).
 | 0 | Memory limits (`mem_limit`/`deploy.resources`) and measurement on every container | Every service has a limit; a `docker stats` baseline is recorded in `docs/infrastructure.md` |
 | 1 | docs, signal and mbia to Pages (#2182) | Sites served from Pages; compose services disabled |
 | 2 | Events pilot on Workers | Events works on Next 16 through OpenNext; if the pilot fails, stop after phase 1 and record why |
-| 3 | gms (weather), gmsdash and gaa-admin | Same checks as the pilot |
+| 3 | gms (staff pages only; the weather hosts stay on Docker, owner decision 11 Dec 2026), gmsdash and gaa-admin | Same checks as the pilot |
 | 4 | account, admin and bookings | Same checks; admin keeps its Cloudflare Access rule |
 | 5 | auth | Sign-in, single sign-on handoff and step-up work from Workers |
 
@@ -91,52 +93,66 @@ header and Sentry delivery. Findings:
 - `@sentry/nextjs` loads and sends events inside workerd; `@sentry/cloudflare`
   was not needed. No automatic spans without Node's diagnostics channel.
 - `src/proxy.ts` runs as OpenNext's experimental Node.js middleware.
-- Not yet verified: signed-in flows, deployed behaviour, the origin gate for
-  Worker calls to the API, and edge caching of public pages. Runbook:
+- Not yet verified at the pilot: signed-in flows, deployed behaviour, the
+  origin gate for Worker calls to the API, and edge caching of public pages.
+  Since then `deploy-events-workers.yml` deploys the staging Worker when
+  `staging` moves (first successful run 10 Dec 2026); production traffic stays
+  on Docker until the owner cuts over. Runbook:
   `docs/operations/events-on-workers.md`.
 
 ### Phase 3, gms (9 December 2026, #2653)
 
-gms (weather) builds for Workers like Events. Differences: no sign-in; the CMS
-is reached on its public host (Payload stays on Docker); image optimisation is
-off in the Workers build. Additive and off until the owner deploys it.
-Runbook: `docs/operations/gms-on-workers.md`.
+gms builds for Workers like Events. Differences: no sign-in; the CMS is
+reached on its public host (Payload stays on Docker); image optimisation is
+off in the Workers build. `deploy-gms-workers.yml` deploys the staging Worker
+when `staging` moves (first successful run 10 Dec 2026). The owner decided on
+11 Dec 2026 that `weather.barrels.gd` and the other weather hosts stay on
+Docker (#3636); only the staff pages may move. Runbook:
+`docs/operations/gms-on-workers.md`.
 
 ### Phase 3, gmsdash (9 December 2026, #2653)
 
 gmsdash builds for Workers with the same config as Events (`wrangler.jsonc`,
 `open-next.config.ts`, build script, Sentry flush). Checked locally with
 `wrangler dev`: health, `/runtime-env.js` from Worker vars, the CSP header and
-the sign-in redirect. Additive and off: Docker still serves traffic until the
-owner cuts over. Runbook: `docs/operations/gmsdash-on-workers.md`.
+the sign-in redirect. `deploy-gmsdash-workers.yml` deploys the staging Worker
+when `staging` moves (first successful run 10 Dec 2026); Docker still serves
+production traffic until the owner cuts over. Runbook:
+`docs/operations/gmsdash-on-workers.md`.
 
 ### Phase 3, gaa-admin (10 December 2026, #2653)
 
 gaa-admin builds for Workers like gmsdash (`wrangler.jsonc`, `open-next.config.ts`,
 build script that also copies the MapLibre worker, Sentry flush, baseline
 security headers in `next.config.ts` and `public/_headers`, visitor address from
-`CF-Connecting-IP`). The deploy workflow is not added yet. Additive and off:
-Docker still serves traffic. Runbook: `docs/operations/gaa-admin-on-workers.md`.
+`CF-Connecting-IP`). `deploy-gaa-admin-workers.yml` (added 11 Dec 2026)
+deploys the staging Worker when `staging` moves, once the owner steps in the
+runbook are done; Docker still serves traffic until the owner cuts over.
+Runbook: `docs/operations/gaa-admin-on-workers.md`.
 
 ### Phase 4, account (9 December 2026, #2654)
 
 account builds for Workers like Events. Workers observability is off (an
-invitation token travels in the sign-in `returnTo` query). Additive and off
-until the owner deploys it. Runbook: `docs/operations/account-on-workers.md`.
+invitation token travels in the sign-in `returnTo` query).
+`deploy-account-workers.yml` deploys the staging Worker when `staging` moves
+(first successful run 10 Dec 2026); Docker still serves production traffic
+until the owner cuts over. Runbook: `docs/operations/account-on-workers.md`.
 
 ### Phase 4, bookings (9 December 2026, #2654)
 
 bookings builds for Workers like Events. Differences: Workers observability is
 off (private booking links carry a token in the path, and Traefik turns access
-logs off for them). Additive
-and off until the owner deploys it. Runbook:
+logs off for them). `deploy-bookings-workers.yml` deploys the staging Worker
+when `staging` moves (first successful run 10 Dec 2026); Docker still serves
+production traffic until the owner cuts over. Runbook:
 `docs/operations/bookings-on-workers.md`.
 
 ### Phase 4, admin (11 December 2026, #2654)
 
 admin builds for Workers like account. Workers observability is off (staff
 pages and redirects carry user ids, emails and organisation ids in paths and
-queries). Additive and off until the owner deploys it. The Cloudflare Access
+queries). Additive and off: the deploy workflow (`deploy-admin-workers.yml`)
+is a separate owner-merge change. The Cloudflare Access
 application for the admin hosts is created before any domain is attached.
 Runbook: `docs/operations/admin-on-workers.md`.
 

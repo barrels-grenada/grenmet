@@ -319,10 +319,14 @@ async def create_register_observation(
         "dropped) or rejected (the old file is released and the old observation "
         "returns to the state it had before). When its observer accepts it, a "
         "station-hour already sent to WIS2 is sent again marked as a correction. "
-        "Requires `eregister.observe`, `eregister.qc` or `eregister.send`."
+        "Requires `eregister.observations.correct`."
     ),
     responses={
-        **REGISTER_RESPONSES,
+        **AUTHENTICATED,
+        403: {
+            "model": ApiError,
+            "description": "Missing `eregister.observations.correct`",
+        },
         404: {"model": ApiError, "description": "Observation not found"},
         409: {
             "model": ApiError,
@@ -339,7 +343,9 @@ async def correct_register_observation(
     app_session: SessionDep,
     response: Response,
 ) -> RegisterObservationRead:
-    _require_register_access(user)
+    require_permission(
+        current_user=user, permission_key="eregister.observations.correct"
+    )
     response.headers["Cache-Control"] = "no-store"
     saved = await entries.correct(
         register=session, observation_id=observation_id, data=body, user=user
@@ -376,7 +382,7 @@ SEND_RESPONSES = {
     description=(
         "Queues the SYNOP text and a decoded summary for every address in "
         "EREGISTER_OBS_RECIPIENTS through the email outbox. Requires "
-        "`eregister.send`. 409 when no recipients are configured or the "
+        "`eregister.observations.email`. 409 when no recipients are configured or the "
         "observation was already emailed (send `resend: true` to repeat)."
     ),
     responses=SEND_RESPONSES,
@@ -388,7 +394,7 @@ async def email_register_observation(
     session: SessionDep,
     body: SendObservationBody = SendObservationBody(None),
 ) -> ObservationSend:
-    require_permission(current_user=user, permission_key="eregister.send")
+    require_permission(current_user=user, permission_key="eregister.observations.email")
     item = await sends.load_sendable(register, observation_id)
     return await sends.queue_email(
         session=session,
@@ -407,7 +413,7 @@ async def email_register_observation(
     description=(
         "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the "
         "wis2box incoming drop through an ARQ job with retries. Requires "
-        "`eregister.send`. Only observations accepted by their observer are published: 409 "
+        "`eregister.observations.publish`. Only observations accepted by their observer are published: 409 "
         "otherwise, unless WIS2BOX_* is configured. The station-hour publish gate "
         "(ADR-0032) must give the hour to the manual source: 409 when the "
         "schedule gives it to the automatic source, when another observation "
@@ -423,7 +429,9 @@ async def publish_register_observation(
     session: SessionDep,
     body: SendObservationBody = SendObservationBody(None),
 ) -> ObservationSend:
-    require_permission(current_user=user, permission_key="eregister.send")
+    require_permission(
+        current_user=user, permission_key="eregister.observations.publish"
+    )
     item = await sends.load_sendable(register, observation_id, require_accepted=True)
     return await sends.queue_wis2(
         session=session,
@@ -435,11 +443,19 @@ async def publish_register_observation(
     )
 
 
+#: Each decision has its own key (#3424); any register key admitted all of them before.
+DECISION_KEYS: dict[qc.QcAction, str] = {
+    "accept": "eregister.observations.accept",
+    "reject": "eregister.observations.reject",
+    "reopen": "eregister.observations.reopen",
+}
+
 QC_RESPONSES = {
     **AUTHENTICATED,
     403: {
         "model": ApiError,
-        "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+        "description": "Missing the action's key (`eregister.observations.accept`, "
+        "`.reject`, `.reopen` or `.review`)",
     },
     404: {"model": ApiError, "description": "Observation not found"},
     409: {
@@ -461,7 +477,7 @@ async def _decide(
     session: SessionDep,
     body: QcDecisionRequest | None,
 ) -> RegisterObservationRead:
-    _require_register_access(user)
+    require_permission(current_user=user, permission_key=DECISION_KEYS[action])
     saved = await qc.transition(
         register=register,
         app_session=session,
@@ -489,7 +505,7 @@ async def _decide(
         "observer who keyed it may accept it alone; other register staff may "
         "too. Acceptance queues the WIS2 file and the email at once (a refused "
         "hand-off never undoes the acceptance; see the send history). Requires "
-        "`eregister.observe`, `eregister.qc` or `eregister.send`. Audited."
+        "`eregister.observations.accept`. Audited."
     ),
     responses={**QC_RESPONSES, **SYNOP_REFUSED},
 )
@@ -557,13 +573,14 @@ async def review_register_day(
         "second are not detected). Allowed on draft, qc_pending and accepted "
         "observations; a new review replaces the previous one on the record (every "
         "one is audited). "
-        "Requires `eregister.observe`, `eregister.qc` or `eregister.send`."
+        "Requires `eregister.observations.review`."
     ),
     responses={
         **QC_RESPONSES,
         403: {
             "model": ApiError,
-            "description": "Not register staff, or the observer reviewing their own",
+            "description": "Missing `eregister.observations.review`, or the "
+            "observer reviewing their own",
         },
     },
 )
@@ -574,7 +591,9 @@ async def review_register_observation(
     register: RegisterSession,
     session: SessionDep,
 ) -> RegisterObservationRead:
-    _require_register_access(user)
+    require_permission(
+        current_user=user, permission_key="eregister.observations.review"
+    )
     return await qc.review(
         register=register,
         app_session=session,
@@ -595,7 +614,8 @@ async def review_register_observation(
         "required. Rejected observations are never sent or shown publicly. "
         "Rejecting a correction releases the held WIS2 file of the observation it "
         "replaced and puts that observation back to the state it had before the "
-        "correction (for example `accepted`), live and correctable again. Requires register staff access. Audited."
+        "correction (for example `accepted`), live and correctable again. Requires "
+        "`eregister.observations.reject`. Audited."
     ),
     responses=QC_RESPONSES,
 )
@@ -618,7 +638,8 @@ async def reject_register_observation(
         "observation's current BUFR record: who, when and a required reason (10 to "
         "500 characters after cleaning). With the override, WIS2 and email may send "
         "that record. It never changes the BUFR message or its validity, and a "
-        "correction or a re-encoding of the record ends it. Requires `eregister.qc`; "
+        "correction or a re-encoding of the record ends it. Requires "
+        "`eregister.bufr.override`; "
         "the observer who recorded the observation, or any observation it "
         "corrects, is refused. 409 when the BUFR "
         "check passed, the observation is rejected or superseded, or it is not a "
@@ -629,7 +650,7 @@ async def reject_register_observation(
         403: {
             "model": ApiError,
             "description": (
-                "Not an eRegister QC reviewer, or the observer of this observation "
+                "Missing `eregister.bufr.override`, or the observer of this observation "
                 "or of an observation it corrects"
             ),
         },
@@ -642,7 +663,7 @@ async def override_register_observation_bufr(
     register: RegisterSession,
     session: SessionDep,
 ) -> RegisterObservationRead:
-    require_permission(current_user=user, permission_key="eregister.qc")
+    require_permission(current_user=user, permission_key="eregister.bufr.override")
     return await qc.override_bufr(
         register=register,
         app_session=session,
@@ -659,7 +680,7 @@ async def override_register_observation_bufr(
     description=(
         "Moves an accepted or rejected observation back to qc_pending (any "
         "review is cleared); a reason is required. 409 once the observation was "
-        "queued or sent to WIS2. Requires register staff access. Audited."
+        "queued or sent to WIS2. Requires `eregister.observations.reopen`. Audited."
     ),
     responses=QC_RESPONSES,
 )
@@ -691,8 +712,14 @@ async def list_observation_sends(
     return ObservationSendList(sends=await sends.list_sends(session, observation_id))
 
 
+#: Changing a station or its settings needs ``eregister.stations.manage`` (#3424).
+STATION_CHANGE_RESPONSES: ResponseMap = {
+    **AUTHENTICATED,
+    403: {"model": ApiError, "description": "Missing `eregister.stations.manage`"},
+}
+
 STATION_RESPONSES = {
-    **REGISTER_RESPONSES,
+    **STATION_CHANGE_RESPONSES,
     404: {"model": ApiError, "description": "Unknown station"},
     409: {
         "model": ApiError,
@@ -739,7 +766,7 @@ async def list_registry_stations(
         "Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. "
         "A `manual` station needs an explicit, non-empty "
         "`manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity "
-        "`eregister_station`). Requires `eregister.qc`."
+        "`eregister_station`). Requires `eregister.stations.manage`."
     ),
     responses=STATION_RESPONSES,
 )
@@ -750,7 +777,7 @@ async def add_station(
     app_session: SessionDep,
     response: Response,
 ) -> StationRecord:
-    require_permission(current_user=user, permission_key="eregister.qc")
+    require_permission(current_user=user, permission_key="eregister.stations.manage")
     response.headers["Cache-Control"] = "no-store"
     created = await registry.create(session, body)
     await registry.record_change(
@@ -801,7 +828,7 @@ async def get_registry_station(
         "`manual` needs explicit hours; `automatic` has none. An inactive station is "
         "refused by the WIS2 publish gate. Recorded in the change history (entity "
         "`eregister_station`) with the fields before and after. Requires "
-        "`eregister.qc`."
+        "`eregister.stations.manage`."
     ),
     responses=STATION_RESPONSES,
 )
@@ -813,7 +840,7 @@ async def edit_station(
     app_session: SessionDep,
     response: Response,
 ) -> StationRecord:
-    require_permission(current_user=user, permission_key="eregister.qc")
+    require_permission(current_user=user, permission_key="eregister.stations.manage")
     response.headers["Cache-Control"] = "no-store"
     station = station_id.strip()
     before, after = await registry.update(session, station, body)
@@ -863,10 +890,10 @@ async def get_station_settings(
         "Replaces all four amounts; every key is required and an explicit null "
         "clears one. The change is recorded in the change history (entity "
         "`eregister_station_settings`) with the amounts before and after and the "
-        "actor. Requires `eregister.qc`."
+        "actor. Requires `eregister.stations.manage`."
     ),
     responses={
-        **REGISTER_RESPONSES,
+        **STATION_CHANGE_RESPONSES,
         404: {"model": ApiError, "description": "Unknown station"},
     },
 )
@@ -878,7 +905,7 @@ async def put_station_settings(
     app_session: SessionDep,
     response: Response,
 ) -> StationSettings:
-    require_permission(current_user=user, permission_key="eregister.qc")
+    require_permission(current_user=user, permission_key="eregister.stations.manage")
     response.headers["Cache-Control"] = "no-store"
     station = station_id.strip()
     before, saved = await stations.update(session, station, body, actor=str(user.id))

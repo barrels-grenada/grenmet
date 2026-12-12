@@ -1,7 +1,7 @@
 import { expect, test } from "../../kit";
 
 const ACCOUNT_HOME = /localhost:3018\/?$/u;
-const PROFILE_PAGE = /localhost:3018\/profile\/?$/u;
+const PROFILE_PAGE = /localhost:3018\/profile(\?saved=name)?$/u;
 
 test("a signed-in person changes their name and sees it on the profile", {
   tag: ["@journey-account-change-name"],

@@ -42,7 +42,7 @@ from src.utils.datetime import utc_now
 #: department's organisation too.
 REQUIRED_KEYS = (
     "hr.employment.manage",
-    "user.create",
+    "user.accounts.create",
     "user.roles.assign",
     service.HR_SETUP_KEY,
     service.HR_APPROVE_REGISTRATION_KEY,

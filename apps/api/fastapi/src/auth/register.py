@@ -40,12 +40,12 @@ DOMAIN = Domain(
         # D2). Each copies its risk, so two-step sign-in never drops; migration
         # usermanagesplits20261212 copies them to every role holding user.manage.
         PermissionDef(
-            "user.create",
+            "user.accounts.create",
             "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only",
             risk="privileged",
         ),
         PermissionDef(
-            "user.deactivate",
+            "user.accounts.deactivate",
             "Deactivate an account; still superuser-only until an organisation route uses it",
             risk="privileged",
         ),

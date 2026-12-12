@@ -2280,13 +2280,21 @@
       "audit_reads": false,
       "description": "View the bus admin portal"
     },
-    "user.create": {
+    "user.accounts.create": {
       "binding": "global",
       "entitlement": "user",
       "risk": "privileged",
       "grant_only": false,
       "audit_reads": false,
       "description": "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only"
+    },
+    "user.accounts.deactivate": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Deactivate an account; still superuser-only until an organisation route uses it"
     },
     "user.date_of_birth.override": {
       "binding": "global",
@@ -2303,14 +2311,6 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)"
-    },
-    "user.deactivate": {
-      "binding": "global",
-      "entitlement": "user",
-      "risk": "privileged",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Deactivate an account; still superuser-only until an organisation route uses it"
     },
     "user.manage": {
       "binding": "global",
@@ -2664,8 +2664,8 @@
         "timesheet.read.department",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
-        "user.create",
-        "user.deactivate",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
         "user.roles.assign",
         "user.sign_in_setup.issue",
@@ -2704,8 +2704,8 @@
         "timesheet.read.department",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
-        "user.create",
-        "user.deactivate",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
         "user.roles.assign",
         "user.sign_in_setup.issue",
@@ -2879,8 +2879,8 @@
         "timesheet.approve",
         "timesheet.read.department",
         "timesheet.submit.proxy",
-        "user.create",
-        "user.deactivate",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
         "user.roles.assign",
         "user.sign_in_setup.issue",
@@ -3172,8 +3172,8 @@
     "hr.training.read.department",
     "calendar.manage",
     "user.manage",
-    "user.create",
-    "user.deactivate",
+    "user.accounts.create",
+    "user.accounts.deactivate",
     "user.roles.assign",
     "user.sign_in_setup.issue",
     "hr.departments.manage",

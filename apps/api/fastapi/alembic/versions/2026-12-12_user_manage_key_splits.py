@@ -26,13 +26,13 @@ SOURCE = "user.manage"
 # (new key, action, description, key whose holders gain it)
 NEW_KEYS = (
     (
-        "user.create",
+        "user.accounts.create",
         "create",
         "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only",
         SOURCE,
     ),
     (
-        "user.deactivate",
+        "user.accounts.deactivate",
         "deactivate",
         "Deactivate an account; still superuser-only until an organisation route uses it",
         SOURCE,

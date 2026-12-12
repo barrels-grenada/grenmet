@@ -41,8 +41,8 @@ from tests.factories import (
 )
 
 BROAD = "user.manage"
-CREATE = "user.create"
-DEACTIVATE = "user.deactivate"
+CREATE = "user.accounts.create"
+DEACTIVATE = "user.accounts.deactivate"
 ASSIGN = "user.roles.assign"
 SETUP = "user.sign_in_setup.issue"
 DEPARTMENTS = "hr.departments.manage"

@@ -147,8 +147,8 @@ async def create_user(
     """
     Create new user.
     """
-    # user.create (split from user.manage, #3424); global creation stays superuser-only.
-    require_permission(current_user=current_user, permission_key="user.create")
+    # user.accounts.create (split from user.manage, #3424); global creation stays superuser-only.
+    require_permission(current_user=current_user, permission_key="user.accounts.create")
     if not current_user.is_superuser:
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     if user_in.is_superuser:
@@ -940,8 +940,10 @@ async def update_user(
         raise NotFoundError(ERROR_USER_NOT_FOUND)
     await service.require_user_management(session, current_user, db_user)
     if user_in.is_active is False:
-        # user.deactivate (split from user.manage, #3424); still superuser-only below.
-        require_permission(current_user=current_user, permission_key="user.deactivate")
+        # user.accounts.deactivate (split from user.manage, #3424); still superuser-only below.
+        require_permission(
+            current_user=current_user, permission_key="user.accounts.deactivate"
+        )
     if user_in.is_active is True:
         # Reactivation revives the console roles a deactivation left in place (#3453).
         # Read-only, before any lock or write, so a refusal changes nothing.

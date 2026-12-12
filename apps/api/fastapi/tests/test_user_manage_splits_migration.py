@@ -25,8 +25,8 @@ from tests.database_target import require_owned_database
 REVISION = "usermanagesplits20261212"
 SPLITS = {
     "user.manage": {
-        "user.create",
-        "user.deactivate",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.roles.assign",
         "user.sign_in_setup.issue",
         "hr.departments.manage",

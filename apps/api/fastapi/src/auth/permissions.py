@@ -67,8 +67,8 @@ TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
 # holding ``user.manage`` holds them, and migration usermanagesplits20261212 copies
 # them to every existing role that holds it, so nobody gains or loses access.
 USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
-    "user.create",
-    "user.deactivate",
+    "user.accounts.create",
+    "user.accounts.deactivate",
     "user.roles.assign",
     "user.sign_in_setup.issue",
     "hr.departments.manage",

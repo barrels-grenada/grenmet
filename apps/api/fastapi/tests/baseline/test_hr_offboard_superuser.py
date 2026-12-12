@@ -87,7 +87,7 @@ async def _park_other_superusers(db: AsyncSession, keep: list[uuid.UUID]) -> Non
 async def _hr_admin(db: AsyncSession) -> User:
     """A non-superuser holding hr.setup.manage across the organisation."""
     admin = await make_user(db)
-    role, _ = await make_role_with_permission(db, SETUP_KEY)
+    role, _ = await make_role_with_permission(db, SETUP_KEY, "hr.staff.offboard")
     await assign_role(
         db,
         user=admin,

@@ -1,7 +1,7 @@
 """Case engine, safety programme (ADR-0069): lifecycle, risk rules, actions, access."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -310,7 +310,7 @@ async def test_corrective_actions_block_closing_until_verified(
     await _status(async_client, world, world.officer, case_id, status="assessing")
     await _assess(async_client, world, case_id, "residual", 1, "E")
     outsider = await make_user(db_async)
-    due = (date.today() - timedelta(days=1)).isoformat()
+    due = (datetime.now(UTC).date() - timedelta(days=1)).isoformat()
     bad_owner = await async_client.post(
         f"{API}/cases/{case_id}/actions",
         headers=world.h(world.manager),

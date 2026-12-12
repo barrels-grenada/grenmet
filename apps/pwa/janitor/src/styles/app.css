@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/pwa-kit/styles/base";
+
+/*
+ * Janitor's look: the Barrels Plain brand (docs/design/janitor.md). The
+ * shared parts (packages/pwa-kit) colour themselves only with the --color-pwa-*
+ * names, set here. Never use --gm-* tokens. The dark values follow the device
+ * (prefers-color-scheme); the brand blue is lightened there so text on it stays
+ * readable.
+ */
+@font-face {
+  font-family: "Manrope";
+  src: url("/fonts/manrope-latin-wght.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@theme {
+  --color-pwa-background: #ffffff;
+  --color-pwa-surface: #f4f4f4;
+  --color-pwa-rule: #d6d6d6;
+  --color-pwa-text: #111111;
+  --color-pwa-muted: #55595f;
+  --color-pwa-accent: #0a66ff;
+  --color-pwa-on-accent: #ffffff;
+  --color-pwa-bad: #b42318;
+  --color-pwa-on-bad: #ffffff;
+
+  --font-sans: "Manrope", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-pwa-background: #0e0e0f;
+    --color-pwa-surface: #1a1a1c;
+    --color-pwa-rule: #3a3a3e;
+    --color-pwa-text: #f2f2f2;
+    --color-pwa-muted: #b4b7bd;
+    --color-pwa-accent: #4d8dff;
+    --color-pwa-on-accent: #0b0b0c;
+    --color-pwa-bad: #ff8a80;
+    --color-pwa-on-bad: #1a0000;
+  }
+}
+
+html,
+body {
+  height: 100%;
+}

@@ -2,11 +2,13 @@
 // Printix organiser does it: docs/adr/0060).
 //
 // - The access token lives in memory only and is renewed before it ends.
-// - The session token lives in this tab's sessionStorage under one key, so a
-//   reload keeps the person signed in and closing the tab ends it.
+// - The session token lives in localStorage under one key (ADR-0086, owner
+//   decision 11 Dec 2026: 30 days, 14 idle, not tab-close), so a reload or a
+//   restart of the home-screen app keeps the person signed in. The server ends
+//   it at either limit, and every refresh replaces it.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
-// - Nothing goes in localStorage, IndexedDB, a cache or a URL.
+// - Nothing else goes in localStorage, and nothing in IndexedDB, a cache or a URL.
 
 import {
   authLogoutSession,
@@ -18,10 +20,17 @@ import {
 import { invalidResponse, isHttpError, sessionEnded } from "@/lib/problems";
 import { reportError } from "@/lib/report-error";
 
-/** The only sessionStorage key for the session token. */
+/** The only localStorage key for the session token. */
 export const SESSION_STORAGE_KEY = "salesbus.session";
-/** The business the person chose in this tab. An id, never a secret. */
+/** The business the person chose on this phone. An id, never a secret. */
 export const BUSINESS_STORAGE_KEY = "salesbus.business";
+
+/**
+ * Set by Sign out, cleared by the next sign-in (ADR-0086): while it is set the
+ * round trip asks auth.barrels.gd for a fresh credential (`prompt=login`), so the
+ * next person on a shared phone cannot continue as the last. Not a secret.
+ */
+export const FRESH_SIGN_IN_KEY = "salesbus.fresh-sign-in";
 
 /** Renew this long before the access token ends. */
 const RENEW_MARGIN_MS = 60_000;
@@ -35,10 +44,10 @@ export interface SessionStorageLike {
   setItem: (key: string, value: string) => void;
 }
 
-/** This tab's sessionStorage, or null where the browser blocks it. */
-export function browserSessionStorage(): SessionStorageLike | null {
+/** This browser's localStorage, or null where it blocks it. */
+export function browserLocalStorage(): SessionStorageLike | null {
   try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
+    return typeof window === "undefined" ? null : window.localStorage;
   } catch {
     return null;
   }
@@ -120,6 +129,50 @@ export class VanSession {
     };
   }
 
+  /**
+   * Follows the token another instance of the app writes (a second tab, or the
+   * installed app beside the browser): localStorage is shared, and each refresh
+   * replaces the token, so using a stale copy would look like a replay and end
+   * the session. A new token is adopted; a removed one means the other instance
+   * signed out or was refused, so this one ends too. Returns the stop function.
+   */
+  watchStorage(target: {
+    addEventListener: (
+      type: "storage",
+      listener: (e: StorageEvent) => void
+    ) => void;
+    removeEventListener: (
+      type: "storage",
+      listener: (e: StorageEvent) => void
+    ) => void;
+  }): () => void {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== SESSION_STORAGE_KEY) {
+        return;
+      }
+      const stored = this.readStoredToken();
+      if (stored === this.token) {
+        return;
+      }
+      if (stored === null) {
+        this.end(this.epoch);
+        return;
+      }
+      this.token = stored;
+    };
+    target.addEventListener("storage", onStorage);
+    return () => target.removeEventListener("storage", onStorage);
+  }
+
+  /** Whether the next sign-in must show a fresh credential (set by Sign out). */
+  needsFreshCredential(): boolean {
+    try {
+      return this.storage?.getItem(FRESH_SIGN_IN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
   /** The business id this tab last chose, if any. */
   chosenBusiness(): string | null {
     try {
@@ -137,7 +190,7 @@ export class VanSession {
     }
   }
 
-  /** Stores a sign-in: the session token in sessionStorage, the rest in memory. */
+  /** Stores a sign-in: the session token in localStorage, the rest in memory. */
   adopt(login: SessionLoginResponse): void {
     this.token = login.session_token;
     this.access = {
@@ -147,6 +200,7 @@ export class VanSession {
     this.email = login.user.email;
     this.refreshMayBeLost = false;
     try {
+      this.storage?.removeItem(FRESH_SIGN_IN_KEY);
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
     } catch (error) {
       // The session still works in memory; only a reload would lose it.
@@ -195,6 +249,11 @@ export class VanSession {
       reportError(error, "salesbus-sign-out");
     } finally {
       this.clear();
+      try {
+        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+      } catch (error) {
+        reportError(error, "salesbus-storage");
+      }
     }
   }
 
@@ -227,7 +286,18 @@ export class VanSession {
 
   private async renew(): Promise<void> {
     this.prepare();
+    // One refresh at a time across every instance on this phone (Web Locks),
+    // and the newest stored token each time, never a copy another instance has
+    // already replaced.
+    await withRefreshLock(() => this.renewWithLatestToken());
+  }
+
+  private async renewWithLatestToken(): Promise<void> {
     const epoch = this.epoch;
+    const stored = this.readStoredToken();
+    if (stored !== null) {
+      this.token = stored;
+    }
     const sessionToken = this.token;
     if (sessionToken === null) {
       throw sessionEnded();
@@ -293,6 +363,18 @@ export class VanSession {
       return null;
     }
   }
+}
+
+/** Runs `task` under a cross-instance lock where the browser has Web Locks. */
+async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks =
+    typeof navigator === "undefined"
+      ? undefined
+      : (navigator as { locks?: LockManager }).locks;
+  if (!locks) {
+    return await task();
+  }
+  return await locks.request("salesbus.session.refresh", task);
 }
 
 /** No answer, or a request the phone gave up on: the server may have acted anyway. */

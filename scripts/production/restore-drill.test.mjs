@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { AGE_STUB } from "./age-stub.mjs";
 
 // Runs a Python snippet against the drill module's pure functions.
 function python(body) {
@@ -308,7 +310,12 @@ const DATABASES = ["app_prod", "eregister", "wxwatch"];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // One scheduled backup day in the fake bucket, `daysAgo` days back.
-function writeDay(root, daysAgo, databases = DATABASES) {
+function writeDay(
+  root,
+  daysAgo,
+  databases = DATABASES,
+  { suffix = "", content = "x" } = {}
+) {
   const when = new Date(Date.now() - daysAgo * DAY_MS);
   const day = when.toISOString().slice(0, 10).replaceAll("-", "/");
   const stamp = when
@@ -319,7 +326,7 @@ function writeDay(root, daysAgo, databases = DATABASES) {
   const folder = join(root, "production", day);
   mkdirSync(folder, { recursive: true });
   for (const name of databases) {
-    writeFileSync(join(folder, `${name}_${stamp}.dump`), "x");
+    writeFileSync(join(folder, `${name}_${stamp}.dump${suffix}`), content);
   }
 }
 
@@ -330,6 +337,7 @@ function drillRun({
   heads = HEADS,
   environment = "production",
   populate = (root) => writeDay(root, 0),
+  stubAge = false,
 } = {}) {
   const work = mkdtempSync(join(tmpdir(), "drill-test-"));
   try {
@@ -337,6 +345,9 @@ function drillRun({
     mkdirSync(bin);
     writeFileSync(join(bin, "docker"), FAKE_DOCKER);
     chmodSync(join(bin, "docker"), 0o755);
+    if (stubAge) {
+      writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o755 });
+    }
     mkdirSync(join(work, "bucket"));
     populate(join(work, "bucket"));
     writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
@@ -807,5 +818,124 @@ test("the workflow schedules an oldest-set drill and keeps newest as the default
   }
   if (!workflow.includes('--pick "$DRILL_PICK"')) {
     fail("the pick is not passed to the drill");
+  }
+});
+
+test("an image outside the pinned allowlist is refused before any docker command", () => {
+  const work = mkdtempSync(join(tmpdir(), "drill-image-"));
+  try {
+    const bin = join(work, "bin");
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, "docker"),
+      `#!/bin/sh\necho ran >> "${join(work, "docker.log")}"\n`
+    );
+    chmodSync(join(bin, "docker"), 0o755);
+    for (const image of [
+      "postgres:18",
+      "evil/postgres:18",
+      `postgres:18@sha256:${"0".repeat(64)}`,
+      "postgres:18 --privileged",
+    ]) {
+      const run = spawnSync(
+        "python3",
+        [
+          "scripts/production/restore-drill.py",
+          "production",
+          "--heads",
+          "x",
+          "--image",
+          image,
+        ],
+        {
+          encoding: "utf8",
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+        }
+      );
+      if (run.status === 0 || !run.stderr.includes("--image")) {
+        fail(`accepted ${image}`);
+      }
+    }
+    if (existsSync(join(work, "docker.log"))) {
+      fail("docker ran for a refused image");
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+// Encrypted off-site backups (#2356).
+const AGE_HEADER = "age-encryption.org/v1\n-> X25519 ZmFrZS1lcGhlbWVyYWw\nbody";
+
+test("encrypted backups: the age header is checked and nothing is restored without the key", () => {
+  const populate = (root) =>
+    writeDay(root, 0, DATABASES, { suffix: ".age", content: AGE_HEADER });
+  const run = drillRun({ populate });
+  if (run.code !== 0) {
+    fail(run.stdout + run.stderr);
+  }
+  if (
+    JSON.stringify(run.result.backup.encrypted_only) !==
+    JSON.stringify(DATABASES)
+  ) {
+    fail(JSON.stringify(run.result.backup));
+  }
+  if (
+    !(
+      run.stdout.includes("Encrypted, not restored") &&
+      run.stdout.includes("ENCRYPTED, NOT RESTORED")
+    )
+  ) {
+    fail("summary must say the restore was not exercised");
+  }
+  if (run.argv.some((a) => a[0] === "run")) {
+    fail("no throwaway database may start when nothing can be restored");
+  }
+});
+
+test("a plaintext dump stored under a .age name fails the drill", () => {
+  const populate = (root) =>
+    writeDay(root, 0, DATABASES, { suffix: ".age", content: "PGDMP plain" });
+  const run = drillRun({ populate });
+  if (run.code === 0 || !run.stdout.includes("not an age file")) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
+test("the encrypted daily names count as fresh dumps for discovery", () => {
+  python(`
+keys = ["production/2026/01/01/app_prod_20260101_000000.dump.age"]
+assert drill.parse_daily_key(keys[0])[0] == "app_prod"
+assert drill.parse_daily_key("production/2026/01/01/app_prod_20260101_000000.dump.age.partial") is None
+assert drill.parse_daily_key("production/2026/01/01/app_prod_20260101_000000.dump")[0] == "app_prod"
+`);
+});
+
+test("with the owner's key file the drill decrypts and restores", () => {
+  const keys = mkdtempSync(join(tmpdir(), "drill-age-"));
+  try {
+    const identity = join(keys, "identity.txt");
+    writeFileSync(identity, "stub identity\n");
+    const populate = (root) =>
+      writeDay(root, 0, DATABASES, {
+        suffix: ".age",
+        content: "age-encryption.org/v1\n-> X25519 stub\nx",
+      });
+    const run = drillRun({
+      populate,
+      stubAge: true,
+      flags: ["--age-identity", identity],
+    });
+    if (run.code !== 0 || run.result.backup.encrypted_only) {
+      fail(run.stdout + run.stderr);
+    }
+    if (!run.argv.some((a) => a[0] === "run")) {
+      fail("decrypted dumps must be restored");
+    }
+    if (run.stdout.includes("ENCRYPTED, NOT RESTORED")) {
+      fail("a restored set must not carry the not-restored headline");
+    }
+  } finally {
+    rmSync(keys, { recursive: true, force: true });
   }
 });

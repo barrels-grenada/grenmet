@@ -2,7 +2,13 @@ import type { AccountProfilePublic } from "@barrelsgd/api-client";
 import type { Route } from "next";
 import { PROFILE_PHOTO_HREF } from "@/lib/account-sections";
 
-export type ChecklistKey = "email" | "name" | "phone" | "photo" | "username";
+export type ChecklistKey =
+  | "address"
+  | "email"
+  | "name"
+  | "phone"
+  | "photo"
+  | "username";
 
 /** Where the person stands with their username; the API decides. */
 export type UsernameState = "first" | "fix" | "locked";
@@ -29,7 +35,7 @@ export function fullName(profile: AccountProfilePublic): string {
 }
 
 /**
- * The four rows of "Finish your profile", in order. The email is always done:
+ * The rows of "Finish your profile", in order. The email is always done:
  * the person signed in with it. A name the sign-up made up (the API says so) is
  * not done. `hasPhoto` is null when the photo could not be checked.
  */
@@ -40,6 +46,7 @@ export function profileChecklist(
 ): ChecklistItem[] {
   const nameDone = !profile.name_is_placeholder;
   const phoneDone = Boolean(profile.phone);
+  const addressDone = Boolean(profile.address);
   let photoValue = "Add a photo so people recognise you.";
   if (hasPhoto) photoValue = "Photo added";
   if (hasPhoto === null) photoValue = "We could not check your photo just now.";
@@ -74,6 +81,18 @@ export function profileChecklist(
       value:
         profile.phone ??
         "Add a number so a business can reach you about a booking.",
+    },
+    {
+      action: {
+        href: "/profile/address",
+        label: addressDone ? "Change address" : "Add your address",
+      },
+      done: addressDone,
+      key: "address",
+      title: "Address",
+      value: addressDone
+        ? "Address added"
+        : "Optional. Add your postal address in Grenada.",
     },
     {
       action: {

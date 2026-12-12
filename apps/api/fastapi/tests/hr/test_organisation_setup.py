@@ -6,6 +6,7 @@ from sqlalchemy import select
 from src.audit.models import AuditEntry
 from src.auth.models import UserRoleAssignment
 from src.baseline import service as baseline
+from src.baseline.console_guard import TRUSTED
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import GradeInput, StaffInput
 from src.exceptions import AppException
@@ -111,7 +112,7 @@ async def test_register_and_rename_preserve_identity_and_do_not_grant_access(db_
 
 async def test_ordinary_staff_cannot_register_or_rename_an_organisation(db_async):
     actor = await make_user(db_async)
-    with pytest.raises(AppException, match="Only a superuser"):
+    with pytest.raises(AppException, match="Insufficient permission"):
         await organisations.create_organisation(
             db_async,
             actor,
@@ -181,6 +182,7 @@ async def test_staff_grades_and_policies_follow_selected_employer(db_async):
                 department_id=second.id,
                 grade_id=f"{second.id}_staff",
             ),
+            console_guard=TRUSTED,
         )
     with pytest.raises(AppException, match="Organisation not found"):
         await baseline.list_staff(db_async, "unknown")

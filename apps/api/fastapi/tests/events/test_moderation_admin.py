@@ -14,7 +14,7 @@ from src.audit.models import AuditEntry
 from src.auth import service, totp
 from src.auth.config import auth_settings
 from src.auth.models import User
-from src.events.models import Activity, Organiser
+from src.events.models import Organiser
 from src.notifications.models import Notification
 from src.organisations.models import PlatformOrganisation
 from src.pagination import MAX_PAGE
@@ -23,6 +23,7 @@ from tests.events.roles import user_with_role
 from tests.events.support import (
     BASE,
     SessionFactory,
+    activity_rows,
     client_with_real_roles,
     drain_notifications,
     queued,
@@ -187,9 +188,8 @@ async def test_approve_audits_the_actor_notifies_once_and_rejects_repeats(
         )
     ).all()
     assert [entry.actor_user_id for entry in audit] == [admin_id]
-    async with events_db() as db:
-        actions = (await db.scalars(select(Activity.action))).all()
-        assert "organiser.verified" in actions
+    actions = [row.action for row in await activity_rows(events_db)]
+    assert "organiser.verified" in actions
     # The public organiser now reads as verified and may publish.
     async with client_with_real_roles(owner) as client:
         mine = await client.get(f"{BASE}/organisers/{created['slug']}")
@@ -476,8 +476,7 @@ async def test_organisations_verify_routes_need_mfa_and_share_the_path(
     assert [r.payload["kind"] for r in await queued(events_db)] == [
         "organiser.approved"
     ]
-    async with events_db() as db:
-        assert "organiser.verified" in (await db.scalars(select(Activity.action))).all()
+    assert "organiser.verified" in [r.action for r in await activity_rows(events_db)]
 
     off = await async_client.post(f"{url}/unverify", headers=headers, json=decision)
     assert off.status_code == 200

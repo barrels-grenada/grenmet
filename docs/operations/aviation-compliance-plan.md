@@ -2,7 +2,17 @@
 
 **Status:** Draft  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-08-19
+**Last updated:** 2026-12-11
+
+> **Built since this plan (checked in the code on 2026-12-11).** The "Current status"
+> lines below are from August 2026. Since then: METAR, SPECI and TAF drafts with
+> advisory coding checks in wxproducts (`src/wxproducts/aviation_rules.py`, shown in the
+> composer); METAR and SPECI keyed and validated in eRegister with an IWXXM encoder
+> ([eRegister WMO conformance](eregister-wmo-conformance.md)); aerodrome and wind-shear
+> warnings with a two-person check and a transmission log in `src/aviationmet`
+> ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)), with a desk at
+> `/wxproducts/warnings` in gaa-admin. Not built: TAF approval and amendment workflow,
+> and real transmission channels (AFTN, ATIS).
 
 | Field | Detail |
 |---|---|

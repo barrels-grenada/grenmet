@@ -23,6 +23,7 @@ from src.hr.roster.service import (
     publish_roster_period,
 )
 from tests.factories import make_employee, make_user
+from tests.naive_time import naive_utc
 from tests.utils.utils import random_email, random_lower_string
 
 # Fixture rosters are not under test for the roster rules (#380).
@@ -30,13 +31,13 @@ FIXTURE_REASON = "Fixture roster; roster rules are not under test"
 
 DEPT = "dept_clock"
 OTHER = "dept_clock_other"
-SHIFT_DAY = datetime(2026, 7, 6).date()
+SHIFT_DAY = naive_utc(2026, 7, 6).date()
 # Grenada is UTC-4 with no daylight saving: shift CKM runs 05:30-14:00 local,
 # which is 09:30-18:00 UTC.
 
 
 def utc(hour: int, minute: int = 0) -> datetime:
-    return datetime(2026, 7, 6, hour, minute)
+    return naive_utc(2026, 7, 6, hour, minute)
 
 
 async def _user(db: AsyncSession) -> User:
@@ -76,8 +77,8 @@ async def _setup(db: AsyncSession) -> User:
         current_user=employee,
         period_in=RosterPeriodCreate(
             department_id=DEPT,
-            period_start=datetime(2026, 7, 1).date(),
-            period_end=datetime(2026, 7, 31).date(),
+            period_start=naive_utc(2026, 7, 1).date(),
+            period_end=naive_utc(2026, 7, 31).date(),
         ),
     )
     await bulk_upsert_roster_assignments(

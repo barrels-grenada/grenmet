@@ -228,7 +228,9 @@ async def test_department_scope_requires_roster_view(
         db_async, "cal_perm", publish=True
     )
 
-    with pytest.raises(Exception) as excinfo:
+    with pytest.raises(
+        Exception, match="Insufficient permission for this operation"
+    ) as excinfo:
         await read_roster_calendar(
             session=db_async,
             current_user=colleague,

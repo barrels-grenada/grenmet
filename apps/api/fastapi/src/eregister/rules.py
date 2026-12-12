@@ -570,13 +570,18 @@ def _check_clouds(c: _Checker) -> int | None:
                 "Lowest cloud height is missing (/) when total cloud is 0 (B/C1.4.4.4.2).",
                 "warning",
             )
-    elif total is not None and low is not None and total != OBSCURED:
-        if low > total and low != OBSCURED:
-            c.add(
-                "low_cloud_amount",
-                "inconsistent_cloud",
-                "Low cloud amount cannot exceed total cloud.",
-            )
+    elif (
+        total is not None
+        and low is not None
+        and total != OBSCURED
+        and low > total
+        and low != OBSCURED
+    ):
+        c.add(
+            "low_cloud_amount",
+            "inconsistent_cloud",
+            "Low cloud amount cannot exceed total cloud.",
+        )
     if total == OBSCURED and low not in (None, OBSCURED):
         c.add(
             "low_cloud_amount",

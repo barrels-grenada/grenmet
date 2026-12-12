@@ -46,13 +46,17 @@ runs:
         severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
         exit-code: "0"
         timeout: 10m
-    - name: Convert report for GitHub Security
+    - name: Convert fixable findings for GitHub Security
       if: steps.scan.outcome == 'success'
       shell: bash
-      run: trivy convert --format sarif --output trivy-results.sarif trivy-results.json
+      # Only findings with a fixed version go to the Security tab. The full
+      # report stays untouched in trivy-results.json (evidence and the gate).
+      run: |
+        node scripts/ci/filter-fixable-findings.mjs trivy-results.json trivy-fixable.json
+        trivy convert --format sarif --output trivy-results.sarif trivy-fixable.json
     - name: Retain scan evidence
       if: always() && steps.scan.outcome == 'success'
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: vulnerabilities-${{ github.job }}-${{ inputs.name }}
         path: |

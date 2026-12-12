@@ -11,7 +11,7 @@ import type {
 } from "../models/CapGetIntegrations.js";
 
 /**
- * @description Return configured webhooks, MQTT brokers, and recent job events.
+ * @description Return configured webhooks, MQTT brokers, and recent job events. Needs `cap.integrations.read`.
  * @summary List integrations
  * {@link /api/v1/cap/integrations}
  */

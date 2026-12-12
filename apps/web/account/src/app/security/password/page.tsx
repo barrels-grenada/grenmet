@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { AccountPage } from "@/components/account-page";
-import { authPageUrl } from "@/lib/auth-links";
 import { describePasswordAge } from "@/lib/security-format";
 import { requireSessionDetails } from "@/lib/session";
 import { loadSecurity } from "../actions";
@@ -21,7 +20,7 @@ export default async function PasswordPage() {
       description={
         adding
           ? "Add a password to sign in without waiting for a code."
-          : "Changing your password signs you out of every session."
+          : "Changing your password signs out your other devices. You stay signed in here."
       }
       securitySection="password"
       title="Password"
@@ -38,9 +37,7 @@ export default async function PasswordPage() {
               {describePasswordAge(security.password_changed_at)}
             </p>
           ) : null}
-          <ChangePasswordForm
-            forgotPasswordHref={authPageUrl("/forgot-password")}
-          />
+          <ChangePasswordForm twoStep={security?.totp_enabled ?? false} />
         </>
       )}
     </AccountPage>

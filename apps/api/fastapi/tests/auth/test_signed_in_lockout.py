@@ -31,6 +31,10 @@ from src.auth.utils import create_access_token
 from src.rate_limit import limiter
 from tests.factories import make_user
 
+# These tests are about what a change checks once allowed; the freshness gate has
+# its own tests in test_confirm_before_sensitive_changes.py (#3083).
+pytestmark = pytest.mark.usefixtures("skip_freshness_gate")
+
 TWOFA = "/api/v1/auth/users/me/security/2fa"
 PASSWORD = "/api/v1/auth/users/me/password"
 SESSIONS = "/api/v1/auth/sessions"
@@ -437,26 +441,6 @@ async def test_password_change_lock_does_not_block_another_account(
 @pytest.mark.asyncio
 async def test_record_failure_sets_the_ttl_with_the_count() -> None:
     """The counter and its TTL are written in one transaction (never a key without a TTL)."""
-    client = FakeAsyncRedis(decode_responses=True)
-    lockout = LoginLockout(
-        redis_url=None,
-        client=client,
-        max_attempts=2,
-        lockout_seconds=60,
-        window_seconds=30,
-    )
-    assert await lockout.record_failure("a@x.test") is False
-    assert 0 < await client.ttl("login:fail:a@x.test") <= 30
-    assert await lockout.record_failure("a@x.test") is True
-    assert await lockout.record_failure("a@x.test") is False
-    assert await client.get("login:fail:a@x.test") == "3"
-
-
-@pytest.mark.asyncio
-async def test_record_failure_sets_the_ttl_with_the_count() -> None:
-    """The counter and its TTL are written in one transaction (no key without a TTL)."""
-    from fakeredis import FakeAsyncRedis
-
     client = FakeAsyncRedis(decode_responses=True)
     lockout = LoginLockout(
         redis_url=None,

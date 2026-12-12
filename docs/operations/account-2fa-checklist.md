@@ -1,8 +1,8 @@
 # Account 2FA and API token checklist
 
-**Status:** Active runbook (owner actions; nothing here has been applied yet)  
+**Status:** Active runbook (owner actions; record what is done in the checklist at the end, not here)  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 Every provider account that can change the platform, in the order to secure
 them. For each: where to turn on two-factor authentication (2FA), whether you can
@@ -38,10 +38,10 @@ Secure the accounts that can reset others first.
 | 1 | Your personal email (the Gmail that receives alerts and resets) | Password resets for everything else land here |
 | 2 | Password manager | Holds every other password and recovery code |
 | 3 | Domain registrar(s) | Control of the domains themselves |
-| 4 | Cloudflare | DNS for `barrels.gd` and `eugine.me`; 2FA was **off** on 5 October 2026 |
+| 4 | Cloudflare | DNS for `barrels.gd` and `eugine.me`, Pages and Workers |
 | 5 | GitHub | Code, workflows, deployment secrets |
 | 6 | DigitalOcean | Servers, firewalls, backups |
-| 7 | Vercel | Remote build cache (ADR-0053); the homepage and Elections moved to Cloudflare Pages |
+| 7 | Vercel | Turborepo remote build cache (ADR-0053); no site is served from Vercel any more ([leaving Vercel](vercel-exit-plan.md)) |
 | 8 | Sentry | Error data, which can contain user details |
 | 9 | Resend | Can send email as `barrels.gd` |
 | 10 | Better Stack | Uptime monitoring and alerts |
@@ -89,10 +89,9 @@ holds `weather.gd`, send them this item. See
 
 - **2FA:** **Settings → Password and authentication**. Add a passkey and an
   authenticator app; download recovery codes.
-- **Enforce:** if `Marcus100` is an organization, **Organization settings →
-  Authentication security → Require two-factor authentication**. **Unverified:**
-  whether it is an organization or a personal account; personal accounts have no
-  enforcement setting, only your own 2FA.
+- **Enforce:** the repository lives in the `barrels-grenada` organization:
+  **Organization settings → Authentication security → Require two-factor
+  authentication**.
 - **Review:** **Settings → Applications** and **Settings → Developer settings →
   Personal access tokens**; delete anything unused.
 - **Token:** Claude Code cloud sessions already reach GitHub through their own
@@ -113,7 +112,7 @@ holds `weather.gd`, send them this item. See
 ### Vercel
 
 - **2FA:** **Account Settings → Authentication → Two-Factor Authentication**
-  (authenticator or passkey). Its state was **not confirmed** in October 2026.
+  (authenticator or passkey).
 - **Enforce for a team:** **Team Settings → Security**; may need a paid plan
   (**unverified**).
 - **Token:** **unverified** whether Vercel offers read-only tokens. If tokens

@@ -282,7 +282,7 @@ async def test_a_bad_signature_is_refused_while_the_flag_is_off(
     stub: ConnectStub,
 ) -> None:
     # The signature is checked before the flag: an unsigned caller learns nothing.
-    org, _user = await _org(db_async)
+    _, _user = await _org(db_async)
     await set_flag(db_async, PAYMENTS_STRIPE_CONNECT, enabled=False)
     event = connect_event(
         "evt_bad_sig_off",

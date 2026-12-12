@@ -43,7 +43,7 @@ def init() -> None:
             _check_connection()
             logger.info("Service finished initializing")
             return
-        except Exception as exc:  # noqa: BLE001 - retry on any connection failure
+        except Exception as exc:
             if attempt >= MAX_TRIES:
                 logger.error(
                     "Database not reachable after %d attempts: %s", attempt, exc

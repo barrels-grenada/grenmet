@@ -2,7 +2,7 @@
 
 **Status:** Working plan  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-08-19
+**Last updated:** 2026-12-11
 
 How the GMS data systems — the grenmet monorepo (FastAPI, web apps), SURFACE
 CDMS, wis2box, geonetcast, and the Scrapy pipeline — become one connected
@@ -10,7 +10,7 @@ estate. Decided 2026-07-08; WIS2 workshop recommendations reconciled
 2026-08-16. Ordering principle: **data flows → presentation → identity**; each
 phase ships standalone value and makes the next one cheaper.
 
-Related: [programme roadmap](./roadmap.md) ·
+Related: [programme roadmap](../archive/roadmap.md) (archived) ·
 [2026 WIS 2.0 implementation roadmap](./wis2-implementation-roadmap-2026.md) ·
 [ADR-0010 WIS2 publishing via SURFACE](../adr/0010-wis2-publishing-via-surface-builtin.md) ·
 [data architecture](../data-architecture.md) · [VENDORED.md](../../VENDORED.md)
@@ -34,8 +34,8 @@ machine) is cut over to in a gated final step.
   `international_exchange` stations enabled; production cutover complete and
   WDQMS shows Grenada synop counts at hourly cadence.
 - **Status:** in progress. The sandbox path was verified end to end on
-  2026-07-08; the 24 h soak, complete station audit, and production cutover are
-  pending.
+  2026-07-08. Gate status (soak, station audit, production cutover) is tracked
+  in the [WIS 2.0 roadmap](./wis2-implementation-roadmap-2026.md).
 
 ## Phase 1B — WIS2 consumption: Global Services → WIS2Downloader → forecasters
 
@@ -52,8 +52,8 @@ working SURFACE publisher does not imply that WIS2Downloader is deployed.
 - **Exit criteria:** one unattended subscription is decoded, retained, monitored
   for freshness/errors, integrated into a forecasting workflow, and covered by
   recovery instructions.
-- **Status:** confirmation required — no installation or operational-feed
-  evidence is present in this repository.
+- **Status:** confirmation required; tracked as Gate 3 in the
+  [WIS 2.0 roadmap](./wis2-implementation-roadmap-2026.md).
 
 ## Phase 2 — geonetcast: automated satellite imagery service
 

@@ -34,9 +34,13 @@ on:
         type: choice
         options: [newest, oldest]
       postgres_image:
-        description: "PostgreSQL image for the throwaway container (use the reviewed core image)"
+        description: "PostgreSQL image for the throwaway container (only the reviewed digests; restore-drill.py re-checks the value)"
         required: false
-        default: "postgres:18"
+        default: "postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553"
+        type: choice
+        options:
+          - "postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553"
+          - "postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f"
       api_check:
         description: "Also start the release's API image against the restored databases and require health plus authenticated reads (production only; leave off for the first human-timed run)"
         required: false
@@ -74,12 +78,12 @@ jobs:
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "Checking migration heads of $ref"
 
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ steps.pick.outputs.ref }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Sync API dependencies
         run: uv sync --frozen --package fast-back
@@ -122,7 +126,7 @@ jobs:
 
       # The release under test: its commit selects the API image for the optional API
       # check. The drill tooling does not come from here (see the next step).
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ needs.heads.outputs.ref }}
 
@@ -130,7 +134,7 @@ jobs:
       # on, not from the release tag. Otherwise a fix to the drill (for example the
       # PostgreSQL 18 start) could not be tried until the next release, and the drill
       # would keep running the old script.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
           path: drill-tooling
@@ -181,7 +185,7 @@ jobs:
           # A scheduled run has no inputs: production backups, the reviewed core image,
           # no API check.
           DRILL_ENVIRONMENT: ${{ inputs.environment || 'production' }}
-          DRILL_IMAGE: ${{ inputs.postgres_image || 'postgres:18' }}
+          DRILL_IMAGE: ${{ inputs.postgres_image || 'postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553' }}
           DRILL_API_CHECK: ${{ inputs.api_check || false }}
           # The 15th-of-the-month schedule restores the oldest kept set; the 1st and a
           # dispatch without a choice restore the newest.

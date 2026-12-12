@@ -8,6 +8,7 @@ import {
   findBlockedPattern,
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
+import { PR_ONLY_CHECKS } from "../ci/promotion-checks.mjs";
 import { REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
@@ -24,6 +25,7 @@ import {
   summariseChecks,
   summariseComments,
 } from "./land.mjs";
+import { verdictFor } from "./review-gate.mjs";
 
 const CONTEXT = /"context":\s*"([^"]+)"/gu;
 const WORKFLOW_FILES = {
@@ -78,6 +80,7 @@ const OWNER_LIST = /const OWNER_ONLY_PATHS = \[\n([\s\S]*?)\n\];/u;
 const SAFETY_LIST = /const SAFETY_PATHS = \[\n([\s\S]*?)\n\];/u;
 const PATTERN_LINE = /^\s*\/(.+)\/([a-z]*),$/u;
 const HEAD_ROW = /^Head: {5}a{40}$/mu;
+const STALE_ROW = /stale: Trivy/u;
 const CHECKS_ROW = /^Checks: {3}2 pass \(2 total\)$/mu;
 const RISK_ROW = /^Risk: {5}label risk:standard/mu;
 const PENDING_ROW = /^ {10}pending: Build Web Apps$/mu;
@@ -90,7 +93,7 @@ const AGENT_RULES_ROW =
 const COMMENTS_ROW =
   /^Comments: 1 inline on this head \(1 replies, 1 on earlier heads\)$/mu;
 const COMMENT_LINE =
-  /- coderabbitai\[bot\] apps\/web\/gms\/src\/app\/page\.tsx:12 _Potential issue_ \| _Major_$/mu;
+  /- review-bot\[bot\] apps\/web\/gms\/src\/app\/page\.tsx:12 _Potential issue_ \| _Major_$/mu;
 const REPO_RULE = /owner\/name/u;
 
 const PAGE = 100;
@@ -100,15 +103,11 @@ const GATE_FAIL =
   /^Gate: FAIL \(review-gate exit 1\): fresh-review: no fresh-context review record for the head$/mu;
 const GATE_WAIT =
   /^Gate: WAIT \(review-gate exit 1\): ci: 2 required checks still running$/mu;
-const GATE_CROSS =
-  /^Gate: PASS with documented exception\(s\): missing cross-family review record, advisory since 3 Dec 2026 \(workflow\.md, Merging into dev step 3\)$/mu;
-const GATE_BOTH =
-  /^Gate: PASS with documented exception\(s\): missing cross-family review record[^;]*; agent-rules paths, which the gate still reports as owner-merge/mu;
 const GATE_THREW =
   /^Gate: FAIL: review-gate could not run \(gh api failed\)$/mu;
 const GATE_OTHER_HEAD = /^Gate: FAIL .*the gate did not read this head/mu;
 const REFUSED_GATE =
-  /^REFUSED: the review gate did not pass and no documented exception covers it; fix what it names, or the merge needs a person; nothing was changed$/mu;
+  /^REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed$/mu;
 const REFUSED_CHANGED =
   /^REFUSED: the PR changed after it was read \(now OPEN, base dev, head b{40}\); nothing was changed, run land again$/mu;
 const REFUSED_RETARGET =
@@ -222,30 +221,25 @@ function fakeGh({
 
 /** A review-gate outcome: all green unless other entries are given. */
 function gateOutcome(entries = [], exitCode = entries.length > 0 ? 1 : 0) {
-  return {
-    exitCode,
-    head: HEAD,
-    results: [
-      { details: [], name: "head", status: "PASS", summary: "ok" },
-      { details: [], name: "ci", status: "PASS", summary: "green" },
-      ...entries,
-    ],
-  };
+  const results = [
+    { details: [], name: "head", status: "PASS", summary: "ok" },
+    { details: [], name: "ci", status: "PASS", summary: "green" },
+    ...entries,
+  ];
+  return { exitCode, head: HEAD, results, verdict: verdictFor(results) };
 }
-const CROSS_FAMILY_MISSING = {
-  details: [
-    `no clean Codex "Cross-family review: <reviewer>" record (or Codex app review) for ${HEAD}; author family claude`,
-  ],
-  name: "high-risk",
-  status: "FAIL",
-  summary: "risk:high reviews incomplete",
-};
-const AGENT_RULES_ONLY = {
+const AGENT_RULES_PASS = {
   details: [`agent-rules: ${SKILL}`],
   name: "owner-paths",
-  status: "OWNER-MERGE",
+  status: "PASS",
   summary:
-    "enforcement or agent-rules files changed; agents stop, the owner merges",
+    "agent-rules files changed; the Security review line names this head, no owner needed",
+};
+const OWNER_ENFORCEMENT = {
+  details: ["enforcement: package.json"],
+  name: "owner-paths",
+  status: "OWNER-MERGE",
+  summary: "enforcement files changed; agents stop, the owner merges",
 };
 const NO_FRESH_REVIEW = {
   details: [],
@@ -331,6 +325,57 @@ test("WAIT: checks still running, and --merge refuses", () => {
   assert.equal(merge.exitCode, EXIT.WAIT);
   assert.match(merge.text, REFUSED);
   assert.deepEqual(merge.merges, []);
+});
+
+test("READY: a non-required check queued for over 45 minutes is STALE, not WAIT (#3508)", () => {
+  const NOW = Date.parse("2026-12-11T12:00:00Z");
+  const queued = (startedAt) => ({
+    ...check("Trivy", "pending"),
+    startedAt,
+  });
+  const old = summariseChecks([...GREEN, queued("2026-12-11T04:22:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(old.pending, []);
+  assert.deepEqual(old.stale, ["Trivy"]);
+  const fresh = summariseChecks([...GREEN, queued("2026-12-11T11:50:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(fresh.pending, ["Trivy"]);
+  // GitHub's zero start date (a queued run) is never stale.
+  const zero = summariseChecks([...GREEN, queued("0001-01-01T00:00:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(zero.pending, ["Trivy"]);
+  assert.deepEqual(zero.stale, []);
+  // A required check never goes stale, however long it has run.
+  const required = summariseChecks(
+    [
+      check("CI Success", "pass"),
+      {
+        ...check("Build Web Apps", "pending"),
+        startedAt: "2026-12-11T04:22:00Z",
+      },
+    ],
+    { now: NOW }
+  );
+  assert.deepEqual(required.pending, ["Build Web Apps"]);
+  // Unknown required list: nothing is judged stale.
+  const unknown = summariseChecks([queued("2026-12-11T04:22:00Z")], {
+    now: NOW,
+    required: null,
+  });
+  assert.deepEqual(unknown.pending, ["Trivy"]);
+});
+
+test("READY: evaluate does not wait on a long-queued non-required check", () => {
+  const stuck = {
+    ...check("Trivy", "pending"),
+    startedAt: "2020-01-01T00:00:00Z",
+  };
+  const { exitCode, text } = land(["7"], { checks: [...GREEN, stuck] });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, STALE_ROW);
 });
 
 test("WAIT: no checks have reported yet", () => {
@@ -531,52 +576,7 @@ test("--merge refuses when the gate throws, waits, or read another head", () => 
   }
 });
 
-test("risk:high: the missing cross-family record is the one documented exception", () => {
-  const highRisk = {
-    files: [HIGH_RISK],
-    pr: pull({
-      body: line("security-reviewer", HEAD),
-      labels: [{ name: "risk:high" }],
-    }),
-  };
-  const merged = land(["7", "--merge"], {
-    ...highRisk,
-    gate: gateOutcome([CROSS_FAMILY_MISSING]),
-  });
-  assert.equal(merged.exitCode, EXIT.READY);
-  assert.match(merged.text, GATE_CROSS);
-  assert.match(merged.text, MERGED);
-  assert.equal(merged.merges.length, 1);
-
-  // Not the sole failure, a cross-family record that asks for changes, or a
-  // gate that also misses the security line: no exception.
-  const refused = [
-    gateOutcome([CROSS_FAMILY_MISSING, NO_FRESH_REVIEW]),
-    gateOutcome([
-      {
-        ...CROSS_FAMILY_MISSING,
-        details: ["1 reviewer(s) without a clean verdict for the head"],
-      },
-    ]),
-    gateOutcome([
-      {
-        ...CROSS_FAMILY_MISSING,
-        details: [
-          `PR body lacks, alone on its line: ${line("security-reviewer", HEAD)}`,
-          ...CROSS_FAMILY_MISSING.details,
-        ],
-      },
-    ]),
-  ];
-  for (const gate of refused) {
-    const result = land(["7", "--merge"], { ...highRisk, gate });
-    assert.equal(result.exitCode, EXIT.BLOCKED);
-    assert.match(result.text, REFUSED_GATE);
-    assert.deepEqual(result.merges, []);
-  }
-});
-
-test("agent-rules paths: the gate's owner-merge answer is the other exception", () => {
+test("agent-rules paths merge on the gate's own pass, enforcement paths never do", () => {
   const rules = {
     files: [SKILL],
     pr: pull({
@@ -586,28 +586,39 @@ test("agent-rules paths: the gate's owner-merge answer is the other exception", 
   };
   const merged = land(["7", "--merge"], {
     ...rules,
-    gate: gateOutcome([CROSS_FAMILY_MISSING, AGENT_RULES_ONLY], 3),
+    gate: gateOutcome([AGENT_RULES_PASS], 0),
   });
   assert.equal(merged.exitCode, EXIT.READY);
-  assert.match(merged.text, GATE_BOTH);
+  assert.match(merged.text, GATE_PASS);
   assert.match(merged.text, MERGED);
 
-  // An enforcement file in the gate's list is never excepted.
   const enforcement = land(["7", "--merge"], {
     ...rules,
-    gate: gateOutcome(
-      [
-        {
-          ...AGENT_RULES_ONLY,
-          details: ["enforcement: package.json", ...AGENT_RULES_ONLY.details],
-        },
-      ],
-      3
-    ),
+    gate: gateOutcome([OWNER_ENFORCEMENT], 3),
   });
   assert.equal(enforcement.exitCode, EXIT.BLOCKED);
   assert.match(enforcement.text, REFUSED_GATE);
   assert.deepEqual(enforcement.merges, []);
+
+  // A forged merge-ok verdict beside a FAIL entry never merges.
+  const forged = land(["7", "--merge"], {
+    ...rules,
+    gate: {
+      ...gateOutcome([NO_FRESH_REVIEW]),
+      exitCode: 0,
+      verdict: "merge-ok",
+    },
+  });
+  assert.equal(forged.exitCode, EXIT.BLOCKED);
+  assert.match(forged.text, REFUSED_GATE);
+  assert.deepEqual(forged.merges, []);
+
+  // A gate result whose verdict and exit code disagree never merges.
+  const odd = land(["7", "--merge"], {
+    ...rules,
+    gate: { ...gateOutcome(), verdict: "blocked" },
+  });
+  assert.deepEqual(odd.merges, []);
 });
 
 test("read-only: the gate runs only with --gate, and a failure is not exit 0", () => {
@@ -721,7 +732,7 @@ test("retarget guard: the workflow list matches the required contexts", () => {
   );
   const contexts = [
     ...new Set([...rulesets.matchAll(CONTEXT)].map((match) => match[1])),
-  ];
+  ].filter((context) => !PR_ONLY_CHECKS.has(context));
   const owner = {
     "API Client Generation": ["api-client"],
     CI: ["CI Success"],
@@ -881,7 +892,7 @@ test("inline comments on the head are counted and their first lines shown", () =
       line: 12,
       original_commit_id: HEAD,
       path: ORDINARY,
-      user: { login: "coderabbitai[bot]" },
+      user: { login: "review-bot[bot]" },
     },
     {
       body: "Agreed, fixed.",
@@ -937,14 +948,80 @@ test("check buckets fall back to the state when gh gives no bucket", () => {
   assert.deepEqual(summary.pending, ["c"]);
 });
 
+test("land asks gh for the fields the newest-run rule needs (#3522)", () => {
+  const { calls } = land(["7"], { checks: GREEN });
+  const asked = calls.find(
+    ([group, action]) => group === "pr" && action === "checks"
+  );
+  assert.ok(asked, "no pr checks call");
+  const fields = asked[asked.indexOf("--json") + 1];
+  assert.ok(fields.split(",").includes("startedAt"), fields);
+  assert.ok(fields.split(",").includes("link"), fields);
+});
+
+test("without times or ids the worse outcome wins, in either order (#3522)", () => {
+  for (const order of [
+    ["pass", "pending"],
+    ["pending", "pass"],
+    ["pass", "fail"],
+    ["fail", "pass"],
+  ]) {
+    const summary = summariseChecks(order.map((b) => check("CI Success", b)));
+    const worst = order.includes("fail") ? "fail" : "pending";
+    assert.equal(summary.counts[worst], 1, order.join());
+    assert.equal(summary.counts.pass, 0, order.join());
+  }
+});
+
+test("a newer success in one workflow does not hide a failure in another (#3522)", () => {
+  const summary = summariseChecks([
+    {
+      ...check("Select checks", "fail"),
+      workflow: "A",
+      startedAt: "2026-12-11T08:00:00Z",
+    },
+    {
+      ...check("Select checks", "pass"),
+      workflow: "B",
+      startedAt: "2026-12-11T08:05:00Z",
+    },
+  ]);
+  assert.deepEqual(summary.failing, ["Select checks"]);
+});
+
+test("only the newest run of a check counts (#3522)", () => {
+  const at = (name, bucket, startedAt) => ({
+    ...check(name, bucket),
+    startedAt,
+  });
+  const oldFailNewPass = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T08:05:00Z"),
+    at("CI Success", "fail", "2026-12-11T08:00:00Z"),
+  ]);
+  assert.deepEqual(oldFailNewPass.failing, []);
+  assert.deepEqual(oldFailNewPass.counts.pass, 1);
+  const oldPassNewFail = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T08:00:00Z"),
+    at("CI Success", "fail", "2026-12-11T08:05:00Z"),
+  ]);
+  assert.deepEqual(oldPassNewFail.failing, ["CI Success"]);
+  const newPending = summariseChecks([
+    at("CI Success", "pass", "2026-12-11T08:00:00Z"),
+    at("CI Success", "pending", "2026-12-11T08:05:00Z"),
+  ]);
+  assert.deepEqual(newPending.pending, ["CI Success"]);
+  assert.deepEqual(newPending.failing, []);
+});
+
 test("a cancelled run is failing unless the same check ran again", () => {
+  const link = (job) => `https://github.com/o/r/actions/runs/1/job/${job}`;
   const rerun = summariseChecks([
-    check("CI Success", "cancel"),
-    check("CI Success", "pass"),
+    { ...check("CI Success", "cancel"), link: link(10) },
+    { ...check("CI Success", "pass"), link: link(11) },
     check("Build Web Apps", "pass"),
   ]);
   assert.deepEqual(rerun.failing, []);
-  assert.equal(rerun.counts.cancel, 1);
+  assert.equal(rerun.counts.cancel, 0);
   const alone = summariseChecks([
     check("CI Success", "cancel"),
     { ...check("CI Success", "pass"), workflow: "Other" },
@@ -1027,6 +1104,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     "scripts/ops/promote-staging.mjs",
     ".devcontainer/devcontainer.json",
     ".vscode/settings.json",
+    ".zed/settings.json",
     ".mcp.json",
     ".gitleaks.toml",
     "skills-lock.json",
@@ -1039,6 +1117,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     ".husky/pre-commit",
     "package.json",
     "scripts/guardrails/risk-tier.mjs",
+    "infra/backups/age-recipients.txt",
     "scripts/verification/receipt.mjs",
     ".claude/skills/land/SKILL.md",
     ".agents/rules/ultracite.mdc",

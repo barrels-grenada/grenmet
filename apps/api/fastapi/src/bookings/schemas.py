@@ -1,3 +1,4 @@
+import itertools
 import uuid
 from datetime import date, time
 from enum import Enum
@@ -857,9 +858,13 @@ class BookingServiceUpdate(BaseModel):
     duration_min: Annotated[int, Field(ge=5, le=720)] | None = None
     buffer_before_min: Annotated[int, Field(ge=0, le=240)] | None = None
     buffer_after_min: Annotated[int, Field(ge=0, le=240)] | None = None
-    price_minor: Minor | None = None
+    price_minor: Minor | None = Field(
+        default=None, description="Leave it out to keep it; null is refused (422)."
+    )
     price_varies: bool | None = None
-    deposit_minor: Minor | None = None
+    deposit_minor: Minor | None = Field(
+        default=None, description="Leave it out to keep it; null is refused (422)."
+    )
     active: bool | None = None
     sort_order: Annotated[int, Field(ge=0, le=10_000)] | None = None
     is_add_on: bool | None = None
@@ -874,12 +879,18 @@ class BookingServiceUpdate(BaseModel):
     )
 
     @field_validator(
-        "active", "is_add_on", "also_add_on", "new_clients_only", "price_varies"
+        "active",
+        "is_add_on",
+        "also_add_on",
+        "new_clients_only",
+        "price_varies",
+        "price_minor",
+        "deposit_minor",
     )
     @classmethod
-    def _not_null(cls, value: bool | None) -> bool | None:
-        # Leaving a flag out keeps it; an explicit null would write NULL to a
-        # NOT NULL column.
+    def _not_null[T](cls, value: T | None) -> T:
+        # Leaving a field out keeps it; an explicit null would write NULL to a
+        # NOT NULL column (or fail the deposit-versus-price check with a 500).
         if value is None:
             raise ValueError("Leave the field out to keep it; null is not allowed")
         return value
@@ -987,7 +998,7 @@ class BookingWorkingHoursUpdate(BaseModel):
             by_day.setdefault(period.weekday, []).append(period)
         for periods in by_day.values():
             periods.sort(key=lambda p: p.start_time)
-            for earlier, later in zip(periods, periods[1:], strict=False):
+            for earlier, later in itertools.pairwise(periods):
                 if later.start_time < earlier.end_time:
                     raise ValueError("Working periods on the same day overlap")
         return self

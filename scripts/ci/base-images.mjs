@@ -13,14 +13,18 @@
 //   base-images.mjs bump  [--root DIR] [--apply]     move pinned digests to the mirror's current tag
 //
 // Mapping (same digest, so pinning is preserved):
-//   docker.io/library/node@sha256:X        -> ghcr.io/marcus100/base/node@sha256:X
-//   docker.io/postgis/postgis@sha256:X     -> ghcr.io/marcus100/base/postgis/postgis@sha256:X
+//   docker.io/library/node@sha256:X        -> ghcr.io/barrels-grenada/base/node@sha256:X
+//   docker.io/postgis/postgis@sha256:X     -> ghcr.io/barrels-grenada/base/postgis/postgis@sha256:X
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DEFAULT_OWNER = "marcus100";
+export const DEFAULT_OWNER = "barrels-grenada";
+// Before the organisation move (issue #3305) the mirror lived under this owner.
+// References still pointing there are planned for the current owner's mirror, so
+// the images exist before a follow-up switches the reference.
+const LEGACY_OWNERS = ["marcus100"];
 const HUB = "docker.io";
 const GHCR = "ghcr.io";
 
@@ -137,12 +141,18 @@ export function describe(reference, owner = DEFAULT_OWNER) {
   }
   const prefix = mirrorPrefix(owner);
   const { digest, tag } = parsed;
-  if (parsed.registry === GHCR && parsed.repository.startsWith(prefix)) {
-    const name = parsed.repository.slice(prefix.length);
+  const legacyPrefix = LEGACY_OWNERS.map(mirrorPrefix).find((legacy) =>
+    parsed.repository.startsWith(legacy)
+  );
+  if (
+    parsed.registry === GHCR &&
+    (legacyPrefix || parsed.repository.startsWith(prefix))
+  ) {
+    const name = parsed.repository.slice((legacyPrefix ?? prefix).length);
     const upstreamName = name.includes("/") ? name : `library/${name}`;
     return {
       upstream: `${HUB}/${upstreamName}`,
-      mirror: `${GHCR}/${parsed.repository}`,
+      mirror: `${GHCR}/${prefix}${name}`,
       tag,
       digest,
       onMirror: true,

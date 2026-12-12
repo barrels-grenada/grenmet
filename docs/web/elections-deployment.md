@@ -2,12 +2,12 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11
 
-Elections Grenada is a static export (`output: "export"`) for Cloudflare Pages.
-The target production domain is `elections.barrels.gd`; configuration alone does not establish
-that a deployment or DNS cutover has succeeded. The Vercel project below is the
-legacy host until the exit plan removes it ([exit plan](../operations/vercel-exit-plan.md)).
+Elections Grenada is a static export (`output: "export"`) served by Cloudflare
+Pages at `elections.barrels.gd` since the cutover of 15 to 16 November 2026. The
+Vercel project below is the legacy host, kept only until the
+[exit plan](../operations/vercel-exit-plan.md) deletes it.
 
 ## Cloudflare Pages (static export)
 
@@ -65,9 +65,7 @@ Vercel publishing is independent of the Docker release workflow.
 
 Elections has no Barrels sign-in (removed 2026-10-27, owner decision). It sets
 no cookies and keeps no server-side session, so no authentication variables
-(`AUTH_*`, `ELECTIONS_SESSION_COOKIE_NAME`) are needed in Vercel. Remove any
-left over in the Vercel project settings, including the retired single sign-on
-secret.
+(`AUTH_*`, `ELECTIONS_SESSION_COOKIE_NAME`) are needed in the Pages project.
 
 ## Data and services
 
@@ -100,18 +98,16 @@ backend credentials or other apps' environment files into this project.
 
 ## Domain and verification
 
-1. Build a preview and check `/`, `/2026`, `/results`, `/sources`, `/api/health`,
-   `/atlas-data.json`, and a CSV download.
-2. Add `elections.barrels.gd` as a custom domain of the Cloudflare Pages project.
-3. In the existing Cloudflare zone, the `elections` record points at the Pages
-   project. Resolve conflicting records for this hostname;
-   retain the existing wildcard, other application records and nameservers.
-4. Wait for Cloudflare's domain and TLS verification, then verify the custom domain.
-5. Record the deployed commit, preview/production URLs and verification result.
+`elections.barrels.gd` is a custom domain of the Cloudflare Pages project; its
+`elections` DNS record points at Pages and overrides the DigitalOcean wildcard.
+To verify a deployment:
+
+1. Check `/`, `/2026`, `/results`, `/sources`, `/atlas-data.json` and a CSV
+   download on the preview, then on production.
+2. Record the deployed commit, preview/production URLs and verification result.
 
 No changes to the DigitalOcean Compose services or release image inventory are
 needed. Rollbacks use the Elections project's previous Cloudflare Pages deployment.
 
-References: [Vercel monorepos](https://vercel.com/docs/monorepos),
-[Corepack build configuration](https://vercel.com/docs/builds/configure-a-build),
-[custom domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain).
+Legacy Vercel references: [Vercel monorepos](https://vercel.com/docs/monorepos),
+[Corepack build configuration](https://vercel.com/docs/builds/configure-a-build).

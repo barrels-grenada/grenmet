@@ -50,10 +50,8 @@ describe("webhook server actions", () => {
     expect(writes.createCapWebhook).not.toHaveBeenCalled();
   });
 
-  it("refuses every action when the staff member lacks cap.integrations.manage", async () => {
-    gate.getDeskGate.mockResolvedValue(
-      staffGate({ integrationsManage: false })
-    );
+  it("refuses every action when the staff member lacks cap.webhooks.manage", async () => {
+    gate.getDeskGate.mockResolvedValue(staffGate({ webhooksManage: false }));
     const created = await createWebhook({
       name: "Partner",
       url: "https://hooks.example.test/cap",

@@ -6,7 +6,7 @@ phone never link, and an existing link to another account is never changed.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -34,6 +34,7 @@ from src.utils.email_hash import hash_email
 from tests.bookings.booking_day import MONDAY, utc_at
 from tests.bookings.email_code_helpers import book_known
 from tests.bookings.test_public_bookings import API, Studio, _body, _slots, _studio
+from tests.email_change_proof import code_for
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 
@@ -216,7 +217,8 @@ async def test_me_bookings_lists_only_the_callers_bookings_newest_first(
     assert page1.status_code == 200, page1.text
     body = page1.json()
     assert body["count"] == 3
-    assert body["page"] == 1 and body["size"] == 2
+    assert body["page"] == 1
+    assert body["size"] == 2
     assert len(body["data"]) == 2
     assert set(body["data"][0]) == ROW_KEYS
     starts = [row["starts_at"] for row in body["data"]]
@@ -232,7 +234,8 @@ async def test_me_bookings_lists_only_the_callers_bookings_newest_first(
         row["id"] for row in page2.json()["data"]
     }
     assert seen == {late, early, elsewhere}
-    assert bobs not in seen and guest_id not in seen
+    assert bobs not in seen
+    assert guest_id not in seen
 
     row = body["data"][0]
     assert row["business_name"] == "Babydoll Beauty Bar"
@@ -400,12 +403,12 @@ async def test_an_email_change_drops_the_old_link_and_its_earnings(
         await async_client.get(f"{API}/me/bookings", headers=headers_for(ada))
     ).json()["count"] == 1
 
+    new_email = f"new-{uuid.uuid4().hex[:6]}@example.com"
     await auth_service.update_user_me(
         session=db_async,
         current_user=ada,
         user_in=UserUpdateMe(
-            email=f"new-{uuid.uuid4().hex[:6]}@example.com",
-            current_password="password123",
+            email=new_email, email_code=await code_for(db_async, ada.id, new_email)
         ),
     )
     await db_async.commit()
@@ -446,7 +449,9 @@ async def test_a_new_verified_address_links_a_new_contact(
     await auth_service.update_user_me(
         session=db_async,
         current_user=ada,
-        user_in=UserUpdateMe(email=new_email, current_password="password123"),
+        user_in=UserUpdateMe(
+            email=new_email, email_code=await code_for(db_async, ada.id, new_email)
+        ),
     )
     await db_async.commit()
     ada = await db_async.get(User, ada_id)
@@ -608,7 +613,8 @@ async def test_a_merge_keeps_the_account_link_and_its_bookings(
     await db_async.commit()
     db_async.expire_all()
     kept = await db_async.get(Contact, keep_id)
-    assert kept is not None and kept.user_id == ada_id
+    assert kept is not None
+    assert kept.user_id == ada_id
     # Known behaviour (owner decision pending): merging the guest's record into the
     # linked one makes the guest's earlier booking appear in the account's list.
     listed = await async_client.get(f"{API}/me/bookings", headers=ada_headers)
@@ -981,7 +987,7 @@ async def test_my_bookings_row_manage_url_opens_the_booking(
 
 
 def test_hold_ends_at_is_the_sweeper_clock_for_unpaid_holds() -> None:
-    created = datetime(2026, 11, 22, 12, 0, 0)
+    created = datetime(2026, 11, 22, 12, 0, 0, tzinfo=UTC)
     held = Booking(status=BookingStatus.PENDING_PAYMENT.value, created_at=created)
     assert public.hold_ends_at(
         held, bookings_settings.DEPOSIT_HOLD_MINUTES
@@ -1020,12 +1026,12 @@ async def test_an_email_change_unlinks_without_a_handle(
     ada = await make_user(db_async, email=f"move-{uuid.uuid4().hex[:6]}@example.com")
     old_email = ada.email
     await _book_in(async_client, studio, ada, slot=0)
+    new_email = f"new-{uuid.uuid4().hex[:6]}@example.com"
     await auth_service.update_user_me(
         session=db_async,
         current_user=ada,
         user_in=UserUpdateMe(
-            email=f"new-{uuid.uuid4().hex[:6]}@example.com",
-            current_password="password123",
+            email=new_email, email_code=await code_for(db_async, ada.id, new_email)
         ),
     )
     contact = await _contact_for(db_async, studio.org_id, old_email)

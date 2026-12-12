@@ -3,11 +3,15 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+PUBLISHER = "opslog"
+ENTRY_POSTED = f"{PUBLISHER}.entry_posted"
 
 DOMAIN = Domain(
     name="opslog",
     mounts=(Mount("opslog.org", "src.opslog.router:router"),),
+    events=(EventDef(ENTRY_POSTED, "src.opslog.events:OpsLogEntryEvent"),),
     schemas=("opslog",),
     model_modules=("src.opslog.models",),
     registrations=("src.opslog.audit", "src.opslog.summary"),
@@ -28,36 +32,43 @@ DOMAIN = Domain(
             "opslog.read",
             "API key: read Barrels Operations Log data",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.write",
             "API key: change Barrels Operations Log data",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.entries.read",
             "Operations log: read logs, categories and entries (not private ones)",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.entries.write",
             "Operations log: write entries, edit your own under the log's rule and add comments",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.entries.private",
             "Operations log: see and write private entries",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.settings.manage",
             "Operations log: create and change logs and their categories",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.team.manage",
             "Give organisation members operations log roles you hold yourself",
             binding="organisation",
+            entitlement="opslog",
         ),
     ),
 )

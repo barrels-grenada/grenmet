@@ -1,7 +1,7 @@
 """Phone punches are pending until a supervisor approves them (ADR-0040)."""
 
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, timedelta
 
 import httpx
 import pytest
@@ -46,6 +46,7 @@ from tests.factories import (
     make_user,
 )
 from tests.hr.test_clock_in import DEPT, OTHER, SHIFT_DAY, utc
+from tests.naive_time import naive_utc
 
 # Fixture rosters are not under test for the roster rules (#380).
 FIXTURE_REASON = "Fixture roster; roster rules are not under test"
@@ -106,8 +107,8 @@ async def _world(db: AsyncSession) -> tuple[User, User, str]:
         current_user=manager,
         period_in=RosterPeriodCreate(
             department_id=DEPT,
-            period_start=datetime(2026, 7, 1).date(),
-            period_end=datetime(2026, 7, 31).date(),
+            period_start=naive_utc(2026, 7, 1).date(),
+            period_end=naive_utc(2026, 7, 31).date(),
         ),
     )
     await bulk_upsert_roster_assignments(
@@ -349,7 +350,7 @@ async def test_terminal_style_attendance_counts_immediately(
 ) -> None:
     """Attendance written straight to the record (the terminal path) needs no
     approval step and no punch; phone-punch rules do not touch it."""
-    employee, manager, _ = await _world(db_async)
+    _employee, manager, _ = await _world(db_async)
     from src.hr.roster.models import RosterAssignment
 
     assignment = (await db_async.scalars(select(RosterAssignment))).first()

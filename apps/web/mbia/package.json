@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --turbopack --port 3005",
-    "build": "content-collections build && next build",
-    "start": "next start --port 3005",
+    "build": "content-collections build && next build && node scripts/pages-headers.mjs && node scripts/verify-static-export.mjs",
+    "start": "node scripts/serve-out.mjs --port 3005",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write .",
@@ -14,14 +14,13 @@
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && content-collections build && tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/pages-headers.test.mjs scripts/serve-out.test.mjs scripts/static-export.test.mjs scripts/runtime-env.test.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "content:convert": "python3 scripts/convert-scrape.py"
   },
   "dependencies": {
     "@barrelsgd/api-client": "workspace:*",
-    "@barrelsgd/auth": "workspace:*",
     "@barrelsgd/ui": "workspace:*",
     "@content-collections/cli": "catalog:",
     "@content-collections/core": "catalog:",
@@ -35,7 +34,6 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "remark-gfm": "catalog:",
-    "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

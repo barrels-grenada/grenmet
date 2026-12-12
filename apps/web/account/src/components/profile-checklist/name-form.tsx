@@ -15,10 +15,12 @@ import type { NameFormState } from "@/lib/profile-form";
 interface NameFormProps {
   firstName: string;
   lastName: string;
+  /** Inside the first-sign-in flow: a save goes on to the next step, and "Cancel" is "Skip". */
+  onboarding?: boolean;
 }
 
 /** First and last name, saved by a server action. Errors sit beside their field. */
-export function NameForm({ firstName, lastName }: NameFormProps) {
+export function NameForm({ firstName, lastName, onboarding }: NameFormProps) {
   const initial: NameFormState = {
     fieldErrors: {},
     formError: null,
@@ -32,6 +34,7 @@ export function NameForm({ firstName, lastName }: NameFormProps) {
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      {onboarding ? <input name="onboarding" type="hidden" value="1" /> : null}
       <Field data-invalid={firstError ? true : undefined}>
         <FieldLabel htmlFor={firstId}>First name</FieldLabel>
         <Input
@@ -74,9 +77,9 @@ export function NameForm({ firstName, lastName }: NameFormProps) {
         </Button>
         <Link
           className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href="/profile"
+          href={onboarding ? "/welcome?step=preferred" : "/profile"}
         >
-          Cancel
+          {onboarding ? "Skip" : "Cancel"}
         </Link>
       </div>
     </form>

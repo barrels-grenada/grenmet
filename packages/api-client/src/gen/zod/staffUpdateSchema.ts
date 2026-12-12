@@ -11,5 +11,5 @@ export const staffUpdateSchema = z.object({
   role: janitorialStaffMemberPropertiesRoleEnumSchema,
   badgeNo: z.union([z.string().min(1).max(40), z.null()]),
   active: z.boolean(),
-  expectedRevision: z.int().min(1),
+  expectedRevision: z.int().min(1).max(2147483647),
 });

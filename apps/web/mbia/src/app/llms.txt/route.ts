@@ -3,8 +3,8 @@ import { getAllPages } from "@/lib/content";
 import { env } from "@/lib/env";
 import { buildLlmsText } from "@/lib/llms-txt";
 
-/** Built from this environment's site address, like the sitemap. */
-export const dynamic = "force-dynamic";
+// The site is a static export (output: "export"): written to out at build time.
+export const dynamic = "force-static";
 
 export function GET(): Response {
   return llmsTxtResponse(

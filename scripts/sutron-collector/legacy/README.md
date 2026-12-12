@@ -83,6 +83,9 @@ station ID are per-deployment, not constants.
 ## Relationship to `sutron-collector`
 
 The Phase 1 collector in `../src/` is a clean-room Python 3 rewrite built from
-`sutron-serial-sample.txt`, not a translation of this code. It currently covers
-polling and parsing only. Ingestion, spooling, CIMH export, and deployment are
-deferred; this tree is the reference for what they have to do.
+`sutron-serial-sample.txt`, not a translation of this code. It now covers
+polling, parsing, the SQLite archive, the SURFACE CSV handoff with manual
+replay, the CIMH `.asc` rendering (`exporter.py`) and systemd templates
+(`../deploy/`). PostgreSQL/FastAPI ingestion, automatic replay and CIMH SFTP
+delivery are still deferred (`../README.md`); this tree is the reference for
+what they have to do.

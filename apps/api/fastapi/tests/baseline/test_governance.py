@@ -85,7 +85,8 @@ async def test_organisation_is_additive_and_preserves_online_edits(db_async):
     assert not (await db_async.execute(select(OrganisationPosition))).scalars().all()
     await organisation.apply(db_async, admin)
     again = await organisation.apply(db_async, admin)
-    assert not again.missing_positions and not again.missing_units
+    assert not again.missing_positions
+    assert not again.missing_units
     assert not (await db_async.execute(select(UserRoleAssignment))).scalars().all()
     position = await db_async.get(OrganisationPosition, "GMS_MANAGER")
     position.title = "Verified local title"
@@ -245,7 +246,8 @@ async def test_workflow_edits_preserve_instances_and_recording_does_not_block(db
         .scalars()
         .all()
     )
-    assert len(old_steps) == 1 and old_steps[0].purpose == "APPROVAL"
+    assert len(old_steps) == 1
+    assert old_steps[0].purpose == "APPROVAL"
     recording = WorkflowStepInstance(
         workflow_instance_id=instance.id,
         step_order=2,
@@ -262,7 +264,8 @@ async def test_workflow_edits_preserve_instances_and_recording_does_not_block(db
         workflow_instance_id=instance.id,
         action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
     )
-    assert instance.status == WorkflowStatus.APPROVED and recording.action is None
+    assert instance.status == WorkflowStatus.APPROVED
+    assert recording.action is None
     inbox = await service.list_actionable_instances(
         session=db_async, current_user=admin
     )
@@ -275,10 +278,8 @@ async def test_workflow_edits_preserve_instances_and_recording_does_not_block(db
             action=WorkflowAction.APPROVE, step_id=recording.id
         ),
     )
-    assert (
-        instance.status == WorkflowStatus.APPROVED
-        and recording.action == WorkflowAction.APPROVE
-    )
+    assert instance.status == WorkflowStatus.APPROVED
+    assert recording.action == WorkflowAction.APPROVE
 
 
 @pytest.mark.asyncio
@@ -378,7 +379,7 @@ async def test_legacy_grants_are_visible_and_revocable(db_async):
 async def test_configured_scope_restricts_named_users_and_global_role_holders(db_async):
     from src.hr.models import EmploymentRecord
 
-    admin, staff = await people(db_async)
+    _admin, staff = await people(db_async)
     other = User(
         username="other-dept",
         email="other-dept@example.com",

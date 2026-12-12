@@ -59,7 +59,7 @@ async def test_card_row_is_sent_once_with_html_and_text_when_render_service_is_d
     monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", "http://render.test")
 
     async def boom(
-        _template: str, _props: dict[str, object], *, timeout_seconds: float = 10.0
+        _template: str, _props: dict[str, object], **_kwargs: object
     ) -> object:
         raise RuntimeError("render service down")
 
@@ -91,7 +91,7 @@ async def test_card_row_uses_the_render_service_result_and_passes_its_text(
     monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", "http://render.test")
 
     async def fake_render(
-        template: str, props: dict[str, object], *, timeout_seconds: float = 10.0
+        template: str, props: dict[str, object], **_kwargs: object
     ) -> object:
         assert template == layout.CARD_TEMPLATE
         assert props["title"] == "Your booking is confirmed"

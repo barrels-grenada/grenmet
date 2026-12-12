@@ -32,7 +32,7 @@ export async function importAlertAction(
   if (gate.status === "signed-out") {
     return { ok: false, error: describeDeskError({ status: 401 }) };
   }
-  if (gate.status === "refused" || !gate.permissions.create) {
+  if (gate.status === "refused" || !gate.permissions.importAlert) {
     return { ok: false, error: NOT_ALLOWED };
   }
 

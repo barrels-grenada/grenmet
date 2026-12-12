@@ -11,12 +11,18 @@ import {
 import { init } from "@sentry/nextjs";
 
 // Waits for /runtime-env.js: this file runs before beforeInteractive scripts.
+// The inlined build-time values are the fallback.
 onPublicEnv(() =>
   init({
-    dsn: readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"),
+    dsn:
+      readPublicEnv("NEXT_PUBLIC_SENTRY_DSN") ??
+      process.env.NEXT_PUBLIC_SENTRY_DSN,
     environment:
-      readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ?? "development",
-    release: readPublicEnv("NEXT_PUBLIC_RELEASE"),
+      readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ??
+      process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
+      "development",
+    release:
+      readPublicEnv("NEXT_PUBLIC_RELEASE") ?? process.env.NEXT_PUBLIC_RELEASE,
     tracesSampleRate: 0,
     traceLifecycle: sentryTraceLifecycle,
     dataCollection: sentryDataCollection,

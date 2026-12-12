@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { dependencyObservations, trivyObservation } from "./audit-security.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { dependencyObservations, trivyObservation } from "./audit-security.mjs";
 
 export const REPO = GRENMET_REPO;
 const CHECK_NAME = /^[a-zA-Z0-9 ()/_.:-]{1,100}$/u;
@@ -138,7 +138,7 @@ export async function hourly({
           observation(
             `dev-workflow:${run.workflow_id}`,
             `Development workflow ${run.workflow_id} failed`,
-            failed ? "fail" : run.conclusion === "success" ? "pass" : "unknown",
+            failed ? "fail" : successOrUnknown(run.conclusion),
             `gh api repos/${REPO}/actions/runs/${run.id}/jobs`,
             failed
               ? failedCount +
@@ -193,15 +193,7 @@ export async function hourly({
           return observation(
             `pull-request:${pr.number}`,
             `Pull request ${pr.number} needs attention`,
-            stuck
-              ? "fail"
-              : pr.state === "CLOSED" || pr.state === "MERGED"
-                ? "pass"
-                : red ||
-                    pr.mergeStateStatus === "BEHIND" ||
-                    pr.mergeStateStatus === "DIRTY"
-                  ? "unknown"
-                  : "pass",
+            pullRequestStatus(pr, stuck, red),
             `gh pr view ${pr.number} --repo ${REPO}`,
             stuck
               ? "Red checks, a merge conflict, or an older base persisted for at least " +
@@ -289,13 +281,7 @@ export async function hourly({
                 alert.state === "open" ? "fail" : "pass",
                 `gh api repos/${REPO}/${source}/alerts/${number}`,
                 "An open alert needs investigation. Inspect it in the repository Security page; secret values and alert payloads are excluded.",
-                source === "secret-scanning" && alert.validity === "active"
-                  ? "blocker"
-                  : severity === "critical" ||
-                      severity === "high" ||
-                      source === "secret-scanning"
-                    ? "high"
-                    : "normal",
+                alertPriority(source, alert.validity, severity),
                 source === "secret-scanning" ? "owner" : "Claude"
               );
             })
@@ -465,14 +451,7 @@ export function checkObservation(result) {
     `Scheduled check ${id}${result.flaky ? " is intermittent" : " failed"}`,
     result.flaky ? "fail" : result.status,
     result.spec.argv.join(" "),
-    "Exit status for each attempt: " +
-      codes +
-      ". " +
-      (result.flaky
-        ? "The initial failure passed on its single retry; investigate intermittent behavior."
-        : result.spec.oneHead
-          ? "Exactly one migration head is required."
-          : "Raw output is retained privately; no raw logs are published."),
+    `Exit status for each attempt: ${codes}. ${checkNote(result)}`,
     id === "dependency-audit" ? "high" : "normal"
   );
 }
@@ -568,4 +547,36 @@ export function groupObservations(observations, rootCauses = {}) {
     });
   }
   return [...groups.values()];
+}
+
+function successOrUnknown(conclusion) {
+  return conclusion === "success" ? "pass" : "unknown";
+}
+
+function pullRequestStatus(pr, stuck, red) {
+  if (stuck) return "fail";
+  if (pr.state === "CLOSED" || pr.state === "MERGED") return "pass";
+  const outdated =
+    pr.mergeStateStatus === "BEHIND" || pr.mergeStateStatus === "DIRTY";
+  return red || outdated ? "unknown" : "pass";
+}
+
+function alertPriority(source, validity, severity) {
+  if (source === "secret-scanning" && validity === "active") return "blocker";
+  if (
+    severity === "critical" ||
+    severity === "high" ||
+    source === "secret-scanning"
+  ) {
+    return "high";
+  }
+  return "normal";
+}
+
+function checkNote(result) {
+  if (result.flaky) {
+    return "The initial failure passed on its single retry; investigate intermittent behavior.";
+  }
+  if (result.spec.oneHead) return "Exactly one migration head is required.";
+  return "Raw output is retained privately; no raw logs are published.";
 }

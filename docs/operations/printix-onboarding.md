@@ -2,7 +2,7 @@
 
 **Status:** Active guide  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-17
+**Last updated:** 2026-12-11  
 
 For a Barrels administrator (superuser). Use it to give Printix's
 own staff access to the organiser screens at `scan.barrels.gd/organiser` (ADR-0060 organiser
@@ -52,4 +52,4 @@ amendment). Everything is done from `admin.barrels.gd`; no API calls.
 - A suspended organisation cannot be given new access.
 - Every change appears under History on the organisation page, with your reason.
 
-For the rehearsal and event day, use [printix-rehearsal-checklist.md](printix-rehearsal-checklist.md).
+For the rehearsal and event day, use [printix-rehearsal-checklist.md](../archive/printix-rehearsal-checklist.md).

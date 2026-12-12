@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-13
+**Last updated:** 2026-12-11
 
 For infrastructure commands (Postgres, FastAPI, Docker): see the
 [root README](../../README.md). This document covers the web apps only.
@@ -41,15 +41,25 @@ The token and key are the owner's; never commit them or put them in an env file.
 | App | Command | Port | Needs FastAPI? | Notes |
 | --- | --- | --- | --- | --- |
 | auth | `pnpm dev:web:auth` | 3000 | Yes (`AUTH_API_URL`) | Shared sign-in; renders emails for FastAPI; Playwright e2e |
-| gaa-admin | `pnpm dev:web:gaa-admin` | 3001 | Yes | Staff portal: CAP, HR, WxWatch, WxProducts, Salesbus, Janitorial, Transport |
+| gaa-admin | `pnpm dev:web:gaa-admin` | 3001 | Yes | Staff portal: CAP desk, HR, roster, WxWatch, WxProducts, Salesbus (Stores), Janitorial, Bus |
 | docs | `pnpm dev:web:docs` | 3002 | No (static export, sign-in removed 30 Nov 2026; `pnpm build` then `pnpm start` serves `out/`) | MDX via content-collections |
 | gms | `pnpm dev:web:gms` | 3003 | Yes (CAP, wxproducts, CMS feeds) | Public weather site |
 | signal | `pnpm dev:web:signal` | 3004 | No | Static MDX |
 | mbia | `pnpm dev:web:mbia` | 3005 | No | Airport public site |
 | cms | `pnpm dev:web:cms` | 3006 | Yes (identity) | Payload; run `pnpm cms:setup-db` first (see its README) |
-| events | `pnpm dev:web:events` | 3009 | No | Prototype |
-| bookings | `pnpm dev:web:bookings` | 3015 | Sign-in only (`/studio`) | Skeleton; no booking UI yet |
+| elections | `pnpm dev:web:elections` | 3007 | No | Static export; checked data files |
+| events | `pnpm dev:web:events` | 3009 | Yes | Listings, community, organiser console and ticketing on FastAPI |
+| cap | `pnpm dev:web:cap` | 3010 | Yes | Public CAP alert hub and the warning desk; Playwright e2e |
+| admin | `pnpm dev:web:admin` | 3012 | Yes | Barrels staff and superuser console |
+| gmsdash | `pnpm dev:web:gmsdash` | 3013 | Yes | GMS Dashboard (point meteograms) |
+| babydoll | `pnpm dev:web:babydoll` | 3014 | No | Static client site |
+| bookings | `pnpm dev:web:bookings` | 3015 | Yes | Public booking pages and the `/studio` staff area; Playwright e2e |
+| hr | `pnpm -C apps/web/hr dev` (no root script) | 3016 | Yes | Scaffold, not deployed |
 | account | `pnpm dev:web:account` | 3018 | Yes (every page) | Profile and profile photo (ADR-0057) |
+| commit | `pnpm dev:web:commit` | 3019 | No | Static engineering blog |
+
+The phone apps in `apps/pwa` (printix, shopkeeper, salesbus, janitor) and the static
+`apps/web/barrels` homepage have their own commands; see each folder's `AGENTS.md`.
 
 Each app's rules are in `apps/web/<app>/AGENTS.md`. Port policy is in
 [`docs/ports.md`](../ports.md).
@@ -79,7 +89,7 @@ variables only through the app's typed `src/env.ts`. The full reference is
   fallback, never `!`. Tests that need the first item can use `nth()` from
   `apps/web/gaa-admin/src/test/nth.ts`. See `docs/adr/0019-workspace-toolchain-baseline.md`.
 - **Sentry** is wired through `instrumentation.ts` / `instrumentation-client.ts`
-  in auth, docs, gaa-admin, gms, mbia, and signal. Do not remove these files.
+  in every Next.js app except the static `babydoll` and `commit` sites. Do not remove these files.
   In auth the browser SDK loads after the page is usable (#2718): browser code
   calls `captureClientException` from `src/lib/client-error-monitor.ts` (built
   on `@barrelsgd/ui/lib/deferred-error-monitor`), never `@sentry/nextjs`, and
@@ -156,6 +166,7 @@ in production mode (`next start`) and runs its Playwright suite:
 | bookings | `e2e/accessibility.spec.ts`, `e2e/phone-a11y.spec.ts` | The storefront and manage page at 375 px: no sideways scroll, 44 px controls, no axe violations, focus moves with each step. |
 | bookings | `e2e/error-monitoring.spec.ts`, `e2e/service-choice.ts` | Error monitoring loads after the page is interactive; `service-choice.ts` and `phone-checks.ts` are shared helpers, not specs. |
 | salesbus | `apps/pwa/salesbus/e2e/driver-day.spec.ts` | Written but not run by any workflow yet (ADR-0081, step 5). |
+| events scanner | `apps/pwa/printix/e2e/scan-twice.spec.ts` | Built with the API address and served by `vite preview` on :3064 (the API allows that origin through `BACKEND_CORS_ORIGINS`). Pairs with the seeded gate (`src/ticketing/e2e_seed.py`), types the printed number of the seeded ticket: admitted, then refused as already admitted. No camera. Run: `pnpm --filter @barrelsgd/pwa-printix run test:e2e`. |
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gaa-admin | `e2e/eregister-wis2.signed-in.spec.ts` | An observer keys and approves a SYNOP in the eRegister; the file that reaches the stand-in wis2box drop has the dataset topic, station 78958, the observation hour and the keyed values; the register's send is `sent`. |
@@ -223,6 +234,12 @@ superuser in through the API (`cap.setup.ts`); `prepare` seeds the `cap` approva
 policy (`scripts/seed_e2e_cap.py`). It needs the same `--project=signed-in` and
 `E2E_API_URL` settings.
 
+The passkey journey (`apps/web/auth/e2e/passkey.spec.ts`) uses Chromium's virtual
+authenticator (`tests/kit/virtual-authenticator.ts`), so it needs no real device and
+runs in the `chromium` project. `prepare` seeds the `passkeys` and `passkeys-pilot`
+flags, on for the `local` environment only (`scripts/seed_e2e_passkeys.py`); the API
+caches flags for 30 seconds, so seed before `serve`.
+
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a
 machine with little memory, build and run one app at a time.
@@ -267,8 +284,8 @@ rather than from this page. At the time of writing:
 
 | Tool | Catalog entry | Why it is pinned this way |
 | --- | --- | --- |
-| Biome | `"@biomejs/biome": "~2.6.6"` | `~` allows patch updates only; a minor release can add rules. |
-| Ultracite | `ultracite: "8.2.0"` | Exact. `biome.jsonc` extends `ultracite/biome/core`, `/react` and `/next`, so a new Ultracite version changes the rule set. Ultracite 8.1 needs Biome 2.6.2 or newer; 8.2.0 is the current pin. |
+| Biome | `"@biomejs/biome": "2.6.8"` | Exact; a new release can add or change rules. |
+| Ultracite | `ultracite: "8.2.1"` | Exact. `biome.jsonc` extends `ultracite/biome/core`, `/react` and `/next`, so a new Ultracite version changes the rule set. Ultracite 8.1 needs Biome 2.6.2 or newer. |
 | Kubb (API client generator) | `kubb`, `@kubb/adapter-oas` and `@kubb/parser-ts` at 5.18.0; `@kubb/plugin-fetch` 5.13.2, `@kubb/plugin-react-query` 5.9.1, `@kubb/plugin-ts` 5.4.2, `@kubb/plugin-zod` 5.8.3 | Exact, so `packages/api-client/src/gen/` only changes when a version is bumped on purpose. The plugins version independently of Kubb core, so each keeps its own number. |
 
 Biome must stay at 2.6 or newer: `biome.jsonc` has a top-level `yaml` key (YAML

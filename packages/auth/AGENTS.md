@@ -55,9 +55,9 @@ The client-side `signOut()` and `signOutEverywhere()` functions POST to these ro
 | App | Auth model | Key server functions |
 |---|---|---|
 | `auth` | Owns sign-in | `createSession`, `writeSessionCookie`, `buildSharedSignInUrl` |
-| `account`, `admin`, `bookings`, `cap`, `events`, `gaa-admin`, `gmsdash` | Deep integration | `readSessionCookie`, `exchangeSessionForAccessToken`, `authApiFetch` |
-| `cms`, `docs`, `mbia`, `signal` | Delegates to auth | `startAppSignIn`, `signOutResponse` |
-| `babydoll`, `barrels`, `commit`, `elections` | No auth | — |
+| `account`, `admin`, `bookings`, `cap`, `events`, `gaa-admin`, `gmsdash`, `hr` | Deep integration | `readSessionCookie`, `exchangeSessionForAccessToken`, `authApiFetch` |
+| `cms` | Single sign-on into Payload | `startAppSignIn`, `completeAppSignIn`, `readSessionCookie`, `logoutSession` |
+| `babydoll`, `barrels`, `commit`, `docs`, `elections`, `gms`, `mbia`, `signal`, phone apps | No auth package (the phone apps sign in through the API's app routes) | — |
 
 ## Anti-patterns
 

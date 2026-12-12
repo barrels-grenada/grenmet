@@ -3,11 +3,19 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
+
+PUBLISHER = "incidents"
+OPENED = f"{PUBLISHER}.incident_opened"
+CLOSED = f"{PUBLISHER}.incident_closed"
+EVENTS = tuple(
+    EventDef(name, "src.incidents.events:IncidentEvent") for name in (OPENED, CLOSED)
+)
 
 DOMAIN = Domain(
     name="incidents",
     mounts=(Mount("incidents.org", "src.incidents.router:router"),),
+    events=EVENTS,
     schemas=("incidents",),
     model_modules=("src.incidents.models",),
     registrations=(
@@ -24,41 +32,61 @@ DOMAIN = Domain(
             "incidents.read",
             "API key: read Barrels Incidents data",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.write",
             "API key: change Barrels Incidents data",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.incidents.read",
             "Incidents: read incidents, categories and checklists (not private notes)",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.incidents.write",
             "Incidents: report, edit and open incidents, record actions and notes, tick checklists",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.incidents.private",
             "Incidents: see and write private notes",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.incidents.manage",
-            "Incidents: close and reopen incidents",
+            "Incidents: the former combined close and reopen key; no route checks it now, bundles still hold it",
             binding="organisation",
+            entitlement="incidents",
+        ),
+        PermissionDef(
+            "incidents.incidents.close",
+            "Incidents: close incidents",
+            binding="organisation",
+            entitlement="incidents",
+        ),
+        PermissionDef(
+            "incidents.incidents.reopen",
+            "Incidents: reopen closed incidents",
+            binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.settings.manage",
             "Incidents: set up categories, their managers and checklists",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.team.manage",
             "Give organisation members incidents roles you hold yourself",
             binding="organisation",
+            entitlement="incidents",
         ),
     ),
 )

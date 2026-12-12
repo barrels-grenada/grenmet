@@ -106,7 +106,8 @@ async def test_a_verified_account_lists_and_claims_its_guest_booking(
     listed = await async_client.get(CLAIMABLE, headers=headers)
     assert listed.status_code == 200, listed.text
     body = listed.json()
-    assert body["count"] == 1 and body["page"] == 1
+    assert body["count"] == 1
+    assert body["page"] == 1
     assert set(body["data"][0]) == ROW_KEYS
     assert body["data"][0]["id"] == booking_id
     assert body["data"][0]["business_slug"] == studio.slug
@@ -117,7 +118,8 @@ async def test_a_verified_account_lists_and_claims_its_guest_booking(
     # booked phone's own digits (_body: "+1 473 555 0100") in either spacing:
     # a bare "555" turns up by chance inside random ids and timestamps, which
     # made this test flaky.
-    assert "555 0100" not in listed.text and "5550100" not in listed.text
+    assert "555 0100" not in listed.text
+    assert "5550100" not in listed.text
 
     mine = await async_client.get(f"{API}/me/bookings", headers=headers)
     assert mine.json()["count"] == 0
@@ -292,7 +294,8 @@ async def test_an_erased_contact_is_never_offered_or_claimed(
         booking_id: "not_claimable"
     }
     erased = await _contact(db_async, studio.org_id, address)
-    assert erased.user_id is None and erased.erased_at is not None
+    assert erased.user_id is None
+    assert erased.erased_at is not None
 
 
 async def test_a_tombstone_of_an_erased_account_is_refused(
@@ -391,7 +394,8 @@ async def test_the_handle_a_deleted_account_left_is_refused(
         booking_id: "not_claimable"
     }
     refused = await _contact(db_async, studio.org_id, address)
-    assert refused.user_id is None and refused.former_user_id == former_id
+    assert refused.user_id is None
+    assert refused.former_user_id == former_id
 
 
 async def test_each_business_is_claimed_on_its_own(

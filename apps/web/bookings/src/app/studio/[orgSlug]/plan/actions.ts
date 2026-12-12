@@ -17,6 +17,7 @@ import {
   BOOKINGS_PLAN_KEY,
   isBillingPortalUrl,
   isStripeCheckoutUrl,
+  quoteChoice,
 } from "@/lib/billing-plan";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
@@ -66,10 +67,17 @@ export async function startSubscriptionAction(
     if (!canManageBookings(org.role)) {
       return fail(PLAN_ADMIN_REQUIRED);
     }
+    // The count and Premium come from the person's own choice on the plan page;
+    // the API re-checks the range and bills them from its own price list.
+    const choice = quoteChoice(
+      String(formData.get("staffLogins") ?? ""),
+      String(formData.get("premium") ?? "")
+    );
     const checkout = await startAppSubscriptionCheckout(
       session.accessToken,
       org.id,
-      BOOKINGS_PLAN_KEY
+      BOOKINGS_PLAN_KEY,
+      choice
     );
     url = checkout.url;
   } catch (error) {

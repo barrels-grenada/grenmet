@@ -16,8 +16,14 @@ Extends:
 - [ADR-0069](0069-case-engine.md): the case engine.
 
 The operations log, incidents, cases, janitorial and transport backends are
-built. None of the front ends named below exists yet. The build order is at the
-end.
+built. Since this record (checked 12 Dec 2026): the aviation met module
+(`src/aviationmet`, aerodrome and wind-shear warnings, API only), typed
+integration events (`src/integration_events.py`, #2886; aviation met publishes
+`aviationmet.*` events), the ops picture read model (`src/opspicture`,
+`GET /opspicture/org/picture`, API only, #2887; fed by aviation met warnings,
+ops log entries and incidents) and the Janitor app scaffold
+(`apps/pwa/janitor`, Today and Me tabs). The Operations Center front end and the
+Bus app do not exist yet. The build order is at the end.
 
 ### Amendment (7 Dec 2026)
 
@@ -37,6 +43,33 @@ governs:
   account switcher (#2925), rather than one personal Barrels ID.
 - Bus gains on-demand trips with dispatch (#2934). Security and Maintenance
   apps stay later.
+
+### Amendment (11 Dec 2026, Proposed, refs #2905)
+
+Proposed for this section only; the owner accepts or changes the list in the
+pull request. It applies decision 2 (the outbox) and does not change it. Each
+staff screen is one of three kinds, by one test: a screen needs offline use when
+the person records something at a moment and place that cannot be redone and
+the connection is unreliable there. A screen that reads or decides on live
+shared state is wrong when stale, so it says it is offline.
+- **Works offline** (writes queue in the pwa-kit outbox, with a visible
+  "waiting to send" count):
+  - eRegister observation entry (the observation time cannot be re-taken; the
+    hourly schedule continues without signal);
+  - Janitor scan, photo and problem report (done in weak terminal signal; the
+    photo is the proof);
+  - Bus driver run events (done in the vehicle, where signal drops);
+  - clock-in and clock-out on the Me tab (already in the outbox).
+- **Shows the last copy, read-only**, labelled with when it was read: the
+  worker's roster and the day's cleaning or run list. Nothing is edited offline.
+- **Online only, with a clear offline message** (no stale data shown as
+  current): HR, the Operations Center, the CAP desk and the aviation products
+  desk.
+- Each "works offline" screen needs its own storage decision before building
+  (the Janitor app keeps only `sessionStorage` today). How long a queued
+  observation may wait before eRegister refuses it is open; the pwa-kit limits
+  (12 h pending, 24 h refused) are the starting point.
+- Not measured: real signal on the apron and in the cargo area.
 
 ## Context
 
@@ -145,7 +178,8 @@ On 7 Dec 2026 the repository had:
    - SIGMETs from Piarco are received and shown, never written.
 6. **Weather reaches operations as events.**
    - Every issue, amendment and cancellation is a typed event declared in the
-     module manifest (ADR-0078), for example `met.aerodrome_warning.issued`. The
+     module manifest (ADR-0078), for example `aviationmet.aerodrome_warning_issued`
+     (the plain `met.*` topics were removed on 10 Dec 2026). The
      outbox carries it.
    - The ops picture shows a banner and writes an ops log entry.
    - Department apps push the warning to the roles it names.

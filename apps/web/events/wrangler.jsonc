@@ -1,0 +1,76 @@
+{
+  // Barrels Events on Cloudflare Workers (ADR-0073 phase 2, #2652).
+  // Runbook: docs/operations/events-on-workers.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "events-web",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat also fills process.env from vars and secrets, which env.ts and
+  // readPublicEnv() read (same names as the Docker service).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Custom domains are added by the owner (runbook), never from this file.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  // No "images" binding: Events renders stored images with `unoptimized`, so
+  // there is nothing for Cloudflare Images to transform (and nothing to pay).
+  "services": [
+    // Self reference used by OpenNext for revalidation; must equal "name".
+    { "binding": "WORKER_SELF_REFERENCE", "service": "events-web" }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "events-web-opennext-cache"
+    }
+  ],
+  // Public settings, served to the browser by /runtime-env.js. Nothing secret.
+  // NEXT_PUBLIC_SENTRY_DSN, NEXT_PUBLIC_POSTHOG_KEY and
+  // NEXT_PUBLIC_TURNSTILE_SITE_KEY are public by design and are set per
+  // environment with `wrangler deploy --var` from the deploy job.
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://events.barrels.gd",
+    "NEXT_PUBLIC_API_URL": "https://api.barrels.gd",
+    "NEXT_PUBLIC_ENVIRONMENT": "production",
+    "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "production",
+    "NEXT_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com",
+    "AUTH_API_URL": "https://api.barrels.gd",
+    "AUTH_API_V1_STR": "/api/v1",
+    "AUTH_APP_URL": "https://auth.barrels.gd",
+    // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "BARRELS_RUNTIME": "workers",
+    "VISITOR_IP_PROXY_HOPS": "1"
+  },
+  // Secrets (never in this file): TRUSTED_WEB_SECRET, EVENTS_SSO_CLIENT_SECRET.
+  "env": {
+    "staging": {
+      "name": "events-web-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+      "observability": { "enabled": true },
+      "services": [
+        { "binding": "WORKER_SELF_REFERENCE", "service": "events-web-staging" }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "NEXT_INC_CACHE_R2_BUCKET",
+          "bucket_name": "events-web-staging-opennext-cache"
+        }
+      ],
+      "vars": {
+        "NEXT_PUBLIC_SITE_URL": "https://events.staging.barrels.gd",
+        "NEXT_PUBLIC_API_URL": "https://api.staging.barrels.gd",
+        "NEXT_PUBLIC_ENVIRONMENT": "staging",
+        "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "staging",
+        "NEXT_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com",
+        "AUTH_API_URL": "https://api.staging.barrels.gd",
+        "AUTH_API_V1_STR": "/api/v1",
+        "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "BARRELS_RUNTIME": "workers",
+        "VISITOR_IP_PROXY_HOPS": "1"
+      }
+    }
+  }
+}

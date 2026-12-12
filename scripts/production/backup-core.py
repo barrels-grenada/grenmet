@@ -3,6 +3,7 @@
 
 import argparse
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -11,6 +12,19 @@ import subprocess
 import sys
 from pathlib import Path
 from uuid import uuid4
+
+
+def load_age_backup():
+    """Load the sibling helper by path, so this works from any working directory."""
+    spec = importlib.util.spec_from_file_location(
+        "age_backup", Path(__file__).with_name("age_backup.py")
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+age_backup = load_age_backup()
 
 
 def run(args, **kwargs):
@@ -95,6 +109,8 @@ def backup(environment, project, config_path, before_provisioning=False):
         for name in names
     ):
         raise ValueError("Backup database inventory is invalid")
+    # Off-site copies are encrypted (#2356); stop before any dump if that is impossible.
+    age_backup.require_age()
     bucket = os.environ["DO_SPACES_BUCKET"]
     endpoint = os.environ["DO_SPACES_ENDPOINT"]
     lifecycle = json.loads(
@@ -201,38 +217,54 @@ def backup(environment, project, config_path, before_provisioning=False):
         "databases": [],
         "absent_before_provisioning": missing,
     }
-    for name in names:
-        destination = directory / f"{name}.dump"
-        with destination.open("xb") as output:
-            run(
-                [
-                    "docker",
-                    "exec",
-                    containers[0],
-                    "sh",
-                    "-c",
-                    'exec pg_dump -U "$POSTGRES_USER" -d "$1" --format=custom',
-                    "sh",
-                    name,
-                ],
-                stdout=output,
+    try:
+        for name in names:
+            destination = directory / f"{name}.dump"
+            with destination.open("xb") as output:
+                run(
+                    [
+                        "docker",
+                        "exec",
+                        containers[0],
+                        "sh",
+                        "-c",
+                        'exec pg_dump -U "$POSTGRES_USER" -d "$1" --format=custom',
+                        "sh",
+                        name,
+                    ],
+                    stdout=output,
+                )
+            destination.chmod(0o600)
+            if not destination.stat().st_size:
+                raise ValueError("Empty database dump")
+            # TOC check catches corrupt/truncated headers; the isolated drill checks restoration.
+            with destination.open("rb") as source:
+                run(
+                    ["docker", "exec", "-i", containers[0], "pg_restore", "--list"],
+                    stdin=source,
+                    stdout=subprocess.DEVNULL,
+                )
+            # Only the encrypted copy is uploaded or kept; the plaintext never outlives this step.
+            encrypted = destination.with_name(destination.name + ".age")
+            try:
+                age_backup.encrypt_file(destination, encrypted)
+            finally:
+                destination.unlink(missing_ok=True)
+            key = f"{prefix}/{encrypted.name}"
+            upload_verified(encrypted, bucket, key, endpoint)
+            manifest["databases"].append(
+                {
+                    "database": name,
+                    "key": key,
+                    "bytes": encrypted.stat().st_size,
+                    "encrypted": "age",
+                }
             )
-        destination.chmod(0o600)
-        if not destination.stat().st_size:
-            raise ValueError("Empty database dump")
-        # TOC check catches corrupt/truncated headers; the isolated drill checks restoration.
-        with destination.open("rb") as source:
-            run(
-                ["docker", "exec", "-i", containers[0], "pg_restore", "--list"],
-                stdin=source,
-                stdout=subprocess.DEVNULL,
-            )
-        key = f"{prefix}/{destination.name}"
-        upload_verified(destination, bucket, key, endpoint)
-        manifest["databases"].append(
-            {"database": name, "key": key, "bytes": destination.stat().st_size}
-        )
-        print(f"{name}: verified off-host upload")
+            print(f"{name}: verified off-host upload")
+    finally:
+        # A failed dump or upload must not leave a plaintext dump on the host.
+        for leftover in directory.glob("*.dump"):
+            leftover.unlink(missing_ok=True)
     # Upload a completion marker only after every authoritative database succeeds.
     manifest["completed_at"] = datetime.datetime.now(datetime.UTC).isoformat()
     marker = directory / "success.json"
@@ -276,6 +308,9 @@ if __name__ == "__main__":
         backup(
             args.environment, args.project, args.config_path, args.before_provisioning
         )
+    except age_backup.AgeError as error:
+        print(f"Core backup failed: {error}", file=sys.stderr)
+        sys.exit(1)
     except (KeyError, ValueError, OSError, subprocess.CalledProcessError):
         print(
             "Core backup failed; no complete backup was recorded. Check database configuration and Spaces access.",

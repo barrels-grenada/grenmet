@@ -1,8 +1,8 @@
-# admin-gms (`@barrelsgd/web-gaa-admin`)
+# gaa-admin (`@barrelsgd/web-gaa-admin`)
 
-Internal GMS operations dashboard. Port **3001**. Requires `pnpm start` (FastAPI + Postgres).
+GMS/GAA staff portal. Port **3001**. Requires `pnpm start` (FastAPI + Postgres).
 
-The heaviest app in the monorepo — HR management, staff calendars, charts, and data tables. Integrates auth directly rather than delegating to `web-auth`. Only web app with a Vitest + Playwright test suite.
+The heaviest app in the monorepo — HR management, staff calendars, charts, and data tables. Sign-in is single sign-on through the auth app (`/signin` → `/auth/start` → `/auth/callback`, ADR-0017); session calls use `@barrelsgd/auth/server`. Tests: Vitest, plus Playwright specs in `e2e/`.
 
 Based on the TailAdmin Next.js template (MIT licensed).
 

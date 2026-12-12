@@ -2,9 +2,9 @@
 
 **Status:** Working plan — partially implemented (see below)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-09-17
+**Last updated:** 2026-12-11 (migration ledger and Hono note; the plan is from 2026-09-17)
 
-Status: partially implemented; reviewed against the repository on 2026-09-17. The implementation ledger and next migration sequence below distinguish delivered capabilities from target design. Updating this plan does not apply migrations or change runtime behaviour.
+Status: partially implemented; reviewed against the repository on 2026-09-17, migration ledger re-checked on 2026-12-11. The implementation ledger and next migration sequence below distinguish delivered capabilities from target design. Updating this plan does not apply migrations or change runtime behaviour.
 
 ## Objective and boundary
 
@@ -98,7 +98,7 @@ Do not delete a sole verified replica. Retention/deletion is a later explicit po
 
 | Capability | State and evidence | Remaining boundary |
 | --- | --- | --- |
-| Dedicated WxWatch migration ownership | FastAPI Alembic revisions through `wxwatch_0005` | Legacy compatibility rows remain; do not remove them before read reconciliation |
+| Dedicated WxWatch migration ownership | FastAPI Alembic revisions through `wxwatch_0007` (`0006` processing lineage, `archive_derivations`; `0007` NHC decoded editions and durable on-demand jobs) | Legacy compatibility rows remain; do not remove them before read reconciliation |
 | Catalogue and backfill | User reported 60 records verified and applied | This is historical evidence, not a continuously current file-health check |
 | Image ingestion | One transaction writes compatibility row, edition, verified local asset and retrieval; user completed a live surface-analysis crawl | Global catalogue lock is a pilot throughput constraint; cloud-only ingestion does not verify remote bytes |
 | Archive browsing | Source/product/date filters, unknown-time search, pagination and visual comparison implemented | Offset pagination is not a stable snapshot export or numerical verification |
@@ -111,7 +111,7 @@ Do not delete a sole verified replica. Retention/deletion is a later explicit po
 
 This sequence supersedes the original sequence. Keep manual collector runs and
 imports during migration. Scheduling and automatic NHC import are explicitly
-deferred by the user, as are Hono and Payload migration. Preserve separate
+deferred by the user, as is Payload migration (the Hono API is retired, ADR-0015). Preserve separate
 domain databases and Kubb-generated web contracts.
 
 ### 1. Asset delivery and derivation foundation
@@ -304,6 +304,6 @@ source filter and text comparison. Unlinked failed NHC attempts remain stored
 but are not presented as the history of a specific edition.
 
 The first real read-only preview processed four text products from saved run
-`20260905T123318776004Z-313e70ba`. The user subsequently applied the migration and
-imported those four products successfully. This does not imply that every saved
+`20260905T123318776004Z-313e70ba`. The migration was then applied and those four
+products imported successfully (September 2026). This does not imply that every saved
 manifest or newly collected product has been imported.

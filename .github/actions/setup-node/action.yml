@@ -29,24 +29,29 @@ runs:
   steps:
     # Corepack comes with Node 24. Bootstrap pnpm before enabling setup-node's
     # pnpm cache, which needs the executable to determine the store location.
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
     - name: Bootstrap pinned pnpm with bounded retries
       shell: bash
       run: bash "${{ github.action_path }}/bootstrap-pnpm.sh"
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
         cache: pnpm
 
-    - run: pnpm install --frozen-lockfile ${{ inputs.strict-peer-dependencies == 'true' && '--strict-peer-dependencies' || '' }}
+    - env:
+        STRICT_PEERS: ${{ inputs.strict-peer-dependencies }}
+      run: |
+        flags=()
+        if [[ "$STRICT_PEERS" == true ]]; then flags+=(--strict-peer-dependencies); fi
+        pnpm install --frozen-lockfile "${flags[@]}"
       shell: bash
 
     # Per-job key so type-check and test caches don't evict each other; the SHA suffix
     # makes every run save a fresh entry while restore-keys picks up the latest one.
     - if: inputs.turbo-cache == 'true'
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .turbo/cache
         key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}

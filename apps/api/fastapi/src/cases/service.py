@@ -409,7 +409,7 @@ async def change_status(
     programme: Programme,
     case_id: str,
     actor: User,
-    can_approve: bool,
+    can_close: bool,
     target: CaseStatus,
     no_risk: bool,
     reason: str | None,
@@ -424,8 +424,8 @@ async def change_status(
     cleaned = (reason or "").strip() or None
     closing = target is CaseStatus.CLOSED
     reopening = case.status == CaseStatus.CLOSED.value
-    if (closing or reopening) and not can_approve:
-        raise CaseForbiddenError("Closing and reopening a case need the approve key")
+    if (closing or reopening) and not can_close:
+        raise CaseForbiddenError("Closing and reopening a case need the close key")
     if no_risk and not closing:
         raise AppValidationError("Only closing takes the no-risk flag")
     if (reopening or no_risk) and cleaned is None:
@@ -666,7 +666,7 @@ async def change_action_status(
     case_id: str,
     action_id: str,
     actor: User,
-    can_approve: bool,
+    can_verify: bool,
     target: CaseActionStatus,
 ) -> CaseAction:
     case = await get_case(
@@ -679,8 +679,8 @@ async def change_action_status(
     _require_unlocked(case)
     action = await _get_action(session, case, action_id)
     if target is CaseActionStatus.VERIFIED:
-        if not can_approve:
-            raise CaseForbiddenError("Verifying an action needs the approve key")
+        if not can_verify:
+            raise CaseForbiddenError("Verifying an action needs the verify key")
         if action.owner_user_id == actor.id:
             raise CaseForbiddenError(
                 "An action is verified by someone other than its owner"

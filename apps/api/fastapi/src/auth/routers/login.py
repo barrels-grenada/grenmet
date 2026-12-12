@@ -194,7 +194,7 @@ async def login_access_token(
             session, form_data.username, method="password", locked=locked
         )
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
-    elif not user.is_active:
+    if not user.is_active:
         raise AppException(ERROR_INACTIVE_USER, 400)
     service.require_approved_account(user)
     if user.password_setup_pending:

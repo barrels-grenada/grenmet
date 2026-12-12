@@ -166,10 +166,16 @@ export function AlertWorkflow({ alertId }: { alertId: string }) {
     accessQuery.data?.permission_keys.includes(
       "cap.alert.publish_emergency"
     ) === true;
-  // The API also refuses a review from the alert's author.
+  // Needs cap.alert.review (split from approve, #3424); the API also refuses a review from the alert's author.
   const canReview =
     accessQuery.data?.is_superuser === true ||
-    accessQuery.data?.permission_keys.includes("cap.alert.approve") === true;
+    accessQuery.data?.permission_keys.includes("cap.alert.review") === true;
+  // The API re-checks cap.alert.cancel and cap.alert.expire (split from publish, #3424).
+  const holds = (key: string) =>
+    accessQuery.data?.is_superuser === true ||
+    accessQuery.data?.permission_keys.includes(key) === true;
+  const canCancel = holds("cap.alert.cancel");
+  const canExpire = holds("cap.alert.expire");
   const [pending, setPending] = useState<Pending>(IDLE);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
@@ -248,7 +254,8 @@ export function AlertWorkflow({ alertId }: { alertId: string }) {
     "publish",
     "emergency_publish",
   ]);
-  const withdrawable = canAny(alert, ["cancel", "expire"]);
+  const withdrawable =
+    (canCancel && can(alert, "cancel")) || (canExpire && can(alert, "expire"));
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       <Link className="underline" href="/cap">
@@ -292,7 +299,9 @@ export function AlertWorkflow({ alertId }: { alertId: string }) {
         <WithdrawSection
           alert={alert}
           busy={busy || alertQuery.isFetching}
+          canCancel={canCancel}
           cancelOpen={dialogOpen("cancel")}
+          canExpire={canExpire}
           expireOpen={dialogOpen("expire")}
           note={note}
           onCancelOpenChange={(open) => setDialogOpen("cancel", open)}
@@ -482,6 +491,8 @@ function ReviewAndPublishSection({
 function WithdrawSection({
   alert,
   busy,
+  canCancel,
+  canExpire,
   cancelOpen,
   expireOpen,
   note,
@@ -492,6 +503,8 @@ function WithdrawSection({
 }: {
   alert: CapAlertPublic;
   busy: boolean;
+  canCancel: boolean;
+  canExpire: boolean;
   cancelOpen: boolean;
   expireOpen: boolean;
   note: string;
@@ -512,7 +525,7 @@ function WithdrawSection({
         value={note}
       />
       <div className="flex flex-wrap gap-2">
-        {can(alert, "cancel") ? (
+        {canCancel && can(alert, "cancel") ? (
           <Button
             disabled={!note.trim()}
             onClick={() => onCancelOpenChange(true)}
@@ -521,7 +534,7 @@ function WithdrawSection({
             Cancel alert
           </Button>
         ) : null}
-        {can(alert, "expire") ? (
+        {canExpire && can(alert, "expire") ? (
           <Button
             onClick={() => onExpireOpenChange(true)}
             type="button"

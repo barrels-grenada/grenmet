@@ -1,5 +1,8 @@
 import logging
 import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Literal
 
 from sqlalchemy import ColumnElement, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -159,17 +162,185 @@ def is_organisation_bound(*, user: User, permission_key: str) -> bool:
     return True
 
 
-def has_permission(*, current_user: User, permission_key: str) -> bool:
-    if is_organisation_bound(user=current_user, permission_key=permission_key):
+def _short_circuit(*, user: User, permission_key: str) -> bool | None:
+    """The answers that need no role lookup: an organisation-bound key is denied, a
+    superuser holds every global key. ``None`` means "look at the roles"."""
+    if is_organisation_bound(user=user, permission_key=permission_key):
         return False
-    if current_user.is_superuser:
+    if user.is_superuser:
         return True
-    normalized_permission_key = permission_key.strip().lower()
-    for role in current_user.roles:
-        for permission in role.permissions:
-            if permission.key.lower() == normalized_permission_key:
-                return True
+    return None
+
+
+def _roles_grant(roles: Iterable[Role], permission_key: str) -> bool:
+    wanted = permission_key.strip().lower()
+    return any(
+        permission.key.lower() == wanted
+        for role in roles
+        for permission in role.permissions
+    )
+
+
+def has_permission(*, current_user: User, permission_key: str) -> bool:
+    """Whether the user holds a global key through the roles loaded on the user.
+
+    The synchronous form of ``can`` (no session, so no scope); the same decision."""
+    decided = _short_circuit(user=current_user, permission_key=permission_key)
+    if decided is not None:
+        return decided
+    return _roles_grant(current_user.roles, permission_key)
+
+
+@dataclass(frozen=True)
+class AccessScope:
+    """Where a ``can`` question applies, below the organisation (ADR-0080 decision 5).
+
+    ``department_id``: a department of ``organisation`` (HR assignment scope).
+    ``target_user_id``: the person acted on; ``allow_self`` admits acting on oneself
+    without an assignment. The kinds are exclusive: ``target_user_id`` names its own
+    organisation through the target's employment record.
+    """
+
+    department_id: str | None = None
+    target_user_id: uuid.UUID | None = None
+    allow_self: bool = False
+
+
+async def can(
+    session: AsyncSession,
+    user: User,
+    key: str,
+    *,
+    organisation: str | None = None,
+    scope: AccessScope | None = None,
+    role_source: Literal["loaded", "effective"] = "loaded",
+) -> bool:
+    """The one internal access question: may ``user`` use staff key ``key`` here?
+
+    Internal API of ``src.auth`` (ADR-0080, S1; plumbing for slice S3). The existing
+    checks delegate to it where their answer is identical; routes keep using
+    ``require_permission``, ``require_org_permission`` and friends. It decides:
+
+    * no ``organisation``, no ``scope``: the user holds the global key
+      (``has_permission``, ``has_effective_permission``). An organisation-bound key
+      is always False and a superuser holds every global key. ``role_source`` says
+      where the roles come from: ``loaded`` is ``user.roles``; ``effective`` is the
+      live assignments plus plain links (``access.effective_roles``), for app-scoped
+      users whose roles are not preloaded. The two sources are today's debt: S3
+      leaves one.
+    * ``scope.target_user_id``: the holder may act on that person (``can_act_on_user``):
+      the key through a live assignment whose scope covers the target's employment.
+    * ``organisation`` (a staff-directory organisation id): the key through a live
+      assignment in that organisation that is organisation-wide, or department-scoped
+      to ``scope.department_id`` (``require_organisation_permission``). Like that
+      check it has never applied the organisation-bound guard; a superuser passes.
+
+    Organisation-bound keys of membership grants are not decided here: they are
+    resolved only by ``organisations.grants.effective_keys`` (ADR-0044).
+    """
+    if organisation is not None and scope is not None and scope.target_user_id:
+        raise ValueError("organisation and scope.target_user_id are exclusive")
+    if organisation is None and scope is not None and scope.department_id:
+        raise ValueError("scope.department_id needs an organisation")
+    if role_source == "effective" and (organisation is not None or scope is not None):
+        raise ValueError(
+            "role_source='effective' answers only the plain global question"
+        )
+    if organisation is None and scope is not None and scope.target_user_id is None:
+        # A scope that names neither an organisation nor a target is a caller that
+        # meant an organisation question and lost its organisation. Falling through
+        # to the global key check would widen access, so it is refused (fail closed).
+        return False
+
+    if organisation is not None:
+        if user.is_superuser:
+            return True
+        return await _organisation_assignment_grants(
+            session=session,
+            user=user,
+            key=key,
+            organisation_id=organisation,
+            department_id=scope.department_id if scope else None,
+        )
+
+    decided = _short_circuit(user=user, permission_key=key)
+    if decided is not None:
+        return decided
+    if role_source == "effective":
+        from src.auth.access import effective_roles
+
+        return _roles_grant(await effective_roles(session, user), key)
+    if not _roles_grant(user.roles, key):
+        return False
+    if scope is None or scope.target_user_id is None:
+        return True
+    return await _may_act_on_target(
+        session=session,
+        user=user,
+        key=key,
+        target_user_id=scope.target_user_id,
+        allow_self=scope.allow_self,
+    )
+
+
+async def _organisation_assignment_grants(
+    *,
+    session: AsyncSession,
+    user: User,
+    key: str,
+    organisation_id: str,
+    department_id: str | None,
+) -> bool:
+    role_ids = {
+        role.id
+        for role in user.roles
+        if any(p.key.lower() == key.lower() for p in role.permissions)
+    }
+    for assignment in await _active_assignments(session=session, user_id=user.id):
+        if (
+            assignment.organisation_id != organisation_id
+            or assignment.role_id not in role_ids
+        ):
+            continue
+        if assignment.scope == RoleAssignmentScope.ALL:
+            return True
+        if (
+            department_id
+            and assignment.scope == RoleAssignmentScope.DEPARTMENT
+            and assignment.department_id == department_id
+        ):
+            return True
     return False
+
+
+async def _may_act_on_target(
+    *,
+    session: AsyncSession,
+    user: User,
+    key: str,
+    target_user_id: uuid.UUID,
+    allow_self: bool,
+) -> bool:
+    if allow_self and user.id == target_user_id:
+        return True
+    role_ids_with_permission = {
+        role.id
+        for role in user.roles
+        if any(permission.key.lower() == key.lower() for permission in role.permissions)
+    }
+    if not role_ids_with_permission:
+        return False
+    assignments = [
+        assignment
+        for assignment in await _active_assignments(session=session, user_id=user.id)
+        if assignment.role_id in role_ids_with_permission
+    ]
+    return await _assignment_allows_target(
+        session=session,
+        assignments=assignments,
+        current_user_id=user.id,
+        target_user_id=target_user_id,
+    )
 
 
 def require_permission(*, current_user: User, permission_key: str) -> None:
@@ -212,40 +383,11 @@ async def can_act_on_user(
     permission_key: str,
     allow_self: bool = False,
 ) -> bool:
-    if is_organisation_bound(user=current_user, permission_key=permission_key):
-        return False
-    if current_user.is_superuser:
-        return True
-
-    if not has_permission(current_user=current_user, permission_key=permission_key):
-        return False
-
-    if allow_self and current_user.id == target_user_id:
-        return True
-
-    role_ids_with_permission = {
-        role.id
-        for role in current_user.roles
-        if any(
-            permission.key.lower() == permission_key.lower()
-            for permission in role.permissions
-        )
-    }
-    if not role_ids_with_permission:
-        return False
-
-    assignments = [
-        assignment
-        for assignment in await _active_assignments(
-            session=session, user_id=current_user.id
-        )
-        if assignment.role_id in role_ids_with_permission
-    ]
-    return await _assignment_allows_target(
-        session=session,
-        assignments=assignments,
-        current_user_id=current_user.id,
-        target_user_id=target_user_id,
+    return await can(
+        session,
+        current_user,
+        permission_key,
+        scope=AccessScope(target_user_id=target_user_id, allow_self=allow_self),
     )
 
 

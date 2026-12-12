@@ -81,8 +81,8 @@ def test_upgrade_adds_both_columns_with_their_defaults(rehearsal):
     assert not COLUMNS & _profile_columns(connection)
 
     migration.upgrade()
-    assert COLUMNS <= _profile_columns(connection)
-    assert CHECKS <= _checks(connection)
+    assert _profile_columns(connection) >= COLUMNS
+    assert _checks(connection) >= CHECKS
     defaults = dict(
         connection.execute(
             text(

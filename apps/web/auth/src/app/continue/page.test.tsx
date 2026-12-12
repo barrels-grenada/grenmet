@@ -15,11 +15,33 @@ vi.mock("@/lib/session", () => ({ readSessionCookie }));
 vi.mock("@/lib/handoff", () => ({
   continuePath: ({ app, state }: { app: string; state: string }) =>
     `/continue?app=${app}&state=${state}`,
-  parseHandoffRequest: (app: string | null, state: string | null) =>
-    app && state && state.length >= 16 ? { app, state } : null,
+  parseHandoffRequest: (
+    app: string | null,
+    state: string | null,
+    pkce?: { prompt?: string | null }
+  ) =>
+    app && state && state.length >= 16
+      ? {
+          app,
+          state,
+          ...(pkce?.prompt === "login" ? { promptLogin: true } : {}),
+        }
+      : null,
+  pkceFromQuery: (read: (name: string) => string | null) => ({
+    codeChallenge: null,
+    codeChallengeMethod: null,
+    redirectUri: null,
+    prompt: read("prompt"),
+  }),
   startHandoff,
+  withoutPrompt: ({ app, state }: { app: string; state: string }) => ({
+    app,
+    state,
+  }),
 }));
-vi.mock("./actions", () => ({ joinApp: vi.fn() }));
+const agreeDestinationForSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/terms-api", () => ({ agreeDestinationForSession }));
+vi.mock("./actions", () => ({ joinApp: vi.fn(), signInAgain: vi.fn() }));
 vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("@/components/auth-shell", () => ({
   AuthShell: ({ children }: { children: React.ReactNode }) => (
@@ -42,6 +64,7 @@ vi.mock("@/components/auth-shell", () => ({
 import ContinuePage from "./page";
 
 const STATE = "s".repeat(32);
+const CONTINUE_BUTTON = /Continue/u;
 const NOT_YOUR_FAULT = /not something you did wrong/u;
 const SUPPORT_EMAIL = /support@barrels\.gd/u;
 const APP_KEY_TEXT = /\(gmsdash\)/u;
@@ -61,6 +84,74 @@ async function redirectedTo(params: Record<string, string>) {
 }
 
 afterEach(() => vi.resetAllMocks());
+
+describe("/continue with prompt=login (a fresh credential, ADR-0086)", () => {
+  it("never issues a code on the live session and offers only Sign in again", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    render(await page({ app: "salesbus", state: STATE, prompt: "login" }));
+    expect(
+      screen.getByRole("heading", { name: "Sign in again to continue" })
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: CONTINUE_BUTTON })).toBeNull();
+    expect(startHandoff).not.toHaveBeenCalled();
+  });
+
+  it("with no account session goes to sign-in and comes back without the prompt", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    const target = await redirectedTo({
+      app: "salesbus",
+      state: STATE,
+      prompt: "login",
+    });
+    expect(decodeURIComponent(target ?? "")).toContain(
+      `returnTo=/continue?app=salesbus&state=${STATE}`
+    );
+    expect(target).not.toContain("prompt");
+    expect(startHandoff).not.toHaveBeenCalled();
+  });
+
+  it("an ordinary sign-in still continues straight in", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    startHandoff.mockResolvedValue({
+      kind: "redirect",
+      url: "https://salesbus.barrels.gd/?code=c&state=s",
+    });
+    expect(await redirectedTo({ app: "salesbus", state: STATE })).toBe(
+      "https://salesbus.barrels.gd/?code=c&state=s"
+    );
+  });
+});
+
+describe("/continue and a new Terms version (#3419)", () => {
+  it("shows the Agree screen first and hands off nothing until it is done", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    expect(await redirectedTo({ app: "bookings", state: STATE })).toBe(
+      "/agree?returnTo=x"
+    );
+    expect(startHandoff).not.toHaveBeenCalled();
+    expect(agreeDestinationForSession).toHaveBeenCalledWith(
+      "account-session",
+      `/continue?app=bookings&state=${STATE}`
+    );
+  });
+});
+
+describe("/continue for the account app (#3419)", () => {
+  it("is exempt from the Agree screen, so a person can delete their account or sign out", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    startHandoff.mockResolvedValue({
+      kind: "redirect",
+      url: "https://account.barrels.gd/cb?code=c",
+    });
+    expect(await redirectedTo({ app: "account", state: STATE })).toBe(
+      "https://account.barrels.gd/cb?code=c"
+    );
+    expect(agreeDestinationForSession).not.toHaveBeenCalled();
+  });
+});
 
 describe("/continue for a self-service app (no Join page)", () => {
   const request = { app: "bookings", state: STATE };
@@ -210,5 +301,19 @@ it("offers an explicit fresh challenge while preserving the handoff", async () =
   expect(target.searchParams.get("reauth")).toBe("1");
   expect(target.searchParams.get("returnTo")).toBe(
     `/continue?app=gaa-admin&state=${STATE}`
+  );
+});
+
+it("offers the passkey second step and returns to the same handoff", async () => {
+  readSessionCookie.mockResolvedValue("code-only-session");
+  startHandoff.mockResolvedValue({ kind: "mfa-sign-in" });
+  render(await page({ app: "barrels-admin", state: STATE }));
+  const href = screen
+    .getByRole("link", { name: "Use your passkey or a recovery code" })
+    .getAttribute("href");
+  const target = new URL(href ?? "", "https://auth.example.com");
+  expect(target.pathname).toBe("/second-step");
+  expect(target.searchParams.get("returnTo")).toBe(
+    `/continue?app=barrels-admin&state=${STATE}`
   );
 });

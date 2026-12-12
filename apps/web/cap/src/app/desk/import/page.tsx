@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** Import one CAP document from a partner feed for review before publishing. */
 export default async function ImportWarningPage() {
   const gate = await requireDeskGate("/desk/import");
-  if (gate.status === "refused" || !gate.permissions.create) {
+  if (gate.status === "refused" || !gate.permissions.importAlert) {
     return <DeskRefused email={gate.email} />;
   }
   return (

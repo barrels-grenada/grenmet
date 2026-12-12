@@ -1,0 +1,154 @@
+"use client";
+
+import {
+  type GradeSetup,
+  type StaffAddResult,
+  useAuthGetRoles,
+} from "@barrelsgd/api-client";
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Input } from "@barrelsgd/ui/components/ui/input";
+import { useId, useMemo, useState } from "react";
+import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { addStaff } from "./setup-api";
+
+/** The ordinary staff role is always given by approval, so it is not a choice. */
+const STAFF_ROLE = "staff";
+
+interface AddStaffFormProps {
+  /** Pre-fills the grade, for a pending registration that already has one. */
+  defaultGradeId?: string;
+  /** A fixed address (a pending registration); otherwise the person is typed in. */
+  email?: string;
+  grades: GradeSetup[];
+  /** Called after a successful save with what the server did. */
+  onDone?: (result: StaffAddResult) => void;
+  organisationId?: string;
+  submitLabel?: string;
+}
+
+/**
+ * Add staff (#3237): one form for the account, department, grade, roles and
+ * approval. The same form approves a self-registered pending account.
+ */
+export function AddStaffForm({
+  defaultGradeId = "",
+  email,
+  grades,
+  onDone,
+  organisationId,
+  submitLabel = "Add staff",
+}: AddStaffFormProps) {
+  const fieldId = useId();
+  const rolesQuery = useAuthGetRoles({ query: { page: 1, size: 100 } });
+  const roles = useMemo(
+    () => (rolesQuery.data?.data ?? []).filter((r) => r.name !== STAFF_ROLE),
+    [rolesQuery.data]
+  );
+  const active = grades.filter((grade) => grade.is_active);
+  const [gradeId, setGradeId] = useState(defaultGradeId);
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+  const grade = active.find((item) => item.id === gradeId);
+
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!grade) return;
+        const typed = String(
+          new FormData(event.currentTarget).get("email") ?? ""
+        ).trim();
+        setBusy(true);
+        setMessage("");
+        setFailed(false);
+        try {
+          const result = await addStaff({
+            email: email ?? typed,
+            organisation_id: organisationId,
+            department_id: grade.department_id,
+            grade_id: grade.id,
+            role_ids: roleIds,
+          });
+          setMessage(result.message);
+          onDone?.(result);
+        } catch (error) {
+          setFailed(true);
+          setMessage(hrApiErrorMessage(error));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {email ? (
+        <p className="text-sm">
+          Adding <span className="font-medium">{email}</span>
+        </p>
+      ) : (
+        <label htmlFor={`${fieldId}-email`}>
+          Email address
+          <Input
+            autoComplete="off"
+            id={`${fieldId}-email`}
+            name="email"
+            required
+            type="email"
+          />
+        </label>
+      )}
+      <label htmlFor={`${fieldId}-grade`}>
+        Department and grade
+        <select
+          className="border-border bg-background block w-full rounded border p-2"
+          id={`${fieldId}-grade`}
+          onChange={(event) => setGradeId(event.target.value)}
+          required
+          value={gradeId}
+        >
+          <option value="">Choose a department and grade</option>
+          {active.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.department_id} — {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {roles.length > 0 && (
+        <fieldset className="grid gap-1">
+          <legend className="text-sm font-medium">
+            Roles (the staff role is included; other roles apply in the chosen
+            department only)
+          </legend>
+          {roles.map((role) => (
+            <label className="flex items-center gap-2 text-sm" key={role.id}>
+              <input
+                checked={roleIds.includes(role.id)}
+                onChange={(event) =>
+                  setRoleIds((current) =>
+                    event.target.checked
+                      ? [...current, role.id]
+                      : current.filter((id) => id !== role.id)
+                  )
+                }
+                type="checkbox"
+              />
+              {role.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div>
+        <Button disabled={busy || !grade} type="submit">
+          {busy ? "Saving…" : submitLabel}
+        </Button>
+      </div>
+      {message && (
+        <p role={failed ? "alert" : "status"}>
+          {failed ? message : `Done. ${message}`}
+        </p>
+      )}
+    </form>
+  );
+}

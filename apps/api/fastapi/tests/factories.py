@@ -41,8 +41,7 @@ async def _load_user_with_roles(session: AsyncSession, user_id: uuid.UUID) -> Us
         .where(User.id == user_id)
         .options(selectinload(User.roles).selectinload(Role.permissions))
     )
-    user = result.scalars().unique().one()
-    return user
+    return result.scalars().unique().one()
 
 
 async def make_user(

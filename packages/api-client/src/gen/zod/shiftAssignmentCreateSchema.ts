@@ -7,8 +7,8 @@ import * as z from "zod";
 
 export const shiftAssignmentCreateSchema = z.object({
   workDate: z.iso.date(),
-  shiftPatternId: z.int(),
+  shiftPatternId: z.int().min(1).max(2147483647),
   staffId: z.uuid(),
-  zoneId: z.int(),
+  zoneId: z.int().min(1).max(2147483647),
   note: z.union([z.string().max(4000), z.null()]).optional(),
 });

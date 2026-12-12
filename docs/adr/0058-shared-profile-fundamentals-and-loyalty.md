@@ -4,12 +4,23 @@
 
 Accepted — 2026-11-13 (issue #1373). The owner accepted all six recommended
 answers listed under "Owner answers" at the end. Slice 1 is partly built on
-`dev`; see "Progress" below.
+`dev`; see "Progress" below. Also amended by
+[ADR-0064](0064-one-ticket-registry-for-all-tickets.md): My tickets reads ticket
+state and the QR payload from the registry.
+
+Amended 10 Dec 2026 by [ADR-0085](0085-barrels-game-layer.md) (#3416):
+decision 4's scope gains a Barrels-funded programme (Barrels Points) beside
+each business's own, the platform tier is XP, and decision 5's bans stay with
+one allowance (a streak freeze bought with Points, never with money).
+Nothing in ADR-0085 is built. Its stages are gated: a business's points wait
+for an accountant's sign-off of the liability report, Barrels Points wait for
+a lawyer, an accountant and the earning and abuse rules, and spending across
+businesses is forbidden until the owner holds written legal advice.
 
 ## Progress (14 November 2026)
 
-Slice 1 is partly built on `dev`. None of it is in a release yet (v1.0.8 does
-not contain it).
+Slice 1 is partly built on `dev`. (Updated 11 Dec 2026: v1.0.8 did not contain
+it; every release from v1.1.0 does.)
 
 Built:
 
@@ -19,10 +30,11 @@ Built:
 - `GET /api/v1/bookings/me/bookings` accepts a full account token or the account
   app's session, and lists upcoming bookings soonest first (#1386).
 - The My bookings page in the account app (#1385).
+- The claim flow for past guest bookings by verified email (#2225,
+  `src/bookings/claims.py`; noted 11 Dec 2026).
 
 Not built:
 
-- The claim flow for past guest bookings.
 - The stamp card on bookings.
 - Member numbers and the QR pass (slice 2).
 - The `profiles` module.

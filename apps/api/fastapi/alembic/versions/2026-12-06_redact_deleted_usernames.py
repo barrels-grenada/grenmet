@@ -53,7 +53,9 @@ def upgrade() -> None:
             new.append(change)
         if changed:
             bind.execute(
-                sa.text("UPDATE audit_entry SET changes = CAST(:c AS json) WHERE id = :i"),
+                sa.text(
+                    "UPDATE audit_entry SET changes = CAST(:c AS json) WHERE id = :i"
+                ),
                 {"c": json.dumps(new), "i": entry_id},
             )
 

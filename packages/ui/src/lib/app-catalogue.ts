@@ -248,6 +248,14 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     name: "Data exchange (wis2box)",
     summary: "Weather data exchange with the world",
   },
+  janitor: {
+    audiences: ["business"],
+    install: "pwa",
+    publisher: "barrels",
+    category: "people",
+    name: "Janitor",
+    summary: "Cleaning shifts, area checks and photo proof for cleaning teams",
+  },
   hr: {
     audiences: ["staff"],
     install: "open",

@@ -16,21 +16,25 @@ async def has_effective_permission(
     *, session: AsyncSession, user: User, permission_key: str
 ) -> bool:
     """Permission check for app-scoped users, whose roles aren't preloaded."""
-    from src.auth.policy import is_organisation_bound
+    from src.auth.policy import can
 
-    if is_organisation_bound(user=user, permission_key=permission_key):
-        return False
+    return await can(session, user, permission_key, role_source="effective")
+
+
+async def holds_user_admin_key(session: AsyncSession, user: User) -> bool:
+    """Superuser, or holder of ``user.manage`` or a key split from it (#3424).
+
+    These accounts always need an authenticator (account security, onboarding)."""
+    from src.auth.permissions import USER_ADMIN_KEYS
+
     if user.is_superuser:
         return True
-    from src.auth.access import effective_roles
-
-    roles = await effective_roles(session, user)
-    wanted = permission_key.strip().lower()
-    return any(
-        permission.key.lower() == wanted
-        for role in roles
-        for permission in role.permissions
-    )
+    for key in USER_ADMIN_KEYS:
+        if await has_effective_permission(
+            session=session, user=user, permission_key=key
+        ):
+            return True
+    return False
 
 
 async def request_staff_access(*, session: AsyncSession, user: User) -> User:

@@ -1,0 +1,84 @@
+{
+  // Barrels Account on Cloudflare Workers (ADR-0073 phase 4, #2654).
+  // Additive and off until the owner deploys it and attaches a domain.
+  // Docker stays live. Runbook: docs/operations/account-on-workers.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "account-web",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat also fills process.env from vars and secrets, which env.ts and
+  // readPublicEnv() read (same names as the Docker service).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Custom domains are added by the owner (runbook), never from this file.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Off on purpose: this app is signed-in personal data, and an invitation token
+  // travels in /signin?returnTo=. Workers observability would log request URLs.
+  "observability": { "enabled": false },
+  // No "images" binding: images here are profile photos shown as stored.
+  "services": [
+    // Self reference used by OpenNext for revalidation; must equal "name".
+    { "binding": "WORKER_SELF_REFERENCE", "service": "account-web" }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "account-web-opennext-cache"
+    }
+  ],
+  // Public settings, served to the browser by /runtime-env.js, plus server
+  // addresses. Nothing secret. NEXT_PUBLIC_SENTRY_DSN, NEXT_PUBLIC_POSTHOG_KEY
+  // and NEXT_PUBLIC_RELEASE are set per deploy with `--var` from the deploy job.
+  "vars": {
+    // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "BARRELS_RUNTIME": "workers",
+    "VISITOR_IP_PROXY_HOPS": "1",
+    "NEXT_PUBLIC_ENVIRONMENT": "production",
+    "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "production",
+    "NEXT_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com",
+    "AUTH_API_URL": "https://api.barrels.gd",
+    "AUTH_API_V1_STR": "/api/v1",
+    "AUTH_APP_URL": "https://auth.barrels.gd",
+    "ACCOUNT_APP_URL": "https://account.barrels.gd",
+    "BOOKINGS_APP_URL": "https://bookings.barrels.gd",
+    "EVENTS_APP_URL": "https://events.barrels.gd",
+    "ADMIN_APP_URL": "https://gms.barrels.gd"
+  },
+  // Secrets (never in this file): ACCOUNT_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET.
+  "env": {
+    "staging": {
+      "name": "account-web-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+      "observability": { "enabled": false },
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "account-web-staging"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "NEXT_INC_CACHE_R2_BUCKET",
+          "bucket_name": "account-web-staging-opennext-cache"
+        }
+      ],
+      "vars": {
+        "BARRELS_RUNTIME": "workers",
+        "VISITOR_IP_PROXY_HOPS": "1",
+        "NEXT_PUBLIC_ENVIRONMENT": "staging",
+        "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "staging",
+        "NEXT_PUBLIC_POSTHOG_HOST": "https://us.i.posthog.com",
+        "AUTH_API_URL": "https://api.staging.barrels.gd",
+        "AUTH_API_V1_STR": "/api/v1",
+        "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "ACCOUNT_APP_URL": "https://account.staging.barrels.gd",
+        "BOOKINGS_APP_URL": "https://bookings.staging.barrels.gd",
+        "EVENTS_APP_URL": "https://events.staging.barrels.gd",
+        "ADMIN_APP_URL": "https://gms.staging.barrels.gd"
+      }
+    }
+  }
+}

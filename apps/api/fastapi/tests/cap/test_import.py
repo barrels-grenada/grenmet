@@ -43,7 +43,7 @@ def _allow_test_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def _user_with_perm(db: AsyncSession):
     user = await make_user(db)
-    role, _ = await make_role_with_permission(db, "cap.alert.create")
+    role, _ = await make_role_with_permission(db, "cap.alert.import")
     await assign_role(db, user=user, role=role)
     return user
 
@@ -84,7 +84,7 @@ async def test_duplicate_import_rejected(db_async: AsyncSession) -> None:
 
 
 async def test_import_requires_permission(db_async: AsyncSession) -> None:
-    user = await make_user(db_async)  # no cap.alert.create
+    user = await make_user(db_async)  # no cap.alert.import
     with pytest.raises(AuthorizationError):
         await import_alert(
             session=db_async, current_user=user, source="xml", value=_XML

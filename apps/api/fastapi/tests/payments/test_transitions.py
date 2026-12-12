@@ -75,15 +75,15 @@ EXPECTED_PROVIDER_REFUND: dict[str, RefundStatus | None] = {
 
 
 def test_the_named_groups_are_the_declared_sets() -> None:
-    assert transitions.UNPAID_STATES == {IS.REQUIRES_PAYMENT, IS.PROCESSING}
-    assert transitions.UNPAID_ENDED_STATES == {IS.FAILED, IS.CANCELLED}
-    assert transitions.ENDED_STATES == {IS.SUCCEEDED, IS.FAILED, IS.CANCELLED}
-    assert transitions.LIVE_REFUND_STATES == {RS.PENDING, RS.SUCCEEDED}
-    assert transitions.PROVIDER_LIVE_STATUSES == {
+    assert {IS.REQUIRES_PAYMENT, IS.PROCESSING} == transitions.UNPAID_STATES
+    assert {IS.FAILED, IS.CANCELLED} == transitions.UNPAID_ENDED_STATES
+    assert {IS.SUCCEEDED, IS.FAILED, IS.CANCELLED} == transitions.ENDED_STATES
+    assert {RS.PENDING, RS.SUCCEEDED} == transitions.LIVE_REFUND_STATES
+    assert {
         "succeeded",
         "pending",
         "requires_action",
-    }
+    } == transitions.PROVIDER_LIVE_STATUSES
     # Unpaid, unpaid-ended and succeeded cover every intent state exactly once.
     assert transitions.UNPAID_STATES | transitions.UNPAID_ENDED_STATES | {
         IS.SUCCEEDED

@@ -66,9 +66,8 @@ def resolve_user(
 ) -> User | None:
     """Match a grid row name to a department member by username or roster name.
 
-    A person's roster initial is not necessarily their personnel one — the GMS
-    roster prints "J. Charles" for Jude Andre Charles (acharles) and "K. Bedeau"
-    for Kenrick Dieonne Bedeau (dbedeau) — so the recorded
+    A person's roster initial is not necessarily their personnel one — a person
+    recorded as "Jane Mary Smith" may print as "M. Smith" — so the recorded
     `employment_record.roster_name` is authoritative and is tried first. Only
     members with no roster name recorded fall back to the paper-style
     'F. Lastname' derivation, and that fallback never overrides an explicit

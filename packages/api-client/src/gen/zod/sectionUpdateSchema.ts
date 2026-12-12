@@ -9,5 +9,5 @@ export const sectionUpdateSchema = z.object({
   name: z.string().min(1).max(200),
   note: z.union([z.string().max(4000), z.null()]).optional(),
   active: z.boolean(),
-  expectedRevision: z.int().min(1),
+  expectedRevision: z.int().min(1).max(2147483647),
 });

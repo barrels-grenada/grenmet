@@ -4,6 +4,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { visibleNav } from "@/components/console-nav";
 import { PageHeader } from "@/components/page-header";
+import { PasskeyStepUpReturn } from "@/components/passkey-step-up-return";
 import { StaffOnly } from "@/components/staff-only";
 import { StatusCard } from "@/components/status-card";
 import { listOrganisations } from "@/lib/api";
@@ -66,6 +67,7 @@ export default async function OverviewPage() {
         description="What this console shows you, read from the API. Nothing here changes anything."
         title="Overview"
       />
+      <PasskeyStepUpReturn />
       <section
         aria-label="Status"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"

@@ -1,5 +1,5 @@
 import type { AppSubscriptionPublic } from "@barrelsgd/api-client";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiError, ORG_ID, session } from "@/test/studio";
 
@@ -10,6 +10,7 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/studio-api", () => ({
   findOrganisation: vi.fn(),
+  getBookingsPricing: vi.fn(),
   listAppSubscriptions: vi.fn(),
   startAppSubscriptionCheckout: vi.fn(),
 }));
@@ -26,7 +27,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-import { findOrganisation, listAppSubscriptions } from "@/lib/studio-api";
+import {
+  findOrganisation,
+  getBookingsPricing,
+  listAppSubscriptions,
+} from "@/lib/studio-api";
 import PlanPage from "./page";
 
 const SLUG = "sea-salt";
@@ -42,9 +47,21 @@ const CANCEL_TERMS =
 const CONFIRMS_PAYMENT = /once Stripe confirms the payment/u;
 const NOTHING_CHARGED = /Nothing was charged/u;
 const SOON_TITLE = "Paid plans open soon";
+const PREMIUM_PRICE = /Premium: XCD 30 a month/u;
+const PREMIUM_ADDS = /Premium adds/u;
+const TEXT_REMINDERS = /Text and WhatsApp reminders: 200 messages a month/u;
+const FULL_BRANDING = /Full branding/u;
+const MARKETING = /Marketing/u;
+const WAITLIST = /Waitlist/u;
+const STAFF_LOGINS = /Staff logins/u;
+const PRICES_FAILED = /We could not load the prices just now/u;
 const START = { name: "Start subscription" };
 const CONTINUE = { name: "Continue checkout" };
 const MANAGE = { name: "Manage billing" };
+// Any plan action; the quote form's "Update quote" is not one.
+const PLAN_BUTTON = {
+  name: /Start subscription|Continue checkout|Manage billing/u,
+};
 
 function row(
   overrides: Partial<AppSubscriptionPublic> = {}
@@ -91,19 +108,50 @@ async function renderPage(search: Record<string, string> = {}): Promise<void> {
   );
 }
 
+/** The slice-1 price list, with the worked quote the API would return. */
+function pricing(staffLogins = 1, premium = false) {
+  const extra = staffLogins - 1;
+  const premiumMinor = premium ? 3000 : 0;
+  return {
+    currency: "XCD" as const,
+    base_monthly_minor: 2000,
+    extra_login_monthly_minor: 1000,
+    premium_monthly_minor: 3000,
+    premium_messages_included: 200,
+    premium_features: [
+      "text_whatsapp_reminders",
+      "full_branding",
+      "locations",
+      "marketing",
+    ],
+    quote: {
+      staff_logins: staffLogins,
+      extra_logins: extra,
+      premium,
+      base_minor: 2000,
+      extra_logins_minor: extra * 1000,
+      premium_minor: premiumMinor,
+      total_minor: 2000 + extra * 1000 + premiumMinor,
+    },
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getBookingsPricing).mockImplementation((choice) =>
+    Promise.resolve(pricing(choice.staffLogins, choice.premium))
+  );
   role("admin");
   vi.mocked(listAppSubscriptions).mockResolvedValue(listing([]));
 });
 
 describe("/studio/[orgSlug]/plan", () => {
   it("shows the plan price, the USD note and the page heading", async () => {
-    await renderPage();
+    await renderPage({ logins: "2" });
     expect(
       screen.getByRole("heading", { level: 1, name: "Plan & billing" })
     ).toBeInTheDocument();
-    expect(screen.getByText("XCD 30 a month")).toBeInTheDocument();
+    expect(screen.getByText("XCD 20 a month")).toBeInTheDocument();
     expect(screen.getByText(USD_NOTE)).toBeInTheDocument();
   });
 
@@ -120,14 +168,14 @@ describe("/studio/[orgSlug]/plan", () => {
     await renderPage();
     expect(screen.getByText("No subscription yet")).toBeInTheDocument();
     expect(screen.getByText(SOON_TITLE)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", PLAN_BUTTON)).not.toBeInTheDocument();
   });
 
   it("hides Subscribe and says paid plans open soon when purchasable is empty", async () => {
     vi.mocked(listAppSubscriptions).mockResolvedValue(listing([], []));
     await renderPage();
     expect(screen.getByText(SOON_TITLE)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", PLAN_BUTTON)).not.toBeInTheDocument();
   });
 
   it("does not treat another plan or currency as purchasable", async () => {
@@ -136,7 +184,7 @@ describe("/studio/[orgSlug]/plan", () => {
     );
     await renderPage();
     expect(screen.getByText(SOON_TITLE)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", PLAN_BUTTON)).not.toBeInTheDocument();
   });
 
   it("hides Continue checkout too when the plan is not purchasable", async () => {
@@ -253,7 +301,7 @@ describe("/studio/[orgSlug]/plan", () => {
       "href",
       "mailto:support@barrels.gd"
     );
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", PLAN_BUTTON)).not.toBeInTheDocument();
   });
 
   it("shows cancelled and offers to start again when purchasable", async () => {
@@ -272,7 +320,7 @@ describe("/studio/[orgSlug]/plan", () => {
     await renderPage();
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
     expect(screen.getByText(SOON_TITLE)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", PLAN_BUTTON)).not.toBeInTheDocument();
   });
 
   it("says billing is not switched on yet when the billing read answers 503", async () => {
@@ -300,11 +348,13 @@ describe("/studio/[orgSlug]/plan", () => {
   it("keeps the price visible when the status read fails", async () => {
     vi.mocked(listAppSubscriptions).mockRejectedValue(apiError(500));
     await renderPage();
-    expect(screen.getByText("XCD 30 a month")).toBeInTheDocument();
+    expect(screen.getByText("XCD 20 a month")).toBeInTheDocument();
     expect(
       screen.getByText("The plan is not available right now.")
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", START)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", CONTINUE)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", MANAGE)).not.toBeInTheDocument();
   });
 
   it("refuses a member before any billing call, with the plain reason", async () => {
@@ -328,5 +378,101 @@ describe("/studio/[orgSlug]/plan", () => {
   it("shows no banner for an unknown return value", async () => {
     await renderPage({ checkout: "paid" });
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("lists the price, what the base keeps and what Premium adds, from the API", async () => {
+    await renderPage();
+    expect(screen.getByText("XCD 20 a month")).toBeInTheDocument();
+    expect(screen.getByText("XCD 10 a month")).toBeInTheDocument();
+    expect(screen.getByText(PREMIUM_PRICE)).toBeInTheDocument();
+    const keeps = within(
+      screen.getByRole("region", { name: "The base plan keeps" })
+    );
+    expect(keeps.getByText("Email reminders")).toBeInTheDocument();
+    expect(keeps.getByText("Brand colour")).toBeInTheDocument();
+    expect(keeps.getByText("Waitlist")).toBeInTheDocument();
+    const adds = within(screen.getByRole("region", { name: PREMIUM_ADDS }));
+    expect(adds.getByText(TEXT_REMINDERS)).toBeInTheDocument();
+    expect(adds.getByText(FULL_BRANDING)).toBeInTheDocument();
+    expect(adds.getByText("More than one location")).toBeInTheDocument();
+    expect(adds.getByText(MARKETING)).toBeInTheDocument();
+    // Nothing that exists today is sold as Premium.
+    expect(adds.queryByText(WAITLIST)).not.toBeInTheDocument();
+  });
+
+  it("quotes the chosen logins and Premium, and keeps them in the form", async () => {
+    await renderPage({ logins: "5", premium: "1" });
+    expect(getBookingsPricing).toHaveBeenCalledWith({
+      premium: true,
+      staffLogins: 5,
+    });
+    const quote = within(screen.getByRole("region", { name: "Your quote" }));
+    expect(quote.getByText("4 extra staff logins")).toBeInTheDocument();
+    expect(quote.getByText("Total each month").nextSibling).toHaveTextContent(
+      "XCD 90"
+    );
+    expect(screen.getByLabelText(STAFF_LOGINS)).toHaveValue(5);
+    expect(screen.getByLabelText("Add Premium")).toBeChecked();
+  });
+
+  it("asks for one login and no Premium when the link is bad", async () => {
+    await renderPage({ logins: "999", premium: "maybe" });
+    expect(getBookingsPricing).toHaveBeenCalledWith({
+      premium: false,
+      staffLogins: 1,
+    });
+    expect(screen.getByLabelText(STAFF_LOGINS)).toHaveValue(1);
+  });
+
+  it("is a plain GET form, so the quote works with scripts off", async () => {
+    await renderPage();
+    const form = screen
+      .getByRole("button", { name: "Update quote" })
+      .closest("form");
+    expect(form).toHaveAttribute("method", "get");
+    expect(form).toHaveAttribute("action", `/studio/${SLUG}/plan`);
+  });
+
+  it("says the prices could not load, quotes nothing and offers no checkout", async () => {
+    const error = apiError(500);
+    vi.mocked(getBookingsPricing).mockRejectedValue(error);
+    await renderPage();
+    expect(screen.getByText(PRICES_FAILED)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Your quote" })).toBeNull();
+    expect(screen.queryByRole("button", START)).not.toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledWith(error, "studio");
+  });
+
+  it("offers no checkout for logins or Premium whose Stripe prices are not listed", async () => {
+    // Only the base price is listed: three logins would be a 503 at checkout.
+    await renderPage({ logins: "3" });
+    expect(screen.queryByRole("button", START)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("This choice is not available yet")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(SOON_TITLE)).not.toBeInTheDocument();
+  });
+
+  it("offers checkout for the choice when every price it needs is listed", async () => {
+    vi.mocked(listAppSubscriptions).mockResolvedValue(
+      listing(
+        [],
+        [
+          PURCHASABLE,
+          "bookings-monthly-extra-login:XCD",
+          "bookings-monthly-premium:XCD",
+        ]
+      )
+    );
+    await renderPage({ logins: "3", premium: "1" });
+    expect(screen.getByRole("button", START)).toBeInTheDocument();
+    expect(
+      screen.queryByText("This choice is not available yet")
+    ).not.toBeInTheDocument();
+  });
+
+  it("still offers one login without Premium when only the base is listed", async () => {
+    await renderPage({ logins: "1" });
+    expect(screen.getByRole("button", START)).toBeInTheDocument();
   });
 });

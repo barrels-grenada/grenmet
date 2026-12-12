@@ -40,8 +40,9 @@ public, so no personal data in docs.
   - The Events org zone (`src/events/org_router.py`) has five key families wired
     through `require_org_permission`: `events.settlement.view` (order list),
     `events.door.scan` (attendees), `events.tickets.sell` (manual payment),
-    `events.refunds.issue` (refund), `events.listings.manage` (cancel event); order
-    cancel is also on the org zone. Buyer account emails go only to admins and
+    `events.refunds.issue` (refund), `events.orders.cancel` (cancel order),
+    `events.listings.cancel` (cancel event; also `events.listings.cancel_refund` when
+    the event has paid sales, #3505). Buyer account emails go only to admins and
     owners of the organisation (`_sees_email`). (high)
   - The global helpers `has_permission` and `has_effective_permission` return True
     for any non-organisation-bound key of a superuser
@@ -127,7 +128,7 @@ Choose A.
    `events.ops.door`, `events.ops.till`, `events.ops.refunds`,
    `events.ops.settlement`, `events.ops.listings`. They are the staff counterparts of
    `events.door.scan`, `events.tickets.sell`, `events.refunds.issue`,
-   `events.settlement.view`, `events.listings.manage`. There is no staff key for
+   `events.settlement.view`, `events.listings.cancel`. There is no staff key for
    `events.team.manage`: staff cannot manage an organisation's team.
 2. **Four staff roles** in `DEFAULT_ROLES` (seeded idempotently like the rest):
    `events-staff-door` (`events.ops.door`), `events-staff-till`

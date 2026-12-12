@@ -526,7 +526,7 @@ async def test_a_wipay_checkout_returns_the_hosted_url_and_records_the_environme
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, url = await _checkout(db_async, org)
     assert url is not None
     assert url.startswith("https://gdsb.wipayfinancial.com/")
@@ -541,7 +541,7 @@ async def test_the_return_credits_once_and_a_replay_is_a_no_op(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     params = return_query(
@@ -565,7 +565,7 @@ async def test_a_tampered_return_is_refused_and_credits_nothing(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     params = return_query(
@@ -585,7 +585,7 @@ async def test_a_cancelled_return_redirects_to_cancel_and_changes_nothing(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     params = return_query(
@@ -607,7 +607,7 @@ async def test_a_webhook_after_the_return_is_a_duplicate(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     tid = row.provider_ref or ""
@@ -632,7 +632,7 @@ async def test_a_webhook_credits_a_payment_whose_redirect_never_arrived(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     envelope = payment_webhook(
@@ -654,7 +654,7 @@ async def test_a_webhook_with_a_bad_signature_is_refused(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     envelope = payment_webhook(
@@ -693,7 +693,7 @@ async def test_a_webhook_without_a_configured_secret_is_503_so_wipay_retries(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(
+    org, _admin, _headers = await _org_with_wipay(
         db_async, async_client, webhook_secret=None
     )
     intent_id, _ = await _checkout(db_async, org)
@@ -714,7 +714,7 @@ async def test_a_webhook_without_a_configured_secret_is_503_so_wipay_retries(
 async def test_a_disabled_merchant_cannot_start_a_checkout(
     db_async: AsyncSession, async_client: httpx.AsyncClient, wipay_env
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client, enabled=False)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client, enabled=False)
     with pytest.raises(ProviderUnavailableError):
         await _checkout(db_async, org)
     assert wipay_env.requests == []
@@ -723,7 +723,7 @@ async def test_a_disabled_merchant_cannot_start_a_checkout(
 async def test_live_mode_cannot_start_a_checkout_until_the_owner_approves(
     db_async: AsyncSession, async_client: httpx.AsyncClient, wipay_env
 ) -> None:
-    org, admin, headers = await _org_with_wipay(
+    org, _admin, _headers = await _org_with_wipay(
         db_async, async_client, environment="live"
     )
     with pytest.raises(ProviderUnavailableError) as raised:
@@ -737,7 +737,7 @@ async def test_a_wipay_refund_is_refused_and_records_nothing(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     await async_client.get(
@@ -776,7 +776,7 @@ async def test_a_sandbox_capture_is_recorded_as_the_sandbox_test(
 ) -> None:
     from src.payments.models import MerchantAccount
 
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     await async_client.get(

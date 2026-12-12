@@ -1,0 +1,22 @@
+from fastapi import status
+
+from src.exceptions import AppException
+
+
+class WarningNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Warning not found", status.HTTP_404_NOT_FOUND)
+
+
+class WarningConflictError(AppException):
+    """A move or edit the warning's state refuses (409)."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, status.HTTP_409_CONFLICT)
+
+
+class SecondPersonError(AppException):
+    """The check or issue would break the two-person rule (403)."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, status.HTTP_403_FORBIDDEN)

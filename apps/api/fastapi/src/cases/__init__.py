@@ -18,26 +18,26 @@ superuser bypass.
   meaning is fixed: acceptable, tolerable, intolerable. An assessment copies the
   labels and band it was made with and is never changed.
 - Acceptance: only the latest residual assessment, only when tolerable, only with
-  ``<programme>.cases.approve``, and never by the person who assessed it. Intolerable is never accepted (also a database
+  ``<programme>.risk.accept``, and never by the person who assessed it. Intolerable is never accepted (also a database
   check).
 - Closing (``service._check_may_close``): every action verified, and the latest
   residual risk acceptable, or tolerable and accepted; or ``no_risk`` with a
   reason, refused once any risk above acceptable was assessed. After a reopening
-  (``reopened_at``) the residual risk must be assessed again. Closing and reopening need the approve key; closed cases are locked.
+  (``reopened_at``) the residual risk must be assessed again. Closing and reopening need ``<programme>.cases.close``; verifying an action needs ``<programme>.actions.verify``; closed cases are locked.
 - Status moves go through ``transitions.py`` (case, action and investigation tables).
 - Corrective actions: an owner (active member), a due date, open to done to
   verified; verified by an approver who is not the owner; the owner is notified
   (``cases.action_assigned``).
 - Investigation (one per case, ADR-0069 decision 5): written as a draft while the
   case is investigating; submitted by a writer (needs what happened, at least one
-  answered why, a root cause); approved or returned with a reason by an approve-key
+  answered why, a root cause); approved or returned with a reason by a ``<programme>.investigation.approve``
   holder who did not submit it. Approved and not-needed investigations are read-only;
   reopening the case returns them to draft. Contributing factors are an
   organisation's programme list (seeded from ICAO Doc 9859 categories on first read),
   managed with ``settings.manage``; reads never write (suggestions until the first
   write seeds the list). Creator, editors and submitter may not approve or return
   (``editor_ids``). Moving to ``actions`` needs an approved or not-needed investigation;
-  the waiver (not needed) needs a reason, the approve key and an empty draft. Decided
+  the waiver (not needed) needs a reason, the investigation approval key and an empty draft. Decided
   investigations keep the factor names of approval. Reopening resets the draft.
   Investigation text is audited as sensitive.
 - A case may name the record it came from (``source``, ``(kind, id)``); the

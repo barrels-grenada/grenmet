@@ -1,8 +1,9 @@
 """Role assignments and delegated authority."""
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import app_connections
@@ -12,6 +13,7 @@ from src.auth.models import (
     RoleAssignmentScope,
     User,
     UserRoleAssignment,
+    UserRoleLink,
 )
 from src.auth.policy import ACCOUNT_APP_ROLE, STAFF_ROLE
 from src.auth.roles import get_role
@@ -276,15 +278,20 @@ async def require_assignment_management(
         )
         department_id = employment.department_id if employment else None
     await require_organisation_permission(
-        session, actor, assignment.organisation_id, "user.manage", department_id
+        session, actor, assignment.organisation_id, "user.roles.assign", department_id
     )
     if not actor.is_superuser:
         await delegation_authority(session, actor, assignment)
 
 
 async def require_user_management(
-    session: AsyncSession, actor: User, target: User
+    session: AsyncSession,
+    actor: User,
+    target: User,
+    *,
+    permission_key: str = "user.manage",
 ) -> None:
+    """Refuse unless ``actor`` holds ``permission_key`` over ``target`` (superusers pass)."""
     from src.auth.policy import can_act_on_user
 
     if actor.is_superuser:
@@ -293,7 +300,7 @@ async def require_user_management(
         session=session,
         current_user=actor,
         target_user_id=target.id,
-        permission_key="user.manage",
+        permission_key=permission_key,
     ):
         raise AppException("User is outside your active management scope", 403)
 
@@ -366,7 +373,7 @@ async def delegation_authority(
         ):
             continue
         keys = permission_keys(source_role)
-        if "user.manage" not in keys or not permission_keys(role).issubset(keys):
+        if "user.roles.assign" not in keys or not permission_keys(role).issubset(keys):
             continue
         if source.scope == RoleAssignmentScope.ALL or (
             source.scope == RoleAssignmentScope.DEPARTMENT
@@ -391,27 +398,14 @@ async def has_organisation_wide_hr_authority(
     return True
 
 
-async def end_assignments_for_employment(
-    *,
-    session: AsyncSession,
+def _ending_conditions(
     user_id: uuid.UUID,
     organisation_id: str,
+    now: datetime,
+    *,
     organisation_wide: bool,
-) -> int:
-    """Expire the user's live assignments of every scope (except the SELF-scope baseline staff role and the account app's role, #2361) in one organisation (#789).
-
-    Called when employment there ends, and again on reinstatement so nothing
-    left paused revives. Does not commit; each ended assignment gets an audit
-    entry. Reinstating employment does not bring them back.
-
-    With `organisation_wide=False` (an actor whose `hr.employment.manage`
-    covers only a department) organisation-wide (ALL) assignments are left
-    alone for someone with organisation-wide authority to end (#794); the
-    read-time gate in `src.auth.policy` still suspends them while employment
-    is ended. Callers state this explicitly: there is no default.
-    """
-    now = utc_now()
-    conditions = [
+) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = [
         UserRoleAssignment.user_id == user_id,
         UserRoleAssignment.organisation_id == organisation_id,
         ~(
@@ -428,6 +422,85 @@ async def end_assignments_for_employment(
     ]
     if not organisation_wide:
         conditions.append(UserRoleAssignment.scope != RoleAssignmentScope.ALL)
+    return conditions
+
+
+async def role_ids_ended_by_employment_end(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    organisation_id: str,
+    organisation_wide: bool = True,
+) -> list[uuid.UUID]:
+    """Role ids of the live assignments `end_assignments_for_employment` would end with the same ``organisation_wide`` (#3307, #3344), so a caller can check step-up before the write. Defaults to the widest set."""
+    conditions = _ending_conditions(
+        user_id, organisation_id, utc_now(), organisation_wide=organisation_wide
+    )
+    return list(
+        (
+            await session.scalars(
+                select(UserRoleAssignment.role_id).where(*conditions).distinct()
+            )
+        ).all()
+    )
+
+
+async def legacy_link_role_ids_ended_by_employment_end(
+    session: AsyncSession, *, user_id: uuid.UUID
+) -> list[uuid.UUID]:
+    """Role ids of the plain ``user_role`` links that stop working when this person's employment is no longer live (#3344).
+
+    Mirrors ``access.effective_roles``: a link with no scoped assignment for the same
+    role, other than a department-authority role or the account app's role, is
+    dropped once records exist and none is live. The links stay in the table."""
+    from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
+
+    return list(
+        (
+            await session.scalars(
+                select(UserRoleLink.role_id)
+                .join(Role, Role.id == UserRoleLink.role_id)
+                .where(
+                    UserRoleLink.user_id == user_id,
+                    Role.name.not_in(DEPARTMENT_AUTHORITY_ROLES),
+                    Role.name != ACCOUNT_APP_ROLE,
+                    ~exists(
+                        select(UserRoleAssignment.id).where(
+                            UserRoleAssignment.user_id == user_id,
+                            UserRoleAssignment.role_id == UserRoleLink.role_id,
+                        )
+                    ),
+                )
+            )
+        ).all()
+    )
+
+
+async def end_assignments_for_employment(
+    *,
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    organisation_id: str,
+    organisation_wide: bool,
+) -> int:
+    """Expire the user's live assignments of every scope (except the SELF-scope baseline staff role and the account app's role, #2361) in one organisation (#789).
+
+    Called when employment there ends, and again on reinstatement so nothing
+    left paused revives. Does not commit; each ended assignment gets an audit
+    entry. Reinstating employment does not bring them back.
+
+    With `organisation_wide=False` (an actor whose `hr.employment.manage`
+    covers only a department) organisation-wide (ALL) assignments are left
+    alone for someone with organisation-wide authority to end (#794). The HR
+    route refuses such an actor a status change when the person holds any
+    (#3352), so this only matters to callers that run without that check; the
+    read-time gate in `src.auth.policy` suspends them while employment is
+    ended. Callers state this explicitly: there is no default.
+    """
+    now = utc_now()
+    conditions = _ending_conditions(
+        user_id, organisation_id, now, organisation_wide=organisation_wide
+    )
     rows = (await session.scalars(select(UserRoleAssignment).where(*conditions))).all()
     for row in rows:
         row.effective_to = max(now, row.effective_from)

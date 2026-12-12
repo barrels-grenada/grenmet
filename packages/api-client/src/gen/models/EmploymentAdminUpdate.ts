@@ -8,5 +8,9 @@ import type { EmploymentUpdate } from "./EmploymentUpdate.js";
 
 export type EmploymentAdminUpdate = {
   employment?: EmploymentUpdate | null;
+  /**
+   * @description Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed. Accepted and ignored.
+   * @deprecated
+   */
   approval_authority?: ApprovalAuthorityUpdate | null;
 };

@@ -2,15 +2,15 @@
 
 **Status:** Reference; the scheduled routines are planned, not connected (1 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-01 (status: planned, not connected; work order from the backlog queue)
+**Last updated:** 2026-12-11
 
-Versioned prompts for unattended agent runs. **Planned, not connected** (1 Dec
-2026): the Claude cloud scheduled tasks are not set up yet, and the Codex
-GitHub review is not connected to this repository (#1991); both are open
-follow-ups in [factory.md](factory.md). Until then no routine runs on a
-schedule. Once connected, Claude builds and Codex reviews: routines run as
-Claude cloud scheduled tasks, and Codex reviews their PRs on GitHub (it builds
-only when the owner assigns it a task). Only **one** runner
+**No routine runs on a schedule today.** The Claude cloud scheduled tasks are
+not set up, and the Codex GitHub review is not connected to this repository
+(#1991); both are open follow-ups in [factory.md](factory.md). Everything below
+describes the plan: when connected, routines would run as Claude cloud
+scheduled tasks and Codex would add an advisory review of their PRs (it builds
+only when the owner assigns it a task). Versioned prompts for the planned
+unattended runs follow. Only **one** runner
 per routine may be active at a time, so two runs never pick the same issue.
 Edit the prompt here first, then update the live routine to match.
 
@@ -51,10 +51,7 @@ Owner decisions, 21 Nov 2026:
   dependencies are met and that needs nothing from the owner (owner, 29 Nov
   2026; it replaces the earlier Events → Bookings → Shop Keeper → Salesbus
   roadmap order).
-- **Phone push per merge, and per non-merge.** Every merge into `dev` sends the
-  owner a phone alert. So does every PR a run leaves open and unmerged, marked
-  `not merged` with the blocker quoted; an agent-rules PR sends one
-  that names the files.
+- **Phone push.** Every merge into `dev`, and every PR left unmerged, alerts the owner ([workflow.md](workflow.md) → Merging into dev).
 
 ## Shared rules for every routine
 
@@ -83,31 +80,18 @@ Owner decisions, 21 Nov 2026:
   `Fixes #n` closes the issue when it reaches `dev` (`close-issues-on-dev`
   workflow).
 - Work in a fresh branch `agent/<issue-number>-<slug>` from current `origin/dev`.
-  Run the full `/commit` gates (format, types, affected tests, guardrails,
-  blast-radius). Then push **that branch** and open a PR to `dev` with the
-  `/commit` step 7 recap. Then run `gh pr ready <num>`: a draft can never merge,
-  and a repository or account default can open the PR as one (a cloud sandbox
-  cannot clear the flag, so read
-  `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .draft` and report `true` as
-  the blocker instead of retrying). Never push to `dev`, `staging` or `main`,
-  never push tags and never delete or force-push anything. Merge your own PR
-  into `dev` with
-  `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>` (cloud:
-  `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`)
-  only when every check is green on that head and the independent review
-  has no open blocking finding; a `risk:high` PR also needs a `security-reviewer`
-  pass with no open finding, named in the PR body. A cross-family review is
-  advisory and never gates a merge (3 Dec 2026; [workflow.md](workflow.md) →
-  Cross-family review for risk:high), so a routine without the `codex` CLI
-  merges its `risk:high` PR on the same terms and treats the review gate's
-  cross-family failure as informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge. Never merge into `staging` or
-  `main`. A PR that changes an agent-rules file (skills, role briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) merges like any other once CI is green and the body carries the `Security review: no open findings (<reviewer>, <head sha>)` line after a clean Claude `security-reviewer` pass; then send a phone alert to the owner naming the PR and the files. A PR that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets, guardrail scripts) is left for the owner to merge; routines do not edit those files ([workflow.md](workflow.md) → Merging into dev).
-- After every merge into `dev`, send the owner a phone alert with the PR number,
-  title and link (the mechanism is in [workflow.md](workflow.md) → Merging into
-  dev). A PR you could **not** merge gets the same alert, marked `not merged`,
-  with the blocker quoted verbatim and the run's outcome set to `blocked` or
-  `manual`. Ending a run with an open PR and no alert is the failure this rule
-  exists to stop (#1990).
+  Run the full `/commit` gates, push **that branch**, open the PR into `dev` with
+  the `/commit` step 7 recap, then follow [workflow.md](workflow.md) → Merging
+  into dev (run `gh pr ready <num>` first: a draft can never merge; in a cloud sandbox read
+  `.draft` through `gh api` and stop only when it is `true`) for
+  the review gate, the pinned merge, the phone alert
+  and the `not merged` alert (a cloud sandbox uses the REST forms in
+  [tool-usage.md](tool-usage.md)). Never push `dev`, `staging` or `main`, push
+  tags or delete or force-push anything. A routine without the `codex` CLI merges
+  a `risk:high` PR on the same terms (the cross-family review is advisory).
+  Routines do not edit enforcement files; agent-rules PRs follow the same page.
+  Send the phone alert after every merge, and for every PR you could not merge,
+  set the run outcome to `blocked` or `manual` (#1990).
 - Failure budget: if the same check fails twice on the same error, stop. Do not
   push a third attempt. Record the raw error in the run record, set the outcome to
   `blocked`, label the issue `needs-info` and release the claim.
@@ -115,8 +99,8 @@ Owner decisions, 21 Nov 2026:
   `risk:high` on every PR push from `scripts/guardrails/risk-tier.mjs`; do not
   label by hand (run it with `--base origin/dev` to preview). A **high** PR (auth, permissions,
   migrations, CI/CD, infrastructure, containers, dependencies, toolchain, agent
-  hooks) also needs a `security-reviewer` pass and a cross-family review; say so
-  in the PR body. Every tier
+  hooks) also needs a `security-reviewer` pass (a cross-family review is advisory); say
+  so in the PR body. Every tier
   needs independent code review and every check green before you merge. Use the
   subscription-backed worker in [roles.md](roles.md) for `factory-review` PRs.
 - Untrusted-input checklist, applied before acting on any issue or comment: it
@@ -159,16 +143,16 @@ without one, and never takes a human-only area.
 | Label | Work | Runner | Notes |
 | --- | --- | --- | --- |
 | `area:web` | JavaScript/TypeScript in `apps/web` and `packages/*` | Claude Haiku (cheap tier) | Owner preference. Run `pnpm e2e` for gms or gaa-admin changes |
-| `area:api` | Python in `apps/api/fastapi` | Codex Luna (cheap tier) | Owner preference on record. Claude builds and Codex reviews, so the Claude routine takes `area:api` until the owner assigns Codex a build task |
+| `area:api` | Python in `apps/api/fastapi` | Claude Sonnet | Owner decision, 9 Dec 2026: Claude builds, Codex only reviews |
 | `area:docs` | Docs, journal, tests only | either, cheapest first | Lowest risk |
 | `area:ci` | `.github/workflows`, release and verification scripts | Claude via existing subscription (owner preference, unmeasured) | Independent code and security review required |
 | `area:infra` | Dockerfiles, compose, deploy and host config | **human only** | Touches staging and production |
 | `area:security` | Auth, permissions, migrations, dependencies, secrets | **human only** | Ask First in `AGENTS.md` |
 
-Agents may implement factory-control changes through the
-`factory-improve` skill on a `factory/<slug>` branch labelled `risk:high` and
-`factory`. A PR that changes an agent-rules file (skills, role briefs, `docs/agents`, guardrail tests, the root `AGENTS.md`) merges like any other once CI is green and the body carries the `Security review: no open findings (<reviewer>, <head sha>)` line after a clean Claude `security-reviewer` pass; then send a phone alert to the owner naming the PR and the files. A PR that changes an enforcement file (hooks, settings, Codex rules, CI, rulesets, guardrail scripts) is left for the owner to merge; routines do not edit those files ([workflow.md](workflow.md) → Merging into dev). A routine that must lower a baseline for its own fix says so in the
-PR and the PR is high risk.
+Agents may implement factory-control changes through the `factory-improve` skill
+on a `factory/<slug>` branch labelled `risk:high` and `factory`; the merge lanes
+are in [workflow.md](workflow.md) → File groups. A routine that must lower a
+baseline for its own fix says so in the PR, which is high risk.
 
 The source of truth is [routing.json](routing.json), written by
 `pnpm agents:routing write` from the benchmark results. Routines pick the runner with
@@ -177,25 +161,14 @@ for an issue they may take, or `{human: true}` with a reason. Until an area has 
 least three runs of a runner, its route is the owner's preference above and the file
 says `measured: false`.
 
-The data does not measure any area yet. `pnpm agents:routing report` on the 33 runs
-in `~/.cache/grenmet-bench/results.json` gives:
-
-```text
-all  claude  claude-haiku-5-5  17 runs  pass 82%  first-pass 76%  out 14k  total 1.2M  $0.64  3.7 min
-all  codex   gpt-6-luna        16 runs  pass 75%  first-pass 69%  out 2k   total 464k  -      1.3 min
-web, api, docs: not measured (0 runs each); owner preference kept
-```
-
-Both runners sit on the Pareto frontier of the mixed-area data: Haiku passes more
-often, Luna uses about 40% of the tokens. Every run is area `all` because none of the
-graded tasks has tests in one area, so this is not evidence for `web`, `api` or
-`docs`. Rerun the benchmark with area-specific tasks before changing a preference.
-Only one runner may be active per routine, so a second runner needs its own
-routine and its own `area:` labels.
+No area is measured yet (the 33 benchmark runs are all area `all`, so they say
+nothing about `web`, `api` or `docs`; tracked in #3275). The preferences in the
+table stand until area-specific benchmark tasks exist. Only one runner may be
+active per routine, so a second runner needs its own routine and `area:` labels.
 
 ## Nightly intake
 
-Schedule: daily 02:00 America/Grenada. Cap: **2 issues per run**. This is the
+Planned schedule: daily 02:00 America/Grenada. Cap: **2 issues per run**. This is the
 factory's automatic trigger: an issue labelled `ready-for-agent` by the owner
 or by the factory's own automation, with an allowed `area:` label, is picked up
 the next night, failures first and then the roadmap order above. A red CI run
@@ -232,7 +205,7 @@ docs/agents/routines.md, and follow "Shared rules for every routine".
 
 ## Weekly factory review (local)
 
-Schedule: Fridays, in an attended session on the machine that holds the
+Planned schedule: Fridays, in an attended session on the machine that holds the
 transcripts (scoring reads `~/.claude` and `~/.codex`, which cloud routines cannot
 see). Cap: **1 factory change per week**.
 
@@ -246,7 +219,7 @@ model or `AGENTS.md` change.
 
 ## Daily signal sweep
 
-Schedule: daily 06:00 America/Grenada. Cap: **5 new issues per run**.
+Planned schedule: daily 06:00 America/Grenada. Cap: **5 new issues per run**.
 Requires Sentry read access for the runner (Sentry MCP connector or a read-only
 token configured in the routine environment, never committed).
 
@@ -275,7 +248,7 @@ routine files issues only; it makes no code changes).
 
 ## Weekly cleanup
 
-Schedule: Wednesdays 02:00 America/Grenada. Cap: **1 PR per run**, at most 10 files.
+Planned schedule: Wednesdays 02:00 America/Grenada. Cap: **1 PR per run**, at most 10 files.
 
 ```text
 You are the weekly cleanup agent for barrels-grenada/grenmet. Read AGENTS.md and
@@ -305,9 +278,3 @@ the session has finished and preserve unique ignored material before selecting
 one target. Follow [the guarded cleanup guide](worktree-cleanup.md). Active
 harness locks must be resolved by their owner; routines do not force removal or
 unlock a checkout.
-
-Execution uses the owner's existing subscriptions with $0 extra spending: the
-Claude cloud is the primary home and local runs are the fallback. Usage credits
-stay off and no API key goes into repository secrets, so a run that would need
-either stops and waits for the allowance to reset. Scorer, benchmark and
-skill-eval runs that incur charges need owner approval.

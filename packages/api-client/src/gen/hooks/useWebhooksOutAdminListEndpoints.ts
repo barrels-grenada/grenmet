@@ -66,7 +66,7 @@ export function webhooksOutAdminListEndpointsQueryOptions(
 }
 
 /**
- * @description Superusers only. Optionally filter by organisation.
+ * @description Needs `webhooks.admin.read` (superusers hold it). Optionally filter by organisation.
  * @summary List webhook endpoints across organisations
  * {@link /api/v1/webhooks-out/admin/endpoints}
  */

@@ -5,7 +5,9 @@
 Proposed — 2026-11-03 (owner answered four design questions the same day; see below). Partly supersedes ADR-0018 (the sentences quoted below)
 and the matching lines in three operations and HR documents. Owner direction of
 3 November 2026. Nothing here is built; the sentences below stay in force until
-the owner accepts this record.
+the owner accepts this record. Amended by
+[ADR-0080](0080-barrels-access-model.md): a grade suggests organisation roles
+built from templates.
 
 ## Context
 

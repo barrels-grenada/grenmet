@@ -159,26 +159,49 @@ export async function buildScanExport(
       elapsedSeconds: Math.floor(elapsedMs / 1000),
       status: view.status === "queued" ? "queued" : "building",
     });
-    await pause(pollMs);
-    if (!run.active()) {
-      return { ok: false, problem: { kind: "download-stopped" } };
+    const step = await pollOnce(session, organisationId, eventId, view, {
+      pause,
+      pollMs,
+      run,
+    });
+    if ("stop" in step) {
+      return step.stop;
     }
-    const next = await readScanExport(
-      session,
-      organisationId,
-      eventId,
-      view.id
-    );
-    if (!next.ok) {
-      if (next.problem.kind === "rate-limited") {
-        await pause(next.problem.retryAfterSeconds * 1000);
-        if (!run.active()) {
-          return { ok: false, problem: { kind: "download-stopped" } };
-        }
-        continue;
-      }
-      return { ok: false, problem: next.problem };
-    }
-    view = next.value;
+    view = step.view;
   }
+}
+
+type PollStep = { stop: Outcome<string> } | { view: TicketingScanExportPublic };
+
+/**
+ * One wait and one read. A rate limit pauses for the server's Retry-After and
+ * keeps the view it had; any other failed read, or a stopped run, ends the wait.
+ */
+async function pollOnce(
+  session: OrganiserSession,
+  organisationId: string,
+  eventId: string,
+  view: TicketingScanExportPublic,
+  timing: {
+    pause: (ms: number) => Promise<void>;
+    pollMs: number;
+    run: ExportRun;
+  }
+): Promise<PollStep> {
+  const stopped: PollStep = {
+    stop: { ok: false, problem: { kind: "download-stopped" } },
+  };
+  await timing.pause(timing.pollMs);
+  if (!timing.run.active()) {
+    return stopped;
+  }
+  const next = await readScanExport(session, organisationId, eventId, view.id);
+  if (next.ok) {
+    return { view: next.value };
+  }
+  if (next.problem.kind !== "rate-limited") {
+    return { stop: { ok: false, problem: next.problem } };
+  }
+  await timing.pause(next.problem.retryAfterSeconds * 1000);
+  return timing.run.active() ? { view } : stopped;
 }

@@ -10,6 +10,7 @@ from src.auth.schemas import UserCreate
 from src.auth.service import create_user
 from src.auth.utils import verify_password
 from src.exceptions import AppException
+from tests.email_change_proof import code_for
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -107,7 +108,10 @@ async def test_update_user_me_email_conflict_raises(db_async: AsyncSession) -> N
         await service.update_user_me(
             session=db_async,
             current_user=user,
-            user_in=UserUpdateMe(email=existing.email, current_password="initialPass1"),
+            user_in=UserUpdateMe(
+                email=existing.email,
+                email_code=await code_for(db_async, user.id, existing.email),
+            ),
         )
     assert exc_info.value.status_code == 409
 

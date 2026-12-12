@@ -4,7 +4,7 @@
 **Effective:** 2026-08-16  
 **Horizon:** Five-year strategy expressed through dependency horizons  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-11
 
 ## Purpose
 
@@ -20,20 +20,18 @@ The [planning index](README.md) defines the vocabulary and authority model. The
 outcomes, and the [repository delivery map](repository-delivery-map.md) maps
 this plan to implementation surfaces.
 
-## Current delivery amendment — 7 October 2026
+## Client delivery focus
 
-The user-selected immediate outcome is making existing GAA/GMS staff workflows
-usable. The current slice completes onboarding and the HR foundation before
-Transport and Janitor, aiming for one accepted outcome each week. This temporarily
-sets delivery sequencing without changing product ownership or treating GAA/GMS
-as Barrels products. See the [client plan's current focus](gaa-gms-client-programme-plan.md#current-delivery-focus--7-october-2026).
+The 7 October 2026 client focus (staff onboarding and the HR foundation before
+Transport and Janitor) is recorded in the
+[client plan's current focus](gaa-gms-client-programme-plan.md#current-delivery-focus--7-october-2026).
+Barrels product priority follows the owner order in policy 1 below.
 
 Shared organisation identity, account security, scoped roles and audit support
 this client need. Employment and app-specific memberships remain distinct;
 Events promoters will not need HR employment. Implementing an organisation
 selector is not evidence of complete tenancy isolation or permission to roll out
-all sectors. Current parallel engineering work is unpublished until combined
-checks and authenticated staging acceptance pass.
+all sectors.
 
 ## Ecosystem planning amendment — 31 October 2026
 
@@ -47,7 +45,7 @@ current priority.
 | Initiative | Horizon and status | Dependencies and acceptance |
 | --- | --- | --- |
 | Personal daily home | Explore; candidate `dash.barrels.gd`, not implemented | Barrels product owner; settle identity separation, authorised customer activity aggregation, account-page migration and initial journey before scheduling |
-| Personal/work identity separation | Explore; target policy recorded, migration not designed | Barrels engineering and product owner; inventory existing mixed accounts and memberships, approve architecture and recovery/transition design, prove app and organisation isolation |
+| Personal/work identity separation | Decided in [ADR-0080](../adr/0080-barrels-access-model.md) (7 Dec 2026: organisation-owned work accounts and an account switcher); not built beyond that record's Evidence section | Barrels engineering and product owner; inventory existing mixed accounts and memberships, approve architecture and recovery/transition design, prove app and organisation isolation |
 | Community app | Explore; eventual X-like direction | Barrels product owner; define moderation, public-profile privacy, operating capacity and first community before investment |
 | Ecosystem AI | Explore; first use case undecided | Barrels product owner; choose a real user problem, evaluation, data permissions and cost envelope using the AI strategy |
 
@@ -83,26 +81,22 @@ scenarios, not claims about current behaviour.
 | Barrels platform transition | Company/platform programme | In progress; transition boundaries 1–8 complete; legacy `GrenMet` infrastructure names remain | Now | Company, product, and client identities are separated without disrupting working services | Barrels |
 | Events and Tickets | Barrels product | Live in production at `events.barrels.gd`. E1–E5 built: free and registration tickets, door admission, outlet cash, settlement CSV, cancel and manual refunds; paid tiers (N4b, `events_0010`) run on the PF4 payments core in Stripe test mode or the manual rail only, with checkout UI in `apps/web/events` | Now → Next | Prove discovery → sale → admission → settlement with trusted organisers | Barrels product owner |
 | Signal | Barrels media product | Working content-led application with component tests | Later | Maintain a distinct trusted media product and validate its role in the Barrels portfolio | Barrels product owner |
-| Barrels corporate hub and control plane | Company surfaces | Company homepage and admin application exist; distinct from the proposed personal daily home | Next | Maintain the company entry point and Barrels-only operational control plane; assess further work from current evidence | Barrels |
+| Barrels corporate hub and control plane | Company surfaces | Company homepage (`apps/web/barrels`) and admin application (`apps/web/admin`) exist; distinct from the proposed personal daily home | Now | Maintain the company entry point and Barrels-only operational control plane; assess further work from current evidence | Barrels |
 | GAA/GMS engagement | Client portfolio | Multiple active workstreams at different maturity levels | Now → Later | Deliver accepted institutional outcomes without classifying the client as a product | Joint Barrels and GAA/GMS owners |
 | MBIA passenger experience | GAA public-service delivery | Working application; deployment and institutional boundary need reconciliation | Later | Deliver a distinct airport passenger service, separate from GAA staff tooling | GAA/airport owner |
 | GAA corporate surface | GAA public-service delivery | Reserved, not built | Later | Provide a GAA institutional site distinct from MBIA and staff administration | GAA |
-| Barrels Human Resource | Barrels product | Investment approved 2026-10-18; built from the same Barrels-owned workforce code as the GAA staff platform; HR stays in `apps/web/gaa-admin` for now, with `hr.barrels.gd` as the eventual product host | Next | Offer an organisation-scoped, configuration-driven HR product to other organisations without GAA-specific logic or data | Barrels product owner; launch gated on the [productization prerequisites](gaa-gms-client-programme-plan.md#productization-gate) |
+| Barrels Human Resource | Barrels product | Investment approved 2026-10-18; built from the same Barrels-owned workforce code as the GAA staff platform; HR screens stay in `apps/web/gaa-admin` for now; `apps/web/hr` is a scaffold (sign-in and organisation picker, not deployed) for the eventual `hr.barrels.gd` host | Next | Offer an organisation-scoped, configuration-driven HR product to other organisations without GAA-specific logic or data | Barrels product owner; launch gated on the [productization prerequisites](gaa-gms-client-programme-plan.md#productization-gate) |
 | Streaming/media platform | Barrels product option | Early product brief only | Explore | Validate audience, rights, operating model, and economics before investment | Barrels |
 | Pay/Invoice | Barrels product | P1–P3 built (invoices, PDF, manual payments, receivables, reminders); online collection is not yet wired to the PF4 payments core, which is built in test mode ([ADR-0027](../adr/0027-payments-core-and-providers.md), Stripe test mode first) | Next | Prove invoicing, collection, and reconciliation as a product alongside Events; payment rails remain a platform capability that Events also consumes | Barrels product owner |
-| Barrels Bookings | Barrels platform capability | Approved 2026-10-19 ([ADR-0024](../adr/0024-bookings-domain.md)); B1–B4 and B6 built, plus the B5 studio-action API (studio configuration, public availability and booking, agenda and actions, deposits on the PF4 payments core in test mode); the `apps/web/bookings` app (public booking pages and the staff studio) is live on production (deployed before v1.0.8). The Babydoll site became static on 2026-11-13: its `/book` page and the `BABYDOLL_ONLINE_BOOKING` switch were removed, and its Book buttons open `bookings.barrels.gd/babydoll-beauty-bar` since v1.2.0. Babydoll is seeded on staging (14 Nov 2026) and production (15 Nov 2026) and goes live on 29 Nov 2026 ([cutover checklist](../operations/babydoll-cutover.md)); Babydoll Beauty Bar is the pilot tenant | Now → Next | One organisation-scoped appointments API that any Barrels app or client site uses for services, availability, booking, reminders and deposits | Barrels product owner; pilot accepted by the Babydoll owner |
-| Loyalty and rewards | Barrels product | U1–U4 built (ledger, organisation stamp cards, redemption, badges); PF8–PF10 and the PF11 API built (earn sources, Passport, achievements, flag-gated social layer, organisation admin routes); the organisation rewards admin page is built in the auth app (`apps/web/auth/src/app/organisations/[organisationId]/rewards`, checked 2026-11-14) and moves to the account app under ADR-0057 ([ADR-0030](../adr/0030-rewards-earn-sources-and-gamification.md)) | Now → Next | Decide merchant-funded versus platform-funded rewards and validate with Events and merchant evidence | Barrels product owner |
-| Shop Keeper and Salesbus | Barrels product | Accepted 21 Nov 2026 ([ADR-0063](../adr/0063-shopkeeper-salesbus-commerce-core.md)): one Commerce core with two private apps, `shopkeeper.barrels.gd` (built first, Shop Keeper pilot) and `salesbus.barrels.gd`; each business controls its own records; not built | Next (after Events, Babydoll and Bookings) | Prove a corner-shop till and a distributor van on one Commerce core with real pilots | Barrels product owner |
-| Barrels Health | Barrels product | Accepted 18 Nov 2026 ([ADR-0062](../adr/0062-health-records-foundation.md)): records foundation for private clinics at `health.barrels.gd`; foundation started; no real patient data before the ADR-0062 go-live gate | Next | Prove the records foundation with the pilot doctors once the go-live gate is met | Barrels product owner; pilot accepted by the pilot doctors |
+| Barrels Bookings | Barrels platform capability | Approved 2026-10-19 ([ADR-0024](../adr/0024-bookings-domain.md)); built: studio configuration, public availability and booking, agenda and actions, and deposits on the PF4 payments core (Stripe in test mode; WiPay per business, live checkout approved per business), plus plan billing ([ADR-0065](../adr/0065-barrels-app-subscriptions.md), Stripe test mode until its live switch). The `apps/web/bookings` app (public booking pages and the staff studio) is deployed (see the host table in [deployment](../deployment.md)). Babydoll Beauty Bar is the pilot tenant; its site's Book links and remaining go-live steps are tracked in `apps/web/babydoll/AGENTS.md` and the [cutover checklist](../operations/babydoll-cutover.md) | Now → Next | One organisation-scoped appointments API that any Barrels app or client site uses for services, availability, booking, reminders and deposits | Barrels product owner; pilot accepted by the Babydoll owner |
+| Loyalty and rewards | Barrels product | U1–U4 built (ledger, organisation stamp cards, redemption, badges); PF8–PF10 and the PF11 API built (earn sources, Passport, achievements, flag-gated social layer, organisation admin routes); the organisation rewards admin page is in the account app (`apps/web/account/src/app/organisations/[organisationId]/rewards`; the old auth-app path redirects) ([ADR-0030](../adr/0030-rewards-earn-sources-and-gamification.md)) | Now → Next | Decide merchant-funded versus platform-funded rewards and validate with Events and merchant evidence | Barrels product owner |
+| Shop Keeper and Salesbus | Barrels product | Accepted 21 Nov 2026 ([ADR-0063](../adr/0063-shopkeeper-salesbus-commerce-core.md)): one Commerce core with two private apps, `shopkeeper.barrels.gd` (built first, Shop Keeper pilot) and `salesbus.barrels.gd`; each business controls its own records; Commerce core (`src/commerce`) and both apps (`apps/pwa/shopkeeper`, `apps/pwa/salesbus`) built; hosting status in the [deployment](../deployment.md) host table | Next (after Events, Babydoll and Bookings) | Prove a corner-shop till and a distributor van on one Commerce core with real pilots | Barrels product owner |
+| Barrels Health | Barrels product | Accepted 18 Nov 2026 ([ADR-0062](../adr/0062-health-records-foundation.md)): records foundation for private clinics at `health.barrels.gd`; nothing built yet (ADR-0062 status); no real patient data before the ADR-0062 go-live gate | Next | Prove the records foundation with the pilot doctors once the go-live gate is met | Barrels product owner; pilot accepted by the pilot doctors |
 | Other transactions (customer-facing shop and similar) | Barrels product options | Reserved identities only (`shop`, port 3008) | Explore | Promote only when evidence and operating capacity justify a product | Barrels |
-| Barrels Core AI and data capabilities | Company/platform programme | Direction recorded in [ADR-0014](../adr/0014-barrels-platform-core-direction.md); organisations and tenancy built (ADR-0022); shared platform foundations PF1–PF7 approved 2026-10-20 ([foundations plan](../exec-plans/barrels-foundations-plan.md#platform-foundations-pf-series-owner-decision-2026-10-20)), PF1 built; AI capabilities not implemented | Next (organizations, tenancy, audit) → Explore (AI gateway, Knowledge, Automate) | Provide organization-scoped, auditable, vendor-portable AI and data capabilities pulled by approved needs | Barrels |
+| Barrels Core AI and data capabilities | Company/platform programme | Direction recorded in [ADR-0014](../adr/0014-barrels-platform-core-direction.md); organisations and tenancy built (ADR-0022); shared platform foundations PF1–PF7 approved 2026-10-20 and built (PF4 payments in test mode only; [foundations plan](../exec-plans/barrels-foundations-plan.md#platform-foundations-pf-series-owner-decision-2026-10-20)); AI capabilities not implemented | Next (organizations, tenancy, audit) → Explore (AI gateway, Knowledge, Automate) | Provide organization-scoped, auditable, vendor-portable AI and data capabilities pulled by approved needs | Barrels |
 | Knowledge pilot over GAA/GMS procedures | Client-pulled platform pilot | Idea only; requires client request and data terms | Explore | Prove cited retrieval over institutional documents before any wider Knowledge offer | Joint Barrels and GAA/GMS owners |
-| Barrels Technology services | Barrels service lines | Strategy recorded in [service lines](../strategy/barrels-service-lines.md); no packages, pricing, or contracts yet | Next | Sell four defined packages (web and software, managed IT, AI and data, cloud and security) to SMEs with repeatable delivery and positive margins | Barrels |
-| Infrastructure service lines | Barrels service-line option | Strategy only | Explore | Decide networking, hosting, data-centre, and telecom partnerships on proven demand before capital investment | Barrels |
-| Existing integration gaps | Platform hardening | The three gaps first listed here are closed on dev (checked 2026-11-14): Signal subscribe is served by `src/subscriptions`, MBIA contact messages are stored and emailed by `src/contact_forms`, and Resend bounces and complaints are suppressed. What remains is small: a sign-up form in the Signal reader, setting the MBIA recipient and Turnstile keys per environment, and the staff notification mailer not checking the suppression list (by decision) | Now | Finish the remaining small delivery items listed in [integration opportunities](../strategy/integration-opportunities.md#gaps-to-close-first) | Barrels |
+| Existing integration gaps | Platform hardening | The three gaps first listed here are closed on dev: Signal subscribe is served by `src/subscriptions`, MBIA contact messages are stored and emailed by `src/contact_forms`, and Resend bounces and complaints are suppressed | Now | Finish the remaining small delivery items listed in [integration opportunities](../strategy/integration-opportunities.md#gaps-to-close-first) | Barrels |
 | Integration and API expansion | Company/platform option | Options catalogue only | Explore | Add external providers and internal domain APIs only when an approved product or client need pulls them | Barrels |
-| Barrels Academy | Barrels training unit | Not started | Explore | Validate demand for AI literacy and engineering training and a talent pipeline | Barrels |
-| Barrels Labs | Barrels applied-research unit | Not started | Explore | Produce datasets, prototypes, and product candidates once core cash flow allows | Barrels |
 
 ## Dependency roadmap
 
@@ -149,8 +143,6 @@ scenarios, not claims about current behaviour.
   publication, dissemination, archive, and post-event verification.
 - Harden the GAA staff-platform core and current HR/roster workflows in the GMS
   pilot before onboarding another department.
-- Establish the Barrels corporate hub and a separate minimal Barrels control
-  plane after their transition dependencies land.
 
 **Exit gates**
 
@@ -180,20 +172,15 @@ scenarios, not claims about current behaviour.
 - Streaming, unified media subscriptions, advanced offline delivery, and
   creator payouts.
 - Further loyalty and commerce work beyond the accepted products (Events,
-  Bookings, Shop Keeper and Salesbus, Health), transport, and regional expansion. Loyalty
-  reference products and the merchant-funded/platform-funded decision are
-  surveyed in the
-  [Loyalty and Gamification Reference Study](../strategy/loyalty-reference-study.md).
+  Bookings, Shop Keeper and Salesbus, Health), transport, and regional
+  expansion. The merchant-funded versus platform-funded rewards decision
+  remains open.
 - A production weather-data API, delivered by FastAPI (the Hono stub was retired; see ADR-0015).
 - Native applications and deeper multi-tenant product infrastructure.
 - Research and training assets until an explicit adoption decision gives them
   a supported owner and service level.
-- AI gateway, Knowledge, Automate, Barrels Academy, and Barrels Labs as
-  described in the
+- AI gateway, Knowledge and Automate as described in the
   [Barrels AI and Data Platform Strategy](../strategy/barrels-ai-strategy.md).
-- Service-line expansion beyond the first four packages (networking, hardware
-  partners, training, infrastructure, acquisitions) as described in
-  [Barrels Grenada Service Lines](../strategy/barrels-service-lines.md).
 - External providers and internal domain APIs (Places, Weather Verification,
   Marine Conditions, and others) catalogued in
   [Integration and API Opportunities](../strategy/integration-opportunities.md).

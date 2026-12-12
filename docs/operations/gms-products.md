@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11
 
 The product desk in gaa-admin calls FastAPI, which owns authoring and migrations in the separate wxproducts Postgres database.
 
@@ -152,7 +152,7 @@ warnings, and the green-level products issued by GMS, which the site calls
 `/alerts/bulletins/marine` (`ROUTE_MOVES`). The issued-forecast archive
 (`/weather/issued`) lists every product kind; Fisher's forecast reads the
 `marine-forecast` kind.
-All product forms have printable PDF previews, including the restored forecast and marine layouts and complete data sheets. There is no public archive or scheduled NHC collection. Existing legacy product tables and example document components
+All product forms have printable PDF previews, including the restored forecast and marine layouts and complete data sheets. The public archive of issued products is `/weather/issued` (above); scheduled NHC collection is off by default (see Product model below). Existing legacy product tables and example document components
 remain available; the new desk stores authored drafts/publications separately.
 
 ## Issuing the Marine Forecast and the Climate Bulletin
@@ -233,8 +233,8 @@ Withdrawing an already saved product preserves its revision content and remains 
 
 ## Product model (ADR-0051)
 
-Landed on `dev` and staging with the GMS/GAA work of 26 October 2026; the owner has
-not yet marked [ADR-0051](../adr/0051-gms-product-model.md) Accepted. In force:
+Landed on `dev` and staging with the GMS/GAA work of 26 October 2026;
+[ADR-0051](../adr/0051-gms-product-model.md) was accepted by the owner on 15 November 2026. In force:
 
 - GMS alerts are green only (notice types Information, Advisory and All clear,
   pending confirmation). A Green bulletin with notice type "All clear" is

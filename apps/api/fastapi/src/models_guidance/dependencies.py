@@ -12,6 +12,7 @@ Access-request routes need membership only (an organisation asks *because*
 it is not entitled yet) or, for the review side, ``gmsdash.access.review``.
 """
 
+import contextlib
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from typing import Annotated
@@ -86,10 +87,8 @@ async def get_member_context(
     try:
         yield context
     finally:
-        try:
+        with contextlib.suppress(ValueError):
             reset_organisation_id(token)
-        except ValueError:
-            pass
 
 
 async def get_guidance_caller(
@@ -120,10 +119,8 @@ async def get_guidance_caller(
     try:
         yield GuidanceCaller(user=context.user, org=context)
     finally:
-        try:
+        with contextlib.suppress(ValueError):
             reset_organisation_id(token)
-        except ValueError:
-            pass
 
 
 async def get_reviewer(current_user: CurrentUser) -> User:

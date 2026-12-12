@@ -1,0 +1,15 @@
+{
+  "name": "@barrelsgd/mutation-testing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "StrykerJS tooling for the weekly mutation run (#3277). Kept apart so Stryker's Babel 8 does not change how next resolves its peers in packages/auth.",
+  "type": "module",
+  "bin": {
+    "stryker": "./node_modules/@stryker-mutator/core/bin/stryker.js"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -29,6 +29,12 @@ export type HrUpdateHrProfileMeStatus403 = ApiError;
 export type HrUpdateHrProfileMeStatus404 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type HrUpdateHrProfileMeStatus409 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -48,6 +54,7 @@ export type HrUpdateHrProfileMeResponses = {
   "401": HrUpdateHrProfileMeStatus401;
   "403": HrUpdateHrProfileMeStatus403;
   "404": HrUpdateHrProfileMeStatus404;
+  "409": HrUpdateHrProfileMeStatus409;
   "422": HrUpdateHrProfileMeStatus422;
 };
 

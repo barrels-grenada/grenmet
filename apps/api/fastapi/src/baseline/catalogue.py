@@ -19,19 +19,25 @@ GRADE_SPECS = json.loads(Path(__file__).with_name("gms-grades.json").read_text()
 
 
 async def _require_department_scope(
-    session: AsyncSession, actor: User, department_id: str
+    session: AsyncSession,
+    actor: User,
+    department_id: str,
+    key: str = service.HR_SETUP_KEY,
 ) -> None:
     """The caller may set up this department's organisation (issue #1080)."""
     department = await session.get(Department, department_id)
     await service.require_setup_organisation(
-        session, actor, department.organisation_id if department else None
+        session, actor, department.organisation_id if department else None, key=key
     )
 
 
 async def preview(
-    session: AsyncSession, actor: User, department_id: str
+    session: AsyncSession,
+    actor: User,
+    department_id: str,
+    key: str = service.HR_SETUP_KEY,
 ) -> CataloguePreview:
-    await _require_department_scope(session, actor, department_id)
+    await _require_department_scope(session, actor, department_id, key)
     if not is_gms_department(department_id) or not await session.get(
         Department, department_id
     ):
@@ -94,9 +100,13 @@ async def preview(
 async def apply(
     session: AsyncSession, actor: User, department_id: str
 ) -> CataloguePreview:
-    await _require_department_scope(session, actor, department_id)
+    await _require_department_scope(
+        session, actor, department_id, service.HR_CATALOGUE_APPLY_KEY
+    )
     await session.execute(text("SELECT pg_advisory_xact_lock(73190506)"))
-    before = await preview(session, actor, department_id)
+    before = await preview(
+        session, actor, department_id, service.HR_CATALOGUE_APPLY_KEY
+    )
     if before.conflicts:
         raise AppException(
             "Resolve catalogue conflicts before importing: "
@@ -129,4 +139,4 @@ async def apply(
             )
         )
     await session.commit()
-    return await preview(session, actor, department_id)
+    return await preview(session, actor, department_id, service.HR_CATALOGUE_APPLY_KEY)

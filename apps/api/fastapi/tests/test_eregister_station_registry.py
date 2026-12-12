@@ -411,14 +411,13 @@ def test_the_0007_migration_is_additive_and_reversible(
         assert kinds["78958"] == "manual"
         assert connection.execute(columns).scalar_one() == 2
         assert connection.execute(index).scalar_one() == 1
-        with pytest.raises(IntegrityError):
-            with connection.begin_nested():
-                connection.execute(
-                    text(
-                        "UPDATE observations.stations SET source_kind = 'automatic'"
-                        " WHERE station_id = '78958'"
-                    )
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(
+                text(
+                    "UPDATE observations.stations SET source_kind = 'automatic'"
+                    " WHERE station_id = '78958'"
                 )
+            )
         command.downgrade(config, "eregister_0006")
         assert connection.execute(columns).scalar_one() == 0
         assert connection.execute(index).scalar_one() == 0

@@ -12,6 +12,7 @@ from src.database import async_session_factory
 from src.models_guidance import extract, ingest, providers, service
 from src.models_guidance.config import GuidancePoint, guidance_settings
 from src.models_guidance.models import ModelGuidanceRun, ModelGuidanceSeries
+from tests.naive_time import naive_utc
 
 from .grib import write_grib
 
@@ -58,12 +59,14 @@ async def test_gfs_latest_run_picks_newest_complete_cycle(monkeypatch):
             (datetime,),
             {
                 "now": classmethod(
-                    lambda cls, tz=None: datetime(2026, 10, 18, 13, 5, tzinfo=UTC)
+                    lambda _cls, *_args, **_kwargs: datetime(
+                        2026, 10, 18, 13, 5, tzinfo=UTC
+                    )
                 )
             },
         ),
     )
-    assert await fetcher.latest_run() == datetime(2026, 10, 18, 6)
+    assert await fetcher.latest_run() == naive_utc(2026, 10, 18, 6)
     assert seen[0].endswith("gfs.t12z.pgrb2.0p25.f024.idx")  # newest tried first
 
 
@@ -125,7 +128,7 @@ class FakeFetcher:
     async def latest_run(self) -> datetime | None:
         return self.run
 
-    async def fetch_run(self, run_time, points) -> extract.Readings:
+    async def fetch_run(self, _run_time, points) -> extract.Readings:
         self.fetched += 1
         path = write_grib(
             self.tmp_path / "f.grib2",

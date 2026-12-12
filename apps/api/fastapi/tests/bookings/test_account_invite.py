@@ -9,7 +9,7 @@ person is signed in with that verified email and has booked with the business ag
 import html
 import re
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -95,7 +95,7 @@ def test_the_invitation_is_part_of_the_received_confirmed_and_reminder_mails_onl
         customer_name="Ada",
         service_name="Classic full set",
         provider_name="Jeriann",
-        starts_at=datetime(2027, 1, 5, 13, 30),
+        starts_at=datetime(2027, 1, 5, 13, 30, tzinfo=UTC),
         tz=zone("America/Grenada"),
         account_invite_url="https://auth.example.test/signup",
     )

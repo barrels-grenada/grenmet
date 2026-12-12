@@ -6,6 +6,11 @@
 import type { BuildingCreatePropertiesKindEnum } from "./BuildingCreatePropertiesKindEnum.js";
 
 export type BuildingCreate = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   siteId: number;
   /**
    * @minLength 1

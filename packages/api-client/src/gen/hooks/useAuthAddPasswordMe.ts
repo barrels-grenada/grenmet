@@ -54,7 +54,7 @@ export function authAddPasswordMeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Add a password to an account that has none (it signs in with emailed codes). No current password is needed, only fresh proof of the mailbox: the session was opened by an emailed code or stepped up within AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit code from `/me/password/code`. An older session without a code gets 403 with `code: password_proof_required`. An account with an authenticator also needs a session that passed it. This session stays signed in; every other session ends, and the account is emailed a notice. An account that already has a password is refused (400): use change password.
+ * @description Add a password to an account that has none (it signs in with emailed codes). No current password is needed, only fresh proof of the mailbox: the session was opened by an emailed code or the person confirmed their identity within AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit code from `/me/password/code`. An older session without a code gets 403 with `code: password_proof_required`. An account with an authenticator also needs a session that passed it. This session stays signed in; every other session ends, and the account is emailed a notice. An account that already has a password is refused (400): use change password.
  * @summary Add a first password
  * {@link /api/v1/auth/users/me/password}
  */

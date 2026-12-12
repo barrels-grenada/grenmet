@@ -7,4 +7,18 @@ import * as z from "zod";
 
 export const clockRequestSchema = z.object({
   token: z.string().min(8).max(200),
+  idempotency_key: z
+    .union([
+      z
+        .string()
+        .min(8)
+        .max(100)
+        .regex(/^[A-Za-z0-9._:-]+$/),
+      z.null(),
+    ])
+    .optional(),
+  device_time: z.union([z.iso.datetime(), z.null()]).optional(),
+  location_accuracy_m: z
+    .union([z.number().min(0).max(100000), z.null()])
+    .optional(),
 });

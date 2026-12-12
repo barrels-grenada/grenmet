@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import account_notices, breached_passwords, service
+from src.auth import account_notices, breached_passwords, service, terms
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
@@ -35,13 +35,13 @@ from src.auth.lockout import (
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge, ExternalIdentity
 from src.auth.modern_schemas import (
+    AccountGoogleStart,
     AccountSecurityPublic,
     EmailConfirm,
     EmailRequest,
     GoogleChallengePublic,
     GoogleComplete,
     GoogleFinish,
-    GoogleStart,
     GoogleStartPublic,
     SecuritySessionPublic,
 )
@@ -302,7 +302,7 @@ def google_ready() -> None:
 
 
 async def google_start(
-    request: Request, session: SessionDep, body: GoogleStart
+    request: Request, session: SessionDep, body: AccountGoogleStart
 ) -> GoogleStartPublic:
     _ = request
     google_ready()
@@ -310,7 +310,15 @@ async def google_start(
     state = await issue(
         session,
         "google",
-        data={"binding": body.browser_binding, "nonce": nonce, "verifier": verifier},
+        data={
+            "binding": body.browser_binding,
+            "nonce": nonce,
+            "verifier": verifier,
+            # What the person agreed to on the page; a new account needs the
+            # current versions (#3419).
+            "terms_version": body.terms_version,
+            "privacy_version": body.privacy_version,
+        },
         minutes=10,
     )
     await session.commit()
@@ -424,7 +432,10 @@ async def _address_is_erased(session: AsyncSession, email: str) -> bool:
 
 
 async def _create_google_member(
-    request: Request, session: AsyncSession, claims: dict[str, Any]
+    request: Request,
+    session: AsyncSession,
+    claims: dict[str, Any],
+    agreement: terms.Agreement,
 ) -> User:
     """Create the account for a verified Google email that matches nobody (#2513).
 
@@ -454,6 +465,8 @@ async def _create_google_member(
         raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
     if not await google_signup_ip_limit.allow(mail_limit_address(request)):
         raise AppException("Too many sign-ups. Try again later.", 429)
+    # The button the person pressed is the agreement; no account without it (#3419).
+    terms.require_given(agreement)
     try:
         user = await app_service._create_member(
             session,
@@ -504,8 +517,12 @@ async def google_complete(
         else await service.get_user_by_email(session=session, email=claims["email"])
     )
     created = False
+    agreement = terms.Agreement(
+        terms_version=state.data.get("terms_version"),
+        privacy_version=state.data.get("privacy_version"),
+    )
     if user is None and identity is None:
-        user = await _create_google_member(request, session, claims)
+        user = await _create_google_member(request, session, claims, agreement)
         created = True
     if not user or not user.is_active:
         raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
@@ -532,7 +549,14 @@ async def google_complete(
         session,
         "google-login",
         user_id=user.id,
-        data={"subject": claims["sub"], "email": user.email},
+        data={
+            "subject": claims["sub"],
+            "email": user.email,
+            # Recorded at google_finish, once any second factor has passed (#3419).
+            "created": created,
+            "terms_version": agreement.terms_version,
+            "privacy_version": agreement.privacy_version,
+        },
     )
     await session.commit()
     return GoogleChallengePublic(challenge=token, requires_totp=user.totp_enabled)
@@ -575,6 +599,14 @@ async def google_finish(
             )
         )
     user.email_verified_at = utc_now()
+    await terms.record_given(
+        session,
+        user.id,
+        terms.Agreement(
+            challenge.data.get("terms_version"), challenge.data.get("privacy_version")
+        ),
+        created=bool(challenge.data.get("created")),
+    )
     user_agent = request.headers.get("user-agent")
     ip_address = request_ip(request)
     new_device = remember_device(user, user_agent)
@@ -647,10 +679,7 @@ async def account_security(
         .all()
     )
     return AccountSecurityPublic(
-        privileged_mfa_required=user.is_superuser
-        or await service.has_effective_permission(
-            session=session, user=user, permission_key="user.manage"
-        ),
+        privileged_mfa_required=await service.holds_user_admin_key(session, user),
         privileged_mfa_enforced=auth_settings.AUTH_PRIVILEGED_MFA_MODE == "enforce",
         authenticator_storage_ready=bool(auth_settings.AUTH_TOTP_ENCRYPTION_KEYS),
         recovery_codes_remaining=len(user.mfa_recovery_hashes),

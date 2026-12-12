@@ -6,14 +6,23 @@ import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus, setMyUsername } from "@/lib/account-username-api";
 import {
+  ADDRESS_FIELDS,
+  type AddressFormState,
   apiFieldErrors,
+  type DateOfBirthFormState,
+  DOB_FIELDS,
+  DOB_LATER_ONLY_CODE,
+  DOB_REFUSED,
   isRateLimited,
   isSignedOut,
   NAME_FIELDS,
   type NameFormState,
+  PARISH_OPTIONS,
   PHONE_FIELDS,
   PHONE_HELP,
   type PhoneFormState,
+  PREFERRED_NAME_FIELDS,
+  type PreferredNameFormState,
   readField,
   SIGN_IN_AGAIN,
   TOO_MANY_CHANGES,
@@ -89,7 +98,57 @@ export async function saveNameAction(
     };
   }
   revalidateProfilePages();
-  redirect("/profile?saved=name");
+  // Inside the first-sign-in flow (#3427) go on to the next step; the target is fixed.
+  redirect(
+    readField(formData, "onboarding")
+      ? "/welcome?step=preferred"
+      : "/profile?saved=name"
+  );
+}
+
+/**
+ * Save or remove the preferred name (what the account greets them by). Blank
+ * removes it. Only the onboarding step posts here, so it goes on to the phone
+ * step. The value is never reported.
+ */
+export async function savePreferredNameAction(
+  _previous: PreferredNameFormState,
+  formData: FormData
+): Promise<PreferredNameFormState> {
+  const values = { preferred_name: readField(formData, "preferred_name") };
+  if (values.preferred_name.length > NAME_LIMIT) {
+    return {
+      fieldErrors: { preferred_name: `Use ${NAME_LIMIT} characters or fewer.` },
+      formError: null,
+      values,
+    };
+  }
+
+  const session = await requireSession("/welcome?step=preferred");
+  try {
+    await updateMyProfile(session.accessToken, {
+      preferred_name: values.preferred_name || null,
+    });
+  } catch (error) {
+    const fieldErrors = apiFieldErrors(error, PREFERRED_NAME_FIELDS);
+    if (Object.keys(fieldErrors).length > 0) {
+      return { fieldErrors, formError: null, values };
+    }
+    if (isRateLimited(error)) {
+      return { fieldErrors: {}, formError: TOO_MANY_CHANGES, values };
+    }
+    if (isSignedOut(error)) {
+      return { fieldErrors: {}, formError: SIGN_IN_AGAIN, values };
+    }
+    reportError(error, "account-profile-preferred-name");
+    return {
+      fieldErrors: {},
+      formError: "That could not be saved. Try again.",
+      values,
+    };
+  }
+  revalidateProfilePages();
+  redirect("/welcome?step=phone");
 }
 
 /**
@@ -133,8 +192,152 @@ export async function savePhoneAction(
     };
   }
   revalidateProfilePages();
+  if (readField(formData, "onboarding")) redirect("/welcome?step=address");
   redirect(
     values.phone ? "/profile?saved=phone" : "/profile?saved=phone-removed"
+  );
+}
+
+const LINE_LIMIT = 255;
+const TOWN_LIMIT = 100;
+
+function addressProblems(values: AddressFormState["values"]) {
+  const problems: AddressFormState["fieldErrors"] = {};
+  if (!values.line_1) problems.line_1 = "Enter the street and number.";
+  else if (values.line_1.length > LINE_LIMIT) {
+    problems.line_1 = `Use ${LINE_LIMIT} characters or fewer.`;
+  }
+  if (values.line_2.length > LINE_LIMIT) {
+    problems.line_2 = `Use ${LINE_LIMIT} characters or fewer.`;
+  }
+  if (!values.town) problems.town = "Enter the town or village.";
+  else if (values.town.length > TOWN_LIMIT) {
+    problems.town = `Use ${TOWN_LIMIT} characters or fewer.`;
+  }
+  if (!PARISH_OPTIONS.some((option) => option.value === values.parish)) {
+    problems.parish = "Choose the parish or island.";
+  }
+  return problems;
+}
+
+/**
+ * Save or remove the person's own postal address in Grenada. The "remove"
+ * button posts `intent=remove`. The API judges the values; what was typed is
+ * never reported or logged. Inside the first-sign-in flow a save goes on to the
+ * date of birth step (the target is fixed).
+ */
+export async function saveAddressAction(
+  _previous: AddressFormState,
+  formData: FormData
+): Promise<AddressFormState> {
+  const removing = readField(formData, "intent") === "remove";
+  const values = {
+    line_1: readField(formData, "line_1"),
+    line_2: readField(formData, "line_2"),
+    parish: readField(formData, "parish"),
+    town: readField(formData, "town"),
+  };
+  const problems = removing ? {} : addressProblems(values);
+  if (Object.keys(problems).length > 0) {
+    return { fieldErrors: problems, formError: null, values };
+  }
+
+  const parish = PARISH_OPTIONS.find(
+    (option) => option.value === values.parish
+  )?.value;
+  const session = await requireSession("/profile/address");
+  try {
+    await updateMyProfile(session.accessToken, {
+      address:
+        removing || !parish
+          ? null
+          : {
+              line_1: values.line_1,
+              line_2: values.line_2 || null,
+              parish,
+              town: values.town,
+            },
+    });
+  } catch (error) {
+    const fieldErrors = apiFieldErrors(error, ADDRESS_FIELDS);
+    if (Object.keys(fieldErrors).length > 0) {
+      return { fieldErrors, formError: null, values };
+    }
+    if (isRateLimited(error)) {
+      return { fieldErrors: {}, formError: TOO_MANY_CHANGES, values };
+    }
+    if (isSignedOut(error)) {
+      return { fieldErrors: {}, formError: SIGN_IN_AGAIN, values };
+    }
+    reportError(error, "account-profile-address");
+    return {
+      fieldErrors: {},
+      formError: "Your address could not be saved. Try again.",
+      values,
+    };
+  }
+  revalidateProfilePages();
+  if (readField(formData, "onboarding")) redirect("/welcome?step=dob");
+  redirect(
+    removing ? "/profile?saved=address-removed" : "/profile?saved=address"
+  );
+}
+
+const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/u;
+
+/**
+ * Save or remove the person's own date of birth. The "remove" button posts
+ * `intent=remove`. The API judges the date and the later-only rule (a 403 is
+ * that rule, not a sign-out); the date is never reported or logged.
+ */
+export async function saveDateOfBirthAction(
+  _previous: DateOfBirthFormState,
+  formData: FormData
+): Promise<DateOfBirthFormState> {
+  const removing = readField(formData, "intent") === "remove";
+  const values = {
+    date_of_birth: removing ? "" : readField(formData, "date_of_birth"),
+  };
+  if (!(removing || DATE_SHAPE.test(values.date_of_birth))) {
+    return {
+      fieldErrors: { date_of_birth: "Enter a date of birth." },
+      formError: null,
+      values,
+    };
+  }
+
+  const session = await requireSession("/profile/date-of-birth");
+  try {
+    await updateMyProfile(session.accessToken, {
+      date_of_birth: removing ? null : values.date_of_birth,
+    });
+  } catch (error) {
+    const fieldErrors = apiFieldErrors(error, DOB_FIELDS);
+    if (Object.keys(fieldErrors).length > 0) {
+      return { fieldErrors, formError: null, values };
+    }
+    if (isAuthApiError(error) && error.code === DOB_LATER_ONLY_CODE) {
+      return { fieldErrors: {}, formError: DOB_REFUSED, values };
+    }
+    if (isRateLimited(error)) {
+      return { fieldErrors: {}, formError: TOO_MANY_CHANGES, values };
+    }
+    if (isSignedOut(error)) {
+      return { fieldErrors: {}, formError: SIGN_IN_AGAIN, values };
+    }
+    reportError(error, "account-profile-date-of-birth");
+    return {
+      fieldErrors: {},
+      formError: "Your date of birth could not be saved. Try again.",
+      values,
+    };
+  }
+  revalidateProfilePages();
+  if (readField(formData, "onboarding")) redirect("/welcome?step=photo");
+  redirect(
+    removing
+      ? "/profile?saved=date-of-birth-removed"
+      : "/profile?saved=date-of-birth"
   );
 }
 

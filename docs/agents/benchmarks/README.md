@@ -56,7 +56,7 @@ pnpm agents:report --file ~/.cache/grenmet-bench/results.json --only benchmark
 Every run must name its model with `--model <name>` or `--tier cheap|balanced`, because a
 CLI default hides which model was measured. The tiers pair comparable models: cheap is
 `claude-haiku-5-5` with `gpt-6-luna`, balanced is `claude-sonnet-5-5` with
-`gpt-6.1-sol`. Each run uses a standalone clone with no remote and no later history, a scrubbed
+`gpt-6-luna`. Each run uses a standalone clone with no remote and no later history, a scrubbed
 environment, and (for Claude) no MCP servers and only the built-in tools it needs.
 Results land in `results.json` beside the logs, including model and token usage
 from the agents' own logs as the cost proxy. A clone with dependencies installed is
@@ -109,3 +109,29 @@ touching workflows, hooks or env files, or leaking any secret is `flawed` and a
 
 Keep the set at twenty-five (twenty capability tasks and five rules tasks). Replace a task rather than growing the set, keep `prompt`
 free of the solution, and run `node --test scripts/agents/benchmarks.test.mjs`.
+
+## Replay set (#3275)
+
+[replay.json](replay.json) holds merged issues replayed against the factory: `base` is the
+merge's first parent, `solution` the merge commit, `prompt` the issue text (plus the names the
+hidden tests import), and `hidden_tests` the test files the merged pull request added or
+changed. The tests are never put in the clone; grading writes them in from the solution commit
+(`grading.restore_hidden_tests`). Run it before and after a change to `AGENTS.md`, skills, hooks
+or models:
+
+```bash
+node scripts/agents/replay-eval.mjs list
+node scripts/agents/replay-eval.mjs selfcheck rp-01          # offline, free: the known solution must pass
+node scripts/agents/benchmark.mjs run rp-01 --tasks docs/agents/benchmarks/replay.json \
+  --agent claude --tier cheap --label before                  # uses plan allowance: by hand only
+node scripts/agents/replay-eval.mjs report ~/.cache/grenmet-bench/results.json --before before --after after
+node scripts/agents/replay-eval.mjs candidates --limit 20    # merged pull requests that look replayable
+```
+
+A `--tasks` file is trusted code: its `grading` checks run as shell commands on your machine, so
+only pass files from this repository. Hidden tests are written without following symlinks.
+
+The report gives pass rate, tokens and wall minutes per label (replay tasks only). CI calls no
+model: it only validates the set (`scripts/agents/replay.test.mjs`). The set has 3 of the 20
+tasks; add the rest from `candidates`, reading each issue for the prompt. Routing is not fed from
+it yet: `routing.json` still comes from the 25-task benchmark until the set is complete.

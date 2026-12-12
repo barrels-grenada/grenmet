@@ -69,6 +69,10 @@ const accountUrl = vi.hoisted(() =>
 );
 vi.mock("@/lib/account-links", () => ({ accountPageUrl: accountUrl }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+const agreeDestination = vi.hoisted(() =>
+  vi.fn((): Promise<string | null> => Promise.resolve(null))
+);
+vi.mock("@/lib/terms-api", () => ({ agreeDestination }));
 
 import Home, { generateMetadata } from "./page";
 
@@ -137,7 +141,9 @@ it("keeps the password route behind 'More ways to sign in', after the code and G
     "href",
     "/?app=gaa-admin&method=password&returnTo=%2Fdashboard"
   );
-  const google = screen.getByRole("link", { name: "Continue with Google" });
+  const google = screen.getByRole("link", {
+    name: "Continue with Google",
+  });
   const controls = Array.from(document.querySelectorAll("a, summary"));
   expect(controls.indexOf(google)).toBeLessThan(controls.indexOf(more));
 });
@@ -390,4 +396,18 @@ describe("signed-in visitors", () => {
     expect(await attempt({})).toBe("rendered");
     expect(redirect).not.toHaveBeenCalled();
   });
+});
+
+it("sends a signed-in visitor to the Agree screen first when the Terms changed (#3419)", async () => {
+  exchange.mockResolvedValue({ access_token: "token" });
+  agreeDestination.mockResolvedValueOnce("/agree?returnTo=%2Fcontinue");
+  await expect(
+    Home({
+      searchParams: Promise.resolve({ returnTo: "/continue?app=events" }),
+    })
+  ).rejects.toThrow("REDIRECT:/agree?returnTo=%2Fcontinue");
+  expect(agreeDestination).toHaveBeenCalledWith(
+    "token",
+    "/continue?app=events"
+  );
 });

@@ -2014,7 +2014,7 @@
         },
         "staging": {
           "origin": "https://shopkeeper.staging.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2041,7 +2041,7 @@
         },
         "production": {
           "origin": "https://shopkeeper.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2106,7 +2106,7 @@
         },
         "staging": {
           "origin": "https://salesbus.staging.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2133,7 +2133,7 @@
         },
         "production": {
           "origin": "https://salesbus.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2156,6 +2156,98 @@
             "monitorId": null,
             "deliveryEvidence": [],
             "reason": "Not live yet: the probe runner skips this host until deployment is set to unverified, after the owner's launch steps (issue #2697)."
+          }
+        }
+      },
+      "expectedBody": null
+    },
+    {
+      "id": "janitor",
+      "owner": "barrels",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": "barrels-grenada/grenmet",
+      "platform": "cloudflare-pages",
+      "publicAnalytics": false,
+      "healthPath": "/",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": "http://localhost:3061",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://janitor.staging.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Live on staging since 11 Dec 2026; the probe runner checks this host and no separate monitor exists yet (docs/deployment.md, issue #2891)."
+          }
+        },
+        "production": {
+          "origin": "https://janitor.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the app raises the phone-app kit's error event only and has no intake (issue #1703 covers the Printix scanner alone). Uptime is the probe runner only."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not live yet: the probe runner skips this host until deployment is set to unverified, after the owner's launch steps (docs/deployment.md, issue #2891)."
           }
         }
       },

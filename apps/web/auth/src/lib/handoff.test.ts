@@ -12,6 +12,7 @@ import {
   handoffRequestFromReturnTo,
   parseHandoffRequest,
   startHandoff,
+  withoutPrompt,
 } from "./handoff";
 
 const STATE = "s".repeat(32);
@@ -27,6 +28,109 @@ describe("parseHandoffRequest", () => {
     expect(parseHandoffRequest("events/../x", STATE)).toBeNull();
     expect(parseHandoffRequest(null, STATE)).toBeNull();
     expect(continuePath(request)).toBe(`/continue?app=events&state=${STATE}`);
+  });
+});
+
+const CHALLENGE = "c".repeat(43);
+const REDIRECT = "https://salesbus.barrels.gd/auth/return";
+const pkce = {
+  codeChallenge: CHALLENGE,
+  codeChallengeMethod: "S256",
+  redirectUri: REDIRECT,
+};
+
+describe("public client (PKCE) requests", () => {
+  it("keeps challenge and return address, and carries them through sign-in", () => {
+    const parsed = parseHandoffRequest("salesbus", STATE, pkce);
+    expect(parsed).toEqual({
+      app: "salesbus",
+      state: STATE,
+      codeChallenge: CHALLENGE,
+      redirectUri: REDIRECT,
+    });
+    const path = continuePath(parsed as NonNullable<typeof parsed>);
+    expect(path).toContain("code_challenge_method=S256");
+    expect(handoffRequestFromReturnTo(path)).toEqual(parsed);
+  });
+
+  it("refuses plain, a partial set and a malformed challenge", () => {
+    for (const bad of [
+      { ...pkce, codeChallengeMethod: "plain" },
+      { ...pkce, codeChallengeMethod: null },
+      { ...pkce, redirectUri: null },
+      { ...pkce, codeChallenge: null },
+      { ...pkce, codeChallenge: "short" },
+    ]) {
+      expect(parseHandoffRequest("salesbus", STATE, bad)).toBeNull();
+    }
+  });
+
+  it("sends the challenge to FastAPI and redirects only to the address it returns", async () => {
+    authApiFetch.mockResolvedValueOnce({
+      code: "one-use",
+      callback_url: REDIRECT,
+    });
+    const parsed = parseHandoffRequest("salesbus", STATE, pkce);
+    const result = await startHandoff(
+      parsed as NonNullable<typeof parsed>,
+      "account-session"
+    );
+    expect(authApiFetch.mock.calls[0]?.[3]?.body).toEqual({
+      session_token: "account-session",
+      state: STATE,
+      join: false,
+      code_challenge: CHALLENGE,
+      code_challenge_method: "S256",
+      redirect_uri: REDIRECT,
+    });
+    expect(result).toEqual({
+      kind: "redirect",
+      url: `${REDIRECT}?code=one-use&state=${STATE}`,
+    });
+  });
+
+  it("shows the unavailable notice when FastAPI refuses the address", async () => {
+    authApiFetch.mockRejectedValueOnce(
+      new AuthApiError(
+        400,
+        "That return address is not registered for this app."
+      )
+    );
+    expect(
+      await startHandoff(
+        {
+          app: "salesbus",
+          state: STATE,
+          codeChallenge: CHALLENGE,
+          redirectUri: REDIRECT,
+        },
+        "account-session"
+      )
+    ).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("prompt=login", () => {
+  it("is read, carried in continuePath, and dropped by withoutPrompt", () => {
+    const parsed = parseHandoffRequest("salesbus", STATE, {
+      ...pkce,
+      prompt: "login",
+    });
+    expect(parsed).toMatchObject({ promptLogin: true });
+    const path = continuePath(parsed as NonNullable<typeof parsed>);
+    expect(path).toContain("prompt=login");
+    expect(handoffRequestFromReturnTo(path)).toMatchObject({
+      promptLogin: true,
+    });
+    const plain = withoutPrompt(parsed as NonNullable<typeof parsed>);
+    expect(plain.promptLogin).toBeUndefined();
+    expect(continuePath(plain)).not.toContain("prompt");
+  });
+
+  it("ignores any other prompt value", () => {
+    expect(
+      parseHandoffRequest("salesbus", STATE, { ...pkce, prompt: "none" })
+    ).not.toHaveProperty("promptLogin");
   });
 });
 

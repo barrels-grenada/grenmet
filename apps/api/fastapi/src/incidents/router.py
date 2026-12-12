@@ -7,7 +7,7 @@ needs the ``incidents`` entitlement and the caller the key each route names:
 - ``incidents.incidents.write``: report, edit and open an incident, add timeline
   actions and notes, tick checklist items;
 - ``incidents.incidents.private``: see and write private notes;
-- ``incidents.incidents.manage``: close and reopen;
+- ``incidents.incidents.close`` and ``.reopen``: close and reopen (each its own key; ``.manage`` is retired from routes);
 - ``incidents.settings.manage``: categories, managers and checklists.
 
 Owners and admins hold every key. No superuser bypass. Routers commit; service
@@ -80,8 +80,11 @@ IncidentsReader = Annotated[
 IncidentsWriter = Annotated[
     OrgContext, Depends(require_org_permission("incidents.incidents.write"))
 ]
-IncidentsManager = Annotated[
-    OrgContext, Depends(require_org_permission("incidents.incidents.manage"))
+IncidentsCloser = Annotated[
+    OrgContext, Depends(require_org_permission("incidents.incidents.close"))
+]
+IncidentsReopener = Annotated[
+    OrgContext, Depends(require_org_permission("incidents.incidents.reopen"))
 ]
 IncidentsSettings = Annotated[
     OrgContext, Depends(require_org_permission("incidents.settings.manage"))
@@ -489,14 +492,14 @@ async def open_incident(
     response_model=IncidentDetail,
     summary="Close an incident",
     description=(
-        "Needs `incidents.incidents.manage`. Refused with 409 while a required "
+        "Needs `incidents.incidents.close`. Refused with 409 while a required "
         "checklist item is not done. Closing locks the incident."
     ),
     operation_id="incidentsCloseIncident",
     responses=WRITE_ERRORS,
 )
 async def close_incident(
-    *, session: SessionDep, org: IncidentsManager, incident_id: str
+    *, session: SessionDep, org: IncidentsCloser, incident_id: str
 ) -> Any:
     incident = await service.close_incident(
         session,
@@ -513,7 +516,7 @@ async def close_incident(
     response_model=IncidentDetail,
     summary="Reopen a closed incident",
     description=(
-        "Needs `incidents.incidents.manage` and a reason, which goes on the "
+        "Needs `incidents.incidents.reopen` and a reason, which goes on the "
         "timeline and the operations log."
     ),
     operation_id="incidentsReopenIncident",
@@ -522,7 +525,7 @@ async def close_incident(
 async def reopen_incident(
     *,
     session: SessionDep,
-    org: IncidentsManager,
+    org: IncidentsReopener,
     incident_id: str,
     payload: IncidentReopen,
 ) -> Any:

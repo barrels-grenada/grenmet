@@ -6,16 +6,16 @@ titles or descriptions. Floating and unknown-zone times use the business zone.
 """
 
 import time
-from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from src.bookings import ics_reader
+from tests.naive_time import naive_utc
 
 GRENADA = ZoneInfo("America/Grenada")
-WINDOW_START = datetime(2026, 12, 1, 0, 0)
-WINDOW_END = datetime(2027, 6, 1, 0, 0)
+WINDOW_START = naive_utc(2026, 12, 1, 0, 0)
+WINDOW_END = naive_utc(2027, 6, 1, 0, 0)
 
 
 def _calendar(*events: str) -> bytes:
@@ -49,7 +49,7 @@ def test_timed_utc_event_is_kept_as_naive_utc() -> None:
             )
         )
     )
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
     assert reading.recurring_skipped == 0
 
 
@@ -63,7 +63,7 @@ def test_tzid_event_is_converted_from_its_own_zone() -> None:
             )
         )
     )
-    assert reading.busy == [(datetime(2026, 12, 5, 14), datetime(2026, 12, 5, 15))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 14), naive_utc(2026, 12, 5, 15))]
 
 
 def test_unknown_tzid_falls_back_to_the_business_zone() -> None:
@@ -76,14 +76,16 @@ def test_unknown_tzid_falls_back_to_the_business_zone() -> None:
         )
     )
     # Business zone Grenada is UTC-4 with no daylight saving.
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 def test_floating_time_uses_the_business_zone() -> None:
     reading = _read(
         _calendar(_event("DTSTART:20261205T090000", "DTEND:20261205T093000"))
     )
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 13, 30))]
+    assert reading.busy == [
+        (naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 13, 30))
+    ]
 
 
 def test_all_day_event_blocks_the_whole_local_day() -> None:
@@ -91,17 +93,19 @@ def test_all_day_event_blocks_the_whole_local_day() -> None:
         _calendar(_event("DTSTART;VALUE=DATE:20261224", "DTEND;VALUE=DATE:20261226"))
     )
     # Local midnight 24 Dec to local midnight 26 Dec, in UTC.
-    assert reading.busy == [(datetime(2026, 12, 24, 4), datetime(2026, 12, 26, 4))]
+    assert reading.busy == [(naive_utc(2026, 12, 24, 4), naive_utc(2026, 12, 26, 4))]
 
 
 def test_all_day_event_without_end_is_one_day() -> None:
     reading = _read(_calendar(_event("DTSTART;VALUE=DATE:20261224")))
-    assert reading.busy == [(datetime(2026, 12, 24, 4), datetime(2026, 12, 25, 4))]
+    assert reading.busy == [(naive_utc(2026, 12, 24, 4), naive_utc(2026, 12, 25, 4))]
 
 
 def test_duration_instead_of_end() -> None:
     reading = _read(_calendar(_event("DTSTART:20261205T130000Z", "DURATION:PT1H30M")))
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14, 30))]
+    assert reading.busy == [
+        (naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14, 30))
+    ]
 
 
 def test_transparent_and_cancelled_events_are_skipped() -> None:
@@ -120,7 +124,7 @@ def test_transparent_and_cancelled_events_are_skipped() -> None:
             ),
         )
     )
-    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 17), naive_utc(2026, 12, 5, 18))]
 
 
 def test_folded_lines_are_unfolded_before_reading() -> None:
@@ -133,7 +137,7 @@ def test_folded_lines_are_unfolded_before_reading() -> None:
         "END:VEVENT"
     )
     reading = _read(body)
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 def test_lf_only_line_endings_are_accepted() -> None:
@@ -141,7 +145,9 @@ def test_lf_only_line_endings_are_accepted() -> None:
         b"BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261205T130000Z\n"
         b"DTEND:20261205T140000Z\nEND:VEVENT\nEND:VCALENDAR\n"
     )
-    assert _read(body).busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert _read(body).busy == [
+        (naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))
+    ]
 
 
 def test_events_outside_the_window_and_zero_length_are_dropped() -> None:
@@ -153,7 +159,7 @@ def test_events_outside_the_window_and_zero_length_are_dropped() -> None:
             _event("DTSTART:20261205T130000Z", "DTEND:20261205T140000Z"),
         )
     )
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 def test_titles_and_descriptions_are_never_returned() -> None:
@@ -187,7 +193,7 @@ def test_garbage_event_values_are_skipped_not_raised() -> None:
             _event("DTSTART:20261205T170000Z", "DTEND:20261205T180000Z"),
         )
     )
-    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 17), naive_utc(2026, 12, 5, 18))]
 
 
 # --- Hostile dates and sizes (#1977 security review) ----------------------------
@@ -230,7 +236,7 @@ def test_a_bad_event_does_not_hide_the_good_ones() -> None:
             _event("DTSTART:20261205T170000Z", "DTEND:20261205T180000Z"),
         )
     )
-    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 17), naive_utc(2026, 12, 5, 18))]
     assert reading.invalid_events == 1
 
 
@@ -241,14 +247,14 @@ def test_busy_time_is_clipped_to_the_horizon() -> None:
         )
     )
     # Window ends 2027-06-01; this one fits, so nothing is clipped here.
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 20))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 20))]
     short = ics_reader.read_busy(
         _calendar(_event("DTSTART:20261205T130000Z", "DTEND:20261205T200000Z")),
         zone=GRENADA,
-        window_start=datetime(2026, 12, 5, 14),
-        window_end=datetime(2026, 12, 5, 15),
+        window_start=naive_utc(2026, 12, 5, 14),
+        window_end=naive_utc(2026, 12, 5, 15),
     )
-    assert short.busy == [(datetime(2026, 12, 5, 14), datetime(2026, 12, 5, 15))]
+    assert short.busy == [(naive_utc(2026, 12, 5, 14), naive_utc(2026, 12, 5, 15))]
 
 
 def test_a_large_folded_body_is_read_in_linear_time() -> None:
@@ -260,7 +266,7 @@ def test_a_large_folded_body_is_read_in_linear_time() -> None:
     started = time.perf_counter()
     reading = _read(body)
     elapsed = time.perf_counter() - started
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
     assert elapsed < 2.0, f"unfolding took {elapsed:.2f}s"
 
 
@@ -269,7 +275,7 @@ def test_a_utf8_byte_order_mark_before_begin_is_accepted() -> None:
         _event("DTSTART:20261205T130000Z", "DTEND:20261205T140000Z")
     )
     reading = _read(body)
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 # --- Structure and dates (#1977 review) -----------------------------------------
@@ -294,7 +300,7 @@ def test_an_unusable_event_is_counted_and_a_valid_one_is_kept(
         )
     )
     assert reading.invalid_events == 1
-    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 17), naive_utc(2026, 12, 5, 18))]
 
 
 def test_properties_of_nested_components_do_not_leak_into_the_event() -> None:
@@ -310,7 +316,7 @@ def test_properties_of_nested_components_do_not_leak_into_the_event() -> None:
         "END:VEVENT"
     )
     reading = _read(body)
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 @pytest.mark.parametrize(
@@ -343,10 +349,10 @@ def test_a_day_across_a_daylight_saving_change_is_still_one_wall_clock_day() -> 
             _event("DTSTART:20260307T090000", "DURATION:P1D"),
         ),
         zone=ZoneInfo("America/New_York"),
-        window_start=datetime(2026, 3, 1),
-        window_end=datetime(2026, 4, 1),
+        window_start=naive_utc(2026, 3, 1),
+        window_end=naive_utc(2026, 4, 1),
     )
-    assert reading.busy == [(datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 13))]
+    assert reading.busy == [(naive_utc(2026, 3, 7, 14), naive_utc(2026, 3, 8, 13))]
 
 
 def test_a_huge_duration_is_skipped_and_counted() -> None:
@@ -357,7 +363,7 @@ def test_a_huge_duration_is_skipped_and_counted() -> None:
         )
     )
     assert reading.invalid_events == 1
-    assert reading.busy == [(datetime(2026, 12, 5, 17), datetime(2026, 12, 5, 18))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 17), naive_utc(2026, 12, 5, 18))]
 
 
 def test_a_quoted_parameter_value_may_contain_a_colon() -> None:
@@ -369,7 +375,7 @@ def test_a_quoted_parameter_value_may_contain_a_colon() -> None:
             )
         )
     )
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 def test_a_quoted_parameter_value_may_contain_a_semicolon() -> None:
@@ -383,7 +389,7 @@ def test_a_quoted_parameter_value_may_contain_a_semicolon() -> None:
     )
     # Floating 09:00 is the business zone (Grenada, UTC-4): 13:00 UTC. 10:00 in New
     # York in December (UTC-5) is 15:00 UTC.
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 15))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 15))]
 
 
 def test_weekly_series_is_expanded_to_the_window() -> None:
@@ -401,10 +407,10 @@ def test_weekly_series_is_expanded_to_the_window() -> None:
     assert reading.recurring_skipped == 0
     assert len(reading.busy) == 27
     # The series' occurrences come first, in order; the plain event is last.
-    assert reading.busy[0] == (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))
-    assert reading.busy[1] == (datetime(2026, 12, 12, 13), datetime(2026, 12, 12, 14))
-    assert reading.busy[25] == (datetime(2027, 5, 29, 13), datetime(2027, 5, 29, 14))
-    assert reading.busy[-1] == (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14))
+    assert reading.busy[0] == (naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))
+    assert reading.busy[1] == (naive_utc(2026, 12, 12, 13), naive_utc(2026, 12, 12, 14))
+    assert reading.busy[25] == (naive_utc(2027, 5, 29, 13), naive_utc(2027, 5, 29, 14))
+    assert reading.busy[-1] == (naive_utc(2026, 12, 6, 13), naive_utc(2026, 12, 6, 14))
 
 
 def test_until_is_inclusive_and_count_includes_dtstart() -> None:
@@ -418,9 +424,9 @@ def test_until_is_inclusive_and_count_includes_dtstart() -> None:
         )
     )
     assert [start for start, _ in until.busy] == [
-        datetime(2026, 12, 5, 13),
-        datetime(2026, 12, 6, 13),
-        datetime(2026, 12, 7, 13),
+        naive_utc(2026, 12, 5, 13),
+        naive_utc(2026, 12, 6, 13),
+        naive_utc(2026, 12, 7, 13),
     ]
     counted = _read(
         _calendar(
@@ -432,9 +438,9 @@ def test_until_is_inclusive_and_count_includes_dtstart() -> None:
         )
     )
     assert [start for start, _ in counted.busy] == [
-        datetime(2026, 12, 5, 13),
-        datetime(2026, 12, 12, 13),
-        datetime(2026, 12, 19, 13),
+        naive_utc(2026, 12, 5, 13),
+        naive_utc(2026, 12, 12, 13),
+        naive_utc(2026, 12, 19, 13),
     ]
 
 
@@ -449,9 +455,9 @@ def test_interval_steps_whole_periods() -> None:
         )
     )
     assert [start for start, _ in reading.busy] == [
-        datetime(2026, 12, 5, 13),
-        datetime(2026, 12, 19, 13),
-        datetime(2027, 1, 2, 13),
+        naive_utc(2026, 12, 5, 13),
+        naive_utc(2026, 12, 19, 13),
+        naive_utc(2027, 1, 2, 13),
     ]
 
 
@@ -468,8 +474,8 @@ def test_exdate_removes_one_occurrence_and_still_counts_toward_count() -> None:
     )
     assert reading.recurring_skipped == 0
     assert [start for start, _ in reading.busy] == [
-        datetime(2026, 12, 5, 13),
-        datetime(2026, 12, 19, 13),
+        naive_utc(2026, 12, 5, 13),
+        naive_utc(2026, 12, 19, 13),
     ]
 
 
@@ -486,8 +492,8 @@ def test_all_day_series_with_a_date_exdate() -> None:
     )
     # Local midnight in Grenada (UTC-4) is 04:00 UTC; each day is one occurrence.
     assert reading.busy == [
-        (datetime(2026, 12, 5, 4), datetime(2026, 12, 6, 4)),
-        (datetime(2026, 12, 7, 4), datetime(2026, 12, 8, 4)),
+        (naive_utc(2026, 12, 5, 4), naive_utc(2026, 12, 6, 4)),
+        (naive_utc(2026, 12, 7, 4), naive_utc(2026, 12, 8, 4)),
     ]
 
 
@@ -518,7 +524,7 @@ def test_a_daily_series_begun_long_ago_is_walked_from_the_window() -> None:
     assert reading.recurring_skipped == 0
     # 1 Dec 2026 to 31 May 2027 inclusive: 182 days.
     assert len(reading.busy) == 182
-    assert reading.busy[0] == (datetime(2026, 12, 1, 13), datetime(2026, 12, 1, 14))
+    assert reading.busy[0] == (naive_utc(2026, 12, 1, 13), naive_utc(2026, 12, 1, 14))
 
 
 def test_monthly_occurrences_before_the_window_are_counted_not_kept() -> None:
@@ -532,8 +538,8 @@ def test_monthly_occurrences_before_the_window_are_counted_not_kept() -> None:
         )
     )
     assert reading.busy == [
-        (datetime(2026, 12, 15, 13), datetime(2026, 12, 15, 14)),
-        (datetime(2027, 1, 15, 13), datetime(2027, 1, 15, 14)),
+        (naive_utc(2026, 12, 15, 13), naive_utc(2026, 12, 15, 14)),
+        (naive_utc(2027, 1, 15, 13), naive_utc(2027, 1, 15, 14)),
     ]
 
 
@@ -549,9 +555,9 @@ def test_weekly_wall_clock_time_survives_a_daylight_saving_change() -> None:
     )
     # 10:00 New York is 15:00 UTC before the 14 March change and 14:00 UTC after it.
     assert [start for start, _ in reading.busy] == [
-        datetime(2027, 3, 1, 15),
-        datetime(2027, 3, 8, 15),
-        datetime(2027, 3, 15, 14),
+        naive_utc(2027, 3, 1, 15),
+        naive_utc(2027, 3, 8, 15),
+        naive_utc(2027, 3, 15, 14),
     ]
 
 
@@ -566,7 +572,7 @@ def test_an_unsupported_rule_blocks_only_its_first_occurrence() -> None:
         )
     )
     assert reading.recurring_skipped == 1
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 def test_the_feed_occurrence_budget_stops_one_series_and_is_reported(
@@ -586,8 +592,8 @@ def test_the_feed_occurrence_budget_stops_one_series_and_is_reported(
     # Five occurrences fit the budget; the series is reported as not fully expanded.
     assert reading.recurring_skipped == 1
     assert len(reading.busy) == 6
-    assert reading.busy[0] == (datetime(2026, 12, 1, 13), datetime(2026, 12, 1, 14))
-    assert (datetime(2026, 12, 3, 15), datetime(2026, 12, 3, 16)) in reading.busy
+    assert reading.busy[0] == (naive_utc(2026, 12, 1, 13), naive_utc(2026, 12, 1, 14))
+    assert (naive_utc(2026, 12, 3, 15), naive_utc(2026, 12, 3, 16)) in reading.busy
 
 
 def test_rdate_adds_occurrences_to_the_series() -> None:
@@ -602,9 +608,9 @@ def test_rdate_adds_occurrences_to_the_series() -> None:
     )
     assert reading.recurring_skipped == 0
     assert [start for start, _ in reading.busy] == [
-        datetime(2026, 12, 5, 13),
-        datetime(2026, 12, 10, 13),
-        datetime(2026, 12, 15, 13),
+        naive_utc(2026, 12, 5, 13),
+        naive_utc(2026, 12, 10, 13),
+        naive_utc(2026, 12, 15, 13),
     ]
 
 
@@ -623,8 +629,8 @@ def test_a_huge_interval_does_not_abort_the_read() -> None:
     )
     assert reading.recurring_skipped == 1
     assert reading.busy == [
-        (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14)),
-        (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14)),
+        (naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14)),
+        (naive_utc(2026, 12, 6, 13), naive_utc(2026, 12, 6, 14)),
     ]
 
 
@@ -640,7 +646,7 @@ def test_a_multi_day_occurrence_begun_before_the_window_still_blocks_it() -> Non
             )
         )
     )
-    assert reading.busy[0] == (datetime(2026, 12, 1, 0), datetime(2026, 12, 1, 13))
+    assert reading.busy[0] == (naive_utc(2026, 12, 1, 0), naive_utc(2026, 12, 1, 13))
 
 
 def test_the_feed_period_budget_stops_further_walks_and_is_reported(
@@ -674,12 +680,12 @@ def test_an_rdate_outside_the_representable_range_does_not_abort_the_read() -> N
         )
     )
     assert reading.recurring_skipped == 1
-    assert reading.busy[0] == (datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))
-    assert reading.busy[-1] == (datetime(2026, 12, 6, 13), datetime(2026, 12, 6, 14))
+    assert reading.busy[0] == (naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))
+    assert reading.busy[-1] == (naive_utc(2026, 12, 6, 13), naive_utc(2026, 12, 6, 14))
 
 
 NEW_YORK = ZoneInfo("America/New_York")
-DST_WINDOW = (datetime(2026, 3, 1), datetime(2026, 4, 1))
+DST_WINDOW = (naive_utc(2026, 3, 1), naive_utc(2026, 4, 1))
 
 
 def _read_new_york(*events: str):
@@ -704,7 +710,7 @@ def test_rdate_period_keeps_its_own_end() -> None:
         )
     )
     assert reading.recurring_skipped == 0
-    assert (datetime(2026, 12, 10, 13), datetime(2026, 12, 10, 17)) in reading.busy
+    assert (naive_utc(2026, 12, 10, 13), naive_utc(2026, 12, 10, 17)) in reading.busy
 
 
 def test_rdate_period_with_a_duration_keeps_that_length() -> None:
@@ -718,7 +724,10 @@ def test_rdate_period_with_a_duration_keeps_that_length() -> None:
         )
     )
     assert reading.recurring_skipped == 0
-    assert (datetime(2026, 12, 10, 13), datetime(2026, 12, 10, 15, 30)) in reading.busy
+    assert (
+        naive_utc(2026, 12, 10, 13),
+        naive_utc(2026, 12, 10, 15, 30),
+    ) in reading.busy
 
 
 def test_rdate_period_with_a_nominal_day_ends_at_the_same_local_time() -> None:
@@ -731,7 +740,7 @@ def test_rdate_period_with_a_nominal_day_ends_at_the_same_local_time() -> None:
         ),
     )
     assert reading.recurring_skipped == 0
-    assert (datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 13)) in reading.busy
+    assert (naive_utc(2026, 3, 7, 14), naive_utc(2026, 3, 8, 13)) in reading.busy
 
 
 def test_rdate_period_that_ends_before_it_starts_marks_the_series_incomplete() -> None:
@@ -745,7 +754,7 @@ def test_rdate_period_that_ends_before_it_starts_marks_the_series_incomplete() -
         )
     )
     assert reading.recurring_skipped == 1
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 def test_rdate_period_with_an_unreadable_end_marks_the_series_incomplete() -> None:
@@ -759,7 +768,7 @@ def test_rdate_period_with_an_unreadable_end_marks_the_series_incomplete() -> No
         )
     )
     assert reading.recurring_skipped == 1
-    assert reading.busy == [(datetime(2026, 12, 5, 13), datetime(2026, 12, 5, 14))]
+    assert reading.busy == [(naive_utc(2026, 12, 5, 13), naive_utc(2026, 12, 5, 14))]
 
 
 def test_a_nominal_day_duration_ends_each_occurrence_at_the_same_local_time() -> None:
@@ -774,9 +783,9 @@ def test_a_nominal_day_duration_ends_each_occurrence_at_the_same_local_time() ->
     )
     assert reading.recurring_skipped == 0
     assert reading.busy == [
-        (datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 13)),
-        (datetime(2026, 3, 8, 13), datetime(2026, 3, 9, 13)),
-        (datetime(2026, 3, 9, 13), datetime(2026, 3, 10, 13)),
+        (naive_utc(2026, 3, 7, 14), naive_utc(2026, 3, 8, 13)),
+        (naive_utc(2026, 3, 8, 13), naive_utc(2026, 3, 9, 13)),
+        (naive_utc(2026, 3, 9, 13), naive_utc(2026, 3, 10, 13)),
     ]
 
 
@@ -789,8 +798,8 @@ def test_a_nominal_week_duration_ends_each_occurrence_at_the_same_local_time() -
         ),
     )
     assert reading.busy == [
-        (datetime(2026, 3, 1, 14), datetime(2026, 3, 8, 13)),
-        (datetime(2026, 3, 8, 13), datetime(2026, 3, 15, 13)),
+        (naive_utc(2026, 3, 1, 14), naive_utc(2026, 3, 8, 13)),
+        (naive_utc(2026, 3, 8, 13), naive_utc(2026, 3, 15, 13)),
     ]
 
 
@@ -803,8 +812,8 @@ def test_exact_hours_stay_exact_across_a_daylight_saving_change() -> None:
         ),
     )
     assert reading.busy == [
-        (datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 14)),
-        (datetime(2026, 3, 8, 13), datetime(2026, 3, 9, 13)),
+        (naive_utc(2026, 3, 7, 14), naive_utc(2026, 3, 8, 14)),
+        (naive_utc(2026, 3, 8, 13), naive_utc(2026, 3, 9, 13)),
     ]
 
 
@@ -818,8 +827,8 @@ def test_a_dtend_difference_stays_exact_across_a_daylight_saving_change() -> Non
         ),
     )
     assert reading.busy == [
-        (datetime(2026, 3, 7, 14), datetime(2026, 3, 8, 13)),
-        (datetime(2026, 3, 8, 13), datetime(2026, 3, 9, 12)),
+        (naive_utc(2026, 3, 7, 14), naive_utc(2026, 3, 8, 13)),
+        (naive_utc(2026, 3, 8, 13), naive_utc(2026, 3, 9, 12)),
     ]
 
 
@@ -829,8 +838,8 @@ def test_an_all_day_series_ends_each_day_at_local_midnight() -> None:
         _event("DTSTART;VALUE=DATE:20260307", "RRULE:FREQ=DAILY;COUNT=2"),
     )
     assert reading.busy == [
-        (datetime(2026, 3, 7, 5), datetime(2026, 3, 8, 5)),
-        (datetime(2026, 3, 8, 5), datetime(2026, 3, 9, 4)),
+        (naive_utc(2026, 3, 7, 5), naive_utc(2026, 3, 8, 5)),
+        (naive_utc(2026, 3, 8, 5), naive_utc(2026, 3, 9, 4)),
     ]
 
 
@@ -842,7 +851,7 @@ def test_an_all_day_dtend_counts_nominal_days_across_a_daylight_saving_change() 
             "RRULE:FREQ=DAILY;COUNT=2",
         ),
     )
-    assert reading.busy[1] == (datetime(2026, 3, 8, 5), datetime(2026, 3, 10, 4))
+    assert reading.busy[1] == (naive_utc(2026, 3, 8, 5), naive_utc(2026, 3, 10, 4))
 
 
 def _read_new_york_autumn(*events: str):
@@ -850,8 +859,8 @@ def _read_new_york_autumn(*events: str):
     return ics_reader.read_busy(
         _calendar(*events),
         zone=NEW_YORK,
-        window_start=datetime(2026, 10, 1),
-        window_end=datetime(2026, 12, 1),
+        window_start=naive_utc(2026, 10, 1),
+        window_end=naive_utc(2026, 12, 1),
     )
 
 
@@ -867,7 +876,7 @@ def test_rdate_at_another_time_of_day_keeps_its_own_time_for_a_dtend_event() -> 
         )
     )
     assert reading.recurring_skipped == 0
-    assert (datetime(2026, 12, 10, 15), datetime(2026, 12, 10, 16)) in reading.busy
+    assert (naive_utc(2026, 12, 10, 15), naive_utc(2026, 12, 10, 16)) in reading.busy
 
 
 def test_rdate_at_another_time_of_day_keeps_its_own_time_for_a_nominal_day() -> None:
@@ -882,7 +891,7 @@ def test_rdate_at_another_time_of_day_keeps_its_own_time_for_a_nominal_day() -> 
         )
     )
     assert reading.recurring_skipped == 0
-    assert (datetime(2026, 12, 10, 15), datetime(2026, 12, 11, 15)) in reading.busy
+    assert (naive_utc(2026, 12, 10, 15), naive_utc(2026, 12, 11, 15)) in reading.busy
 
 
 def test_rdate_across_spring_forward_keeps_its_local_end_time() -> None:
@@ -895,7 +904,7 @@ def test_rdate_across_spring_forward_keeps_its_local_end_time() -> None:
         ),
     )
     assert reading.recurring_skipped == 0
-    assert (datetime(2026, 3, 7, 20), datetime(2026, 3, 8, 19)) in reading.busy
+    assert (naive_utc(2026, 3, 7, 20), naive_utc(2026, 3, 8, 19)) in reading.busy
 
 
 def test_rdate_across_fall_back_keeps_its_local_end_time() -> None:
@@ -908,7 +917,7 @@ def test_rdate_across_fall_back_keeps_its_local_end_time() -> None:
         ),
     )
     assert reading.recurring_skipped == 0
-    assert (datetime(2026, 10, 31, 19), datetime(2026, 11, 1, 20)) in reading.busy
+    assert (naive_utc(2026, 10, 31, 19), naive_utc(2026, 11, 1, 20)) in reading.busy
 
 
 def test_a_daily_occurrence_across_fall_back_is_twenty_five_hours() -> None:
@@ -921,8 +930,8 @@ def test_a_daily_occurrence_across_fall_back_is_twenty_five_hours() -> None:
         ),
     )
     assert reading.busy == [
-        (datetime(2026, 10, 31, 13), datetime(2026, 11, 1, 14)),
-        (datetime(2026, 11, 1, 14), datetime(2026, 11, 2, 14)),
+        (naive_utc(2026, 10, 31, 13), naive_utc(2026, 11, 1, 14)),
+        (naive_utc(2026, 11, 1, 14), naive_utc(2026, 11, 2, 14)),
     ]
 
 
@@ -935,4 +944,4 @@ def test_an_rdate_period_across_fall_back_is_twenty_five_hours() -> None:
         ),
     )
     assert reading.recurring_skipped == 0
-    assert (datetime(2026, 10, 31, 13), datetime(2026, 11, 1, 14)) in reading.busy
+    assert (naive_utc(2026, 10, 31, 13), naive_utc(2026, 11, 1, 14)) in reading.busy

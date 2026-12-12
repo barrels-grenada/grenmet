@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { grenadaAddressSchema } from "./grenadaAddressSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
 export const accountProfilePublicSchema = z
@@ -15,6 +16,12 @@ export const accountProfilePublicSchema = z
     phone: z.union([z.string(), z.null()]).optional(),
     title: z.union([titleSchema, z.null()]).optional(),
     middle_name: z.union([z.string(), z.null()]).optional(),
+    date_of_birth: z.union([z.iso.date(), z.null()]).optional(),
+    kid_safe_defaults: z.boolean().optional().default(true),
+    date_of_birth_ever_set: z.boolean().optional().default(false),
+    address: z.union([grenadaAddressSchema, z.null()]).optional(),
+    preferred_name: z.union([z.string(), z.null()]).optional(),
+    onboarding_skipped: z.boolean().optional().default(false),
   })
   .describe(
     "The signed-in person's own profile fields, for the account app's checklist."

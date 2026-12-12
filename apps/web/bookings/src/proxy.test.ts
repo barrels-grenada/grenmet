@@ -1,9 +1,25 @@
+import {
+  ENFORCED_APPS,
+  scriptNonceFromHeaders,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bookingLinkExists } from "@/lib/booking-link-exists";
 import { storefrontExists } from "@/lib/storefront-exists";
 import { NOT_FOUND_PATH, PRIVATE_NO_STORE, proxy } from "@/proxy";
 
+// The proxy reads production from the typed env module; switch it per call.
+const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  return {
+    ...original,
+    env: new Proxy(original.env, {
+      get: (target, key, receiver) =>
+        key === "NODE_ENV" ? mode.nodeEnv : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 vi.mock("@/lib/storefront-exists", () => ({ storefrontExists: vi.fn() }));
 vi.mock("@/lib/booking-link-exists", () => ({ bookingLinkExists: vi.fn() }));
 const exists = vi.mocked(storefrontExists);
@@ -255,5 +271,199 @@ describe("proxy: sign-in is never a client fetch (#2348)", () => {
   it("leaves client fetches of other pages to the routes", async () => {
     const response = await proxy(request("/", undefined, { rsc: "1" }));
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+});
+
+const SCRIPT_NONCE = /'nonce-([A-Za-z0-9+/=]+)'/u;
+
+describe("proxy content security policy (nonce, #2348)", () => {
+  async function production(
+    path: string,
+    cookie?: string,
+    extra: HeadersInit = {}
+  ) {
+    mode.nodeEnv = "production";
+    try {
+      return await proxy(request(path, cookie, extra));
+    } finally {
+      mode.nodeEnv = "test";
+    }
+  }
+
+  function scriptSrc(value: string | null): string {
+    return (
+      (value ?? "")
+        .split("; ")
+        .find((part) => part.startsWith("script-src ")) ?? ""
+    );
+  }
+
+  it("is Report-Only, not enforced, until the report window is clean", async () => {
+    expect(ENFORCED_APPS.has("bookings")).toBe(false);
+    const response = await production("/sea-salt");
+    expect(response.headers.get("content-security-policy")).toBeNull();
+    expect(
+      response.headers.get("content-security-policy-report-only")
+    ).toContain("script-src");
+  });
+
+  it("sets a fresh nonce per request and no unsafe-inline in script-src", async () => {
+    const [a, b] = [
+      await production("/sea-salt"),
+      await production("/sea-salt"),
+    ].map((response) =>
+      scriptSrc(response.headers.get("content-security-policy-report-only"))
+    );
+    const nonceA = SCRIPT_NONCE.exec(a ?? "")?.[1];
+    const nonceB = SCRIPT_NONCE.exec(b ?? "")?.[1];
+    expect(nonceA).toBeTruthy();
+    expect(nonceA).not.toBe(nonceB);
+    expect(a).toContain("'strict-dynamic'");
+    expect(a).not.toContain("unsafe-inline");
+    expect(a).not.toContain("unsafe-eval");
+  });
+
+  it("forwards the nonce to Next on the request, for every kind of answer", async () => {
+    exists.mockResolvedValue(true);
+    for (const path of ["/", "/sea-salt", "/studio"]) {
+      const response = await production(path, "bookings_session=abc");
+      expect(
+        response.headers.get(
+          "x-middleware-request-content-security-policy-report-only"
+        ),
+        path
+      ).toBe(response.headers.get("content-security-policy-report-only"));
+    }
+    // A rewrite to the not-found page (status 404) is rendered by Next too.
+    exists.mockResolvedValue(false);
+    const missing = await production("/gone");
+    expect(missing.status).toBe(404);
+    expect(
+      missing.headers.get(
+        "x-middleware-request-content-security-policy-report-only"
+      )
+    ).toContain("'nonce-");
+    // The dead manage link is a rewrite to itself.
+    exists.mockResolvedValue(true);
+    linkExists.mockResolvedValue(false);
+    const dead = await production("/sea-salt/booking/tok");
+    expect(dead.status).toBe(404);
+    expect(
+      dead.headers.get(
+        "x-middleware-request-content-security-policy-report-only"
+      )
+    ).toContain("'nonce-");
+  });
+
+  it("drops a client-sent CSP request header so it cannot pick the nonce", async () => {
+    const spoof = "script-src 'nonce-c3Bvb2ZlZA==' 'unsafe-inline'";
+    const response = await production("/sea-salt", undefined, {
+      "content-security-policy": spoof,
+      "content-security-policy-report-only": spoof,
+    });
+    const forwarded = new Headers();
+    for (const name of (
+      response.headers.get("x-middleware-override-headers") ?? ""
+    )
+      .split(",")
+      .filter(Boolean)) {
+      forwarded.set(
+        name,
+        response.headers.get(`x-middleware-request-${name}`) ?? ""
+      );
+    }
+    expect(forwarded.get("content-security-policy")).toBeNull();
+    const nonce = scriptNonceFromHeaders(forwarded);
+    expect(nonce).toBeTruthy();
+    expect(nonce).not.toBe("c3Bvb2ZlZA==");
+    expect(JSON.stringify([...forwarded.entries()])).not.toContain(
+      "c3Bvb2ZlZA=="
+    );
+  });
+
+  it("marks pages no-transform, and keeps private no-store for a signed-in request", async () => {
+    const guest = await production("/sea-salt");
+    expect(guest.headers.get("cache-control")).toContain("no-transform");
+    const signedIn = await production("/studio", "bookings_session=abc");
+    expect(signedIn.headers.get("cache-control")).toBe(
+      `${PRIVATE_NO_STORE}, no-transform`
+    );
+  });
+
+  it("leaves the caching of route handlers alone, signed in or not (#3462)", async () => {
+    for (const path of [
+      "/files/0b9f6f55",
+      "/studio-manifest.webmanifest",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/llms.txt",
+      "/sea-salt/booking/tok/ics",
+      "/csp-report",
+      "/api/health",
+      "/studio-icons/icon-192.png",
+      "/studio-icons/apple-touch-icon.png",
+    ]) {
+      for (const cookie of [undefined, "bookings_session=abc"]) {
+        const response = await production(path, cookie);
+        expect(response.headers.get("cache-control"), path).toBeNull();
+        expect(
+          response.headers.get("content-security-policy-report-only"),
+          path
+        ).toBeTruthy();
+      }
+    }
+  });
+
+  it("treats a dotted signed-token page and a business named ics as documents", async () => {
+    for (const path of [
+      "/reminders/stop/v1.0a1b2c.1790000000.tag9",
+      "/waitlist/leave/v1.0a1b2c.1790000000.tag9",
+      "/sea-salt/booking/v1.0a1b2c.1790000000.tag9",
+      "/ics",
+      "/ics/booking/tok",
+      "/sea-salt/booking/tok/ics/extra",
+      "/Not-A-Slug/booking/tok/ics",
+      "/studio-icons",
+      "/studio-icons/sub/icon.png",
+    ]) {
+      const guest = await production(path);
+      expect(guest.headers.get("cache-control"), path).toContain(
+        "no-transform"
+      );
+      const signedIn = await production(path, "bookings_session=abc");
+      expect(signedIn.headers.get("cache-control"), path).toBe(
+        `${PRIVATE_NO_STORE}, no-transform`
+      );
+    }
+  });
+
+  it("keeps a studio page that looks like an ics path a document (#3489)", async () => {
+    const response = await production(
+      "/studio/booking/bookings/ics",
+      "bookings_session=abc"
+    );
+    expect(response.headers.get("cache-control")).toBe(
+      `${PRIVATE_NO_STORE}, no-transform`
+    );
+  });
+
+  it("keeps a client fetch of sign-in a plain page, with the policy", async () => {
+    const response = await production("/signin", undefined, { rsc: "1" });
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(
+      response.headers.get("content-security-policy-report-only")
+    ).toContain("'nonce-");
+  });
+
+  it("sends no policy outside production (Next dev needs eval)", async () => {
+    const response = await proxy(request("/sea-salt"));
+    expect(
+      response.headers.get("content-security-policy-report-only")
+    ).toBeNull();
+    expect(
+      response.headers.get(
+        "x-middleware-request-content-security-policy-report-only"
+      )
+    ).toBeNull();
   });
 });

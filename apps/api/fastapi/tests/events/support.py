@@ -1,8 +1,10 @@
 """Shared helpers for the Events API tests (the fixture lives in conftest.py)."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
@@ -11,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox as platform_outbox
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.events import dependencies as deps
 from src.events import outbox as events_outbox
@@ -52,6 +55,24 @@ def make_user(first: str) -> User:
         is_active=True,
         is_superuser=False,
     )
+
+
+async def persist(factory: SessionFactory, user: User) -> None:
+    """Store a fake test user so history rows can name it as their actor (FK)."""
+    async with factory() as db:
+        db.add(
+            User(
+                id=user.id,
+                email=user.email,
+                username=user.username,
+                first_name=user.first_name,
+                last_name=user.last_name,
+                hashed_password="x",
+                is_active=True,
+                is_superuser=False,
+            )
+        )
+        await db.commit()
 
 
 ALEX, DANA, KAYLA = make_user("Alex"), make_user("Dana"), make_user("Kayla")
@@ -221,3 +242,56 @@ async def drain_notifications(factory: SessionFactory, **kwargs) -> int:
         return await platform_outbox.drain(
             db, only_topics={events_outbox.TOPIC}, **kwargs
         )
+
+
+@dataclass(frozen=True)
+class ActivityRow:
+    """One Events history row as the audit table stores it (#3243)."""
+
+    action: str
+    entity_type: str
+    entity_id: str
+    actor_id: UUID | None
+    actor_capacity: str
+    organiser_id: str | None
+    record_type: str
+    record_id: str
+    organisation_id: str | None
+    summary: dict[str, Any]
+
+
+async def activity_rows(
+    factory: SessionFactory,
+    *,
+    action: str | list[str] | None = None,
+    entity_id: str | None = None,
+) -> list[ActivityRow]:
+    """New Events history rows (``audit_entry``, ``events.`` types), oldest first."""
+    query = select(AuditEntry).where(AuditEntry.entity_type.like("events.%"))
+    wanted = [action] if isinstance(action, str) else action
+    if entity_id is not None:
+        query = query.where(AuditEntry.entity_id == entity_id)
+    async with factory() as db:
+        entries = (
+            await db.scalars(query.order_by(AuditEntry.created_at, AuditEntry.id))
+        ).all()
+    rows = []
+    for entry in entries:
+        detail = entry.changes[0]["new"]
+        if wanted is not None and detail["action"] not in wanted:
+            continue
+        rows.append(
+            ActivityRow(
+                action=detail["action"],
+                entity_type=entry.entity_type.removeprefix("events."),
+                entity_id=entry.entity_id,
+                actor_id=entry.actor_user_id,
+                actor_capacity=detail["actor_capacity"],
+                organiser_id=detail["organiser_id"],
+                record_type=entry.record_type,
+                record_id=entry.record_id,
+                organisation_id=entry.organisation_id,
+                summary=detail["summary"],
+            )
+        )
+    return rows

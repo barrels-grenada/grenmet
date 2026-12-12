@@ -144,8 +144,9 @@ def test_source_bulletin_link_requires_an_exact_revision() -> None:
         "source bulletin requires kind, ID, and revision" in error
         for error in validate_cap_alert(alert).errors
     )
-    alert.info[0].parameters = source[:2] + [
-        CapNameValue(value_name="GMS:source-bulletin-revision", value="0")
+    alert.info[0].parameters = [
+        *source[:2],
+        CapNameValue(value_name="GMS:source-bulletin-revision", value="0"),
     ]
     assert any(
         "revision must be a positive integer" in error

@@ -135,9 +135,9 @@ class EmploymentRecord(Base):
         ForeignKey("hr.grade.id", ondelete="SET NULL"), nullable=True
     )
     # What the printed duty roster prints for this person. It is not always the
-    # personnel record's initial + surname: the GMS roster prints "J. Charles"
-    # for Jude Andre Charles (acharles) and "K. Bedeau" for Kenrick Dieonne
-    # Bedeau (dbedeau). Null means "derive it from the personnel record".
+    # personnel record's initial + surname: a person recorded as "Jane Mary
+    # Smith" may print as "M. Smith". Null means "derive it from the personnel
+    # record".
     roster_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
     position: Mapped[str | None] = mapped_column(String(150), nullable=True)
     employment_type: Mapped[EmploymentType | None]

@@ -27,6 +27,6 @@ if (!HEAVY.test(command) || ALREADY.test(command) || process.env.HEAVY_INSIDE) {
 }
 const quoted = `'${command.replace(/'/gu, `'\\''`)}'`;
 process.stderr.write(
-  `Heavy command: run it through the shared memory guard instead:\n  $HOME/.local/bin/heavy bash -c ${quoted}\n(One heavy job at a time on this machine; see docs/agents/tool-usage.md.)\n`
+  `Heavy command: run it through the shared memory guard instead:\n  $HOME/.local/bin/heavy bash -c ${quoted}\n(Heavy jobs are limited by the wrapper's HEAVY_SLOTS on this machine; see docs/agents/tool-usage.md.)\n`
 );
 process.exit(2);

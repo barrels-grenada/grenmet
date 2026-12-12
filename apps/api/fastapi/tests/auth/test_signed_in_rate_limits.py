@@ -22,6 +22,10 @@ from src.auth.utils import create_access_token
 from src.rate_limit import limiter
 from tests.factories import make_user
 
+# These tests are about what a change checks once allowed; the freshness gate has
+# its own tests in test_confirm_before_sensitive_changes.py (#3083).
+pytestmark = pytest.mark.usefixtures("skip_freshness_gate")
+
 TWOFA = "/api/v1/auth/users/me/security/2fa"
 PASSWORD = "/api/v1/auth/users/me/password"
 WRONG_PASSWORD = "wrong-password-1"

@@ -13,6 +13,7 @@ from src.auth.models import Role, User, UserImage, UserRoleAssignment
 from src.auth.models import Session as LoginSession
 from src.auth.organisation_scope import department_for
 from src.baseline import employment_status
+from src.baseline.console_guard import TRUSTED, ConsoleCheck, check_console_roles
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
     GradeInput,
@@ -35,29 +36,43 @@ from src.staff.service import employment_complete, employment_for
 from src.utils.datetime import utc_now
 
 HR_SETUP_KEY = "hr.setup.manage"
+# Actions split out of ``hr.setup.manage`` (#3424); each needs its own key.
+HR_OFFBOARD_KEY = "hr.staff.offboard"
+HR_APPROVE_REGISTRATION_KEY = "hr.staff.approve_registration"
+HR_CATALOGUE_APPLY_KEY = "hr.catalogue.apply"
 
 
-async def setup_organisation_ids(session: AsyncSession, actor: User) -> set[str]:
-    """Organisations where ``actor`` holds ``hr.setup.manage`` through a live assignment."""
+async def setup_organisation_ids(
+    session: AsyncSession, actor: User, key: str = HR_SETUP_KEY
+) -> set[str]:
+    """Organisations where ``actor`` holds ``key`` organisation-wide.
+
+    HR setup acts on anyone in the organisation, so only an ``ALL`` scope assignment
+    counts; a department or self grant never reaches these routes.
+    """
     from src.auth.access import effective_roles
+    from src.auth.models import RoleAssignmentScope
     from src.auth.policy import _active_assignments
 
     held = {
         role.id
         for role in await effective_roles(session, actor)
-        if any(permission.key == HR_SETUP_KEY for permission in role.permissions)
+        if any(permission.key == key for permission in role.permissions)
     }
     if not held:
         return set()
     return {
         grant.organisation_id
         for grant in await _active_assignments(session=session, user_id=actor.id)
-        if grant.role_id in held
+        if grant.role_id in held and grant.scope == RoleAssignmentScope.ALL
     }
 
 
 async def require_setup_organisation(
-    session: AsyncSession, actor: User, *organisation_ids: str | None
+    session: AsyncSession,
+    actor: User,
+    *organisation_ids: str | None,
+    key: str = HR_SETUP_KEY,
 ) -> None:
     """Refuse HR setup unless ``actor`` may act in every organisation it touches.
 
@@ -69,7 +84,7 @@ async def require_setup_organisation(
     if actor.is_superuser:
         return
     touched = [item for item in organisation_ids if item is not None]
-    allowed = await setup_organisation_ids(session, actor)
+    allowed = await setup_organisation_ids(session, actor, key)
     if not touched or not allowed:
         # No organisation to administer at all: plain refusal, no organisation hint.
         raise AppException("Administrator access required", 403)
@@ -273,9 +288,59 @@ async def list_staff(
     return result
 
 
+async def roles_ended_by_transfer(
+    session: AsyncSession, user_id: uuid.UUID, department_id: str
+) -> list[uuid.UUID]:
+    """Roles a department transfer would end for this person (#3307), for the console step-up check before the write. Empty when there is no transfer."""
+    employment = await employment_for(session, user_id)
+    if (
+        employment is None
+        or employment.department_id is None
+        or employment.department_id == department_id
+    ):
+        return []
+    return await auth_assignments.role_ids_ended_by_employment_end(
+        session, user_id=user_id, organisation_id=employment.organisation_id
+    )
+
+
+async def role_ids_ended_by_offboarding(
+    session: AsyncSession, user_id: uuid.UUID
+) -> list[uuid.UUID]:
+    """Every role an offboarding removes: all assignments of every organisation, and the legacy ``user_role`` links (#3344)."""
+    from src.orm import Base
+
+    link = Base.metadata.tables["user_role"]
+    assigned = await session.scalars(
+        select(UserRoleAssignment.role_id)
+        .where(UserRoleAssignment.user_id == user_id)
+        .distinct()
+    )
+    linked = await session.scalars(
+        select(link.c.role_id).where(link.c.user_id == user_id)
+    )
+    return list({*assigned.all(), *linked.all()})
+
+
 async def save_staff(
-    session: AsyncSession, actor: User, user_id: uuid.UUID, body: StaffInput
+    session: AsyncSession,
+    actor: User,
+    user_id: uuid.UUID,
+    body: StaffInput,
+    *,
+    commit: bool = True,
+    claim_unassigned: bool = False,
+    console_guard: ConsoleCheck,
 ) -> None:
+    """Save the department, grade and credential.
+
+    ``commit=False`` flushes only, so Add staff can commit once. ``claim_unassigned``
+    lets an organisation's HR administrator place an account that has no
+    organisation yet (the Add staff action, which also needs the other permissions);
+    superuser accounts are never claimable.
+
+    ``console_guard`` is called with the roles a department transfer would end,
+    read under the user row lock and before any write (#3344)."""
     user = (
         (
             await session.execute(
@@ -293,7 +358,7 @@ async def save_staff(
     department = await department_for(session, body.department_id)
     subject_organisation_id = await staff_organisation_id(session, user_id)
     if not actor.is_superuser and (
-        subject_organisation_id is None or user.is_superuser
+        (subject_organisation_id is None and not claim_unassigned) or user.is_superuser
     ):
         # An account with no organisation yet is only listed to platform
         # administrators (the unassigned list is superuser only), so claiming it
@@ -312,6 +377,10 @@ async def save_staff(
         raise AppException(
             "Offboarded credentials cannot be reactivated through onboarding", 409
         )
+    await check_console_roles(
+        console_guard,
+        await roles_ended_by_transfer(session, user_id, body.department_id),
+    )
     if not credential:
         credential = StaffCredential(
             user_id=user_id, department_id=body.department_id, grade_id=body.grade_id
@@ -364,12 +433,30 @@ async def save_staff(
     # A department move re-assigns everything: the person's live roles in the
     # organisation end (the baseline SELF-scope staff role stays) and an
     # administrator re-grants at the destination. Same rule as the HR route
-    # (#797); only a superuser reaches here, so organisation-wide roles end too (#1055).
+    # (#797). Organisation-wide roles end too (#1055), so a caller who is not a
+    # superuser needs organisation-wide `hr.employment.manage` to move someone who
+    # holds one, exactly as the HR employment route requires (#794, #3278).
     moved_department = (
         employment.department_id is not None
         and employment.department_id != body.department_id
     )
     if moved_department:
+        if (
+            not actor.is_superuser
+            and not await auth_assignments.has_organisation_wide_hr_authority(
+                session, actor, employment.organisation_id
+            )
+            and await auth_assignments.holds_live_organisation_wide_assignment(
+                session,
+                user_id=user_id,
+                organisation_id=employment.organisation_id,
+            )
+        ):
+            raise AppException(
+                "Moving someone who holds organisation-wide roles needs "
+                "organisation-wide HR employment authority",
+                403,
+            )
         await auth_assignments.end_assignments_for_employment(
             session=session,
             user_id=user_id,
@@ -403,7 +490,10 @@ async def save_staff(
             details=body.model_dump(mode="json"),
         )
     )
-    await session.commit()
+    if commit:
+        await session.commit()
+    else:
+        await session.flush()
 
 
 async def save_grade(
@@ -456,19 +546,63 @@ STAFF_OFFBOARD_CONFLICT = "Offboarding conflicts with the current account state.
 
 
 async def offboard(
-    session: AsyncSession, actor: User, user_id: uuid.UUID, *, token: str
+    session: AsyncSession,
+    actor: User,
+    user_id: uuid.UUID,
+    *,
+    token: str,
+    console_guard: ConsoleCheck,
 ) -> None:
     if actor.id == user_id:
         raise AppException("Another administrator must offboard you", 400)
-    user = await session.get(User, user_id)
-    credential = await session.get(StaffCredential, user_id)
-    if not user or not credential:
+    # Existence and organisation scope first, without locks: a missing or out-of-scope
+    # account is refused (404) before the caller waits on any superuser lock.
+    if (
+        await session.get(User, user_id) is None
+        or await session.get(StaffCredential, user_id) is None
+    ):
         raise AppException("Staff credential not found", 404)
     await require_setup_organisation(
-        session, actor, await staff_organisation_id(session, user_id)
+        session,
+        actor,
+        await staff_organisation_id(session, user_id),
+        key=HR_OFFBOARD_KEY,
     )
+    # Row lock, user then employment: the same order as save_staff and the HR
+    # employment PATCH, so two of them on one person cannot deadlock. The roles read
+    # below are the ones this offboarding removes (#3344). The active superusers are
+    # locked first, in id order, then the account row: the one global order, so two
+    # offboardings of superusers cannot each hold their own row and wait for the other.
     from src.auth import superuser_invitation
 
+    await superuser_invitation.lock_active_superusers(session)
+    user = (
+        await session.scalars(
+            select(User)
+            .where(User.id == user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).first()
+    credential = await session.get(StaffCredential, user_id, populate_existing=True)
+    if not user or not credential:
+        # Removed while this request waited for the locks.
+        raise AppException("Staff credential not found", 404)
+    # Employment second (after the user row), re-read from the database: the unlocked
+    # pre-check cached a copy that HR may have changed while this request waited, and
+    # every decision below must use the locked state.
+    await session.execute(
+        select(EmploymentRecord)
+        .where(EmploymentRecord.user_id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    await require_setup_organisation(
+        session,
+        actor,
+        await staff_organisation_id(session, user_id),
+        key=HR_OFFBOARD_KEY,
+    )
     if user.is_superuser:
         # Deactivating a superuser needs what PATCH /auth/users/{id} needs: a superuser
         # with an authenticator whose session passed two-step sign-in (#1491). Anyone
@@ -481,6 +615,9 @@ async def offboard(
         await superuser_invitation.guard_last_superuser(session, target=user)
     except LastSuperuserError as exc:
         raise AppException(STAFF_OFFBOARD_CONFLICT, 409) from exc
+    await check_console_roles(
+        console_guard, await role_ids_ended_by_offboarding(session, user_id)
+    )
     user.is_active = False
     # Offboarding: the invitations this account sent stop working (ADR-0059).
     await superuser_invitation.close_for_inviter(session, user_id)
@@ -494,6 +631,9 @@ async def offboard(
             employment=employment,
             status=EmploymentStatus.TERMINATED,
             organisation_wide=True,
+            # Checked above: offboarding removes every role, a wider set than the
+            # employment end alone.
+            console_guard=TRUSTED,
         )
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
     await session.execute(
@@ -613,11 +753,92 @@ def identity_ready_for_approval(user: User) -> bool:
     return user.is_active
 
 
-async def approve_registration(
-    session: AsyncSession, actor: User, user_id: uuid.UUID
+async def ensure_staff_access(
+    session: AsyncSession, actor: User, user_id: uuid.UUID, organisation_id: str
 ) -> None:
+    """Give the ordinary staff role (link and SELF assignment) in the organisation.
+
+    Shared by approval and by Add staff for an account that is not pending. The
+    person must be in live employment: a staff role an administrator deliberately
+    ended is not restored for someone who has left (#3284)."""
     from src.auth.models import RoleAssignmentScope, UserRoleLink
 
+    # Read the row fresh and locked: the object loaded earlier in this request may
+    # predate a termination another administrator has since committed.
+    employment = (
+        (
+            await session.execute(
+                select(EmploymentRecord)
+                .where(EmploymentRecord.user_id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if (
+        employment is None
+        or employment.status != EmploymentStatus.ACTIVE
+        or employment.organisation_id != organisation_id
+    ):
+        raise AppException(
+            "Staff access needs active employment in this organisation", 409
+        )
+
+    role = (
+        (await session.execute(select(Role).where(Role.name == "staff")))
+        .scalars()
+        .first()
+    )
+    if role is None:
+        raise AppException(
+            "Configure the staff role before approving registrations", 409
+        )
+    if await session.get(UserRoleLink, (user_id, role.id)) is None:
+        session.add(UserRoleLink(user_id=user_id, role_id=role.id))
+    assignment = (
+        (
+            await session.execute(
+                select(UserRoleAssignment).where(
+                    UserRoleAssignment.user_id == user_id,
+                    UserRoleAssignment.role_id == role.id,
+                    UserRoleAssignment.organisation_id == organisation_id,
+                    UserRoleAssignment.scope == RoleAssignmentScope.SELF,
+                )
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if assignment is None:
+        assignment = UserRoleAssignment(
+            user_id=user_id,
+            role_id=role.id,
+            scope=RoleAssignmentScope.SELF,
+            organisation_id=organisation_id,
+        )
+        session.add(assignment)
+        grant_action = "CREATE"
+    else:
+        grant_action = "UPDATE"
+    # Explicit approval is independent of expired/revoked departmental grants.
+    assignment.authority_assignment_id = None
+    assignment.effective_from = utc_now()
+    assignment.effective_to = None
+    from src.audit import service as audit_service
+
+    audit_service.set_actor(session, actor.id)
+    await auth_service.audit_assignment(session, assignment, grant_action)
+
+
+async def approve_registration(
+    session: AsyncSession,
+    actor: User,
+    user_id: uuid.UUID,
+    *,
+    commit: bool = True,
+) -> None:
     user = (
         (
             await session.execute(
@@ -630,7 +851,10 @@ async def approve_registration(
     if user is None:
         raise AppException("User not found", 404)
     await require_setup_organisation(
-        session, actor, await staff_organisation_id(session, user_id)
+        session,
+        actor,
+        await staff_organisation_id(session, user_id),
+        key=HR_APPROVE_REGISTRATION_KEY,
     )
     if not user.registration_pending:
         raise AppException("This registration has already been resolved", 409)
@@ -658,50 +882,7 @@ async def approve_registration(
         raise AppException(
             "Save an active department and grade in staff setup before approval", 409
         )
-    role = (
-        (await session.execute(select(Role).where(Role.name == "staff")))
-        .scalars()
-        .first()
-    )
-    if role is None:
-        raise AppException(
-            "Configure the staff role before approving registrations", 409
-        )
-    if await session.get(UserRoleLink, (user_id, role.id)) is None:
-        session.add(UserRoleLink(user_id=user_id, role_id=role.id))
-    assignment = (
-        (
-            await session.execute(
-                select(UserRoleAssignment).where(
-                    UserRoleAssignment.user_id == user_id,
-                    UserRoleAssignment.role_id == role.id,
-                    UserRoleAssignment.organisation_id == employment.organisation_id,
-                    UserRoleAssignment.scope == RoleAssignmentScope.SELF,
-                )
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if assignment is None:
-        assignment = UserRoleAssignment(
-            user_id=user_id,
-            role_id=role.id,
-            scope=RoleAssignmentScope.SELF,
-            organisation_id=employment.organisation_id,
-        )
-        session.add(assignment)
-        grant_action = "CREATE"
-    else:
-        grant_action = "UPDATE"
-    # Explicit approval is independent of expired/revoked departmental grants.
-    assignment.authority_assignment_id = None
-    assignment.effective_from = utc_now()
-    assignment.effective_to = None
-    from src.audit import service as audit_service
-
-    audit_service.set_actor(session, actor.id)
-    await auth_service.audit_assignment(session, assignment, grant_action)
+    await ensure_staff_access(session, actor, user_id, employment.organisation_id)
     user.registration_pending = False
     session.add(user)
     session.add(
@@ -715,4 +896,7 @@ async def approve_registration(
             },
         )
     )
-    await session.commit()
+    if commit:
+        await session.commit()
+    else:
+        await session.flush()

@@ -183,7 +183,8 @@ async def test_published_roster_linking_and_atomic_failure(db_async):
         ),
     )
     assert entries[0].roster_assignment_id == assignment.id
-    assert entries[0].shift_code == "N" and entries[0].hours_worked == Decimal("7")
+    assert entries[0].shift_code == "N"
+    assert entries[0].hours_worked == Decimal("7")
     draft_id, entry_id = entries[0].timesheet_id, entries[0].id
     count = await db_async.scalar(select(func.count()).select_from(Timesheet))
     with pytest.raises(AppException):
@@ -459,4 +460,5 @@ async def test_named_timesheet_reviewer_live_scope_controls_details_summary_and_
             .where(WorkflowInstance.entity_id == timesheet.id)
         )
     )
-    assert len(steps) == 1 and steps[0].action is None
+    assert len(steps) == 1
+    assert steps[0].action is None

@@ -272,7 +272,9 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         schema="cap",
     )
-    op.create_index("ix_cap_reference_alert_id", "reference", ["alert_id"], schema="cap")
+    op.create_index(
+        "ix_cap_reference_alert_id", "reference", ["alert_id"], schema="cap"
+    )
 
     op.create_table(
         "incident",
@@ -420,9 +422,13 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     for key, *_ in CAP_PERMISSIONS:
-        op.execute(sa.text("DELETE FROM permission WHERE key = :key").bindparams(key=key))
+        op.execute(
+            sa.text("DELETE FROM permission WHERE key = :key").bindparams(key=key)
+        )
 
-    op.drop_index("ix_cap_audit_event_created_at", table_name="audit_event", schema="cap")
+    op.drop_index(
+        "ix_cap_audit_event_created_at", table_name="audit_event", schema="cap"
+    )
     op.drop_index("ix_cap_audit_event_action", table_name="audit_event", schema="cap")
     op.drop_table("audit_event", schema="cap")
     op.drop_index("ix_cap_job_event_status", table_name="job_event", schema="cap")

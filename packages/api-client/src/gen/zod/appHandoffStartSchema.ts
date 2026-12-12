@@ -9,4 +9,16 @@ export const appHandoffStartSchema = z.object({
   session_token: z.string().min(1).max(500),
   state: z.string().min(16).max(200),
   join: z.boolean().optional().default(false),
+  code_challenge: z
+    .union([
+      z
+        .string()
+        .min(43)
+        .max(43)
+        .regex(/^[A-Za-z0-9_-]{43}$/),
+      z.null(),
+    ])
+    .optional(),
+  code_challenge_method: z.union([z.enum(["S256"]), z.null()]).optional(),
+  redirect_uri: z.union([z.string().max(500), z.null()]).optional(),
 });

@@ -14,12 +14,14 @@ import { savePhoneAction } from "@/app/profile/actions";
 import type { PhoneFormState } from "@/lib/profile-form";
 
 interface PhoneFormProps {
+  /** Inside the first-sign-in flow: a save goes on to the next step, and "Cancel" is "Skip". */
+  onboarding?: boolean;
   /** The stored number, or empty. */
   phone: string;
 }
 
 /** One phone field, saved by a server action. Blank removes the number. */
-export function PhoneForm({ phone }: PhoneFormProps) {
+export function PhoneForm({ phone, onboarding }: PhoneFormProps) {
   const initial: PhoneFormState = {
     fieldErrors: {},
     formError: null,
@@ -32,6 +34,7 @@ export function PhoneForm({ phone }: PhoneFormProps) {
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      {onboarding ? <input name="onboarding" type="hidden" value="1" /> : null}
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor={id}>Phone number</FieldLabel>
         <FieldDescription id={`${id}-help`}>
@@ -63,9 +66,9 @@ export function PhoneForm({ phone }: PhoneFormProps) {
         </Button>
         <Link
           className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href="/profile"
+          href={onboarding ? "/welcome?step=address" : "/profile"}
         >
-          Cancel
+          {onboarding ? "Skip" : "Cancel"}
         </Link>
       </div>
     </form>

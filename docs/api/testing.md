@@ -2,11 +2,16 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-07-25
+**Last updated:** 2026-12-11
 
 > Scope: FastAPI backend in `apps/api/fastapi`
 
-This guide focuses on current test and validation commands.
+This guide lists the container commands for the local Docker stack. In a task worktree
+on the host, run the same tools through `scripts/agents/api-env.sh` (disposable test
+database, worker count, `pytest --shard i/n`, `-m fuzz`): see the
+[API agent guide](../../apps/api/fastapi/AGENTS.md) and
+[API development](development.md). CI runs the full suite on every pull request
+([testing strategy](../testing.md#ci-test-sharding)).
 
 ## Quick Daily Validation
 
@@ -89,13 +94,10 @@ Before promoting an API build:
 
 ## Current Test Layout
 
-The suite currently includes domains such as:
-
-- `tests/auth/`
-- `tests/hr/`
-- `tests/utils/`
-
-Shared fixtures and setup live in `tests/conftest.py`.
+Tests live in `tests/`, one folder per domain (for example `tests/auth/`,
+`tests/hr/`, `tests/events/`) plus top-level `test_*.py` files for cross-cutting
+rules. Shared fixtures and setup live in `tests/conftest.py`; each domain's
+`AGENTS.md` lists its tests.
 
 ## Troubleshooting
 

@@ -207,7 +207,7 @@ def test_the_setting_defaults_on_in_production_only(
 class _SlowTransport(httpx.AsyncBaseTransport):
     """Answers only after a long wait, so the check's own timeout must end it."""
 
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+    async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(5)
         return httpx.Response(200, text="")
 

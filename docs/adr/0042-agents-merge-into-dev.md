@@ -8,7 +8,7 @@ Amended by owner decision, 21 Nov 2026 (noted 24 Nov 2026): decisions 3 and 6 ar
 
 Amended again, 27 Nov 2026 (#1991): agent-rule files are **owner-merge**. The Codex GitHub connector is not connected to this repository, so `Codex review: no blocking findings (<sha>)` can never be obtained and every agent-rules PR was silently unmergeable by an agent (#1853 sat green and stuck for two days). The agent still gets CI green, gets the fresh-context review and records `Security review: no open findings (<reviewer>, <sha>)` for the exact head; the owner is the second reviewer and merges. The point of the second line was a *different* model, since two Claude reviewers share most of their blind spots — connecting the Codex app and reverting this amendment restores that bar. The hook is unchanged: it already refuses an agent merge without both lines.
 
-Amended 3 Dec 2026 (owner decision, #2474): this reverses the 27 Nov amendment. Agents merge agent-rule PRs into `dev` with green CI and `Security review: no open findings (<reviewer>, <full sha>)`; the hook checks only that line now. A cross-family (Codex) review is advisory everywhere, including `risk:high`. Enforcement files stay owner-merge. The `dev` to `staging` merge is no longer the owner's: `promote-staging.yml` cuts staging at 09:00 and 17:00 Grenada, and the owner approves the nightly production release.
+Amended 3 Dec 2026 (owner decision, #2474): this reverses the 27 Nov amendment. Agents merge agent-rule PRs into `dev` with green CI and `Security review: no open findings (<reviewer>, <full sha>)`; the hook checks only that line now. A cross-family (Codex) review is advisory everywhere, including `risk:high`. Enforcement files stay owner-merge. The `dev` to `staging` merge is no longer the owner's: `promote-staging.yml` cuts staging twice a day (09:17 and 17:17 Grenada in the workflow's schedule; first written here as 09:00 and 17:00; hourly on weekdays since 11 Dec 2026), and the owner approves the nightly production release.
 
 ## Context
 
@@ -28,7 +28,7 @@ The owner's human gate is the merge into `staging`, which is where real users an
 ## Enforcement and its limits
 
 - The hook is a best-effort filter, not a sandbox. A determined agent could still find a route it does not read, such as a script that merges. The real controls are the GitHub rulesets, the owner's merge into `staging`, and the deployment approval.
-- `dev` has no GitHub ruleset today, so nothing but the skill and hook makes an agent wait for CI. `docs/operations/dev-ruleset.md` (added by PR #461) proposes one that requires the same checks as `staging`; the owner applies it. Until then, `git push origin dev` is not blocked by the hook.
+- A ruleset now applies to `dev`: it is recorded in `infra/github/rulesets.json`, and the original proposal (PR #461) is archived in `docs/archive/dev-ruleset.md`. The skill and hook are no longer the only controls.
 - Four review rounds (code and security) shaped the hook; the closed bypasses have tests in `scripts/guardrails/agent-hook-behavior.test.mjs`.
 
 ## Consequences

@@ -27,5 +27,19 @@ DOMAIN = Domain(
             "hr.setup.manage",
             "Set up HR for the organisation you administer: staff onboarding, grades, approval policies, leave balances and the GMS catalogue",
         ),
+        # Split out of hr.setup.manage (#3424): one key per action, granted to every
+        # holder of hr.setup.manage (default roles and migration hrsetupsplits20261211).
+        PermissionDef(
+            "hr.staff.offboard",
+            "Offboard a staff member in the organisation you administer: invalidate the credential and revoke access",
+        ),
+        PermissionDef(
+            "hr.staff.approve_registration",
+            "Approve a verified staff registration in the organisation you administer (also needed to add a staff member in one step)",
+        ),
+        PermissionDef(
+            "hr.catalogue.apply",
+            "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department",
+        ),
     ),
 )

@@ -1,0 +1,194 @@
+"""Request and response bodies of the aviationmet module (ADR-0025 schema names)."""
+
+import re
+import uuid
+from datetime import datetime, timedelta
+
+from pydantic import Field, field_validator, model_validator
+
+from src.models import BaseModel, UtcDateTime
+
+from .models import (
+    Phenomenon,
+    TransmissionAction,
+    TransmissionChannel,
+    TransmissionResult,
+    Trend,
+    WarningKind,
+    WarningStatus,
+)
+
+#: Annex 3: a warning is valid for at most the period the local agreement sets;
+#: 24 hours is the outer limit this module accepts.
+MAX_VALIDITY = timedelta(hours=24)
+#: How far ahead of now a validity period may start. Annex 3 sets no figure; this
+#: is a conservative local limit, a question for GMS (see the PR).
+MAX_LEAD = timedelta(hours=24)
+#: How far in the past a new or edited warning's validity may have started: enough
+#: for the time it takes to write one, not for back-dating.
+PAST_TOLERANCE = timedelta(minutes=10)
+_ICAO = re.compile(r"^[A-Z]{4}$")
+#: Free text goes into the message sent over AFTN: letters, digits, space and the
+#: punctuation Annex 10 permits, except ``=`` (the WMO end-of-report sign). No line breaks or control characters.
+_AFTN_TEXT = re.compile(r"[A-Za-z0-9 \-?:().,'/+]*")
+_RUNWAY = re.compile(r"[0-9]{2}[LRClrc]?(/[0-9]{2}[LRClrc]?)?")
+#: AFTN message start and end codes, which would end or open a message early.
+_AFTN_CODES = ("NNNN", "ZCZC")
+
+
+def aftn_text(value: str | None, name: str) -> str | None:
+    """Free text that goes into the message sent: the AFTN set, no start or end codes."""
+    if value is None:
+        return None
+    if not _AFTN_TEXT.fullmatch(value):
+        raise ValueError(
+            f"{name} use letters, digits, spaces and - ? : ( ) . , ' / + only"
+        )
+    if any(code in value.upper() for code in _AFTN_CODES):
+        raise ValueError(f"{name} cannot contain NNNN or ZCZC")
+    return value
+
+
+class WarningFields(BaseModel):
+    """What a person writes into a warning; the same fields on create."""
+
+    kind: WarningKind
+    aerodrome: str = Field(min_length=4, max_length=4, description="ICAO indicator")
+    phenomenon: Phenomenon
+    observed: bool = False
+    trend: Trend = Trend.NO_CHANGE
+    wind_speed_kt: int | None = Field(default=None, ge=0, le=250)
+    gust_kt: int | None = Field(default=None, ge=0, le=250)
+    wind_direction_deg: int | None = Field(default=None, ge=0, le=360)
+    runway: str | None = Field(default=None, min_length=1, max_length=10)
+    remarks: str | None = Field(default=None, max_length=300)
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+
+    @field_validator("remarks")
+    @classmethod
+    def _remarks(cls, value: str | None) -> str | None:
+        return aftn_text(value, "Remarks")
+
+    @field_validator("runway")
+    @classmethod
+    def _runway(cls, value: str | None) -> str | None:
+        if value is not None and not _RUNWAY.fullmatch(value):
+            raise ValueError("A runway is a designator such as 10, 28L or 10/28")
+        return value
+
+    @field_validator("aerodrome")
+    @classmethod
+    def _icao(cls, value: str) -> str:
+        value = value.strip().upper()
+        if not _ICAO.match(value):
+            raise ValueError("The aerodrome is a four-letter ICAO indicator")
+        return value
+
+    @field_validator("valid_from", "valid_to")
+    @classmethod
+    def _zoned(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Times need a time zone, for example a trailing Z")
+        return value
+
+    @model_validator(mode="after")
+    def _consistent(self) -> WarningFields:
+        if (self.kind is WarningKind.WIND_SHEAR) != (
+            self.phenomenon is Phenomenon.WIND_SHEAR
+        ):
+            raise ValueError("Only a wind-shear warning is about wind shear")
+        if self.valid_to <= self.valid_from:
+            raise ValueError("valid_to must be after valid_from")
+        if self.valid_to - self.valid_from > MAX_VALIDITY:
+            raise ValueError("A warning is valid for at most 24 hours")
+        if self.wind_direction_deg is not None and self.wind_speed_kt is None:
+            raise ValueError("A wind direction needs a wind speed")
+        if (
+            self.gust_kt is not None
+            and self.wind_speed_kt is not None
+            and self.gust_kt < self.wind_speed_kt
+        ):
+            raise ValueError("A gust cannot be lighter than the mean wind")
+        return self
+
+
+class WarningCreate(WarningFields):
+    pass
+
+
+class WarningUpdate(WarningFields):
+    """A draft is edited by sending it whole again."""
+
+
+class WarningCheck(BaseModel):
+    """The check names the revision the checker read; an edit since is a 409."""
+
+    revision: int = Field(ge=1)
+
+
+class WarningCancel(BaseModel):
+    reason: str | None = Field(default=None, max_length=300)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, value: str | None) -> str | None:
+        return aftn_text(value, "A reason")
+
+
+class TransmissionPublic(BaseModel):
+    id: str
+    action: TransmissionAction
+    channel: TransmissionChannel
+    sent_at: UtcDateTime
+    result: TransmissionResult
+    detail: str | None
+
+
+class WarningPublic(BaseModel):
+    id: str
+    kind: WarningKind
+    aerodrome: str
+    phenomenon: Phenomenon
+    observed: bool
+    trend: Trend
+    wind_speed_kt: int | None
+    gust_kt: int | None
+    wind_direction_deg: int | None
+    runway: str | None
+    remarks: str | None
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+    status: WarningStatus
+    revision: int
+    sequence: int | None
+    #: The text form: as issued once issued, otherwise how it would read now.
+    text: str
+    cancel_text: str | None
+    drafted_by: uuid.UUID
+    checked_by: uuid.UUID | None
+    checked_at: UtcDateTime | None
+    issued_by: uuid.UUID | None
+    issued_at: UtcDateTime | None
+    cancelled_by: uuid.UUID | None
+    cancelled_at: UtcDateTime | None
+    cancel_reason: str | None
+    created_at: UtcDateTime
+
+
+class WarningDetail(WarningPublic):
+    transmissions: list[TransmissionPublic]
+
+
+class WarningPage(BaseModel):
+    data: list[WarningPublic]
+    count: int
+    page: int
+    size: int
+    total_pages: int
+
+
+class AviationAccess(BaseModel):
+    """The ``aviationmet.*`` keys the caller holds in the organisation (sorted)."""
+
+    permission_keys: list[str] = Field(description="Effective aviationmet.* keys.")

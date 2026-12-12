@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SecondStepForm } from "./second-step-form";
+import { localReturnTo } from "./second-step-state";
+
+const calls = vi.hoisted(() => ({
+  secondStepOptionsAction: vi.fn(),
+  secondStepVerifyAction: vi.fn(),
+  secondStepRecoveryAction: vi.fn(),
+  startAuthentication: vi.fn(),
+}));
+vi.mock("./actions", () => ({
+  secondStepOptionsAction: calls.secondStepOptionsAction,
+  secondStepVerifyAction: calls.secondStepVerifyAction,
+  secondStepRecoveryAction: calls.secondStepRecoveryAction,
+}));
+vi.mock("@simplewebauthn/browser", () => ({
+  startAuthentication: calls.startAuthentication,
+}));
+
+const assign = vi.fn();
+const RETURN_TO = "/continue?app=barrels-admin&state=abc";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { ...window.location, assign },
+  });
+});
+
+describe("SecondStepForm", () => {
+  it("runs the passkey with the server's options, verifies, then goes back", async () => {
+    calls.secondStepOptionsAction.mockResolvedValue({
+      ok: true,
+      options: { challenge: "c" },
+    });
+    calls.startAuthentication.mockResolvedValue({ id: "cred" });
+    calls.secondStepVerifyAction.mockResolvedValue({ ok: true });
+    render(<SecondStepForm returnTo={RETURN_TO} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(RETURN_TO));
+    expect(calls.startAuthentication).toHaveBeenCalledWith({
+      optionsJSON: { challenge: "c" },
+    });
+    expect(calls.secondStepVerifyAction).toHaveBeenCalledWith({ id: "cred" });
+  });
+
+  it("stays put and says so when the passkey prompt is cancelled", async () => {
+    calls.secondStepOptionsAction.mockResolvedValue({ ok: true, options: {} });
+    calls.startAuthentication.mockRejectedValue(new Error("NotAllowedError"));
+    render(<SecondStepForm returnTo={RETURN_TO} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("did not work");
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("sends a recovery code and goes back on success", async () => {
+    calls.secondStepRecoveryAction.mockResolvedValue({ ok: true });
+    render(<SecondStepForm returnTo={RETURN_TO} />);
+    fireEvent.change(screen.getByLabelText("Or a saved recovery code"), {
+      target: { value: "ABCDEF123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Use recovery code" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(RETURN_TO));
+    expect(calls.secondStepRecoveryAction).toHaveBeenCalledWith("ABCDEF123456");
+  });
+
+  it("says the account is locked after too many tries", async () => {
+    calls.secondStepRecoveryAction.mockResolvedValue({
+      ok: false,
+      reason: "locked",
+    });
+    render(<SecondStepForm returnTo={RETURN_TO} />);
+    fireEvent.change(screen.getByLabelText("Or a saved recovery code"), {
+      target: { value: "ABCDEF123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Use recovery code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many");
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("localReturnTo", () => {
+  it.each([
+    ["/continue?app=a&state=b", "/continue?app=a&state=b"],
+    ["https://evil.test/", "/"],
+    ["//evil.test/", "/"],
+    ["/a\\b", "/"],
+    ["/a\nb", "/"],
+    ["/\\evil.com", "/"],
+    ["/%2F%2Fevil.com", "/"],
+    ["/%5Cevil.com", "/"],
+    ["javascript:alert(1)", "/"],
+    ["\u0000/x", "/"],
+    ["/a\u0007b", "/"],
+    ["", "/"],
+    ["/a%0Ab", "/"],
+    [null, "/"],
+    ["/apps/x?y=1", "/apps/x?y=1"],
+  ])("%j -> %j", (input, expected) => {
+    expect(localReturnTo(input)).toBe(expected);
+  });
+});

@@ -11,7 +11,8 @@
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:mutation": "node ../mutation-testing/node_modules/@stryker-mutator/core/bin/stryker.js run"
   },
   "exports": {
     ".": {

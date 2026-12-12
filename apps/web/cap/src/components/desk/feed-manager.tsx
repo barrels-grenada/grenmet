@@ -43,7 +43,13 @@ function saveLabel(pending: boolean, feed?: CapFeedImportPublic): string {
  * `feed` is absent for the "add" form. Each save goes through a server action
  * that checks `cap.feed.manage` before FastAPI is called.
  */
-function FeedForm({ feed }: { feed?: CapFeedImportPublic }) {
+function FeedForm({
+  canDelete,
+  feed,
+}: {
+  canDelete: boolean;
+  feed?: CapFeedImportPublic;
+}) {
   const router = useRouter();
   const idPrefix = useId();
   const [pending, startTransition] = useTransition();
@@ -130,7 +136,7 @@ function FeedForm({ feed }: { feed?: CapFeedImportPublic }) {
           ) : null}
           <div className="flex flex-wrap gap-3">
             <Button type="submit">{saveLabel(pending, feed)}</Button>
-            {feed ? (
+            {feed && canDelete ? (
               <Button
                 onClick={() => setConfirmDelete(true)}
                 type="button"
@@ -175,19 +181,29 @@ function FeedForm({ feed }: { feed?: CapFeedImportPublic }) {
 }
 
 /** Every external CAP source, plus a form to add one. Empty is said plainly. */
-export function FeedManager({ feeds }: { feeds: CapFeedImportPublic[] }) {
+export function FeedManager({
+  canDelete,
+  feeds,
+}: {
+  canDelete: boolean;
+  feeds: CapFeedImportPublic[];
+}) {
   return (
     <div className="space-y-6">
       <p className="text-body-sm text-muted-foreground">
         External CAP sources the warning service reads on a schedule. A saved
         source does not confirm that any alert has been ingested or published.
       </p>
-      <FeedForm />
+      <FeedForm canDelete={canDelete} />
       {feeds.length === 0 ? (
         <p className="text-muted-foreground">No feed sources configured.</p>
       ) : null}
       {feeds.map((feed) => (
-        <FeedForm feed={feed} key={`${feed.id}-${feed.updated_at}`} />
+        <FeedForm
+          canDelete={canDelete}
+          feed={feed}
+          key={`${feed.id}-${feed.updated_at}`}
+        />
       ))}
     </div>
   );

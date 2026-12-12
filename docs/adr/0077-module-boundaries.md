@@ -5,7 +5,7 @@
 Accepted 7 Dec 2026 (owner, on issue #2873: "no backend module should rely on
 the next module … the most modular you can make it"). Slice 1 is built: the
 layer map `apps/api/fastapi/src/module_layers.py` and the ratchet test
-`tests/test_module_boundaries.py`, with today's 105 violations in
+`tests/test_module_boundaries.py`, with the 105 violations of 7 Dec 2026 in
 `tests/snapshots/module_boundaries_allowlist.json`. Later slices are listed in
 #2873. Amends [ADR-0003](0003-domain-databases.md) (which already forbids
 reading another module's tables) and builds on

@@ -55,3 +55,26 @@ def account_deleted() -> layout.EmailCard:
         ),
     )
     return layout.with_subject(DELETED_SUBJECT, card)
+
+
+STAFF_ADDED_SUBJECT = "You were added as staff"
+
+
+def staff_added(*, department: str, roles: tuple[str, ...]) -> layout.EmailCard:
+    """Sent once when a manager adds someone as staff (#3237). No link and no code:
+    the person signs in with an emailed code as usual."""
+    paragraphs = [
+        f"You were added to {department}. Sign in with your email address and the "
+        "code we send you; no password is needed."
+    ]
+    if roles:
+        paragraphs.append("Your access: " + ", ".join(roles) + ".")
+    card = layout.EmailCard(
+        title=STAFF_ADDED_SUBJECT,
+        paragraphs=tuple(paragraphs),
+        footer=(
+            "You are getting this email because a manager added this address as "
+            "staff. If this was not expected, contact your administrator."
+        ),
+    )
+    return layout.with_subject(STAFF_ADDED_SUBJECT, card)

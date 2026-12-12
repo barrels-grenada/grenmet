@@ -1,4 +1,6 @@
-# GMS content trial
+# cms (`@barrelsgd/web-cms`)
+
+The GMS editorial CMS (Payload). Rules and deployment: [AGENTS.md](./AGENTS.md).
 
 Payload at http://localhost:3006/admin, using a dedicated `gms_cms` database and role inside the existing `grenmet-postgres` Docker service. Each homepage section has its own collection. Weather operations stay in gaa-admin.
 
@@ -42,9 +44,9 @@ Each GMS homepage section has its own collection under **GMS Content**, listed i
 | Collection | Homepage section | Who publishes |
 |---|---|---|
 | Desk updates | From the Desk | `cms.publish.desk-updates` |
-| Stories | Stories from our atmosphere and ocean | `cms.publish.stories` |
+| News (collection `stories`) | Weather news | `cms.publish.stories` |
 | Questions | Questions about the weather | `cms.publish.questions` |
-| Sky, history and fun | On this day, quizzes, Did you know, sky notes | `cms.publish.discover` |
+| Discover (collection `discover`) | On this day, quizzes, Did you know, sky notes | `cms.publish.discover` |
 | Report write-ups | Latest reports (each linked to one issued FastAPI report) | `cms.publish.report-notes` |
 | Live posts | Weather now feed: the duty forecaster's note, updates, YouTube/Facebook video, SoundCloud audio links | `cms.publish.live-posts` (the note: `cms.weather-now.note`) |
 
@@ -61,9 +63,9 @@ Starter content (the first questions, On this day entries, a cloud quiz and five
 
 **Weather now** (Live posts, kind Duty forecaster's note): duty forecasters with `cms.weather-now.note` post a short note that goes live on save, signed and timed automatically, and expires at the next forecast issue (07:00, 12:00 or 18:00) unless they set a time. Posting the note again (changing its words) times it anew. Its CAP alert goes in Related links as the main link. Editing or clearing a note works through Live posts. After it expires the homepage shows the issued forecast summary again. Imagery (satellite, radar) is live data and comes from FastAPI, not the CMS. The old separate Duty forecaster's note settings page is retired; its last note was copied into Live posts by `20261029_030000_duty_note_to_live_posts`.
 
-**Homepage** (settings page, `cms.homepage.manage`): pin the lead story and up to five questions; choose the Discover cards; hide a section for now (for example during a hurricane). Empty choices show the newest published items.
+**Homepage** (`cms.homepage.manage`): what leads a section is set on the posts: "Lead story on the homepage" on one news story and "Featured on the homepage" with an order on up to five questions. The one settings page, "Hide homepage sections", hides a section for now (for example during a hurricane).
 
-A note or desk update that uses the words warning, watch or advisory must link to the CAP alert it refers to; otherwise saving is refused. Warnings are issued only in the warning system.
+There is no word filter: editors may write warning, watch or advisory freely. Warnings are issued only in the warning system, and a note's CAP alert goes in its related links.
 
 Desk updates are notices about products and services. Forecasts and warnings are issued only in the forecast and warning systems, never here.
 
@@ -73,7 +75,7 @@ Authors edit their own unpublished items. Editors (`cms.article.edit.all`) edit 
 
 **Publication log** (GMS Content, read-only for editors): one record each time an item is published, taken down, or scheduled to show or come down, with the editor and the time.
 
-**Preview on the real site.** A draft or review copy has a Preview button when `GMS_PREVIEW_URL` is set (the weather site's preview page). It opens that page with a signed token that names one item and expires after two hours. The token is signed with a key derived from `PAYLOAD_SECRET`. The anonymous `GET /api/public/preview?token=` returns the item in the public shape with `status`, marked `noindex` and never cached. The weather site does not render previews yet. Set `GMS_PREVIEW_URL` only once its preview page is live; until then the button would open a page that does not exist.
+**Preview on the real site.** A draft or review copy has a Preview button when `GMS_PREVIEW_URL` is set (the weather site's preview page). It opens that page with a signed token that names one item and expires after two hours. The token is signed with a key derived from `PAYLOAD_SECRET`. The anonymous `GET /api/public/preview?token=` returns the item in the public shape with `status`, marked `noindex` and never cached. The weather site renders it at `/preview` (`apps/web/gms/src/app/(pages)/preview/page.tsx`); set `GMS_PREVIEW_URL` to `<weather site>/preview` (`docs/env.md`).
 
 **Broken links** (editors only): `GET /api/broken-links` lists related links whose GMS product or warning is withdrawn, never issued or not published, or whose GMS page no longer exists. It asks the same lookups the editor uses. An unreachable forecast system is counted as "not checked", never as broken.
 
@@ -88,7 +90,7 @@ pnpm --filter @barrelsgd/web-cms generate:types
 pnpm --filter @barrelsgd/web-cms generate:importmap
 ```
 
-Database integration tests create and remove an isolated randomly named schema in the CMS database, and are skipped unless `CMS_TEST_DATABASE_URL` is set. Generated types and the admin import map are checked in. Runtime schema push is disabled. Apply `20260929_210000_editorial_collections` before deploying this code. It replaces the old single Content collection and **deletes its posts** (cleared by decision on 29 Sep 2026), then creates the new collections. Back up first: destructive rollback is blocked to preserve editorial history. This agent has not applied migrations to operational databases.
+Database integration tests create and remove an isolated randomly named schema in the CMS database, and are skipped unless `CMS_TEST_DATABASE_URL` is set. Generated types and the admin import map are checked in. Runtime schema push is disabled. Apply `20260929_210000_editorial_collections` before deploying this code. It replaces the old single Content collection and **deletes its posts** (cleared by decision on 29 Sep 2026), then creates the new collections. Back up first: destructive rollback is blocked to preserve editorial history.
 
 ### CMS sign-in says access is missing
 

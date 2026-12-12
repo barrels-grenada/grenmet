@@ -21,6 +21,10 @@ from src.auth.utils import create_access_token, get_password_hash_async
 from src.exceptions import AppException
 from tests.factories import make_user
 
+# These tests are about what a change checks once allowed; the freshness gate has
+# its own tests in test_confirm_before_sensitive_changes.py (#3083).
+pytestmark = pytest.mark.usefixtures("skip_freshness_gate")
+
 DISABLE = "/api/v1/auth/users/me/security/2fa/disable"
 SEND_CODE = "/api/v1/auth/users/me/security/2fa/code"
 

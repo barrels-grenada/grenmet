@@ -1,0 +1,78 @@
+"""What the aviationmet module adds to the app (ADR-0031 manifest).
+
+Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
+"""
+
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+_ENTITLEMENT = "aviationmet"
+
+PUBLISHER = "aviationmet"
+#: Warning kind (``WarningKind`` value) to the event noun.
+_NOUNS = {"aerodrome": "aerodrome_warning", "wind_shear": "wind_shear_warning"}
+#: Step (a ``TransmissionAction`` value, or "expire") to the past tense.
+_STEPS = {"issue": "issued", "cancel": "cancelled", "expire": "expired"}
+#: Event name per (kind, step); ``events.py`` publishes by it.
+EVENT_NAMES: dict[tuple[str, str], str] = {
+    (kind, step): f"{PUBLISHER}.{noun}_{past}"
+    for kind, noun in _NOUNS.items()
+    for step, past in _STEPS.items()
+}
+EVENTS = tuple(
+    EventDef(name, "src.aviationmet.events:WarningEvent")
+    for name in EVENT_NAMES.values()
+)
+
+DOMAIN = Domain(
+    name="aviationmet",
+    mounts=(Mount("aviationmet.org", "src.aviationmet.router:router"),),
+    events=EVENTS,
+    schemas=("aviationmet",),
+    model_modules=("src.aviationmet.models",),
+    registrations=("src.aviationmet.audit",),
+    # Issued warnings past their validity leave "issued" (every five minutes).
+    jobs=(
+        WorkerJob(
+            "src.aviationmet.jobs:expire_warnings",
+            cron={"minute": set(range(0, 60, 5))},
+        ),
+    ),
+    permissions=(
+        PermissionDef(
+            "aviationmet.warnings.read",
+            "Aviation met: read aerodrome and wind-shear warnings and their transmission log",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.warnings.write",
+            "Aviation met: draft and edit warnings",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.warnings.check",
+            "Aviation met: check another person's draft warning (second-person check)",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.warnings.issue",
+            "Aviation met: issue checked warnings",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.warnings.cancel",
+            "Aviation met: cancel issued warnings",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.team.manage",
+            "Give organisation members aviation met roles you hold yourself",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+    ),
+)

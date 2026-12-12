@@ -15,4 +15,16 @@ export type AppSubscriptionCheckoutCreate = {
    * @type string | undefined
    */
   currency?: "XCD";
+  /**
+   * @minimum 1
+   * @maximum 100
+   * @default 1
+   * @type integer | undefined
+   */
+  staff_logins?: number;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  premium?: boolean;
 };

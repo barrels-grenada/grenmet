@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted direction, incremental implementation — 2026-10-07.
+Accepted direction, incremental implementation — 2026-10-07. Amended by
+[ADR-0080](0080-barrels-access-model.md) (who must use two-step sign-in).
+[ADR-0055](0055-department-grades-suggest-roles.md), still Proposed, would
+partly supersede it once accepted.
 
 ## Context
 

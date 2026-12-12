@@ -35,15 +35,15 @@ from src.organisations.models import PlatformOrganisation
 from src.rewards import sources
 from src.rewards.config import rewards_settings
 from src.rewards.exceptions import RewardsConflictError, RewardsValidationError
-from src.rewards.gamification import local_today
 from src.rewards.models import Entry, EntryKind, EntryStatus
-from src.rewards.models_gamification import (
+from src.rewards_gamification.models import (
     CheckIn,
     Trail,
     TrailStatus,
     TrailStop,
     Venue,
 )
+from src.rewards_gamification.service import local_today
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc
 

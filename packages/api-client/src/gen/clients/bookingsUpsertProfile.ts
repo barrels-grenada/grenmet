@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsUpsertProfile.js";
 
 /**
- * @description Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails.
+ * @description Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails. A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, deposit rule (mode, percentage, fixed amount, minimum price, non-refundable), deposit hold, payment at booking, late fee and grace, currency, cancellation cutoff, whether requests need confirmation, how long a request waits to be confirmed, booking policy, manage-booking address, notification email or the online booking switch, or to move an existing booking address (`deposit_*`, `payment_at_booking`, `late_*`, `currency`, `cancel_cutoff_hours`, `requires_confirmation`, `pending_expiry_hours`, `booking_policy`, `manage_url_template`, `notify_email`, `enabled`, `public_slug` once set). Such a change also needs a fresh "Confirm it's you" on the session (403 `recent_sign_in_required` otherwise).
  * @summary Create or update my booking profile
  * {@link /api/v1/bookings/org/profile}
  */

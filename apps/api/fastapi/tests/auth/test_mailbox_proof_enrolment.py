@@ -31,6 +31,10 @@ from src.auth.privileged_mfa import require_mfa_session
 from src.utils.datetime import utc_now
 from tests.factories import make_role_with_permission, make_user
 
+# These tests are about what a change checks once allowed; the freshness gate has
+# its own tests in test_confirm_before_sensitive_changes.py (#3083).
+pytestmark = pytest.mark.usefixtures("skip_freshness_gate")
+
 BASE = "/api/v1/auth"
 SETUP = f"{BASE}/users/me/security/2fa/setup"
 ACTIVATE = f"{BASE}/users/me/security/2fa/activate"

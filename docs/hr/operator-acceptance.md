@@ -1,7 +1,7 @@
 # HR operator acceptance
 
 **Owner:** GAA (institutional acceptance); maintained by Barrels Grenada  
-**Last updated:** 2026-10-08
+**Last updated:** 2026-12-11
 
 **Scope:** account activation through HR setup and existing staff workflows
 
@@ -66,9 +66,9 @@ moves organisation or expires, named employment termination, manager/assistant-m
 timesheet logic, organisation/document boundaries, signed revisions and history.
 Record the actual command, revision and result before marking each gate accepted.
 
-This checklist does not authorize production writes, migrations, release,
-attendance/payroll expansion, Transport/Janitor work or sector-wide workflow
-generalisation. Events organisers and promoters do not acquire an HR employment
+This checklist does not authorize production writes, migrations, release or
+sector-wide workflow generalisation, and it does not cover the terminal import,
+payroll, Transport or Janitor modules, which have their own acceptance. Events organisers and promoters do not acquire an HR employment
 requirement from this acceptance work. Shared shift/reference catalogues and all
 remaining direct queries require an explicit isolation audit before commercial
 multi-organisation rollout. An unavailable mailbox and missing institutional

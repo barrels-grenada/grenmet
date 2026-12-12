@@ -20,7 +20,24 @@ from .rules import FOUR_DIGIT_GROUP, HUMIDITY_SIGN, MAX_PERCENT, THREE_DIGIT_GRO
 from .schemas import PressureTrend, PublicMonthSummary, PublicObservation
 
 MBIA_STATION = "78958"
-COMPASS = ("N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW").split()
+COMPASS = [
+    "N",
+    "NNE",
+    "NE",
+    "ENE",
+    "E",
+    "ESE",
+    "SE",
+    "SSE",
+    "S",
+    "SSW",
+    "SW",
+    "WSW",
+    "W",
+    "WNW",
+    "NW",
+    "NNW",
+]
 # WMO code table 4019 (tR): hours covered by the section 1 precipitation group.
 RAIN_PERIOD_HOURS = {
     "1": 6,

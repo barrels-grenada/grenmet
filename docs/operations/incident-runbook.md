@@ -1,8 +1,8 @@
 # Incident runbook for the launched product
 
-**Status:** Draft runbook for launch; roles to be filled by the owner  
+**Status:** Active runbook; the contact roles are still to be filled by the owner  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 A short first-response guide for the Barrels Grenada platform and its public
 apps. It deliberately links to existing text instead of repeating it:
@@ -49,8 +49,9 @@ changing anything.
 ## Rollback
 
 Follow [release runbook, rollback and redeploy](release-runbook.md#rollback--redeploy):
-dispatch the Deploy workflow with the production environment and the last good
-release tag. Rolling back does not undo database migrations; if the failing
+dispatch the Deploy workflow with the production environment, the last good
+release's `production-sha-<commit>` tag and the image digests from its promotion
+run summary (rollback by digest). Rolling back does not undo database migrations; if the failing
 change included an irreversible migration, go to the backup gate in the
 [release runbook](release-runbook.md#irreversible-data-migrations-need-a-verified-backup-first)
 and the [restore drill](restore-drill.md) rather than guessing. Never push `dev`
@@ -93,16 +94,15 @@ State facts, impact, what is being done and the next update time. Do not specula
 about cause in public.
 
 Public posts on `status.barrels.gd` follow the routine and templates in
-[status page](status-page.md#posting-an-incident) (prepared, not live yet: #2198).
+[status page](status-page.md#posting-an-incident) (live since #2198).
 
 ## After the incident
 
 Within 5 working days, write the review: timeline, impact, cause, what worked,
-what did not, and actions with owners and due dates. Use the structure and
-backlog method in [post-launch review](post-launch-review.md), record the
-findings in [launch findings](launch-findings.md) and, for repeated friction,
-open GitHub issues. Update this runbook and the affected controls so the same
-incident cannot recur silently.
+what did not, and actions with owners and due dates. Keep the review in the
+private incident record and open a GitHub issue for each action (no names or
+personal data in the issue). Update this runbook and the affected controls so the
+same incident cannot recur silently.
 
 ## Open items for the owner
 

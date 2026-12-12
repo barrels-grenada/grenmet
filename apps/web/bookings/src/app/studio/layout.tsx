@@ -1,7 +1,9 @@
 import { PreferencesStoreProvider } from "@barrelsgd/theme/components/preferences-provider";
 import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
 import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
+import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 
 // The studio is light only (its surfaces have no dark values) and keeps the top
 // bar in view on a phone, where New booking lives. Only these studio routes
@@ -46,12 +48,15 @@ export const viewport: Viewport = {
  * Pages own the sign-in redirect (they know the full path), so a deep link
  * survives an expired session.
  */
-export default function StudioLayout({
+export default async function StudioLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // The boot script is inline, so it carries this request's CSP nonce
+  // (set in src/proxy.ts, #2348).
+  const nonce = scriptNonceFromHeaders(await headers());
   return (
     <>
-      <ThemeBootScript defaults={STUDIO_DEFAULTS} />
+      <ThemeBootScript defaults={STUDIO_DEFAULTS} nonce={nonce} />
       <PreferencesStoreProvider
         contentLayout={PREFERENCE_DEFAULTS.content_layout}
         font={PREFERENCE_DEFAULTS.font}

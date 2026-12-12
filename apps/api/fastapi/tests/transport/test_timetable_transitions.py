@@ -30,7 +30,7 @@ def test_declared_moves_are_exactly_the_expected_rows() -> None:
 
 
 def test_only_a_draft_is_editable() -> None:
-    assert tt.EDITABLE == frozenset({_D})
+    assert frozenset({_D}) == tt.EDITABLE
 
 
 @pytest.mark.parametrize("move", sorted(EXPECTED_MOVES))

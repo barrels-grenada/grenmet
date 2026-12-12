@@ -56,7 +56,11 @@ from .schemas import (
     RosterRulesUpdate,
     RuleSetSource,
 )
-from .service import require_roster_manage_scope, require_roster_read_scope
+from .service import (
+    require_draft_visible,
+    require_roster_manage_scope,
+    require_roster_read_scope,
+)
 
 RULES_KEY = "roster.rules.manage"
 _REASON_MIN = 3
@@ -709,6 +713,7 @@ async def check_period_rules(
     require_permission(current_user=current_user, permission_key="roster.view")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
     await require_roster_read_scope(session, current_user, period.department_id)
+    await require_draft_visible(session, current_user, period)
     rules, violations = await period_violations(session, period)
     return period, rules, violations
 

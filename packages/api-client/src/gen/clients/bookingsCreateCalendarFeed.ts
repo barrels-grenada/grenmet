@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsCreateCalendarFeed.js";
 
 /**
- * @description Creates the business's private calendar feed and returns its https address once. Subscribing to it shows every booking (first names only) in Apple Calendar or Google Calendar. One feed per business: 409 if it exists, rotate it instead.
+ * @description Creates the business's private calendar feed and returns its https address once. Subscribing to it shows every booking (first names only) in Apple Calendar or Google Calendar. One feed per business: 409 if it exists, rotate it instead. A member needs `bookings.calendar_feed.create` (owners and admins hold it).
  * @summary Create my calendar feed
  * {@link /api/v1/bookings/org/calendar-feed}
  */

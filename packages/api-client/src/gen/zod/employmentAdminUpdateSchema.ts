@@ -11,5 +11,8 @@ export const employmentAdminUpdateSchema = z.object({
   employment: z.union([employmentUpdateSchema, z.null()]).optional(),
   approval_authority: z
     .union([approvalAuthorityUpdateSchema, z.null()])
-    .optional(),
+    .optional()
+    .describe(
+      "Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed. Accepted and ignored."
+    ),
 });

@@ -1,10 +1,20 @@
 # Barrels Grenada Migration Plan
 
-**Status:** Partially executed — baseline landed; transition boundaries 1–2 complete
+> **Historical record (11 Dec 2026).** Phases 1 and 2 landed; phases 3 and 4 were
+> overtaken. The repository stays `barrels-grenada/grenmet`, the Compose projects
+> stay `grenmet` and `grenmet-api` (root `package.json`), Python is 3.14
+> (`.python-version`), the Hono API is retired (ADR-0015) and per-app cookies
+> replaced the shared session (ADR-0017). Commit SHAs below predate the history
+> rewrite of 11 Oct 2026. Nothing here is current guidance: use
+> [docs/ports.md](../ports.md), the ADRs and
+> [backlog-queue.md](backlog-queue.md). The file stays at this path because
+> `scripts/docs/check-portfolio-coverage.mjs` scans it.
+
+**Status:** Historical; partially executed (baseline landed; transition boundaries 1–2 complete)
 **Recorded:** 2026-07-25
-**Reconciled:** 2026-08-16 — portfolio sequencing and client boundaries moved to  
-**Last updated:** 2026-08-19
+**Reconciled:** 2026-08-16 — portfolio sequencing and client boundaries moved to
 the authoritative portfolio views
+**Last updated:** 2026-08-19 (banner 2026-12-11)
 **Owner:** Repository maintainers
 **Companion documents:**
 [Barrels Grenada Platform Transition](barrelsgd-transition.md) (target
@@ -87,7 +97,7 @@ commit 6 already aligns them.
 
 ### Documents this supersedes
 
-[docs/weather-gd-golive.md](../weather-gd-golive.md) records a 2026-07-11
+[docs/archive/weather-gd-golive.md](../archive/weather-gd-golive.md) records a 2026-07-11
 coexistence decision that predates the Barrels company decision. It assigns
 `api.weather.gd` as the canonical public API host and `hurricane.weather.gd` to
 the standalone Hurricane Plan app. Both are now wrong: `api.barrels.gd` is
@@ -360,7 +370,7 @@ boundaries were derived, so its own output has no home among them:
 - `docs/exec-plans/barrelsgd-transition.md` (reserved identities, Python/ops
   classification, ops-stack exclusion, multi-tenant HR wording, dowden/gdbank
   exclusion)
-- `docs/weather-gd-golive.md` (superseded banner; `api.barrels.gd` is canonical,
+- `docs/archive/weather-gd-golive.md` (superseded banner; `api.barrels.gd` is canonical,
   Hurricane Plan folds into GMS `/sops`, the cookie constraint carried
   forward)
 
@@ -373,9 +383,9 @@ Read on 2026-07-25 and assigned to commits 1–8.
 | Path | Commit | Why |
 | --- | ---: | --- |
 | `docs/data-architecture.md` | 2 | `uv run` → `uv run --frozen --package fast-back` |
-| `docs/fastapi-cap-audit.md` | 2 | same workspace command form |
+| `docs/archive/fastapi-cap-audit.md` | 2 | same workspace command form |
 | `docs/hr/adding-a-form-module.md` | 2 | same workspace command form |
-| `docs/staging-prep.md` | 2 | same workspace command form |
+| `docs/archive/staging-prep.md` | 2 | same workspace command form |
 | `apps/api/fastapi/CLAUDE.md` | 2 | `uv sync`/`uv run` → `--frozen --package fast-back` |
 | `scripts/scrapy-wxwatch/README.md` | 4 | crawler hardening docs (required source argument, exit codes, per-spider scheduling); its `--package wxwatch` command edits are inseparable from the reworked examples |
 | `docs/architecture.md` | 5 | link repair to `./internal/service-catalogue.md` |

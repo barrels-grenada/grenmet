@@ -125,7 +125,17 @@ async def test_seeds_only_hold_reserved_names_that_the_platform_owns(
 
 
 @pytest.mark.parametrize(
-    "slug", ["studio", "signin", "auth", "api", "bookings", "admin", "businesses"]
+    "slug",
+    [
+        "studio",
+        "signin",
+        "auth",
+        "api",
+        "bookings",
+        "admin",
+        "businesses",
+        "csp-report",
+    ],
 )
 async def test_booking_public_slug_refuses_reserved_names(
     db_async: AsyncSession, slug: str

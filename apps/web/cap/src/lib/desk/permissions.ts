@@ -3,23 +3,37 @@
  * again on each call, so a stale page can never grant anything.
  */
 export interface DeskPermissions {
+  /** `cap.alert.approve`: approve a submitted alert. */
   approve: boolean;
+  /** `cap.areas.manage`: save predefined areas. */
+  areasManage: boolean;
+  /** `cap.alert.cancel`: withdraw a published alert with a public Cancel message. */
+  cancel: boolean;
   create: boolean;
   edit: boolean;
   emergencyPublish: boolean;
-  /** `cap.feed.manage`: list, add, change and delete external feed sources. */
+  /** `cap.alert.escalate`: raise a saved GMS alert to a warning draft. */
+  escalate: boolean;
+  /** `cap.alert.expire`: mark a published alert expired without a new message. */
+  expire: boolean;
+  /** `cap.feed.delete`: delete an external feed source. */
+  feedDelete: boolean;
+  /** `cap.feed.manage`: list, add and change external feed sources. */
   feedsManage: boolean;
-  /** `cap.integrations.manage`: read the integrations status page. */
-  integrationsManage: boolean;
+  /** `cap.alert.import`: import a CAP alert from XML or a URL. */
+  importAlert: boolean;
+  /** `cap.integrations.read`: read the integrations status page. */
+  integrationsRead: boolean;
   libraryManage: boolean;
   publish: boolean;
   read: boolean;
-  /**
-   * `cap.settings.manage`: read and change CAP sender settings, and save
-   * predefined areas (the API uses the same key for both).
-   */
+  /** `cap.alert.review`: record a review of an alert. */
+  review: boolean;
+  /** `cap.settings.manage`: read and change CAP sender settings. */
   settingsManage: boolean;
   submit: boolean;
+  /** `cap.webhooks.manage`: register, change and disable webhooks. */
+  webhooksManage: boolean;
 }
 
 interface Access {
@@ -32,15 +46,23 @@ export function deskPermissions(access: Access): DeskPermissions {
     access.is_superuser || access.permission_keys.includes(key);
   return {
     approve: has("cap.alert.approve"),
+    areasManage: has("cap.areas.manage"),
+    cancel: has("cap.alert.cancel"),
     create: has("cap.alert.create"),
     edit: has("cap.alert.edit"),
     emergencyPublish: has("cap.alert.publish_emergency"),
+    escalate: has("cap.alert.escalate"),
+    expire: has("cap.alert.expire"),
+    feedDelete: has("cap.feed.delete"),
     feedsManage: has("cap.feed.manage"),
-    integrationsManage: has("cap.integrations.manage"),
+    importAlert: has("cap.alert.import"),
+    integrationsRead: has("cap.integrations.read"),
     libraryManage: has("cap.library.manage"),
     publish: has("cap.alert.publish"),
     read: has("cap.alert.read"),
+    review: has("cap.alert.review"),
     settingsManage: has("cap.settings.manage"),
     submit: has("cap.alert.submit"),
+    webhooksManage: has("cap.webhooks.manage"),
   };
 }

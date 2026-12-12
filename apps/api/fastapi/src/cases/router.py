@@ -3,7 +3,8 @@
 ``/cases/org/{programme}/...`` acts for the organisation named in
 ``X-Barrels-Organisation``. Each programme is its own product: the organisation
 needs that programme's entitlement and the caller that programme's key
-(``<programme>.cases.read``, ``.cases.write``, ``.cases.approve``,
+(``<programme>.cases.read``, ``.cases.write``, ``.risk.accept``,
+``.investigation.approve``, ``.cases.close``, ``.actions.verify``,
 ``<programme>.settings.manage``). Owners and admins hold them. No superuser
 bypass. Only ``safety`` exists today. Routers commit; service functions flush.
 """
@@ -67,7 +68,12 @@ router = APIRouter(prefix="/cases/org/{programme}", tags=["cases"])
 
 CaseReader = Annotated[CaseContext, Depends(require_case_permission("cases.read"))]
 CaseWriter = Annotated[CaseContext, Depends(require_case_permission("cases.write"))]
-CaseApprover = Annotated[CaseContext, Depends(require_case_permission("cases.approve"))]
+CaseRiskAcceptor = Annotated[
+    CaseContext, Depends(require_case_permission("risk.accept"))
+]
+CaseInvestigationApprover = Annotated[
+    CaseContext, Depends(require_case_permission("investigation.approve"))
+]
 CaseSettings = Annotated[
     CaseContext, Depends(require_case_permission("settings.manage"))
 ]
@@ -413,7 +419,7 @@ async def update_case(
     summary="Move a case to another stage",
     description=(
         "Reported, assessing, investigating, actions, monitoring, closed. Closing "
-        "and reopening need the approve key. A case closes only when every "
+        "and reopening need the close key. A case closes only when every "
         "corrective action is verified and its latest residual risk is acceptable, "
         "or tolerable and accepted; an intolerable risk blocks closing. `no_risk` "
         "with a `reason` closes a report in which no hazard was found."
@@ -434,7 +440,7 @@ async def change_case_status(
         programme=context.programme,
         case_id=case_id,
         actor=context.org.user,
-        can_approve=await has_key(session, context, "cases.approve"),
+        can_close=await has_key(session, context, "cases.close"),
         target=payload.status,
         no_risk=payload.no_risk,
         reason=payload.reason,
@@ -492,7 +498,7 @@ async def create_risk_assessment(
 async def accept_risk(
     *,
     session: SessionDep,
-    context: CaseApprover,
+    context: CaseRiskAcceptor,
     case_id: str,
     assessment_id: str,
     payload: CaseRiskAcceptance,
@@ -580,7 +586,7 @@ async def update_action(
     response_model=CaseActionPublic,
     summary="Mark a corrective action done, verified or open again",
     description=(
-        "Open, done, verified. Verifying needs the approve key and is done by "
+        "Open, done, verified. Verifying needs the verify key and is done by "
         "someone other than the action's owner."
     ),
     operation_id="casesChangeActionStatus",
@@ -601,7 +607,7 @@ async def change_action_status(
         case_id=case_id,
         action_id=action_id,
         actor=context.org.user,
-        can_approve=await has_key(session, context, "cases.approve"),
+        can_verify=await has_key(session, context, "actions.verify"),
         target=payload.status,
     )
     await session.commit()
@@ -786,7 +792,7 @@ async def submit_investigation(
     response_model=InvestigationPublic,
     summary="Approve the investigation",
     description=(
-        "Needs the approve key. Refused to anyone who created, last edited or "
+        "Needs the investigation approval key. Refused to anyone who created, last edited or "
         "submitted the investigation. An approved investigation is read-only until "
         "the case is reopened."
     ),
@@ -794,7 +800,7 @@ async def submit_investigation(
     responses=WRITE_ERRORS,
 )
 async def approve_investigation(
-    *, session: SessionDep, context: CaseApprover, case_id: str
+    *, session: SessionDep, context: CaseInvestigationApprover, case_id: str
 ) -> Any:
     view = await service.approve_investigation(
         session,
@@ -812,7 +818,7 @@ async def approve_investigation(
     response_model=InvestigationPublic,
     summary="Return the investigation to draft, with a reason",
     description=(
-        "Needs the approve key, and the same separation as approval. The reason is "
+        "Needs the investigation approval key, and the same separation as approval. The reason is "
         "kept on the investigation and in its audit history."
     ),
     operation_id="casesReturnInvestigation",
@@ -821,7 +827,7 @@ async def approve_investigation(
 async def return_investigation(
     *,
     session: SessionDep,
-    context: CaseApprover,
+    context: CaseInvestigationApprover,
     case_id: str,
     payload: InvestigationReturn,
 ) -> Any:
@@ -842,7 +848,7 @@ async def return_investigation(
     response_model=InvestigationPublic,
     summary="Record that no investigation is needed (waiver)",
     description=(
-        "Needs the approve key and a reason, and a case assessing or investigating. "
+        "Needs the investigation approval key and a reason, and a case assessing or investigating. "
         "Refused when the caller created, edited or submitted the investigation, or "
         "when the draft already has content: it is for a case that needs none. Lets "
         "the case move on to actions, as an approved investigation does."
@@ -853,7 +859,7 @@ async def return_investigation(
 async def waive_investigation(
     *,
     session: SessionDep,
-    context: CaseApprover,
+    context: CaseInvestigationApprover,
     case_id: str,
     payload: InvestigationWaiver,
 ) -> Any:

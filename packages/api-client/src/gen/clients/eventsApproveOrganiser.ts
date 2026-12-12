@@ -11,7 +11,7 @@ import type {
 } from "../models/EventsApproveOrganiser.js";
 
 /**
- * @description MFA superuser only, with a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 409 when already verified.
+ * @description Needs `events.organisers.approve` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 403 for a member of the organisation; 409 when already verified, or when rejected and the caller is not a superuser.
  * @summary Approve an organiser
  * {@link /api/v1/admin/moderation/organisers/:organisation_id/approve}
  */

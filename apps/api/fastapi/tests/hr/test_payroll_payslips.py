@@ -102,7 +102,8 @@ async def test_issue_creates_hashed_immutable_payslips(
         f"/api/v1/audit/pay_period/{period_id}", headers=headers
     )
     assert history.status_code == 200, history.text
-    assert "snapshot" not in history.text and "213185" not in history.text
+    assert "snapshot" not in history.text
+    assert "213185" not in history.text
     html = payslips.render_html(snapshot, stored.sha256)
     for words in ("Gross pay", "Total deductions", "Net pay", "2,131.85"):
         assert words in html
@@ -112,7 +113,7 @@ async def test_issue_creates_hashed_immutable_payslips(
 async def test_staff_read_only_their_own_payslips(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    headers, period_id, employee = await _issued_period(async_client, db_async)
+    _headers, _period_id, employee = await _issued_period(async_client, db_async)
     own = await headers_for(db_async, employee, mfa=True)
     denied = await async_client.get(f"{API}/me/payslips", headers=own)
     assert denied.status_code == 403  # read.self is granted to no role
@@ -139,10 +140,38 @@ async def test_staff_read_only_their_own_payslips(
 
 
 @pytest.mark.usefixtures("totp_keys")
+async def test_contractor_cleaner_never_reads_payslips(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """A contractor cleaner (a janitorial staff row, no HR employment, #3309).
+
+    The route reads no janitorial data: it needs the self-read key and filters by
+    the caller's id. So the cleaner role is refused, and a cleaner who is also
+    granted the key gets an empty list, never the employee's payslip.
+    """
+    from src.auth.permissions import DEFAULT_ROLES
+
+    await _issued_period(async_client, db_async)  # another person's payslip exists
+    cleaner = await make_user(db_async)
+    cleaner_keys = DEFAULT_ROLES["janitorial-cleaner"][1]
+    assert "hr.payroll.read.self" not in cleaner_keys
+    role, _ = await make_role_with_permission(db_async, *cleaner_keys)
+    await assign_role(db_async, user=cleaner, role=role)
+    own = await headers_for(db_async, cleaner, mfa=True)
+    denied = await async_client.get(f"{API}/me/payslips", headers=own)
+    assert denied.status_code == 403
+    granted, _ = await make_role_with_permission(db_async, "hr.payroll.read.self")
+    await assign_role(db_async, user=cleaner, role=granted)
+    empty = await async_client.get(f"{API}/me/payslips", headers=own)
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["data"] == []
+
+
+@pytest.mark.usefixtures("totp_keys")
 async def test_bank_and_gl_files(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    headers, period_id, employee = await _issued_period(async_client, db_async)
+    headers, period_id, _employee = await _issued_period(async_client, db_async)
     no_mfa = await async_client.post(
         f"{API}/periods/{period_id}/bank-transfer.csv",
         headers=await headers_for(db_async, await make_user(db_async, superuser=True)),
@@ -275,7 +304,8 @@ async def test_rotation_keeps_old_payslips_verifiable(
         missing = await async_client.get(f"{API}/payslips/{slip.id}/pdf", headers=own)
         assert missing.status_code == 409
         assert "test1" in missing.json()["detail"]
-        assert "k" * 40 not in missing.text and "n" * 40 not in missing.text
+        assert "k" * 40 not in missing.text
+        assert "n" * 40 not in missing.text
         bank = await async_client.post(
             f"{API}/periods/{period_id}/bank-transfer.csv", headers=headers
         )
@@ -291,7 +321,7 @@ async def test_issue_fails_closed_without_a_signing_key(
 ) -> None:
     from src.hr.payroll.models import PayPeriod, Payslip
 
-    headers, period_id, _, issuer = await _ready_period(async_client, db_async)
+    _headers, period_id, _, issuer = await _ready_period(async_client, db_async)
     with monkeypatch.context() as scoped:
         scoped.setattr(config.payslip_settings, "PAYSLIP_HMAC_KEYS", SecretStr(""))
         refused = await async_client.post(
@@ -301,7 +331,8 @@ async def test_issue_fails_closed_without_a_signing_key(
         assert "PAYSLIP_HMAC_KEYS" in refused.json()["detail"]
     period = await db_async.get(PayPeriod, uuid.UUID(period_id))
     await db_async.refresh(period)
-    assert period is not None and period.issue_approved_at is None
+    assert period is not None
+    assert period.issue_approved_at is None
     assert (await db_async.execute(select(Payslip))).first() is None
     issued = await async_client.post(
         f"{API}/periods/{period_id}/issue-approval", headers=issuer
@@ -326,7 +357,7 @@ def test_signing_key_settings_are_validated_and_never_echoed() -> None:
         with pytest.raises(config.PayslipKeyError) as caught:
             config.parse_keys(bad)
         assert "s" * 16 not in str(caught.value)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="must be at least 32 characters"):
         config.PayslipConfig(PAYSLIP_HMAC_KEYS=SecretStr("k:short"))
     assert "s" * 32 not in repr(config.PayslipConfig(PAYSLIP_HMAC_KEYS=SecretStr(good)))
 

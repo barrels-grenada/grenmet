@@ -26,7 +26,7 @@ const BUNDLE_COPY: Readonly<Record<string, BundleCopy>> = {
   },
   "events-refunds": {
     title: "Refunds",
-    description: "Issue refunds to ticket buyers.",
+    description: "Issue refunds to ticket buyers and cancel orders.",
   },
   "events-team": {
     title: "Team manager",
@@ -36,11 +36,15 @@ const BUNDLE_COPY: Readonly<Record<string, BundleCopy>> = {
 };
 
 const PERMISSION_COPY: Readonly<Record<string, string>> = {
-  "events.listings.manage": "Create, edit, publish and cancel events",
+  "events.listings.manage": "Create, edit, publish and postpone events",
+  "events.listings.cancel": "Cancel events",
+  "events.listings.cancel_refund":
+    "Cancel events that have paid sales (refunds buyers)",
   "events.door.scan": "Scan and admit tickets at the door",
   "events.tickets.sell": "Sell tickets at the outlet till",
   "events.settlement.view": "See settlement and sales reports",
   "events.refunds.issue": "Issue refunds",
+  "events.orders.cancel": "Cancel ticket orders",
   "events.team.manage": "Give and take away Events roles for other members",
 };
 

@@ -19,6 +19,7 @@ from src.auth.config import auth_settings
 from src.auth.modern_models import AuthChallenge
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
+from tests.email_change_proof import code_for
 from tests.factories import make_user
 
 SETUP = "/api/v1/auth/users/me/security/2fa/setup"
@@ -338,7 +339,7 @@ async def test_email_change_is_blocked_until_two_step_is_on(async_client, db_asy
     headers = await bearer(async_client, user)
     blocked = await async_client.patch(
         "/api/v1/auth/users/me",
-        json={"email": "moved@example.com", "current_password": "password123"},
+        json={"email": "moved@example.com", "email_code": "123456"},
         headers=headers,
     )
     assert blocked.status_code == 403
@@ -350,9 +351,10 @@ async def test_email_change_is_blocked_until_two_step_is_on(async_client, db_asy
 async def test_an_ordinary_account_can_change_its_email(async_client, db_async):
     user = await make_user(db_async)
     headers = await bearer(async_client, user)
+    code = await code_for(db_async, user.id, "moved@example.com")
     response = await async_client.patch(
         "/api/v1/auth/users/me",
-        json={"email": "moved@example.com", "current_password": "password123"},
+        json={"email": "moved@example.com", "email_code": code},
         headers=headers,
     )
     assert response.status_code == 200
@@ -456,7 +458,7 @@ async def test_busy_send_slots_bound_the_lock_hold_and_count_nothing(
     sent: list[dict] = []
     monkeypatch.setattr(email_module, "send_email", lambda **kw: sent.append(kw))
     monkeypatch.setattr(
-        type(email_settings), "EMAILS_ENABLED", property(lambda self: True)
+        type(email_settings), "EMAILS_ENABLED", property(lambda _self: True)
     )
     user = await make_user(db_async, superuser=True)
     headers = await bearer(async_client, user)
@@ -522,7 +524,7 @@ async def test_enrolment_code_is_emailed_to_the_account(
 
     monkeypatch.setattr(email_module, "send_email", fake_send)
     monkeypatch.setattr(
-        type(email_settings), "EMAILS_ENABLED", property(lambda self: True)
+        type(email_settings), "EMAILS_ENABLED", property(lambda _self: True)
     )
     user = await make_user(db_async, superuser=True)
     headers = await bearer(async_client, user)
@@ -573,7 +575,7 @@ async def test_the_code_is_mailed_with_no_transaction_open(db_async, monkeypatch
 
         monkeypatch.setattr(src.email, "send_email", recording_send)
         monkeypatch.setattr(
-            type(email_settings), "EMAILS_ENABLED", property(lambda self: True)
+            type(email_settings), "EMAILS_ENABLED", property(lambda _self: True)
         )
         signed_in = await session.get(type(user), user.id)
         assert signed_in is not None

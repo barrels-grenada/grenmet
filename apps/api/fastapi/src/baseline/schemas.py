@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from pydantic import Field
+from pydantic import EmailStr, Field
 
 from src.models import BaseModel, UtcDateTime
 from src.staff.models import EmploymentType
@@ -79,6 +79,34 @@ class StaffInput(BaseModel):
     service_details_source: str | None = Field(default=None, max_length=500)
     supervisor_id: uuid.UUID | None = None
     mailbox_ready: bool | None = None
+
+
+class StaffAddInput(BaseModel):
+    """Add staff: the whole onboarding in one action (#3237)."""
+
+    email: EmailStr
+    organisation_id: str | None = Field(
+        default=None,
+        description="Optional check: must match the department's organisation.",
+    )
+    department_id: str
+    grade_id: str
+    role_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+    first_name: str | None = Field(default=None, max_length=100)
+    last_name: str | None = Field(default=None, max_length=100)
+
+
+class StaffAddResult(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    account_created: bool
+    approved: bool
+    department_id: str
+    grade_id: str
+    roles_granted: list[str]
+    roles_already_held: list[str]
+    email_sent: bool
+    message: str
 
 
 class PolicyInput(BaseModel):

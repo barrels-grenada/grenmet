@@ -5,7 +5,7 @@ import pytest
 from src.auth import app_service, devices, modern, modern_service
 from src.auth.code_risk import CodeRequestRisk
 from src.auth.lockout import LoginLockout
-from src.auth.routers import login, users
+from src.auth.routers import login, twofa, users
 
 
 @pytest.fixture(autouse=True)
@@ -64,3 +64,20 @@ def reusable_authenticator_codes(monkeypatch: pytest.MonkeyPatch) -> None:
         return True
 
     monkeypatch.setattr(totp, "_claim_step", always)
+
+
+@pytest.fixture
+def skip_freshness_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Treat every session as freshly confirmed (#3083).
+
+    For tests about what a change checks once it is allowed (the proof in the body,
+    its lockouts and limits), whose tokens carry no session. The gate itself is tested
+    in ``test_confirm_before_sensitive_changes.py``."""
+
+    async def fresh(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    for module in (users, modern, twofa):
+        for name in ("require_recent_sign_in", "require_confirmation"):
+            if hasattr(module, name):
+                monkeypatch.setattr(module, name, fresh)

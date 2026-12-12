@@ -43,7 +43,7 @@ describe("savePredefinedArea", () => {
   });
 
   it("refuses a user without cap.settings.manage before FastAPI", async () => {
-    gate.getDeskGate.mockResolvedValue(staffGate({ settingsManage: false }));
+    gate.getDeskGate.mockResolvedValue(staffGate({ areasManage: false }));
     const result = await savePredefinedArea(AREA);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.kind).toBe("not-allowed");

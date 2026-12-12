@@ -35,7 +35,7 @@ const STAFF = {
   accessToken: "token-abc",
   email: "forecaster@example.org",
   name: "Forecaster",
-  permissions: { create: true, read: true } as never,
+  permissions: { importAlert: true, read: true } as never,
   status: "staff",
   userId: "u1",
 };
@@ -54,10 +54,10 @@ describe("importAlertAction", () => {
     expect(mocks.importAlert).not.toHaveBeenCalled();
   });
 
-  it("refuses a signed-in account without create permission", async () => {
+  it("refuses a signed-in account without the import permission", async () => {
     mocks.getDeskGate.mockResolvedValue({
       ...STAFF,
-      permissions: { create: false, read: true },
+      permissions: { importAlert: false, read: true },
     });
     const outcome = await importAlertAction(GOOD);
     expect(outcome).toMatchObject({

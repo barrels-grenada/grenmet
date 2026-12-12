@@ -1,6 +1,20 @@
+import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { proxy } from "@/proxy";
+
+// The proxy reads production from the typed env module; switch it per call.
+const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
+vi.mock("@/lib/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/env")>();
+  return {
+    ...original,
+    env: new Proxy(original.env, {
+      get: (target, key, receiver) =>
+        key === "NODE_ENV" ? mode.nodeEnv : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 
 // startAppSignIn is server-only; the proxy test runs in node, not the RSC layer.
 vi.mock("server-only", () => ({}));
@@ -9,6 +23,29 @@ function request(path: string, cookie?: string) {
   return new NextRequest(`http://localhost:3013${path}`, {
     headers: cookie ? { cookie } : {},
   });
+}
+
+/** Calls the proxy as production (nonce policy) or as a test run (no header). */
+function call(
+  path: string,
+  cookie?: string,
+  isProduction = false,
+  extra?: HeadersInit
+) {
+  mode.nodeEnv = isProduction ? "production" : "test";
+  try {
+    return (proxy as (r: NextRequest, event: unknown) => Response)(
+      new NextRequest(`http://localhost:3013${path}`, {
+        headers: {
+          ...(cookie ? { cookie } : {}),
+          ...(extra as Record<string, string>),
+        },
+      }),
+      {}
+    );
+  } finally {
+    mode.nodeEnv = "test";
+  }
 }
 
 const STATE_SHAPE = /^[A-Za-z0-9_-]+$/u;
@@ -54,5 +91,101 @@ describe("proxy", () => {
       encodeURIComponent(encodeURIComponent("/meteogram?point=mbia"))
     );
     expect(cookie).toContain("Path=/auth");
+  });
+});
+
+// The per-request nonce policy (#2348 slice 5). gmsdash is Report-Only until
+// its clean report window, so the policy comes in the Report-Only header.
+const SCRIPT_NONCE = /'nonce-([A-Za-z0-9+/=]+)'/u;
+const POLICY_HEADER = "content-security-policy-report-only";
+const SESSION = "gmsdash_session=abc";
+
+function scriptSrc(value: string | null): string {
+  return (
+    (value ?? "").split("; ").find((part) => part.startsWith("script-src ")) ??
+    ""
+  );
+}
+
+describe("proxy content security policy (nonce, Report-Only)", () => {
+  it("sends a fresh nonce per request, with strict-dynamic and no unsafe-inline", () => {
+    const a = call("/", undefined, true).headers.get(POLICY_HEADER);
+    const b = call("/", undefined, true).headers.get(POLICY_HEADER);
+    const nonceA = SCRIPT_NONCE.exec(scriptSrc(a))?.[1];
+    const nonceB = SCRIPT_NONCE.exec(scriptSrc(b))?.[1];
+    expect(nonceA).toBeTruthy();
+    expect(nonceB).toBeTruthy();
+    expect(nonceA).not.toBe(nonceB);
+    expect(scriptSrc(a)).toContain("'strict-dynamic'");
+    expect(scriptSrc(a)).not.toContain("unsafe-inline");
+    expect(scriptSrc(a)).not.toContain("unsafe-eval");
+  });
+
+  it("never sends an enforcing Content-Security-Policy (not in ENFORCED_APPS yet)", () => {
+    const response = call("/", SESSION, true);
+    expect(response.headers.get("content-security-policy")).toBeNull();
+    expect(response.headers.get(POLICY_HEADER)).toContain("'nonce-");
+  });
+
+  it("puts the policy on the sign-in redirect and on the sign-in hand-off", () => {
+    const redirect = call("/meteogram?point=mbia", undefined, true);
+    expect(redirect.status).toBe(307);
+    expect(redirect.headers.get(POLICY_HEADER)).toContain("'nonce-");
+    const handOff = call("/signin?returnTo=%2Faccess", undefined, true);
+    expect(handOff.status).toBe(307);
+    expect(handOff.headers.get(POLICY_HEADER)).toContain("'nonce-");
+  });
+
+  it("marks every response no-transform, so Cloudflare does not rewrite the HTML", () => {
+    expect(call("/", SESSION, true).headers.get("cache-control")).toContain(
+      "no-transform"
+    );
+    expect(
+      call("/meteogram", undefined, true).headers.get("cache-control")
+    ).toContain("no-transform");
+  });
+
+  it("forwards the same policy to Next on the request, so Next nonces its own scripts", () => {
+    const response = call("/", SESSION, true);
+    expect(response.headers.get(`x-middleware-request-${POLICY_HEADER}`)).toBe(
+      response.headers.get(POLICY_HEADER)
+    );
+  });
+
+  it("drops a client-sent CSP request header, so it never picks the nonce", () => {
+    const spoofed = "script-src 'nonce-c3Bvb2ZlZA==' 'unsafe-inline'";
+    const response = call("/", SESSION, true, {
+      "content-security-policy": spoofed,
+      [POLICY_HEADER]: spoofed,
+    });
+    const forwarded =
+      response.headers.get(`x-middleware-request-${POLICY_HEADER}`) ?? "";
+    expect(forwarded).not.toContain("c3Bvb2ZlZA==");
+    expect(
+      response.headers.get("x-middleware-request-content-security-policy")
+    ).toBeNull();
+    const nonce = SCRIPT_NONCE.exec(forwarded)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(nonce).not.toBe("c3Bvb2ZlZA==");
+    const scripts = new Headers({ [POLICY_HEADER]: forwarded });
+    expect(scriptNonceFromHeaders(scripts)).toBe(nonce);
+  });
+
+  it("lets browsers post reports to /csp-report without a session, not redirected", () => {
+    const response = call("/csp-report", undefined, true);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("keeps the Cache-Control that route handlers set", () => {
+    for (const path of ["/csp-report", "/api/health", "/auth/start"]) {
+      const response = call(path, undefined, true);
+      expect(response.headers.get("cache-control"), path).toBeNull();
+      expect(response.headers.get(POLICY_HEADER), path).toContain("'nonce-");
+    }
+  });
+
+  it("sends no policy outside production", () => {
+    expect(call("/", SESSION).headers.get(POLICY_HEADER)).toBeNull();
   });
 });

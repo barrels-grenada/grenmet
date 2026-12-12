@@ -12,8 +12,8 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSendEmailChangeCode } from "../clients/authSendEmailChangeCode.js";
 import type {
+  AuthSendEmailChangeCodeOptions,
   AuthSendEmailChangeCodeStatus200,
-  AuthSendEmailChangeCodeStatus400,
   AuthSendEmailChangeCodeStatus401,
   AuthSendEmailChangeCodeStatus403,
   AuthSendEmailChangeCodeStatus422,
@@ -32,19 +32,19 @@ export function authSendEmailChangeCodeMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthSendEmailChangeCodeStatus200,
     ResponseErrorConfig<
-      | AuthSendEmailChangeCodeStatus400
       | AuthSendEmailChangeCodeStatus401
       | AuthSendEmailChangeCodeStatus403
       | AuthSendEmailChangeCodeStatus422
       | AuthSendEmailChangeCodeStatus429
     >,
-    undefined,
+    AuthSendEmailChangeCodeOptions,
     TContext
   >({
     mutationKey,
-    mutationFn: async (_) => {
+    mutationFn: async ({ body }) => {
       return authSendEmailChangeCode({
         ...config,
+        body,
         throwOnError: true,
       }).unwrap();
     },
@@ -52,7 +52,7 @@ export function authSendEmailChangeCodeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description For an account with no password: email a six-digit code to the current address. Send it back as email_code with PATCH /auth/users/me.
+ * @description Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "Confirm it's you" (403 `recent_sign_in_required`). Send the code back as email_code with PATCH /auth/users/me; the address changes only then. The reply is the same for an address another account uses or a mailbox that was just sent a code (nothing is sent). Counts toward 10 email-change attempts an hour (429).
  * @summary Send a code to change the email address
  * {@link /api/v1/auth/users/me/email-change/code}
  */
@@ -61,13 +61,12 @@ export function useAuthSendEmailChangeCode<TContext>(
     mutation?: UseMutationOptions<
       AuthSendEmailChangeCodeStatus200,
       ResponseErrorConfig<
-        | AuthSendEmailChangeCodeStatus400
         | AuthSendEmailChangeCodeStatus401
         | AuthSendEmailChangeCodeStatus403
         | AuthSendEmailChangeCodeStatus422
         | AuthSendEmailChangeCodeStatus429
       >,
-      undefined,
+      AuthSendEmailChangeCodeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
@@ -85,26 +84,24 @@ export function useAuthSendEmailChangeCode<TContext>(
   ) as UseMutationOptions<
     AuthSendEmailChangeCodeStatus200,
     ResponseErrorConfig<
-      | AuthSendEmailChangeCodeStatus400
       | AuthSendEmailChangeCodeStatus401
       | AuthSendEmailChangeCodeStatus403
       | AuthSendEmailChangeCodeStatus422
       | AuthSendEmailChangeCodeStatus429
     >,
-    undefined,
+    AuthSendEmailChangeCodeOptions,
     TContext
   >;
 
   return useMutation<
     AuthSendEmailChangeCodeStatus200,
     ResponseErrorConfig<
-      | AuthSendEmailChangeCodeStatus400
       | AuthSendEmailChangeCodeStatus401
       | AuthSendEmailChangeCodeStatus403
       | AuthSendEmailChangeCodeStatus422
       | AuthSendEmailChangeCodeStatus429
     >,
-    undefined,
+    AuthSendEmailChangeCodeOptions,
     TContext
   >(
     {
@@ -116,13 +113,12 @@ export function useAuthSendEmailChangeCode<TContext>(
   ) as UseMutationResult<
     AuthSendEmailChangeCodeStatus200,
     ResponseErrorConfig<
-      | AuthSendEmailChangeCodeStatus400
       | AuthSendEmailChangeCodeStatus401
       | AuthSendEmailChangeCodeStatus403
       | AuthSendEmailChangeCodeStatus422
       | AuthSendEmailChangeCodeStatus429
     >,
-    undefined,
+    AuthSendEmailChangeCodeOptions,
     TContext
   >;
 }

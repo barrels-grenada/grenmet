@@ -8,10 +8,15 @@ Accepted 16 Nov 2026 (owner decisions in the session that designed the Printix
 organiser screen). Amends ADR-0016 (app-scoped accounts and sessions) for apps
 that have no server part. First user: the Printix organiser screen in
 `apps/pwa/printix`. Partly built: the per-app session cap and authenticator
-requirement are in `apps/api/fastapi/src/auth/apps.py`, and the app keeps its
+requirement are in `apps/api/fastapi/src/auth/apps.py` (app key `ticketing`
+since ADR-0076), and the app keeps its
 session in `sessionStorage` (`apps/pwa/printix/src/organiser/session.ts`).
+Amended by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (names
+and compatibility rules only).
 Amended by ADR-0063 (21 Nov 2026): a registered Shop Keeper or Salesbus till
 may stay signed in (noted 21 Nov 2026).
+
+Amended by [ADR-0086](0086-one-front-door-sign-in.md) (11 Dec 2026): phone apps sign in through the handoff as public clients with PKCE.
 
 ## Context
 

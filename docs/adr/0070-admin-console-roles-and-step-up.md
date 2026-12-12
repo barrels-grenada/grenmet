@@ -9,6 +9,8 @@ the access rule in section 3 (#2331, #2368). Amends ADR-0039
 decision 7 ("Barrels admin ... superusers only") and ADR-0059 (who can reach the
 admin app; the superuser invitation now needs a recent step-up). The open
 questions at the end are the owner's to settle before the matching build step.
+Amended by [ADR-0080](0080-barrels-access-model.md): step-up applies to every app,
+and a break-glass path is added.
 
 ## Context
 
@@ -45,7 +47,7 @@ Constraints:
   - The only audit read route is `GET /audit/{entity_type}/{entity_id}`, and
     `audit_entry.action` is `varchar(20)`.
   - The admin content security policy is report-only (`apps/web/admin/next.config.ts`).
-  - Payouts are superuser-only manual ledger entries (`src/payments/AGENTS.md`).
+  - Payouts were superuser-only manual ledger entries (`src/payments/AGENTS.md`); now key-gated, see section 1.
   - `user_role_assignment` needs an HR organisation. Plain `user_role` links have no
     expiry.
 - **Interpretation.** Best practice is least privilege by role, re-authentication before
@@ -88,10 +90,14 @@ plain `user_role` links; no employment record is needed. Role names avoid the ap
 | Superuser (`is_superuser`) | none: enforced in routes, as today | all of the above |
 
 Superuser-only actions stay route checks with `require_superuser_mfa` plus step-up:
-payouts, the Connect platform fee cap, WiPay live approval, role assignment and role
+the Connect platform fee cap, WiPay live approval, role assignment and role
 definitions, organisation secrets (the Turnstile secret and other
 `ORG_SECRET_ENCRYPTION_KEYS`-backed fields), superuser invitations and Printix
 (`printix.manage`, unchanged).
+
+Payouts left that list (#3424, #3621): `payments.payouts.create` is a global, elevated key
+that needs a fresh step-up even for a holder who is not a superuser, and the platform
+payment reads need `payments.admin.read`. A superuser still holds both.
 
 Notes: `user.support.manage` covers resending invitations and issuing sign-in setup
 links within the existing privilege ceiling. It never covers impersonation. No

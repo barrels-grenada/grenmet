@@ -2,9 +2,9 @@
 
 The shared base for every phone app in `apps/pwa/*` (owner decision, November
 2026: all mobile apps are installable React web apps, not native or React
-Native apps, and no app-store listing for now). The first user is the Printix
-scanner; planned apps include GMS Weather, Janitor, Bus, Parking, Taxi and
-Traveler, mostly for GAA and later for other companies.
+Native apps, and no app-store listing for now). Built on it today: the events
+scanner (`apps/pwa/printix`), Shop Keeper, Salesbus and Janitor; planned apps
+include GMS Weather, Bus, Parking, Taxi and Traveler.
 
 ## What is here
 
@@ -32,6 +32,18 @@ Traveler, mostly for GAA and later for other companies.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode
     loop. It reports cleaned reads and never decides what they mean. Words
     come from the app (`text`), with neutral defaults.
+  - `me-tab.tsx`, with `lib/punch-outbox.ts` and `lib/punch-location.ts`: the
+    shared Me tab (ADR-0079 decision 2, #2890). The host passes loaders that call
+    `@barrelsgd/api-client`; a section with no loader says "Not available yet";
+    contractor workers get no payslip section. The outbox is per person (`ownerId`); the host makes one per sign-in and MUST call `outbox.clear()`, stop it (the function `start()` returned) and call `clearAllPunchOutboxes()` on sign-out: the last reaches localStorage only, not a queue held in memory after a storage failure. Queued punches expire (12 h pending, 24 h refused). Punches go through an offline outbox
+    (idempotency key, device time, accuracy; replayed on `online`, sent once). `MeTab` takes `clock` (default `true`; `false` hides clock-in for a host whose people cannot clock in through it). `useOutboxReplay(outbox)` (same file) starts replay above the tabs so a punch queued offline still sends after the person leaves the Me tab; it is safe next to the Me tab's own replay (the outbox counts starts). Known gap: a send in flight when `clear()` runs writes an empty list back under `pwa-kit.punches.<id>` (harmless, no punch).
+- `lib/sign-in-client.ts`: framework-free sign-in through auth.barrels.gd with PKCE (ADR-0086, #3611): `createChallenge`, `startSignIn`, `readCallback` (state check, one use), `redeemCode`. No app uses it yet.
+- `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for
+  staff work other than punches: ordered, one run at a time, stops at the first job
+  that cannot be decided, `retry` may carry a new payload (a job remembers a finished
+  step); `skip` leaves a job for the next run without holding the jobs behind it (a photo), and may carry `retryAfterMs`: the started outbox then runs again after that wait (clamped to 1 s to 1 h, earliest ask wins, cancelled on `clear()` or when the last `start()` stops); after `clear()` `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
+  host injects `send` and a store (`webStorageWorkStore`, per person; the host picks session or local storage) and calls
+  `clear()` on sign-out. Used by Janitor (`apps/pwa/janitor`).
 - `src/styles/base.css`: the colour names below, body defaults and the
   `.pwa-screen` fade for a screen that replaces another.
 - `scripts/copy-zxing-wasm.mjs` (bin `pwa-kit-copy-zxing`): copies the barcode
@@ -113,8 +125,8 @@ colour here. An app's stylesheet imports, in order: `tailwindcss`,
 `--public`) creates `apps/pwa/<name>` on this kit and registers it in the root
 dev scripts, every web Dockerfile, the dev container volumes, `docs/ports.md`
 and the root `AGENTS.md` map (name only: that file is at the Codex byte
-budget, and it makes the pull request owner-merged). Pick a port from the 3060–3089 client range in
-`docs/ports.md`; a Reserved row on that port is taken over. Then run
+budget, and it makes the pull request owner-merged). Pick a port by category in `docs/ports.md` (3030–3059 Barrels
+products, 3060–3089 client-dedicated apps); a Reserved row on that port is taken over. Then run
 `pnpm install` and `pnpm dev:pwa:<name>`.
 Before a PWA goes live on a `*.barrels.gd` host (Pages included), add the
 host and its staging host to the Cloudflare "Unbuilt and unknown hosts"

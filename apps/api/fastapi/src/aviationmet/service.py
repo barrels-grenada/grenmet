@@ -1,0 +1,316 @@
+"""Aviation met business logic (ADR-0079). Routers commit; these functions flush.
+
+Issue and cancel write, in the caller's transaction, the transmission-log row and
+the integration event, so the record, its log and its event commit or roll back
+together.
+"""
+
+from collections.abc import Sequence
+from datetime import UTC, date, datetime
+
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.exceptions import AppValidationError
+from src.pagination import PaginationParams
+from src.utils.datetime import utc_now
+
+from . import events, rendering, transitions
+from .exceptions import SecondPersonError, WarningConflictError, WarningNotFoundError
+from .models import (
+    AviationWarning,
+    Transmission,
+    TransmissionAction,
+    TransmissionChannel,
+    TransmissionResult,
+    WarningKind,
+    WarningStatus,
+)
+from .schemas import MAX_LEAD, PAST_TOLERANCE, WarningCreate, WarningUpdate
+
+
+def naive_utc(moment: datetime) -> datetime:
+    """Convert a zoned time to UTC and drop the zone: the columns hold naive UTC.
+
+    A time without a zone is refused (the schema does too), never read as UTC."""
+    if moment.tzinfo is None:
+        raise ValueError("A time without a time zone is not accepted")
+    return moment.astimezone(UTC).replace(tzinfo=None)
+
+
+def _require_window(warning: AviationWarning) -> None:
+    """A new or edited warning must not have ended and must not start too far ahead."""
+    now = utc_now()
+    if warning.valid_to <= now:
+        raise AppValidationError("The validity period has already ended")
+    if warning.valid_from < now - PAST_TOLERANCE:
+        raise AppValidationError(
+            "Validity cannot have started more than 10 minutes ago"
+        )
+    if warning.valid_from > now + MAX_LEAD:
+        raise AppValidationError("Validity cannot start more than 24 hours ahead")
+
+
+def _require_not_ended(warning: AviationWarning) -> None:
+    if warning.valid_to <= utc_now():
+        raise WarningConflictError("The validity period has ended")
+
+
+def _apply(warning: AviationWarning, payload: WarningCreate | WarningUpdate) -> None:
+    warning.kind = payload.kind.value
+    warning.aerodrome = payload.aerodrome
+    warning.phenomenon = payload.phenomenon.value
+    warning.observed = payload.observed
+    warning.trend = payload.trend.value
+    warning.wind_speed_kt = payload.wind_speed_kt
+    warning.gust_kt = payload.gust_kt
+    warning.wind_direction_deg = payload.wind_direction_deg
+    warning.runway = payload.runway
+    warning.remarks = payload.remarks
+    warning.valid_from = naive_utc(payload.valid_from)
+    warning.valid_to = naive_utc(payload.valid_to)
+
+
+async def get_warning(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    warning_id: str,
+    lock: bool = False,
+) -> AviationWarning:
+    query = select(AviationWarning).where(
+        AviationWarning.id == warning_id,
+        AviationWarning.organisation_id == organisation_id,
+    )
+    if lock:
+        query = query.with_for_update()
+    warning = await session.scalar(query)
+    if warning is None:
+        raise WarningNotFoundError()
+    return warning
+
+
+async def transmissions_of(
+    session: AsyncSession, warning_ids: Sequence[str]
+) -> dict[str, list[Transmission]]:
+    found: dict[str, list[Transmission]] = {}
+    if not warning_ids:
+        return found
+    rows = await session.scalars(
+        select(Transmission)
+        .where(Transmission.warning_id.in_(warning_ids))
+        .order_by(Transmission.sent_at, Transmission.id)
+    )
+    for row in rows:
+        found.setdefault(row.warning_id, []).append(row)
+    return found
+
+
+async def list_warnings(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    status: WarningStatus | None,
+    kind: WarningKind | None,
+    aerodrome: str | None,
+    active_only: bool,
+    pagination: PaginationParams,
+) -> tuple[Sequence[AviationWarning], int]:
+    query = select(AviationWarning).where(
+        AviationWarning.organisation_id == organisation_id
+    )
+    if active_only:
+        now = utc_now()
+        query = query.where(
+            AviationWarning.status == WarningStatus.ISSUED.value,
+            AviationWarning.valid_from <= now,
+            AviationWarning.valid_to > now,
+        )
+    elif status is not None:
+        query = query.where(AviationWarning.status == status.value)
+    if kind is not None:
+        query = query.where(AviationWarning.kind == kind.value)
+    if aerodrome:
+        query = query.where(AviationWarning.aerodrome == aerodrome.upper())
+    count = await session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = await session.scalars(
+        query.order_by(AviationWarning.created_at.desc(), AviationWarning.id.desc())
+        .offset(pagination.skip)
+        .limit(pagination.limit)
+    )
+    return rows.all(), int(count or 0)
+
+
+async def create_warning(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    author: User,
+    payload: WarningCreate,
+) -> AviationWarning:
+    warning = AviationWarning(
+        organisation_id=organisation_id,
+        status=WarningStatus.DRAFT.value,
+        drafted_by=author.id,
+    )
+    _apply(warning, payload)
+    _require_window(warning)
+    session.add(warning)
+    await session.flush()
+    return warning
+
+
+async def update_warning(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    warning_id: str,
+    actor: User,
+    payload: WarningUpdate,
+) -> AviationWarning:
+    warning = await get_warning(
+        session, organisation_id=organisation_id, warning_id=warning_id, lock=True
+    )
+    if warning.status != WarningStatus.DRAFT.value:
+        raise WarningConflictError("Only a draft can be edited")
+    if actor.id != warning.drafted_by:
+        # The check must be independent of whoever wrote the content, so a draft
+        # is never rewritten by someone else; they draft their own.
+        raise SecondPersonError("Only the person who drafted a warning can edit it")
+    _apply(warning, payload)
+    _require_window(warning)
+    warning.revision += 1
+    await session.flush()
+    return warning
+
+
+async def check_warning(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    warning_id: str,
+    actor: User,
+    revision: int,
+) -> AviationWarning:
+    warning = await get_warning(
+        session, organisation_id=organisation_id, warning_id=warning_id, lock=True
+    )
+    if warning.status == WarningStatus.DRAFT.value:
+        _require_not_ended(warning)
+        if revision != warning.revision:
+            # The drafter edited after the checker read it: the check would
+            # approve content nobody else reviewed.
+            raise WarningConflictError("The draft changed since you read it")
+    transitions.check_warning(warning, actor_id=actor.id)
+    await session.flush()
+    return warning
+
+
+async def _next_sequence(
+    session: AsyncSession, warning: AviationWarning, day: date
+) -> int:
+    """The next message number for this aerodrome and kind on ``day``.
+
+    Issues and cancellations share one count; an advisory lock for the
+    (organisation, aerodrome, kind) serialises concurrent numbering."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {
+            "key": f"aviationmet:{warning.organisation_id}:{warning.aerodrome}:{warning.kind}"
+        },
+    )
+    base = (
+        AviationWarning.organisation_id == warning.organisation_id,
+        AviationWarning.aerodrome == warning.aerodrome,
+        AviationWarning.kind == warning.kind,
+    )
+    issued = await session.scalar(
+        select(func.max(AviationWarning.sequence)).where(
+            *base, AviationWarning.issue_day == day
+        )
+    )
+    cancelled = await session.scalar(
+        select(func.max(AviationWarning.cancel_sequence)).where(
+            *base, func.date(AviationWarning.cancelled_at) == day
+        )
+    )
+    return max(issued or 0, cancelled or 0) + 1
+
+
+async def _transmit(
+    session: AsyncSession, warning: AviationWarning, action: TransmissionAction
+) -> None:
+    """One log row and one integration event, in the caller's transaction."""
+    row = Transmission(
+        warning_id=warning.id,
+        organisation_id=warning.organisation_id,
+        action=action.value,
+        channel=TransmissionChannel.OPS_FEED.value,
+        sent_at=utc_now(),
+        result=TransmissionResult.QUEUED.value,
+    )
+    session.add(row)
+    await session.flush()
+    await events.publish_warning(session, warning, action, transmission_id=row.id)
+
+
+async def issue_warning(
+    session: AsyncSession, *, organisation_id: str, warning_id: str, actor: User
+) -> AviationWarning:
+    warning = await get_warning(
+        session, organisation_id=organisation_id, warning_id=warning_id, lock=True
+    )
+    if warning.status == WarningStatus.CHECKED.value:
+        _require_not_ended(warning)
+    transitions.issue_warning(warning, actor_id=actor.id)
+    warning.issue_day = (warning.issued_at or utc_now()).date()
+    warning.sequence = await _next_sequence(session, warning, warning.issue_day)
+    warning.issued_text = rendering.render_warning(warning)
+    await session.flush()
+    await _transmit(session, warning, TransmissionAction.ISSUE)
+    return warning
+
+
+async def cancel_warning(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    warning_id: str,
+    actor: User,
+    reason: str | None,
+) -> AviationWarning:
+    warning = await get_warning(
+        session, organisation_id=organisation_id, warning_id=warning_id, lock=True
+    )
+    if warning.status == WarningStatus.ISSUED.value:
+        # An ended warning is withdrawn by expiry, not by a cancellation message.
+        _require_not_ended(warning)
+    transitions.cancel_warning(warning, actor_id=actor.id, reason=reason)
+    warning.cancel_sequence = await _next_sequence(
+        session, warning, (warning.cancelled_at or utc_now()).date()
+    )
+    warning.cancel_text = rendering.render_cancellation(warning)
+    await session.flush()
+    await _transmit(session, warning, TransmissionAction.CANCEL)
+    return warning
+
+
+async def expire_overdue(session: AsyncSession, *, now: datetime | None = None) -> int:
+    """Move issued warnings past ``valid_to`` to expired. Returns how many."""
+    moment = now or utc_now()
+    rows = await session.scalars(
+        select(AviationWarning)
+        .where(
+            AviationWarning.status == WarningStatus.ISSUED.value,
+            AviationWarning.valid_to <= moment,
+        )
+        .with_for_update(skip_locked=True)
+    )
+    expired = 0
+    for warning in rows:
+        transitions.expire_warning(warning)
+        await events.publish_warning(session, warning, "expire")
+        expired += 1
+    await session.flush()
+    return expired

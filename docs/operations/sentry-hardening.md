@@ -2,7 +2,7 @@
 
 **Status:** Active runbook (owner-reviewed target settings; apply and verify)  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-10-20
+**Last updated:** 2026-12-11  
 
 Organization-level Sentry settings that keep personal data and secrets out of
 error reports, and keep the account itself safe. The owner reviewed the target
@@ -76,8 +76,9 @@ does not restore removed members; re-invite them.
 
 ## CSP reports: mask URL query strings
 
-**Why:** Content Security Policy violation reports (sent by browsers for `docs`
-and `signal` today; see [security](../security.md)) include the page URL and the
+**Why:** Content Security Policy violation reports (sent by browsers for every app
+whose headers carry a `report-uri`: those using `packages/ui/src/lib/csp-report.ts`
+and the static exports' `scripts/pages-headers.mjs`; see [security](../security.md)) include the page URL and the
 blocked URL. Query strings can carry sign-in codes or tokens, for example
 `?code=...` on an OAuth callback. The global field names above do not catch a
 token embedded inside a URL string, so add an Advanced Data Scrubbing rule.

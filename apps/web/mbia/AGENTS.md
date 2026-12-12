@@ -2,13 +2,11 @@
 
 Last verified against the code: 2026-12-09.
 
-Port **3005** (`docs/ports.md`), served by the DigitalOcean stack at `mbia.barrels.gd` (staging `mbia.staging.barrels.gd`); health `/api/health`. Public website for the **Grenada Airports Authority** (GAA) —
+Port **3005** (`docs/ports.md`), a static export built for Cloudflare Pages (`docs/deployment.md`, "MBIA static export"); until the cutover the DigitalOcean `web-mbia` container serves the same `out/` at `mbia.barrels.gd` (staging `mbia.staging.barrels.gd`); health `/api/health` is a static file. Public website for the **Grenada Airports Authority** (GAA) —
 Maurice Bishop International Airport (GND) + Lauriston Airport, Carriacou (CRU).
 Modern redesign of the old WordPress site; the scraped original lives in
 `.source/` (gitignored, reference only). MVP: static MDX + sample flight data,
-light mode, no DB. "Sign in" with the Barrels account (ADR-0017) via
-`AccountButton` and `src/app/auth/*` (key `mbia`), off until
-`MBIA_SSO_CLIENT_SECRET` is set. Analytics: `PostHogProvider app="mbia"` runs only after the visitor's stored privacy choice (`/privacy`). Crawler files: `src/app/llms.txt`, `robots.ts`, `sitemap.ts`. `src/lib/zod-csp.ts` turns off Zod's eval probe so `/contact` needs no `unsafe-eval`.
+light mode, no DB. No sign-in, cookies, route handlers (except the prerendered `llms.txt`) or server actions (owner decision, 30 Nov 2026); `scripts/static-export.test.mjs` fails on any. Analytics: `PostHogProvider app="mbia"` runs only after the visitor's stored privacy choice (`/privacy`). Crawler files: `src/app/llms.txt`, `robots.ts`, `sitemap.ts`. `src/lib/zod-csp.ts` turns off Zod's eval probe so `/contact` needs no `unsafe-eval`.
 
 ## Content pipeline
 
@@ -43,9 +41,11 @@ light mode, no DB. "Sign in" with the Barrels account (ADR-0017) via
 feed exists, swap the source in this one file; `FlightBoard` and `/flights`
 consume it via `flightsFor()`.
 
-`src/lib/live-flights.ts` `loadFlightData()` calls FastAPI `GET /api/v1/flights/board`
-(OpenSky "recent movements", flag `FLIGHTS_OPENSKY_ENABLED`, off by default) on `/`
-and `/flights` (`revalidate = 1800`, pages stay static). It returns live rows only
+`src/lib/live-flights.ts` `loadFlightData(apiUrl)` calls FastAPI `GET /api/v1/flights/board`
+(OpenSky "recent movements", flag `FLIGHTS_OPENSKY_ENABLED`, off by default) from the
+browser, through `useFlightData` (`src/lib/use-flight-data.ts`) on `/` and `/flights`. The
+prerendered HTML and the first render carry the labelled sample board; live rows replace
+it once fetched. It returns live rows only
 when the API says `available`; otherwise (flag off, API down) the labelled sample
 board. `FlightBoard` shows a banner per `source`: never remove the "sample" label
 for sample data. Live data is previous-day-or-earlier and TGPY only, so Lauriston
@@ -68,31 +68,33 @@ shows an empty state when live. Licence: OpenSky is research-only (see
 
 ## Contact form
 
-`contact-form.tsx` → `POST /api/contact` (Next route handler, a thin proxy).
-The route validates and proxies to FastAPI `POST /api/v1/contact/public/mbia/messages`
-through the typed `contactSendSiteContactMessage` client. mbia does not use the deprecated
-`/contact/messages` route. The API stores the message
-and emails the `mbia` public site's `contact_recipient` (set in the organisation
-admin, not an env var; the old `MBIA_CONTACT_RECIPIENT` is only a fallback).
-Field limits come from the generated `contactMessageBodySchema`; the form adds
-the subject list in `src/lib/contact.ts`.
+`contact-form.tsx` -> `submitContact` (`src/lib/contact-api.ts`), which posts from the
+browser to FastAPI `POST /api/v1/contact/public/mbia/messages` through the typed
+`contactSendSiteContactMessage` client at the API origin chosen when the site was built
+(`NEXT_PUBLIC_API_URL`, `scripts/static-export.mjs`: `CF_PAGES_BRANCH=main` is production,
+every other build staging). mbia does not use the deprecated `/contact/messages` route.
+The API stores the message and emails the `mbia` public site's `contact_recipient` (set in
+the organisation admin, not an env var). Field limits come from the generated
+`contactMessageBodySchema`; the form adds the subject list in `src/lib/contact.ts`.
 
-The `mbia` public site must exist, be active and accept contact
-(`accepts_contact`) in the API. Otherwise the route answers 404 "Contact
-messages are not available right now."
+The `mbia` public site must exist, be active and accept contact (`accepts_contact`) in the
+API. Otherwise the form shows "Contact messages are not available right now."
 
-The route forwards the visitor's address (`X-Visitor-IP`, with
-`X-Visitor-Secret`) through `src/lib/visitor-headers.ts`, so the API's per-site
-rate limit and Turnstile see the visitor, not this server. It needs the same
-`TRUSTED_WEB_SECRET` as the API and `VISITOR_IP_PROXY_HOPS` (1, or 2 behind
-Cloudflare). Without the secret the headers are not sent.
-
-Turnstile: the form renders the widget when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is
-set and sends the token as `turnstileToken`; the route forwards it as
-`turnstile_token`. FastAPI verifies it (`src.turnstile.require_turnstile`)
-against the site's Turnstile policy (`turnstile_mode`: inherit, off or enforce).
-When enforcement is off, no token is needed. A failed or missing token is a 400,
+The API sees the visitor's own address, so its per-site rate limit and Turnstile work
+without a proxy secret (the old `TRUSTED_WEB_SECRET` and `X-Visitor-IP` forwarding are
+gone). Turnstile: the form renders the widget when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set
+and sends the token as `turnstile_token`; FastAPI verifies it (`src.turnstile.require_turnstile`)
+against the site's Turnstile policy (`turnstile_mode`). A failed or missing token is a 400,
 shown as "Verification failed".
+
+## Static export
+
+`output: "export"` writes `out/`. `/runtime-env.js` is a static file: `serve-out.mjs` writes
+it from the container environment at start-up, the Pages build writes it from build variables
+(`scripts/pages-headers.mjs`); `src/lib/env.ts` prefers it over the inlined build-time value.
+Headers live in `public/_headers` (shared report-only CSP, `app: "mbia"`); the build adds the
+Sentry report endpoint and `scripts/verify-static-export.mjs` fails the build if a page or
+header is missing. Do not add a session, `/auth/*`, a route handler or a server action.
 
 ## Testing
 

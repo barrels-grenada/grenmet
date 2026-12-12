@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
+import { withContentCollections } from "@content-collections/next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
@@ -15,8 +17,11 @@ const nextConfig: NextConfig = {
   ...(process.env.NODE_ENV === "production" && {
     outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   }),
-  // CSP is Report-Only until a clean report window (docs/security.md). Outside
-  // production the helper returns no headers, and Next rejects an empty rule.
+  // HSTS, nosniff, X-Frame-Options and Referrer-Policy: Traefik sends them on
+  // Docker, a Worker has no Traefik (#3366); static files get them from
+  // public/_headers. The CSP is set per request by src/proxy.ts (nonce,
+  // Report-Only until a clean report window, docs/security.md); this rule keeps
+  // only the Reporting-Endpoints header.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "gaa-admin",
@@ -24,9 +29,12 @@ const nextConfig: NextConfig = {
       environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
       isProduction: process.env.NODE_ENV === "production",
     });
-    return Promise.resolve(
-      headers.length > 0 ? [{ source: "/:path*", headers }] : []
-    );
+    return Promise.resolve([
+      {
+        source: "/:path*",
+        headers: [...baselineSecurityHeaders(), ...headers],
+      },
+    ]);
   },
   webpack(config) {
     config.module.rules.push({
@@ -52,20 +60,24 @@ const sentryEnabled = Boolean(
   process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.CI
 );
 
-export default sentryEnabled
-  ? withSentryConfig(nextConfig, {
-      org: "grenmet",
-      // Comma-separated: one build uploads source maps to every environment's project.
-      project: process.env.SENTRY_PROJECT
-        ? process.env.SENTRY_PROJECT.split(",")
-        : undefined,
-      release: { name: process.env.NEXT_PUBLIC_RELEASE },
-      silent: false,
-      widenClientFileUpload: true,
+const withSentry = (config: NextConfig) =>
+  sentryEnabled
+    ? withSentryConfig(config, {
+        org: "grenmet",
+        // Comma-separated: one build uploads source maps to every environment's project.
+        project: process.env.SENTRY_PROJECT
+          ? process.env.SENTRY_PROJECT.split(",")
+          : undefined,
+        release: { name: process.env.NEXT_PUBLIC_RELEASE },
+        silent: false,
+        widenClientFileUpload: true,
 
-      webpack: {
-        treeshake: { removeDebugLogging: true },
-        automaticVercelMonitors: false,
-      },
-    })
-  : nextConfig;
+        webpack: {
+          treeshake: { removeDebugLogging: true },
+          automaticVercelMonitors: false,
+        },
+      })
+    : config;
+
+// Compiles src/content/docs (the staff documentation) into .content-collections.
+export default withContentCollections(nextConfig).then(withSentry);

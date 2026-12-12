@@ -6,6 +6,9 @@
     "dev": "next dev --turbopack --port 3003",
     "build": "next build",
     "start": "next start --port 3003",
+    "build:cf": "opennextjs-cloudflare build",
+    "preview:cf": "opennextjs-cloudflare build && opennextjs-cloudflare preview --port 3003",
+    "deploy:cf": "opennextjs-cloudflare deploy",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write .",
@@ -23,6 +26,7 @@
     "@barrelsgd/theme": "workspace:*",
     "@barrelsgd/ui": "workspace:*",
     "@base-ui/react": "catalog:",
+    "@opennextjs/cloudflare": "catalog:",
     "@sentry/nextjs": "catalog:",
     "@t3-oss/env-nextjs": "catalog:",
     "lucide-react": "catalog:",
@@ -53,6 +57,7 @@
     "jsdom": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
   }
 }

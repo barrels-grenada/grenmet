@@ -4,7 +4,7 @@ It goes through the same status helper as the HR route and offboarding, so the
 role ending and its audit entries are identical whichever path ends a record.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -16,6 +16,7 @@ from src.audit.models import AuditEntry
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.policy import STAFF_ROLE
 from src.baseline import employment_status
+from src.baseline.console_guard import TRUSTED
 from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.utils import timezones
 from src.worker import main
@@ -165,6 +166,7 @@ async def test_setting_the_same_status_ends_nothing(db_async: AsyncSession) -> N
         employment=record,
         status=EmploymentStatus.TERMINATED,
         organisation_wide=True,
+        console_guard=TRUSTED,
     )
     await db_async.commit()
 
@@ -177,7 +179,9 @@ async def test_job_entry_point_uses_the_grenada_date_and_records_the_run(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """At 02:00 UTC on 30 October it is still 29 October in Grenada."""
-    monkeypatch.setattr(timezones, "utc_now", lambda: datetime(2026, 10, 30, 2, 0))
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 2, 0, tzinfo=UTC)
+    )
     department = await make_department(db_async, "end_job_dept6")
     # Grenada's today is 29 October: a 28 October end ended at midnight, a 29
     # October end is the last day and is still worked.

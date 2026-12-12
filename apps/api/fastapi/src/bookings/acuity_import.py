@@ -625,7 +625,7 @@ class _Importer:
             report.future += 1  # every row in the future, cancelled or repeated
         if key in self.already:
             report.already_imported.append(number)
-            return
+            return None
         if key in self.seen:
             return report.skip(R_DUPLICATE, number)
         self.seen.add(key)
@@ -688,7 +688,7 @@ class _Importer:
             async with self.session.begin_nested():
                 if await self._overlaps(provider.id, blocked_from, blocked_until):
                     report.overlaps.append(number)
-                    return
+                    return None
                 contact, reason, created = await self._contact(
                     email,
                     key_phone,
@@ -731,7 +731,7 @@ class _Importer:
                 report.skip(
                     f"database refused the row ({type(error.orig).__name__})", number
                 )
-            return
+            return None
 
         if created:
             report.contacts_created += 1
@@ -742,6 +742,7 @@ class _Importer:
         )
         report.created_rows.append(number)
         self.pending.append((booking, svc, provider, customer, contact))
+        return None
 
     async def _link(
         self, provider_id: uuid.UUID, service_id: uuid.UUID

@@ -4,8 +4,13 @@
 
 Accepted 8 Dec 2026 (owner decision; parent plan #1259). The owner chose to
 **gate releases**: a production release waits for green staging journeys on the
-exact commit being shipped. Nothing here is built beyond what "Where we are"
-says exists; the slices below build it.
+exact commit being shipped. "Where we are" is the 8 Dec 2026 baseline. Built
+since (checked 12 Dec 2026): every slice in the table below. Pull requests run
+the affected apps' `@smoke` journeys, salesbus included (`e2e.yml`, #3550,
+#3554, #3562); the nightly write-method Schemathesis run is `fuzz-writes.yml`
+(#3074, closed 11 Dec). Issue #3067 stays open until its last piece, the
+guardrail that every journey app has a `@smoke` spec (#3591), lands. The release
+gate is `staging-smoke.yml` (`verify` job) and `pipeline-prod.yml`.
 
 ## What a full-journey test is
 
@@ -124,15 +129,15 @@ per tree, and an identical tree is identical content, so a release commit with
 a different SHA but the same tree runs the same code the journeys tested.
 Decision 3 reads "that exact commit" as "that exact tree".
 
-**A later red run supersedes an earlier pass (not built yet).** The tag alone
+**A later red run supersedes an earlier pass (built in #3129).** The tag alone
 is never the whole answer: a tag is not removed on failure (on GHCR, deleting a
 tag deletes the whole package version, which images of other trees can share).
 The rule: production also reads the newest `staging-smoke.yml` run across every
 staging commit with this tree, and refuses unless that run concluded `success`.
 A rerun that fails then blocks the tree even though an earlier pass left its
-tag; a later green rerun unblocks it. #3064 does not build this: `promote()`
-resolves image tags only. It is a follow-up slice, #3129. Until it lands, a
-red rerun after a pass does not block the tree.
+tag; a later green rerun unblocks it. `promote()` does this for production in
+`assertNewestSmokeGreen` (`scripts/ci/promote-images.mjs`, #3129), reading the staging commit from each run title; the
+transition release's old tag needs it too.
 
 ### How the tagging job gets the digests
 

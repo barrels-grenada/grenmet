@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  type AccountGoogleStart,
   type ActivationConfirm,
   authConfirmActivation,
   authEmailConfirm,
@@ -12,7 +13,6 @@ import {
   type EmailRequest,
   type GoogleComplete,
   type GoogleFinish,
-  type GoogleStart,
 } from "@barrelsgd/api-client";
 import { authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";
@@ -55,7 +55,7 @@ const transport = createClient({
     };
   },
 });
-export const googleStart = (body: GoogleStart) =>
+export const googleStart = (body: AccountGoogleStart) =>
   authGoogleStart({
     body,
     client: transport,

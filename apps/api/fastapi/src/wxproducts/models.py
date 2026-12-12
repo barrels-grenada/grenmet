@@ -65,7 +65,8 @@ class ProductRevision(WeatherModel):
     action: Mapped[str] = mapped_column(Text, nullable=False)
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     actor_id: Mapped[str] = mapped_column(Text, nullable=False)
-    actor_name: Mapped[str] = mapped_column(Text, nullable=False)
+    # Legacy: rows written before 0007 keep a name; new rows store the id only.
+    actor_name: Mapped[str | None] = mapped_column(Text)
     change_summary: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -95,7 +96,8 @@ class AviationDraftRevision(WeatherModel):
     revision: Mapped[int] = mapped_column(primary_key=True)
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     actor_id: Mapped[str]
-    actor_name: Mapped[str]
+    # Legacy: rows written before 0007 keep a name; new rows store the id only.
+    actor_name: Mapped[str | None]
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )

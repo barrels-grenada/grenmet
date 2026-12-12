@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsGetCalendarFeedStatus.js";
 
 /**
- * @description Whether the business has a calendar feed, and when it was made or last rotated. The address is never shown again after it is created; rotate for a new one.
+ * @description Whether the business has a calendar feed, and when it was made or last rotated. The address is never shown again after it is created; rotate for a new one. A member needs `bookings.calendar.read` (owners and admins hold it).
  * @summary Show my calendar feed status
  * {@link /api/v1/bookings/org/calendar-feed}
  */

@@ -12,9 +12,9 @@ const ENV_CLIENT_KEY = /^ {4}(NEXT_PUBLIC_[A-Z_]+):/gmu;
 const DOCKER_ARG = /^ARG (NEXT_PUBLIC_[A-Z_]+)=/gmu;
 const WORKFLOW_BUILD_ARG = /^ {12}(NEXT_PUBLIC_[A-Z_]+)=/gmu;
 const DOCKER_BUILD_ARG_FOR_DOCS =
-  /NEXT_PUBLIC_API_URL=\$\{\{ matrix\.image == 'web-docs'/u;
+  /NEXT_PUBLIC_API_URL=\$\{\{ \(?matrix\.image == 'web-docs'[^}]*&& 'https:\/\/api\.barrels\.gd'/u;
 const DOCKER_TURNSTILE_FOR_DOCS =
-  /NEXT_PUBLIC_TURNSTILE_SITE_KEY=\$\{\{ matrix\.image == 'web-docs' && vars\.NEXT_PUBLIC_TURNSTILE_SITE_KEY/u;
+  /NEXT_PUBLIC_TURNSTILE_SITE_KEY=\$\{\{ \(?matrix\.image == 'web-docs'[^}]*&& vars\.NEXT_PUBLIC_TURNSTILE_SITE_KEY/u;
 // Public settings the docs schema reads that CI deliberately does not set: the
 // site has analytics off unless a key is configured.
 const UNSET_IN_CI = new Set([

@@ -104,10 +104,11 @@ test("ci-api: every job selection can skip is behind the CI Success gate", () =>
   assert.ok(script.includes('needs.image-selection.result }}" != "success"'));
 });
 
-test("ci-api: Run Tests covers the shards, the fuzz suite and the coverage floor", () => {
+test("ci-api: Run Tests covers the shards, the fuzz suite, the coverage floor and the endpoint ledger", () => {
   const all = jobs(workflow("ci-api.yml"));
   assert.deepEqual(all.test.needs.sort(), [
     "coverage",
+    "endpoint-ledger",
     "image-selection",
     "test-shard",
   ]);
@@ -118,6 +119,9 @@ test("ci-api: Run Tests covers the shards, the fuzz suite and the coverage floor
     all.test.block.includes('needs.test-shard.result }}" != "success"')
   );
   assert.ok(all.test.block.includes('needs.coverage.result }}" != "success"'));
+  assert.ok(
+    all.test.block.includes('needs.endpoint-ledger.result }}" != "success"')
+  );
 });
 
 test("ci-web: every job selection can skip is behind Build Web Apps", () => {

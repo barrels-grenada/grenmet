@@ -141,6 +141,16 @@ export async function signOutAction(formData: FormData): Promise<never> {
   return await endSession({ allSessions: true, formData });
 }
 
+/**
+ * "Sign out of Barrels on this phone" (ADR-0086): ends this browser's account
+ * session only. Other devices and other sign-ins of the person are untouched.
+ */
+export async function signOutThisDeviceAction(
+  formData: FormData
+): Promise<never> {
+  return await endSession({ allSessions: false, formData });
+}
+
 export async function forgotPasswordAction(
   _previousState: ForgotPasswordState,
   formData: FormData

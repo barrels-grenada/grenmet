@@ -189,14 +189,16 @@ def test_refusal_raises_422_with_a_clear_message_and_logs_it(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     alert_id = uuid.uuid4()
-    with caplog.at_level(logging.WARNING, logger="src.cap.xsd"):
-        with pytest.raises(CapSchemaValidationError) as raised:
-            ensure_cap_schema(
-                _mutated("unknown severity"),
-                action="publish",
-                identifier="gms-test",
-                alert_id=alert_id,
-            )
+    with (
+        caplog.at_level(logging.WARNING, logger="src.cap.xsd"),
+        pytest.raises(CapSchemaValidationError) as raised,
+    ):
+        ensure_cap_schema(
+            _mutated("unknown severity"),
+            action="publish",
+            identifier="gms-test",
+            alert_id=alert_id,
+        )
 
     assert raised.value.status_code == 422
     assert "does not conform to the official CAP 1.2 schema" in raised.value.message
@@ -436,7 +438,8 @@ async def test_feed_imports_a_non_conforming_entry_flagged_and_keeps_going(
         .scalars()
         .first()
     )
-    assert flagged is not None and flagged.schema_conformant is False
+    assert flagged is not None
+    assert flagged.schema_conformant is False
     assert flagged.import_source == "feed"
     clean = (
         (
@@ -447,7 +450,8 @@ async def test_feed_imports_a_non_conforming_entry_flagged_and_keeps_going(
         .scalars()
         .first()
     )
-    assert clean is not None and clean.schema_conformant is True
+    assert clean is not None
+    assert clean.schema_conformant is True
 
 
 async def test_a_feed_entry_with_a_dtd_is_still_skipped(
@@ -668,7 +672,8 @@ async def test_emergency_publish_goes_out_audited_and_tells_the_duty_supervisor(
         .all()
     )
     emergency = [e for e in events if e.action == "emergency_publish"]
-    assert emergency and "schema_mismatch" in (emergency[0].payload or {})
+    assert emergency
+    assert "schema_mismatch" in (emergency[0].payload or {})
 
 
 async def test_cancel_goes_out_past_a_mismatch_and_is_audited(
@@ -687,7 +692,7 @@ async def test_cancel_goes_out_past_a_mismatch_and_is_audited(
     monkeypatch.setattr(
         xsd,
         "cap_schema_errors",
-        lambda xml: ["line 2: element 'forced': this is a forced test mismatch"],
+        lambda _xml: ["line 2: element 'forced': this is a forced test mismatch"],
     )
 
     cancelled = await cap_service.cancel_alert(
@@ -854,7 +859,7 @@ async def test_a_failing_mismatch_notice_still_cancels_and_audits(
     monkeypatch.setattr(
         xsd,
         "cap_schema_errors",
-        lambda xml: ["line 2: element 'forced': this is a forced test mismatch"],
+        lambda _xml: ["line 2: element 'forced': this is a forced test mismatch"],
     )
 
     cancelled = await cap_service.cancel_alert(
@@ -879,7 +884,8 @@ async def test_an_emergency_gate_sends_still_malformed_xml_with_the_problem() ->
         allow_mismatch=True,
     )
     assert xml == "<alert><unclosed></alert>"
-    assert problem is not None and "not well-formed XML" in problem
+    assert problem is not None
+    assert "not well-formed XML" in problem
 
 
 async def test_a_normal_gate_still_refuses_still_malformed_xml() -> None:

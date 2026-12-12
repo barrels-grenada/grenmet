@@ -61,7 +61,7 @@ type out of it.
 
 ## Token rules
 
-All apps receive the GrenMet v1 foundation block when they import `@barrelsgd/ui`. Use tokens — not hardcoded values.
+All apps receive the design system's foundation block when they import `@barrelsgd/ui`. Use tokens — not hardcoded values.
 
 ```ts
 // Use token utilities

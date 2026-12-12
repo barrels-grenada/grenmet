@@ -221,6 +221,10 @@ apps/web/mbia/.source/
 
 # Storage and deployment output (never source data).
 backups/
+# The public age recipient for off-site backups is source (#2356); dumps stay ignored.
+!/infra/backups/
+/infra/backups/*
+!/infra/backups/age-recipients.txt
 *.dump
 *.sqlite
 *.sqlite3
@@ -253,3 +257,7 @@ notebooks/metpy/sources/
 
 # Redis snapshots (a local redis-server started in the repo writes this)
 dump.rdb
+
+# Mutation testing output (#3277)
+.stryker-tmp/
+/packages/auth/reports/

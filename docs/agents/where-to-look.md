@@ -13,7 +13,7 @@ the few rows every task needs. Paths are drift-tested by `pnpm test:docs`.
 | --- | --- |
 | Portfolio, client programmes, repository ownership | `docs/portfolio/` |
 | Monorepo structure, auth flow, codebase architecture | `docs/technical-overview.md` |
-| Barrels product, AI/data platform, IP strategy | `docs/strategy/` |
+| Barrels product, AI/data platform, IP strategy | `docs/strategy/`: engineering direction only; business strategy and pricing are being moved out of the repo (owner, 11 Dec 2026) |
 | GMS service strategy (not codebase architecture) | `docs/architecture.md` |
 | Architecture decisions | `docs/adr/README.md` |
 | Building a feature end to end | `docs/playbooks/full-stack-feature.md` |

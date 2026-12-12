@@ -1,8 +1,8 @@
 # CI base images (GHCR mirror)
 
-**Status:** Mirror workflow and script in place; rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816))  
+**Status:** Rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816)). Steps 1 and 2 are done: **Mirror base images** runs green on `dev` pushes and is on `main` since 4 Dec 2026. On 11 Dec 2026 only two workflow service images (Mailpit in `e2e.yml`, PostGIS in `ci-web.yml`) pull from the mirror; the Dockerfiles still pull from Docker Hub (steps 3 and 4 open)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-11
 
 Docker Hub limits how many images one account (or one runner address) may pull.
 About 15 open pull requests build 13 or more images at once, so CI and staging
@@ -19,7 +19,7 @@ Dockerfiles, compose files, workflows          scripts/ci/base-images.mjs
                                                          |
                           .github/workflows/mirror-base-images.yml
         docker buildx imagetools create  docker.io/library/node@sha256:X
-                                      -> ghcr.io/marcus100/base/node:sha256-X
+                                      -> ghcr.io/barrels-grenada/base/node:sha256-X
 ```
 
 - **Single source of truth.** `scripts/ci/base-images.mjs` reads Dockerfile `FROM`
@@ -27,8 +27,8 @@ Dockerfiles, compose files, workflows          scripts/ci/base-images.mjs
   `driver-opts: image=` of `docker/setup-buildx-action`, and pinned images in
   compose files. There is no separate list to keep in sync.
 - **Mapping, same digest.** `docker.io/library/node@sha256:X` becomes
-  `ghcr.io/marcus100/base/node@sha256:X`; `docker.io/postgis/postgis@sha256:X`
-  becomes `ghcr.io/marcus100/base/postgis/postgis@sha256:X`. The owner is lower-case.
+  `ghcr.io/barrels-grenada/base/node@sha256:X`; `docker.io/postgis/postgis@sha256:X`
+  becomes `ghcr.io/barrels-grenada/base/postgis/postgis@sha256:X`. The owner is lower-case.
   The copy is an unchanged image index, so the digest is identical; the workflow
   checks this after every copy and fails if it differs.
 - **Tags in the mirror.** Each pinned digest is stored under the tag
@@ -80,7 +80,7 @@ The mirror must hold an image before anything builds from it. Merge in this orde
    Manage Actions access, and add this repository with the Write role.
 3. **Dockerfiles** (agent merge). Re-run the pull request's checks; its builds now
    pull from the mirror. Merge into `dev`. Open Dependabot pull requests that touch
-   `FROM` lines will conflict; Dependabot rebases or recreates them.
+   `FROM` lines will conflict; Dependabot rebases or recreates them. Digest bumps arrive as one weekly `docker-images` pull request.
 4. **Workflows** (owner merge): service containers, BuildKit builder image and the
    repository guard test point at the mirror. Merge after step 3 is green on `dev`.
 5. Promote `dev` to `staging` and `main` as usual. The nightly schedule starts once the
@@ -88,13 +88,15 @@ The mirror must hold an image before anything builds from it. Merge in this orde
 
 Rollback at any step: revert the pull request. Docker Hub references still work.
 
+**Residual risk.** A workflow dispatched from an old ref runs that ref's copy, which may still hold the earlier unchecked `extra_ref`; the owner's fix is to move repository secrets into branch-locked environments, tracked in #3436.
+
 ## Adding or changing an image
 
-1. Write the reference as `ghcr.io/marcus100/base/<name>:<tag>@sha256:<digest>` (the
+1. Write the reference as `ghcr.io/barrels-grenada/base/<name>:<tag>@sha256:<digest>` (the
    digest is the one Docker Hub serves for `<tag>`: `docker buildx imagetools inspect
    <name>:<tag> --format '{{.Manifest.Digest}}'`).
 2. Get it into the mirror **before** the pull request builds: run **Mirror base images**
-   with the `extra_ref` input set to your branch name (dispatch works once the workflow
+   with the `extra_ref` input set to your branch name (a plain branch on this repository; it may add tags and digests of repositories `main`, `staging` or `dev` already mirror, not a new source repository; dispatch works once the workflow
    is on `main`). A push to `dev`, `staging` or `main` that touches a Dockerfile, compose
    file or workflow runs it automatically, which covers merged changes but not a pull
    request that is still open. A new image name is a new package: make it public
@@ -108,7 +110,7 @@ Pinning something new directly from Docker Hub is only for the paths in
 ## How version bumps flow
 
 - **Dockerfiles and compose files: Dependabot.** The `docker` and `docker-compose`
-  entries in `.github/dependabot.yml` read `ghcr.io/marcus100/base/node:24-alpine@...`,
+  entries in `.github/dependabot.yml` read `ghcr.io/barrels-grenada/base/node:24-alpine@...`,
   look up the mirror's `24-alpine` tag, and open a pull request that moves the digest.
   That digest is already in the mirror because the mirror refreshes the tag daily.
   Only digest refreshes of a tag flow through the mirror, because the mirror holds
@@ -127,7 +129,7 @@ Pinning something new directly from Docker Hub is only for the paths in
 
 | Symptom | Cause | Action |
 | --- | --- | --- |
-| `manifest unknown` or `not found` pulling `ghcr.io/marcus100/base/...@sha256:...` | A digest was referenced before it was copied | Run **Mirror base images** (`extra_ref` for a branch that is not on `dev` yet), then re-run the failed job |
+| `manifest unknown` or `not found` pulling `ghcr.io/barrels-grenada/base/...@sha256:...` | A digest was referenced before it was copied | Run **Mirror base images** (`extra_ref` for a branch that is not on `dev` yet), then re-run the failed job |
 | `denied` or `unauthorized` on an anonymous pull | A package is still private | Make it public (rollout step 2) |
 | Mirror workflow red at "Copy images by digest" with `Docker Hub answered 429 Too Many Requests` | The Docker Hub account's pull limit is spent (the login is used; other workflows that log in with the same account draw on the same limit) | Re-run after the limit window (the `Docker Hub pulls left` log line shows it; it can be hours) or let the 04:23 UTC nightly run retry. The error names every pinned digest not yet mirrored |
 | Warning `Mirror tag not refreshed` | A floating tag (for example `24-alpine`) could not be refreshed | Nothing; the next run refreshes it. Only Dependabot and `bump` read floating tags |

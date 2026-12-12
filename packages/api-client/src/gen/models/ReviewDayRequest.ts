@@ -4,6 +4,7 @@
  */
 
 import type { RegisterObservationReadPropertiesReviewOutcomeAnyOfEnum } from "./RegisterObservationReadPropertiesReviewOutcomeAnyOfEnum.js";
+import type { ReviewDaySeen } from "./ReviewDaySeen.js";
 
 export type ReviewDayRequest = {
   /**
@@ -24,4 +25,8 @@ export type ReviewDayRequest = {
    * @description Required for a query; optional for reviewed.
    */
   note?: string | null;
+  /**
+   * @description The records and `updated_at` values the reviewer loaded for the day. When sent, a record missing from the list or saved since is skipped and counted in `skipped_changed`, never marked. Omit it to mark every unreviewed record (no stale-record guard).
+   */
+  seen?: ReviewDaySeen[] | null;
 };

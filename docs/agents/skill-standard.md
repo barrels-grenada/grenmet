@@ -43,7 +43,10 @@ Keep each skill to one job.
   `policy.allow_implicit_invocation: false`, so neither agent starts them on
   its own. **(linted)** Exception: a workflow `AGENTS.md` already authorizes
   and that routines or other skills must load (`commit`, `release`) stays
-  model-invoked; its own steps and the hooks hold the boundaries.
+  model-invoked; its own steps and the hooks hold the boundaries. `land`
+  stays model-invoked because "is it ready, merge it" is a plain request and
+  `land.mjs` pins the merge to the head sha. `land` also holds the attest write (`attest.md`), a second exception: it changes a PR body, so it runs only for a review this session spawned or a member's review record for that exact head, and its write keeps a permission prompt. `factory-run` because scheduled
+  routines start it by name and its own steps hold the boundaries.
 - `allowed-tools` pre-approves only what the skill needs. Claude Code honours
   it; other clients may ignore it.
 
@@ -126,3 +129,19 @@ from `CLAUDE_BIN` and `CODEX_BIN` when set.
 Skills listed in `skills-lock.json` come from upstream repositories. Do not
 edit their `SKILL.md`; add only `agents/openai.yaml` and `evals/` files, and
 send other improvements upstream or fork the skill under a new name.
+
+### Consolidation (#3276)
+
+Overlapping skills are merged into one skill with one trigger list; the old
+steps live on as linked files, so no rule is dropped.
+
+| Group | Result |
+| --- | --- |
+| land / attest / pre-merge | One `land` skill: `SKILL.md` (verdict and merge), `attest.md` (review line), `pre-merge.md` (local checklist). `commit` stays separate: it authors and pushes the change. |
+| design-critique / ui-check | One `ui-check` skill: reference mode in `SKILL.md`, no-reference critique in `critique.md`. `refactoring-ui` stays the reference library both load. |
+| triage / to-issues / to-prd | Vendored upstream (`skills-lock.json`); kept as is. Their `SKILL.md` cannot be edited here. |
+| implement / tdd / factory-run | `implement` and `tdd` are vendored and kept; `factory-run` is the repo's unattended loop that calls them. |
+| codebase-design / improve-codebase-architecture | Both vendored and kept upstream. |
+| handoff / session-log | `handoff` is vendored and kept; `session-log` is a personal skill outside this repository. |
+
+Merge a vendored skill only by forking it under a new name; until then keep it.

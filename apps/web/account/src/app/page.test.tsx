@@ -21,7 +21,21 @@ vi.mock("./security/actions", () => ({
 vi.mock("@/components/account-launcher", () => ({
   AccountLauncher: () => null,
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+const { dismissed, redirect } = vi.hoisted(() => ({
+  dismissed: { value: true },
+  redirect: vi.fn((url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  }),
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      dismissed.value && name === "account_onboarding_done"
+        ? { name, value: "1" }
+        : undefined,
+  }),
+  headers: async () => new Headers(),
+}));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
@@ -32,6 +46,7 @@ vi.mock("@/lib/session", () => ({
   })),
 }));
 vi.mock("next/navigation", () => ({
+  redirect,
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -79,6 +94,12 @@ const NO_PHOTO = () => HttpResponse.json({ detail: "none" }, { status: 404 });
 
 const COMPLETE = {
   ...PROFILE,
+  address: {
+    line_1: "12 Grand Anse Road",
+    line_2: null,
+    parish: "SAINT_GEORGE",
+    town: "St. George's",
+  },
   first_name: "Kezia",
   last_name: "Mitchell",
   name_is_placeholder: false,
@@ -119,7 +140,7 @@ describe("AccountHomePage", () => {
       screen.getByRole("heading", { level: 1, name: "kezia@example.com" })
     ).toBeInTheDocument();
     expect(headings()).toEqual(["Finish your profile", ...CARD_GROUPS]);
-    expect(screen.getByText("2 of 5 done")).toBeInTheDocument();
+    expect(screen.getByText("2 of 6 done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add your name" })).toHaveAttribute(
       "href",
       "/profile/name"
@@ -132,6 +153,62 @@ describe("AccountHomePage", () => {
       "/profile#profile-photo"
     );
     expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("sends a new account to onboarding until it is skipped on this device", async () => {
+    serve(HttpResponse.json(PROFILE), NO_PHOTO());
+    dismissed.value = false;
+    try {
+      await expect(AccountHomePage()).rejects.toThrow("REDIRECT /welcome");
+    } finally {
+      dismissed.value = true;
+    }
+  });
+
+  it("does not send a new account to onboarding once it skipped on any device", async () => {
+    serve(
+      HttpResponse.json({ ...PROFILE, onboarding_skipped: true }),
+      NO_PHOTO()
+    );
+    dismissed.value = false;
+    try {
+      render(await AccountHomePage());
+      expect(redirect).not.toHaveBeenCalled();
+    } finally {
+      dismissed.value = true;
+    }
+  });
+
+  it("greets the person by their preferred name", async () => {
+    serve(HttpResponse.json({ ...COMPLETE, preferred_name: "Zoë" }), PHOTO());
+
+    render(await AccountHomePage());
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Zoë" })
+    ).toBeInTheDocument();
+  });
+
+  it("does not send a named account to onboarding", async () => {
+    serve(HttpResponse.json(COMPLETE), PHOTO());
+    dismissed.value = false;
+    try {
+      render(await AccountHomePage());
+      expect(redirect).not.toHaveBeenCalled();
+    } finally {
+      dismissed.value = true;
+    }
+  });
+
+  it("shows the percent complete and a way into the steps", async () => {
+    serve(HttpResponse.json(PROFILE), NO_PHOTO());
+
+    render(await AccountHomePage());
+
+    expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Set up step by step" })
+    ).toHaveAttribute("href", "/welcome");
   });
 
   it("shows no checklist once the profile is complete", async () => {
@@ -230,7 +307,7 @@ describe("AccountHomePage", () => {
 
     render(await AccountHomePage());
 
-    expect(screen.getByText("4 of 5 done")).toBeInTheDocument();
+    expect(screen.getByText("5 of 6 done")).toBeInTheDocument();
     expect(
       screen.getByText("We could not check your photo just now.")
     ).toBeInTheDocument();

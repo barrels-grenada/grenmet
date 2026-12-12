@@ -43,6 +43,18 @@ DOMAIN = Domain(
     permissions=(
         # HR — employment & profile
         PermissionDef("hr.employment.manage", "Manage employment records"),
+        # Split from user.manage (#3424, D2); copies its risk.
+        PermissionDef(
+            "hr.departments.manage",
+            "Create and rename departments in the organisation you administer",
+            risk="privileged",
+        ),
+        # Was superuser-only (#3424). A superuser holds every global key.
+        PermissionDef(
+            "hr.organisations.create",
+            "Register an employer organisation in HR",
+            risk="elevated",
+        ),
         # HR — department calendar
         PermissionDef("calendar.view", "View the department calendar"),
         PermissionDef(

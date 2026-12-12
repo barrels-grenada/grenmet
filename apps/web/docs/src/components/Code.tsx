@@ -63,12 +63,11 @@ function CopyButton({ code }: { code: string }) {
   const copied = copyCount > 0;
 
   useEffect(() => {
-    if (copyCount > 0) {
-      const timeout = setTimeout(() => setCopyCount(0), 1000);
-      return () => {
-        clearTimeout(timeout);
-      };
-    }
+    const timeout =
+      copyCount > 0 ? setTimeout(() => setCopyCount(0), 1000) : undefined;
+    return () => {
+      clearTimeout(timeout);
+    };
   }, [copyCount]);
 
   return (

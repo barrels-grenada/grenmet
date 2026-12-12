@@ -8,6 +8,11 @@ import type { BuildingUpdate } from "./BuildingUpdate.js";
 import type { JanitorialBuilding } from "./JanitorialBuilding.js";
 
 export type JanitorialUpdateBuildingPath = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   building_id: number;
 };
 

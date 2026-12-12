@@ -17,6 +17,7 @@ import test from "node:test";
 const RANGES = "infra/cloudflare/ip-ranges.txt";
 const FIREWALL = "scripts/production/cloudflare-origin-firewall.py";
 const CACHE = "scripts/production/cloudflare-cache-rules.py";
+const REDIRECT = "scripts/production/cloudflare-redirect-rules.py";
 const CIDR_LINE = /^[0-9a-f:.]+\/\d+$/u;
 const SOURCES_LINE =
   "# Sources: https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6";
@@ -354,11 +355,12 @@ test("cache rules: default no-cache, then static assets on public hosts, then th
       [
         `grenmet-${environment}-default-no-cache`,
         `grenmet-${environment}-static-assets`,
+        `grenmet-${environment}-service-worker`,
         `grenmet-${environment}-never-cache-private`,
         `grenmet-${environment}-storm-feeds`,
       ]
     );
-    const [first, staticRule, bypass] = rules;
+    const [first, staticRule, , bypass] = rules;
     assert.equal(first.action_parameters.cache, false);
     assert.equal(bypass.action_parameters.cache, false);
     assert.equal(staticRule.action_parameters.cache, true);
@@ -412,7 +414,7 @@ test("cache rules: default no-cache, then static assets on public hosts, then th
       for (const rule of rules)
         assert.equal(rule.expression.includes("staging."), false);
   }
-  // Both environments share the barrels.gd zone: 8 of the free plan's 10 rules.
+  // Both environments share the barrels.gd zone: 10 of the free plan's 10 rules.
   assert.ok(
     cacheRules("staging").length + cacheRules("production").length <= 10
   );
@@ -427,11 +429,12 @@ const STORM_EXPRESSION = (domain) =>
   'http.request.uri.path eq "/api/alerts/geojson" or ' +
   'starts_with(http.request.uri.path, "/api/satellite/"))) or ' +
   `(http.host eq "api.${domain}" and (` +
+  'http.request.uri.path eq "/api/v1/flights/board" or ' +
   'starts_with(http.request.uri.path, "/api/cap/") or ' +
   'starts_with(http.request.uri.path, "/api/v1/wxwatch/public/")))) and not (' +
   'http.cookie contains "_session" or http.cookie contains "payload-token" or ' +
   'any(lower(http.request.headers.names[*])[*] == "authorization") or ' +
-  'any(lower(http.request.headers.names[*])[*] == "origin") or ' +
+  '(any(lower(http.request.headers.names[*])[*] == "origin") and not http.request.uri.path eq "/api/v1/flights/board") or ' +
   'any(lower(http.request.headers.names[*])[*] == "rsc") or ' +
   'any(lower(http.request.headers.names[*])[*] == "next-router-prefetch") or ' +
   'any(lower(http.request.headers.names[*])[*] == "next-router-state-tree"))';
@@ -455,6 +458,7 @@ test("storm exception: exactly the public feeds, signed-out GETs only, origin de
       // The origin's s-maxage (60 s) is the edge time; no Cache-Control, no cache.
       edge_ttl: { mode: "bypass_by_default" },
       browser_ttl: { mode: "bypass_by_default" },
+      // Origin is only ever stored for the flight board (see its own test).
     });
     // The push sign-up (GET returns a key, POST/DELETE change data), sign-up
     // forms and staff CAP routes stay out.
@@ -639,4 +643,235 @@ test("the origin header rule also covers router aliases such as api.weather.gd",
     HEADER_SCRIPT,
   ]);
   assert.deepEqual(JSON.parse(parsed.stdout), ["api.weather.gd", "weather.gd"]);
+});
+
+// ── Redirect rules and /sw.js, kept in the repository (#2941) ──────────────────
+
+const PRODUCTION_ALLOWLIST = [
+  "www", "auth", "account", "admin", "api", "bookings", "events", "signal",
+  "elections", "commit", "scan", "gms", "weather", "cap", "gmsdash", "cms",
+  "docs", "mbia", "babydoll", "adminer", "shop", "bus", "mail", "shopkeeper",
+  "salesbus",
+];
+const STAGING_ALLOWLIST = [
+  "auth", "account", "admin", "api", "bookings", "events", "signal", "gms",
+  "weather", "cap", "gmsdash", "cms", "docs", "mbia", "scan", "adminer",
+  "shop", "bus", "mail", "shopkeeper", "salesbus", "janitor",
+];
+const HOST_IN_BRACES = /"([a-z0-9.-]+)"/gu;
+const NO_WRITE = "CALLS \n";
+
+function redirectRules() {
+  const result = python([REDIRECT, "--print"]);
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+function withLive(rules, run) {
+  const directory = mkdtempSync(join(tmpdir(), "cf-live-"));
+  try {
+    const file = join(directory, "zone.json");
+    writeFileSync(file, JSON.stringify({ result: { rules } }));
+    return run(file);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("redirect rules: babydoll, then www, then the unknown-hosts catch-all, in that order", () => {
+  const rules = redirectRules();
+  assert.deepEqual(
+    rules.map((rule) => [rule.ref, rule.action, rule.action_parameters.from_value.status_code]),
+    [
+      ["grenmet-zone-babydoll", "redirect", 301],
+      ["grenmet-zone-www-to-root", "redirect", 301],
+      ["grenmet-zone-unknown-hosts", "redirect", 302],
+    ]
+  );
+  const [babydoll, www, unknown] = rules;
+  assert.equal(babydoll.expression, '(http.host eq "babydoll.barrels.gd")');
+  assert.equal(
+    babydoll.action_parameters.from_value.target_url.expression,
+    'concat("https://babydollbeautybar.com", http.request.uri.path)'
+  );
+  assert.equal(babydoll.action_parameters.from_value.preserve_query_string, true);
+  assert.equal(www.expression, '(http.host eq "www.barrels.gd")');
+  assert.equal(unknown.action_parameters.from_value.target_url.value, "https://barrels.gd/");
+  assert.equal(unknown.action_parameters.from_value.preserve_query_string, false);
+  assert.ok(unknown.expression.startsWith('(ends_with(http.host, ".barrels.gd")'));
+  assert.ok(
+    unknown.expression.includes('and not starts_with(http.request.uri.path, "/.well-known/")')
+  );
+});
+
+test("the unknown-hosts allowlist is generated from the one host list: 25 production, 22 staging, janitor on staging only", () => {
+  const unknown = redirectRules()[2].expression;
+  const inBraces = unknown.slice(unknown.indexOf("not http.host in {"));
+  const hosts = [...inBraces.matchAll(HOST_IN_BRACES)].map((match) => match[1]);
+  const expected = [
+    ...PRODUCTION_ALLOWLIST.map((name) => `${name}.barrels.gd`),
+    ...STAGING_ALLOWLIST.map((name) => `${name}.staging.barrels.gd`),
+  ];
+  assert.deepEqual([...hosts].sort(), [...expected].sort());
+  assert.equal(new Set(hosts).size, 47);
+  assert.ok(hosts.includes("janitor.staging.barrels.gd"));
+  assert.equal(hosts.includes("janitor.barrels.gd"), false);
+  for (const gone of ["status", "hr", "developers"]) {
+    assert.equal(hosts.includes(`${gone}.barrels.gd`), false, gone);
+    assert.equal(hosts.includes(`${gone}.staging.barrels.gd`), false, gone);
+  }
+});
+
+test("a re-run is idempotent and a dashboard-made rule is adopted in place, keeping foreign rules", () => {
+  const managed = redirectRules();
+  const foreign = (name) => ({ ref: name, description: name, expression: "true", action: "block", enabled: true });
+  // Already in place: nothing to do.
+  const settled = withLive([foreign("a"), ...managed, foreign("b")], (file) =>
+    python([REDIRECT, "--live-file", file])
+  );
+  assert.equal(settled.status, 0, settled.stderr);
+  assert.ok(settled.stdout.includes("No change"), settled.stdout);
+  // Dashboard-made rules (other refs, the babydoll one with its own name) are replaced, not duplicated.
+  const dashboard = [
+    foreign("a"),
+    { ref: "d1", description: "Send babydoll to its own site", expression: '(http.host eq "babydoll.barrels.gd")', action: "redirect", enabled: true },
+    foreign("b"),
+    { ref: "d2", description: "Redirect from WWW to root [Template]", expression: '(http.host eq "www.barrels.gd")', action: "redirect", enabled: true },
+    { ref: "d3", description: "Unbuilt and unknown hosts to the Barrels homepage", expression: "old", action: "redirect", enabled: true },
+    foreign("c"),
+  ];
+  const plan = withLive(dashboard, (file) => python([REDIRECT, "--live-file", file]));
+  assert.equal(plan.status, 0, plan.stderr);
+  assert.equal(lines(plan.stdout, "replace").length, 3, plan.stdout);
+  assert.equal(lines(plan.stdout, "add").length, 0);
+  assert.ok(plan.stdout.includes("Dry run: nothing changed."));
+});
+
+test("a plan from a saved zone needs no token and can never write", () => {
+  const result = withLive([], (file) =>
+    python([REDIRECT, "--live-file", file], { env: { PATH: process.env.PATH } })
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(lines(result.stdout, "add").length, 3);
+  const refused = withLive([], (file) =>
+    python([REDIRECT, "--live-file", file, "--apply"], { env: { PATH: process.env.PATH } })
+  );
+  assert.notEqual(refused.status, 0);
+  assert.ok(refused.stderr.includes("read-only"));
+  // Without the saved file the live plan reads the zone with GET only.
+  const live = python(
+    [
+      "-c",
+      [
+        "import importlib.util, sys",
+        "s = importlib.util.spec_from_file_location('c', sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)",
+        "calls = []",
+        "def fake(method, path, token, body=None):",
+        "    calls.append(method)",
+        "    return {'result': {'rules': []}}",
+        "m._rules.call = fake",
+        "code = m.main([])",
+        "print('CALLS', ','.join(calls))",
+        "sys.exit(code)",
+      ].join("\n"),
+      REDIRECT,
+    ],
+    { env: { PATH: process.env.PATH, CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ZONE_ID: "0".repeat(32) } }
+  );
+  assert.equal(live.status, 0, live.stderr);
+  assert.ok(live.stdout.includes("CALLS GET\n"));
+  assert.equal(live.stdout.includes(NO_WRITE), false);
+});
+
+test("/sw.js is never cached on the phone-app hosts, in both environments", () => {
+  for (const [environment, domain] of [
+    ["staging", "staging.barrels.gd"],
+    ["production", "barrels.gd"],
+  ]) {
+    const rule = cacheRules(environment).find((item) => item.ref.endsWith("-service-worker"));
+    assert.ok(rule, environment);
+    assert.equal(rule.action_parameters.cache, false);
+    assert.ok(rule.expression.includes('http.request.uri.path eq "/sw.js"'));
+    for (const host of ["shopkeeper", "salesbus", "janitor", "scan"])
+      assert.ok(rule.expression.includes(`"${host}.${domain}"`), `${host}.${domain}`);
+  }
+});
+
+test("the flight board is edge-cacheable on the API host: signed-out GETs, origin Cache-Control decides, cookies never", () => {
+  for (const [environment, domain] of [
+    ["staging", "staging.barrels.gd"],
+    ["production", "barrels.gd"],
+  ]) {
+    const storm = cacheRules(environment).find((rule) => rule.ref.endsWith("-storm-feeds"));
+    assert.ok(
+      storm.expression.includes(
+        `(http.host eq "api.${domain}" and (http.request.uri.path eq "/api/v1/flights/board" or `
+      )
+    );
+    assert.ok(storm.expression.startsWith('(http.request.method eq "GET") and ('));
+    // Cookie or Authorization on the request means no cache, so a signed-in call never shares an answer.
+    assert.ok(storm.expression.includes('http.cookie contains "_session"'));
+    assert.ok(storm.expression.includes('== "authorization"'));
+    // The edge keeps what the origin says (s-maxage=120, stale-while-revalidate=300); no header, no cache.
+    assert.equal(storm.action_parameters.edge_ttl.mode, "bypass_by_default");
+    assert.equal(storm.action_parameters.cache, true);
+    // MBIA's browser always sends Origin: the board is cached per Origin by the default
+    // cache key (no custom key: header keys are Enterprise only), and every other
+    // storm path still bypasses on Origin.
+    assert.equal(storm.action_parameters.cache_key, undefined);
+    assert.ok(
+      storm.expression.includes(
+        '(any(lower(http.request.headers.names[*])[*] == "origin") and not http.request.uri.path eq "/api/v1/flights/board")'
+      )
+    );
+  }
+});
+
+test("adoption matches ref and description first, then a rule that is exactly the host test, whatever the live order", () => {
+  const managed = redirectRules();
+  const unknown = managed[2];
+  // The live allowlist rule quotes both hosts inside its expression.
+  const live = {
+    babydoll: { ref: "x1", description: "Send babydoll", expression: '(http.host eq "babydoll.barrels.gd")', action: "redirect", enabled: true },
+    www: { ref: "x2", description: "Redirect from WWW to root [Template]", expression: '(http.host eq "www.barrels.gd")', action: "redirect", enabled: true },
+    unknown: { ref: "x3", description: "Unbuilt and unknown hosts to the Barrels homepage", expression: unknown.expression, action: "redirect", enabled: true },
+  };
+  const orders = [
+    ["unknown", "babydoll", "www"],
+    ["unknown", "www", "babydoll"],
+    ["www", "unknown", "babydoll"],
+    ["babydoll", "unknown", "www"],
+    ["babydoll", "www", "unknown"],
+  ];
+  for (const order of orders) {
+    const result = withLive(order.map((name) => live[name]), (file) =>
+      python([REDIRECT, "--live-file", file])
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(lines(result.stdout, "replace").length, 3, `${order}: ${result.stdout}`);
+    assert.equal(lines(result.stdout, "add").length, 0, order.join());
+    assert.ok(result.stdout.includes("3 after"), `${order}: ${result.stdout}`);
+  }
+});
+
+test("an empty --live-file is refused, with or without --apply, and never reaches the live path", () => {
+  for (const extra of [[], ["--apply"]]) {
+    const result = python([REDIRECT, "--live-file", "", ...extra], {
+      env: { PATH: process.env.PATH, CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ZONE_ID: "0".repeat(32) },
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes("--live-file needs a path"), result.stderr);
+  }
+  const cache = python([CACHE, "--environment", "staging", "--live-file", "", "--apply"], {
+    env: { PATH: process.env.PATH, CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ZONE_ID: "0".repeat(32) },
+  });
+  assert.notEqual(cache.status, 0);
+  assert.ok(cache.stderr.includes("--live-file needs a path"), cache.stderr);
+});
+
+test("the hosts file names the test that keeps it and the docs agreeing", () => {
+  const comment = JSON.parse(readFileSync("scripts/production/cloudflare-hosts.json", "utf8"))._comment;
+  assert.ok(comment.includes("cloudflare-proxy.test.mjs"));
+  // The allowlist test above pins the 47 hosts; changing the list means changing it and docs/deployment.md together.
+  assert.ok(comment.includes("pins"));
 });

@@ -24,7 +24,8 @@ from src.auth.placeholders import is_placeholder_email
 from src.auth.superuser_invitation import accept_link, hash_token
 from src.config import settings
 from src.exceptions import AppException
-from src.notifications.models import OutboundEmail
+from src.notifications import service as notification_service
+from src.notifications.models import OutboundEmail, SuppressionReason
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
@@ -190,6 +191,30 @@ async def test_inactive_and_placeholder_addresses_are_refused(
     assert (
         await invite(async_client, headers, "deleted-abc@example.com")
     ).status_code == 400
+
+
+async def test_suppressed_new_address_is_refused_before_a_code_is_sent(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    _, headers = await superuser_headers(db_async)
+    await notification_service.suppress_email(
+        session=db_async,
+        email="bounced@example.org",
+        reason=SuppressionReason.HARD_BOUNCE,
+        source_event_id=None,
+    )
+    await db_async.commit()
+    assert (
+        await invite(async_client, headers, "bounced@example.org")
+    ).status_code == 400
+    assert (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(SuperuserInvitation)
+            .where(SuperuserInvitation.email == "bounced@example.org")
+        )
+        == 0
+    )
 
 
 async def test_invitations_are_rate_limited_per_inviter(
@@ -444,7 +469,8 @@ async def test_offboarding_closes_the_inviters_open_invitations(
     await db_async.commit()
     assert closed == 1
     row = await db_async.get(SuperuserInvitation, uuid.UUID(created["id"]))
-    assert row is not None and row.revoked_at is not None
+    assert row is not None
+    assert row.revoked_at is not None
 
 
 class OncePerKey:
@@ -461,7 +487,7 @@ class OncePerKey:
 
 
 class AlwaysAllow:
-    async def allow(self, key: str) -> bool:
+    async def allow(self, _key: str) -> bool:
         return True
 
 
@@ -519,7 +545,8 @@ async def test_squatted_account_is_fully_cleared_and_the_grant_says_so(
     await db_async.refresh(squatter)
     assert squatter.hashed_password != old_hash
     assert squatter.password_setup_pending is True
-    assert squatter.totp_enabled is False and squatter.totp_secret is None
+    assert squatter.totp_enabled is False
+    assert squatter.totp_secret is None
     assert squatter.mfa_recovery_hashes == []
     still_there = (
         (

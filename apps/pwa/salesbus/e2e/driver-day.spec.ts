@@ -74,9 +74,7 @@ async function mockApi(page: Page) {
     const key = `${request.method()} ${pathname}`;
     const base = "/api/v1/commerce/org/salesbus";
     switch (key) {
-      case "POST /api/v1/auth/apps/salesbus/email-code/start":
-        return reply(200, { ok: true });
-      case "POST /api/v1/auth/apps/salesbus/email-code/verify":
+      case "POST /api/v1/auth/apps/salesbus/handoff/redeem":
         return reply(200, login());
       case "GET /api/v1/commerce/me/organisations":
         return reply(200, [
@@ -213,16 +211,26 @@ function summaryBody(visits: Record<string, unknown>[]) {
   };
 }
 
-test("a driver completes three stops and sees the day's totals", async ({
-  page,
-}) => {
+test("a driver completes three stops and sees the day's totals", {
+  tag: ["@journey-driver-day", "@smoke"],
+}, async ({ page }) => {
   await mockApi(page);
+  // A stand-in for auth.barrels.gd: it sends the browser straight back with a
+  // code and the state it was given (the real page signs the person in first).
+  await page.route("http://localhost:3098/continue*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const back = new URL(query.get("redirect_uri") ?? "");
+    back.searchParams.set("code", "e2e-one-use-code-0123456789");
+    back.searchParams.set("state", query.get("state") ?? "");
+    return route.fulfill({
+      status: 302,
+      headers: { Location: back.toString() },
+    });
+  });
   await page.goto("/");
 
-  await page.getByLabel("Email").fill("driver@example.test");
-  await page.getByRole("button", { name: "Send code" }).click();
-  await page.getByLabel("Code from the email").fill("123456");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with Barrels" }).click();
+  await expect(page).toHaveURL("http://localhost:3030/");
   await page.getByRole("button", { name: HARBOUR }).click();
 
   await page.getByRole("button", { name: "Start today's run" }).click();

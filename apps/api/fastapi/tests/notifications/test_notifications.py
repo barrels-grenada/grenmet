@@ -368,7 +368,8 @@ async def test_dispatch_failure_backs_off(db_async: AsyncSession) -> None:
     await db_async.refresh(delivery)
     assert delivery.status == DeliveryStatus.FAILED.value
     assert delivery.attempts == 1
-    assert delivery.next_retry_at is not None and delivery.next_retry_at > utc_now()
+    assert delivery.next_retry_at is not None
+    assert delivery.next_retry_at > utc_now()
     # Not due yet: the next run leaves it alone.
     assert await dispatch.process_due_deliveries(session=db_async, sender=boom) == 0
 
@@ -562,7 +563,8 @@ async def test_inbox_endpoints(
         f"/api/v1/notifications/{item['id']}/read",
         headers=superuser_token_headers_async,
     )
-    assert read.status_code == 200 and read.json()["read_at"] is not None
+    assert read.status_code == 200
+    assert read.json()["read_at"] is not None
     count = await async_client.get(
         "/api/v1/notifications/unread-count", headers=superuser_token_headers_async
     )
@@ -608,5 +610,5 @@ async def test_other_users_notification_is_not_found(db_async: AsyncSession) -> 
 
 
 def test_params_model_rejects_out_of_range() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Input should be greater than or equal to 1"):
         NotificationParams(remind_after_days=0)

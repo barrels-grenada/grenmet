@@ -8,7 +8,10 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialTaskSchema } from "./janitorialTaskSchema.js";
 import { taskCreateSchema } from "./taskCreateSchema.js";
 
-export const janitorialCreateTaskPathAreaIdSchema = z.int();
+export const janitorialCreateTaskPathAreaIdSchema = z
+  .int()
+  .min(1)
+  .max(2147483647);
 
 export const janitorialCreateTaskStatus201Schema = janitorialTaskSchema;
 
@@ -51,5 +54,5 @@ export const janitorialCreateTaskErrorSchema = z.union([
 export const janitorialCreateTaskBodySchema = taskCreateSchema;
 
 export const janitorialCreateTaskPathSchema = z.object({
-  area_id: z.int(),
+  area_id: z.int().min(1).max(2147483647),
 });

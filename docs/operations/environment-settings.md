@@ -32,8 +32,8 @@ Actions `GITHUB_TOKEN` cannot list them.
 ## Daily run
 
 `.github/workflows/environment-settings-drift.yml` runs the check every day at
-06:41 UTC, and on demand. It reads the token from the repository secret
-`ENVIRONMENT_SETTINGS_TOKEN`. Without that secret the job fails with an error on
+06:41 UTC, and on demand. It reads the token from the secret
+`ENVIRONMENT_SETTINGS_TOKEN` in the `settings-admin` environment, locked to `main` (`secrets-to-environments.md`). Without that secret the job fails with an error on
 every run, scheduled or manual; it never passes unchecked.
 
 ### The token
@@ -66,6 +66,17 @@ token without Environments read makes the job exit 2 ("could not run"), not 1.
 | `shared` | Required in every listed environment | fails | passes |
 | `only.<env>` | Required in that environment alone; each name has a reason | fails | passes; fails in any other environment |
 | `pending.<env>` | Known drift, tolerated until someone resolves it; each name has a reason | listed | listed |
+
+`shared` entries are plain names without a reason. The Cloudflare Workers deploy
+settings are in `shared`: secret `CLOUDFLARE_API_TOKEN` and variable
+`CLOUDFLARE_ACCOUNT_ID`, read from `staging` and `production` by
+`deploy-{gmsdash,gms,bookings,account,events}-workers.yml` (ADR-0073).
+`SENTRY_DSN_EVENTS` (variable) is also in `shared`: the Events app's Sentry DSN.
+Its only reader is `deploy-events-workers.yml` (see
+`docs/operations/events-on-workers.md`, step 4). The Docker Events service in
+`infra/docker/docker-compose.deploy.yml` does not read it: it gets its DSN from
+the environment secret that `render-env.py` renders from `SENTRY_DSN_STAGING` or
+`SENTRY_DSN_PRODUCTION`.
 
 Any name that is in an environment but not in the manifest fails as
 `UNEXPECTED`. A name listed twice for the same environment, an invalid name,

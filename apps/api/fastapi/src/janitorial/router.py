@@ -22,6 +22,8 @@ from .schemas import (
     TaskView,
 )
 from .shifts.router import router as shifts_router
+from .sites.router import router as sites_router
+from .work.router import router as work_router
 
 __all__ = ["get_session", "router"]
 
@@ -29,6 +31,8 @@ router = APIRouter(prefix="/janitorial", tags=["janitorial"])
 router.include_router(catalogue_router)
 router.include_router(people_router)
 router.include_router(shifts_router)
+router.include_router(sites_router)
+router.include_router(work_router)
 
 Session = JanitorialSession
 

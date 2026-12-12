@@ -2,7 +2,7 @@
 
 **Status:** Draft  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-18
+**Last updated:** 2026-12-11
 
 | Field | Detail |
 |---|---|
@@ -75,10 +75,10 @@
 
 | Requirement | GMS implication | Digital feature | Owner | Status | Evidence |
 |---|---|---|---|---|---|
-| Standard format for all-hazard alerts | Public warnings should be machine-readable CAP messages | CAP alert generator; self-publish lifecycle (draft → publish → cancel/expire, with optional submit/approve review, per ADR-0013) | Warning lead | Implemented | CAP XML feed, audit trail |
-| Multi-channel dissemination | CAP enables consistent message across web, mobile, radio, SMS | CAP RSS feed; planned webhook/MQTT/WIS2 publication | DTO | Partial | Feed endpoints active; worker not yet deployed |
+| Standard format for all-hazard alerts | Public warnings should be machine-readable CAP messages | CAP alert generator; approval before publish (draft → submit → approve → publish → cancel/expire; the author may approve their own alert, while the optional review record must come from another user; audited duty-supervisor emergency publish), per ADR-0023 | Warning lead | Implemented | CAP XML feed, audit trail |
+| Multi-channel dissemination | CAP enables consistent message across web, mobile, radio, SMS | CAP feeds; webhook, email and push side effects queued for the ARQ worker (`src/cap/tasks.py`); WIS2 waits for the local wis2box; MQTT is not planned | DTO | Partial | Feed endpoints and side-effect job records |
 | Alert area definition | Affected area defined as polygon, circle, or geocode | Area fields in CAP schema: polygon, multipolygon, circle, geocode | Warning lead | Implemented | CAP XML output |
-| Alert validity and expiry | Effective and expiry times required | `onset`, `expires` fields; automated expiry tracking | Warning lead | Implemented | CAP schema |
+| Alert validity and expiry | Effective and expiry times required | `onset`, `expires` fields; worker job `expire_cap_alerts` expires an alert once every info block has ended | Warning lead | Implemented | CAP schema, `src/cap/expiry.py` |
 | Update and cancellation messages | Warnings must be formally updated and cancelled | Update/cancel/expire lifecycle | Warning lead | Implemented | Audit trail |
 
 ### Source: WMO Manual on the WMO Integrated Global Observing System (WIGOS) / WIGOS Metadata Standard
@@ -94,7 +94,7 @@
 | Requirement | GMS implication | Digital feature | Owner | Status | Evidence |
 |---|---|---|---|---|---|
 | Data discovery via MQTT/HTTP | Publish dataset metadata for discovery by global community | wis2box dataset and WCMP2 metadata publication | DTO | Partial (sandbox) | Synop dataset configured; WCMP2 validation and Global Discovery Catalogue visibility pending |
-| Core and recommended data publication | Publish core surface observations and CAP alerts to WIS2 | SURFACE publisher for observations; separate CAP worker path | Observations lead + DTO | Partial | Sandbox observation publication verified; 24 h soak and production cutover pending; CAP worker not deployed |
+| Core and recommended data publication | Publish core surface observations and CAP alerts to WIS2 | SURFACE publisher for observations; separate CAP worker path | Observations lead + DTO | Partial | Sandbox observation publication verified; 24 h soak and production cutover pending; no CAP-to-WIS2 publisher exists |
 | WCMP2 metadata records | Each dataset requires a metadata record in WMO Core Metadata Profile 2 | wis2box dataset metadata and validation | DTO | Partial | Sandbox dataset exists; retain the metadata identifier, validation, canonical URL, and global discovery evidence |
 
 ### Source: WMO Manual on Impact-Based Forecasting (IBF) / No. 1124
@@ -143,7 +143,7 @@
 |---|---|
 | ICAO aviation products | Aerodrome warnings, wind shear alerts, trend forecasts, pilot briefing records, contingency procedures, QMS |
 | IWXXM output | Not yet producing IWXXM-encoded aviation products |
-| WIS2 | Sandbox SYNOP publishing and BUFR conversion verified; 24 h soak, production cutover, global discovery/WDQMS evidence, WIS2Downloader, and the separate CAP worker remain incomplete or unconfirmed |
+| WIS2 | Sandbox SYNOP publishing and BUFR conversion verified; 24 h soak, production cutover, global discovery/WDQMS evidence, WIS2Downloader, and a CAP-to-WIS2 publisher remain incomplete or unconfirmed |
 | WIGOS station metadata | MBIA pilot identifier is evidenced; remaining AWS stations and Carriacou require audit or registration |
 | IBF impact language | Content standard not yet in SOP |
 | NDEMA formal agreement | CAP feed adoption is informal |

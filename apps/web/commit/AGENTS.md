@@ -53,8 +53,16 @@ detail, personal data or internal hostnames.
   `apps/web/commit/out`, Node 24. `COMMIT_SITE_URL` is optional.
 - `src/env.ts` is the only place that reads `process.env` (`COMMIT_SITE_URL`,
   default `https://commit.barrels.gd`).
-- Server Components only, except `providers.tsx` and `theme-toggle.tsx`
-  (next-themes). The star field animates with CSS and stops under
+- "All changes" (#3184): `/changes` lists every structured entry month by
+  month (`src/lib/changes.ts` reads the `<Entry>` lines of each post's raw MDX;
+  posts written as free prose have none). Filters (app, type, text search) run
+  in the browser over entries the page already holds and live in the URL query
+  (`?app=&type=&q=`); the page renders every entry on the server and the component filters those props (there is no separate JSON file). Static
+  `/apps/<app>` pages and `/apps/<app>/feed.xml` feeds exist for each app with
+  entries; `/feed.xml` is unchanged. Without JavaScript the page shows
+  everything.
+- Server Components only, except `providers.tsx`, `theme-toggle.tsx`
+  (next-themes) and `change-filters.tsx` (the filters of `/changes`). The star field animates with CSS and stops under
   `prefers-reduced-motion`.
 - Layout and components derive from the Tailwind Plus "Commit" template, used
   under the owner's licence (`TEMPLATE-LICENSE.md`). Keep this app an end

@@ -7,7 +7,7 @@ import * as z from "zod";
 import { buildingCreatePropertiesKindEnumSchema } from "./buildingCreatePropertiesKindEnumSchema.js";
 
 export const buildingCreateSchema = z.object({
-  siteId: z.int(),
+  siteId: z.int().min(1).max(2147483647),
   name: z.string().min(1).max(200),
   kind: buildingCreatePropertiesKindEnumSchema.optional().default("other"),
 });

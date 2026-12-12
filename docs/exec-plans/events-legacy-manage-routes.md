@@ -1,9 +1,9 @@
 # Events legacy `/events/manage/*` routes: inventory and retirement plan
 
-**Status:** Phase 1 delivered (inventory plus entitlement kill switch); phases 2 and 3 proposed  
+**Status:** Phase 1 delivered (inventory plus entitlement kill switch); phases 2 and 3 proposed and not started (checked 11 Dec 2026: the `/manage` routes are still in `router.py` and `org_router.py` has seven routes)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-22  
-**Relates to:** ADR-0044 (slice S5), ADR-0050 (staff path), ADR-0025 (org zone), issue #517 (known lows)
+**Last updated:** 2026-12-11 (status re-checked; earlier: 2026-10-22)  
+**Relates to:** ADR-0044 (slice S5), ADR-0050 (staff path), ADR-0025 (org zone), issue #517 (known lows, closed)
 
 ## Objective and boundary
 
@@ -99,11 +99,11 @@ cross-organisation 404 test, entitlement-off 403 test), then move callers, then 
 4. Screens that call those loaders: `app/dash/events/[id]/{page,door,outlet,settlement}`,
    `app/dash/events/page.tsx`, `app/dash/events/new`. Add a forbidden state for "Events switched off for this
    organisation" (see risk below).
-5. Anything in `apps/pwa/pwa-events` when it lands.
+5. Any Events phone app, when one lands (none exists today).
 
 ## Staff path on every ported route
 
-ADR-0050 (Proposed) lets Barrels staff operate any organiser's events without being members. Every route
+ADR-0050 (accepted 2026-11-15) lets Barrels staff operate any organiser's events without being members. Every route
 ported in Phase 2 therefore gets its staff-key pair from day one: it uses
 `require_org_permission_or_staff(org_key, staff_key, session_app="events")` instead of
 `require_org_permission`, never only the member dependency. Staff need MFA for every key except
@@ -115,9 +115,9 @@ here on purpose, with the reason.
 | --- | --- | --- | --- |
 | door | admissions, manifest, attendees (`GET /events/org/events/{id}/attendees`) | `events.door.scan` | `events.ops.door` |
 | till | outlet overview, till open, till close, cash sale, sale reprint, manual payment (`POST /events/org/orders/{id}/manual-payments`) | `events.tickets.sell` | `events.ops.till` |
-| refunds | cash or bank ticket refund, online order refund (`POST /events/org/orders/{id}/refunds`), order cancel (`POST /events/org/orders/{id}/cancel`) | `events.refunds.issue` | `events.ops.refunds` |
+| refunds | cash or bank ticket refund, online order refund (`POST /events/org/orders/{id}/refunds`) with `events.refunds.issue`; order cancel (`POST /events/org/orders/{id}/cancel`) with `events.orders.cancel` | `events.refunds.issue`, `events.orders.cancel` | `events.ops.refunds`, `events.ops.cancel` |
 | settlement | settlement summary, settlement report, CSV, order list and detail (`GET /events/org/events/{id}/orders`, `GET /events/org/orders/{id}`) | `events.settlement.view` | `events.ops.settlement` |
-| listings | workspace read, create, update, postpone, cancel event (`POST /events/org/events/{id}/cancel`), logo, activity | `events.listings.manage` | `events.ops.listings` |
+| listings | workspace read, create, update, postpone, logo, activity; cancel event (`POST /events/org/events/{id}/cancel`) needs `events.listings.cancel`, plus `events.listings.cancel_refund` when the event has paid sales | `events.listings.manage`, `events.listings.cancel`, `events.listings.cancel_refund` | `events.ops.listings` |
 
 Not in the table by design: `POST /manage/organiser` and `/resubmit` (organiser lifecycle, `me` zone, no
 organisation yet) and anything needing `events.team.manage` (staff have no team key). Staff pick the organisation

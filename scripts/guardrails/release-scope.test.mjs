@@ -127,6 +127,27 @@ test("image builds are dev-only, use the build environment and require a Sentry 
   assert.ok(step.includes("SENTRY_DSN_PRODUCTION"));
 });
 
+const PUBLIC_API_ARG = /NEXT_PUBLIC_API_URL=(.+)$/gmu;
+const TURNSTILE_ARG = /NEXT_PUBLIC_TURNSTILE_SITE_KEY=(.+)$/gmu;
+
+// A static export inlines these at build time: an empty value would override the
+// Dockerfile default and ship the staging API (or no Turnstile key) to production.
+test("docs, signal and mbia images are built with the production API origin and Turnstile key", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/build-web-images.yml", import.meta.url),
+    "utf8"
+  );
+  for (const pattern of [PUBLIC_API_ARG, TURNSTILE_ARG]) {
+    const lines = [...workflow.matchAll(pattern)].map((m) => m[1]);
+    assert.equal(lines.length, 2);
+    for (const line of lines) {
+      assert.ok(line.includes("matrix.image == 'web-docs'"));
+      assert.ok(line.includes("matrix.image == 'web-signal'"));
+      assert.ok(line.includes("matrix.image == 'web-mbia'"));
+    }
+  }
+});
+
 const SITE_URL_ARG = /NEXT_PUBLIC_SITE_URL=(.+)$/gmu;
 const DOMAIN_ROW =
   /^\| [^|]+ \| (\d{4}) \| (https:\/\/[a-z.]+)[^|]*\| (https:\/\/[a-z.]+)?/gmu;

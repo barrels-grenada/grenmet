@@ -1,5 +1,7 @@
 """Two-factor authentication tests: TOTP helpers, enrollment service, login enforcement."""
 
+import base64
+
 import httpx
 import pyotp
 import pytest
@@ -39,9 +41,32 @@ def test_a_secret_pyotp_refuses_fails_closed_and_is_logged(
     assert short not in caplog.text
 
 
+def test_a_short_secret_is_refused_before_pyotp_is_called(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our own 112-bit floor holds even when pyotp (2.12.4+, 80-bit minimum) would
+    accept the secret: the check fires first and pyotp is never reached."""
+    short = "JBSWY3DPEHPK3PXP"  # 80 bits
+
+    def _fail(*_a: object, **_k: object) -> None:
+        raise AssertionError("pyotp must not be reached for a short secret")
+
+    monkeypatch.setattr(totp.pyotp, "TOTP", _fail)
+    with caplog.at_level("ERROR", logger="src.auth.totp"):
+        assert verify_code(secret=short, code="123456") is False
+    assert "re-enrolment needed" in caplog.text
+    assert short not in caplog.text
+
+
+def test_a_secret_of_exactly_112_bits_is_accepted() -> None:
+    secret = base64.b32encode(b"\x01" * 14).decode()
+    code = pyotp.TOTP(secret).now()
+    assert verify_code(secret=secret, code=code) is True
+
+
 def test_generated_secrets_are_long_enough_for_pyotp() -> None:
     secret = generate_secret()
-    assert len(secret) * 5 >= 112
+    assert len(base64.b32decode(secret)) >= 20  # 160 bits
     pyotp.TOTP(secret)
 
 

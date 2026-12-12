@@ -9,7 +9,8 @@ same day the owner chose:
 - the same layout everywhere, with each product's own colours;
 - a new `@barrelsgd/admin-kit` package.
 
-Package built (#1908); no app migrated.
+Package built (#1908). Bookings Studio, the first app in the order, is on the
+kit (#1910); no other app is migrated yet (checked 11 Dec 2026).
 
 ## Context
 

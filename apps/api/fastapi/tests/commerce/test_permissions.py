@@ -75,7 +75,7 @@ def _writes(product_id: str) -> list[tuple[str, str, Any, bool]]:
 async def test_sell_only_is_refused_every_write(
     async_client: httpx.AsyncClient, db_async: AsyncSession, monkeypatch: Any
 ) -> None:
-    owner, org, product, registry = await _setup(
+    _owner, org, product, registry = await _setup(
         async_client, db_async, monkeypatch, "Sell Only Co"
     )
     member = await keyed_member(db_async, org, registry, SELL)
@@ -94,7 +94,7 @@ async def test_sell_only_is_refused_every_write(
 async def test_catalogue_key_cannot_save_settings(
     async_client: httpx.AsyncClient, db_async: AsyncSession, monkeypatch: Any
 ) -> None:
-    owner, org, product, registry = await _setup(
+    owner, org, _product, registry = await _setup(
         async_client, db_async, monkeypatch, "Catalogue Only Co"
     )
     member = await keyed_member(db_async, org, registry, CATALOGUE)
@@ -109,7 +109,7 @@ async def test_catalogue_key_cannot_save_settings(
 async def test_catalogue_key_can_change_products(
     async_client: httpx.AsyncClient, db_async: AsyncSession, monkeypatch: Any
 ) -> None:
-    owner, org, product, registry = await _setup(
+    _owner, org, product, registry = await _setup(
         async_client, db_async, monkeypatch, "Catalogue Works Co"
     )
     member = await keyed_member(db_async, org, registry, CATALOGUE)
@@ -124,7 +124,7 @@ async def test_catalogue_key_can_change_products(
 async def test_settings_key_saves_settings(
     async_client: httpx.AsyncClient, db_async: AsyncSession, monkeypatch: Any
 ) -> None:
-    owner, org, product, registry = await _setup(
+    _owner, org, _product, registry = await _setup(
         async_client, db_async, monkeypatch, "Settings Key Co"
     )
     member = await keyed_member(db_async, org, registry, SETTINGS)
@@ -138,7 +138,7 @@ async def test_settings_key_saves_settings(
 async def test_settings_key_alone_cannot_read_the_catalogue(
     async_client: httpx.AsyncClient, db_async: AsyncSession, monkeypatch: Any
 ) -> None:
-    owner, org, product, registry = await _setup(
+    _owner, org, product, registry = await _setup(
         async_client, db_async, monkeypatch, "Settings Reader Co"
     )
     member = await keyed_member(db_async, org, registry, SETTINGS)
@@ -170,7 +170,7 @@ async def test_sell_key_reads(
     db_async: AsyncSession,
     monkeypatch: Any,
 ) -> None:
-    owner, org, product, registry = await _setup(
+    _owner, org, _product, registry = await _setup(
         async_client, db_async, monkeypatch, f"Reader {uuid.uuid4().hex[:6]}"
     )
     member = await keyed_member(db_async, org, registry, SELL)

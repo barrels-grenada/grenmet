@@ -219,8 +219,7 @@ def _group_hpa(group: str | None) -> Decimal | None:
     if not value.isdigit() or len(value) != FOUR_DIGITS:
         return None
     number = int(value)
-    hpa = Decimal(number) / 10 + (0 if number >= BAROMETER_REFERENCE_CODE else 1000)
-    return hpa
+    return Decimal(number) / 10 + (0 if number >= BAROMETER_REFERENCE_CODE else 1000)
 
 
 def pressure_group(hpa: Decimal) -> str:

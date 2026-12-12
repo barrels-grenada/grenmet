@@ -23,7 +23,14 @@ from src.auth.account_security import record_factor_failure, record_security
 from src.auth.config import auth_settings
 from src.auth.exceptions import AccountLockedError
 from src.auth.lockout import factor_lockout
-from src.auth.models import Permission, Role, RolePermissionLink, User
+from src.auth.models import (
+    Permission,
+    Role,
+    RolePermissionLink,
+    User,
+    UserRoleAssignment,
+    UserRoleLink,
+)
 from src.auth.models import Session as LoginSession
 from src.auth.privileged_mfa import require_mfa_session, session_id_from_token
 from src.auth.sessions import is_session_active
@@ -102,6 +109,14 @@ async def require_step_up(
     login_session = await _login_session(session, token)
     if login_session is None or not is_fresh(login_session.step_up_verified_at):
         raise StepUpRequiredError()
+    # A stamp from a passkey (ADR-0082 decision 6) never stands for a superuser, who
+    # steps up with the authenticator app.
+    if login_session.step_up_credential_id is not None and user.is_superuser:
+        raise StepUpRequiredError()
+    # Whoever has no authenticator app steps up with a passkey. A "confirm it's you"
+    # stamp (a password or an emailed code, ``confirm_identity``) is not that proof.
+    if not has_authenticator(user) and login_session.step_up_credential_id is None:
+        raise StepUpRequiredError()
     return login_session
 
 
@@ -120,7 +135,7 @@ async def require_step_up_on_console(
 ) -> None:
     """Step-up for a superuser's role writes, except the GMS portal's own session.
 
-    A delegated non-superuser manager (``user.manage``) is never asked: those routes
+    A delegated non-superuser manager (``user.manage`` or a key split from it) is never asked: those routes
     keep their permission checks (ADR-0070 section 6). A superuser on any other
     session, or with a token that has no session (``POST /auth/token``), cannot step
     up and gets 403 ``step_up_required``. ``allow_gms_portal=False`` removes the
@@ -162,6 +177,50 @@ async def is_console_role(session: AsyncSession, role_id: uuid.UUID) -> bool:
             .limit(1)
         )
     )
+
+
+async def holds_console_role(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Whether the account holds a console role, as a plain link or an assignment not yet
+    ended. Employment state and the account's own ``is_active`` are ignored on purpose:
+    a deactivated or ended-employment account keeps its rows, and reactivating or
+    restoring it puts them back in effect (#3453, #3347). Read-only."""
+    now = utc_now()
+    role_ids = set(
+        (
+            await session.scalars(
+                select(UserRoleLink.role_id).where(UserRoleLink.user_id == user_id)
+            )
+        ).all()
+    )
+    role_ids.update(
+        (
+            await session.scalars(
+                select(UserRoleAssignment.role_id).where(
+                    UserRoleAssignment.user_id == user_id,
+                    UserRoleAssignment.effective_to.is_(None)
+                    | (UserRoleAssignment.effective_to > now),
+                )
+            )
+        ).all()
+    )
+    for role_id in sorted(role_ids):
+        if await is_console_role(session, role_id):
+            return True
+    return False
+
+
+async def require_step_up_to_reactivate(
+    session: AsyncSession, actor: User, token: str, target: User
+) -> None:
+    """Reactivating an inactive account that holds a console role, or is a superuser,
+    revives console access, so it needs the same real step-up as granting the role (no
+    GMS portal exception, #3453). Call before any write; a no-op for an active target
+    or a non-superuser actor."""
+    if target.is_active or not actor.is_superuser:
+        return
+    # An inactive superuser keeps the flag, and the flag admits to the console too.
+    if target.is_superuser or await holds_console_role(session, target.id):
+        await require_step_up_on_console(session, actor, token, allow_gms_portal=False)
 
 
 async def require_step_up_for_console_roles(
@@ -211,6 +270,7 @@ async def verify_step_up(
         raise AppException("Invalid or expired authenticator code", 400)
     await factor_lockout.reset(str(user.id))
     login_session.step_up_verified_at = _now()
+    login_session.step_up_credential_id = None
     session.add(login_session)
     await record_security(session, user, AUDIT_STEP_UP)
     await session.commit()
@@ -220,9 +280,11 @@ __all__ = [
     "AUDIT_STEP_UP",
     "AUDIT_STEP_UP_FAILED",
     "STEP_UP_REQUIRED_CODE",
+    "StepUpRequiredError",
+    "holds_console_role",
     "is_fresh",
     "require_step_up",
     "require_step_up_on_console",
-    "StepUpRequiredError",
+    "require_step_up_to_reactivate",
     "verify_step_up",
 ]

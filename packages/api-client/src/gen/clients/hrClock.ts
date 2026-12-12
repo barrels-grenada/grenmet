@@ -8,7 +8,7 @@ import { client, withUnwrap } from "../.kubb/client.js";
 import type { HrClockOptions, HrClockResponses } from "../models/HrClock.js";
 
 /**
- * @description Records a PENDING punch for the caller's rostered work shift (arrival, or departure when a shift is already open). The token proves presence at a department clock point. A phone punch is not attendance, hours or timesheet input until a supervisor approves it (ADR-0040). Late, early-departure and overtime minutes are informational only.
+ * @description Records a PENDING punch for the caller's rostered work shift (arrival, or departure when a shift is already open). The token proves presence at a department clock point. A phone punch is not attendance, hours or timesheet input until a supervisor approves it (ADR-0040). Late, early-departure and overtime minutes are informational only. An optional idempotency key makes a retried punch answer with the original result and duplicate=true instead of a second punch; the key is scoped to the caller, and a key first used at another clock point is refused with 409. Device time and location accuracy are stored as evidence only.
  * @summary Clock in or out at a clock point
  * {@link /api/v1/hr/attendance/clock}
  */

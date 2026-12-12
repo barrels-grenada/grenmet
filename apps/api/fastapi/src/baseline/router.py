@@ -1,12 +1,22 @@
 import uuid
+from collections.abc import Sequence
 
 from fastapi import APIRouter, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import step_up
 from src.auth.access import require_admin
+from src.auth.models import User
 from src.auth.routers.governance import SETUP_RESPONSES
-from src.baseline import catalogue, product_access, service
-from src.baseline.dependencies import AdminUser, HrSetupUser
+from src.baseline import add_staff, catalogue, product_access, service
+from src.baseline.console_guard import ConsoleGuard
+from src.baseline.dependencies import (
+    AdminUser,
+    HrCatalogueApplier,
+    HrOffboarder,
+    HrRegistrationApprover,
+    HrSetupUser,
+)
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
     CatalogueApply,
@@ -19,6 +29,8 @@ from src.baseline.schemas import (
     ProductAccessCurrent,
     ProductAccessInput,
     ProductAccessPublic,
+    StaffAddInput,
+    StaffAddResult,
     StaffCard,
     StaffInput,
     StaffSetup,
@@ -93,9 +105,28 @@ async def update_staff_setup(
     current_user: HrSetupUser,
     user_id: uuid.UUID,
     body: StaffInput,
+    token: TokenDep,
 ) -> Message:
-    await service.save_staff(session, current_user, user_id, body)
+    await service.save_staff(
+        session,
+        current_user,
+        user_id,
+        body,
+        console_guard=_console_guard(session, current_user, token),
+    )
     return Message(message="Staff setup saved")
+
+
+def _console_guard(session: AsyncSession, user: User, token: str) -> ConsoleGuard:
+    """Step-up check for the roles a change ends, with no GMS portal exception: a
+    console role among them needs a fresh step-up (#3307, #3344)."""
+
+    async def guard(role_ids: Sequence[uuid.UUID]) -> None:
+        await step_up.require_step_up_for_console_roles(
+            session, user, token, role_ids=role_ids
+        )
+
+    return guard
 
 
 @router.post(
@@ -103,7 +134,7 @@ async def update_staff_setup(
     response_model=Message,
     summary="Invalidate staff credential and revoke access",
     status_code=200,
-    description="Invalidate staff credential and revoke access. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text).",
+    description="Invalidate staff credential and revoke access. Needs hr.staff.offboard for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).",
     responses={
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
@@ -114,11 +145,17 @@ async def update_staff_setup(
 async def offboard_staff(
     *,
     session: SessionDep,
-    current_user: HrSetupUser,
+    current_user: HrOffboarder,
     user_id: uuid.UUID,
     token: TokenDep,
 ) -> Message:
-    await service.offboard(session, current_user, user_id, token=token)
+    await service.offboard(
+        session,
+        current_user,
+        user_id,
+        token=token,
+        console_guard=_console_guard(session, current_user, token),
+    )
     return Message(
         message="Staff access revoked. Verify linked SURFACE and wis2box accounts are disabled."
     )
@@ -226,13 +263,51 @@ registration_router = APIRouter(prefix="/hr", tags=["staff-setup"], responses=RE
     response_model=Message,
     summary="Approve a verified staff registration",
     status_code=200,
-    description="Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.staff.approve_registration for the organisation; superusers may act for any organisation.",
 )
 async def approve_staff_registration(
-    *, session: SessionDep, current_user: HrSetupUser, user_id: uuid.UUID
+    *, session: SessionDep, current_user: HrRegistrationApprover, user_id: uuid.UUID
 ) -> Message:
     await service.approve_registration(session, current_user, user_id)
     return Message(message="Staff registration approved")
+
+
+@registration_router.post(
+    "/org/staff",
+    response_model=StaffAddResult,
+    summary="Add a staff member in one step",
+    status_code=200,
+    description="Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "Department, grade or role not found",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The account cannot be added as staff, or was added concurrently",
+        },
+    },
+)
+async def add_staff_member(
+    *,
+    session: SessionDep,
+    current_user: HrSetupUser,
+    token: TokenDep,
+    body: StaffAddInput,
+) -> StaffAddResult:
+    if body.role_ids:
+        await step_up.require_step_up_for_console_roles(
+            session, current_user, token, role_ids=body.role_ids
+        )
+    # A department transfer ends the person's live roles; add_staff checks the ones
+    # it ends, under the row lock, with the same guard (#3307, #3344).
+    return await add_staff.add_staff(
+        session,
+        current_user,
+        body,
+        console_guard=_console_guard(session, current_user, token),
+    )
 
 
 @registration_router.get(
@@ -313,10 +388,10 @@ async def preview_catalogue(
     "/setup/catalogue",
     response_model=CataloguePreview,
     summary="Import missing GMS reference data",
-    description="Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+    description="Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.catalogue.apply for the organisation; superusers may act for any organisation.",
     status_code=200,
 )
 async def import_catalogue(
-    *, session: SessionDep, current_user: HrSetupUser, body: CatalogueApply
+    *, session: SessionDep, current_user: HrCatalogueApplier, body: CatalogueApply
 ) -> CataloguePreview:
     return await catalogue.apply(session, current_user, body.department_id)

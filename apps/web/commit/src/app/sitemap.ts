@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { env } from "@/env";
+import { appsWithEntries, buildChangeIndex } from "@/lib/changes";
 import { getPosts } from "@/lib/content";
 import { sitemapEntries } from "@/lib/releases";
 
@@ -7,5 +8,10 @@ import { sitemapEntries } from "@/lib/releases";
 export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return sitemapEntries(env.COMMIT_SITE_URL, getPosts());
+  const posts = getPosts();
+  return sitemapEntries(
+    env.COMMIT_SITE_URL,
+    posts,
+    appsWithEntries(buildChangeIndex(posts))
+  );
 }

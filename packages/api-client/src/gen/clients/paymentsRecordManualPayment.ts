@@ -11,7 +11,7 @@ import type {
 } from "../models/PaymentsRecordManualPayment.js";
 
 /**
- * @description Staff confirm money received outside the card rail; the payment succeeds now.
+ * @description Staff confirm money received outside the card rail; the payment succeeds now. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: record it through that product.
  * @summary Record a cash, bank or cheque payment
  * {@link /api/v1/payments/org/intents/:intent_id/manual-payments}
  */

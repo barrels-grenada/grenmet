@@ -113,7 +113,7 @@ components:
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-11
 
 Agent-readable spec for `apps/web/elections`, Barrels' Grenada election coverage
 and history site. [DESIGN.md format](https://github.com/google-labs-code/design.md);
@@ -258,7 +258,7 @@ motion (`MotionConfig reducedMotion="user"`). The menu fades in over 150ms. Resu
 
 - **Do** name the party in text wherever its colour appears.
 - **Do** work percentages out from raw votes, and show the source line under every result.
-- **Do** take constituency names from the data (`source/reference/constituencies.json`), never from memory.
+- **Do** take constituency names from the data (`apps/web/elections/src/data/source/reference/constituencies.json`), never from memory.
 - **Do** say *constituency* for the place and *seat* only for House counts.
 - **Don't** use party colours for chrome, links or brand.
 - **Don't** put NDC yellow or "other" grey text on paper. Use the `-ink` step.

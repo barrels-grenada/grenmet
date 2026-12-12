@@ -21,7 +21,11 @@ from src.auth.models import (
     UserImage,
 )
 from src.auth.policy import can_act_on_user, require_permission
-from src.baseline.employment_status import set_employment_status
+from src.baseline.console_guard import TRUSTED, ConsoleCheck, check_console_roles
+from src.baseline.employment_status import (
+    roles_ended_by_employment_change,
+    set_employment_status,
+)
 from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.config import settings
 from src.hr.leave import ledger
@@ -61,7 +65,6 @@ from .models import (
 from .schemas import (
     AddressPublic,
     ApprovalAuthorityPublic,
-    ApprovalAuthorityUpdate,
     DepartmentCreate,
     DepartmentPublic,
     DepartmentUpdate,
@@ -84,7 +87,9 @@ from .schemas import (
 async def create_department(
     *, session: AsyncSession, current_user: User, payload: DepartmentCreate
 ) -> Department:
-    require_permission(current_user=current_user, permission_key="user.manage")
+    require_permission(
+        current_user=current_user, permission_key="hr.departments.manage"
+    )
     existing = await session.get(Department, payload.id)
     if existing:
         raise HRValidationError(hr_constants.ERROR_DEPARTMENT_ALREADY_EXISTS)
@@ -92,7 +97,7 @@ async def create_department(
         session, current_user, payload.organisation_id
     )
     await require_organisation_permission(
-        session, current_user, organisation_id, "user.manage"
+        session, current_user, organisation_id, "hr.departments.manage"
     )
     department = Department(
         id=payload.id,
@@ -117,12 +122,18 @@ async def update_department(
     department_id: str,
     payload: DepartmentUpdate,
 ) -> Department:
-    require_permission(current_user=current_user, permission_key="user.manage")
+    require_permission(
+        current_user=current_user, permission_key="hr.departments.manage"
+    )
     department = await session.get(Department, department_id)
     if not department:
         raise DepartmentNotFoundError()
     await require_organisation_permission(
-        session, current_user, department.organisation_id, "user.manage", department.id
+        session,
+        current_user,
+        department.organisation_id,
+        "hr.departments.manage",
+        department.id,
     )
     department.name = payload.name
     department.updated_at = utc_now()
@@ -234,6 +245,7 @@ async def my_employment(
         organisation_id=employment.organisation_id,
         status=employment.status,
         position=employment.position,
+        department_id=employment.department_id,
         department_name=department_name,
         employment_type=employment.employment_type,
         start_date=employment.start_date,
@@ -781,6 +793,24 @@ async def update_profile_for_current_user(
     current_user: User,
     payload: dict[str, object],
 ) -> UserProfilePublic:
+    # Lock the account row first, even when no name is sent, so every save is
+    # serialised with account deletion and an anonymised account is refused (409)
+    # before any HR table is written (#3457).
+    from src.auth.service import lock_account_for_edit
+
+    # First-time row creation commits (the get-or-create helpers), which would end
+    # the lock, so create what this save writes before taking it: once the lock is
+    # held nothing below commits until the final commit (#3457).
+    user_id = current_user.id
+    if isinstance(payload.get("profile"), dict) or isinstance(
+        payload.get("emergency_contact"), dict
+    ):
+        await _get_or_create_profile(session=session, user=current_user)
+    if isinstance(payload.get("address"), dict):
+        await _get_or_create_address(session=session, user_id=user_id)
+    if isinstance(payload.get("roster_preferences"), dict):
+        await _get_or_create_roster_preference(session=session, user_id=user_id)
+    await lock_account_for_edit(session, current_user)
     profile_updates = payload.get("profile")
     if isinstance(profile_updates, dict):
         await update_profile_details(
@@ -819,9 +849,13 @@ async def update_profile_for_current_user(
             if key in {"title", "first_name", "middle_name", "last_name"}
         }
         if auth_updates:
-            for key, value in auth_updates.items():
-                setattr(current_user, key, value)
-            session.add(current_user)
+            # Same lock, deletion refusal and audit row as the account's own edit
+            # (#2906); it joins this transaction and the commit below.
+            from src.auth.service import update_profile_names
+
+            await update_profile_names(
+                session=session, user=current_user, values=auth_updates
+            )
 
     await session.commit()
     await session.refresh(current_user)
@@ -850,28 +884,20 @@ def _apply_employment_update(
     return employment
 
 
-def _apply_approval_update(
-    authority: ApprovalAuthority, updates: ApprovalAuthorityUpdate
-) -> ApprovalAuthority:
-    approval_data = updates.model_dump(exclude_unset=True)
-    if approval_data:
-        for key, value in approval_data.items():
-            setattr(authority, key, value)
-        authority.updated_at = utc_now()
-    return authority
-
-
 async def update_employment_for_user(
     *,
     session: AsyncSession,
     current_user: User,
     target_user_id: uuid.UUID,
     employment_update: EmploymentUpdate | None,
-    approval_update: ApprovalAuthorityUpdate | None,
+    console_guard: ConsoleCheck,
 ) -> UserProfilePublic:
+    # Lock order: user row, then employment row (below). save_staff and offboard take
+    # them the same way, so two writers on one person cannot deadlock (#3344).
     stmt = (
         select(User)
         .where(User.id == target_user_id)
+        .with_for_update(of=User)
         .options(
             selectinload(cast(Any, User.roles)).selectinload(
                 cast(Any, Role.permissions)
@@ -915,9 +941,9 @@ async def update_employment_for_user(
             employment_update.status is not None
             and employment_update.status != employment.status
         )
-        # Reinstating must not revive anything left paused (organisation-wide
-        # roles a department admin could not end), so those end now: ended
-        # roles stay ended, an admin re-grants what is needed.
+        # Reinstating ends the organisation-wide roles still live (ended roles
+        # stay ended, an admin re-grants what is needed). A department admin is
+        # refused before this point when the person holds any (#3352).
         reinstated_employment = (
             employment.status != EmploymentStatus.ACTIVE
             and employment_update.status == EmploymentStatus.ACTIVE
@@ -985,6 +1011,21 @@ async def update_employment_for_user(
             raise HRPermissionDeniedError(
                 hr_constants.ERROR_TRANSFER_NEEDS_ORGANISATION_AUTHORITY
             )
+        # A status change pauses (INACTIVE) or ends (any change, reinstatement
+        # included) the person's organisation-wide roles, so it needs the same
+        # authority as a transfer (#3352).
+        if (
+            status_changed
+            and not organisation_wide
+            and await holds_live_organisation_wide_assignment(
+                session,
+                user_id=target_user_id,
+                organisation_id=employment.organisation_id,
+            )
+        ):
+            raise HRPermissionDeniedError(
+                hr_constants.ERROR_STATUS_CHANGE_NEEDS_ORGANISATION_AUTHORITY
+            )
         # Setting, moving or clearing an end date changes when the person's roles
         # end, so it needs the same authority as a transfer when they hold
         # organisation-wide roles (#794, #797). Clearing one is covered too.
@@ -1004,12 +1045,64 @@ async def update_employment_for_user(
             raise HRPermissionDeniedError(
                 hr_constants.ERROR_END_DATE_NEEDS_ORGANISATION_AUTHORITY
             )
+        # A transfer, a status change, or setting or moving an end date stops the
+        # person's roles. A console role among them needs console step-up, checked
+        # here under the locks and before the first write (#3344). Any end date
+        # counts, whatever the day: the daily job ends the roles later with no actor.
+        # Clearing or moving an end date back is checked below as a restore (#3347).
+        end_date_set = end_date_changed and resulting_end_date is not None
+        employment_stops = end_date_set or (
+            status_changed and employment_update.status != EmploymentStatus.ACTIVE
+        )
+        # The reverse (#3347): a change that takes the record from not live (not
+        # ACTIVE, or past its last day) to live puts the person's assignments and
+        # plain role links back in effect (``assignment_in_effect_clause``), so a
+        # console role among them needs the same step-up. Read with the widest
+        # reach, as the gate does whoever acts.
+        resulting_status = (
+            employment_update.status
+            if employment_update.status is not None
+            else employment.status
+        )
+        today = local_today()
+        resulting_live = resulting_status == EmploymentStatus.ACTIVE and (
+            resulting_end_date is None or resulting_end_date >= today
+        )
+        restores_employment = resulting_live and not employment.is_live(today)
+        if restores_employment:
+            await check_console_roles(
+                console_guard,
+                await roles_ended_by_employment_change(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                    organisation_wide=True,
+                    employment_stops=True,
+                ),
+            )
+        if transfer or status_changed or end_date_set:
+            await check_console_roles(
+                console_guard,
+                await roles_ended_by_employment_change(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                    # Employment that stops being live stops organisation-wide roles
+                    # too (paused roles fail the read-time gate), whoever acts.
+                    organisation_wide=organisation_wide
+                    or reinstated_employment
+                    or employment_stops,
+                    employment_stops=employment_stops,
+                ),
+            )
         if status_changed and employment_update.status is not None:
             await set_employment_status(
                 session=session,
                 employment=employment,
                 status=employment_update.status,
                 organisation_wide=reinstated_employment or organisation_wide,
+                # Checked above together with transfer and end date.
+                console_guard=TRUSTED,
             )
         _apply_employment_update(employment, employment_update)
         session.add(employment)
@@ -1020,13 +1113,6 @@ async def update_employment_for_user(
                 organisation_id=employment.organisation_id,
                 organisation_wide=organisation_wide,
             )
-
-    if approval_update:
-        authority = await _get_or_create_approval_authority(
-            session=session, user_id=target_user_id
-        )
-        _apply_approval_update(authority, approval_update)
-        session.add(authority)
 
     await session.commit()
     await session.refresh(target_user)

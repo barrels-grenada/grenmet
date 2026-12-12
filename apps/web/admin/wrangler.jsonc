@@ -1,0 +1,76 @@
+{
+  // Barrels Admin (the Barrels control plane) on Cloudflare Workers (ADR-0073
+  // phase 4, #2654). Additive and off until the owner deploys it and attaches a
+  // domain. Docker stays live. Runbook: docs/operations/admin-on-workers.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "admin-web",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat also fills process.env from vars and secrets, which env.ts and
+  // readPublicEnv() read (same names as the Docker service).
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Custom domains are added by the owner (runbook), never from this file.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Off on purpose: staff pages and server-action redirects carry user ids,
+  // emails and organisation ids in paths and queries, and Workers observability
+  // would log request URLs.
+  "observability": { "enabled": false },
+  "services": [
+    // Self reference used by OpenNext for revalidation; must equal "name".
+    { "binding": "WORKER_SELF_REFERENCE", "service": "admin-web" }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "admin-web-opennext-cache"
+    }
+  ],
+  // Public settings, served to the browser by /runtime-env.js, plus server
+  // addresses. Nothing secret. NEXT_PUBLIC_SENTRY_DSN and NEXT_PUBLIC_RELEASE
+  // are set per deploy with `--var` from the deploy job.
+  "vars": {
+    // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "VISITOR_IP_PROXY_HOPS": "1",
+    "BARRELS_RUNTIME": "workers",
+    "NEXT_PUBLIC_ENVIRONMENT": "production",
+    "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "production",
+    "AUTH_API_URL": "https://api.barrels.gd",
+    "AUTH_API_V1_STR": "/api/v1",
+    "AUTH_APP_URL": "https://auth.barrels.gd",
+    "BOOKINGS_APP_URL": "https://bookings.barrels.gd"
+  },
+  // Secrets (never in this file): BARRELS_ADMIN_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET.
+  "env": {
+    "staging": {
+      "name": "admin-web-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+      "observability": { "enabled": false },
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "admin-web-staging"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "NEXT_INC_CACHE_R2_BUCKET",
+          "bucket_name": "admin-web-staging-opennext-cache"
+        }
+      ],
+      "vars": {
+        "VISITOR_IP_PROXY_HOPS": "1",
+        "BARRELS_RUNTIME": "workers",
+        "NEXT_PUBLIC_ENVIRONMENT": "staging",
+        "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "staging",
+        "AUTH_API_URL": "https://api.staging.barrels.gd",
+        "AUTH_API_V1_STR": "/api/v1",
+        "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "BOOKINGS_APP_URL": "https://bookings.staging.barrels.gd"
+      }
+    }
+  }
+}

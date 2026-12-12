@@ -50,7 +50,7 @@ Keep `STORAGE_OBJECT_ACL=private` and `STORAGE_PREFIX=wxwatch`. gaa-admin routes
 
 `run_crawlers.py` intentionally runs once and returns a non-zero status when a spider, item pipeline, database operation, freshness check, required-product check, timeout, or overlap check fails. Unchanged images still count as healthy when they are present and current. That makes the command suitable for an external scheduler with retries and alerting.
 
-Windows Task Scheduler only runs while that Windows host is available. In production, schedule this command where the crawler is deployed:
+Online, the weather host runs it as a collector job (one job per source, `kind: "wxwatch"`) from the `grenmet-collector@` systemd timer; see `infra/weather/README.md`, "Collectors". The command each job runs is:
 
 ```bash
 uv run --frozen --package wxwatch python run_crawlers.py goes19
@@ -68,7 +68,7 @@ Create a separate scheduler entry for each spider so each source can have its ow
 
 HTTP caching is disabled for these production runs so frequent schedules see newly published imagery.
 
-Good deployment options are a cron or systemd timer on a DigitalOcean Droplet, a scheduled container job on the chosen platform, or a CI scheduler when its egress and runtime limits fit the crawl. Inject archive API and Spaces values through the platform secret store; do not bake credentials into an image or repository.
+Inject archive API and Spaces values through the host's private `.env.local` or the platform secret store; do not bake credentials into an image or repository.
 
 FastAPI rejects overlapping runs of the same source using a database-backed 45-minute lease. Runs are recorded as finished, failed, or expired (when a later run reclaims the lease). Different spiders may run at the same time. Repeated URL/checksum pairs remain idempotent.
 

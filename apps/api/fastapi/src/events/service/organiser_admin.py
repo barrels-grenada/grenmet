@@ -485,7 +485,7 @@ async def _record_listing_change(
         )
     summary = activity.diff(before or {}, after)
     summary["created"] = before is None
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action=action,
@@ -509,9 +509,8 @@ async def _require_verified_to_publish(
     if (
         status == ListingStatus.PUBLISHED.value
         and before_status != ListingStatus.PUBLISHED.value
-    ):
-        if not await _organiser_verified(organiser):
-            raise EventsForbidden(UNVERIFIED_PUBLISH)
+    ) and not await _organiser_verified(organiser):
+        raise EventsForbidden(UNVERIFIED_PUBLISH)
 
 
 async def create_listing(
@@ -688,7 +687,7 @@ async def create_organiser(
         organisation_id=organisation.id,
     )
     db.add(organiser)
-    activity.record(
+    await activity.record(
         db,
         actor_id=user.id,
         action="organiser.created",
@@ -713,7 +712,7 @@ async def set_organiser_logo(
     if file_id != organiser.logo_file_id:
         await _require_file(file_id, organiser, "organiser-logo")
         organiser.logo_file_id = file_id
-        activity.record(
+        await activity.record(
             db,
             actor_id=user.id,
             action="organiser.logo_changed",
@@ -805,7 +804,7 @@ async def update_organiser_profile(
     if changed:
         for field in changed:
             setattr(organiser, field, getattr(body, field))
-        activity.record(
+        await activity.record(
             db,
             actor_id=user.id,
             action="organiser.profile_updated",
@@ -876,7 +875,7 @@ async def review_organiser(
     organiser.verified = verified
     db.add(organiser)
     if verified != was_verified:
-        activity.record(
+        await activity.record(
             db,
             actor_id=actor.id,
             action="organiser.verified" if verified else "organiser.unverified",

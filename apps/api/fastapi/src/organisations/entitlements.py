@@ -15,12 +15,27 @@ PRODUCTS: dict[str, str] = {
     "bookings": "Barrels Bookings",
     "rewards": "Barrels Rewards",
     "contacts": "Barrels Contacts",
+    "commerce": "Barrels Commerce",
     "payments": "Barrels Payments",
     "webhooks": "Barrels Webhooks",
     "opslog": "Barrels Operations Log",
     "incidents": "Barrels Incidents",
     "safety": "Barrels Safety",
+    "janitorial": "Barrels Janitor",
+    "aviationmet": "Barrels Aviation Met",
+    "opspicture": "Barrels Operations Picture",
 }
+
+#: Products no organisation API key can reach (no ``<product>.read`` or ``.write``
+#: scope, no key declared for them). Aviation met issues regulated safety
+#: products from a signed-in forecaster; an unattended key must not draft, check
+#: or issue a warning. Its routes take session users with organisation keys only.
+#: The ops picture is a read model for signed-in staff; its ``opspicture.read`` is a
+#: member key, not an API-key scope.
+#: Commerce is the shop's till and stock: no organisation API key reaches it (#3616).
+NO_API_KEY_PRODUCTS: frozenset[str] = frozenset(
+    {"aviationmet", "opspicture", "commerce"}
+)
 
 
 @dataclass(frozen=True)
@@ -53,4 +68,11 @@ def is_known(key: str) -> bool:
 #: bookings holds the people it books, so it gets the contact book (view, merge,
 #: erase). Switching `bookings` off later leaves `contacts` alone; `contacts` is
 #: still sold on its own.
-BUNDLED_WITH: dict[str, tuple[str, ...]] = {"bookings": ("contacts",)}
+#: The shop apps (Salesbus, Shop Keeper) read their business through the commerce
+#: entitlement too (`commerce.service.list_my_organisations`), so switching either on
+#: from the control plane switches commerce on in the same transaction (#3616).
+BUNDLED_WITH: dict[str, tuple[str, ...]] = {
+    "bookings": ("contacts",),
+    "salesbus": ("commerce",),
+    "shopkeeper": ("commerce",),
+}

@@ -6,7 +6,7 @@
 import * as z from "zod";
 
 export const updatePasswordSchema = z.object({
-  current_password: z.string(),
+  current_password: z.union([z.string(), z.null()]).optional(),
   new_password: z
     .string()
     .min(12)

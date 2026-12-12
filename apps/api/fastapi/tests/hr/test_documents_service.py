@@ -49,7 +49,7 @@ from tests.factories import (
 def _stub_storage(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralize the object-storage round trip; keep every other code path live."""
 
-    async def _noop_store(*, key: str, upload: DocumentUpload) -> None:  # noqa: ARG001
+    async def _noop_store(**_kwargs: object) -> None:
         return None
 
     monkeypatch.setattr(documents_service, "_store_object", _noop_store)
@@ -281,7 +281,8 @@ async def test_department_filter_cannot_widen_scope_or_counts(
     rows, total = await list_documents(
         session=db_async, current_user=supervisor, department_id=other_dept.id
     )
-    assert rows == [] and total == 0
+    assert rows == []
+    assert total == 0
     with pytest.raises(HRPermissionDeniedError):
         await list_documents(
             session=db_async, current_user=supervisor, user_id=outsider.id
@@ -296,7 +297,8 @@ async def test_department_filter_cannot_widen_scope_or_counts(
         department_id=dept.id,
         user_id=supervisor.id,
     )
-    assert rows == [] and total == 0
+    assert rows == []
+    assert total == 0
 
 
 async def test_department_listing_requires_permission(db_async: AsyncSession) -> None:
@@ -330,10 +332,10 @@ async def test_archive_is_soft_and_excluded_by_default(db_async: AsyncSession) -
     # The row survives — an HR document is evidence, not a cache entry.
     assert await db_async.get(EmployeeDocument, document.id) is not None
 
-    rows, total = await list_documents(session=db_async, current_user=user)
+    _rows, total = await list_documents(session=db_async, current_user=user)
     assert total == 0
 
-    rows, total = await list_documents(
+    _rows, total = await list_documents(
         session=db_async, current_user=user, include_archived=True
     )
     assert total == 1

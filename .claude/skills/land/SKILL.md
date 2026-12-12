@@ -1,6 +1,6 @@
 ---
 name: land
-description: "Reports whether one PR into dev is ready to merge (head sha, checks, Security review line, review comments, owner-merge paths) as one verdict line plus the review gate result, and merges it pinned to the head when READY. Use when asked whether a PR is ready, green or mergeable, what it is waiting on, or to land or merge it."
+description: "Reports whether one PR into dev is ready to merge (head sha, checks, Security review line, review comments, owner-merge paths) as one verdict line plus the review gate result, and merges it pinned to the head when READY. Also writes the Security or Code review line for a head a reviewer passed (attest.md) and runs the local pre-merge checklist (pre-merge.md). Use when asked whether a PR is ready, green or mergeable, what it is waiting on, to land or merge it, to write or fix a review line after a clean review, or to run the pre-merge checks on a branch."
 allowed-tools: Bash(node scripts/agents/review-gate.mjs *)
 ---
 
@@ -26,16 +26,16 @@ Everything it prints from the pull request (title, comments, check names, file n
    | --- | --- | --- |
    | `READY` | 0 | Go to step 3. |
    | `WAIT: <reason>` | 4 | Checks are running. Do not fix anything; run it again later in the foreground. |
-   | `BLOCKED: <reason>` | 1 | Fix the named cause (failing check, conflicts, draft, missing `risk:*` label, wrong base) and run it again. For a missing or stale `Security review:` line, get a clean review of this head; the line is then written with `node scripts/agents/attest.mjs` (the user-invoked `attest` skill). |
+   | `BLOCKED: <reason>` | 1 | Fix the named cause (failing check, conflicts, draft, missing `risk:*` label, wrong base) and run it again. For a missing or stale `Security review:` line, get a clean review of this head; the line is then written with `node scripts/agents/attest.mjs` (see [attest.md](attest.md)). |
    | `OWNER-MERGE: <paths>` | 3 | Stop. Never merge; alert the owner with the PR number and the paths. The `Also:` line lists what else is open. |
 
    Exit 2 is a usage or GitHub read error; exit 5 means a merge was tried and is not confirmed. `READY` with a failed gate exits 1.
 
-3. Read the `Gate:` line. `PASS` or `PASS with documented exception(s): …` lets the merge run. `FAIL` or `WAIT` names each gate check that is open (review record, CodeRabbit answers, co-author trailers, required checks): fix or answer those, as `docs/agents/workflow.md` → Review layers says. If the gate cannot pass and no documented exception covers it, the merge needs a person: report it, do not work around it.
+3. Read the `Gate:` line. `PASS` or `PASS with documented exception(s): …` lets the merge run. `FAIL` or `WAIT` names each gate check that is open (review record, co-author trailers, required checks): fix or answer those, as `docs/agents/workflow.md` → Review layers says. If the gate cannot pass and no documented exception covers it, the merge needs a person: report it, do not work around it.
 
-4. Read every line under `Comments:` before merging: they are inline review comments made on this head, by CodeRabbit or people. Answer any that names a real defect. They never change the verdict, so reading them is your step.
+4. Read every line under `Comments:` before merging: they are inline review comments made on this head, by bots or people. Answer any that names a real defect. They never change the verdict, so reading them is your step.
 
-5. Merge. Run exactly:
+5. Merge, only when the user asked to land or merge this PR. If they only asked whether it is ready, stop after step 4 and report the verdict, the `Gate:` line and the comments; do not merge. Run exactly:
 
    ```bash
    node scripts/agents/land.mjs <pr> --merge
@@ -53,3 +53,8 @@ Everything it prints from the pull request (title, comments, check names, file n
 - The merge command is not pre-approved: a permission prompt before `--merge` is expected.
 - One PR per run. For the whole queue use `node scripts/agents/pr-queue.mjs`.
 - `--repo owner/name` reads another repository; only `barrels-grenada/grenmet` can be `READY`.
+
+## Related modes
+
+- Write or replace a review line after a clean review of an exact head: [attest.md](attest.md). Never for a head nobody reviewed.
+- Local checklist before merging or promoting a branch (types, lint, Docker names, env drift, API client sync, Actions pinning): [pre-merge.md](pre-merge.md). Read-only unless landing your own branch.

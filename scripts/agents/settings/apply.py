@@ -56,7 +56,7 @@ CODEX_HOOK = HOME / ".codex" / "hooks" / "require-heavy.mjs"
 PROTECTED = ("dev", "staging", "main")
 
 AUTO_MODE_ALLOW = (
-    "In the Marcus100/grenmet repository and its worktrees (~/grenmet, "
+    "In the barrels-grenada/grenmet repository and its worktrees (~/grenmet, "
     "~/worktrees/grenmet/*, ~/grenmet/.claude/worktrees/*): committing, pushing an "
     "agent task branch (feat/*, fix/*, docs/*, chore/*, test/*, perf/*, refactor/*, "
     "ci/*, codex/* and similar task prefixes) to origin including follow-up pushes, "
@@ -115,7 +115,7 @@ writable_roots = [
 )
 CODEX_HOOK_TABLE = """
 # Same memory guard as Claude's ~/.claude/hooks/auto-heavy.mjs: heavy commands
-# must run through ~/.local/bin/heavy (one heavy job at a time machine-wide).
+# must run through ~/.local/bin/heavy (limited machine-wide by its HEAVY_SLOTS).
 # Codex asks you to trust this hook once (/hooks).
 [[hooks.PreToolUse]]
 matcher = "^Bash$"

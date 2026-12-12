@@ -101,7 +101,8 @@ async def test_two_nameless_walk_ins_stay_two_contacts(
 
     first_contact = await _contact_id_of(events_db, first)
     second_contact = await _contact_id_of(events_db, second)
-    assert first_contact is not None and second_contact is not None
+    assert first_contact is not None
+    assert second_contact is not None
     assert first_contact != second_contact
     rows = (
         await db_async.scalars(
@@ -132,7 +133,8 @@ async def test_a_walk_in_never_joins_a_booking_contact_of_the_same_business(
     order = await _walk_in(events_db, shop, name="Ada")
 
     walk_in = await _contact_id_of(events_db, order)
-    assert walk_in is not None and walk_in != booked.id
+    assert walk_in is not None
+    assert walk_in != booked.id
     await db_async.refresh(booked)
     assert booked.email_hash is not None  # the booking contact is untouched
     assert booked.name == "Ada"
@@ -221,7 +223,8 @@ async def test_backfill_links_a_verified_online_order_to_its_account_contact(
     assert contact.organisation_id == shop.organisation_id
     assert contact.user_id == buyer.id
     assert contact.email_hash is not None
-    assert contact.name is None and contact.phone is None
+    assert contact.name is None
+    assert contact.phone is None
     consents = await db_async.scalar(
         select(func.count())
         .select_from(ContactConsent)
@@ -276,7 +279,8 @@ async def test_backfill_never_revives_an_erased_contact(
     assert await _contact_id_of(events_db, order) == gone.id
     await db_async.refresh(gone)
     assert gone.erased_at is not None
-    assert gone.email is None and gone.name is None
+    assert gone.email is None
+    assert gone.name is None
     assert gone.user_id is None
     count = await db_async.scalar(
         select(func.count())
@@ -305,7 +309,8 @@ async def test_erasing_a_backfilled_online_contact_reaches_its_order(
 
     await db_async.refresh(contact)
     assert contact.erased_at is not None
-    assert contact.email is None and contact.user_id is None
+    assert contact.email is None
+    assert contact.user_id is None
     assert await _contact_id_of(events_db, order) == contact_id
 
 
@@ -534,7 +539,9 @@ async def test_an_erase_landing_after_the_check_is_not_written_back(
     assert await _contact_id_of(events_db, order) == contact_id
     await db_async.refresh(live)
     assert live.erased_at is not None
-    assert live.email is None and live.name is None and live.phone is None
+    assert live.email is None
+    assert live.name is None
+    assert live.phone is None
     assert live.user_id is None
     count = await db_async.scalar(
         select(func.count())
@@ -566,12 +573,14 @@ async def test_upsert_without_revive_returns_an_erased_contact_untouched(
 
     assert same.id == gone.id
     assert same.erased_at is not None
-    assert same.email is None and same.name is None
+    assert same.email is None
+    assert same.name is None
     # The default still revives (a new purchase by a returning person).
     revived = await contacts_service.upsert_contact(
         db_async, org, email="gone@example.com", name="Again", source="events"
     )
-    assert revived.erased_at is None and revived.name == "Again"
+    assert revived.erased_at is None
+    assert revived.name == "Again"
 
 
 @pytest.mark.asyncio
@@ -634,7 +643,8 @@ async def test_backfill_uses_the_email_read_under_the_account_lock(
         row = await events.get(Order, order)
         assert row is not None
         loaded = await events.get(User, buyer.id)
-        assert loaded is not None and loaded.email == old_email
+        assert loaded is not None
+        assert loaded.email == old_email
 
         await _change_account_elsewhere(events_db, buyer.id, email=new_email)
 
@@ -668,7 +678,8 @@ async def test_backfill_refuses_an_account_unverified_after_the_page_was_loaded(
         row = await events.get(Order, order)
         assert row is not None
         loaded = await events.get(User, buyer.id)
-        assert loaded is not None and loaded.email_verified_at is not None
+        assert loaded is not None
+        assert loaded.email_verified_at is not None
 
         await _change_account_elsewhere(events_db, buyer.id, email_verified_at=None)
 

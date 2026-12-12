@@ -4,30 +4,46 @@ import type { DeskPermissions } from "./permissions";
 
 const NONE: DeskPermissions = {
   approve: false,
+  areasManage: false,
+  cancel: false,
   create: false,
   edit: false,
   emergencyPublish: false,
+  escalate: false,
+  expire: false,
+  feedDelete: false,
   feedsManage: false,
-  integrationsManage: false,
+  importAlert: false,
+  integrationsRead: false,
   libraryManage: false,
   publish: false,
   read: false,
+  review: false,
   settingsManage: false,
   submit: false,
+  webhooksManage: false,
 };
 
 const ALL: DeskPermissions = {
   approve: true,
+  areasManage: true,
+  cancel: true,
   create: true,
   edit: true,
   emergencyPublish: true,
+  escalate: true,
+  expire: true,
+  feedDelete: true,
   feedsManage: true,
-  integrationsManage: true,
+  importAlert: true,
+  integrationsRead: true,
   libraryManage: true,
   publish: true,
   read: true,
+  review: true,
   settingsManage: true,
   submit: true,
+  webhooksManage: true,
 };
 
 function labels(permissions: DeskPermissions): string[] {
@@ -63,8 +79,10 @@ describe("desk menu", () => {
     ]);
   });
 
-  it("gates the create items on cap.alert.create", () => {
-    expect(labels({ ...NONE, create: true })).toEqual([
+  it("gates the create items on their own keys", () => {
+    expect(
+      labels({ ...NONE, create: true, escalate: true, importAlert: true })
+    ).toEqual([
       "Board",
       "New warning",
       "GMS alerts",
@@ -92,7 +110,7 @@ describe("desk menu", () => {
       labels({
         ...NONE,
         feedsManage: true,
-        integrationsManage: true,
+        integrationsRead: true,
         settingsManage: true,
       })
     ).toEqual([

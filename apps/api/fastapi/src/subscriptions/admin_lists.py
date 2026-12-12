@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.organisations.models import PublicSite
 
-from . import app_waitlist
+from . import list_hooks
 from .constants import MAILING_LISTS
 from .exceptions import MailingListNotFoundError
 from .models import ListSubscription, SubscriptionStatus
@@ -38,7 +38,7 @@ def _name(key: str, sites: dict[str, str]) -> str:
     known = MAILING_LISTS.get(key)
     if known is not None:
         return known.name
-    return app_waitlist.launched_name(key) or sites.get(key) or key
+    return list_hooks.launched_name(key) or sites.get(key) or key
 
 
 async def list_lists(session: AsyncSession) -> list[AdminMailingList]:

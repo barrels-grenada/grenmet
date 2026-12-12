@@ -5,9 +5,11 @@
 
 import * as z from "zod";
 
-export const approvalAuthorityUpdateSchema = z.object({
-  can_approve_leave: z.union([z.boolean(), z.null()]).optional(),
-  can_approve_shift_swap: z.union([z.boolean(), z.null()]).optional(),
-  can_approve_timesheets: z.union([z.boolean(), z.null()]).optional(),
-  can_approve_absentee_reports: z.union([z.boolean(), z.null()]).optional(),
-});
+export const approvalAuthorityUpdateSchema = z
+  .object({
+    can_approve_leave: z.union([z.boolean(), z.null()]).optional(),
+    can_approve_shift_swap: z.union([z.boolean(), z.null()]).optional(),
+    can_approve_timesheets: z.union([z.boolean(), z.null()]).optional(),
+    can_approve_absentee_reports: z.union([z.boolean(), z.null()]).optional(),
+  })
+  .describe("Accepted and ignored (#3244): the flags are no longer written.");

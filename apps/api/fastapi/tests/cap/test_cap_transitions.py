@@ -100,10 +100,10 @@ def test_table_entry_has_expected_source_and_target(action: str) -> None:
 
 
 def test_named_state_groups_match_the_codebase_sets() -> None:
-    assert OPEN_STATES == frozenset({S.DRAFT, S.SUBMITTED, S.APPROVED})
-    assert REVIEWABLE_STATES == frozenset({S.SUBMITTED, S.APPROVED})
-    assert EVER_PUBLISHED_STATES == frozenset({S.PUBLISHED, S.EXPIRED, S.CANCELLED})
-    assert ENDED_STATES == frozenset({S.EXPIRED, S.CANCELLED})
+    assert frozenset({S.DRAFT, S.SUBMITTED, S.APPROVED}) == OPEN_STATES
+    assert frozenset({S.SUBMITTED, S.APPROVED}) == REVIEWABLE_STATES
+    assert frozenset({S.PUBLISHED, S.EXPIRED, S.CANCELLED}) == EVER_PUBLISHED_STATES
+    assert frozenset({S.EXPIRED, S.CANCELLED}) == ENDED_STATES
 
 
 @pytest.mark.parametrize("state", STATES)

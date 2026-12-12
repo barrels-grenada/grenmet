@@ -25,6 +25,7 @@ const sources = {
   "elections.md": ["apps/web/elections/src/app/globals.css"],
   "events.md": ["apps/web/events/src/app/globals.css"],
   "gms.md": ["packages/gms/src/styles/foundation.css"],
+  "janitor.md": ["apps/pwa/janitor/src/styles/app.css"],
   "mbia.md": ["apps/web/mbia/src/app/globals.css"],
   "printix.md": ["apps/pwa/printix/src/styles/app.css"],
   "salesbus.md": ["apps/pwa/salesbus/src/styles/app.css"],

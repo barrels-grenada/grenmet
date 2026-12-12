@@ -44,6 +44,15 @@ const server = setupServer(
   http.get(`${BASE}/api/v1/hr/setup/staff`, () => HttpResponse.json([user])),
   http.get(`${BASE}/api/v1/hr/setup/grades`, () => HttpResponse.json([])),
   http.get(`${BASE}/api/v1/hr/setup/policies`, () => HttpResponse.json([])),
+  http.get(`${BASE}/api/v1/auth/roles`, () =>
+    HttpResponse.json({
+      data: [
+        { id: "00000000-0000-4000-8000-0000000000a1", name: "staff" },
+        { id: "00000000-0000-4000-8000-0000000000a2", name: "reader" },
+      ],
+      count: 2,
+    })
+  ),
   http.get(`${BASE}/api/v1/hr/departments`, () =>
     HttpResponse.json({ data: [], count: 0 })
   )
@@ -190,48 +199,107 @@ it("prefills and persists verified service facts and exposes server validation",
   ).toBeInTheDocument();
 });
 
-it("permits staff approval with an unverified email and no mailbox, with a warning", async () => {
-  const approved: string[] = [];
+it("approves a pending registration through Add staff with department and role", async () => {
+  const added: unknown[] = [];
   server.use(
     http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
       HttpResponse.json([
         {
           ...user,
-          registration_pending: true,
-          staff_approval_ready: true,
+          // After the POST the reloaded list shows the approval as done.
+          registration_pending: added.length === 0,
           mailbox_ready: false,
           grade_id: "GMS_SENIOR_TECH",
         },
       ])
     ),
-    http.post(
-      `${BASE}/api/v1/hr/setup/staff/${user.user_id}/approve-registration`,
-      () => {
-        approved.push(user.user_id);
-        return HttpResponse.json({ message: "Staff registration approved" });
-      }
-    )
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json([
+        {
+          id: "GMS_SENIOR_TECH",
+          department_id: "meteorological_department",
+          code: "SENIOR_TECH",
+          label: "Senior Level Technician",
+          rank: 3,
+          is_active: true,
+        },
+      ])
+    ),
+    http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
+      added.push(await request.json());
+      return HttpResponse.json({
+        user_id: user.user_id,
+        email: user.email,
+        account_created: false,
+        approved: true,
+        department_id: "meteorological_department",
+        grade_id: "GMS_SENIOR_TECH",
+        roles_granted: ["reader"],
+        roles_already_held: [],
+        email_sent: true,
+        message: "Account found, approved, roles granted: reader.",
+      });
+    })
   );
   renderSetup();
   fireEvent.click(await screen.findByText("Test Staff · draft"));
-  const button = screen.getByRole("button", { name: "Approve staff access" });
-  expect(button).toBeEnabled();
   expect(screen.getByRole("note")).toHaveTextContent(
     "This email address isn’t verified yet."
   );
-  fireEvent.click(button);
-  await waitFor(() => expect(approved).toEqual([user.user_id]));
-  expect(
-    screen.getByLabelText("Work email inbox provisioned")
-  ).not.toBeChecked();
+  fireEvent.click(await screen.findByLabelText("reader"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  await waitFor(() => expect(added).toHaveLength(1));
+  expect(added[0]).toMatchObject({
+    email: "staff@example.com",
+    department_id: "meteorological_department",
+    grade_id: "GMS_SENIOR_TECH",
+    role_ids: ["00000000-0000-4000-8000-0000000000a2"],
+  });
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Done. Account found, approved, roles granted: reader."
+    )
+  );
 });
 
-it("blocks staff approval until the account is ready", async () => {
+it("keeps the refusal visible when Add staff fails", async () => {
   server.use(
     http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
       HttpResponse.json([
         { ...user, registration_pending: true, grade_id: "GMS_SENIOR_TECH" },
       ])
+    ),
+    http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+      HttpResponse.json([
+        {
+          id: "GMS_SENIOR_TECH",
+          department_id: "meteorological_department",
+          code: "SENIOR_TECH",
+          label: "Senior Level Technician",
+          rank: 3,
+          is_active: true,
+        },
+      ])
+    ),
+    http.post(`${BASE}/api/v1/hr/org/staff`, () =>
+      HttpResponse.json(
+        { detail: "Administrator access required" },
+        { status: 403 }
+      )
+    )
+  );
+  renderSetup();
+  fireEvent.click(await screen.findByText("Test Staff · draft"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve staff access" }));
+  expect(
+    await screen.findByText("Administrator access required")
+  ).toBeInTheDocument();
+});
+
+it("blocks Add staff until a department and grade are chosen", async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([{ ...user, registration_pending: true }])
     )
   );
   renderSetup();

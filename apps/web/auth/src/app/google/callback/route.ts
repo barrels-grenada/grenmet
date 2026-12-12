@@ -12,6 +12,7 @@ import {
   googleFinish,
   modernCookieOptions,
 } from "@/lib/modern-auth";
+import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { writeSessionCookie } from "@/lib/session";
@@ -66,7 +67,15 @@ export async function GET(request: NextRequest) {
       finished.session_token,
       finished.session_expires_at
     );
-    return NextResponse.redirect(new URL(returnTo ?? "/", env.AUTH_APP_URL));
+    // Once per browser, and only to an account with no passkey (ADR-0082): the same
+    // decision as after an emailed code.
+    const upgrade = await passkeyUpgradeDestination(
+      finished.access_token,
+      returnTo
+    );
+    return NextResponse.redirect(
+      new URL(upgrade ?? returnTo ?? "/", env.AUTH_APP_URL)
+    );
   } catch (error) {
     const outcome = classifyGoogleFailure(error);
     if (outcome === "unexpected") {

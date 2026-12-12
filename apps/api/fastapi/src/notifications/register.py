@@ -6,11 +6,18 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="notifications",
     mounts=(Mount("notifications.notifications", "src.notifications.router:router"),),
+    consumes=(
+        # Tells the building's supervisors of a new problem report (#2892).
+        EventConsumer(
+            "janitorial.problem_reported",
+            "src.notifications.janitorial_handlers:on_problem_reported",
+        ),
+    ),
     permissions=(
         PermissionDef(
             "notifications.manage",

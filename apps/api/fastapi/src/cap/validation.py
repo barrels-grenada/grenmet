@@ -197,9 +197,12 @@ def validate_cap_alert(alert: CapAlertPublic) -> CapValidationResult:
             area_prefix = f"{prefix}.area[{area_index}]"
             if not area.area_desc:
                 errors.append(f"{area_prefix}.area_desc is required")
-            if area.altitude is not None and area.ceiling is not None:
-                if area.ceiling < area.altitude:
-                    errors.append(f"{area_prefix}.ceiling must be above altitude")
+            if (
+                area.altitude is not None
+                and area.ceiling is not None
+                and area.ceiling < area.altitude
+            ):
+                errors.append(f"{area_prefix}.ceiling must be above altitude")
             geom_error = _validate_geometry(area.geometry)
             if geom_error:
                 errors.append(f"{area_prefix}.geometry {geom_error}")
@@ -245,7 +248,7 @@ def _validate_geometry(geojson: dict[str, Any] | None) -> str | None:
         return None
     try:
         geom = shape(geojson)
-    except Exception as exc:  # noqa: BLE001 - malformed GeoJSON of any shape
+    except Exception as exc:
         return f"is malformed: {exc}"
     if not geom.is_valid:
         return f"is invalid: {explain_validity(geom)}"
@@ -288,7 +291,7 @@ def _coordinate_range_errors(area: CapAreaPublic) -> list[str]:
     if area.geometry:
         try:
             min_lon, min_lat, max_lon, max_lat = shape(area.geometry).bounds
-        except Exception:  # noqa: BLE001 - malformed geometry is reported elsewhere
+        except Exception:
             return problems
         if not (_in_range(min_lon, min_lat) and _in_range(max_lon, max_lat)):
             problems.append(

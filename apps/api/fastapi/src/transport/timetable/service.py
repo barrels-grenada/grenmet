@@ -7,6 +7,7 @@ the published one with the latest effective date on or before today (Grenada);
 if several share that date, the most recently published wins.
 """
 
+import itertools
 import logging
 from collections import defaultdict
 from datetime import date, datetime
@@ -415,9 +416,7 @@ async def _issues(
     inactive_stops = set(await session.scalars(select(Stop.id).where(~Stop.active)))
     for trip in trips:
         times = [to_seconds(stop.time) for stop in trip.stops if stop.time]
-        if any(
-            later < earlier for earlier, later in zip(times, times[1:], strict=False)
-        ):
+        if any(later < earlier for earlier, later in itertools.pairwise(times)):
             issues.append(
                 schemas.TimetableIssue(
                     severity=Severity.ERROR,

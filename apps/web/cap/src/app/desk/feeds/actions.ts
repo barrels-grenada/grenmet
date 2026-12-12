@@ -18,7 +18,7 @@ import {
 import { describeDeskError } from "@/lib/desk/errors";
 import { parseUuid } from "@/lib/desk/uuid";
 
-/** Each action checks the gate and `cap.feed.manage`, then FastAPI checks again. */
+/** Each action checks the gate and `cap.feed.manage` (`cap.feed.delete` to delete), then FastAPI checks again. */
 export async function createFeed(
   input: unknown
 ): Promise<DeskActionResult<CapFeedImportPublic>> {
@@ -51,7 +51,7 @@ export async function deleteFeed(
 ): Promise<DeskActionResult<null>> {
   const id = parseUuid(feedId);
   if (!id) return failedAction(badId());
-  const result = await runDeskAction("feedsManage", async (token) => {
+  const result = await runDeskAction("feedDelete", async (token) => {
     await deleteCapFeed(token, id);
     return null;
   });

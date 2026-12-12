@@ -17,7 +17,7 @@ console. Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   validate with `src/lib/organisation-form.ts`, proxy to FastAPI and redirect with
   a fixed `?notice=` code. Entitlement, suspend, verify, member and Printix access
   writes and moderation approve need step-up (ADR-0070 access rule): a 403
-  `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`. Disclosures are native `<details>`; no client state.
+  `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`, which offers the authenticator code and "Use your passkey" (a passkey step-up of non-superuser staff: `startPasskeyStepUpAction` asks the API for a request and sends the person to the auth site's `/step-up`; `PasskeyStepUpReturn` on Overview redeems it once on return, #3095). Disclosures are native `<details>`; no client state.
   Never fake data.
 - **Printix access (#1554).** When the organisation has `printix` on, the detail page shows
   "Printix access" (`components/printix-access.tsx`): each member's level (none, gate lead,
@@ -140,3 +140,7 @@ Compose service `web-admin` (image `barrelsgd-web-admin`, port 3012, health
 environment secret, same value for the API and this app; empty keeps sign-in
 off). Host runbook, DNS and rollback: `docs/deployment.md`, "Admin
 host move". Still open: a Sentry DSN for the app and an availability monitor.
+
+## Cloudflare Workers (ADR-0073, #2654)
+
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf` on port 3012; `src/lib/wrangler-vars.test.ts` keeps observability off and the vars right). Docker `web-admin` stays the live service until the owner cuts the domain over; the deploy workflow comes in a separate owner-merge PR. Workers observability stays off: staff pages and redirects carry user ids, emails and organisation ids. Secrets are `BARRELS_ADMIN_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET`. Runbook: `docs/operations/admin-on-workers.md`.

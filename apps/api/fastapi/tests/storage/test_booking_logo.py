@@ -213,7 +213,7 @@ class ByteStore(FakeStore):
 def byte_store(monkeypatch: pytest.MonkeyPatch) -> Iterator[ByteStore]:
     fake = ByteStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 async def _upload(
@@ -280,7 +280,7 @@ async def test_completing_an_organiser_logo_strips_its_metadata(
     org = await make_org(db_async, "Crew Co", members=((owner, MembershipRole.OWNER),))
     headers = headers_for(owner, org.id)
     raw = _jpeg_with_location()
-    upload_id, key = await _upload(
+    upload_id, _key = await _upload(
         async_client, byte_store, headers, raw, app="events", purpose="organiser-logo"
     )
 
@@ -341,7 +341,7 @@ async def test_an_organiser_logo_of_five_megapixels_is_accepted(
     owner = await make_user(db_async)
     org = await make_org(db_async, "Phone Co", members=((owner, MembershipRole.OWNER),))
     headers = headers_for(owner, org.id)
-    upload_id, key = await _upload(
+    upload_id, _key = await _upload(
         async_client,
         byte_store,
         headers,

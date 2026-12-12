@@ -32,7 +32,13 @@ export const STEP_UP_NOTICE = "step-up-required";
 
 /** The banner text on a page that needs a step-up before the action runs. */
 export const STEP_UP_PROBLEM_TEXT =
-  "This action needs a current code from your authenticator. Nothing was changed.";
+  "This action needs a current code from your authenticator, or your passkey. Nothing was changed.";
+
+/** The action key sent with a passkey step-up request (the approval page words it). */
+export const PASSKEY_STEP_UP_ACTION = "other_admin";
+
+/** Set in this browser while a passkey step-up is out, so the return redeems once. */
+export const PASSKEY_PENDING_KEY = "barrels-admin-passkey-step-up";
 
 const SIX_DIGITS = /^\d{6}$/u;
 
@@ -44,6 +50,7 @@ export type StepUpOutcome =
   | "wrong-code"
   | "locked"
   | "sign-in-again"
+  | "passkey-unavailable"
   | "failed";
 
 export interface StepUpFormState {
@@ -69,6 +76,8 @@ export const STEP_UP_MESSAGES: Record<
   locked: "Too many wrong codes. Wait a few minutes before you try again.",
   "sign-in-again":
     "Sign in again with your authenticator code, then retry this action.",
+  "passkey-unavailable":
+    "A passkey step-up is not available for this account. Use your authenticator code, or add a passkey in account security.",
   failed: "The code could not be checked. Nothing was changed. Try again.",
 };
 

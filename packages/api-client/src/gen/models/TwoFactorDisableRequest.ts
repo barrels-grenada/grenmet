@@ -4,12 +4,7 @@
  */
 
 export type TwoFactorDisableRequest = {
-  /**
-   * @minLength 6
-   * @maxLength 64
-   * @type string
-   */
-  code: string;
+  code?: string | null;
   password?: string | null;
   email_code?: string | null;
 };

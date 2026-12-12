@@ -119,6 +119,8 @@ async def notify_review_requested(
     """A warning was submitted: approvers on duty (else every approver) can review."""
     if alert.status != CapStatus.ACTUAL:
         return 0
+    # Approvers, not cap.alert.review holders: this asks the people who can approve
+    # (split of review from approve, #3424, keeps today's recipients).
     reviewers = await gms.duty_or_holders(session, ("cap.alert.approve",))
     return await gms.tell(
         session,

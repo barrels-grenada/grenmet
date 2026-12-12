@@ -8,6 +8,7 @@ response.
 """
 
 import csv
+import itertools
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -200,18 +201,16 @@ def summarize_tides(
     times = Counter(row.time_utc for row in rows)
     duplicates = sorted(time for time, seen in times.items() if seen > 1)
     out_of_order = sum(
-        1
-        for prev, row in zip(rows, rows[1:], strict=False)
-        if row.time_utc < prev.time_utc
+        1 for prev, row in itertools.pairwise(rows) if row.time_utc < prev.time_utc
     )
     gaps = [
         TideGap(after=prev.time_utc, before=row.time_utc)
-        for prev, row in zip(ordered, ordered[1:], strict=False)
+        for prev, row in itertools.pairwise(ordered)
         if row.time_utc - prev.time_utc > max_gap
     ]
     same_type = sum(
         1
-        for prev, row in zip(ordered, ordered[1:], strict=False)
+        for prev, row in itertools.pairwise(ordered)
         if row.event_type == prev.event_type
     )
     local_dates = {to_ast(row.time_utc).date() for row in ordered}

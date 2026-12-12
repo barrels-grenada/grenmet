@@ -5,16 +5,17 @@ to `out/`), a Barrels product (ADR-0063). Built on the shared phone-app kit
 `packages/pwa-kit`: read `packages/pwa-kit/AGENTS.md` before changing a
 shared part. Public address: `https://shopkeeper.barrels.gd`, staging
 `https://shopkeeper.staging.barrels.gd` (ADR-0073: Cloudflare Pages, one project
-per environment). Ready, not live: the Pages projects, custom domains and
-redirect allowlist entries are owner steps (`docs/deployment.md`, "Shop Keeper
-and Salesbus (Cloudflare Pages)"). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
+per environment). Nothing in the repository deploys it; the Pages projects,
+custom domains and redirect allowlist entries are owner steps, and their status
+is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
 `docs/adr/0063-shopkeeper-salesbus-commerce-core.md`.
 
 ## What exists (slice 9, #2522; till screens #2668)
 
 - **Sign in** (`src/components/sign-in-screen.tsx`, `src/lib/shop-api.ts`): an
   emailed code through `/auth/apps/shopkeeper/email-code/start` and `/verify`.
-  The app is browser-only with no client secret and no authenticator step.
+  The app is browser-only with no client secret; two-step accounts add an authenticator (or recovery) code on the same screen (below).
+  Two-step accounts (#3608): the code screen also has an optional authenticator-code field (an authenticator or recovery code); a 400 whose detail says "Two-factor" shows `authenticator-needed` (not `wrong-code`), focuses that field, and the retry sends `totp_code` with the same emailed code, as Janitor does.
 - **Session** (`src/lib/session.ts`, `ShopSession`): the same rules as the Printix
   organiser (`apps/pwa/printix/src/organiser/session.ts`, ADR-0061). The access
   token is in memory and renewed before it ends; the session token is in

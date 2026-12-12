@@ -16,10 +16,13 @@ from sqlalchemy.pool import NullPool
 from alembic import command
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import Permission, Role, User
+from src.database import async_session_factory
 from src.dependencies import get_db
+from src.janitorial.dependencies import get_cleaner_user
 from src.janitorial.people import service as people_service
 from src.janitorial.router import get_session
 from src.main import app
+from src.organisations import service as organisations_service
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = "/api/v1/janitorial"
@@ -64,24 +67,24 @@ class Accounts:
         self.by_email[email] = user
         return user
 
-    async def get_user_by_email(self, *, session: Any, email: str) -> User | None:
+    async def get_user_by_email(self, *, email: str, **_kwargs: Any) -> User | None:
         return self.by_email.get(email)
 
-    async def get_user_by_id(self, *, session: Any, user_id: UUID) -> User | None:
+    async def get_user_by_id(self, *, user_id: UUID, **_kwargs: Any) -> User | None:
         return next((u for u in self.by_email.values() if u.id == user_id), None)
 
     async def get_users_by_ids(
-        self, *, session: Any, user_ids: Collection[UUID]
+        self, *, user_ids: Collection[UUID], **_kwargs: Any
     ) -> dict[UUID, User]:
         return {u.id: u for u in self.by_email.values() if u.id in set(user_ids)}
 
 
-def _user(*keys: str, user_id: UUID | None = None) -> User:
+def _user(*keys: str, user_id: UUID | None = None, superuser: bool = False) -> User:
     return User(
         id=user_id or uuid4(),
         email="gaa@example.test",
         is_active=True,
-        is_superuser=False,
+        is_superuser=superuser,
         registration_pending=False,
         roles=[Role(name="test", permissions=[Permission(key=key) for key in keys])],
     )
@@ -119,9 +122,12 @@ async def api(
     app.dependency_overrides[get_session] = session
     app.dependency_overrides[get_db] = no_main_db
 
-    def client(*keys: str, user_id: UUID | None = None) -> httpx.AsyncClient:
-        user = _user(*keys, user_id=user_id)
+    def client(
+        *keys: str, user_id: UUID | None = None, superuser: bool = False
+    ) -> httpx.AsyncClient:
+        user = _user(*keys, user_id=user_id, superuser=superuser)
         app.dependency_overrides[get_browser_or_token_user] = lambda: user
+        app.dependency_overrides[get_cleaner_user] = lambda: user
         return httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         )
@@ -129,7 +135,12 @@ async def api(
     try:
         yield client
     finally:
-        for dependency in (get_session, get_db, get_browser_or_token_user):
+        for dependency in (
+            get_session,
+            get_db,
+            get_browser_or_token_user,
+            get_cleaner_user,
+        ):
             app.dependency_overrides.pop(dependency, None)
         await engine.dispose()
 
@@ -437,6 +448,21 @@ async def test_shift_board_patterns_zones_and_assignments(
         "scheduled",
     ]
     assert too_long.status_code == 422
+
+
+@pytest.mark.usefixtures("accounts")
+async def test_oversized_zone_area_ids_are_a_validation_error(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        created = await client.post(
+            f"{BASE}/zones", json={"siteId": 1, "name": "Big", "areaIds": [2**31]}
+        )
+        oversized_site = await client.post(
+            f"{BASE}/zones", json={"siteId": 2**31, "name": "Big", "areaIds": []}
+        )
+    assert created.status_code == 422
+    assert oversized_site.status_code == 422
 
 
 async def test_supervisors_only_see_and_manage_zones_in_their_buildings(
@@ -963,3 +989,40 @@ async def test_a_supervisor_cannot_assign_into_a_zone_outside_their_buildings(
             )
         ).json()
     assert board["assignments"] == []
+
+
+@pytest.fixture
+async def orgs(
+    api: Callable[..., httpx.AsyncClient], db_async: AsyncSession
+) -> AsyncGenerator[dict[str, str]]:
+    """Real platform organisations on the main test database (slug -> id), and the
+    API's main-database dependency pointed at it. Take it after ``api``."""
+    _ = api
+    made = {}
+    for slug in ("cleanco", "other-cleaners", "third-cleaners"):
+        organisation = await organisations_service.create_organisation(
+            db_async, name=slug.replace("-", " ").title(), slug=slug
+        )
+        made[slug] = organisation.id
+    for organisation_id in made.values():
+        await organisations_service.set_app_enabled(
+            db_async,
+            organisation_id=organisation_id,
+            app_key="janitorial",
+            enabled=True,
+        )
+    await organisations_service.create_organisation(
+        db_async, name="Plain Bakery", slug="plain-bakery"
+    )
+    suspended = await organisations_service.create_organisation(
+        db_async, name="Closed Cleaners", slug="closed-cleaners"
+    )
+    suspended.status = "suspended"
+    await db_async.commit()
+
+    async def main() -> AsyncGenerator[AsyncSession]:
+        async with async_session_factory() as value:
+            yield value
+
+    app.dependency_overrides[get_db] = main
+    return made

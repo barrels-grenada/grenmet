@@ -26,9 +26,7 @@ class FakeStripeGateway:
         self.webhook_payload: bytes | None = None
         self.webhook_signature: str | None = None
 
-    def create_subscription_checkout(
-        self, *, customer_email: str, client_reference_id: str
-    ) -> CheckoutSessionResult:
+    def create_subscription_checkout(self, **_kwargs: str) -> CheckoutSessionResult:
         return CheckoutSessionResult(
             id="cs_test_checkout",
             url="https://checkout.stripe.com/c/pay/cs_test_checkout",

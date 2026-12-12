@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Saved areas are read by every staff member. Saving one needs
- * cap.settings.manage, shown as its own no-access state rather than hiding
+ * cap.areas.manage, shown as its own no-access state rather than hiding
  * the list or the form silently.
  */
 export default async function AreasPage() {
@@ -38,7 +38,7 @@ export default async function AreasPage() {
         </p>
         <PredefinedAreaManager
           areas={areas}
-          canCreate={gate.permissions.settingsManage}
+          canCreate={gate.permissions.areasManage}
         />
       </div>
     </GmsCatalogueProvider>

@@ -1,13 +1,10 @@
-import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit import service as audit_service
 from src.auth.policy import require_permission
-from src.dependencies import CurrentUser, SessionDep, StepUpAdminUser
+from src.dependencies import CurrentUser, SessionDep
 from src.exceptions import AppValidationError
 from src.openapi_responses import (
     AUTHENTICATED,
@@ -22,15 +19,12 @@ from src.pagination import PaginatedResponse, PaginationDep
 from src.rate_limit import limiter
 from src.turnstile import require_turnstile
 
-from . import admin_lists, app_open, app_waitlist, newsletter, pages, service
+from . import admin_lists, list_hooks, newsletter, pages, service
 from .constants import NEWSLETTER_TEST_PERMISSION, SUBSCRIPTIONS_READ_PERMISSION
-from .exceptions import AppOpenAlreadyQueuedError, AppOpenNotLaunchedError
 from .schemas import (
     AdminListSubscriber,
     AdminMailingList,
     AdminMailingLists,
-    AppOpenRequest,
-    AppOpenResult,
     NewsletterTestAccepted,
     NewsletterTestRequest,
     PreferencesUnsubscribeRequest,
@@ -70,7 +64,7 @@ async def subscribe(
         site.turnstile if site else None,
         session=session,
     )
-    if app_waitlist.app_id_for(body.list_key) is not None:
+    if body.list_key.startswith(list_hooks.OWNED_LIST_PREFIXES):
         # Notify-me lists have their own route, with its coming-soon check and
         # per-address cap; refused here exactly like an unknown list (#3215).
         raise AppValidationError("Unknown mailing list")
@@ -110,38 +104,6 @@ async def subscribe_to_site(
     )
     await service.subscribe(
         session=session, list_key=site.key, email=str(body.email), list_name=site.name
-    )
-    return SubscribeAccepted(message=service.ACCEPTED_MESSAGE)
-
-
-@router.post(
-    "/public/apps/{app_id}/notify",
-    response_model=SubscribeAccepted,
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Notify me when a coming-soon app opens",
-    description=(
-        "Starts a double opt-in sign-up to the notify list of one coming-soon Barrels "
-        "app and emails a confirmation link. Only apps the catalogue marks coming soon "
-        "are accepted: a live, hidden or unknown `app_id` gets 404. Applies the "
-        "store's Turnstile policy. The reply is identical whether or not the address "
-        "is already known, suppressed or over its sign-up cap."
-    ),
-    responses={**BAD_REQUEST, **NOT_FOUND},
-)
-@limiter.limit("10/minute")
-async def notify_when_app_opens(
-    *,
-    request: Request,
-    session: SessionDep,
-    app_id: Annotated[str, Path(max_length=40)],
-    body: SiteSubscribeRequest,
-) -> SubscribeAccepted:
-    store = await sites.require_public_site(session, app_waitlist.STORE_SITE_KEY)
-    await require_turnstile(
-        request, body.turnstile_token, store.turnstile, session=session
-    )
-    await service.subscribe_to_app_notice(
-        session=session, app_id=app_id, email=str(body.email)
     )
     return SubscribeAccepted(message=service.ACCEPTED_MESSAGE)
 
@@ -300,89 +262,6 @@ async def send_newsletter_test(
     await newsletter.queue_test(session=session, email=str(body.email))
     return NewsletterTestAccepted(
         message="A test copy is queued for that address.", queued=True
-    )
-
-
-@router.post(
-    "/admin/app-open/{app_id}",
-    response_model=AppOpenResult,
-    summary="Send the now-open mail for a launched app",
-    description=(
-        "Superuser only, with a fresh step-up (ADR-0070). For an app moved to the "
-        "launched list, mails each **confirmed** address on its notify list once: "
-        "pending, unsubscribed and suppressed addresses are never mailed, and a row "
-        "already mailed is never mailed again. `dry_run` (the default) only reports "
-        "the counts. Otherwise the run is queued on the outbox and the worker sends it "
-        "in paced batches. Every call is audited. 409 when the app is not in the "
-        "launched list, or a send for it is still queued."
-    ),
-    tags=["subscriptions"],
-    responses={**AUTHENTICATED, **CONFLICT},
-)
-async def send_app_open(
-    *,
-    session: SessionDep,
-    admin: StepUpAdminUser,
-    app_id: Annotated[str, Path(max_length=40)],
-    body: AppOpenRequest,
-) -> AppOpenResult:
-    if app_waitlist.launched_app(app_id) is None:
-        raise AppOpenNotLaunchedError()
-    counts = await app_open.counts(session, app_id)
-    queued = False
-    action = "dry_run"
-    if not body.dry_run:
-        action = "skipped"
-        try:
-            if counts.to_send:
-                await app_open.request_send(
-                    session, app_id=app_id, requested_by=admin.id
-                )
-                queued = True
-                action = "queued"
-        except AppOpenAlreadyQueuedError:
-            action = "refused"
-            await _audit_app_open(session, admin.id, app_id, counts, action, body)
-            await session.commit()
-            raise
-    await _audit_app_open(session, admin.id, app_id, counts, action, body)
-    await session.commit()
-    return AppOpenResult(
-        app_id=app_id,
-        dry_run=body.dry_run,
-        to_send=counts.to_send,
-        already_sent=counts.already_sent,
-        suppressed=counts.suppressed,
-        queued=queued,
-    )
-
-
-async def _audit_app_open(
-    session: AsyncSession,
-    admin_id: uuid.UUID,
-    app_id: str,
-    counts: app_open.AppOpenCounts,
-    action: str,
-    body: AppOpenRequest,
-) -> None:
-    """Audit entry for every call of the admin action: who, which app, the counts
-    and whether it was a dry run. No address is recorded."""
-    audit_service.set_actor(session, admin_id)
-    await audit_service.record_change(
-        session,
-        entity_type="subscriptions",
-        entity_id=app_id,
-        record_type="app_open_send",
-        record_id=app_id,
-        action=action,
-        changes={
-            "dry_run": (None, body.dry_run),
-            "to_send": (None, counts.to_send),
-            "already_sent": (None, counts.already_sent),
-            "suppressed": (None, counts.suppressed),
-            "set_aside_suppressed": (None, counts.set_aside_suppressed),
-            "set_aside_deduped": (None, counts.set_aside_deduped),
-        },
     )
 
 

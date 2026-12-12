@@ -5,11 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STEP_UP_CODE_PATTERN } from "@/lib/step-up";
 import { StepUpForm } from "./step-up-form";
 
-const action = vi.hoisted(() => ({ verifyStepUpAction: vi.fn() }));
+const action = vi.hoisted(() => ({
+  startPasskeyStepUpAction: vi.fn(),
+  verifyStepUpAction: vi.fn(),
+}));
 
 vi.mock("@/app/(console)/step-up-actions", () => action);
 
-const HEADING = "Confirm with your authenticator";
+const HEADING = "Confirm it's you";
 const OPENED = { stepUp: true };
 
 function codeInput(): HTMLInputElement {

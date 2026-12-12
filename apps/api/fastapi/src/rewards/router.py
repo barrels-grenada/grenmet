@@ -23,7 +23,6 @@ from .dependencies import (
     RewardsOrgStaff,
 )
 from .models import EntryKind, EntryStatus, ProgramStatus
-from .router_gamification import router as gamification_router
 from .schemas import (
     AdjustmentCreate,
     BadgePublic,
@@ -41,9 +40,10 @@ from .schemas import (
     RewardCardPublic,
     RewardEntryListPublic,
     RewardEntryPublic,
+    RewardsOrgEntryListPublic,
+    RewardsOrgEntryPublic,
     RewardsSummaryPublic,
 )
-from .schemas_gamification import RewardsOrgEntryListPublic, RewardsOrgEntryPublic
 
 router = APIRouter(prefix="/rewards", tags=["rewards"])
 # The rest of the rewards routes. ``GET /rewards/me/tickets`` belongs to Events
@@ -51,8 +51,6 @@ router = APIRouter(prefix="/rewards", tags=["rewards"])
 # and mounts between the two routers, so the OpenAPI document keeps its path
 # order (#2873).
 programs_router = APIRouter(prefix="/rewards", tags=["rewards"])
-
-router.include_router(gamification_router)
 
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 

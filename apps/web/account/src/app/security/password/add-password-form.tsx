@@ -29,7 +29,7 @@ interface AddPasswordFormProps {
 
 /**
  * Add the first password to an account that signs in with emailed codes. Right after
- * a code sign-in it is two fields and one button. A session older than the API's
+ * a code sign-in it is one field and one button. A session older than the API's
  * window also asks for a 6-digit code emailed to the account, on this same page.
  * The person stays signed in.
  */
@@ -78,10 +78,6 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const next = String(data.get("new_password") ?? "");
-        if (next !== data.get("confirm_password")) {
-          setError("Passwords must match.");
-          return;
-        }
         const code = String(data.get("email_code") ?? "").trim();
         if (needsCode && !code) {
           setError("Enter the 6-digit code we emailed you.");
@@ -121,12 +117,6 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
         name="new_password"
         placeholder="At least 12 characters"
         showStrength
-      />
-      <PasswordField
-        autoComplete="new-password"
-        id="confirm_password"
-        label="Confirm password"
-        name="confirm_password"
       />
       {needsCode ? (
         <div className="space-y-3">

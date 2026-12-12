@@ -56,9 +56,7 @@ describe("/desk/areas", () => {
   });
 
   it("shows no access to saving, but still lists areas, without cap.settings.manage", async () => {
-    gate.requireDeskGate.mockResolvedValue(
-      staffGate({ settingsManage: false })
-    );
+    gate.requireDeskGate.mockResolvedValue(staffGate({ areasManage: false }));
     render(await AreasPage());
     expect(screen.getByText(NO_ACCESS_TEXT)).toBeInTheDocument();
     expect(screen.queryByLabelText("Area name")).toBeNull();

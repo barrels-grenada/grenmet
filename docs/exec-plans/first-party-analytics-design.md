@@ -1,18 +1,18 @@
 # First-party analytics design
 
-**Status:** Deferred (owner decision 2026-10-22, [ADR-0045](../adr/0045-analytics-external-free-tools-first-party-deferred.md)); nothing here is built
+**Status:** Deferred (owner decision 2026-10-22, [ADR-0045](../adr/0045-analytics-external-free-tools-first-party-deferred.md)); nothing here is built. [ADR-0075](../adr/0075-analytics-event-vocabulary-and-daily-counts.md) (Proposed 6 Dec 2026) would replace ADR-0045 with a first-party daily-count store; it keeps this file as background for its slice 4 and does not adopt the raw-event and visitor-hash parts
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-10-22
+**Last updated:** 2026-12-11 (ADR references; the design is unchanged since 2026-10-22)
 
 Kept on file so the work can start quickly if ADR-0045's revisit triggers fire.
 
-## Starting point
+## Starting point (22 Oct 2026)
 
 No paid analytics tool exists. Browser analytics is consent-gated GA4 on seven
 production origins; PostHog is wired but off (all mappings empty). Neither sees
 server truth. Events has since moved into the APP database (schema `events`, see
 `apps/api/fastapi/src/events/models.py` and `apps/api/fastapi/src/events/AGENTS.md`;
-ADR-0003 is stale on this and the owner will amend it separately), so every
+ADR-0003, rewritten on 2026-10-20, records one main database with a schema per module), so every
 product table named below is in one database.
 
 ## Goals
@@ -62,7 +62,7 @@ from the owning service, not from the browser.
 
 - Admin summary: global permission key `analytics.read`.
 - Organisation summary: organisation-bound key `analytics.view` (binding
-  `organisation`, ADR-0044, status Proposed), scoped to the caller's organisation.
+  `organisation`, ADR-0044, accepted 2026-11-15), scoped to the caller's organisation.
 
 Both keys would be added to `src/auth/permissions.py` (owner-reviewed).
 

@@ -3,15 +3,19 @@
 import uuid
 
 import pytest
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.events.models import Activity, Organiser
+from src.events.models import Organiser
 from src.organisations.models import MembershipRole, PlatformOrganisation
 from src.storage.models import OrgUpload
 from src.utils.datetime import utc_now
 from tests.events.roles import user_with_role
-from tests.events.support import BASE, SessionFactory, client_with_real_roles
+from tests.events.support import (
+    BASE,
+    SessionFactory,
+    activity_rows,
+    client_with_real_roles,
+)
 from tests.events.test_organiser_admin import _organiser, _payload
 from tests.organisations.support import make_org
 
@@ -131,8 +135,7 @@ async def test_logo_set_clear_and_record_history(
         ).status_code == 200
         cleared = await client.put(f"{MANAGE}/organiser/logo", json={"file_id": None})
         assert cleared.json()["logo_file_id"] is None
-    async with events_db() as db:
-        actions = [row.action for row in (await db.scalars(select(Activity))).all()]
+    actions = [row.action for row in await activity_rows(events_db)]
     assert actions.count("organiser.logo_changed") == 2
 
 

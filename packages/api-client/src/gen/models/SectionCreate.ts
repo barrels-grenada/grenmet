@@ -4,6 +4,11 @@
  */
 
 export type SectionCreate = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   buildingId: number;
   /**
    * @minLength 1

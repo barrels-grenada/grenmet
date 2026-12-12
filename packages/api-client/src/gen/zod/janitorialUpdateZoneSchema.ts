@@ -8,7 +8,10 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 import { zoneUpdateSchema } from "./zoneUpdateSchema.js";
 
-export const janitorialUpdateZonePathZoneIdSchema = z.int();
+export const janitorialUpdateZonePathZoneIdSchema = z
+  .int()
+  .min(1)
+  .max(2147483647);
 
 export const janitorialUpdateZoneStatus200Schema = janitorialZoneSchema;
 
@@ -51,5 +54,5 @@ export const janitorialUpdateZoneErrorSchema = z.union([
 export const janitorialUpdateZoneBodySchema = zoneUpdateSchema;
 
 export const janitorialUpdateZonePathSchema = z.object({
-  zone_id: z.int(),
+  zone_id: z.int().min(1).max(2147483647),
 });

@@ -33,6 +33,7 @@ COPY apps/web/commit/package.json apps/web/commit/
 COPY apps/pwa/printix/package.json apps/pwa/printix/
 COPY apps/pwa/shopkeeper/package.json apps/pwa/shopkeeper/
 COPY apps/pwa/salesbus/package.json apps/pwa/salesbus/
+COPY apps/pwa/janitor/package.json apps/pwa/janitor/
 COPY apps/web/docs/package.json apps/web/docs/
 COPY apps/web/elections/package.json apps/web/elections/
 COPY apps/web/events/package.json apps/web/events/
@@ -49,6 +50,7 @@ COPY packages/bookings-web/package.json packages/bookings-web/
 COPY packages/cms-migrations/package.json packages/cms-migrations/
 COPY packages/email-templates/package.json packages/email-templates/
 COPY packages/gms/package.json packages/gms/
+COPY packages/mutation-testing/package.json packages/mutation-testing/
 COPY packages/pwa-kit/package.json packages/pwa-kit/
 COPY packages/theme/package.json packages/theme/
 COPY packages/tsconfig/package.json packages/tsconfig/

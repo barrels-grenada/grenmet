@@ -426,7 +426,9 @@ async def test_erasing_twice_is_harmless(db_async: AsyncSession) -> None:
 
     # The mail step itself is repeatable: nothing is left to change the second time.
     assert (
-        await address_log.clear_contact_mail(db_async, organisation_id=org_id, email=email)
+        await address_log.clear_contact_mail(
+            db_async, organisation_id=org_id, email=email
+        )
         == 0
     )
     remaining = await db_async.scalar(

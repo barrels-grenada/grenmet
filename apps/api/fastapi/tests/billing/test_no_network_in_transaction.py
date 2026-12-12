@@ -6,7 +6,7 @@ while Stripe answers). The service functions are called directly with their own
 session so the assertion looks at the very session that did the reads.
 """
 
-# ruff: noqa: F401, F811  (sibling-module pytest fixtures: registered by import, requested by name)
+# ruff: noqa: F401  (sibling-module pytest fixtures: registered by import, requested by name)
 
 import asyncio
 import contextlib
@@ -133,7 +133,7 @@ async def test_resumed_and_replaced_checkouts_call_stripe_with_no_transaction_op
 async def test_portal_session_is_created_with_no_transaction_open(
     db_async: AsyncSession,
 ) -> None:
-    user, org = await _org(db_async, MembershipRole.ADMIN)
+    _user, org = await _org(db_async, MembershipRole.ADMIN)
     db_async.add(
         Customer(
             organisation_id=org.id,
@@ -171,7 +171,7 @@ async def test_connected_account_is_created_with_no_transaction_open(
         def __init__(self, session: AsyncSession) -> None:
             self.session = session
 
-        async def create_connected_account(self, **kwargs: Any) -> str:
+        async def create_connected_account(self, **_kwargs: Any) -> str:
             assert_no_open_transaction(self.session)
             return "acct_test_no_txn"
 

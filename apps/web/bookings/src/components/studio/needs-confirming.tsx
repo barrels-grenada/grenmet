@@ -18,6 +18,32 @@ type Pending =
   | { failure: StudioFailure; ok: false };
 
 /**
+ * The API sends when the request cancels itself (`expires_at`, the same rule
+ * the expiry job uses). Without it, only the "at the start time" setting can
+ * be counted here.
+ */
+function expiryFor(
+  booking: { expires_at?: string | null; starts_at: string },
+  expiryHours: number | null | undefined,
+  now: Date
+): string | null {
+  if (booking.expires_at) {
+    return expiryText({
+      expiresAt: booking.expires_at,
+      hours: expiryHours ?? null,
+      now,
+      startsAt: booking.starts_at,
+    });
+  }
+  if (expiryHours === undefined) return null;
+  return expiryText({
+    hours: expiryHours,
+    now,
+    startsAt: booking.starts_at,
+  });
+}
+
+/**
  * Bookings waiting for the business to confirm, first thing on the agenda.
  * Always drawn: with none it says "Nothing waiting." Each row opens the
  * booking, where Confirm, Change time and Decline are.
@@ -70,20 +96,7 @@ export function NeedsConfirming({
             // The API sends when the request cancels itself (`expires_at`,
             // the same rule the expiry job uses). Without it, only the "at the
             // start time" setting can be counted here.
-            const expires = booking.expires_at
-              ? expiryText({
-                  expiresAt: booking.expires_at,
-                  hours: expiryHours ?? null,
-                  now,
-                  startsAt: booking.starts_at,
-                })
-              : expiryHours === undefined
-                ? null
-                : expiryText({
-                    hours: expiryHours,
-                    now,
-                    startsAt: booking.starts_at,
-                  });
+            const expires = expiryFor(booking, expiryHours, now);
             return (
               <li key={booking.id}>
                 <Link

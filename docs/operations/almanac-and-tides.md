@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels platform  
-**Last updated:** 2026-11-09
+**Last updated:** 2026-12-11  
 
 Domain notes: `apps/api/fastapi/src/almanac/AGENTS.md`.
 Public routes: `docs/api/contracts.md` (almanac section).
@@ -13,16 +13,17 @@ Public routes: `docs/api/contracts.md` (almanac section).
 | --- | --- | --- |
 | Sun, civil twilight, moonrise and moonset, moon phase name, per day and location (`mbia`, `lauriston`) | `almanac.astro_day` | `scripts/build_almanac_year.py` |
 | Principal phases (new, first quarter, full, last quarter) | `almanac.moon_phase_event` | `scripts/build_almanac_year.py` |
-| Predicted high and low tides, station `pric` (Prickly Bay), v1.4 (Oct to Dec 2026) | `almanac.tide_prediction` | `scripts/import_tide_table.py` |
+| Predicted high and low tides, station `pric` (Prickly Bay): v1.4 (Oct to Dec 2026) and v1.5 (2027, loaded in production on 1 Dec 2026, #1200; not loaded on staging) | `almanac.tide_prediction` | `scripts/import_tide_table.py` |
 
 Astronomy is computed locally by Astral. Nothing is fetched from the network.
 Tides come only from the owner's table. Neither the CSV nor its values go into git.
 
 ## Import next year's tide table (before 1 December)
 
-Reminder: issue #1200. The owner runs the Prickly Bay tide tool for the next period
-and exports a CSV in the same columns as the current file. The 2027 run, the exact
-owner command and the load steps are in `docs/operations/tides-2027.md`.
+Nothing alerts when the stored table is about to end, so file an issue each autumn
+(the 2027 table was #1200; its owner hand-over and checks are archived in
+[tides-2027.md](../archive/tides-2027.md)). The owner runs the Prickly Bay tide tool
+for the next period and exports a CSV in the same columns as the current file.
 
 1. Confirm the file has the expected header (`event_type`, `time_utc`,
    `height_m_relative_uhslc_mllw_provisional_crosswalk`, `status`, `timing_quality`).
@@ -49,7 +50,9 @@ owner command and the load steps are in `docs/operations/tides-2027.md`.
 4. Check the public route for a date in the new period:
    `GET /api/v1/almanac/public/tides?station=pric&from=...&to=...`. Every response
    must carry the "predicted, not for navigation" note.
-5. Close issue #1200 once the new period is live.
+5. Load local, then staging, then production, and check that the new table joins
+   the previous one with no gap (for 2027:
+   `from=2026-12-31&to=2027-01-01`). Close that year's issue once it is live.
 
 ## Build a new year of sun and moon data (before 1 January)
 

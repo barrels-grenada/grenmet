@@ -1,5 +1,11 @@
 import type { ReactElement } from "react";
 import { render, toPlainText } from "react-email";
+import {
+  BookingsPriceNoticeEmail,
+  type BookingsPriceNoticeProps,
+  bookingsPriceNoticeLetter,
+  checkBookingsPriceNoticeProps,
+} from "./bookings-price-notice";
 import { CapAlertEmail, type CapAlertEmailProps } from "./cap-alert";
 import { CardEmail } from "./card";
 import { cardProps } from "./card-props";
@@ -25,6 +31,7 @@ import {
 import { WelcomeEmail, type WelcomeEmailProps } from "./welcome";
 
 export type TemplateName =
+  | "bookings-price-notice"
   | "card"
   | "cap-alert"
   | "letter"
@@ -61,6 +68,14 @@ function requireFields(
 
 function build(template: TemplateName, props: Record<string, unknown>): Built {
   switch (template) {
+    case "bookings-price-notice": {
+      checkBookingsPriceNoticeProps(props);
+      const p = props as unknown as BookingsPriceNoticeProps;
+      return {
+        element: BookingsPriceNoticeEmail(p),
+        subject: bookingsPriceNoticeLetter(p).subject,
+      };
+    }
     case "card": {
       const p = cardProps(props);
       return { element: CardEmail(p), subject: p.subject };

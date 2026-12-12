@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-10
+**Last updated:** 2026-12-11
 
 Staff can search the WMO reference below the composer at `/wxproducts/aviation`.
 It contains a selected subset of 34 BUFR observation descriptors, their units,
@@ -36,7 +36,8 @@ The application imports this snapshot and never reads `temp-files` at runtime.
 
 ## Codebase findings and IWXXM integration
 
-The aviation composer currently stores browser drafts. The database schema folder
+The aviation composer saves working drafts and revision snapshots through the API
+(wxproducts migration `0002_aviation_drafts`). The database schema folder
 has BUFR/SYNOP models and TypeScript representations of IWXXM concepts, but these
 are not an operational TAC converter or WMO XSD/Schematron validator. Public GMS
 aviation pages still contain examples and were not connected to draft data.
@@ -56,7 +57,9 @@ The following user-supplied projects were inspected on 2026-09-10:
   An overall `ok` must not be treated as full conformance when required validation
   stages are skipped. This is a concrete integration concern to test.
 
-A future conversion feature should run locally behind GAA authentication, pin the
+Our own IWXXM encoder for METAR and SPECI now exists (`src/eregister/iwxxm.py`, see
+[eRegister WMO conformance](eregister-wmo-conformance.md)); TAF has none. Any further
+conversion feature should run locally behind GAA authentication, pin the
 converter and schema versions, retain the original TAC and each validation-stage
 result, and test METAR/SPECI/TAF output against the official WMO example corpus
 (including correction, NIL, cancellation and forecast changes). Failed or skipped

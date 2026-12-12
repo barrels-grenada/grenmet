@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Depends
@@ -18,3 +19,20 @@ def get_hr_setup_user(current_user: CurrentUser) -> User:
 
 
 HrSetupUser = Annotated[User, Depends(get_hr_setup_user)]
+
+
+def _holder_of(key: str) -> Callable[[CurrentUser], User]:
+    def dependency(current_user: CurrentUser) -> User:
+        require_permission(current_user=current_user, permission_key=key)
+        return current_user
+
+    return dependency
+
+
+# One key per action split out of ``hr.setup.manage`` (#3424). The organisation check
+# in the service uses the same key.
+HrOffboarder = Annotated[User, Depends(_holder_of("hr.staff.offboard"))]
+HrRegistrationApprover = Annotated[
+    User, Depends(_holder_of("hr.staff.approve_registration"))
+]
+HrCatalogueApplier = Annotated[User, Depends(_holder_of("hr.catalogue.apply"))]

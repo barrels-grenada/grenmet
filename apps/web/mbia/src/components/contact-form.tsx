@@ -16,6 +16,7 @@ import {
   firstContactError,
   parseContact,
 } from "@/lib/contact";
+import { submitContact } from "@/lib/contact-api";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 
@@ -38,21 +39,13 @@ export function ContactForm() {
     }
     setState({ status: "submitting" });
     try {
-      const res = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...parsed.data,
-          turnstileToken: turnstileToken ?? undefined,
-        }),
+      const result = await submitContact({
+        apiUrl: env.NEXT_PUBLIC_API_URL,
+        input: { ...parsed.data, turnstileToken: turnstileToken ?? undefined },
       });
-      if (!res.ok) {
+      if (!result.ok) {
         setTurnstileReset((n) => n + 1);
-        const body = (await res.json()) as { error?: string };
-        setState({
-          status: "error",
-          message: body.error ?? "Something went wrong — please try again.",
-        });
+        setState({ status: "error", message: result.message });
         return;
       }
       form.reset();

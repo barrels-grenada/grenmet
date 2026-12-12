@@ -15,7 +15,7 @@ const read = (path) => readFileSync(`${repo}${path}`, "utf8");
 
 const STATUS_TS = "packages/ui/src/lib/app-status.ts";
 const CATALOGUE_TS = "packages/ui/src/lib/app-catalogue.ts";
-const WAITLIST_PY = "apps/api/fastapi/src/subscriptions/app_waitlist.py";
+const WAITLIST_PY = "apps/api/fastapi/src/app_waitlists/app_waitlist.py";
 
 // `  id: "soon",` lines in the APP_STATUS map.
 const STATUS_LINE = /^\s+"?([a-z0-9-]+)"?: "(live|soon|hidden)",$/gmu;

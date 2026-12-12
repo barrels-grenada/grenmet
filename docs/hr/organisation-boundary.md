@@ -1,15 +1,15 @@
 # HR organisation boundary
 
-**Status:** Active reference — implemented; deployment migration pending  
+**Status:** Active reference — implemented  
 **Owner:** GAA (institutional content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-10
+**Last updated:** 2026-12-11
 
-Status: implemented and regression-tested; deployment migration pending. Not a complete multi-tenant isolation guarantee.
+Status: implemented and regression-tested; its migrations run with every deploy (FastAPI prestart). Not a complete multi-tenant isolation guarantee.
 Implements the direction in [ADR-0009](../adr/0009-gaa-staff-platform.md).
 
 ## Problem and decision
 
-Departments, employment and employee documents currently lack organisation keys.
+Departments, employment and employee documents lacked organisation keys (they now carry `organisation_id`).
 `RoleAssignmentScope.ALL` is global. The imported organisation unit tree describes
 GAA's structure but does not provide an organisation isolation boundary.
 

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-07 (Cloudflare review: firewall done, DNSSEC pending)
+**Last updated:** 2026-12-11  
 
 Initially checked 2 October 2026; HTTPS rechecked 5 October 2026. Cloudflare hosts DNS for `barrels.gd` and
 `eugine.me`. This document records live settings, not a request to redeploy the
@@ -13,7 +13,7 @@ DigitalOcean applications.
 - Both zones: Full (strict) SSL, minimum TLS 1.2, Always Use HTTPS enabled (barrels.gd read on 7 Dec 2026; the ACME challenge path is not redirected, see the proxy runbook).
   Production has been behind the Cloudflare proxy since 17 November 2026
   (`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall was applied on 18 Nov 2026 (only Cloudflare's ranges reach 80/443). HSTS preload was not enabled.
-- DNSSEC signing enabled on both zones, pending registrar DS publication (barrels.gd still pending on 7 Dec 2026; #2942).
+- DNSSEC signing enabled on both zones. The registrar DS record is published for `eugine.me` (validates in public DNS, 11 Dec 2026) and still missing for `barrels.gd` (#2942).
 - Removed obsolete apex NS records `ns1.onlydomains.com`, `ns2.onlydomains.com`,
   and `ns3.onlydomains.com` from the Cloudflare `barrels.gd` zone after public
   delegation confirmed `asa.ns.cloudflare.com` and `kipp.ns.cloudflare.com`.
@@ -40,11 +40,14 @@ both zones become Active after the registrar publishes their DS records.
 
 ## Owner: account and email decisions
 
-- Cloudflare's user API reports 2FA disabled. Enable it and save recovery codes.
-  Check Vercel's personal-account 2FA as well; its state was not confirmed.
-- `barrels.gd` has only the Microsoft verification-style root MX destination
-  `ms15862131.msv1.invalid`. Choose the intended receiving mailbox provider before
-  changing MX. Existing Resend/SES sending records were preserved.
+- Cloudflare and Vercel account 2FA: follow the
+  [account 2FA checklist](account-2fa-checklist.md); this page does not record
+  their state.
+- `barrels.gd` receives mail through Cloudflare Email Routing (MX
+  `route1/2/3.mx.cloudflare.net`, checked in public DNS on 11 Dec 2026); the
+  unfinished Microsoft 365 verification TXT remains. The mail decision and its
+  records are in [domain security](domain-security.md#6-email-for-barrelsgd).
+  Existing Resend/SES sending records were preserved.
 - `barrels.gd` DMARC is monitoring-only; `eugine.me` has no DMARC record. Inventory
   legitimate senders and establish reporting before adopting an enforcement policy.
 - Review the Vercel Hobby plan against intended company/client use; no plan or
@@ -60,21 +63,10 @@ both zones become Active after the registrar publishes their DS records.
   between applications or environments.
 - Review existing personal-site and NISA preview environment scopes against
   intended backend/email services before separating credentials.
-- On 2026-10-05, all 20 configured repository app/environment HTTPS probes passed,
-  including production Docs, Weather, Signal, MBIA, Events and CMS. The former
-  default-certificate failures were no longer reproducible. Staging and production
-  FastAPI readiness, public Weather products/forecast and eRegister returned 200;
-  WxWatch readiness returned 204. Events listing/group API routes still returned
-  404 in both environments: the API-backed Events release has not been deployed.
-  This is point-in-time availability evidence, not authenticated workflow acceptance.
-- Protected auth, HR, notifications, janitorial and transport routes returned
-  401 without a session in both environments. Environment-secret inventories
-  confirm core database, Resend and matching Sentry inputs are present, including
-  newly provisioned Events passwords. Secret presence does not verify provider
-  delivery. Production Google OAuth and object storage inputs, and Stripe inputs
-  in both environments, remain unconfigured; activating those optional integrations
-  requires the intended provider accounts and credentials. Authenticated workflows,
-  email delivery, uploads and payments are not covered by the public probes.
+- Current availability is not recorded here: use the health table in
+  [infrastructure](../infrastructure.md#health-checks), the
+  [live contract checks](live-contract-checks.md) and the
+  [integration readiness](integration-readiness.md) check for provider inputs.
 
 ## Rollback context
 

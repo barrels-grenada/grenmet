@@ -144,7 +144,8 @@ async def test_a_refund_lost_before_commit_is_counted_once_after_the_webhook_and
     assert rows[0].provider_ref == "re_test_1"
     ledger = await _refund_ledger(db_async, intent_id)
     assert [entry.amount_minor for entry in ledger] == [-2000]
-    assert stripe_env.refunds_created == 1 and len(stripe_env.refund_keys()) == 1
+    assert stripe_env.refunds_created == 1
+    assert len(stripe_env.refund_keys()) == 1
     assert await _refunded_minor(async_client, org_headers, intent_id) == 2000
 
 
@@ -447,7 +448,8 @@ async def test_a_refund_created_after_a_lost_commit_is_counted_once_through_the_
     await db_async.commit()
     assert [row.id for row in await _refund_rows(db_async, intent_id)] == [refund_id]
     assert await _refund_entries(db_async, intent_id, "refund") == [-2000]
-    assert stripe_env.refunds_created == 1 and len(stripe_env.refund_keys()) == 1
+    assert stripe_env.refunds_created == 1
+    assert len(stripe_env.refund_keys()) == 1
     assert await _refunded_minor(async_client, org_headers, intent_id) == 2000
 
 
@@ -661,7 +663,8 @@ async def test_a_charge_refunded_without_a_list_says_the_refund_subscription_may
     body, headers = signed(charge_refunded("evt_no_list_log", amount_refunded=2000))
     await _post(async_client, body, headers)
     (message,) = [call.args[0] for call in log.error.call_args_list]
-    assert "refund.created" in message and "subscription may be missing" in message
+    assert "refund.created" in message
+    assert "subscription may be missing" in message
 
 
 @pytest.mark.usefixtures("stripe_env")

@@ -8,6 +8,11 @@ import type { JanitorialTask } from "./JanitorialTask.js";
 import type { TaskUpdate } from "./TaskUpdate.js";
 
 export type JanitorialUpdateTaskPath = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   task_id: number;
 };
 

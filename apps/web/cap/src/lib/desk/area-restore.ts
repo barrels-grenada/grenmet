@@ -43,6 +43,77 @@ function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+type Restored = Exclude<AreaSelection, { kind: "kept" | "empty" }>;
+
+function restoreGeocode(
+  catalogue: GmsCataloguePublic,
+  area: CapAreaCreate
+): Restored | null {
+  const byCode = new Map(catalogue.parishes.map((p) => [p.iso_code, p.id]));
+  const ids = (area.geocodes ?? []).map((code) =>
+    code.value_name === catalogue.geocode_name
+      ? byCode.get(code.value)
+      : undefined
+  );
+  if (ids.length === 0 || ids.some((id) => id === undefined)) return null;
+  const parishIds = ids as string[];
+  const rebuilt = buildGeocodeArea(catalogue, parishIds);
+  if (!rebuilt) return null;
+  return {
+    kind: "GEOCODE",
+    parishIds,
+    areaDesc: area.area_desc === rebuilt.area_desc ? null : area.area_desc,
+  };
+}
+
+function restoreCircle(area: CapAreaCreate): Restored | null {
+  const circles = area.circles ?? [];
+  const circle = circles[0];
+  if (circles.length !== 1 || !circle) return null;
+  const lat = asNumber(circle.lat);
+  const lon = asNumber(circle.lon);
+  const radius = asNumber(circle.radius);
+  if (lat === null || lon === null || radius === null) return null;
+  return {
+    kind: "CIRCLE",
+    circle: { lat, lon, radiusKm: radius },
+    areaDesc: area.area_desc,
+  };
+}
+
+function restorePolygon(area: CapAreaCreate): Restored | null {
+  const polygons = area.polygons ?? [];
+  const ring = polygons[0];
+  if (polygons.length !== 1 || !ring) return null;
+  const points = ring.map((pair) =>
+    pair.length === 2 ? [asNumber(pair[0]), asNumber(pair[1])] : [null, null]
+  );
+  if (points.length < 3 || points.some(([a, b]) => a === null || b === null)) {
+    return null;
+  }
+  return {
+    kind: "POLYGON",
+    points: points as [number, number][],
+    areaDesc: area.area_desc,
+  };
+}
+
+function restoreOne(
+  catalogue: GmsCataloguePublic,
+  area: CapAreaCreate
+): Restored | null {
+  if (area.kind === "GEOCODE" && hasOnly(area, ["geocodes"])) {
+    return restoreGeocode(catalogue, area);
+  }
+  if (area.kind === "CIRCLE" && hasOnly(area, ["circles"])) {
+    return restoreCircle(area);
+  }
+  if (area.kind === "POLYGON" && hasOnly(area, ["polygons"])) {
+    return restorePolygon(area);
+  }
+  return null;
+}
+
 export function restoreAreaSelection(
   catalogue: GmsCataloguePublic,
   areas: readonly CapAreaCreate[]
@@ -51,60 +122,5 @@ export function restoreAreaSelection(
   const kept: AreaSelection = { kind: "kept", areas: [...areas] };
   const area = areas[0];
   if (areas.length !== 1 || !area) return kept;
-
-  if (area.kind === "GEOCODE" && hasOnly(area, ["geocodes"])) {
-    const byCode = new Map(catalogue.parishes.map((p) => [p.iso_code, p.id]));
-    const geocodes = area.geocodes ?? [];
-    const ids = geocodes.map((code) =>
-      code.value_name === catalogue.geocode_name
-        ? byCode.get(code.value)
-        : undefined
-    );
-    if (ids.length === 0 || ids.some((id) => id === undefined)) return kept;
-    const parishIds = ids as string[];
-    const rebuilt = buildGeocodeArea(catalogue, parishIds);
-    if (!rebuilt) return kept;
-    return {
-      kind: "GEOCODE",
-      parishIds,
-      areaDesc: area.area_desc === rebuilt.area_desc ? null : area.area_desc,
-    };
-  }
-
-  if (area.kind === "CIRCLE" && hasOnly(area, ["circles"])) {
-    const circles = area.circles ?? [];
-    const circle = circles[0];
-    if (circles.length !== 1 || !circle) return kept;
-    const lat = asNumber(circle.lat);
-    const lon = asNumber(circle.lon);
-    const radius = asNumber(circle.radius);
-    if (lat === null || lon === null || radius === null) return kept;
-    return {
-      kind: "CIRCLE",
-      circle: { lat, lon, radiusKm: radius },
-      areaDesc: area.area_desc,
-    };
-  }
-
-  if (area.kind === "POLYGON" && hasOnly(area, ["polygons"])) {
-    const polygons = area.polygons ?? [];
-    const ring = polygons[0];
-    if (polygons.length !== 1 || !ring) return kept;
-    const points = ring.map((pair) =>
-      pair.length === 2 ? [asNumber(pair[0]), asNumber(pair[1])] : [null, null]
-    );
-    if (
-      points.length < 3 ||
-      points.some(([a, b]) => a === null || b === null)
-    ) {
-      return kept;
-    }
-    return {
-      kind: "POLYGON",
-      points: points as [number, number][],
-      areaDesc: area.area_desc,
-    };
-  }
-
-  return kept;
+  return restoreOne(catalogue, area) ?? kept;
 }

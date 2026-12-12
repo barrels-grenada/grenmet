@@ -21,6 +21,7 @@ vi.mock("@/lib/modern-auth", () => ({
     .fn()
     .mockResolvedValue({ challenge: "challenge", requires_totp: false }),
   googleFinish: vi.fn().mockResolvedValue({
+    access_token: "access-token",
     session_token: "session-token",
     session_expires_at: "2030-01-01T00:00:00Z",
   }),
@@ -34,6 +35,8 @@ vi.mock("@/lib/return-to", () => ({
       ? value
       : null,
 }));
+const passkeyUpgradeDestination = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/passkey-offer", () => ({ passkeyUpgradeDestination }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 import { googleComplete, googleFinish } from "@/lib/modern-auth";
@@ -69,6 +72,7 @@ function expectBindingCleared() {
 }
 
 beforeEach(() => {
+  passkeyUpgradeDestination.mockResolvedValue(null);
   mockCookies.get.mockReturnValue({ value: "binding" });
 });
 
@@ -77,7 +81,9 @@ afterEach(() => vi.clearAllMocks());
 function cookiesByName(returnTo?: string) {
   mockCookies.get.mockImplementation((name?: string) => {
     if (name === "google_binding") return { value: "binding" };
-    if (name === "google_return" && returnTo) return { value: returnTo };
+    return name === "google_return" && returnTo
+      ? { value: returnTo }
+      : undefined;
   });
 }
 
@@ -284,4 +290,28 @@ it("puts only the fixed reason in the redirect, never API text or the email", as
   expect(target.href).not.toContain("activate");
   expect(target.href).not.toContain("@");
   expectBindingCleared();
+});
+
+it("offers the passkey prompt after Google sign-in, keeping the return address", async () => {
+  cookiesByName("/continue?app=docs");
+  passkeyUpgradeDestination.mockResolvedValueOnce(
+    "/passkeys/new?returnTo=%2Fcontinue%3Fapp%3Ddocs"
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(passkeyUpgradeDestination).toHaveBeenCalledWith(
+    "access-token",
+    "/continue?app=docs"
+  );
+  expect(response.headers.get("location")).toBe(
+    "https://auth.staging.barrels.gd/passkeys/new?returnTo=%2Fcontinue%3Fapp%3Ddocs"
+  );
+});
+
+it("goes straight to the return address when no offer is due (has a passkey, or declined)", async () => {
+  cookiesByName("/continue?app=docs");
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(passkeyUpgradeDestination).toHaveBeenCalledOnce();
+  expect(response.headers.get("location")).toBe(
+    "https://auth.staging.barrels.gd/continue?app=docs"
+  );
 });

@@ -28,10 +28,10 @@ export const dynamic = "force-dynamic";
 export default async function IntegrationsPage() {
   const gate = await requireDeskGate("/desk/integrations");
   if (gate.status === "refused") return <DeskRefused email={gate.email} />;
-  if (!gate.permissions.integrationsManage) {
+  if (!gate.permissions.integrationsRead) {
     return (
       <DeskForbidden
-        permission="cap.integrations.manage"
+        permission="cap.integrations.read"
         what="CAP integrations"
       />
     );
@@ -62,7 +62,15 @@ export default async function IntegrationsPage() {
                   ({records.length})
                 </span>
               </h2>
-              <WebhookManager webhooks={webhookRows(records)} />
+              {gate.permissions.webhooksManage ? (
+                <WebhookManager webhooks={webhookRows(records)} />
+              ) : (
+                <ul className="text-body-sm space-y-1">
+                  {webhookRows(records).map((row) => (
+                    <li key={row.id}>{row.name}</li>
+                  ))}
+                </ul>
+              )}
             </section>
           );
         }

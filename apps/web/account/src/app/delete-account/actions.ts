@@ -1,7 +1,10 @@
 "use server";
 
 import {
+  authConfirmIdentityMe,
   authDeleteUserMe,
+  authGetAccountSecurity,
+  authSendConfirmIdentityCode,
   createClient,
   ResponseError,
   type UserDeleteMe,
@@ -11,6 +14,7 @@ import { redirect } from "next/navigation";
 import { getAuthConfig } from "@/lib/auth-config";
 import {
   CONFIRM_FIELD,
+  type ConfirmResult,
   DELETE_CONFIRMATION,
   type DeleteAccountState,
   ERASE_FIELD,
@@ -24,7 +28,9 @@ const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 const SIGN_IN_AGAIN =
   "Your sign-in has ended. Sign in again, then delete your account.";
 const REAUTH_FALLBACK =
-  "For your safety, sign in again before deleting your account.";
+  "For your safety, confirm it's you before deleting your account.";
+const CONFIRM_FAILED = "We could not check that. Try again in a moment.";
+const TOO_MANY = "Too many attempts. Wait a few minutes and try again.";
 const FAILED = "Your account could not be deleted. Try again in a moment.";
 /** Where a deleted account lands: public, since no session is left. */
 const DELETED_PATH = "/account-deleted";
@@ -61,11 +67,41 @@ function errorBody(data: unknown): { code: string | null; detail: string } {
   };
 }
 
-function refusal(caught: ResponseError): DeleteAccountState | null {
+/**
+ * What "Confirm it's you" must ask this account for, or null when the lookup
+ * fails: the person is then asked to try again, never guessed at.
+ */
+async function proofNeeds(
+  accessToken: string
+): Promise<{ hasPassword: boolean; twoStep: boolean } | null> {
+  try {
+    const security = await authGetAccountSecurity({
+      client: deleteClient(accessToken),
+    }).unwrap();
+    return {
+      hasPassword: security.has_password,
+      twoStep: security.totp_enabled,
+    };
+  } catch (caught) {
+    reportError(caught, "account-delete-proof");
+    return null;
+  }
+}
+
+async function refusal(
+  caught: ResponseError,
+  accessToken: string
+): Promise<DeleteAccountState | null> {
   const { code, detail } = errorBody(caught.data);
   if (caught.status === 401) return error(SIGN_IN_AGAIN);
   if (caught.status === 403 && code === RECENT_SIGN_IN_REQUIRED_CODE) {
-    return { status: "reauth", message: detail || REAUTH_FALLBACK };
+    const needs = await proofNeeds(accessToken);
+    if (!needs) return error(CONFIRM_FAILED);
+    return {
+      status: "reauth",
+      message: detail || REAUTH_FALLBACK,
+      ...needs,
+    };
   }
   // Written for the person: still employed (contact HR first), a superuser, or
   // staff who must sign in with their authenticator.
@@ -103,7 +139,10 @@ export async function deleteMyAccountAction(
       client: deleteClient(session.accessToken),
     }).unwrap();
   } catch (caught) {
-    const state = caught instanceof ResponseError ? refusal(caught) : null;
+    const state =
+      caught instanceof ResponseError
+        ? await refusal(caught, session.accessToken)
+        : null;
     if (state) return state;
     reportError(caught, "account-delete");
     return error(FAILED);
@@ -116,4 +155,72 @@ export async function deleteMyAccountAction(
     reportError(caught, "account-delete-cookie");
   }
   redirect(DELETED_PATH);
+}
+
+/** The sentence for a refused confirmation: the API's own wording for a wrong or missing proof. */
+function confirmRefusal(caught: unknown): ConfirmResult {
+  if (!(caught instanceof ResponseError)) {
+    reportError(caught, "account-confirm");
+    return { ok: false, message: CONFIRM_FAILED };
+  }
+  if (caught.status === 401) return { ok: false, message: SIGN_IN_AGAIN };
+  if (caught.status === 429) return { ok: false, message: TOO_MANY };
+  const { detail } = errorBody(caught.data);
+  if (caught.status === 400 && detail) return { ok: false, message: detail };
+  reportError(caught, "account-confirm");
+  return { ok: false, message: CONFIRM_FAILED };
+}
+
+/** Email the 6-digit code an account with no password confirms with. */
+export async function sendConfirmCodeAction(): Promise<ConfirmResult> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: SIGN_IN_AGAIN };
+  try {
+    await authSendConfirmIdentityCode({
+      client: deleteClient(session.accessToken),
+    }).unwrap();
+    return { ok: true };
+  } catch (caught) {
+    if (caught instanceof ResponseError && caught.status === 429) {
+      const { detail } = errorBody(caught.data);
+      return { ok: false, message: detail || TOO_MANY };
+    }
+    return confirmRefusal(caught);
+  }
+}
+
+/** The password is sent exactly as typed: trimming would break one with edge spaces. */
+function rawField(formData: FormData, name: string): string | undefined {
+  const value = formData.get(name);
+  return typeof value === "string" && value ? value : undefined;
+}
+
+function field(formData: FormData, name: string): string | undefined {
+  const value = formData.get(name);
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * "Confirm it's you" (#3083): the password or emailed code, and the app's code
+ * when two-step is on. The person stays signed in on every device; the API
+ * stamps this session for ten minutes and the deletion can then go ahead.
+ */
+export async function confirmItsYouAction(
+  formData: FormData
+): Promise<ConfirmResult> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: SIGN_IN_AGAIN };
+  try {
+    await authConfirmIdentityMe({
+      body: {
+        password: rawField(formData, "password"),
+        email_code: field(formData, "email_code"),
+        code: field(formData, "code"),
+      },
+      client: deleteClient(session.accessToken),
+    }).unwrap();
+    return { ok: true };
+  } catch (caught) {
+    return confirmRefusal(caught);
+  }
 }

@@ -12,7 +12,8 @@
 // nothing about the new base. Only a new push or a close and reopen creates a
 // run that sees the new base.
 
-// Workflows that produce the required status contexts of infra/github/
+// Workflows that produce the required status contexts (except the
+// pull-request-only ones in scripts/ci/promotion-checks.mjs PR_ONLY_CHECKS) of infra/github/
 // rulesets.json (api-client, Biome Check, Build Web Apps, CI Success,
 // Peer Dependencies, Type Check). A test keeps this list in step.
 export const REQUIRED_WORKFLOWS = [

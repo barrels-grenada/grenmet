@@ -29,6 +29,9 @@ const SETTINGS = "GET /api/v1/commerce/org/settings";
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 
 const HARBOUR_SHOP = /Harbour Shop/u;
+const RE_AUTHENTICATOR = /Authenticator code/u;
+const RE_AUTHENTICATOR_PROMPT =
+  /code from your authenticator app \(or a recovery code\)/u;
 const EMAIL = "till@example.test";
 const SHOP = {
   id: "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d",
@@ -115,6 +118,78 @@ describe("Shop Keeper screens", () => {
     expect(countCalls(spy, PRODUCTS)).toBe(1);
     expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-1");
     expect(window.sessionStorage.getItem(BUSINESS_STORAGE_KEY)).toBe(SHOP.id);
+  });
+
+  it("asks for the authenticator code, and focuses it, when the server says it is missing", async () => {
+    routeFetch({
+      [START]: () => json(200, { ok: true }),
+      [VERIFY]: () =>
+        json(400, {
+          detail: "Two-factor authentication code required or invalid",
+        }),
+    });
+    render(<ShopApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: EMAIL },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      RE_AUTHENTICATOR_PROMPT
+    );
+    expect(screen.getByLabelText(RE_AUTHENTICATOR)).toHaveFocus();
+  });
+
+  it("sends the authenticator code with the emailed code when one is typed", async () => {
+    const spy = routeFetch({
+      [START]: () => json(200, { ok: true }),
+      [VERIFY]: () =>
+        json(200, loginBody({ email: EMAIL, sessionToken: "s-3" })),
+      [ORGS]: () => json(200, [SHOP]),
+    });
+    render(<ShopApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: EMAIL },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.change(screen.getByLabelText(RE_AUTHENTICATOR), {
+      target: { value: "654321" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("button", { name: HARBOUR_SHOP });
+    const verify = spy.mock.calls.find(([request]) =>
+      request.url.endsWith("/apps/shopkeeper/email-code/verify")
+    )?.[0];
+    expect(await verify?.clone().json()).toEqual({
+      email: EMAIL,
+      code: "123456",
+      totp_code: "654321",
+    });
+  });
+
+  it("says the account has no access yet when the server refuses the sign-in", async () => {
+    routeFetch({
+      [START]: () => json(200, { ok: true }),
+      [VERIFY]: () => json(403, { detail: "No access to this app" }),
+    });
+    render(<ShopApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: EMAIL },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "doesn't have access to Shop Keeper yet"
+    );
   });
 
   it("keeps everything out of localStorage and IndexedDB", async () => {

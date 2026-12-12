@@ -1,0 +1,10 @@
+{
+  "$schema": "https://v2-11-7.turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": ["CF_PAGES_BRANCH", "SKIP_ENV_VALIDATION", "SENTRY_PROJECT"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**", "out/**"]
+    }
+  }
+}

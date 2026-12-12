@@ -12,6 +12,7 @@ Usage:
 """
 
 import argparse
+import contextlib
 import logging
 import sys
 
@@ -494,10 +495,9 @@ def main():
     except Exception as e:
         logger.error("Failed to seed database: %s", e, exc_info=True)
         # Explicitly rollback transaction on error
-        try:
+        # Session may already be closed or rolled back
+        with contextlib.suppress(Exception):
             session.rollback()
-        except Exception:
-            pass  # Session may already be closed or rolled back
         sys.exit(1)
     finally:
         session.close()

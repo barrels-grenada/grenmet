@@ -145,6 +145,15 @@ Grenada Meteorological Service brand.
 - Spacing follows the shared scale (`spacing.unit` 4 px); blocks are separated
   by `section-y` (32 px).
 
+## Onboarding (#3427)
+
+`/welcome`: one step per page (name, phone, address, date of birth, photo, notification
+preferences), each with a purpose line under the title ("what this is used for"), "Profile N%
+complete" with a native progress bar (no animation), "Step n of 6", a "Skip this
+step" link and a "Skip setup, go to my account" button. Both work without
+script. A brand-new account (placeholder name) is sent here once per device from
+home; the checklist on home links back with "Set up step by step".
+
 ## Finish your profile
 
 A bordered card above the card groups on the home page. It answers one

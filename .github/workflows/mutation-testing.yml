@@ -1,0 +1,74 @@
+name: Mutation testing
+
+# Weekly, not on pull requests (#3277). Mutation testing changes the code under
+# test and checks that a test fails (Stryker on packages/auth; mutmut for the API
+# is not wired yet, see #3277); the score is the share of changes caught.
+# Report only: no failing threshold yet. GitHub runs schedules from the default
+# branch; the dev push trigger validates the workflow when it changes.
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/mutation-testing.yml]
+
+permissions: {}
+
+concurrency:
+  group: mutation-testing
+  cancel-in-progress: false
+
+jobs:
+  stryker:
+    name: Stryker (packages/auth)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Setup Node.js with pnpm
+        uses: ./.github/actions/setup-node
+      # Incremental mode re-tests only mutants whose code or tests changed. The
+      # key is unique per run so each week saves a fresh file; restore picks the latest.
+      - name: Restore Stryker incremental file
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/auth/.stryker-tmp/incremental.json
+          key: stryker-auth-${{ github.run_id }}
+          restore-keys: stryker-auth-
+      - name: Run Stryker
+        run: pnpm --filter @barrelsgd/auth test:mutation
+      - name: Write report
+        if: always()
+        run: |
+          node --input-type=module >> "$GITHUB_STEP_SUMMARY" <<'JS'
+          import { existsSync, readFileSync } from "node:fs";
+          const path = "packages/auth/reports/mutation/mutation.json";
+          if (!existsSync(path)) {
+            console.log("## Stryker: packages/auth\nNo report was produced.");
+            process.exit(0);
+          }
+          const report = JSON.parse(readFileSync(path, "utf8"));
+          const counts = {};
+          for (const file of Object.values(report.files)) {
+            for (const m of file.mutants) counts[m.status] = (counts[m.status] ?? 0) + 1;
+          }
+          const caught = (counts.Killed ?? 0) + (counts.Timeout ?? 0);
+          const valid = caught + (counts.Survived ?? 0) + (counts.NoCoverage ?? 0);
+          const score = valid ? ((100 * caught) / valid).toFixed(1) + "%" : "n/a";
+          console.log("## Stryker: packages/auth");
+          console.log(`Mutation score: **${score}** (${caught} of ${valid} valid mutants caught)\n`);
+          console.log("| Status | Mutants |\n| --- | --- |");
+          for (const [status, n] of Object.entries(counts).sort()) console.log(`| ${status} | ${n} |`);
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stryker-report
+          path: packages/auth/reports/mutation
+          retention-days: 30
+          if-no-files-found: ignore

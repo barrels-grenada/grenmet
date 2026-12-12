@@ -119,7 +119,8 @@ async def test_a_right_code_stamps_the_session_and_is_audited(
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["step_up_verified_at"] and body["expires_at"]
+    assert body["step_up_verified_at"]
+    assert body["expires_at"]
     assert await stamp(db_async, admin) is not None
     assert "step_up" in await audit_actions(db_async, admin.user)
 
@@ -261,7 +262,9 @@ async def test_a_stepped_up_session_of_another_app_is_not_enough(
     db_async: AsyncSession,
 ) -> None:
     admin = await make_admin(db_async, app_name="auth", stepped_up=True)
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(
+        Exception, match="Sign in again with your authenticator or recovery code"
+    ) as caught:
         await step_up.require_step_up(
             db_async, admin.user, admin.headers["Authorization"][7:]
         )
@@ -326,6 +329,12 @@ ROUTES = [
         f"/api/v1/auth/admin/people/{ID}/username",
         {"username": "new.name", "reason": REASON},
     ),
+    (
+        "PUT",
+        f"/api/v1/auth/admin/people/{ID}/date-of-birth",
+        {"date_of_birth": "1990-01-01", "reason": REASON},
+    ),
+    ("GET", f"/api/v1/auth/admin/people/{ID}/date-of-birth", None),
     ("POST", "/api/v1/payments/admin/payouts", {}),
     ("POST", f"/api/v1/payments/admin/connect/accounts/{ID}/platform-fee", {}),
     ("POST", f"/api/v1/payments/admin/merchant-accounts/{ID}/wipay/live-approval", {}),
@@ -568,18 +577,19 @@ async def test_superuser_on_other_apps_and_sid_less_tokens_needs_step_up(
 async def test_delegated_manager_is_never_asked_for_step_up(
     async_client, db_async: AsyncSession, kind: str
 ) -> None:
-    # ADR-0070 section 6: delegated user.manage assignment is unchanged.
+    # ADR-0070 section 6: delegated assignment (user.roles.assign, split from
+    # user.manage in #3424) is unchanged.
     admin = await make_admin(
         db_async, app_name=None if kind == "sid-less" else kind, superuser=False
     )
     role = Role(name=f"UM_{uuid.uuid4().hex[:8].upper()}")
     role.permissions.append(
         Permission(
-            key="user.manage",
-            action="manage",
-            entity="user",
+            key="user.roles.assign",
+            action="assign",
+            entity="user.roles",
             access="all",
-            description="Manage user accounts",
+            description="Grant ordinary staff roles",
         )
     )
     await db_async.refresh(admin.user, attribute_names=["roles"])
@@ -650,7 +660,11 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
     check against the real gate (the conftest fixture otherwise opens it)."""
     from src.main import app
 
-    gates = {"get_step_up_superuser", "require_console_step_up"}
+    gates = {
+        "get_step_up_superuser",
+        "require_console_step_up",
+        "require_holder_step_up",
+    }
     listed = [(m, p) for m, p, _ in ROUTES]
     gated = {
         (method, path)
@@ -729,7 +743,11 @@ GATED_IN_SERVICE = {("POST", "/api/v1/auth/access-reviews/{}")}
 def _gated_routes() -> set[tuple[str, str]]:
     from src.main import app
 
-    gates = {"get_step_up_superuser", "require_console_step_up"}
+    gates = {
+        "get_step_up_superuser",
+        "require_console_step_up",
+        "require_holder_step_up",
+    }
     return GATED_IN_SERVICE | {
         (method, _template(path))
         for path, route in _api_routes(app.routes, "")
@@ -906,9 +924,11 @@ async def test_console_role_writes_through_the_legacy_routes_demand_step_up(
     db_async.expire_all()
     assert await db_async.scalar(select(Role.id).where(Role.name == new_name)) is None
     kept = await db_async.get(Role, console_id)
-    assert kept is not None and kept.description == description
+    assert kept is not None
+    assert kept.description == description
     plain = await db_async.get(Role, ordinary_id)
-    assert plain is not None and plain.name == ordinary_name
+    assert plain is not None
+    assert plain.name == ordinary_name
     role_actions = ("role_create", "role_update", "role_delete")
     assert (
         await db_async.scalar(
@@ -1424,3 +1444,248 @@ async def test_product_access_policy_write_needs_step_up(
     portal = await make_admin(db_async, app_name="gaa-admin")
     exempt = await async_client.put(url, json={"grade_ids": []}, headers=portal.headers)
     assert exempt.status_code == 200, exempt.text
+
+
+# --- reactivating an account that holds console access (#3453) ---------------------
+
+
+async def _deactivated_holder(
+    db: AsyncSession, *, role: Role | None, as_link: bool = False
+) -> User:
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment, UserRoleLink
+
+    target = await make_user(db)
+    if role is not None and as_link:
+        db.add(UserRoleLink(user_id=target.id, role_id=role.id))
+    elif role is not None:
+        db.add(
+            UserRoleAssignment(
+                organisation_id="gaa",
+                user_id=target.id,
+                role_id=role.id,
+                scope=RoleAssignmentScope.SELF,
+            )
+        )
+    target.is_active = False
+    db.add(target)
+    await db.commit()
+    return target
+
+
+async def _is_active(db: AsyncSession, user: User) -> bool:
+    await db.refresh(user)
+    return user.is_active
+
+
+@pytest.mark.parametrize("as_link", [False, True])
+async def test_portal_session_cannot_reactivate_a_console_role_holder(
+    async_client, db_async: AsyncSession, as_link: bool
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await _deactivated_holder(db_async, role=console, as_link=as_link)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_unstepped_console_session_cannot_reactivate_a_console_role_holder(
+    async_client, db_async: AsyncSession
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async)
+    target = await _deactivated_holder(db_async, role=console)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_a_role_with_the_console_access_key_counts_as_console_access(
+    async_client, db_async: AsyncSession
+) -> None:
+    from src.auth.models import RolePermissionLink
+
+    await _console_role(db_async)
+    key = await db_async.scalar(
+        select(Permission).where(Permission.key == step_up.CONSOLE_ACCESS_KEY)
+    )
+    assert key is not None
+    keyed = Role(name=f"plain-{uuid.uuid4().hex[:8]}")
+    db_async.add(keyed)
+    await db_async.flush()
+    db_async.add(RolePermissionLink(role_id=keyed.id, permission_id=key.id))
+    await db_async.commit()
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await _deactivated_holder(db_async, role=keyed)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_a_stepped_up_console_session_may_reactivate_a_console_role_holder(
+    async_client, db_async: AsyncSession
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await _deactivated_holder(db_async, role=console)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    assert await _is_active(db_async, target) is True
+
+
+async def test_portal_session_still_reactivates_an_account_without_console_roles(
+    async_client, db_async: AsyncSession
+) -> None:
+    ordinary = Role(name=f"plain-{uuid.uuid4().hex[:8]}")
+    db_async.add(ordinary)
+    await db_async.commit()
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    with_role = await _deactivated_holder(db_async, role=ordinary)
+    without_role = await _deactivated_holder(db_async, role=None)
+    for target in (with_role, without_role):
+        response = await async_client.patch(
+            f"/api/v1/auth/users/{target.id}",
+            json={"is_active": True},
+            headers=admin.headers,
+        )
+        assert response.status_code == 200, response.text
+        assert await _is_active(db_async, target) is True
+
+
+async def test_portal_session_may_still_deactivate_a_console_role_holder(
+    async_client, db_async: AsyncSession
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async)
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment
+
+    db_async.add(
+        UserRoleAssignment(
+            organisation_id="gaa",
+            user_id=target.id,
+            role_id=console.id,
+            scope=RoleAssignmentScope.SELF,
+        )
+    )
+    await db_async.commit()
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": False},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_portal_session_cannot_reactivate_an_inactive_superuser(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await make_user(db_async, superuser=True)
+    target.is_active = False
+    db_async.add(target)
+    await db_async.commit()
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_a_stepped_up_console_session_may_reactivate_an_inactive_superuser(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await make_user(db_async, superuser=True)
+    target.is_active = False
+    db_async.add(target)
+    await db_async.commit()
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    assert await _is_active(db_async, target) is True
+
+
+async def test_reactivation_sent_with_other_portal_fields_is_still_refused(
+    async_client, db_async: AsyncSession
+) -> None:
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await _deactivated_holder(db_async, role=console)
+    before = target.first_name
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True, "first_name": "Renamed", "cms_access": "writer"},
+        headers=admin.headers,
+    )
+    assert _needs_step_up(response), response.text
+    await db_async.refresh(target)
+    assert target.is_active is False
+    assert target.first_name == before
+    assert target.cms_access != "writer"
+
+
+async def test_a_sid_less_token_cannot_reactivate_a_console_role_holder(
+    async_client, db_async: AsyncSession
+) -> None:
+    from datetime import timedelta
+
+    console = await _console_role(db_async)
+    admin = await make_user(db_async, superuser=True)
+    token = create_access_token(admin.id, expires_delta=timedelta(minutes=5))
+    target = await _deactivated_holder(db_async, role=console)
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert _needs_step_up(response), response.text
+    assert await _is_active(db_async, target) is False
+
+
+async def test_an_ended_console_assignment_does_not_need_step_up_to_reactivate(
+    async_client, db_async: AsyncSession
+) -> None:
+    from datetime import timedelta
+
+    from src.auth.models import UserRoleAssignment
+
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="gaa-admin")
+    target = await _deactivated_holder(db_async, role=console)
+    assignment = await db_async.scalar(
+        select(UserRoleAssignment).where(UserRoleAssignment.user_id == target.id)
+    )
+    assert assignment is not None
+    assignment.effective_to = utc_now() - timedelta(days=1)
+    db_async.add(assignment)
+    await db_async.commit()
+    response = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        json={"is_active": True},
+        headers=admin.headers,
+    )
+    assert response.status_code == 200, response.text
+    assert await _is_active(db_async, target) is True

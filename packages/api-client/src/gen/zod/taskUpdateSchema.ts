@@ -11,5 +11,5 @@ export const taskUpdateSchema = z.object({
   frequency: janitorialFrequencySchema,
   mode: z.union([z.string().max(40), z.null()]).optional(),
   active: z.boolean(),
-  expectedRevision: z.int().min(1),
+  expectedRevision: z.int().min(1).max(2147483647),
 });

@@ -277,7 +277,8 @@ async def test_account_page_join_requests_admin_access(async_client, db_async, s
     assert joined.status_code == 200, joined.text
     assert joined.json() == {"joined": False, "pending": True}
     await db_async.refresh(user)
-    assert user.staff_access_requested_at is not None and user.registration_pending
+    assert user.staff_access_requested_at is not None
+    assert user.registration_pending
 
 
 async def test_cms_is_granted_not_joined(async_client, db_async, seeded, monkeypatch):
@@ -315,7 +316,8 @@ async def test_list_offers_only_apps_a_person_can_use_or_join(
     }
     _, secret = await _public_account(db_async)
     apps = _by_key(await _list(async_client, secret))
-    assert "events" in apps and apps["events"]["can_join"] is True
+    assert "events" in apps
+    assert apps["events"]["can_join"] is True
     for staff_key in ("gaa-admin", "barrels-admin", "cms"):
         assert staff_key not in apps
     assert all(

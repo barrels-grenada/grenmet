@@ -11,8 +11,10 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
-  // CSP is Report-Only until a clean report window (docs/security.md). Outside
-  // production the helper returns no headers, and Next rejects an empty rule.
+  // The CSP is set per request by src/proxy.ts (nonce, Report-Only until a
+  // clean report window, docs/security.md). This rule keeps only the
+  // Reporting-Endpoints header; outside production the helper returns none,
+  // and Next rejects an empty rule.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "gmsdash",

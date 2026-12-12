@@ -62,7 +62,7 @@ export function casesChangeActionStatusMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Open, done, verified. Verifying needs the approve key and is done by someone other than the action's owner.
+ * @description Open, done, verified. Verifying needs the verify key and is done by someone other than the action's owner.
  * @summary Mark a corrective action done, verified or open again
  * {@link /api/v1/cases/org/:programme/cases/:case_id/actions/:action_id/status}
  */

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { publishReviewStatus } from "./github-app-status.mjs";
 import { createReviewReceipt } from "./review-receipt.mjs";
 import {
@@ -43,7 +44,6 @@ import {
   writeAdvisoryReviewCache,
   writeBranchSyncConflicts,
 } from "./review-worker.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -173,6 +173,98 @@ test("only same-repository open dev PRs are eligible; drafts require explicit se
     assert.equal(eligible(promoted), false);
     assert.equal(eligible(promoted, false, true), true);
   }
+});
+
+test("CI is judged by the newest run of each check (#3522)", () => {
+  const run = (name, conclusion, startedAt, status = "COMPLETED") => ({
+    conclusion,
+    name,
+    startedAt,
+    status,
+  });
+  const other = run("Build Web Apps", "SUCCESS", "2026-12-11T08:00:00Z");
+  const old = "2026-12-11T08:00:00Z";
+  const recent = "2026-12-11T08:05:00Z";
+  // old failure or cancelled run + newer success = green, in either list order
+  for (const first of ["FAILURE", "CANCELLED"]) {
+    assert.deepEqual(
+      ciBlockers(
+        [
+          run("CI Success", first, old),
+          run("CI Success", "SUCCESS", recent),
+          other,
+        ],
+        CI
+      ),
+      []
+    );
+    assert.deepEqual(
+      ciBlockers(
+        [
+          run("CI Success", "SUCCESS", recent),
+          run("CI Success", first, old),
+          other,
+        ],
+        CI
+      ),
+      []
+    );
+  }
+  // old success + newer failure = blocked
+  assert.deepEqual(
+    ciBlockers(
+      [
+        run("CI Success", "SUCCESS", old),
+        run("CI Success", "FAILURE", recent),
+        other,
+      ],
+      CI
+    ),
+    ["CI Success"]
+  );
+  // a newer run still going = wait
+  assert.deepEqual(
+    ciBlockers(
+      [
+        run("CI Success", "SUCCESS", old),
+        run("CI Success", null, recent, "IN_PROGRESS"),
+        other,
+      ],
+      CI
+    ),
+    ["CI Success"]
+  );
+});
+
+test("a newer queued run waits and another workflow's success hides nothing (#3522)", () => {
+  const done = {
+    conclusion: "SUCCESS",
+    name: "CI Success",
+    startedAt: "2026-12-11T08:00:00Z",
+    status: "COMPLETED",
+  };
+  const queued = {
+    conclusion: null,
+    name: "CI Success",
+    startedAt: "0001-01-01T00:00:00Z",
+    status: "QUEUED",
+  };
+  const other = { ...done, name: "Build Web Apps" };
+  assert.deepEqual(ciBlockers([done, queued, other], CI), ["CI Success"]);
+  assert.deepEqual(ciBlockers([queued, done, other], CI), ["CI Success"]);
+  const failedInA = {
+    ...done,
+    conclusion: "FAILURE",
+    workflowName: "A",
+  };
+  const passedInB = {
+    ...done,
+    startedAt: "2026-12-11T08:05:00Z",
+    workflowName: "B",
+  };
+  assert.deepEqual(ciBlockers([failedInA, passedInB, other], CI), [
+    "CI Success",
+  ]);
 });
 
 test("missing, pending, failed or skipped required CI blocks review", () => {

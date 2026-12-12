@@ -63,7 +63,7 @@ Exit code 0 means the listed fields match within the encoded resolution; exit
 code 1 prints differences as JSON. Use the **actual source CSV for that BUFR**
 when checking a live SURFACE publication. This is a transfer check, not a full
 WMO-No. 306 compliance assessment. See
-[`docs/operations/code-conformance.md`](../../docs/operations/code-conformance.md).
+[`docs/operations/eregister-wmo-conformance.md`](../../docs/operations/eregister-wmo-conformance.md).
 
 Webapp alternative: `http://localhost/wis2box-webapp` (dataset editor +
 station editor, token from step 2). Useful later for adding stations with

@@ -4,7 +4,9 @@ Converts a monthly duty-roster PDF into the versioned JSON interchange file that
 the hosted HR system ingests.
 
 **PDFs never reach the server.** Conversion is a local, human-run step: convert,
-read the validation report, then upload the JSON. This keeps PDF parsing (and its
+read the validation report, then import the JSON with
+`apps/api/fastapi/scripts/import_roster_json.py` (`--dry-run` first; rosters land
+as DRAFT for review). This keeps PDF parsing (and its
 CPU cost and layout fragility) out of the API image, so a template change is a
 desk annoyance rather than a production incident.
 

@@ -14,10 +14,10 @@ describe("import page", () => {
     gate.requireDeskGate.mockReset();
   });
 
-  it("shows no access and no form to an account without create permission", async () => {
+  it("shows no access and no form to an account without the import permission", async () => {
     gate.requireDeskGate.mockResolvedValue({
       email: "viewer@example.org",
-      permissions: { create: false, read: true },
+      permissions: { importAlert: false, read: true },
       status: "staff",
     });
     render(await ImportWarningPage());
@@ -34,10 +34,10 @@ describe("import page", () => {
     expect(screen.getByText("No access to CAP warnings")).toBeInTheDocument();
   });
 
-  it("renders the heading and form for an account that may create", async () => {
+  it("renders the heading and form for an account that may import", async () => {
     gate.requireDeskGate.mockResolvedValue({
       email: "forecaster@example.org",
-      permissions: { create: true, read: true },
+      permissions: { importAlert: true, read: true },
       status: "staff",
     });
     render(await ImportWarningPage());

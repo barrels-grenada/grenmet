@@ -11,6 +11,7 @@ from src.auth.models import User
 from src.auth.utils import get_password_hash
 from src.baseline.service import list_staff
 from src.utils.datetime import utc_now
+from tests.auth.agreed import AGREED
 from tests.factories import make_user
 
 PASSWORD = "Public-password-123!"
@@ -184,7 +185,12 @@ def fixed_code(monkeypatch):
 async def _code_sign_in(async_client, email, code="123456"):
     await async_client.post(
         "/api/v1/auth/email-code/start",
-        json={"email": email, "first_name": "Kezia", "last_name": "Mitchell"},
+        json={
+            "email": email,
+            "first_name": "Kezia",
+            "last_name": "Mitchell",
+            **AGREED,
+        },
     )
     return await async_client.post(
         "/api/v1/auth/email-code/verify", json={"email": email, "code": code}

@@ -97,6 +97,11 @@ class Purpose:
     #: since lost the key (or never had it) could still fetch a file whose id they
     #: once saw. ``None`` keeps the organisation-member rule (Events and Bookings).
     read_key: str | None = None
+    #: Sign-in apps (``auth.apps`` keys) whose app-scoped tokens may also upload this
+    #: purpose, for a product whose phone app signs in under its own key: the cleaner
+    #: signs in to ``janitor`` and uploads for the ``janitorial`` product. Empty means
+    #: only a token for ``app`` itself (or a general account token).
+    sign_in_apps: frozenset[str] = frozenset()
 
 
 PURPOSES: dict[str, Purpose] = {
@@ -147,6 +152,17 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="incidents.incidents.read",
+    ),
+    # Janitor photo proof (#2892): a cleaner's photo belongs to the contractor's
+    # organisation, which must hold the janitorial product. Private, metadata stripped.
+    "janitorial-photo": Purpose(
+        app="janitorial",
+        max_bytes=10 * 1024 * 1024,
+        public=False,
+        strip_metadata=True,
+        max_pixels=OPS_PHOTO_MAX_PIXELS,
+        read_key="janitorial.photos.read",
+        sign_in_apps=frozenset({"janitor"}),
     ),
 }
 
@@ -213,14 +229,23 @@ def validate_request(body: UploadRequest) -> Purpose:
     return purpose
 
 
+def _require_token_app(context: UploadContext, purpose: Purpose) -> None:
+    """An app-scoped token uploads only for its own app, or for a purpose that names
+    its sign-in app (``Purpose.sign_in_apps``)."""
+    token_app = context.token_app
+    if token_app is None or token_app == purpose.app:
+        return
+    if token_app not in purpose.sign_in_apps:
+        raise UploadAppError()
+
+
 async def create_upload(
     session: AsyncSession, context: UploadContext, body: UploadRequest
 ) -> tuple[OrgUpload, str]:
     """Record a pending upload and return it with its presigned PUT URL."""
     _require_configured()
-    validate_request(body)
-    if context.token_app is not None and context.token_app != body.app:
-        raise UploadAppError()
+    purpose = validate_request(body)
+    _require_token_app(context, purpose)
     if not auth_apps.is_registered(body.app):
         # A platform product has no sign-in of its own; the organisation must hold it.
         await org_service.require_app_enabled(
@@ -319,8 +344,12 @@ async def complete_upload(
     router has committed (``None`` when there is nothing to discard)."""
     _require_configured()
     row = await _own_upload(session, context.org.organisation_id, upload_id, lock=True)
-    if context.token_app is not None and context.token_app != row.app:
-        raise UploadAppError()
+    purpose = PURPOSES.get(row.purpose)
+    if purpose is None:
+        if context.token_app is not None and context.token_app != row.app:
+            raise UploadAppError()
+    else:
+        _require_token_app(context, purpose)
     if row.status == UploadStatus.COMPLETE.value:
         return row, None
     if row.expires_at < utc_now():
@@ -395,6 +424,34 @@ async def private_read_url(
     return row
 
 
+async def authorised_private_link(
+    file_id: uuid.UUID, *, organisation_id: str, purpose: str
+) -> str:
+    """Presigned GET for a completed private file whose reader the *caller* has
+    already authorised, else 404.
+
+    For a domain that decides who may see its own records' files (janitorial problem
+    photos: a supervisor with building access is not a member of the contractor's
+    organisation). It skips the organisation-membership and ``read_key`` checks of
+    ``private_read_url`` and nothing else: the file must belong to ``organisation_id``,
+    be of ``purpose`` and be complete, and the caller must have checked access to the
+    record that holds the reference first. Never call it with a file id from a client.
+    """
+    async with async_session_factory() as session:
+        row = await session.get(OrgUpload, file_id)
+    if (
+        row is None
+        or row.organisation_id != organisation_id
+        or row.purpose != purpose
+        or row.status != UploadStatus.COMPLETE.value
+    ):
+        raise NotFoundError("File not found")
+    _require_configured()
+    return storage.storage_service.presigned_download_url(
+        row.object_key, expires_in=PRIVATE_READ_SECONDS
+    )
+
+
 async def public_read_url(session: AsyncSession, file_id: uuid.UUID) -> str:
     """Presigned GET for a completed file of a public purpose, else 404.
 
@@ -462,9 +519,16 @@ async def lock_usable(
 
 
 async def file_is_usable(
-    file_id: uuid.UUID, *, organisation_id: str, purpose: str
+    file_id: uuid.UUID,
+    *,
+    organisation_id: str,
+    purpose: str,
+    uploader_id: uuid.UUID | None = None,
 ) -> bool:
     """Whether ``file_id`` is a completed upload of ``purpose`` for this organisation.
+
+    With ``uploader_id`` the upload must also have been started by that account, so a
+    caller cannot attach a file another member of the organisation uploaded.
 
     For other domains (Events) that store a file id without a cross-database key.
     """
@@ -475,4 +539,5 @@ async def file_is_usable(
         and row.organisation_id == organisation_id
         and row.purpose == purpose
         and row.status == UploadStatus.COMPLETE.value
+        and (uploader_id is None or row.created_by_user_id == uploader_id)
     )

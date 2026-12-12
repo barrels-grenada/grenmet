@@ -14,16 +14,54 @@ another status change, and the baseline SELF-scope staff role is kept by
 """
 
 import logging
+import uuid
 from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.assignments import end_assignments_for_employment
+from src.auth.assignments import (
+    end_assignments_for_employment,
+    legacy_link_role_ids_ended_by_employment_end,
+    role_ids_ended_by_employment_end,
+)
+from src.baseline.console_guard import (
+    TRUSTED,
+    ConsoleCheck,
+    Trusted,
+    check_console_roles,
+)
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
+
+
+async def roles_ended_by_employment_change(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    organisation_id: str,
+    organisation_wide: bool,
+    employment_stops: bool,
+) -> list[uuid.UUID]:
+    """Every role a transfer, status change or end date would stop (#3344): the live
+    assignments ``end_assignments_for_employment`` ends and, when the employment
+    itself stops being live, the legacy ``user_role`` links that then stop working.
+    Read-only, for the console step-up check before the write."""
+    role_ids = set(
+        await role_ids_ended_by_employment_end(
+            session,
+            user_id=user_id,
+            organisation_id=organisation_id,
+            organisation_wide=organisation_wide,
+        )
+    )
+    if employment_stops:
+        role_ids.update(
+            await legacy_link_role_ids_ended_by_employment_end(session, user_id=user_id)
+        )
+    return list(role_ids)
 
 
 async def set_employment_status(
@@ -32,6 +70,7 @@ async def set_employment_status(
     employment: EmploymentRecord,
     status: EmploymentStatus,
     organisation_wide: bool,
+    console_guard: ConsoleCheck,
 ) -> bool:
     """Move a record to ``status``; any change ends the person's roles there.
 
@@ -40,9 +79,24 @@ async def set_employment_status(
     endings land together. ``organisation_wide`` is passed through to
     ``end_assignments_for_employment`` and must be decided by the caller: a
     department-scope actor must not end organisation-wide (ALL) roles (#794).
+
+    ``console_guard`` is required (#3344): a callable that checks the roles this change
+    ends before any write, or ``TRUSTED`` for the daily job and for a caller that
+    checked a wider set itself.
     """
     if employment.status == status:
         return False
+    if not isinstance(console_guard, Trusted):
+        await check_console_roles(
+            console_guard,
+            await roles_ended_by_employment_change(
+                session,
+                user_id=employment.user_id,
+                organisation_id=employment.organisation_id,
+                organisation_wide=organisation_wide,
+                employment_stops=status != EmploymentStatus.ACTIVE,
+            ),
+        )
     employment.status = status
     employment.updated_at = utc_now()
     session.add(employment)
@@ -90,6 +144,8 @@ async def end_due_employments(session: AsyncSession, *, today: date) -> int:
                     employment=record,
                     status=EmploymentStatus.TERMINATED,
                     organisation_wide=True,
+                    # No actor: the daily job ends what the end date ended.
+                    console_guard=TRUSTED,
                 )
         except Exception:
             failed += 1

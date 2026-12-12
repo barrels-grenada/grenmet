@@ -76,7 +76,7 @@ async def test_a_wipay_payment_is_not_platform_money(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     intent_id = await _prove_sandbox(db_async, async_client, org)
     assert (
         await _charges(db_async, intent_id) == 1
@@ -103,7 +103,7 @@ async def test_a_wipay_payment_is_not_platform_money(
 async def test_an_org_admin_cannot_create_a_wipay_intent_directly(
     db_async: AsyncSession, async_client: httpx.AsyncClient, wipay_env
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    _org, _admin, headers = await _org_with_wipay(db_async, async_client)
     response = await async_client.post(
         f"{API}/org/intents",
         headers=headers,
@@ -127,7 +127,7 @@ async def test_a_new_environment_clears_the_approval_and_a_new_secret_resets_bot
     async_client: httpx.AsyncClient,
     mfa_admin,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     _, superuser = await mfa_admin()
     await _prove_sandbox(db_async, async_client, org)
     approved = await async_client.post(
@@ -146,7 +146,8 @@ async def test_a_new_environment_clears_the_approval_and_a_new_secret_resets_bot
     )
     assert live.status_code == 200, live.text
     row = await _row(db_async, org.id)
-    assert row.live_approved_at is None and row.sandbox_verified_at is not None
+    assert row.live_approved_at is None
+    assert row.sandbox_verified_at is not None
 
     # live -> sandbox -> live again needs a new approval.
     back = await async_client.put(
@@ -173,7 +174,8 @@ async def test_a_new_environment_clears_the_approval_and_a_new_secret_resets_bot
         },
     )
     row = await _row(db_async, org.id)
-    assert row.live_approved_at is None and row.sandbox_verified_at is None
+    assert row.live_approved_at is None
+    assert row.sandbox_verified_at is None
 
 
 # --- C: webhook limits -----------------------------------------------------------------
@@ -197,7 +199,7 @@ async def test_a_credential_blob_without_its_api_key_is_a_503_not_a_crash(
     async_client: httpx.AsyncClient,
     org_secret_keys: list[str],
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     account = await _row(db_async, org.id)
@@ -227,7 +229,7 @@ async def test_in_production_the_sandbox_takes_no_customer_payment(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     assert not await wipay.is_ready(db_async, org.id)
     with pytest.raises(ProviderUnavailableError):
@@ -247,7 +249,7 @@ async def test_outside_production_the_sandbox_is_ready(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
     assert await wipay.is_ready(db_async, org.id)
 
@@ -259,7 +261,7 @@ async def test_the_sandbox_is_not_ready_without_a_return_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # #2124 item 8: checkout needs the return address, so Bookings must not pick WiPay.
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
     monkeypatch.setattr(payments_settings, "WIPAY_RESPONSE_URL", None)
     assert not await wipay.is_ready(db_async, org.id)
@@ -271,7 +273,7 @@ async def test_in_production_the_test_checkout_proves_the_sandbox(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     response = await async_client.post(
         f"{API}/org/merchant-accounts/wipay/test-checkout", headers=headers
@@ -299,7 +301,7 @@ async def test_in_production_the_test_checkout_proves_the_sandbox(
 async def test_the_test_checkout_needs_a_sandbox_account(
     db_async: AsyncSession, async_client: httpx.AsyncClient, wipay_env
 ) -> None:
-    org, admin, headers = await _org_with_wipay(
+    _org, _admin, headers = await _org_with_wipay(
         db_async, async_client, environment="live"
     )
     response = await async_client.post(
@@ -317,7 +319,7 @@ async def test_a_wipay_refund_on_a_disabled_account_is_409_and_leaves_no_refund_
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     await async_client.get(
@@ -358,7 +360,7 @@ async def test_a_replay_after_the_rail_is_disabled_returns_the_original(
     from src.payments import service as payments_service
     from src.payments.models import ProviderKey
 
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     payload = payment_schemas.PaymentIntentCreate(
         amount_minor=5000,
         provider=ProviderKey.WIPAY,
@@ -405,7 +407,7 @@ async def test_a_live_return_with_a_flipped_status_credits_nothing(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(
+    org, _admin, _headers = await _org_with_wipay(
         db_async, async_client, environment="live"
     )
     await _approve_live(db_async, org.id)
@@ -432,7 +434,7 @@ async def test_a_verified_live_return_waits_for_the_signed_webhook(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(
+    org, _admin, _headers = await _org_with_wipay(
         db_async, async_client, environment="live"
     )
     await _approve_live(db_async, org.id)
@@ -467,7 +469,7 @@ async def test_the_platform_ledger_count_ignores_wipay_in_the_reconciliation(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id = await _prove_sandbox(db_async, async_client, org)
     charges = await db_async.scalar(
         select(func.count())
@@ -507,7 +509,7 @@ async def test_the_test_checkout_returns_to_the_studio_settings_page(
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     # Outside local, creating an account hashes the username with the pepper (#2685).
     monkeypatch.setattr(settings, "EMAIL_HASH_PEPPER", "test-pepper")
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     created = await async_client.post(
         f"{API}/org/merchant-accounts/wipay/test-checkout", headers=headers
     )
@@ -538,7 +540,7 @@ async def test_a_verified_return_without_an_address_never_answers_503(
     (#1671 item 6): the capture is committed and the page names no address."""
     from src.payments import return_urls
 
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     monkeypatch.setattr(return_urls, "resolve", lambda *_args, **_kwargs: None)
@@ -567,7 +569,7 @@ async def test_a_sandbox_proof_needs_a_sandbox_account(
     """A sandbox payment whose account has since gone live proves nothing about live."""
     from src.payments.providers import wipay as wipay_module
 
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     account = await _row(db_async, org.id)

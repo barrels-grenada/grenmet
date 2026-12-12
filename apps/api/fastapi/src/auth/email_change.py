@@ -1,34 +1,32 @@
-"""Proof for changing the account email (issue #1535).
+"""Changing the account email (issues #1535, #3083).
 
-Changing ``User.email`` moves every later password reset and code sign-in to a new
-address, so the change must prove the current sign-in in the same request:
-
-* an account with a password proves it with ``current_password``;
-* an account with no password (``password_setup_pending``, code sign-in only) proves
-  it with ``email_code``, a six-digit code emailed to the CURRENT address by
-  ``POST /auth/users/me/email-change/code`` (the code store and mail of sign-in).
+``User.email`` is the sign-in and reset identity, so a new address is never used until
+it is proven. The person first passes "Confirm it's you" (``require_recent_sign_in``),
+then ``POST /auth/users/me/email-change/code`` mails a six-digit code to the NEW
+address, and ``PATCH /auth/users/me`` with that ``email_code`` switches to it. Until
+then the old address stays the sign-in and reset identity; the pending address lives
+only in the code's challenge row. The code proves the mailbox, so the new address is
+marked verified.
 
 Wrong guesses count against the sign-in lockout (``lockout.record_sign_in_failure``
-with the ``SIGNED_IN`` address, so ``LOGIN_MAX_FAILED_ATTEMPTS`` wrong guesses lock
-both this and the password proofs of the session). Every attempt to change the email counts against
-``ATTEMPT_LIMIT`` for the account. Once the change is saved, the old address is told
-through the notifications outbox (``notify_old_address``), in the same transaction.
+with the ``SIGNED_IN`` address). Every send and every change counts against
+``ATTEMPT_LIMIT`` for the account, so a taken address (409) cannot be probed without
+limit. Once the change is saved, the old address is told through the notifications
+outbox (``notify_old_address``), in the same transaction.
 """
 
 import logging
 
 from fastapi.concurrency import run_in_threadpool
 from limits import parse
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import app_service
-from src.auth.account_security import has_usable_password
 from src.auth.exceptions import (
     AccountLockedError,
-    CurrentPasswordIncorrectError,
     EmailChangeProofRequiredError,
     EmailChangeRateLimitedError,
-    EmailChangeUsesPasswordError,
 )
 from src.auth.lockout import (
     SIGNED_IN,
@@ -40,7 +38,8 @@ from src.auth.lockout import (
     sign_in_locked,
 )
 from src.auth.models import User
-from src.auth.utils import verify_password_async
+from src.auth.modern_models import AuthChallenge
+from src.auth.user_queries import get_user_by_email
 from src.email_config import email_settings
 from src.exceptions import AppException
 from src.notifications import service as notification_service
@@ -55,7 +54,7 @@ CODE_APP_LABEL = "account"
 #: Generic on purpose: this code can move a passwordless account to a new
 #: mailbox, so it never appears in a lock-screen preview (docs/security.md).
 CODE_SUBJECT = "Your email change code"
-CODE_SENT_MESSAGE = "We sent a 6-digit code to your current email address."
+CODE_SENT_MESSAGE = "If that address can be used, we sent a 6-digit code to it."
 # Attempts to change the email, per account. Counted before the proof is checked.
 ATTEMPT_LIMIT = "10/hour"
 ATTEMPT_BUCKET = "email-change"
@@ -87,70 +86,86 @@ async def _within_attempt_limit(user: User) -> bool:
         return True
 
 
-async def require_proof(
-    *,
-    session: AsyncSession,
-    user: User,
-    current_password: str | None,
-    email_code: str | None,
-) -> None:
-    """Raise unless this request proves the current sign-in (see the module docstring).
-
-    The caller changes the email only when this returns. A password proof is checked
-    with the password hash; a code proof consumes the code, so the caller must commit."""
-    if await sign_in_locked(user.email, SIGNED_IN):
-        raise AccountLockedError()
+async def require_attempt(user: User) -> None:
+    """Count one attempt to change this account's email; 429 once the limit is used
+    up. Called for every send of a code and every change, so the 409 on a taken
+    address cannot be asked without limit."""
     if not await _within_attempt_limit(user):
         raise EmailChangeRateLimitedError()
-    if has_usable_password(user):
-        if not current_password:
-            raise EmailChangeProofRequiredError(by_code=False)
-        if not await verify_password_async(current_password, user.hashed_password):
-            await record_sign_in_failure(user.email, SIGNED_IN)
-            raise CurrentPasswordIncorrectError()
-    else:
-        if not email_code:
-            raise EmailChangeProofRequiredError(by_code=True)
-        try:
-            await app_service._verify_code(
-                session,
-                purpose=CODE_PURPOSE,
-                target=user.email,
-                code=email_code,
-            )
-        except AppException:
-            await record_sign_in_failure(user.email, SIGNED_IN)
-            raise
-    await reset_sign_in(user.email, SIGNED_IN)
 
 
-async def start_code(*, session: AsyncSession, user: User) -> None:
-    """Email a code to the account's current address, for a change of email.
+async def start_code(*, session: AsyncSession, user: User, new_email: str) -> None:
+    """Email a code to the NEW address; the address changes only once it is proven.
 
-    Only for an account with no password: a password account proves with its password.
-    Limited per mailbox by the same cooldown and hourly cap as sign-in codes."""
-    if has_usable_password(user):
-        raise EmailChangeUsesPasswordError()
-    key = normalised_address(user.email)
+    The reply is the same whether or not another account already uses the address, so
+    it is not a way to find registered addresses: for a taken address nothing is sent
+    and the change later fails as a wrong code. Counted against ``ATTEMPT_LIMIT``
+    (429, it is the account's own limit) and limited per mailbox by the same cooldown
+    and hourly cap as sign-in codes, which answer 200 and send nothing."""
+    await require_attempt(user)
+    key = normalised_address(new_email)
+    # A mailbox that is cooling down or capped gets the same 200 as success and no
+    # mail, so the reply says nothing about a code recently sent to it.
     if not await email_code_cooldown.allow(key):
-        raise EmailChangeRateLimitedError(
-            "Wait a minute before asking for another code."
-        )
+        return
     if not await email_code_send_limit.allow(key):
-        raise EmailChangeRateLimitedError(
-            "Too many codes were requested. Try again later."
-        )
+        return
+    if new_email.casefold() == user.email.casefold():
+        return
+    if await get_user_by_email(session=session, email=new_email) is not None:
+        return
     code = await app_service._issue_code(
-        session, purpose=CODE_PURPOSE, target=user.email, user_id=user.id
+        session, purpose=CODE_PURPOSE, target=new_email, user_id=user.id
     )
     await session.commit()
     # Sent after the commit, in the background, like the sign-in code: the code is
     # held only in memory and in its hash, never in the outbox.
     app_service._schedule_code_email(
-        email=user.email,
+        email=new_email,
         app_label=CODE_APP_LABEL,
         code=code,
         subject=CODE_SUBJECT,
+    )
+
+
+async def require_new_address_code(
+    *, session: AsyncSession, user: User, new_email: str, email_code: str | None
+) -> None:
+    """Raise unless ``email_code`` is the live code sent to ``new_email`` for this
+    account. Single use, expiring, locked after repeated wrong guesses; the code is
+    used up here, so the caller must commit. Counts one attempt first."""
+    await require_attempt(user)
+    if await sign_in_locked(user.email, SIGNED_IN):
+        raise AccountLockedError()
+    if not email_code or not email_code.strip():
+        raise EmailChangeProofRequiredError()
+    try:
+        challenge = await app_service._verify_code(
+            session,
+            purpose=CODE_PURPOSE,
+            target=new_email,
+            code=email_code.strip(),
+            consume=False,
+        )
+    except AppException:
+        await record_sign_in_failure(user.email, SIGNED_IN)
+        raise
+    if challenge.user_id != user.id:
+        # Someone else asked for a code to this address: not this account's proof.
+        await record_sign_in_failure(user.email, SIGNED_IN)
+        raise AppException("That code is wrong or has expired. Request a new one.", 400)
+    await session.delete(challenge)
+    await reset_sign_in(user.email, SIGNED_IN)
+
+
+async def forget_pending_codes(session: AsyncSession, user: User) -> None:
+    """Delete every email-change code this account still has outstanding, so a code
+    sent to another address cannot finish a later change. Called when a change
+    completes, in the caller's transaction."""
+    await session.execute(
+        delete(AuthChallenge).where(
+            AuthChallenge.user_id == user.id, AuthChallenge.purpose == CODE_PURPOSE
+        )
     )
 
 

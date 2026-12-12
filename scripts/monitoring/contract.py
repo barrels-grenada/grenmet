@@ -385,16 +385,33 @@ def sign_in(spec, origin, creds, transport, app=""):
     except TransportError as error:
         return Session(problems=[f"request failed: {error}"])
     session = Session(status=reply.status, latency_ms=reply.latency_ms)
-    operation = spec["paths"][APP_SIGN_IN_PATH if app else SIGN_IN_PATH]["post"]
+    # Keep the session token from any 200 before judging, so a reply that fails
+    # the contract (or a contract without this path) is still signed out.
+    payload = {}
+    if reply.status == 200:
+        try:
+            payload = json.loads(reply.body)
+        except (ValueError, TypeError):
+            payload = {}
+        if isinstance(payload, dict) and isinstance(
+            payload.get("session_token"), str
+        ):
+            session.secret = payload["session_token"]
+    operation = spec["paths"].get(APP_SIGN_IN_PATH if app else SIGN_IN_PATH, {}).get(
+        "post"
+    )
+    if operation is None:
+        session.problems = ["the contract has no sign-in operation"]
+        return session
     session.problems, _gaps = judge(
         spec, operation, reply, signed_in=False, expect=[200]
     )
     if not session.problems:
-        payload = json.loads(reply.body)
-        session.token, session.secret = (
-            payload["access_token"],
-            payload["session_token"],
-        )
+        token = payload.get("access_token") if isinstance(payload, dict) else None
+        if not isinstance(token, str) or not token:
+            session.problems = ["sign-in reply has no access_token"]
+            return session
+        session.token = token
     return session
 
 
@@ -617,6 +634,17 @@ def call(
 # --- Runs ---
 
 
+def production_scope(config):
+    """The production allowlist (sweep.production): {"roles": [...], "paths": [...]}."""
+    scope = config.get("sweep", {}).get("production")
+    if not scope or not scope.get("paths"):
+        raise ValueError("sweep.production lists no paths")
+    roles = list(scope.get("roles", []))
+    if roles != ["member"]:
+        raise ValueError("sweep.production may only list the member role")
+    return {"roles": roles, "paths": list(scope["paths"])}
+
+
 def run_sweep(
     spec,
     config,
@@ -625,17 +653,42 @@ def run_sweep(
     environ=None,
     sleep=None,
     clock=time.monotonic,
+    scope=None,
 ):
-    """Return {roles, leftOut, refused, planned}. Never raises on a bad reply."""
+    """Return {roles, leftOut, refused, planned}. Never raises on a bad reply.
+
+    ``scope`` (production) limits the run to its paths and roles and turns app
+    sessions off: nothing outside the list is called, and no sign-in has a
+    side effect beyond the session itself.
+    """
     origin = checked_origin(origin)
+    warnings = []
     planned, left_out, refused = sweep_plan(spec, config)
+    if scope is not None:
+        wanted = set(scope["paths"])
+        left_out += [
+            {"path": c["path"], "reason": "not on the production list"}
+            for c in planned
+            if c["path"] not in wanted
+        ]
+        planned = [c for c in planned if c["path"] in wanted]
+        known = {c["path"] for c in planned}
+        absent = sorted(
+            path
+            for path in wanted
+            if path not in known and path not in {i["path"] for i in left_out}
+        )
+        warnings = [
+            f"{path} is on the production list but not in the contract" for path in absent
+        ]
     pause = config.get("sweep", {}).get("pauseSeconds", 0.1)
     roles = [{"role": "anonymous", "configured": True, "signIn": None, "results": []}]
     roles += [
         {"role": role, "configured": False, "signIn": None, "results": []}
         for role in config.get("roles", {})
+        if scope is None or role in scope["roles"]
     ]
-    routes = app_session_routes(config)
+    routes = {} if scope is not None else app_session_routes(config)
     for entry in roles:
         organisation, session, held = "", None, {}
         if entry["role"] != "anonymous":
@@ -646,6 +699,8 @@ def run_sweep(
             session = sign_in(spec, origin, creds, transport)
             entry["signIn"] = session.problems
             if session.problems:
+                # A 200 that failed the contract still opened a session.
+                sign_out(origin, session, transport)
                 continue
             organisation = creds["organisation"]
             held[""] = [session, clock()]
@@ -658,7 +713,9 @@ def run_sweep(
                         continue
                     app_session = sign_in(spec, origin, creds, transport, app=app)
                     entry["appSignIn"][app] = app_session.problems
-                    if not app_session.problems:
+                    if app_session.problems:
+                        sign_out(origin, app_session, transport)
+                    else:
                         held[app] = [app_session, clock()]
             unreachable = 0
             checks = []
@@ -716,6 +773,7 @@ def run_sweep(
         "leftOut": left_out,
         "refused": refused,
         "planned": len(planned),
+        "warnings": warnings,
     }
 
 
@@ -943,6 +1001,13 @@ def render_sweep(report, *, environment, contract_sha="", run_date=""):
             + ", ".join(cell(role) for role in missing)
             + ". See docs/operations/live-contract-checks.md.",
         ]
+    if report.get("warnings"):
+        lines += [
+            "",
+            "Warning (not failing): "
+            + "; ".join(cell(warning) for warning in report["warnings"])
+            + ".",
+        ]
     lines += [
         "",
         f"<details><summary>{len(report['leftOut'])} GET operations not called</summary>",
@@ -979,6 +1044,12 @@ def render_subset(results, *, environment, targets=None):
     return "\n".join(lines)
 
 
+def unconfigured_required(report, required):
+    """Roles that must hold an account for this run but do not (fail closed)."""
+    held = {entry["role"] for entry in report["roles"] if entry["configured"]}
+    return [role for role in required if role not in held]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--environment", choices=sorted(ORIGINS), required=True)
@@ -987,12 +1058,22 @@ def main(argv=None):
     parser.add_argument("--checks", type=Path, default=CHECKS)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--contract-sha", default="")
+    parser.add_argument(
+        "--require-roles",
+        default="",
+        help="comma-separated roles that must have an account; an unset one fails",
+    )
     args = parser.parse_args(argv)
     spec = json.loads(args.contract.read_text())
     config = json.loads(args.checks.read_text())
     origin = ORIGINS[args.environment]
     if args.mode == "sweep":
-        report = run_sweep(spec, config, origin, transport=urllib_transport)
+        scope = (
+            production_scope(config) if args.environment == "production" else None
+        )
+        report = run_sweep(
+            spec, config, origin, transport=urllib_transport, scope=scope
+        )
         summary = render_sweep(
             report,
             environment=args.environment,
@@ -1000,6 +1081,15 @@ def main(argv=None):
             run_date=datetime.now(UTC).date().isoformat(),
         )
         failed = bool(sweep_failures(report))
+        required = [r for r in args.require_roles.split(",") if r]
+        absent = unconfigured_required(report, required)
+        if absent:
+            failed = True
+            summary += (
+                "\n\nRequired role accounts are not configured (failed): "
+                + ", ".join(absent)
+                + f". Check the {args.environment}-contract environment."
+            )
     else:
         results = run_subset(spec, config, origin, transport=urllib_transport)
         summary = render_subset(

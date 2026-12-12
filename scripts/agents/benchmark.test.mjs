@@ -679,7 +679,7 @@ test("a run must name its model, directly or through a tier", () => {
   assert.equal(resolveModel({ agent: "codex", tier: "cheap" }), "gpt-6-luna");
   assert.equal(
     resolveModel({ agent: "codex", tier: "balanced" }),
-    "gpt-6.1-sol"
+    "gpt-6-luna"
   );
   assert.deepEqual(Object.keys(MODEL_TIERS).sort(), ["balanced", "cheap"]);
   assert.throws(() => resolveModel({ agent: "claude" }), NEEDS_MODEL);

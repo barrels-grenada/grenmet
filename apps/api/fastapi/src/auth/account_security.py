@@ -119,23 +119,34 @@ RECENT_SIGN_IN_WINDOW = timedelta(minutes=10)
 #: Stable code in the 403 body's ``code`` field; the sentence is for people.
 RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required"
 RECENT_SIGN_IN_MESSAGE = (
-    "For your safety, sign in again before deleting your account. Deleting needs "
-    "a sign-in from the last 10 minutes."
+    "For your safety, confirm it's you before deleting your account. Deleting needs "
+    "a sign-in or a confirmation from the last 10 minutes."
 )
 
 
-def recent_sign_in_required_error() -> AppException:
-    error = AppException(RECENT_SIGN_IN_MESSAGE, 403)
+def recent_sign_in_required_error(message: str | None = None) -> AppException:
+    error = AppException(message or RECENT_SIGN_IN_MESSAGE, 403)
     error.extra = {"code": RECENT_SIGN_IN_REQUIRED_CODE}
     return error
 
 
-async def require_recent_sign_in(session: AsyncSession, user: User, token: str) -> None:
+async def require_recent_sign_in(
+    session: AsyncSession,
+    user: User,
+    token: str,
+    *,
+    accept_confirmation: bool = True,
+) -> None:
     """Refuse (403, ``recent_sign_in_required``) unless the token's session belongs
-    to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago.
+    to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago,
+    or confirmed it's you (``confirm_identity``) within ``AUTH_STEP_UP_MAX_AGE_MINUTES``.
 
     A token with no session id (``POST /auth/token``) cannot prove when the person
-    signed in, so it is refused too."""
+    signed in, so it is refused too.
+
+    ``accept_confirmation=False`` ignores the confirm stamp: that proof can be earned
+    without a second factor (password or emailed code only), so changes to the second
+    factor itself (passkeys, ADR-0082 decision 7) need a real recent sign-in."""
     try:
         sid = decode_access_token(token).get("sid")
         session_id = uuid.UUID(str(sid)) if sid is not None else None
@@ -147,8 +158,42 @@ async def require_recent_sign_in(session: AsyncSession, user: User, token: str) 
     if login_session is None or login_session.user_id != user.id:
         raise recent_sign_in_required_error()
     signed_in = login_session.signed_in_at or login_session.created_at
-    if utc_now() - signed_in > RECENT_SIGN_IN_WINDOW:
-        raise recent_sign_in_required_error()
+    if utc_now() - signed_in <= RECENT_SIGN_IN_WINDOW:
+        return
+    # "Confirm it's you" (#3083): a proof on this session within the step-up window
+    # counts like a recent sign-in, so no one has to sign in again.
+    from src.auth import step_up
+
+    if accept_confirmation and step_up.is_fresh(login_session.identity_confirmed_at):
+        return
+    raise recent_sign_in_required_error()
+
+
+async def require_confirmation(
+    session: AsyncSession, user: User, token: str, *, message: str | None = None
+) -> None:
+    """Refuse (403, ``recent_sign_in_required``) unless this session holds a live
+    "Confirm it's you" stamp (``confirm_identity``).
+
+    Stricter than ``require_recent_sign_in``: a sign-in under ten minutes old does not
+    count, because it may have used a recovery code or have been opened before
+    two-step was set up. Turning two-step off and new recovery codes need this. Only
+    ``session.identity_confirmed_at`` counts: not the admin authenticator step-up
+    (``step_up_verified_at``, which a console session also holds) and not a passkey's
+    stamp. ``message`` replaces the sentence in the 403 (the code is the same)."""
+    try:
+        sid = decode_access_token(token).get("sid")
+        session_id = uuid.UUID(str(sid)) if sid is not None else None
+    except jwt.InvalidTokenError, ValueError:
+        session_id = None
+    login_session = await session.get(LoginSession, session_id) if session_id else None
+    if login_session is None or login_session.user_id != user.id:
+        raise recent_sign_in_required_error(message)
+    from src.auth import step_up
+
+    if step_up.is_fresh(login_session.identity_confirmed_at):
+        return
+    raise recent_sign_in_required_error(message)
 
 
 def has_usable_password(user: User) -> bool:
@@ -170,13 +215,21 @@ def make_recovery_codes(user: User) -> list[str]:
 
 
 async def new_recovery_codes(
-    session: AsyncSession, user: User, password: str | None, code: str
+    session: AsyncSession,
+    user: User,
+    password: str | None,
+    code: str | None,
+    email_code: str | None = None,
 ) -> list[str]:
     """Replace the recovery codes (ADR-0059 rule 3).
 
     A live authenticator code (or an unused recovery code) is always required. The
-    password is required only when the account has one; an email-code account has
-    nothing to check, so a value sent for it is ignored.
+    password is required only when the account has one; an email-code account sends
+    ``email_code`` (from ``POST .../2fa/code``) instead, as turning two-step off does,
+    so a recovery code alone cannot mint a fresh set (#3083).
+
+    ``code=None`` means the caller required a fresh "Confirm it's you" (#3083), which
+    already proved the password and the authenticator code; a value sent is checked.
     """
     if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
         str(user.id)
@@ -187,16 +240,28 @@ async def new_recovery_codes(
         )
     if not user.totp_enabled:
         raise AppException("Confirm your password and authenticator code", 400)
-    if has_usable_password(user) and (
-        not password or not await verify_password_async(password, user.hashed_password)
-    ):
-        await record_sign_in_failure(user.email, SIGNED_IN)
-        raise AppException("Confirm your password and authenticator code", 400)
-    if not await verify_factor(session, user, code):
-        await record_factor_failure(session, user)
-        raise AppException("Authenticator or recovery code was not accepted", 400)
-    await reset_sign_in(user.email, SIGNED_IN)
-    await factor_lockout.reset(str(user.id))
+    challenge = None
+    if code is not None:
+        if has_usable_password(user):
+            if not password or not await verify_password_async(
+                password, user.hashed_password
+            ):
+                await record_sign_in_failure(user.email, SIGNED_IN)
+                raise AppException("Confirm your password and authenticator code", 400)
+        else:
+            # Lazy: security_proof imports app_service, which imports this module.
+            from src.auth import security_proof
+
+            challenge = await security_proof.check_code(
+                session=session, user=user, email_code=email_code
+            )
+        if not await verify_factor(session, user, code):
+            await record_factor_failure(session, user)
+            raise AppException("Authenticator or recovery code was not accepted", 400)
+        if challenge is not None:
+            await security_proof.use_up(session=session, challenge=challenge)
+        await reset_sign_in(user.email, SIGNED_IN)
+        await factor_lockout.reset(str(user.id))
     codes = make_recovery_codes(user)
     await record_security(session, user, "recovery_replaced")
     session.add(user)

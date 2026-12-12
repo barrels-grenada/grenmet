@@ -64,11 +64,34 @@ class PermissionDef:
     resolver, never through ``has_permission`` / ``require_permission``, which
     deny them (a superuser bypass or a staff role must not grant them).
     ``src/auth/permissions.py`` collects every manifest's keys into the catalogue.
+
+    Four declared fields (ADR-0080 decision 3, S1); nothing is inferred from the
+    key's spelling except the entitlement default:
+
+    * ``entitlement``: the product an organisation key needs switched on (ADR-0078).
+      ``None`` means the key's first segment (``entitlement_key``). Every
+      organisation key names it explicitly (a ratchet test holds this).
+    * ``risk``: ``elevated`` keys need two-step sign-in from their holders;
+      ``privileged`` keys are ``elevated`` and, from slice S6, also need a step-up
+      at the moment of use. ``auth.privileged_mfa`` derives its list from this.
+    * ``grant_only``: never part of the implicit owner/admin set (ADR-0069). The
+      resolver does not read it before slice S5; no key sets it yet.
+    * ``audit_reads``: each read through the key writes an audit row (slice S7);
+      no key sets it yet.
     """
 
     key: str
     description: str
     binding: Literal["global", "organisation"] = "global"
+    entitlement: str | None = None
+    risk: Literal["standard", "elevated", "privileged"] = "standard"
+    grant_only: bool = False
+    audit_reads: bool = False
+
+    @property
+    def entitlement_key(self) -> str:
+        """The declared entitlement, else the key's first segment."""
+        return self.entitlement or self.key.partition(".")[0]
 
 
 @dataclass(frozen=True)

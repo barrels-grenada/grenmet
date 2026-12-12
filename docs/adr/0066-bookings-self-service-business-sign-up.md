@@ -3,7 +3,10 @@
 ## Status
 
 Accepted 24 November 2026 by the owner (Bookings review, decisions 1 and 5;
-issue #1808). Not built. Amends ADR-0059 for Bookings businesses only, builds
+issue #1808). Built on `dev` in slices 1 to 4a (PRs #1852, #1858, #1861, #1871;
+checked 11 Dec 2026); self sign-up (`BOOKINGS_SELF_SIGNUP_ENABLED`) and the
+paused state (`BOOKINGS_ACCESS_FOLLOWS_SUBSCRIPTION`) are switches that default to
+off (`src/bookings/config.py`). Amends ADR-0059 for Bookings businesses only, builds
 the entitlement link that ADR-0065 left unbuilt, and amends ADR-0065's trial for
 self-created businesses.
 

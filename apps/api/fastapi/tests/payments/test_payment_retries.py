@@ -1,4 +1,3 @@
-# ruff: noqa: ARG001  (pytest fixtures requested for their side effects)
 """Retries and double clicks on the org refund route and the Stripe webhook.
 
 API level, real database, Stripe over the ``httpx.MockTransport`` stub. Concurrent
@@ -231,10 +230,10 @@ async def test_a_retry_after_a_provider_timeout_does_not_refund_twice(
 # --- webhooks ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_a_checkout_completed_delivered_twice_at_once_credits_once(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
-    stripe_env: StripeStub,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Sequential replays are covered in ``test_payments.py`` and out-of-order

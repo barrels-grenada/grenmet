@@ -44,13 +44,11 @@ describe("signal sitemap", () => {
 });
 
 describe("signal robots", () => {
-  it("disallows the status and machine paths and names the sitemap on the signal host", () => {
+  it("disallows the status page and names the sitemap on the signal host", () => {
     const result = robots();
     expect(result.sitemap).toBe("https://signal.barrels.gd/sitemap.xml");
     const disallow = (result.rules as { disallow: string[] }).disallow;
-    expect(disallow).toEqual(
-      expect.arrayContaining(["/subscribe/status", "/api/", "/auth/"])
-    );
+    expect(disallow).toEqual(expect.arrayContaining(["/subscribe/status"]));
     expect((result.rules as { allow: string }).allow).toBe("/");
   });
 });

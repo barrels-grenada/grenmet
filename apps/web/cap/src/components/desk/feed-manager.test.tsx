@@ -40,18 +40,19 @@ beforeEach(() => {
 
 describe("FeedManager", () => {
   it("says plainly when no feed is configured", () => {
-    render(<FeedManager feeds={[]} />);
+    render(<FeedManager canDelete feeds={[]} />);
     expect(screen.getByText(NO_FEEDS)).toBeInTheDocument();
   });
 
   it("shows an unchecked feed as not yet reported, not as healthy", () => {
-    render(<FeedManager feeds={[FEED]} />);
+    render(<FeedManager canDelete feeds={[FEED]} />);
     expect(screen.getByText(NOT_CHECKED)).toBeInTheDocument();
   });
 
   it("flags a plain-http feed with the day it stops being fetched", () => {
     render(
       <FeedManager
+        canDelete
         feeds={[
           {
             ...FEED,
@@ -69,6 +70,7 @@ describe("FeedManager", () => {
   it("says an expired plain-http feed is no longer fetched", () => {
     render(
       <FeedManager
+        canDelete
         feeds={[
           {
             ...FEED,
@@ -84,12 +86,20 @@ describe("FeedManager", () => {
   });
 
   it("shows no flag for an https feed", () => {
-    render(<FeedManager feeds={[FEED]} />);
+    render(<FeedManager canDelete feeds={[FEED]} />);
     expect(screen.queryByText(PLAIN_HTTP)).not.toBeInTheDocument();
   });
 
+  it("hides Delete feed from an account without cap.feed.delete", () => {
+    render(<FeedManager canDelete={false} feeds={[FEED]} />);
+    expect(screen.queryByRole("button", { name: DELETE_BUTTON })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Save feed" })
+    ).toBeInTheDocument();
+  });
+
   it("asks before deleting and keeps the feed when the user declines", () => {
-    render(<FeedManager feeds={[FEED]} />);
+    render(<FeedManager canDelete feeds={[FEED]} />);
     fireEvent.click(screen.getByRole("button", { name: DELETE_BUTTON }));
     expect(
       screen.getByRole("heading", { name: "Delete Partner feed?" })
@@ -100,7 +110,7 @@ describe("FeedManager", () => {
 
   it("deletes after confirmation and refreshes the list", async () => {
     actions.deleteFeed.mockResolvedValue({ data: null, ok: true });
-    render(<FeedManager feeds={[FEED]} />);
+    render(<FeedManager canDelete feeds={[FEED]} />);
     fireEvent.click(screen.getByRole("button", { name: DELETE_BUTTON }));
     fireEvent.click(screen.getByRole("button", { name: CONFIRM_DELETE }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
@@ -117,7 +127,7 @@ describe("FeedManager", () => {
       },
       ok: false,
     });
-    render(<FeedManager feeds={[FEED]} />);
+    render(<FeedManager canDelete feeds={[FEED]} />);
     fireEvent.click(screen.getByRole("button", { name: SAVE_FEED }));
     expect(
       await screen.findByText("You do not have permission for this action.")

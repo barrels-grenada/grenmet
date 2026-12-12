@@ -339,7 +339,8 @@ def test_a_linked_order_reads_only_its_contact() -> None:
         )
     }
     view = buyer_contacts.buyer_view(order, contacts)
-    assert view.linked and not view.erased
+    assert view.linked
+    assert not view.erased
     assert (view.name, view.phone, view.email) == ("Now", None, "now@example.com")
 
 
@@ -351,14 +352,16 @@ def test_an_erased_linked_order_has_no_values_at_all() -> None:
         )
     }
     view = buyer_contacts.buyer_view(order, contacts)
-    assert view.linked and view.erased
+    assert view.linked
+    assert view.erased
     assert (view.name, view.phone, view.email) == (None, None, None)
 
 
 def test_an_unlinked_order_shows_no_buyer_whatever_its_columns() -> None:
     order = Order(buyer_name=COLUMN_NAME, buyer_phone=COLUMN_PHONE, contact_id=None)
     view = buyer_contacts.buyer_view(order, {})
-    assert not view.linked and not view.erased
+    assert not view.linked
+    assert not view.erased
     assert (view.name, view.phone, view.email) == (None, None, None)
 
 
@@ -504,7 +507,8 @@ async def test_loading_contacts_for_a_huge_page_binds_one_array_not_one_paramete
     shop = await _shop(db_async, events_db, allocation=20)
     order_id = await walk_in_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
     linked = await db_async.get(Order, order_id)
-    assert linked is not None and linked.contact_id is not None
+    assert linked is not None
+    assert linked.contact_id is not None
     orders = [Order(contact_id=f"con_{uuid.uuid4().hex}") for _ in range(40_000)]
     orders.append(linked)
 

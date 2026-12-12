@@ -221,7 +221,7 @@ async def test_no_payments_entitlement_books_without_a_deposit(
     monkeypatch.setattr(
         deposit_payments.logger,
         "info",
-        lambda message, *args, **kwargs: skipped.append(message),
+        lambda message, *_args, **_kwargs: skipped.append(message),
     )
     response = await _book(async_client, studio, starts_at)
     assert response.status_code == 201, response.text

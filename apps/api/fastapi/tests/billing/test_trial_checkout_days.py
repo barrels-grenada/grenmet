@@ -32,7 +32,7 @@ async def plan_seed(db_async: AsyncSession) -> AsyncGenerator[None]:
         )
     )
     await db_async.commit()
-    yield
+    return
 
 
 async def test_checkout_passes_the_days_left_of_the_trial_rounded_up(

@@ -1,6 +1,6 @@
 // Two harness rules that used to be prose only (#2764, from the #2752 audit):
 //  1. A role brief or skill that tells an agent to run a heavy command must
-//     mention the wrapper `~/.local/bin/heavy` (one heavy job at a time).
+//     mention the wrapper `~/.local/bin/heavy` (limited by its HEAVY_SLOTS).
 //  2. No script or agent doc shows a `pgrep -f` wait loop: the pattern matches
 //     the loop's own command line, so it never ends (it froze the only heavy
 //     slot for 20 minutes, #2125).

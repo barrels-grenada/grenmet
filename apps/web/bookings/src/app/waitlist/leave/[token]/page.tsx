@@ -2,6 +2,10 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import { leaveWaitlistAction } from "./actions";
 
+// A token page is never prerendered or cached (not in the R2 incremental cache
+// on Workers either): the token is in the address.
+export const dynamic = "force-dynamic";
+
 // The page a waitlist mail's "Leave the waitlist" link opens (#2161). Opening it
 // changes nothing; the button does. No-index and no referrer, because the token is
 // in the address.

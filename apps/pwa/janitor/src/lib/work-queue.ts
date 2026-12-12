@@ -1,0 +1,434 @@
+// What the cleaner's phone keeps when there is no signal (ADR-0079, offline
+// amendment): a scanned label, a visit to finish, a problem report. They wait in
+// the pwa-kit work outbox (localStorage under `janitor.work.<user id>`, so it survives closing the app) and go out once, in
+// order, when the connection returns. Photos wait as blobs in IndexedDB
+// (`photo-store.ts`) and as `photo` jobs here.
+
+import type { CleanerProblemPropertiesCategoryEnum } from "@barrelsgd/api-client";
+import {
+  isWorkJobExpired,
+  type WorkJob,
+  type WorkResult,
+  webStorageWorkStore,
+} from "@barrelsgd/pwa-kit/lib/work-outbox";
+import { completeVisit, reportProblem, startVisit } from "@/lib/cleaner-api";
+import {
+  indexedDbPhotos,
+  type PhotoStore,
+  purgeUnreferencedPhotos,
+} from "@/lib/photo-store";
+import { attachPhoto, uploadPhoto } from "@/lib/photo-upload";
+import type { Problem } from "@/lib/problems";
+import type { JanitorSession } from "@/lib/session";
+
+export type WorkPayload =
+  | { readonly type: "scan"; readonly qrToken: string }
+  | {
+      readonly type: "complete";
+      readonly visitId: string;
+      readonly areaName: string;
+    }
+  | {
+      readonly type: "report";
+      readonly areaId: number;
+      readonly areaName: string;
+      readonly category: CleanerProblemPropertiesCategoryEnum;
+      readonly description: string;
+    }
+  | {
+      readonly type: "photo";
+      readonly areaName: string;
+      /** The photo's key in IndexedDB (`photo-store.ts`). */
+      readonly blobId: string;
+      /** Set once the upload finished, so a retry only attaches. */
+      readonly fileId?: string;
+      /** Failed tries so far; at `MAX_PHOTO_ATTEMPTS` the photo is given up (the cleaner is told). */
+      readonly attempts?: number;
+      /** Not tried again before this time (ISO 8601), so a broken upload is not hammered. */
+      readonly notBefore?: string;
+      readonly organisationId: string;
+      readonly target: PhotoTarget;
+    };
+
+/** What a waiting photo attaches to: a record the server knows, or a report still waiting. */
+export type PhotoTarget =
+  | { readonly kind: "visit"; readonly id: string }
+  | { readonly kind: "problem"; readonly id: string }
+  | {
+      readonly kind: "problem-key";
+      /** The waiting report job's key: the API answers a repeat with the first report. */
+      readonly key: string;
+      readonly report: {
+        readonly areaId: number;
+        readonly category: CleanerProblemPropertiesCategoryEnum;
+        readonly description: string;
+      };
+    };
+
+export type WorkJobOf = WorkJob<WorkPayload>;
+
+const STORAGE_PREFIX = "janitor.work.";
+
+export function isWorkPayload(value: unknown): value is WorkPayload {
+  if (typeof value !== "object" || value === null || !("type" in value)) {
+    return false;
+  }
+  const v = value as Record<string, unknown>;
+  switch (v.type) {
+    case "scan":
+      return typeof v.qrToken === "string";
+    case "complete":
+      return typeof v.visitId === "string" && typeof v.areaName === "string";
+    case "report":
+      return (
+        typeof v.areaId === "number" &&
+        typeof v.areaName === "string" &&
+        typeof v.category === "string" &&
+        typeof v.description === "string"
+      );
+    case "photo":
+      return (
+        typeof v.blobId === "string" &&
+        typeof v.areaName === "string" &&
+        typeof v.organisationId === "string" &&
+        typeof v.target === "object" &&
+        v.target !== null &&
+        (v.fileId === undefined || typeof v.fileId === "string")
+      );
+    default:
+      return false;
+  }
+}
+
+export function localStorageOrNull(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** One storage key per person; `ownerId` is the opaque user id, never an email. */
+export function workStore(ownerId: string, storage = localStorageOrNull()) {
+  return webStorageWorkStore<WorkPayload>(
+    `${STORAGE_PREFIX}${ownerId}`,
+    storage,
+    isWorkPayload
+  );
+}
+
+async function wipePhotos(photos: PhotoStore, keepOwner?: string) {
+  try {
+    if (keepOwner === undefined) {
+      await photos.clear();
+      return;
+    }
+    for (const photo of await photos.all()) {
+      if (photo.ownerId !== keepOwner) {
+        await photos.remove(photo.id);
+      }
+    }
+  } catch {
+    // No IndexedDB, nothing to wipe.
+  }
+}
+
+/**
+ * Wipes queued jobs on this phone: all of them on sign-out and session end, or
+ * everyone's but `keepOwner` when a person signs in (a different person's
+ * waiting work is never left behind).
+ */
+export function clearQueuedWork(
+  storage = localStorageOrNull(),
+  keepOwner?: string,
+  photos: PhotoStore = indexedDbPhotos
+): void {
+  // Waiting photos go with the jobs (all of them, or everyone's but the keeper's).
+  void wipePhotos(photos, keepOwner);
+  if (!storage) {
+    return;
+  }
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (
+        key?.startsWith(STORAGE_PREFIX) &&
+        key !== `${STORAGE_PREFIX}${keepOwner}`
+      ) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) {
+      storage.removeItem(key);
+    }
+  } catch {
+    // A phone that refuses storage has nothing stored to wipe.
+  }
+}
+
+/** Whether a failed call may be tried again later, or is the server's final answer. */
+function decide(
+  problem: Problem,
+  refusals: readonly Problem["kind"][]
+): WorkResult<WorkPayload> {
+  return refusals.includes(problem.kind)
+    ? { outcome: "rejected", code: problem.kind }
+    : { outcome: "retry" };
+}
+
+/**
+ * Sends one job as the signed-in cleaner. A label that is not recognised, an
+ * area off the shift and a refused report are final; no connection, a busy
+ * server and an ended session are tried again (an ended session wipes the queue).
+ * A scan whose key the server knows returns the first visit (sent); an open
+ * visit from another start is a refusal the cleaner reads.
+ */
+export function workSender(
+  session: JanitorSession,
+  photos: PhotoStore = indexedDbPhotos
+) {
+  return async (job: WorkJobOf): Promise<WorkResult<WorkPayload>> => {
+    const { payload } = job;
+    if (payload.type === "scan") {
+      // The job's key matches a start whose answer was lost, exactly.
+      const outcome = await startVisit(session, payload.qrToken, job.key);
+      if (outcome.ok) {
+        return { outcome: "sent" };
+      }
+      return decide(outcome.problem, [
+        "label-unknown",
+        "not-on-shift",
+        "visit-open",
+        "forbidden",
+      ]);
+    }
+    if (payload.type === "complete") {
+      const outcome = await completeVisit(session, payload.visitId);
+      return outcome.ok
+        ? { outcome: "sent" }
+        : decide(outcome.problem, ["forbidden", "visit-gone"]);
+    }
+    if (payload.type === "photo") {
+      return await sendPhoto(session, photos, payload, new Date());
+    }
+    const outcome = await reportProblem(session, {
+      areaId: payload.areaId,
+      category: payload.category,
+      description: payload.description,
+      idempotencyKey: job.key,
+    });
+    return outcome.ok
+      ? { outcome: "sent" }
+      : decide(outcome.problem, [
+          "not-on-shift",
+          "report-invalid",
+          "forbidden",
+        ]);
+  };
+}
+
+type PhotoPayload = Extract<WorkPayload, { type: "photo" }>;
+
+const PHOTO_REFUSALS: readonly Problem["kind"][] = [
+  "photo-refused",
+  "photo-unavailable",
+  "photo-limit",
+  "forbidden",
+  "not-on-shift",
+  "report-invalid",
+];
+
+/** A photo is given up after this many failed tries (missing bucket CORS, a refused PUT, a busy store). */
+export const MAX_PHOTO_ATTEMPTS = 5;
+const BACKOFF_BASE_MS = 60_000;
+
+/**
+ * A photo that could not be sent now. It never holds the line (`skip`): scans,
+ * "Mark done" and reports behind it go out. Each failure waits twice as long
+ * (1, 2, 4, 8 minutes); the fifth gives the photo up and says so.
+ */
+async function photoLater(
+  photos: PhotoStore,
+  payload: PhotoPayload,
+  fileId: string | undefined,
+  problem: Problem,
+  now: Date
+): Promise<WorkResult<WorkPayload>> {
+  const attempts = (payload.attempts ?? 0) + 1;
+  if (PHOTO_REFUSALS.includes(problem.kind) || attempts >= MAX_PHOTO_ATTEMPTS) {
+    await photos.remove(payload.blobId).catch(() => undefined);
+    const code = PHOTO_REFUSALS.includes(problem.kind)
+      ? problem.kind
+      : "photo-failed";
+    return { outcome: "rejected", code };
+  }
+  const wait = BACKOFF_BASE_MS * 2 ** (attempts - 1);
+  return {
+    outcome: "skip",
+    retryAfterMs: wait,
+    payload: {
+      ...payload,
+      attempts,
+      fileId,
+      notBefore: new Date(now.getTime() + wait).toISOString(),
+    },
+  };
+}
+
+/** Sends one photo: find the record, upload, attach, then forget the bytes. */
+async function sendPhoto(
+  session: JanitorSession,
+  photos: PhotoStore,
+  payload: PhotoPayload,
+  now: Date
+): Promise<WorkResult<WorkPayload>> {
+  if (payload.notBefore !== undefined && new Date(payload.notBefore) > now) {
+    return {
+      outcome: "skip",
+      retryAfterMs: new Date(payload.notBefore).getTime() - now.getTime(),
+    };
+  }
+  const stored = await photos.get(payload.blobId).catch(() => undefined);
+  if (!stored) {
+    return { outcome: "rejected", code: "photo-refused" };
+  }
+  let target: { kind: "visit" | "problem"; id: string };
+  if (payload.target.kind === "problem-key") {
+    const report = await reportProblem(session, {
+      ...payload.target.report,
+      idempotencyKey: payload.target.key,
+    });
+    if (!report.ok) {
+      return await photoLater(
+        photos,
+        payload,
+        payload.fileId,
+        report.problem,
+        now
+      );
+    }
+    target = { kind: "problem", id: report.value.id };
+  } else {
+    target = { kind: payload.target.kind, id: payload.target.id };
+  }
+  let { fileId } = payload;
+  if (fileId === undefined) {
+    const uploaded = await uploadPhoto(
+      session,
+      payload.organisationId,
+      stored.blob
+    );
+    if (!uploaded.ok) {
+      return await photoLater(
+        photos,
+        payload,
+        undefined,
+        uploaded.problem,
+        now
+      );
+    }
+    fileId = uploaded.value;
+  }
+  const attached = await attachPhoto(session, target, fileId);
+  if (attached.ok || attached.problem.kind === "photo-attached") {
+    await photos.remove(payload.blobId).catch(() => undefined);
+    return { outcome: "sent" };
+  }
+  // A finished upload is remembered so the next try only attaches.
+  return await photoLater(photos, payload, fileId, attached.problem, now);
+}
+
+/** What a waiting job is, in words a cleaner reads. */
+export function jobLabel(payload: WorkPayload): string {
+  switch (payload.type) {
+    case "scan":
+      return "Area visit";
+    case "complete":
+      return `${payload.areaName} marked done`;
+    case "report":
+      return `Problem report, ${payload.areaName}`;
+    case "photo":
+      return `Photo, ${payload.areaName}`;
+    default:
+      return "Waiting";
+  }
+}
+
+/** Why a job was refused, for the line under it. */
+export function refusalMessage(code: string | undefined): string {
+  switch (code) {
+    case "label-unknown":
+      return "The label was not recognised, so no visit was recorded.";
+    case "not-on-shift":
+      return "The area was not on your shift when this was sent.";
+    case "photo-failed":
+      return "The photo could not be sent after several tries. Take it again.";
+    case "photo-refused":
+      return "The photo could not be sent. Take it again.";
+    case "photo-limit":
+      return "A visit or report can have at most 5 photos.";
+    case "photo-unavailable":
+      return "Photos are not set up for your company yet.";
+    case "visit-gone":
+      return "That visit was no longer there, so it could not be marked done.";
+    case "visit-open":
+      return "You already had a visit open at this area, so no new one was recorded.";
+    case "report-invalid":
+      return "The report could not be sent.";
+    default:
+      return "This could not be sent.";
+  }
+}
+
+/**
+ * Drops expired jobs of every person from this phone and any key left empty, at
+ * app start, so waiting work (area names, descriptions, label tokens) does not
+ * sit on a shared phone for good. Unexpired jobs stay for their owner.
+ */
+export function purgeExpiredWork(
+  now: Date,
+  storage = localStorageOrNull(),
+  photos: PhotoStore = indexedDbPhotos
+): void {
+  if (!storage) {
+    return;
+  }
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key?.startsWith(STORAGE_PREFIX)) {
+        keys.push(key);
+      }
+    }
+    const referenced = new Set<string>();
+    for (const key of keys) {
+      const parsed: unknown = JSON.parse(storage.getItem(key) ?? "[]");
+      const kept = Array.isArray(parsed)
+        ? parsed.filter(
+            (job) =>
+              typeof job === "object" &&
+              job !== null &&
+              !isWorkJobExpired(job as WorkJobOf, now)
+          )
+        : [];
+      for (const job of kept) {
+        const blobId = (job as { payload?: { blobId?: unknown } }).payload
+          ?.blobId;
+        if (typeof blobId === "string") {
+          referenced.add(blobId);
+        }
+      }
+      if (kept.length === 0) {
+        storage.removeItem(key);
+      } else if (kept.length !== (parsed as unknown[]).length) {
+        storage.setItem(key, JSON.stringify(kept));
+      }
+    }
+    // Bytes of a job that has expired or been dismissed are not kept.
+    void purgeUnreferencedPhotos(photos, referenced).catch(() => undefined);
+  } catch {
+    // An unreadable key is wiped with the next sign-out.
+  }
+}

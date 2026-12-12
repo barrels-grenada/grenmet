@@ -97,7 +97,7 @@ async def _profile(db: AsyncSession, org_id: str) -> BookingProfile:
 async def test_the_last_owner_leaving_closes_unlists_and_flags_the_business(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    studio, pending, confirmed = await _self_created(db_async, async_client)
+    studio, _pending, _confirmed = await _self_created(db_async, async_client)
     owner = await _owner(db_async, studio.org_id)
 
     await auth_service.delete_user(session=db_async, user=owner)
@@ -134,7 +134,7 @@ async def test_pending_requests_are_declined_with_the_usual_mail(
 async def test_the_change_is_audited_and_nothing_is_deleted(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    studio, pending, confirmed = await _self_created(db_async, async_client)
+    studio, _pending, confirmed = await _self_created(db_async, async_client)
     owner = await _owner(db_async, studio.org_id)
 
     await auth_service.delete_user(session=db_async, user=owner)

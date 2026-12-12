@@ -65,6 +65,7 @@ services:
       - pgdata:${CORE_POSTGRES_DATA_MOUNT:?Rendered by render-env.py from CORE_POSTGRES_IMAGE}
       - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
       - ../postgres/grant-api-runtime.sh:/opt/grenmet/grant-api-runtime.sh:ro
+      - ../postgres/grant-wxproducts-runtime.sh:/opt/grenmet/grant-wxproducts-runtime.sh:ro
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -168,7 +169,8 @@ services:
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
-      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_DB_URL:?WXPRODUCTS_DB_URL required}
+      # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.
+      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_RUNTIME_DB_URL:?WXPRODUCTS_RUNTIME_DB_URL required}
       WXWATCH_DATABASE_URL: ${WXWATCH_DB_URL:?WXWATCH_DB_URL required}
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       JANITORIAL_DATABASE_URL: ${JANITORIAL_DB_URL:?JANITORIAL_DB_URL required}
@@ -272,6 +274,9 @@ services:
       # Salesbus van-sales app (ADR-0063, #2670): salesbus.barrels.gd in production,
       # salesbus.staging.barrels.gd on staging.
       SALESBUS_APP_URL: https://salesbus.${BASE_DOMAIN}
+      # Janitor cleaners' app (ADR-0079, #2891): janitor.barrels.gd in production,
+      # janitor.staging.barrels.gd on staging (the organisation is a path on it).
+      JANITOR_APP_URL: https://janitor.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}
       # Optional integrations (2026-10-18); empty values fall back to defaults.
       MBIA_CONTACT_RECIPIENT: ${MBIA_CONTACT_RECIPIENT:-}
@@ -472,6 +477,13 @@ services:
       SENTRY_DSN: ${SENTRY_DSN_WORKER:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      # Seat sync job (#2898): the same Stripe settings as the api, no values here.
+      BILLING_STRIPE_SECRET_KEY: ${BILLING_STRIPE_SECRET_KEY:-}
+      BILLING_STRIPE_PRICES: ${BILLING_STRIPE_PRICES:-}
+      BILLING_STRIPE_LIVE_ENABLED: ${BILLING_STRIPE_LIVE_ENABLED:-false}
+      # Owner switch, off by default: turn on only after subscriptions moved to the
+      # new pricing (docs/operations/bookings-pricing-runbook.md).
+      BILLING_SEAT_SYNC_ENABLED: ${BILLING_SEAT_SYNC_ENABLED:-false}
       TELEMETRY_WORKER_HEARTBEAT_URL: ${TELEMETRY_WORKER_HEARTBEAT_URL:-}
       CAP_SIGNING_CERT: ${CAP_SIGNING_CERT:-}
       CAP_SIGNING_KEY: ${CAP_SIGNING_KEY:-}
@@ -544,13 +556,13 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    command: arq src.wxwatch.nhc_worker.NhcWorkerSettings
+    command: arq src.nhc.worker.NhcWorkerSettings
     # Same as the worker: 45 s for a running job to finish, then SIGKILL at 60 s.
     stop_grace_period: 60s
     # The worker has no HTTP server; override the API image's inherited probe.
     # Staging cold startup reached its first heartbeat after 167 seconds.
     healthcheck:
-      test: ["CMD", "arq", "--check", "src.wxwatch.nhc_worker.NhcWorkerSettings"]
+      test: ["CMD", "arq", "--check", "src.nhc.worker.NhcWorkerSettings"]
       interval: 30s
       timeout: 15s
       retries: 3
@@ -714,7 +726,7 @@ services:
       # lands back in it instead of on this app's home page. Each one must match its
       # entry in the api service. scripts/production/auth-return-origins.test.mjs
       # checks the two lists agree. EXTRA_RETURN_HOSTS, if set, must start with a comma.
-      AUTH_ALLOWED_RETURN_HOSTS: https://account.${BASE_DOMAIN},https://admin.${BASE_DOMAIN},https://bookings.${BASE_DOMAIN},https://cap.${BASE_DOMAIN},https://cms.${BASE_DOMAIN},https://gmsdash.${BASE_DOMAIN},https://scan.${BASE_DOMAIN},https://shopkeeper.${BASE_DOMAIN},https://salesbus.${BASE_DOMAIN}${EXTRA_RETURN_HOSTS:-}
+      AUTH_ALLOWED_RETURN_HOSTS: https://account.${BASE_DOMAIN},https://admin.${BASE_DOMAIN},https://bookings.${BASE_DOMAIN},https://cap.${BASE_DOMAIN},https://cms.${BASE_DOMAIN},https://gmsdash.${BASE_DOMAIN},https://scan.${BASE_DOMAIN},https://shopkeeper.${BASE_DOMAIN},https://salesbus.${BASE_DOMAIN},https://janitor.${BASE_DOMAIN}${EXTRA_RETURN_HOSTS:-}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.web-auth${ROUTER_SUFFIX}.rule=Host(`auth.${BASE_DOMAIN}`)"
@@ -836,6 +848,10 @@ services:
       - grenmet
 
   web-docs:
+    # Static site moving to Cloudflare Pages (ADR-0073, #2658). Kept for one release as the
+    # rollback: runs while COMPOSE_PROFILES lists "rollback"; drop it from the env file once
+    # the Pages project serves the host (docs/operations/pages-cutover.md).
+    profiles: ["rollback"]
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-docs:${WEB_TAG}
     mem_limit: 160m
@@ -922,6 +938,10 @@ services:
       - grenmet
 
   web-signal:
+    # Static site moving to Cloudflare Pages (ADR-0073, #2658). Kept for one release as the
+    # rollback: runs while COMPOSE_PROFILES lists "rollback"; drop it from the env file once
+    # the Pages project serves the host (docs/operations/pages-cutover.md).
+    profiles: ["rollback"]
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-signal:${WEB_TAG}
     mem_limit: 256m
@@ -951,7 +971,6 @@ services:
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
       AUTH_APP_URL: https://auth.${BASE_DOMAIN}
-      SIGNAL_SSO_CLIENT_SECRET: ${SIGNAL_SSO_CLIENT_SECRET:-}
       NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${ENVIRONMENT}
     labels:
       - "traefik.enable=true"
@@ -964,6 +983,10 @@ services:
       - grenmet
 
   web-mbia:
+    # Static site moving to Cloudflare Pages (ADR-0073, #2658). Kept for one release as the
+    # rollback: runs while COMPOSE_PROFILES lists "rollback"; drop it from the env file once
+    # the Pages project serves the host (docs/operations/pages-cutover.md).
+    profiles: ["rollback"]
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-mbia:${WEB_TAG}
     mem_limit: 256m
@@ -986,15 +1009,9 @@ services:
       NEXT_PUBLIC_RELEASE: ${SENTRY_RELEASE:-}
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
       NEXT_PUBLIC_SENTRY_DSN: ${SENTRY_DSN_MBIA:-}
-      AUTH_API_URL: http://api:8000
-      AUTH_API_V1_STR: /api/v1
-      AUTH_APP_URL: https://auth.${BASE_DOMAIN}
-      MBIA_SSO_CLIENT_SECRET: ${MBIA_SSO_CLIENT_SECRET:-}
       NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${ENVIRONMENT}
-      # Contact form (src/app/api/contact/route.ts).
-      # Same value as the API: forwards each visitor's address (X-Visitor-IP).
-      # Hops: proxies in front of this container that append to x-forwarded-for
-      # (Traefik alone: 1; behind Cloudflare with trustedIPs: 2; render-env.py).
+      # No longer read by the static site; removed with the container after the Pages cutover
+      # (deploy preflight and render-env still expect them on this service).
       TRUSTED_WEB_SECRET: ${TRUSTED_WEB_SECRET:?TRUSTED_WEB_SECRET required}
       VISITOR_IP_PROXY_HOPS: ${VISITOR_IP_PROXY_HOPS:-1}
     labels:
@@ -1224,6 +1241,8 @@ services:
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
       AUTH_APP_URL: https://auth.${BASE_DOMAIN}
+      # Own origin for the passkey returnTo (#3312).
+      ACCOUNT_APP_URL: https://account.${BASE_DOMAIN}
       # "My bookings" links each business to its page on the bookings site.
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
       # Tickets and the GAA Admin link on the account pages (docs/env.md).

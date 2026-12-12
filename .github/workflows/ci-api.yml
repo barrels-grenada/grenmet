@@ -61,6 +61,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read # merge-queue runs of this commit (#3286)
     outputs:
       verified: ${{ steps.select.outputs.verified }}
       web: ${{ steps.select.outputs.web }}
@@ -100,7 +101,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -108,7 +109,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-local-path: ~/.cache/uv
@@ -144,7 +145,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -156,7 +157,7 @@ jobs:
           severity: "CRITICAL,HIGH"
 
       - name: Upload Trivy results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
 
         if: always()
         with:
@@ -222,7 +223,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -230,7 +231,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-local-path: ~/.cache/uv
@@ -284,6 +285,11 @@ jobs:
         # to distribute tests across one worker per CPU in CI. Each worker
         # gets its own database — see the bootstrap in tests/conftest.py.
         # COVERAGE_DATA_ONLY defers reports to the combining job.
+        env:
+          # The endpoint ledger (#3062, #3111): each pytest process records the
+          # routes its tests call; the `endpoint-ledger` job combines the shards.
+          # The fuzz entry is a whole-app sweep that the recorder ignores.
+          API_COVERAGE_LEDGER_DIR: ${{ github.workspace }}/endpoint-ledger
         run: bash ../../../scripts/verification/backend.sh ${{ matrix.pytest }}
 
       - name: Upload test results
@@ -293,12 +299,80 @@ jobs:
           name: backend-test-results-${{ matrix.id }}
           path: apps/api/fastapi/reports/pytest.xml
 
+      - name: Upload endpoint ledger
+        if: matrix.id != 'fuzz'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-endpoint-ledger-${{ matrix.id }}
+          path: endpoint-ledger/*.json
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Upload coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-coverage-data-${{ matrix.id }}
           path: apps/api/fastapi/reports/coverage-${{ matrix.id }}.data
           retention-days: 1
+
+  # Endpoint ledger gate (#3111): every API operation must be called by a test or be
+  # on the shrinking allowlist (tests/endpoint_ledger_allowlist.txt). Fails on a new
+  # route without a test and on a stale allowlist entry.
+  endpoint-ledger:
+    name: API Endpoint Ledger
+    needs: [test-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/api/fastapi
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-local-path: ~/.cache/uv
+
+      - name: Install dependencies
+        run: uv sync --frozen --package fast-back
+
+      - name: Download shard ledgers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: api-endpoint-ledger-*
+          path: apps/api/fastapi/reports/endpoint-ledger
+          merge-multiple: true
+
+      - name: Check the endpoint ledger
+        # Four shards (the fuzz entry records nothing). app.openapi() needs the
+        # settings the tests use, so the check gets them too.
+        env:
+          POSTGRES_SERVER: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: changethis
+          POSTGRES_DB: app
+          FIRST_SUPERUSER: admin@example.com
+          FIRST_SUPERUSER_PASSWORD: changethis
+          SECRET_KEY: test-secret-key-min-32-characters-long
+          ENVIRONMENT: local
+          PROJECT_NAME: FastAPI Backend (Test)
+          EMAILS_FROM_EMAIL: test@example.com
+        run: |
+          set -euo pipefail
+          test "$(ls reports/endpoint-ledger/*.json | wc -l)" -ge 4
+          uv run --frozen --package fast-back python -m tests.endpoint_ledger check reports/endpoint-ledger
 
   # Combines the shards' coverage data into one report and enforces the floor,
   # which therefore measures the same whole-suite coverage as the unsharded job did.
@@ -315,7 +389,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -323,7 +397,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-local-path: ~/.cache/uv
@@ -372,7 +446,7 @@ jobs:
   # kept so branch protection and ci-success keep resolving after the split.
   test:
     name: Run Tests
-    needs: [image-selection, test-shard, coverage]
+    needs: [image-selection, test-shard, coverage, endpoint-ledger]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -382,6 +456,7 @@ jobs:
         run: |
           echo "Test shards (incl. fuzz): ${{ needs.test-shard.result }}"
           echo "Coverage floor: ${{ needs.coverage.result }}"
+          echo "Endpoint ledger: ${{ needs.endpoint-ledger.result }}"
           echo "Python suites selected: ${{ needs.image-selection.outputs.python }}"
           if [ "${{ needs.image-selection.result }}" != "success" ]; then
             echo "ERROR Job selection failed"
@@ -389,13 +464,15 @@ jobs:
           fi
           if [ "${{ needs.image-selection.outputs.python }}" = "false" ] &&
              [ "${{ needs.test-shard.result }}" = "skipped" ] &&
-             [ "${{ needs.coverage.result }}" = "skipped" ]; then
+             [ "${{ needs.coverage.result }}" = "skipped" ] &&
+             [ "${{ needs.endpoint-ledger.result }}" = "skipped" ]; then
             echo "SKIPPED No API or Python change in this diff"
             exit 0
           fi
           if [ "${{ needs.test-shard.result }}" != "success" ] ||
-             [ "${{ needs.coverage.result }}" != "success" ]; then
-            echo "ERROR A test shard, the fuzz suite or the coverage floor did not pass"
+             [ "${{ needs.coverage.result }}" != "success" ] ||
+             [ "${{ needs.endpoint-ledger.result }}" != "success" ]; then
+            echo "ERROR A test shard, the fuzz suite, the coverage floor or the endpoint ledger did not pass"
             exit 1
           fi
 
@@ -412,7 +489,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-local-path: ~/.cache/uv
@@ -437,7 +514,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Log in to Docker Hub for base images
         # Fork and Dependabot PRs cannot access repository Actions secrets.
@@ -492,7 +569,7 @@ jobs:
           name: api
 
       - name: Upload Trivy scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
 
         if: always()
         with:
@@ -559,7 +636,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -567,7 +644,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-local-path: ~/.cache/uv

@@ -35,7 +35,7 @@ async def read(session: AsyncSession, actor: User) -> list[WorkflowConfiguration
         )
         .scalars()
         .all()
-    )  # noqa: E712
+    )
     output = []
     for template in templates:
         steps = (

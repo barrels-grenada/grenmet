@@ -371,7 +371,7 @@ test("bot comments and CodeQL alerts for the head are listed", () => {
         original_commit_id: HEAD,
         path: ORDINARY,
         line: 12,
-        user: { login: "coderabbitai[bot]" },
+        user: { login: "review-bot[bot]" },
       },
     ],
   });
@@ -379,7 +379,7 @@ test("bot comments and CodeQL alerts for the head are listed", () => {
   assert.ok(has(h.out, "1 inline comment(s) on the head"));
   assert.ok(has(h.out, "1 open CodeQL alert(s)"));
   assert.ok(has(h.out, "CodeQL js/xss a.js:3"));
-  assert.ok(has(h.out, "coderabbitai[bot]"));
+  assert.ok(has(h.out, "review-bot[bot]"));
 });
 
 test("unreadable code scanning is reported, not fatal", () => {

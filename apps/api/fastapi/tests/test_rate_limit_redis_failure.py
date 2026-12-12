@@ -23,6 +23,7 @@ def _app(limiter: AsyncSafeLimiter) -> FastAPI:
     @app.get("/limited")
     @limiter.limit("2/minute")
     async def limited(request: Request) -> dict[str, bool]:
+        _ = request
         return {"ok": True}
 
     return app

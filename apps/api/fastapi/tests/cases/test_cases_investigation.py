@@ -651,7 +651,7 @@ async def test_a_custom_factor_written_first_still_seeds_the_defaults(
             )
         ).json()
     }
-    assert DEFAULT_NAMES <= names
+    assert names >= DEFAULT_NAMES
     assert "Refresher overdue" in names
     assert len(names) == 17
 
@@ -685,7 +685,8 @@ async def test_a_read_never_writes(
     )
     assert listed.status_code == 200
     assert await counts() == before
-    assert before[0] == 0 and before[1] == 0
+    assert before[0] == 0
+    assert before[1] == 0
 
 
 async def test_names_are_unique_ignoring_case_and_a_database_refusal_is_a_409(

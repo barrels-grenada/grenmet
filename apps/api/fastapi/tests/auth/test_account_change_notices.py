@@ -348,3 +348,14 @@ async def test_activation_uses_sign_in_time_of_a_refreshed_session(
     await db_async.commit()
     assert await _fresh_session(db_async, user, refreshed.id) is None
     assert await _fresh_session(db_async, user, recent.id) is not None
+
+
+def test_the_passkey_added_notice_asks_for_removal_and_sign_out() -> None:
+    """Removing a passkey leaves open sessions alive and a password change leaves the
+    passkey, so the notice must ask for both."""
+    paragraphs = " ".join(account_notices.card(CHANGE.PASSKEY_ADDED).paragraphs)
+    assert "remove the passkey" in paragraphs
+    assert "sign out your other sessions" in paragraphs
+    assert "change it" in paragraphs
+    other = " ".join(account_notices.card(CHANGE.PASSWORD_CHANGED).paragraphs)
+    assert "change your password" in other

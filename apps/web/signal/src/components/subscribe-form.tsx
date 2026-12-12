@@ -9,6 +9,7 @@ import { useState } from "react";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 import { parseSubscription } from "@/lib/subscribe";
+import { submitSubscription } from "@/lib/subscribe-api";
 import { useHydrated } from "@/lib/use-hydrated";
 
 /**
@@ -45,23 +46,14 @@ export function SubscribeForm() {
     }
     setState({ status: "submitting" });
     try {
-      const res = await fetch("/api/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: parsed.data.email,
-          turnstileToken: turnstileToken ?? undefined,
-        }),
+      const result = await submitSubscription({
+        apiUrl: env.NEXT_PUBLIC_API_URL,
+        email: parsed.data.email,
+        turnstileToken: turnstileToken ?? undefined,
       });
-      if (!res.ok) {
+      if (!result.ok) {
         setTurnstileReset((n) => n + 1);
-        const body = (await res.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        setState({
-          status: "error",
-          message: body.error ?? "Something went wrong. Please try again.",
-        });
+        setState({ status: "error", message: result.message });
         return;
       }
       form.reset();

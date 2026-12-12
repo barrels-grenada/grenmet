@@ -39,7 +39,7 @@ def migrate(connection: Connection) -> None:
         version_table_schema="public",
         # Legacy weather tables remain managed by explicit migrations. Never
         # infer their deletion from the subset currently mapped by the API.
-        include_name=lambda name, kind, parent: (
+        include_name=lambda name, kind, _parent: (
             kind != "table" or name in weather_metadata.tables
         ),
     )

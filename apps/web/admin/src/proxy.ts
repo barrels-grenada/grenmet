@@ -12,6 +12,7 @@ import { env } from "@/lib/env";
 const PUBLIC_PATHS = [
   "/signin",
   "/api/health",
+  "/csp-report",
   "/auth/start",
   "/auth/callback",
 ];

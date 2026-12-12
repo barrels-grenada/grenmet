@@ -21,7 +21,7 @@
     "react": "*"
   },
   "dependencies": {
-    "react-email": "^6.11.14"
+    "react-email": "^6.11.19"
   },
   "devDependencies": {
     "@barrelsgd/tsconfig": "workspace:*",

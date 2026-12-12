@@ -6,6 +6,11 @@ import {
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/env";
+import {
+  ONBOARDING_COOKIE,
+  ONBOARDING_PATH,
+  onboardingCookieOptions,
+} from "@/lib/onboarding";
 
 /**
  * Every page is for a signed-in person, so the account app is closed by
@@ -19,6 +24,7 @@ const PUBLIC_PREFIXES = [
   "/account-deleted",
   "/auth/",
   "/api/",
+  "/csp-report",
 ] as const;
 
 export function isPublicPath(pathname: string): boolean {
@@ -87,7 +93,18 @@ function route(
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
     return withCsp(NextResponse.redirect(signInUrl));
   }
-  return next();
+  const response = next();
+  // Opening the onboarding flow counts as seeing it (#3427): home sends a new
+  // account there only until its first visit, even when every step is skipped
+  // with a plain link. A page render cannot set cookies, so it is done here.
+  if (pathname === ONBOARDING_PATH && !request.cookies.get(ONBOARDING_COOKIE)) {
+    response.cookies.set(
+      ONBOARDING_COOKIE,
+      "1",
+      onboardingCookieOptions(env.NODE_ENV === "production")
+    );
+  }
+  return response;
 }
 
 /** Skip static assets so JS/CSS chunks are not redirected to /signin. */

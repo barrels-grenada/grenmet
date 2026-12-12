@@ -53,7 +53,7 @@ async def list_observations(
         text(
             f"SELECT id, {station_column} AS station, {time_column} AS observed_at, "  # noqa: S608
             f"{issued_column} AS issued_at, {raw_column} AS raw_tac, body "
-            f"FROM {table} {where} ORDER BY {time_column} DESC LIMIT :limit"  # noqa: S608
+            f"FROM {table} {where} ORDER BY {time_column} DESC LIMIT :limit"
         ),
         params,
     )

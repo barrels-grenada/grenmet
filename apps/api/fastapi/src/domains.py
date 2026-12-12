@@ -25,8 +25,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from src.almanac.register import DOMAIN as ALMANAC
+from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
+from src.aviationmet.register import DOMAIN as AVIATIONMET
 from src.baseline.register import DOMAIN as BASELINE
 from src.billing.register import DOMAIN as BILLING
 from src.bookings.register import DOMAIN as BOOKINGS
@@ -55,14 +57,17 @@ from src.incidents.register import DOMAIN as INCIDENTS
 from src.janitorial.register import DOMAIN as JANITORIAL
 from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
 from src.monitoring.register import DOMAIN as MONITORING
+from src.nhc.register import DOMAIN as NHC
 from src.notifications.register import DOMAIN as NOTIFICATIONS
 from src.operations.register import DOMAIN as OPERATIONS
 from src.opslog.register import DOMAIN as OPSLOG
+from src.opspicture.register import DOMAIN as OPSPICTURE
 from src.organisations.register import DOMAIN as ORGANISATIONS
 from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
 from src.push.register import DOMAIN as PUSH
 from src.rewards.register import DOMAIN as REWARDS
+from src.rewards_gamification.register import DOMAIN as REWARDS_GAMIFICATION
 from src.rewards_social.register import DOMAIN as REWARDS_SOCIAL
 from src.salesbus.register import DOMAIN as SALESBUS
 from src.storage.register import DOMAIN as STORAGE
@@ -87,6 +92,8 @@ DOMAINS: tuple[Domain, ...] = (
     MONITORING,
     OPSLOG,
     INCIDENTS,
+    AVIATIONMET,
+    OPSPICTURE,
     CASES,
     COMMERCE,
     SALESBUS,
@@ -101,6 +108,7 @@ DOMAINS: tuple[Domain, ...] = (
     ENVIRONMENTAL,
     ALMANAC,
     WXWATCH,
+    NHC,
     AUTH,
     AUDIT,
     BASELINE,
@@ -116,9 +124,11 @@ DOMAINS: tuple[Domain, ...] = (
     NOTIFICATIONS,
     PAYMENTS,
     REWARDS,
+    REWARDS_GAMIFICATION,
     REWARDS_SOCIAL,
     STORES,
     SUBSCRIPTIONS,
+    APP_WAITLISTS,
     TRANSPORT,
     WXPRODUCTS,
 )
@@ -132,11 +142,13 @@ MOUNT_ORDER: tuple[str, ...] = (
     "auth.users",
     "auth.twofa",
     "auth.roles",
+    "auth.org_roles",
     "auth.permissions",
     "auth.role_assignments",
     "auth.admin",
     "billing.billing",
     "billing.invoices",
+    "rewards_gamification.gamification",
     "rewards.rewards",
     "rewards_social.social",
     "events.account_tickets",
@@ -176,6 +188,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "webhooks_out.webhooks_out",
     "profile_images.profile_images",
     "subscriptions.subscriptions",
+    "app_waitlists.app_waitlists",
     "push.push",
     "contact_forms.contact_forms",
     "feedback.feedback",
@@ -188,7 +201,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "eregister.eregister",
     "wxwatch.wxwatch",
     "wxwatch.public",
-    "wxwatch.nhc",
+    "nhc.nhc",
     "wxwatch.ingestion",
     "auth.browser",
     "janitorial.janitorial",
@@ -199,6 +212,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "events.staff",
     "auth.onboarding",
     "auth.modern",
+    "auth.passkeys",
     "auth.app",
     "auth.account_apps",
     "baseline.staff_setup",
@@ -222,6 +236,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "commerce.org",
     "commerce.me",
     "salesbus.org",
+    "aviationmet.org",
+    "opspicture.org",
 )
 
 

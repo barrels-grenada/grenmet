@@ -2,7 +2,7 @@
 
 ## Status
 
-Built (API). Accepted by the owner 2026-10-20: gamification, rewards and points are central to Barrels. The owner approved the scope on 2026-10-20 (foundations slices PF8–PF11). API implemented for PF8 (earn-source catalogue and `record_qualifying_action`, outbox handler in `src/rewards/outbox_handlers.py`), PF9 (venues, signed QR, check-ins, trails, achievements, streaks), PF10 (opt-in leaderboards, community challenges and stamp gifting, each behind a feature flag, gifting also behind a hard setting refused in production) and the API half of PF11 on branch of 2026-10-20. This amends the rewards guardrails in the [foundations plan](../exec-plans/barrels-foundations-plan.md#barrels-id-and-rewards) and `src/rewards/AGENTS.md`.
+Built (API). Accepted by the owner 2026-10-20: gamification, rewards and points are central to Barrels. The owner approved the scope on 2026-10-20 (foundations slices PF8–PF11). API implemented for PF8 (earn-source catalogue and `record_qualifying_action`, outbox handler in `src/rewards/outbox_handlers.py`), PF9 (venues, signed QR, check-ins, trails, achievements, streaks), PF10 (opt-in leaderboards, community challenges and stamp gifting, each behind a feature flag, gifting also behind a hard setting refused in production) and the API half of PF11 on branch of 2026-10-20. This amends the rewards guardrails in the [foundations plan](../exec-plans/barrels-foundations-plan.md#barrels-id-and-rewards) and `src/rewards/AGENTS.md`. Amended 10 Dec 2026 by [ADR-0085](0085-barrels-game-layer.md) (the Barrels game layer; the derived total becomes XP).
 
 ## Context
 
@@ -20,7 +20,7 @@ Stamps come from one source only: Events admissions, through the dedicated job `
 **Facts:**
 - `program.qualifying_source_type` takes a single value, and earning is wired only for `events.admission` (`src/rewards/events_link.py`). (high)
 - Passport and trails (U5) are planned but not built. (high)
-- The original guardrails banned leaderboards, random prizes, rewards for opening the app, transfers, cash-out and buying points (`docs/strategy/loyalty-reference-study.md`). (high)
+- The original guardrails banned leaderboards, random prizes, rewards for opening the app, transfers, cash-out and buying points (`docs/strategy/barrels-product-strategy.md`, Loyalty and responsible gamification, before this record). (high)
 
 **Interpretation:**
 - Leaderboards and streaks lift engagement in reference products. They also create privacy exposure and engagement-farming incentives. (heuristic, medium)
@@ -73,3 +73,7 @@ Stamps come from one source only: Events admissions, through the dedicated job `
 A derived, non-redeemable Barrels-wide level and points now exist. `GET /rewards/me/summary` counts the signed-in person's real, non-reversed actions in every Barrels app and maps the total to a fixed level table. Nothing is stored and no ledger row is written, so the points are not stamps, cannot be redeemed, transferred or bought, and do not change any programme balance. The points per action (10 for an admission or completed booking, 5 for a payment, invoice or check-in) are fixed in the earn-source catalogue (`sources.py`). The guardrails above still hold: no rewards for opening the app, no payment-size weighting, no spend-ranked boards.
 
 **Open owner question (#2758): expiry of the derived total.** The owner's decision of 20 October 2026 is that a stored points balance expires after 12 months with no activity, with a reminder 30 days before. The derived summary stores nothing, and the current build shows all non-reversed activity with no window. Whether the derived level and total follow the same 12-month rule is not decided. Until the owner decides, no window is applied, and the strategy text ("No hidden expiry", `docs/strategy/barrels-product-strategy.md`) and this total may disagree.
+
+## Amendment (#3416, 10 Dec 2026): Barrels game layer
+
+[ADR-0085](0085-barrels-game-layer.md) renames the derived total above to XP and decides that it never expires, which answers the open question. It adds a spendable Points balance in stages, a weekly streak with freezes, capped referrals and kid-safe defaults for people under 13 (every feature stays open to all ages). The bans above still hold; the one new allowance is a streak freeze bought with Points, never with money. Nothing in ADR-0085 is built. Its stages are gated: a business's points wait for an accountant's sign-off of the liability report, Barrels Points wait for a lawyer, an accountant and the earning and abuse rules, and spending across businesses is forbidden until the owner holds written legal advice.

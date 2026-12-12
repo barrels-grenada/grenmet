@@ -2,7 +2,6 @@ import {
   type FlightBoardResponse,
   flightsGetFlightBoard,
 } from "@barrelsgd/api-client";
-import { env } from "@/lib/env";
 import {
   type Board,
   type Flight,
@@ -10,9 +9,6 @@ import {
   SAMPLE_DATA,
 } from "@/lib/flights";
 import { reportError } from "@/lib/report-error";
-
-/** Re-fetch cadence. The backend polls OpenSky every 30 minutes. */
-export const FLIGHTS_REVALIDATE_SECONDS = 1800;
 
 const TIME_ZONE = "America/Grenada";
 
@@ -51,11 +47,13 @@ export function mapBoardResponse(
   });
 }
 
-async function fetchBoard(board: Board): Promise<FlightBoardResponse | null> {
+async function fetchBoard(
+  apiUrl: string,
+  board: Board
+): Promise<FlightBoardResponse | null> {
   try {
     return await flightsGetFlightBoard({
-      baseURL: env.AUTH_API_URL,
-      options: { next: { revalidate: FLIGHTS_REVALIDATE_SECONDS } },
+      baseURL: apiUrl,
       query: { airport: "TGPY", board },
     }).unwrap();
   } catch (error) {
@@ -66,13 +64,15 @@ async function fetchBoard(board: Board): Promise<FlightBoardResponse | null> {
 }
 
 /**
- * Live data only when the API says it is available; otherwise the labelled
- * sample board. Never mixes sample and live rows.
+ * Called from the browser (the site is a static export), against the API
+ * origin chosen when the site was built. Live data only when the API says it
+ * is available; otherwise the labelled sample board. Never mixes sample and
+ * live rows.
  */
-export async function loadFlightData(): Promise<FlightData> {
+export async function loadFlightData(apiUrl: string): Promise<FlightData> {
   const [arrivals, departures] = await Promise.all([
-    fetchBoard("arrivals"),
-    fetchBoard("departures"),
+    fetchBoard(apiUrl, "arrivals"),
+    fetchBoard(apiUrl, "departures"),
   ]);
   const live = [
     arrivals?.available ? arrivals : null,

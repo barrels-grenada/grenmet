@@ -41,9 +41,16 @@ const FORWARDED_REQUEST_HEADERS = [
   "x-request-id",
 ] as const;
 
+/**
+ * Organisation-zone modules that read `X-Barrels-Organisation`. The header is
+ * forwarded for these paths only; FastAPI re-checks membership on every call.
+ */
+const ORGANISATION_HEADER_PATHS = ["/api/v1/aviationmet/"] as const;
+
 function buildUpstreamHeaders(
   request: NextRequest,
-  accessToken: string
+  accessToken: string,
+  upstreamUrl: URL
 ): Headers {
   const upstreamHeaders = new Headers();
 
@@ -52,6 +59,15 @@ function buildUpstreamHeaders(
     if (value !== null) {
       upstreamHeaders.set(name, value);
     }
+  }
+  const organisation = request.headers.get("x-barrels-organisation");
+  // Decided on the validated upstream path, not the browser's spelling of it.
+  const { pathname } = upstreamUrl;
+  if (
+    organisation !== null &&
+    ORGANISATION_HEADER_PATHS.some((prefix) => pathname.startsWith(prefix))
+  ) {
+    upstreamHeaders.set("x-barrels-organisation", organisation);
   }
   upstreamHeaders.set("authorization", `Bearer ${accessToken}`);
 
@@ -144,7 +160,7 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
   const upstreamResponse = await fetch(upstreamUrl, {
     body: await buildUpstreamBody(request),
     cache: "no-store",
-    headers: buildUpstreamHeaders(request, accessToken),
+    headers: buildUpstreamHeaders(request, accessToken, upstreamUrl),
     method: request.method,
     redirect: "manual",
   });

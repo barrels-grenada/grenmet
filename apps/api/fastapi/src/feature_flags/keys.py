@@ -17,3 +17,12 @@ PAYMENTS_STRIPE_CONNECT = "payments-stripe-connect"
 #: superusers; while on, they admit holders of the matching permission key. The ADR
 #: calls it ``admin.console_roles``, but flag keys are kebab-case (``KEY_PATTERN``).
 ADMIN_CONSOLE_ROLES = "admin-console-roles"
+
+#: Passkeys (ADR-0082) opens the routes. Its audience must be ``everyone`` restricted by
+#: ``environments``: the routes have no subject, so an environments-only audience
+#: evaluates false.
+PASSKEYS = "passkeys"
+#: The passkey pilot, checked on the resolved user (after the assertion verifies, and on
+#: registration with the session user): privileged staff plus the flag's ``user_ids``.
+#: Hyphenated because ``KEY_PATTERN`` allows hyphens only.
+PASSKEYS_PILOT = "passkeys-pilot"

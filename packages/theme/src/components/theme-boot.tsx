@@ -18,8 +18,11 @@ import {
  */
 export function ThemeBootScript({
   defaults: overrides,
+  nonce,
 }: {
   defaults?: Partial<PreferenceValueMap>;
+  /** The request's CSP nonce, for an app whose policy has no `'unsafe-inline'`. */
+  nonce?: string;
 } = {}) {
   const base = { ...PREFERENCE_DEFAULTS, ...overrides };
   const persistence = JSON.stringify({
@@ -122,5 +125,5 @@ export function ThemeBootScript({
   `;
 
   // biome-ignore lint/security/noDangerouslySetInnerHtml: required for pre-hydration boot script
-  return <script dangerouslySetInnerHTML={{ __html: code }} />;
+  return <script dangerouslySetInnerHTML={{ __html: code }} nonce={nonce} />;
 }

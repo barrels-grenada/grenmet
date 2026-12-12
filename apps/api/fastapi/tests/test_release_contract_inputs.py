@@ -1,4 +1,3 @@
-from datetime import datetime
 from uuid import uuid4
 
 import pytest
@@ -13,6 +12,7 @@ from src.cap.schemas import (
 )
 from src.eregister.schemas import RegisterObservationCreate, RegisterObservationRead
 from src.wxproducts.schemas import PublicPublishedProduct
+from tests.naive_time import naive_utc
 
 
 @pytest.mark.parametrize("field", ["effective", "onset", "expires"])
@@ -70,11 +70,11 @@ def test_register_strict_inputs_preserve_permissive_historical_reads():
         {
             **saved.model_dump(),
             "station_id": "   ",
-            "observed_at": datetime(2026, 9, 23, 12),
+            "observed_at": naive_utc(2026, 9, 23, 12),
             "actor_id": "historical",
             "state": "draft",
-            "created_at": datetime(2026, 9, 23),
-            "updated_at": datetime(2026, 9, 23),
+            "created_at": naive_utc(2026, 9, 23),
+            "updated_at": naive_utc(2026, 9, 23),
         }
     )
     assert historical.station_id == "   "
@@ -93,8 +93,8 @@ def test_security_session_serializes_naive_database_time_as_utc():
     values = {
         "id": "test",
         "client_type": "browser",
-        "last_used_at": datetime(2026, 9, 23, 12),
-        "expires_at": datetime(2026, 9, 24, 12),
+        "last_used_at": naive_utc(2026, 9, 23, 12),
+        "expires_at": naive_utc(2026, 9, 24, 12),
     }
     result = SecuritySessionPublic(**values).model_dump(mode="json")
     assert result["last_used_at"] == "2026-09-23T12:00:00Z"

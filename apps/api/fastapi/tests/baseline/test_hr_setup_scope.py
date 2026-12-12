@@ -13,7 +13,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import Role, RoleAssignmentScope, User
+from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.permissions import (
     DEFAULT_ROLES,
     ORGANISATION_BOUND_KEYS,
@@ -24,6 +24,7 @@ from src.baseline.models import ApprovalPolicy
 from src.hr.models import Grade, Organisation
 from src.setup_steps import SetupStep
 from src.staff.models import StaffCredential
+from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
     make_department,
@@ -71,15 +72,33 @@ async def _seed(db: AsyncSession) -> None:
     await db.commit()
 
 
-async def _setup_admin(db: AsyncSession, organisation_id: str = OWN_ORG) -> User:
-    """A user holding ``hr.setup.manage`` through an organisation-wide assignment."""
+async def _setup_admin(
+    db: AsyncSession,
+    organisation_id: str = OWN_ORG,
+    scope: RoleAssignmentScope = RoleAssignmentScope.ALL,
+) -> User:
+    """A user holding ``hr.setup.manage`` at ``scope`` (organisation-wide by default)."""
     admin = await make_user(db)
-    role, _ = await make_role_with_permission(db, KEY)
+    employee_dept = None
+    if scope != RoleAssignmentScope.ALL:
+        await make_employee(db, user=admin, department_id=OWN_DEPT)
+        employee_dept = OWN_DEPT
+    # The split keys travel with the broad key (migration hrsetupsplits20261211).
+    role, _ = await make_role_with_permission(
+        db,
+        KEY,
+        "hr.staff.offboard",
+        "hr.staff.approve_registration",
+        "hr.catalogue.apply",
+    )
     await assign_role(
         db,
         user=admin,
         role=role,
-        scope=RoleAssignmentScope.ALL,
+        scope=scope,
+        department_id=employee_dept
+        if scope == RoleAssignmentScope.DEPARTMENT
+        else None,
         organisation_id=organisation_id,
     )
     return admin
@@ -338,3 +357,169 @@ async def test_seed_backfills_key_onto_existing_hr_admin_role(
     await seed_permissions_and_roles_async(db_async)
     await db_async.refresh(role, ["permissions"])
     assert KEY not in {p.key for p in role.permissions}
+
+
+async def _own_colleague(db: AsyncSession) -> User:
+    colleague = await make_user(db)
+    await make_employee(db, user=colleague, department_id=OWN_DEPT)
+    db.add(
+        StaffCredential(
+            user_id=colleague.id,
+            department_id=OWN_DEPT,
+            grade_id=OWN_GRADE,
+            number=f"OWN-{str(colleague.id)[:6]}",
+        )
+    )
+    await db.commit()
+    return colleague
+
+
+def _setup_requests(colleague: User) -> list[tuple[str, str, dict | None]]:
+    base = "/api/v1/hr/setup"
+    key = f"hr:{OWN_DEPT}:leave"
+    return [
+        ("POST", f"{base}/staff/{colleague.id}/offboard", None),
+        (
+            "PUT",
+            f"{base}/staff/{colleague.id}",
+            {"department_id": OWN_DEPT, "grade_id": OWN_GRADE},
+        ),
+        ("POST", f"{base}/staff/{colleague.id}/approve-registration", None),
+        (
+            "PUT",
+            f"{base}/policies/{key}",
+            {"allow_self_approval": False, "require_distinct_approvers": True},
+        ),
+        ("PUT", f"{base}/grades/{OWN_GRADE}", GRADE_BODY),
+        ("GET", f"{base}/grades?organisation_id={OWN_ORG}", None),
+        ("GET", f"{base}/staff?organisation_id={OWN_ORG}", None),
+        ("GET", f"{base}/catalogue?department_id={OWN_DEPT}", None),
+        ("POST", f"{base}/catalogue", {"department_id": OWN_DEPT}),
+        ("GET", f"{base}/departments?organisation_id={OWN_ORG}", None),
+        ("GET", f"{base}/policies?organisation_id={OWN_ORG}", None),
+        (
+            "POST",
+            f"{base}/staff/{colleague.id}/balance",
+            {"leave_type": "VACATION", "balance": "1.00", "reason": "Opening balance"},
+        ),
+        (
+            "POST",
+            f"{base}/staff/balances/import",
+            {
+                "organisation_id": OWN_ORG,
+                "source": "HrPlus",
+                "as_of": "2026-01-01",
+                "csv": "employee_number,leave_type,balance\nX1,VACATION,1\n",
+                "apply": False,
+            },
+        ),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "scope", [RoleAssignmentScope.DEPARTMENT, RoleAssignmentScope.SELF]
+)
+async def test_scoped_setup_holder_is_refused_everywhere(
+    async_client: AsyncClient, db_async: AsyncSession, scope: RoleAssignmentScope
+) -> None:
+    await _seed(db_async)
+    admin = await _setup_admin(db_async, scope=scope)
+    colleague = await _own_colleague(db_async)
+
+    for method, path, body in _setup_requests(colleague):
+        response = await async_client.request(
+            method, path, headers=_headers(admin), json=body
+        )
+        assert response.status_code == 403, (scope, method, path)
+
+    await db_async.refresh(colleague)
+    assert colleague.is_active is True
+
+
+@pytest.mark.asyncio
+async def test_organisation_wide_setup_holder_is_not_refused(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await _setup_admin(db_async)
+    colleague = await _own_colleague(db_async)
+    db_async.add(ApprovalPolicy(key=f"hr:{OWN_DEPT}:leave", allow_self_approval=False))
+    await db_async.commit()
+
+    for method, path, body in _setup_requests(colleague):
+        if path.endswith("/offboard"):
+            continue  # last: it deactivates the target
+        response = await async_client.request(
+            method, path, headers=_headers(admin), json=body
+        )
+        assert response.status_code not in (403, 404), (method, path)
+
+    offboard = await async_client.post(
+        f"/api/v1/hr/setup/staff/{colleague.id}/offboard", headers=_headers(admin)
+    )
+    assert offboard.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_expired_setup_grant_is_refused_everywhere(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await _setup_admin(db_async)
+    colleague = await _own_colleague(db_async)
+    for grant in await db_async.scalars(
+        select(UserRoleAssignment).where(UserRoleAssignment.user_id == admin.id)
+    ):
+        grant.effective_to = utc_now() - timedelta(minutes=1)
+    await db_async.commit()
+
+    for method, path, body in _setup_requests(colleague):
+        response = await async_client.request(
+            method, path, headers=_headers(admin), json=body
+        )
+        assert response.status_code in (403, 404), (method, path)
+
+    await db_async.refresh(colleague)
+    assert colleague.is_active is True
+
+
+@pytest.mark.asyncio
+async def test_setup_move_of_an_organisation_wide_role_holder_needs_hr_authority(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    await make_department(db_async, "dept_setup_dest", organisation_id=OWN_ORG)
+    db_async.add(
+        Grade(
+            id="GRADE_SETUP_DEST",
+            department_id="dept_setup_dest",
+            code="D",
+            label="D",
+            rank=1,
+        )
+    )
+    await db_async.commit()
+    admin = await _setup_admin(db_async)  # hr.setup.manage only, no employment key
+    colleague = await _own_colleague(db_async)
+    role, _ = await make_role_with_permission(db_async, "roster.view")
+    wide = await assign_role(
+        db_async, user=colleague, role=role, scope=RoleAssignmentScope.ALL
+    )
+    move = {"department_id": "dept_setup_dest", "grade_id": "GRADE_SETUP_DEST"}
+
+    refused = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=move
+    )
+    assert refused.status_code == 403
+    await db_async.refresh(wide)
+    assert wide.effective_to is None
+
+    hr_role, _ = await make_role_with_permission(db_async, "hr.employment.manage")
+    await assign_role(db_async, user=admin, role=hr_role, scope=RoleAssignmentScope.ALL)
+    allowed = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=move
+    )
+    assert allowed.status_code != 403, allowed.text
+    await db_async.refresh(wide)
+    assert wide.effective_to is not None

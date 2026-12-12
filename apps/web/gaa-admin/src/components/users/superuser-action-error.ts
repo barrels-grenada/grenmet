@@ -25,6 +25,26 @@ function expected(
   return { mfaRequired, message, unexpected: false };
 }
 
+const STEP_UP_CODE = "step_up_required";
+
+/** Shown when reactivating needs the admin console's fresh two-step check (#3453). */
+export const REACTIVATE_STEP_UP_MESSAGE =
+  "Reactivating an account with admin roles needs the admin console with a fresh two-step check.";
+
+/** True for the API's 403 `step_up_required` refusal (body `code`, or named in detail). */
+export function isStepUpRequired(error: unknown): boolean {
+  if (statusOf(error) !== 403 || !error || typeof error !== "object") {
+    return false;
+  }
+  const data = "data" in error ? error.data : undefined;
+  let code: unknown;
+  if (data && typeof data === "object" && "code" in data) code = data.code;
+  else if ("code" in error) code = error.code;
+  return (
+    code === STEP_UP_CODE || hrApiErrorMessage(error).includes(STEP_UP_CODE)
+  );
+}
+
 /** Plain-language outcome for a failed superuser admin action. */
 export function describeSuperuserFailure(
   error: unknown

@@ -1,6 +1,7 @@
 import type { AccountProfilePublic } from "@barrelsgd/api-client";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
+import { ONBOARDING_PATH, profilePercent } from "@/lib/onboarding";
 import {
   type ChecklistItem,
   isChecklistComplete,
@@ -92,6 +93,12 @@ export function ProfileChecklist({
       <p className="text-muted-foreground text-sm">
         {done} of {items.length} done
       </p>
+      <p className="text-muted-foreground text-sm">
+        Profile {profilePercent(profile, hasPhoto, usernameState)}% complete
+      </p>
+      <Link className={cn(ACTION_LINK, "mt-1")} href={ONBOARDING_PATH}>
+        Set up step by step
+      </Link>
       <ul className="mt-2 divide-y">
         {items.map((item) => (
           <ChecklistRow item={item} key={item.key} />

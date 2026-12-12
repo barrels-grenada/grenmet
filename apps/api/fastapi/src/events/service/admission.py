@@ -177,7 +177,7 @@ async def admit_ticket(
     await rewards_hook.credit_admission(
         db, admission=admission, ticket=ticket, listing=listing
     )
-    activity.record(
+    await activity.record(
         db,
         actor_id=user.id,
         action="ticket.admitted",

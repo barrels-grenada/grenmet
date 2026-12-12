@@ -13,6 +13,8 @@ import {
   planPriceLabel,
   planState,
   planUsdNote,
+  premiumFeatureLabel,
+  quoteChoice,
 } from "@/lib/billing-plan";
 
 const NOW = new Date("2026-11-23T12:00:00Z");
@@ -41,12 +43,12 @@ function row(
 
 describe("plan price copy", () => {
   it("states the price in XCD, whole dollars without cents", () => {
-    expect(planPriceLabel()).toBe("XCD 30 a month");
+    expect(planPriceLabel(3000)).toBe("XCD 30 a month");
     expect(planPriceLabel(3050)).toBe("XCD 30.50 a month");
   });
 
   it("gives the USD figure as a converted note at the 2.70 peg", () => {
-    expect(planUsdNote()).toBe(
+    expect(planUsdNote(3000)).toBe(
       "about USD 11.11 a month, for reference. You pay in XCD."
     );
   });
@@ -163,7 +165,7 @@ describe("planCopy", () => {
     expect(
       planCopy({ kind: "trial", endsOn: "2026-12-23T12:00:00Z" }).detail
     ).toBe(
-      "Your free trial ends on 23 December 2026. Then the plan costs XCD 30 a month."
+      "Your free trial ends on 23 December 2026. Then the price shown on this page applies."
     );
   });
 
@@ -267,5 +269,40 @@ describe("isStripeCheckoutUrl", () => {
     expect(isStripeCheckoutUrl("http://checkout.stripe.com/c/pay")).toBe(false);
     expect(isStripeCheckoutUrl("javascript:alert(1)")).toBe(false);
     expect(isStripeCheckoutUrl("not a url")).toBe(false);
+  });
+});
+
+describe("quoteChoice", () => {
+  it("reads the staff logins and the Premium box from the query", () => {
+    expect(quoteChoice("3", "1")).toEqual({ staffLogins: 3, premium: true });
+    expect(quoteChoice("12", undefined)).toEqual({
+      staffLogins: 12,
+      premium: false,
+    });
+  });
+
+  it.each(["0", "101", "-2", "2.5", "abc", "", "1e2"])(
+    "treats %j as one login, never a request the API would refuse",
+    (value) => {
+      expect(quoteChoice(value, "0").staffLogins).toBe(1);
+    }
+  );
+
+  it("takes the first of a repeated value and ignores a missing one", () => {
+    expect(quoteChoice(["4", "9"], ["on", "0"])).toEqual({
+      staffLogins: 4,
+      premium: true,
+    });
+    expect(quoteChoice(undefined, undefined)).toEqual({
+      staffLogins: 1,
+      premium: false,
+    });
+  });
+});
+
+describe("premiumFeatureLabel", () => {
+  it("words the API's feature keys and never leaves one blank", () => {
+    expect(premiumFeatureLabel("locations")).toBe("More than one location");
+    expect(premiumFeatureLabel("new_thing")).toBe("new thing");
   });
 });

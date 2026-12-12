@@ -58,7 +58,7 @@ before CAP alerts can be described as published to WIS 2.0.
 
 ## September 2026 CMO evidence refinement
 
-The [CMO extraction review](./gms-product-strategy-and-roadmap.md#extracted-20252026-evidence-and-implementation-consequences) reinforces Gate 3 consumption and F18 acceptance. Publication success cannot stand in for forecaster retrieval. Gate 3 may begin as a bounded read-only pilot while publication work continues, subject to owner capacity.
+The [CMO extraction review](../archive/gms-product-strategy-and-roadmap.md#extracted-20252026-evidence-and-implementation-consequences) reinforces Gate 3 consumption and F18 acceptance. Publication success cannot stand in for forecaster retrieval. Gate 3 may begin as a bounded read-only pilot while publication work continues, subject to owner capacity.
 
 Before choosing the CAP integration in Gate 4, reconcile the regional portal reported in 2025 with the current local issuing path, sender authority and duplicate/cancellation handling. Keep the SURFACE observation publisher separate; approve the integration choice before implementing it. The [feature brief](../products/gms-evidence-library-implementation.md) tracks this as an operational acceptance refinement, not evidence that a regional integration already works here.
 

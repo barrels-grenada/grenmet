@@ -69,6 +69,14 @@ class AppSubscriptionPriceNotFoundError(AppException):
         )
 
 
+class AppSubscriptionOptionsNotSupportedError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "Staff logins and Premium apply to the Bookings plan only",
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+
+
 class AppSubscriptionPriceNotConfiguredError(AppException):
     def __init__(self) -> None:
         super().__init__(

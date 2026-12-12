@@ -1,8 +1,8 @@
 # Leaving Vercel: plan for the three sites
 
-**Status:** Done for serving: `barrels.gd`, `elections.barrels.gd` and `babydoll.barrels.gd` are on Cloudflare Pages since the cutover of 15 to 16 Nov 2026 (as `commit.barrels.gd` already was). Still to do: delete the Vercel projects after a week of clean traffic  
+**Status:** Done for serving: `barrels.gd`, `elections.barrels.gd` and `babydoll.barrels.gd` are on Cloudflare Pages since the cutover of 15 to 16 Nov 2026 (as `commit.barrels.gd` already was). Still open: deleting the Vercel projects (planned after a week of clean traffic; not recorded as done; all three hosts answered from Cloudflare with no `x-vercel-id` on 11 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-16
+**Last updated:** 2026-12-11
 
 > **State on 16 Nov 2026 (v1.3.0).** All three sites answer from Cloudflare
 > (`curl -sI https://<host>` shows `server: cloudflare` and no `x-vercel-id`

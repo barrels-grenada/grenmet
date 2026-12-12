@@ -15,5 +15,5 @@ export const rewardsTrailCreateSchema = z.object({
   starts_on: z.union([z.iso.date(), z.null()]).optional(),
   ends_on: z.union([z.iso.date(), z.null()]).optional(),
   status: trailStatusSchema.optional().default("active"),
-  stops: z.array(rewardsTrailStopCreateSchema).max(50).optional().default([]),
+  stops: z.array(rewardsTrailStopCreateSchema).max(50).optional(),
 });

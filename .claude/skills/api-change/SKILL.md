@@ -60,7 +60,7 @@ in `AGENTS.md`; do not request existing session authorization again.
 
 ## Verification
 
-Run these through `~/.local/bin/heavy`, one at a time.
+Run these through `~/.local/bin/heavy`, within its `HEAVY_SLOTS` limit.
 
 - `pnpm check:drift` passes.
 - `pnpm type-check` passes (a removed/renamed field surfaces here across every

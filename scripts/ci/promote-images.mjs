@@ -243,6 +243,97 @@ function refuseMovedStagingTags(digests, sha, docker) {
   }
 }
 
+const STAGING_HISTORY_DEPTH = "500";
+// gh pages internally up to this many runs, newest created first.
+const SMOKE_RUNS_LIMIT = "500";
+// staging-smoke.yml names each run for the staging commit it tested. The run's
+// own headSha/headBranch are main's (it is a workflow_run run), so the title is
+// the only link; a run without the commit in its title never counts.
+// The job in staging-smoke.yml that needs smoke and journeys green.
+const SMOKE_VERIFY_JOB = "Record staging-verified images";
+const SMOKE_TITLE = /^Staging Smoke ([0-9a-f]{40})$/u;
+
+/**
+ * Production only, a no-op for staging (ADR-0081, #3129): the newest Staging Smoke run across every
+ * staging commit with this tree must have concluded `success`. A tag is never
+ * removed on failure, so a red rerun after a pass is only visible here; a later
+ * green rerun unblocks the tree. Newest means last updated, because a rerun
+ * keeps its run's creation time.
+ */
+export function assertNewestSmokeGreen({ target, tree, git, gh }) {
+  if (target !== "production") return;
+  const commits = new Set(
+    git([
+      "log",
+      "--format=%H %T",
+      "-n",
+      STAGING_HISTORY_DEPTH,
+      "origin/staging",
+    ])
+      .split("\n")
+      .map((line) => line.trim().split(" "))
+      .filter(([, commitTree]) => commitTree === tree)
+      .map(([commit]) => commit)
+  );
+  // Only main's copy of the workflow produces workflow_run runs on main; a run
+  // from a branch or fork edit of the file has another event or branch and is
+  // ignored, so it can neither hide a red run nor block a release.
+  const runs = JSON.parse(
+    gh([
+      "run",
+      "list",
+      "--workflow",
+      "staging-smoke.yml",
+      "--event",
+      "workflow_run",
+      "--branch",
+      "main",
+      "--limit",
+      SMOKE_RUNS_LIMIT,
+      "--json",
+      "databaseId,displayTitle,conclusion,updatedAt,url,event,headBranch",
+    ])
+  )
+    .filter(
+      (entry) => entry.event === "workflow_run" && entry.headBranch === "main"
+    )
+    .map((entry) => ({
+      ...entry,
+      stagingSha: SMOKE_TITLE.exec(entry.displayTitle ?? "")?.[1],
+      updated: Date.parse(entry.updatedAt),
+    }))
+    .filter((entry) => commits.has(entry.stagingSha));
+  if (!runs.length)
+    throw new Error(
+      `No Staging Smoke run found for tree ${tree}; staging has not accepted it`
+    );
+  if (runs.some((entry) => Number.isNaN(entry.updated)))
+    throw new Error(
+      `A Staging Smoke run for tree ${tree} has no valid update time; refusing`
+    );
+  const newest = runs.reduce((best, entry) =>
+    entry.updated > best.updated ||
+    (entry.updated === best.updated && entry.databaseId > best.databaseId)
+      ? entry
+      : best
+  );
+  const label = `run ${newest.databaseId}, staging commit ${newest.stagingSha.slice(0, 9)}, ${newest.url ?? "no url"}`;
+  if (newest.conclusion !== "success")
+    throw new Error(
+      `The newest Staging Smoke run for tree ${tree} (${label}) is ${newest.conclusion || "not finished"}, not success; fix and re-run it`
+    );
+  // A failed staging deploy skips smoke, journeys and verify, and its report
+  // job still ends the run as success: only the verify job proves they passed.
+  const { jobs = [] } = JSON.parse(
+    gh(["run", "view", String(newest.databaseId), "--json", "jobs"])
+  );
+  const verify = jobs.find((job) => job.name === SMOKE_VERIFY_JOB);
+  if (verify?.conclusion !== "success")
+    throw new Error(
+      `The newest Staging Smoke run for tree ${tree} (${label}) did not pass smoke and journeys (${SMOKE_VERIFY_JOB}: ${verify?.conclusion ?? "missing"}); fix and re-run it`
+    );
+}
+
 /** staging | production: verified digests for this commit's tree, retagged. */
 export function promote({
   target,
@@ -333,6 +424,8 @@ export function promote({
         ? `Dev images missing for tree ${tree} after waiting (dev commit ${source}); check the Dev Images runs: ${missing.join(", ")}`
         : `Staging has not deployed and accepted tree ${tree}: ${missing.join(", ")}`
     );
+  // Every production promotion, old tag included, needs the newest smoke run green.
+  assertNewestSmokeGreen({ target, tree, git, gh });
   for (const { repo, digest } of digests)
     verifyLabels(
       repo,

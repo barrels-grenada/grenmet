@@ -397,16 +397,10 @@ def _wind_issues(want: Expected, tokens: list[str]) -> list[SynopValidationIssue
                 f"METAR wind speed {speed:02d} kt differs from the observation ({want.wind}).",
             )
         )
-    if want.wind_variable != (direction == "VRB") and not (
-        direction == "VRB" and (want.wind_knots or 0) < 3
-    ):
-        found.append(
-            _warn(
-                "metar_wind",
-                f"METAR wind direction {direction} differs from the observation ({want.wind}).",
-            )
-        )
-    elif (
+    if (
+        want.wind_variable != (direction == "VRB")
+        and not (direction == "VRB" and (want.wind_knots or 0) < 3)
+    ) or (
         direction != "VRB"
         and want.wind_direction is not None
         and int(direction) != want.wind_direction

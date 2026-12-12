@@ -7,6 +7,7 @@ from sqlalchemy import select
 from src.audit.models import SetupAudit
 from src.auth.models import Role, User
 from src.baseline import catalogue, product_access, service
+from src.baseline.console_guard import TRUSTED
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import StaffInput
 from src.exceptions import AppException
@@ -49,7 +50,7 @@ def test_runtime_catalogue_matches_ingested_grades():
     profile = (
         Path(__file__).resolve().parents[5] / "scripts/gms-roster/profiles/gms.json"
     )
-    assert catalogue.GRADE_SPECS == json.loads(profile.read_text())["grades"]
+    assert json.loads(profile.read_text())["grades"] == catalogue.GRADE_SPECS
 
 
 @pytest.mark.asyncio
@@ -60,7 +61,8 @@ async def test_preview_apply_repeat_preserves_online_records(db_async):
     assert len(preview.missing_policy_keys) == 7
     assert not (await db_async.execute(select(Grade))).scalars().all()
     result = await catalogue.apply(db_async, actor, "meteorological_department")
-    assert not result.missing_grade_ids and not result.missing_policy_keys
+    assert not result.missing_grade_ids
+    assert not result.missing_policy_keys
     grade = await db_async.get(Grade, "GMS_SENIOR_TECH")
     grade.label = "Verified online label"
     policy = await db_async.get(ApprovalPolicy, "cap")
@@ -131,9 +133,11 @@ async def test_incomplete_personnel_can_save_grade_but_cannot_submit(db_async):
             employment_type="FULL_TIME",
             mailbox_ready=True,
         ),
+        console_guard=TRUSTED,
     )
     employment = await staff_service.employment_for(db_async, actor.id)
-    assert employment.employee_number == "MET-TEST" and employment.start_date is None
+    assert employment.employee_number == "MET-TEST"
+    assert employment.start_date is None
     assert not staff_service.employment_complete(employment)
     with pytest.raises(AppException):
         await staff_service.require_ready(
@@ -183,7 +187,7 @@ async def test_inactive_grades_are_reported_and_preserved(db_async):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("order,required", [(1, False), (2, True)])
+@pytest.mark.parametrize(("order", "required"), [(1, False), (2, True)])
 async def test_malformed_required_chain_is_reported(db_async, order, required):
     from src.hr.workflow.models import WorkflowStepTemplate
 
@@ -234,6 +238,7 @@ async def test_group_authoring_check_matches_the_single_user_rule(db_async):
             employment_type="FULL_TIME",
             mailbox_ready=True,
         ),
+        console_guard=TRUSTED,
     )
     actor.is_superuser = False
     assert "morning" in await product_access.allowed_kinds(db_async, actor)
@@ -268,6 +273,7 @@ async def _staffed_actor(db_async):
             employment_type="FULL_TIME",
             mailbox_ready=True,
         ),
+        console_guard=TRUSTED,
     )
     actor.is_superuser = False
     db_async.add(Department(organisation_id="gaa", code="other", id="other", name="O"))

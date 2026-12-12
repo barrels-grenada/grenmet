@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from src.auth import admin_service, service, step_up, usernames
+from src.auth import admin_service, dob, service, step_up, usernames
 from src.auth.admin_schemas import (
     AdminOrganisationOption,
     AdminPersonDetail,
@@ -28,6 +28,8 @@ from src.auth.policy import require_permission
 from src.auth.schemas import (
     AdminUsernameChange,
     AdminUsernameResult,
+    DateOfBirthStaffSet,
+    DateOfBirthStaffView,
     RoleCreate,
     RoleUpdate,
     UserRoleAssignmentCreate,
@@ -447,6 +449,138 @@ async def admin_change_username(
         previous_username=previous,
         previous_held_until=utc_now() + timedelta(days=usernames.HOLD_DAYS),
     )
+
+
+def _dob_view(target: User) -> DateOfBirthStaffView:
+    return DateOfBirthStaffView(
+        user_id=target.id,
+        date_of_birth=target.date_of_birth,
+        kid_safe_defaults=dob.kid_safe_defaults(target),
+        date_of_birth_ever_set=target.date_of_birth_ever_set,
+    )
+
+
+async def _dob_target(
+    session: SessionDep, actor: User, user_id: uuid.UUID, *, lock: bool = False
+) -> User:
+    """The person whose date of birth staff handle. ``lock`` takes the account row lock
+    account deletion takes and re-checks under it, so a deletion that committed after
+    the first read cannot leave a date on the anonymised row (#3485). Lock order is the
+    global one: active superusers in id order, then the account row. The audit insert
+    needs the actor row, and a superuser actor or target is locked by a concurrent
+    deletion or demotion, so taking the target first could deadlock with it."""
+    if user_id == actor.id:
+        raise AuthorizationError("Use your own profile for your own date of birth.")
+    target = await session.get(User, user_id)
+    if target is None or service.is_anonymised(target):
+        raise NotFoundError("Person not found")
+    if lock:
+        from src.auth import superuser_invitation
+
+        await superuser_invitation.lock_active_superusers(session)
+        await session.refresh(target, with_for_update=True)
+        if service.is_anonymised(target):
+            raise NotFoundError("Person not found")
+    if target.is_superuser and not actor.is_superuser:
+        raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
+    return target
+
+
+@router.get(
+    "/people/{user_id}/date-of-birth",
+    response_model=DateOfBirthStaffView,
+    summary="View a person's date of birth (support)",
+    description=(
+        "Needs the `user.date_of_birth.read` permission and a fresh step-up sign-in. "
+        "Each view is audited, without the date. Not available for the caller's own "
+        "account, an erased account or a superuser (unless the caller is one). "
+        "At most 20 a minute (429)."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Missing user.date_of_birth.read, or the caller's own account",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many requests",
+        },
+        status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Not found"},
+    },
+)
+@limiter.limit("20/minute", key_func=account_address)
+async def admin_read_date_of_birth(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedAccountUser,
+    token: TokenDep,
+    user_id: uuid.UUID,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    require_permission(
+        current_user=current_user, permission_key="user.date_of_birth.read"
+    )
+    await step_up.require_step_up(session, current_user, token)
+    target = await _dob_target(session, current_user, user_id)
+    await dob.staff_viewed(session=session, actor=current_user, target=target)
+    await session.commit()
+    return _dob_view(target)
+
+
+@router.put(
+    "/people/{user_id}/date-of-birth",
+    response_model=DateOfBirthStaffView,
+    summary="Set a person's date of birth (support)",
+    description=(
+        "Sets any date of birth, including an earlier one or one added again after "
+        "removal. Needs the `user.date_of_birth.override` permission and a fresh step-up sign-in. A reason "
+        "(3 to 500 characters) is required and goes in the audit entry only; the "
+        "date is never audited. Not available for the caller's own account."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Missing user.date_of_birth.override, or the caller's own account",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many requests",
+        },
+        status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Not found"},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ApiError,
+            "description": "Not a real date of birth, or no reason",
+        },
+    },
+)
+@limiter.limit("20/minute", key_func=account_address)
+async def admin_set_date_of_birth(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedAccountUser,
+    token: TokenDep,
+    user_id: uuid.UUID,
+    body: DateOfBirthStaffSet,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    require_permission(
+        current_user=current_user, permission_key="user.date_of_birth.override"
+    )
+    await step_up.require_step_up(session, current_user, token)
+    target = await _dob_target(session, current_user, user_id, lock=True)
+    await dob.staff_set(
+        session=session,
+        actor=current_user,
+        target=target,
+        new=body.date_of_birth,
+        reason=body.reason,
+    )
+    await session.commit()
+    return _dob_view(target)
 
 
 # Organisations ----------------------------------------------------------------

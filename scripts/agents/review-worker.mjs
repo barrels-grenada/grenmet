@@ -18,6 +18,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { newestChecks } from "../lib/newest-checks.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { claimLock, releaseLock } from "./claim-issue.mjs";
 import { run as runReview } from "./codex-review.mjs";
 import {
@@ -27,7 +29,6 @@ import {
   receiptPath,
   reviewBlockers,
 } from "./review-receipt.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 export const REPO = GRENMET_REPO;
 export const REVIEW_LABEL = "factory-review";
@@ -365,8 +366,10 @@ export function reviewStatusAppLogin(
 
 export function ciBlockers(checks, required) {
   return required.filter((name) => {
-    const matches = checks.filter(
-      (check) => (check.name ?? check.context) === name
+    // Only the newest run of a check counts: a rerun or a cancelled duplicate
+    // from an edit made just after a push says nothing about the head (#3522).
+    const matches = newestChecks(
+      checks.filter((check) => (check.name ?? check.context) === name)
     );
     return (
       matches.length === 0 ||

@@ -46,16 +46,19 @@ DOMAIN = Domain(
             "ticketing.events.manage",
             "Printix: set up events, import tickets, void and restore tickets, close events and read them",
             binding="organisation",
+            entitlement="ticketing",
         ),
         PermissionDef(
             "ticketing.gates.manage",
             "Printix: make, list and cancel gate QR codes and read the live summary",
             binding="organisation",
+            entitlement="ticketing",
         ),
         PermissionDef(
             "ticketing.team.manage",
             "Give organisation members Printix roles you hold yourself",
             binding="organisation",
+            entitlement="ticketing",
         ),
     ),
 )

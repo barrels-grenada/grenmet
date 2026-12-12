@@ -21,7 +21,7 @@ const live = (overrides = {}) => ({
   name: "Protect staging",
   target: "branch",
   source_type: "Repository",
-  source: "Marcus100/grenmet",
+  source: "barrels-grenada/grenmet",
   enforcement: "active",
   _links: { self: { href: "https://api.github.com/x" } },
   created_at: "2026-04-21T04:41:11.251Z",

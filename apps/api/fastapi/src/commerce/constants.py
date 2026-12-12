@@ -2,9 +2,10 @@
 
 from enum import Enum
 
-#: Entitlement row key (``org.organisation_app.app_key``). Not in
-#: ``entitlements.PRODUCTS`` yet: that would also make ``commerce.read`` and
-#: ``commerce.write`` API-key scopes (ADR-0029). See ``AGENTS.md``.
+#: Entitlement row key (``org.organisation_app.app_key``). A product in
+#: ``entitlements.PRODUCTS`` (#3616) but in ``NO_API_KEY_PRODUCTS``, so it has no
+#: API-key scopes (ADR-0029). Enabling Salesbus or Shop Keeper brings it. See
+#: ``AGENTS.md``.
 APP_KEY = "commerce"
 
 #: The till app (ADR-0063). Its session may call the commerce routes, but only for an

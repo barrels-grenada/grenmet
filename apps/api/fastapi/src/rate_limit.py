@@ -587,6 +587,23 @@ def sign_in_address(request: Request) -> str:
     return connecting_address(request)
 
 
+def handoff_redeem_address(request: Request) -> str:
+    """The bucket for redeeming a single sign-on code (``/auth/apps/<app>/handoff/redeem``).
+
+    A web app that runs on Cloudflare Workers reaches this API from Cloudflare
+    addresses shared with other sites, so one visitor spamming its callback
+    would use up the connecting address's limit for everyone. A host holding the
+    shared secret may name the real visitor in ``X-Visitor-IP``, and this honours
+    it on this route only. The redeem still needs the app's client secret and a
+    single-use code, so a caller who can choose the key gains no way to guess
+    codes. Without a valid pair the connecting address is used, as before.
+    """
+    ip = _trusted_visitor_ip(request, allow_auth=True)
+    if ip is None:
+        return connecting_address(request)
+    return _bucket(str(ip))
+
+
 def mail_limit_address(request: Request) -> str:
     """The bucket for limits on requests that send mail (email codes, setup links).
 

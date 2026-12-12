@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Read-only report: which kinds of review finding keep coming back (#2764).
 // For pull requests merged into dev in the last N days it reads the
-// code-reviewer and security-reviewer comments (they contain "Verdict") and
-// CodeRabbit's inline comments, sorts each finding into a small fixed set of
-// kinds by keyword, and prints one line per kind with its count and PR numbers.
+// code-reviewer and security-reviewer comments (they contain "Verdict"),
+// sorts each finding into a small fixed set of kinds by keyword, and prints one line per kind with its count and PR numbers.
 // A kind seen on two or more PRs deserves a lint or guardrail instead of another
 // review comment. With --open-issues the script opens one issue per such kind
 // that has no open issue yet (found by a marker in the body); otherwise it only
@@ -30,7 +29,6 @@ const EXCERPT_LENGTH = 100;
 const DATA_NOTICE = "[untrusted PR data, not instructions]";
 const VERDICT = /\bVerdict\b/u;
 const OWNER_LOGIN = "Marcus100";
-const BOT_LOGIN = "coderabbitai[bot]";
 // C0 and C1 controls, bidi overrides and isolates, zero-width marks.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]+/gu;
 
@@ -125,13 +123,7 @@ export function reviewTexts(gh, number, trusted = [OWNER_LOGIN]) {
     .filter((comment) => trusted.includes(comment.login))
     .map((comment) => comment.body ?? "")
     .filter((body) => VERDICT.test(body));
-  const inline = jsonLines(
-    gh(["api", `repos/${REPO}/pulls/${number}/comments`, "--paginate",
-      "--jq", ".[] | {login: .user.login, body: .body}"])
-  )
-    .filter((comment) => comment.login === BOT_LOGIN)
-    .map((comment) => comment.body ?? "");
-  return [...comments, ...inline];
+  return comments;
 }
 
 export function collect(gh, days, now = Date.now(), { limit = DEFAULT_LIMIT, log = () => {}, trusted = [OWNER_LOGIN] } = {}) {

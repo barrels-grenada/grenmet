@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-05 (Shop Keeper and Salesbus are ready for Cloudflare Pages; not live)
+**Last updated:** 2026-12-11
 
 Canonical port map for the monorepo. **This file is the single source of truth** —
 when a port changes, update it here first, then propagate to the locations listed
@@ -68,7 +68,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3008 | `@barrelsgd/web-shop` (`shop.barrels.gd`) | Reserved; see `docs/exec-plans/barrelsgd-migration-plan.md` |
 | 3017 | `@barrelsgd/web-business` | Reserved |
 | 3020 | `@barrelsgd/web-developers` (`developers.barrels.gd`) | Reserved (platform) |
-| 3030 | `@barrelsgd/pwa-salesbus` (Salesbus PWA, `apps/pwa/salesbus`) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
+| 3030 | `@barrelsgd/pwa-salesbus` (Salesbus PWA, `apps/pwa/salesbus`) | Live on Cloudflare Pages, staging and production (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3031 | `@barrelsgd/web-tickets` | Reserved (product) |
 | 3032 | `@barrelsgd/web-passport` | Reserved (product) |
 | 3033 | `@barrelsgd/web-pay` | Reserved (product) |
@@ -81,9 +81,9 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3040 | `@barrelsgd/web-taxi` (`taxi.barrels.gd`) | Reserved (sector product, not built) |
 | 3041 | `@barrelsgd/web-homegrown` (`homegrown.barrels.gd`) | Reserved (sector product, not built) |
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
-| 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
+| 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Live on Cloudflare Pages, staging and production (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3060 | `@barrelsgd/web-gaa` (GAA corporate site) | Reserved (client) |
-| 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Reserved (Barrels product) |
+| 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd/<org>`, ADR-0079) | Reserved (Barrels product) |
 | 3063 | `@barrelsgd/web-gms-pwa` (GMS PWA) | Reserved (client) |
 | 3064 | `@barrelsgd/pwa-printix` (Printix ticket scanner PWA, `apps/pwa/printix`) | Live at `scan.barrels.gd`. Filed as a client app; Printix is now a Barrels collaboration (ADR-0064), but the port stays because ports are never renumbered |
@@ -189,7 +189,7 @@ record pointing at Pages, overriding the DigitalOcean wildcard.
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |
 
-The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are set up for Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`), but the projects are not created yet: settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way, but its projects are not created yet. Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ### Planned host changes and new hosts
 
@@ -200,10 +200,10 @@ the Status says so.
 | --- | --- | --- | --- |
 | `admin.barrels.gd` | Barrels staff and superuser console (`apps/web/admin`) | 3012 | Live: the Barrels console (`apps/web/admin`) |
 | `gms.barrels.gd` | Met office staff portal (today's gaa-admin) | 3001 | Live: the GMS/GAA staff portal (`apps/web/gaa-admin`). Old `gms.*` links meant the retired public weather site (now `weather.*`) |
-| `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | Scaffolded (`apps/web/hr`), not deployed. HR screens stay in gaa-admin until they move. Redirects to the homepage at the Cloudflare edge (302) until it launches; `hr` and `hr.staging` join the redirect rule's allowlist then (`docs/deployment.md`, "hr.barrels.gd 403 (resolved)") |
+| `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | In development (`apps/web/hr`: staff list and record, Add staff, my leave and leave request, Advanced page), not deployed; planned for Cloudflare Workers (ADR-0073). HR screens stay in gaa-admin until they move. Redirects to the homepage at the Cloudflare edge (302) until it launches; `hr` and `hr.staging` join the redirect rule's allowlist then (`docs/deployment.md`, "hr.barrels.gd 403 (resolved)") |
 | `shop.barrels.gd` | Shopkeeping: the merchant-facing shop and stores app | 3008 | Reserved; redirects to the homepage until built (#1657) |
-| `shopkeeper.barrels.gd` | Shop Keeper: the till app for shops (ADR-0063), browser-only, `apps/pwa/shopkeeper` | 3043 | Built and ready for Cloudflare Pages; not live. Production and staging (`shopkeeper.staging.barrels.gd`) redirect to the homepage at the Cloudflare edge (302, re-checked 5 Dec 2026) until the owner creates the Pages projects, custom domains and allowlist entries (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |
-| `salesbus.barrels.gd` | Salesbus: the van-sales app (ADR-0063, ADR-0073), browser-only, `apps/pwa/salesbus` | 3030 | Built and ready for Cloudflare Pages; not live. Production and staging (`salesbus.staging.barrels.gd`) redirect to the homepage at the Cloudflare edge (302, re-checked 5 Dec 2026) until the owner creates the Pages projects, custom domains and allowlist entries (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |
+| `shopkeeper.barrels.gd` | Shop Keeper: the till app for shops (ADR-0063), browser-only, `apps/pwa/shopkeeper` | 3043 | Live on Cloudflare Pages (`barrels-shopkeeper`); staging is `shopkeeper.staging.barrels.gd` (`barrels-shopkeeper-staging`). Both answer 200, 9 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |
+| `salesbus.barrels.gd` | Salesbus: the van-sales app (ADR-0063, ADR-0073), browser-only, `apps/pwa/salesbus` | 3030 | Live on Cloudflare Pages (`barrels-salesbus`); staging is `salesbus.staging.barrels.gd` (`barrels-salesbus-staging`). Both answer 200, 9 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |
 | `education.barrels.gd` | Sector product (Education cluster) | 3035 | Reserved; building is gated on validated demand |
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
@@ -214,7 +214,7 @@ the Status says so.
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
 | `status.barrels.gd` | Status page | — | Live 8 Dec 2026, hosted by Better Stack (DNS-only CNAME, not on the droplet); `docs/operations/status-page.md` |
 | `mail.barrels.gd` | Reserved mail name, no app | — | Reserved; redirects to the homepage (#1657) |
-| `janitor.barrels.gd` | GAA janitor PWA (owner decision 22 Nov 2026, #1656) | 3061 | Planned, not built; redirects to the homepage at the Cloudflare edge (302) until it launches and joins the redirect rule's allowlist (#1657) |
+| `janitor.barrels.gd` | Janitor: the cleaners' app (ADR-0079), a Barrels product for any cleaning organisation, browser-only, `apps/pwa/janitor`; the organisation is a path (`janitor.barrels.gd/<org>`) | 3061 | Built and ready for Cloudflare Pages; not live. Production and staging (`janitor.staging.barrels.gd`) redirect to the homepage at the Cloudflare edge (302) until the owner creates the Pages projects, custom domains and allowlist entries (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2891) |
 
 ### Host classes and rules
 
@@ -228,8 +228,7 @@ the Status says so.
 - **Salesbus:** the `salesbus` host was retired by ADR-0043. ADR-0063 (21 Nov
   2026) brings it back for the Salesbus app (`apps/pwa/salesbus`, port 3030) by
   owner exception; `sales` stays retired. The host is out of the retired
-  table now that the app is built. Until the Pages projects, custom domains and
-  allowlist entries exist (#2697), `salesbus.barrels.gd` and its staging host redirect to the homepage at the Cloudflare edge (302; #1657).
+  table now that the app is built and live on Cloudflare Pages (#2697).
 
 - **Audience/control:** `auth` (Barrels ID); `admin` (Barrels staff and
   superuser console, port 3012); `gms` (Met office staff portal, port 3001).
@@ -251,9 +250,9 @@ the Status says so.
 - **Sign-in return hosts:** exact registry origins only; the app is passed
   explicitly, not guessed from the hostname label. Built (P1): the auth app
   (`apps/web/auth/src/lib/return-to.ts`) ignores `.`-prefixed and wildcard
-  entries. Until the owner updates Compose, which still passes
-  `.${BASE_DOMAIN}`, only the configured `*_APP_URL` origins are accepted
-  (see `docs/env.md`).
+  entries. Compose gives `web-auth` exact `https://` origins; `web-docs` and
+  `web-gms` still pass the ignored `.${BASE_DOMAIN}`, so for them only the
+  configured `*_APP_URL` origins count (see `docs/env.md`).
 - **Second registrable domain:** required before any of uploads served from a
   Barrels hostname, tenants authoring HTML/themes/scripts, a client gaining DNS
   or deploy control of `<client>.barrels.gd`, or a site-builder product. It
@@ -300,7 +299,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Files and static:** cdn, static, assets, media, files, uploads, images, storage, s3.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
-- **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, developers.
+- **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, csp-report, developers.
 - **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
@@ -393,5 +392,6 @@ These live in `.env.local` / `.env.local.example` and reference `localhost:<port
 - `apps/api/fastapi/.env.local` — `BACKEND_CORS_ORIGINS` includes the web-app origins
 
 In staging/production these use real `*.barrels.gd` hosts, not localhost ports.
-Compose currently passes `.${BASE_DOMAIN}` (a suffix rule); the target is exact
-origins only (ADR-0043).
+Compose gives `web-auth` exact origins (ADR-0043); the `.${BASE_DOMAIN}` suffix
+that `web-docs` and `web-gms` still pass is ignored by the code. The full list is
+in [env.md](env.md) (section "`AUTH_ALLOWED_RETURN_HOSTS` — how it works").

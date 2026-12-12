@@ -6,6 +6,7 @@ accumulation windows per file; cfgrib merges messages by step and cannot keep
 the ``startStep``/``endStep`` pair that the precipitation maths needs.
 """
 
+import contextlib
 import importlib
 import math
 from collections import defaultdict
@@ -27,10 +28,8 @@ def _eccodes() -> ModuleType:
     heap is corrupted at interpreter shutdown and the process aborts even though
     every call succeeded. Bind pyproj first when it is installed, then ecCodes.
     """
-    try:
+    with contextlib.suppress(ImportError):
         importlib.import_module("pyproj")
-    except ImportError:
-        pass
     return importlib.import_module("eccodes")
 
 

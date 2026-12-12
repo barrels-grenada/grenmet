@@ -81,6 +81,7 @@ export function detailOf(data: unknown): string | undefined {
     const { detail } = data;
     return typeof detail === "string" ? detail : undefined;
   }
+  return undefined;
 }
 
 /** The API's `{ "code": "..." }` marker, when it sent one. */
@@ -89,6 +90,7 @@ export function codeOf(data: unknown): string | undefined {
     const { code } = data;
     return typeof code === "string" ? code : undefined;
   }
+  return undefined;
 }
 
 /**
@@ -230,6 +232,38 @@ function earlyRefusal(
   );
 }
 
+function classifyConflict(
+  detail: string | undefined,
+  action: BookingAction
+): Failure {
+  if (detail?.includes(SLOT_TAKEN_MARK)) {
+    return failure(
+      "slot_taken",
+      "That time has just been taken. Please choose another."
+    );
+  }
+  if (detail?.includes(CUTOFF_MARK)) {
+    return failure("cutoff", detail);
+  }
+  // The API's own refusal that sends people to the business (for example
+  // the limit on open bookings per email) is shown as written, so the
+  // business's contact links appear under it.
+  if (action === "create" && detail && tellsToContact(detail)) {
+    return failure("conflict", detail);
+  }
+  if (action === "create") {
+    return failure(
+      "conflict",
+      "This request no longer matches your earlier attempt. Please reload the page and try again."
+    );
+  }
+  return failure(
+    "conflict",
+    detail ??
+      `This booking can no longer be changed online. Please ${CONTACT_PHRASE}.`
+  );
+}
+
 /**
  * Maps an API status to a message a customer can act on. A message that sends
  * people to the business says so in words (`tellsToContact`); the component
@@ -249,32 +283,7 @@ export function classifyFailure(
     return early;
   }
   if (status === 409) {
-    if (detail?.includes(SLOT_TAKEN_MARK)) {
-      return failure(
-        "slot_taken",
-        "That time has just been taken. Please choose another."
-      );
-    }
-    if (detail?.includes(CUTOFF_MARK)) {
-      return failure("cutoff", detail);
-    }
-    // The API's own refusal that sends people to the business (for example
-    // the limit on open bookings per email) is shown as written, so the
-    // business's contact links appear under it.
-    if (action === "create" && detail && tellsToContact(detail)) {
-      return failure("conflict", detail);
-    }
-    if (action === "create") {
-      return failure(
-        "conflict",
-        "This request no longer matches your earlier attempt. Please reload the page and try again."
-      );
-    }
-    return failure(
-      "conflict",
-      detail ??
-        `This booking can no longer be changed online. Please ${CONTACT_PHRASE}.`
-    );
+    return classifyConflict(detail, action);
   }
   if (status === 404) {
     return failure(

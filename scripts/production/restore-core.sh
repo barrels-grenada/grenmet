@@ -9,6 +9,8 @@ set -euo pipefail
 [[ $# -gt 0 ]] || { echo "Pass one or more downloaded database dump paths" >&2; exit 1; }
 for dump in "$@"; do
   [[ -s "$dump" ]] || { echo "Missing or empty dump" >&2; exit 1; }
+  # Off-site backups are age-encrypted (#2356): decrypt with the owner-held key first.
+  [[ "$dump" != *.age ]] || { echo "Encrypted backup: decrypt first with age -d -i <key file> -o <name>.dump $dump (docs/operations/restore-drill.md)" >&2; exit 1; }
   database="restore_$(date +%s)_$RANDOM"
   docker exec "$RESTORE_CONTAINER" sh -c 'createdb -U "$POSTGRES_USER" "$1"' sh "$database"
   docker exec -i "$RESTORE_CONTAINER" sh -c 'pg_restore -U "$POSTGRES_USER" -d "$1" --exit-on-error --no-owner --no-privileges' sh "$database" < "$dump"

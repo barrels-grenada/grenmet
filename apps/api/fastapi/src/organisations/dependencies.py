@@ -16,6 +16,7 @@ There is deliberately no superuser bypass. A route is only organisation-isolated
 if it uses one of these aliases **and** has a cross-organisation denial test.
 """
 
+import contextlib
 import logging
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator
@@ -170,11 +171,9 @@ def bound_organisation(organisation_id: str) -> Iterator[None]:
     try:
         yield
     finally:
-        try:
+        # Teardown ran in a different context; the request task is ending.
+        with contextlib.suppress(ValueError):
             reset_organisation_id(token)
-        except ValueError:
-            # Teardown ran in a different context; the request task is ending.
-            pass
 
 
 async def get_org_context(

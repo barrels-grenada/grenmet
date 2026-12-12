@@ -9,5 +9,4 @@ import { consentPurposeSchema } from "./consentPurposeSchema.js";
 export const contactConsentSetSchema = z.object({
   purpose: consentPurposeSchema,
   granted: z.boolean(),
-  source: z.string().min(1).max(40).optional().default("manual"),
 });

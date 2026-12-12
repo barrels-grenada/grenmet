@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from src import email_layout as layout
+from tests.naive_time import naive_utc
 
 NAVY = "#0b132b"
 
@@ -45,7 +46,8 @@ def test_document_is_a_full_html_page_with_house_colours() -> None:
     assert "max-width:600px" in html
     assert "<script" not in html.lower()
     assert "<img" not in html.lower()  # no external images
-    assert "@import" not in html and "<link" not in html  # no external fonts
+    assert "@import" not in html
+    assert "<link" not in html
 
 
 def test_every_value_is_escaped() -> None:
@@ -83,7 +85,8 @@ def test_unsafe_urls_are_dropped_not_rendered() -> None:
         text = layout.render_text(card)
         assert "Manage booking" not in html, bad
         assert "Calendar" not in html, bad
-        assert "javascript:" not in html and "data:text" not in html, bad
+        assert "javascript:" not in html, bad
+        assert "data:text" not in html, bad
         assert "Bcc" not in text, bad
 
 
@@ -128,7 +131,8 @@ def test_primary_button_is_a_table_button_with_dark_mode_safe_cell() -> None:
     assert f"background-color:{NAVY}" in html
     assert 'role="presentation"' in html
     # 44px tall: 12px padding, 20px line height, 12px padding.
-    assert "padding:12px 24px" in html and "line-height:20px" in html
+    assert "padding:12px 24px" in html
+    assert "line-height:20px" in html
     # Full width (every size): the button table is 100% wide.
     assert 'width="100%"' in html
 
@@ -157,7 +161,8 @@ def test_chip_is_a_coloured_pill_with_the_label() -> None:
 def test_no_chip_or_sections_when_absent() -> None:
     card = layout.EmailCard(eyebrow="Biz", title="Plain", footer="Why")
     html = layout.render_html(card)
-    assert "Plain" in html and "Why" in html
+    assert "Plain" in html
+    assert "Why" in html
     assert "Hello" not in html
     assert "border-top:1px solid #e5e7eb" not in html  # no details table
 
@@ -193,7 +198,8 @@ def test_plain_text_part_carries_the_same_facts() -> None:
     assert "Reference: AB12CD34" in text
     assert "Manage booking: https://babydoll.example/manage/x" in text
     assert "Changes are closed 24 hours before the start." in text
-    assert "<" not in text and "</" not in text
+    assert "<" not in text
+    assert "</" not in text
 
 
 def test_row_values_cannot_fake_an_extra_line_in_the_text_part() -> None:
@@ -224,8 +230,8 @@ def test_preview_is_hidden_and_escaped() -> None:
 def test_google_calendar_link_carries_title_dates_location_and_utc() -> None:
     url = layout.google_calendar_url(
         title="Haircut with Jeriann",
-        starts_at=datetime(2026, 11, 23, 11, 30),  # naive UTC
-        ends_at=datetime(2026, 11, 23, 12, 15),
+        starts_at=naive_utc(2026, 11, 23, 11, 30),  # naive UTC
+        ends_at=naive_utc(2026, 11, 23, 12, 15),
         location="Lower Lucas Street",
         details="Booked with Babydoll Beauty Bar",
     )
@@ -263,7 +269,8 @@ def test_code_block_is_large_monospace_and_in_the_text_part() -> None:
         eyebrow="Biz", title="Your code", code="482913", footer="Why"
     )
     html = layout.render_html(card)
-    assert "Courier New" in html and "font-size:32px" in html
+    assert "Courier New" in html
+    assert "font-size:32px" in html
     assert ">482913</td>" in html
     assert "Code: 482913" in layout.render_text(card)
 

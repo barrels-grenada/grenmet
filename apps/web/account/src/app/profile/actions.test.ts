@@ -26,8 +26,19 @@ vi.mock("@/lib/session", () => ({
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import type { NameFormState, PhoneFormState } from "@/lib/profile-form";
-import { saveNameAction, savePhoneAction } from "./actions";
+import type {
+  AddressFormState,
+  DateOfBirthFormState,
+  NameFormState,
+  PhoneFormState,
+} from "@/lib/profile-form";
+import {
+  saveAddressAction,
+  saveDateOfBirthAction,
+  saveNameAction,
+  savePhoneAction,
+  savePreferredNameAction,
+} from "./actions";
 
 const NAME_START: NameFormState = {
   fieldErrors: {},
@@ -53,6 +64,245 @@ beforeEach(() => {
   reportError.mockClear();
   revalidatePath.mockClear();
   redirect.mockClear();
+});
+
+describe("onboarding steps (#3427)", () => {
+  it("goes on to the preferred-name step after a name saved in the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveNameAction(
+        NAME_START,
+        form({ first_name: "Kezia", last_name: "", onboarding: "1" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=preferred");
+  });
+
+  it("saves a preferred name, or removes it when blank, then goes to the phone step", async () => {
+    authApiFetch.mockResolvedValue({});
+    const start = {
+      fieldErrors: {},
+      formError: null,
+      values: { preferred_name: "" },
+    };
+
+    await expect(
+      savePreferredNameAction(start, form({ preferred_name: "  Zoë " }))
+    ).rejects.toThrow("REDIRECT /welcome?step=phone");
+    expect(authApiFetch.mock.calls[0]?.[3]?.body).toEqual({
+      preferred_name: "Zoë",
+    });
+
+    await expect(
+      savePreferredNameAction(start, form({ preferred_name: "" }))
+    ).rejects.toThrow("REDIRECT /welcome?step=phone");
+    expect(authApiFetch.mock.calls[1]?.[3]?.body).toEqual({
+      preferred_name: null,
+    });
+  });
+
+  it("refuses a too-long preferred name before calling the API and reports nothing typed", async () => {
+    const start = {
+      fieldErrors: {},
+      formError: null,
+      values: { preferred_name: "" },
+    };
+    const long = await savePreferredNameAction(
+      start,
+      form({ preferred_name: "a".repeat(101) })
+    );
+    expect(long.fieldErrors.preferred_name).toBe(
+      "Use 100 characters or fewer."
+    );
+    expect(authApiFetch).not.toHaveBeenCalled();
+
+    authApiFetch.mockRejectedValue(new Error("boom Zoë"));
+    const failed = await savePreferredNameAction(
+      start,
+      form({ preferred_name: "Zoë" })
+    );
+    expect(failed.formError).toBe("That could not be saved. Try again.");
+    expect(failed.values.preferred_name).toBe("Zoë");
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      "account-profile-preferred-name"
+    );
+  });
+
+  it("goes on to the date-of-birth step after a phone saved in the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      savePhoneAction(
+        PHONE_START,
+        form({ onboarding: "1", phone: "+1 473 440 1234" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=address");
+  });
+
+  it("goes on to the photo step after a date of birth saved in the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveDateOfBirthAction(
+        { fieldErrors: {}, formError: null, values: { date_of_birth: "" } },
+        form({ date_of_birth: "1990-05-17", onboarding: "1" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=photo");
+  });
+
+  it("keeps a refused date of birth on the step with the later-only sentence", async () => {
+    authApiFetch.mockRejectedValue(
+      new AuthApiError(403, "Forbidden", [], "date_of_birth_later_only")
+    );
+
+    const state = await saveDateOfBirthAction(
+      { fieldErrors: {}, formError: null, values: { date_of_birth: "" } },
+      form({ date_of_birth: "1980-01-01", onboarding: "1" })
+    );
+
+    expect(state.formError).toContain("can only move to a later date");
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("keeps a refused step on the form with its error", async () => {
+    const state = await savePhoneAction(
+      PHONE_START,
+      form({ onboarding: "1", phone: "abc" })
+    );
+
+    expect(state.fieldErrors.phone).toBe(PHONE_SENTENCE);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+const ADDRESS_START: AddressFormState = {
+  fieldErrors: {},
+  formError: null,
+  values: { line_1: "", line_2: "", parish: "", town: "" },
+};
+const ADDRESS_FORM = {
+  line_1: "12 Grand Anse Road",
+  line_2: "",
+  parish: "SAINT_GEORGE",
+  town: "St. George's",
+};
+
+describe("saveAddressAction", () => {
+  it("sends the whole address with a PATCH and returns to the profile", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveAddressAction(ADDRESS_START, form(ADDRESS_FORM))
+    ).rejects.toThrow("REDIRECT /profile?saved=address");
+
+    expect(authApiFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      "/auth/users/me/profile",
+      expect.anything(),
+      expect.objectContaining({
+        body: {
+          address: {
+            line_1: "12 Grand Anse Road",
+            line_2: null,
+            parish: "SAINT_GEORGE",
+            town: "St. George's",
+          },
+        },
+        method: "PATCH",
+      })
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/profile");
+  });
+
+  it("goes on to the date-of-birth step when saved inside the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveAddressAction(
+        ADDRESS_START,
+        form({ ...ADDRESS_FORM, onboarding: "1" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=dob");
+  });
+
+  it("removes the address when the remove button was used", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveAddressAction(ADDRESS_START, form({ intent: "remove" }))
+    ).rejects.toThrow("REDIRECT /profile?saved=address-removed");
+
+    expect(authApiFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ body: { address: null } })
+    );
+  });
+
+  it("names every missing field and does not call the API", async () => {
+    const state = await saveAddressAction(ADDRESS_START, form({}));
+
+    expect(Object.keys(state.fieldErrors).sort()).toEqual([
+      "line_1",
+      "parish",
+      "town",
+    ]);
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a parish outside the list before calling the API", async () => {
+    const state = await saveAddressAction(
+      ADDRESS_START,
+      form({ ...ADDRESS_FORM, parish: "SAINT_LUCIA" })
+    );
+
+    expect(state.fieldErrors.parish).toBe("Choose the parish or island.");
+    expect(state.values.town).toBe("St. George's");
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses an over-long line before calling the API", async () => {
+    const state = await saveAddressAction(
+      ADDRESS_START,
+      form({ ...ADDRESS_FORM, line_1: "x".repeat(256) })
+    );
+
+    expect(state.fieldErrors.line_1).toBe("Use 255 characters or fewer.");
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("says to wait on a rate limit and to sign in again on 401, without reporting", async () => {
+    authApiFetch.mockRejectedValueOnce(
+      new AuthApiError(429, "Too many requests")
+    );
+    const limited = await saveAddressAction(ADDRESS_START, form(ADDRESS_FORM));
+    expect(limited.formError).toBe(
+      "Too many changes. Wait a minute, then try again."
+    );
+
+    authApiFetch.mockRejectedValueOnce(new AuthApiError(401, "Unauthorized"));
+    const signedOut = await saveAddressAction(
+      ADDRESS_START,
+      form(ADDRESS_FORM)
+    );
+    expect(signedOut.formError).toBe(
+      "Your sign-in has ended. Sign in again, then save."
+    );
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("reports a failure without the address and keeps what was typed", async () => {
+    authApiFetch.mockRejectedValue(new Error("boom"));
+
+    const state = await saveAddressAction(ADDRESS_START, form(ADDRESS_FORM));
+
+    expect(state.formError).toBe("Your address could not be saved. Try again.");
+    expect(state.values.line_1).toBe("12 Grand Anse Road");
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(reportError.mock.calls)).not.toContain("Grand Anse");
+  });
 });
 
 describe("saveNameAction", () => {
@@ -290,5 +540,101 @@ describe("savePhoneAction", () => {
     expect(state.values).toEqual({ phone: "+14734401234" });
     expect(reportError).toHaveBeenCalledWith(failure, "account-profile-phone");
     expect(JSON.stringify(reportError.mock.calls)).not.toContain("4734401234");
+  });
+});
+
+describe("saveDateOfBirthAction", () => {
+  const DOB_START: DateOfBirthFormState = {
+    fieldErrors: {},
+    formError: null,
+    values: { date_of_birth: "" },
+  };
+
+  it("sends the date with a PATCH and returns to the profile", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveDateOfBirthAction(DOB_START, form({ date_of_birth: "1990-05-17" }))
+    ).rejects.toThrow("REDIRECT /profile?saved=date-of-birth");
+
+    expect(authApiFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      "/auth/users/me/profile",
+      expect.anything(),
+      {
+        accessToken: "tok-1",
+        body: { date_of_birth: "1990-05-17" },
+        method: "PATCH",
+      }
+    );
+  });
+
+  it("removes the date when the remove button was used", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveDateOfBirthAction(DOB_START, form({ intent: "remove" }))
+    ).rejects.toThrow("REDIRECT /profile?saved=date-of-birth-removed");
+
+    expect(authApiFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ body: { date_of_birth: null } })
+    );
+  });
+
+  it("refuses a blank or malformed date before calling the API", async () => {
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "" })
+    );
+
+    expect(result.fieldErrors.date_of_birth).toBe("Enter a date of birth.");
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("says the later-only rule on a 403, not that the sign-in ended", async () => {
+    authApiFetch.mockRejectedValue(
+      new AuthApiError(403, "Forbidden", [], "date_of_birth_later_only")
+    );
+
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "1980-01-01" })
+    );
+
+    expect(result.formError).toContain("can only move to a later date");
+    expect(result.values.date_of_birth).toBe("1980-01-01");
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("treats a step-up or two-step 403 as a sign-in problem, not the later-only rule", async () => {
+    authApiFetch.mockRejectedValue(
+      new AuthApiError(403, "Forbidden", [], "two_step_session_required")
+    );
+
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "1990-05-17" })
+    );
+
+    expect(result.formError).toBe(
+      "Your sign-in has ended. Sign in again, then save."
+    );
+  });
+
+  it("never reports the date when the save fails", async () => {
+    authApiFetch.mockRejectedValue(new Error("boom"));
+
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "1990-05-17" })
+    );
+
+    expect(result.formError).toBe(
+      "Your date of birth could not be saved. Try again."
+    );
+    expect(JSON.stringify(reportError.mock.calls)).not.toContain("1990");
   });
 });

@@ -1,8 +1,8 @@
 # Janitorial and Staff Transport — Data Model v2 Proposal
 
-**Status:** Proposal, awaiting approval (schema changes are Ask First)  
+**Status:** Phase 1 approved and built (`janitorial_0002`, `transport_0003`); later phases need approval (schema changes are Ask First)  
 **Owner:** Barrels Grenada engineering, for GAA Janitorial and GAA Transport  
-**Last updated:** 2026-09-26
+**Last updated:** 2026-12-11
 
 ## Why
 
@@ -122,6 +122,12 @@ CMS and be linked from the PWA.
 
 ## Janitorial decisions (2026-09-25)
 
+Since 7 Dec 2026 the contractor is its own organisation that owns its
+cleaners' work accounts, and the Janitor app is a Barrels crew app
+([ADR-0079](../adr/0079-airport-and-met-ecosystem.md),
+[ADR-0080](../adr/0080-barrels-access-model.md)); where the list below differs,
+those records govern.
+
 - **Scope:** airport-wide at both GAA airports — sites MBIA (`GND`) and
   Lauriston (`CRU`). Lauriston's spec is built in the portal editor.
 - **People:** one cleaning contractor. Cleaners are contractor staff (not in HR)
@@ -145,7 +151,9 @@ CMS and be linked from the PWA.
 **Done:** `janitorial_0002` (sites, auxiliary-building promotion, area codes and
 attributes, contractors, staff, building grants, shift patterns, zones,
 assignments, `change_events`) with the portal's Setup, Staff, Shifts and QR
-label pages. Contracts: [API contracts → Janitorial portal](../api/contracts.md).
+label pages; then QR visits (`janitorial_0003`), problems with photo proof
+(`janitorial_0004`), shift clock-ins (`janitorial_0006`) and contractor sites
+(`janitorial_0007`) for the Janitor crew app (`apps/pwa/janitor`). Contracts: [API contracts → Janitorial portal](../api/contracts.md).
 
 ## Transport decisions (2026-09-25)
 

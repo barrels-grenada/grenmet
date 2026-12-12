@@ -48,9 +48,7 @@ class FakeStore(StorageService):
         self.fail_put: Exception | None = None
         self.fail_delete = False
 
-    def put_object(
-        self, key: str, data: bytes, *, content_type: str | None = None
-    ) -> None:
+    def put_object(self, key: str, data: bytes, **_kwargs: object) -> None:
         if self.fail_put is not None:
             raise self.fail_put
         self.objects[key] = data
@@ -66,7 +64,7 @@ class FakeStore(StorageService):
 def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStore]:
     fake = FakeStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 def _collection(event: Any) -> str:
@@ -249,7 +247,8 @@ async def test_the_link_lives_five_minutes_and_the_file_an_hour(
     assert query["X-Amz-Expires"] == [str(constants.SCAN_EXPORT_LINK_SECONDS)]
     row = await db_async.get(TicketingScanExport, uuid.UUID(queued["id"]))
     await db_async.refresh(row)
-    assert row is not None and row.expires_at is not None
+    assert row is not None
+    assert row.expires_at is not None
     assert row.expires_at - utc_now() <= constants.SCAN_EXPORT_FILE_TTL + timedelta(
         seconds=5
     )

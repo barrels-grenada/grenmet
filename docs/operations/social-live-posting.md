@@ -1,8 +1,8 @@
 # Social posting to Facebook and Instagram: owner checklist
 
-**Status:** Built and switched off. Posts are dry runs until the steps below are done.  
+**Status:** Built and switched off. Posts are dry runs until the steps below are done (no `META_*` setting or `CMS_DISTRIBUTION_SECRET` is set in either GitHub environment, checked 11 Dec 2026).  
 **Owner:** Barrels Grenada engineering (decisions: repository owner)  
-**Last updated:** 2026-10-30
+**Last updated:** 2026-12-11  
 
 GMS posts approved in the CMS can go to the GMS Facebook Page and Instagram
 account automatically. WhatsApp is not automated: an editor copies the stored caption
@@ -110,9 +110,10 @@ Flags take up to 30 seconds to reach the worker.
    own weather site). It is the same value the weather site's CAP app uses. It has two
    effects. The social send can now work. The CMS's public newsletter route serves the
    posts ticked "Include in newsletter" in the last few days. The daily newsletter digest
-   reads that route only when the API's `NEWSLETTER_POSTS_FEED_URL` is set and
-   `NEWSLETTER_DIGEST_ENABLED` is on. The deployment sets neither, so no subscriber
-   receives those posts yet.
+   reads that route: the deployment sets the API's `NEWSLETTER_POSTS_FEED_URL` to the
+   CMS route, and the digest runs only where the GitHub environment variable
+   `NEWSLETTER_DIGEST_ENABLED` is `true` (staging since it was set; production has not
+   set it, checked 11 Dec 2026).
 
 ## 4. Switch on in staging first
 

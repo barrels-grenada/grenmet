@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { GrenadaAddress } from "./GrenadaAddress.js";
 import type { Title } from "./Title.js";
 
 /**
@@ -20,4 +21,20 @@ export type AccountProfileUpdate = {
    * @description With the country code, e.g. +1 473 440 1234. Stored as E.164.
    */
   phone?: string | null;
+  /**
+   * @description Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults.
+   */
+  date_of_birth?: string | null;
+  /**
+   * @description Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said.
+   */
+  address?: GrenadaAddress | null;
+  /**
+   * @description Optional: what the account app greets the person by. Blank or null removes it.
+   */
+  preferred_name?: string | null;
+  /**
+   * @description True records that the person skipped the profile set-up, on every device; false brings it back. Null leaves it unchanged.
+   */
+  onboarding_skipped?: boolean | null;
 };

@@ -2,8 +2,11 @@
 
 ## Status
 
-Accepted 26 November 2026 after four review rounds; not built. Follows ADR-0067 decision 6, which
-asks for this record before the module is built. Issues #1877 to #1879.
+Accepted 26 November 2026 after four review rounds. Follows ADR-0067 decision 6, which
+asks for this record before the module is built. Issues #1877 to #1879. Built since,
+API only (`src/cases`): the engine with the safety programme (PR #1942) and
+investigation (PR #1949), closing #1877; the hazard register and the other
+programmes (#1878, #1879) are not built.
 
 Amended 28 November 2026: the `<programme>.read|write` API key scopes are reserved, not
 wired (decision 2, #1956).

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-29
+**Last updated:** 2026-12-11
 
 This inventory covers every current page route and the distinct interaction
 families below. Route discovery is not browser verification. An exhaustive proof
@@ -16,8 +16,7 @@ transitions, boundaries, failures and responsive presentation for each family.
   providers for later mutation acceptance; never transmit real CAP alerts or
   perform live payments as a navigation test.
 - Production: no mutation or deployment acceptance in this change.
-- Browser execution is currently blocked in the agent container: installed Chrome
-  cannot load libatk-1.0.so.0. Existing screenshots and unit tests do not replace
+- Unit tests and the Playwright journeys in CI (`e2e.yml`) do not replace this
   browser acceptance. Run the checklist on the host or a provisioned browser runner.
 
 ## Current implementation follow-ups
@@ -55,7 +54,7 @@ transitions, boundaries, failures and responsive presentation for each family.
 | Public content | Images, dynamic slugs, missing pages, links, sharing/copy, archive/date navigation, subscription/contact forms where implemented | Content tests and browser; email requires sandbox |
 | PDFs | All preview entry points, long documents, page breaks, fonts, clipping, response guidance, marine wording | Printed/exported artifact inspection |
 | Integrations | API origins, CAP, storage, mail, Sentry, PostHog, Stripe: missing configuration, isolation, timeout and provider acceptance | Configuration tests plus environment-specific provider evidence |
-| Database startup | Fresh schema, existing records, duplicate identity, missing catalogue, repeated repair, backup/restore and compatible-image rollback | Isolated DB tests and deployment logs; restore rehearsal pending |
+| Database startup | Fresh schema, existing records, duplicate identity, missing catalogue, repeated repair, backup/restore and compatible-image rollback | Isolated DB tests and deployment logs; the monthly [restore drill](restore-drill.md) |
 
 ## Page route inventory
 
@@ -63,185 +62,13 @@ Each route still requires the applicable interaction-family checks above. Dynami
 segments need both valid and missing-record examples. A page that displays a
 placeholder is not an implemented service.
 
-| App | Route | Browser acceptance |
-| --- | --- | --- |
-| gaa-admin | `/calendar` | Pending |
-| gaa-admin | `/profile` | Pending |
-| gaa-admin | `/bus` | Pending |
-| gaa-admin | `/cap/admin/new` | Pending |
-| gaa-admin | `/cap/alerts/[identifier]` | Pending |
-| gaa-admin | `/cap` | Pending |
-| gaa-admin | `/climate` | Pending |
-| gaa-admin | `/coming-soon` | Pending |
-| gaa-admin | `/hr/absentee` | Pending |
-| gaa-admin | `/hr/approvals` | Pending |
-| gaa-admin | `/hr/forms` | Pending |
-| gaa-admin | `/hr/leave` | Pending |
-| gaa-admin | `/hr` | Pending |
-| gaa-admin | `/hr/reports` | Pending |
-| gaa-admin | `/hr/shift` | Pending |
-| gaa-admin | `/hr/status` | Pending |
-| gaa-admin | `/hr/timesheet` | Pending |
-| gaa-admin | `/hr-setup` | Pending |
-| gaa-admin | `/it-tickets` | Pending |
-| gaa-admin | `/janitor` | Pending |
-| gaa-admin | `/` | Pending |
-| gaa-admin | `/resources` | Pending |
-| gaa-admin | `/roster` | Pending |
-| gaa-admin | `/salesbus/inventory/[category]` | Pending |
-| gaa-admin | `/salesbus/inventory` | Pending |
-| gaa-admin | `/salesbus` | Pending |
-| gaa-admin | `/salesbus/sales/cart` | Pending |
-| gaa-admin | `/salesbus/sales` | Pending |
-| gaa-admin | `/salesbus/settlements/customers/[id]` | Pending |
-| gaa-admin | `/salesbus/settlements/customers` | Pending |
-| gaa-admin | `/salesbus/settlements` | Pending |
-| gaa-admin | `/salesbus/settlements/transactions` | Pending |
-| gaa-admin | `/users` | Pending |
-| gaa-admin | `/wxproducts/aviation` | Pending |
-| gaa-admin | `/wxproducts/bulletins/marine` | Pending |
-| gaa-admin | `/wxproducts/bulletins` | Pending |
-| gaa-admin | `/wxproducts/fcsts` | Pending |
-| gaa-admin | `/wxproducts/hourly` | Pending |
-| gaa-admin | `/wxproducts/nhc` | Pending |
-| gaa-admin | `/wxproducts` | Pending |
-| gaa-admin | `/wxwatch/[year]/[month]/[day]` | Pending |
-| gaa-admin | `/wxwatch` | Pending |
-| gaa-admin | `/signin` | Pending |
-| gms | Planned placeholders (`/planned/[...planned]`, reached from each planned link) | Pending |
-| gms | `/about` | Pending |
-| gms | `/about/careers` | Pending |
-| gms | `/about/construction` | Pending |
-| gms | `/about/contact` | Pending |
-| gms | `/about/disaster-management` | Pending |
-| gms | `/about/education` | Pending |
-| gms | `/about/history` | Pending |
-| gms | `/about/media` | Pending |
-| gms | `/about/network` | Pending |
-| gms | `/about/performance` | Pending |
-| gms | `/about/regional` | Pending |
-| gms | `/about/standards` | Pending |
-| gms | `/accessibility` | Pending |
-| gms | `/alerts` | Pending |
-| gms | `/alerts/[identifier]` | Pending |
-| gms | `/alerts/bulletins` | Pending |
-| gms | `/alerts/bulletins/[hazard]` | Pending |
-| gms | `/alerts/cyclone` | Pending |
-| gms | `/alerts/exercise` | Pending |
-| gms | `/alerts/get-alerts` | Pending |
-| gms | `/alerts/get-alerts/cap` | Pending |
-| gms | `/alerts/impact` | Pending |
-| gms | `/alerts/levels` | Pending |
-| gms | `/alerts/past` | Pending |
-| gms | `/alerts/prepare/flood` | Pending |
-| gms | `/alerts/prepare/heat` | Pending |
-| gms | `/alerts/prepare/hurricane` | Pending |
-| gms | `/alerts/prepare/lightning` | Pending |
-| gms | `/alerts/prepare/tsunami` | Pending |
-| gms | `/alerts/tsunami` | Pending |
-| gms | `/alerts/understanding` | Pending |
-| gms | `/app-guide` | Pending |
-| gms | `/climate` | Pending |
-| gms | `/climate/by-month` | Pending |
-| gms | `/climate/change` | Pending |
-| gms | `/climate/change/sea-level` | Pending |
-| gms | `/climate/dashboard` | Pending |
-| gms | `/climate/data-request` | Pending |
-| gms | `/climate/drought` | Pending |
-| gms | `/climate/enso` | Pending |
-| gms | `/climate/historical` | Pending |
-| gms | `/climate/monthly` | Pending |
-| gms | `/climate/newsletter` | Pending |
-| gms | `/climate/normals` | Pending |
-| gms | `/climate/publications` | Pending |
-| gms | `/climate/rainfall` | Pending |
-| gms | `/climate/records` | Pending |
-| gms | `/climate/seasonal` | Pending |
-| gms | `/climate/temperature` | Pending |
-| gms | `/disclaimer` | Pending |
-| gms | `/explore` | Pending |
-| gms | `/explore/ask` | Pending |
-| gms | `/explore/downloads` | Pending |
-| gms | `/explore/explained` | Pending |
-| gms | `/explore/faqs` | Pending |
-| gms | `/explore/glossary` | Pending |
-| gms | `/explore/history/hurricanes` | Pending |
-| gms | `/explore/how-forecasts-are-made` | Pending |
-| gms | `/explore/hurricane-names` | Pending |
-| gms | `/explore/news` | Pending |
-| gms | `/explore/news/[...slug]` | Pending |
-| gms | `/explore/quiz` | Pending |
-| gms | `/explore/school` | Pending |
-| gms | `/explore/updates` | Pending |
-| gms | `/explore/updates/[slug]` | Pending |
-| gms | `/help` | Pending |
-| gms | `/marine` | Pending |
-| gms | `/marine/beaches` | Pending |
-| gms | `/marine/coastal` | Pending |
-| gms | `/marine/fishing` | Pending |
-| gms | `/marine/forecast` | Pending |
-| gms | `/marine/ocean/coral` | Pending |
-| gms | `/marine/ocean/sea-temperature` | Pending |
-| gms | `/marine/safety` | Pending |
-| gms | `/marine/safety/rip-currents` | Pending |
-| gms | `/marine/sargassum` | Pending |
-| gms | `/marine/sea-conditions` | Pending |
-| gms | `/marine/small-craft` | Pending |
-| gms | `/marine/tides` | Pending |
-| gms | `/marine/wave-model` | Pending |
-| gms | `/marine/wave-swell` | Pending |
-| gms | `/privacy` | Pending |
-| gms | `/services` | Pending |
-| gms | `/services/agriculture` | Pending |
-| gms | `/services/aviation` | Pending |
-| gms | `/services/aviation/briefing` | Pending |
-| gms | `/services/aviation/flight-winds` | Pending |
-| gms | `/services/aviation/metar-taf` | Pending |
-| gms | `/services/aviation/sigwx` | Pending |
-| gms | `/services/data` | Pending |
-| gms | `/services/health` | Pending |
-| gms | `/services/tourism` | Pending |
-| gms | `/services/tourism/events` | Pending |
-| gms | `/services/tourism/events/[slug]` | Pending |
-| gms | `/sitemap` | Pending |
-| gms | `/weather/5-day` | Pending |
-| gms | `/weather/analyses` | Pending |
-| gms | `/weather/archive` | Pending |
-| gms | `/weather/conditions` | Pending |
-| gms | `/weather/dust` | Pending |
-| gms | `/weather/heat` | Pending |
-| gms | `/weather/issued` | Pending |
-| gms | `/weather/issued/[id]` | Pending |
-| gms | `/weather/lightning` | Pending |
-| gms | `/weather/models` | Pending |
-| gms | `/weather/nowcast` | Pending |
-| gms | `/weather/observations` | Pending |
-| gms | `/weather/observations/cameras` | Pending |
-| gms | `/weather/observations/school-stations` | Pending |
-| gms | `/weather/observations/stations` | Pending |
-| gms | `/weather/observations/upper-air` | Pending |
-| gms | `/weather/observations/water-levels` | Pending |
-| gms | `/weather/radar` | Pending |
-| gms | `/weather/rainfall` | Pending |
-| gms | `/weather/satellite` | Pending |
-| gms | `/weather/sun-and-sky` | Pending |
-| gms | `/weather/sun-and-sky/night-sky` | Pending |
-| gms | `/weather/synopsis` | Pending |
-| gms | `/weather/tropics` | Pending |
-| gms | `/weather/tropics/season` | Pending |
-| gms | `/weather/tropics/waves` | Pending |
-| gms | `/weather/uv` | Pending |
-| gms | `/weather/[year]/[month]/[day]` | Pending |
-| gms | `/[location]/weather` | Pending |
-| gms | `/[location]` | Pending |
-| gms | `/weather` | Pending |
-| gms | `/` | Pending |
+The route list is the code, not this page: every `page.tsx` under
+`apps/web/gaa-admin/src/app` and `apps/web/gms/src/app` is a route (folders in
+parentheses are route groups and do not appear in the URL). List them with:
 
-GMS routes follow the seven-section Bold sky IA (28 Sep 2026). Old URLs
-308-redirect via `apps/web/gms/src/lib/route-moves.ts`; accept a sample of
-them. `/[location]` routes are empty until a second place is enabled
-(`apps/web/gms/src/lib/locations.ts`). Every nav link marked `planned` is
-rewritten to the internal `/planned/[...planned]` route, which shows a
-sample-content placeholder at the link's own address (list: `plannedPaths()`
-in `apps/web/gms/src/lib/nav-sections.ts`; rewrites in
-`apps/web/gms/src/lib/planned-routes.ts`).
+```bash
+find apps/web/gaa-admin/src/app apps/web/gms/src/app -name page.tsx | sort
+```
+
+No route has recorded browser acceptance. Record the result per route in the
+acceptance issue for the run, not here.

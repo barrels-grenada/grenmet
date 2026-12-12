@@ -1,0 +1,146 @@
+// Checks the static export in out/ after `next build` (run by the build script).
+// Fails the build when a page, a generated file or a header is missing, or when a
+// server-only artefact (route handler, sign-in route, runtime config) was produced.
+
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { inlinedApiProblem, loadBuildEnv } from "./static-export.mjs";
+
+const REPORT_URI = /report-uri /u;
+const DRAFT_FLAG = /^draft:\s*true\s*$/mu;
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The same env files `next build` read: a value only in .env.local reached the bundle.
+loadBuildEnv(root);
+const out = path.join(root, "out");
+const problems = [];
+
+function walk(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : [full];
+  });
+}
+
+/** Pages every build must contain: the reader's fixed routes. */
+const REQUIRED_PAGES = [
+  "index.html",
+  "about.html",
+  "archive.html",
+  "briefs.html",
+  "learn.html",
+  "privacy.html",
+  "search.html",
+  "topics.html",
+  "subscribe/status.html",
+];
+
+/** One article page per MDX file under content/<section>/<slug>.mdx. */
+function articlePages() {
+  const contentDir = path.join(root, "content");
+  return walk(contentDir)
+    .map((file) => path.relative(contentDir, file).replaceAll("\\", "/"))
+    .filter((rel) => rel.endsWith(".mdx") && !rel.startsWith("briefs/"))
+    .filter(
+      (rel) =>
+        !DRAFT_FLAG.test(readFileSync(path.join(contentDir, rel), "utf8"))
+    )
+    .map((rel) => rel.replace(".mdx", ".html"));
+}
+
+function expectedPages() {
+  return [...REQUIRED_PAGES, ...articlePages()];
+}
+
+if (existsSync(out) && statSync(out).isDirectory()) {
+  for (const file of expectedPages()) {
+    if (!existsSync(path.join(out, file))) {
+      problems.push(`missing page ${file}`);
+    }
+  }
+  for (const file of [
+    "404.html",
+    "sitemap.xml",
+    "robots.txt",
+    "llms.txt",
+    "_headers",
+  ]) {
+    if (!existsSync(path.join(out, file))) {
+      problems.push(`missing ${file}`);
+    }
+  }
+  // Only a static health document may live under api/ (the container smoke test
+  // reads it); no sign-in or runtime-config output.
+  if (existsSync(path.join(out, "auth"))) {
+    problems.push("server-only sign-in output must not be exported");
+  }
+  // The page loads /runtime-env.js: a static copy for Pages (the container
+  // serves its own from its environment), written by pages-headers.mjs.
+  if (!existsSync(path.join(out, "runtime-env.js"))) {
+    problems.push("missing runtime-env.js (scripts/pages-headers.mjs)");
+  }
+  if (
+    existsSync(path.join(out, "api")) &&
+    readdirSync(path.join(out, "api")).some((name) => name !== "health")
+  ) {
+    problems.push("out/api may only hold the static health document");
+  }
+  // Source maps must not be published on Pages (next.config sets Sentry to delete them).
+  const sourceMaps = walk(out).filter((file) => file.endsWith(".map"));
+  if (sourceMaps.length > 0) {
+    problems.push(
+      `${sourceMaps.length} source map(s) in out/ would be published (first: ${path.relative(out, sourceMaps[0])})`
+    );
+  }
+  const headersPath = path.join(out, "_headers");
+  const headers = existsSync(headersPath)
+    ? readFileSync(headersPath, "utf8")
+    : "";
+  if (
+    !headers.includes("Content-Security-Policy-Report-Only: default-src 'self'")
+  ) {
+    problems.push(
+      "out/_headers has no Content-Security-Policy-Report-Only header"
+    );
+  }
+  // A build with a Sentry DSN must carry the report endpoint (pages-headers.mjs).
+  if (process.env.NEXT_PUBLIC_SENTRY_DSN && !REPORT_URI.test(headers)) {
+    problems.push(
+      "NEXT_PUBLIC_SENTRY_DSN is set but out/_headers has no report-uri (scripts/pages-headers.mjs did not add it)"
+    );
+  }
+  // The API origin the client chunks inline must be the one this build is meant to
+  // ship: exactly the production origin on a production Pages build.
+  const files = walk(out);
+  const chunks = files
+    // Client chunks only: out/runtime-env.js is written from the same value, so it
+    // would match even when every chunk Next built carries a different origin.
+    .filter(
+      (file) =>
+        file.endsWith(".js") &&
+        path.relative(out, file).split(path.sep)[0] === "_next"
+    )
+    .map((file) => readFileSync(file, "utf8"));
+  const apiProblem = inlinedApiProblem(chunks, {
+    CF_PAGES_BRANCH: process.env.CF_PAGES_BRANCH,
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+  });
+  if (apiProblem) {
+    problems.push(apiProblem);
+  }
+  for (const page of files.filter((file) => file.endsWith(".html"))) {
+    if (!readFileSync(page, "utf8").includes("/runtime-env.js")) {
+      problems.push(
+        `${path.relative(out, page)} does not load /runtime-env.js`
+      );
+    }
+  }
+} else {
+  problems.push("out/ is missing: next build did not produce a static export");
+}
+
+if (problems.length > 0) {
+  console.error(`Static export check failed:\n- ${problems.join("\n- ")}`);
+  process.exit(1);
+}
+console.log(`Static export OK: ${expectedPages().length} pages in out/.`);

@@ -32,6 +32,11 @@ class AppSubscriptionCheckoutCreate(BaseModel):
     plan_key: str = Field(min_length=1, max_length=64)
     #: Owner decision 2026-11-22: XCD only (USD is shown as a converted note, not charged).
     currency: Literal["XCD"] = "XCD"
+    #: Bookings only (#2898): staff logins the business will have, the first free of the
+    #: per-login price, and whether it takes the Premium add-on. Other plans refuse
+    #: anything but the defaults (422).
+    staff_logins: int = Field(default=1, ge=1, le=100)
+    premium: bool = False
 
 
 class AppSubscriptionPublic(BaseModel):
@@ -46,6 +51,10 @@ class AppSubscriptionPublic(BaseModel):
     current_period_end: UtcDateTime | None
     cancel_at_period_end: bool
     trial_end: UtcDateTime | None
+    #: The subscription includes the Premium add-on (#2898).
+    premium: bool = False
+    #: Staff logins paid for (#3460); null when not recorded (older rows, other plans).
+    bought_logins: int | None = None
     created_at: UtcDateTime
 
 
@@ -255,3 +264,28 @@ class ReceivablesPublic(BaseModel):
 
 class InvoiceIssueBody(RootModel[InvoiceIssue | None]):
     """Optional issue request. An absent body and null are both accepted."""
+
+
+# --- Bookings price list (#2898) ------------------------------------------------------
+
+
+class BookingsPriceQuote(BaseModel):
+    staff_logins: int
+    extra_logins: int
+    premium: bool
+    base_minor: int
+    extra_logins_minor: int
+    premium_minor: int
+    total_minor: int
+
+
+class BookingsPricing(BaseModel):
+    """The Bookings price list in XCD minor units, with an optional worked quote."""
+
+    currency: Literal["XCD"]
+    base_monthly_minor: int
+    extra_login_monthly_minor: int
+    premium_monthly_minor: int
+    premium_messages_included: int
+    premium_features: list[str]
+    quote: BookingsPriceQuote | None = None

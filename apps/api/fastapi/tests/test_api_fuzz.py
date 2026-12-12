@@ -38,6 +38,8 @@ from src.wxproducts import database as wxproducts_database
 from src.wxproducts.config import wxproducts_settings
 from src.wxwatch import database as wxwatch_database
 from src.wxwatch.config import wxwatch_settings
+from tests.database_target import require_throwaway_settings
+from tests.fuzz_deny import deny_filter
 
 # Skipped by default (pyproject addopts); run with `pytest -m fuzz`.
 pytestmark = pytest.mark.fuzz
@@ -47,6 +49,15 @@ pytestmark = pytest.mark.fuzz
 schema = schemathesis.openapi.from_dict(app.openapi())
 schema.app = app
 read_only = schema.include(method="GET")
+
+# Write mode (#3074, ADR-0081 step 6): POST, PUT, PATCH and DELETE with generated
+# bodies. Nightly only (FUZZ_WRITES=1, .github/workflows/fuzz-writes.yml), always
+# against the run's own throwaway database. Routes with effects outside the
+# database stay out as a second line behind the autouse email stub and network
+# guard (tests/conftest.py).
+WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"]
+# tests/fuzz_deny.py derives the deny list from the outbound-request inventory.
+writes = schema.include(method=WRITE_METHODS).exclude(func=deny_filter(app))
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -165,6 +176,37 @@ def test_read_operations_never_return_server_errors(
     client: asgi.ASGIClient,
     superuser_headers: dict[str, str],
 ) -> None:
+    response = case.call(session=client, headers=superuser_headers, timeout=30)
+    assert response.status_code < 500 or response.status_code == 503, (
+        f"{response.status_code} from {case.method} {case.formatted_path}\n"
+        f"{response.text[:500]}\nReproduce: {case.as_curl_command()}"
+    )
+
+
+@pytest.fixture(scope="module")
+def throwaway_database_only() -> None:
+    """Refuse to start unless the target is this run's own loopback database."""
+    require_throwaway_settings(os.environ)
+
+
+@pytest.mark.skipif(
+    os.environ.get("FUZZ_WRITES") != "1",
+    reason="write fuzz runs nightly with FUZZ_WRITES=1 (#3074)",
+)
+@writes.parametrize()
+@settings(
+    max_examples=5,
+    derandomize=True,
+    deadline=None,
+    suppress_health_check=list(HealthCheck),
+)
+def test_write_operations_never_return_server_errors(
+    case: schemathesis.Case,
+    client: asgi.ASGIClient,
+    superuser_headers: dict[str, str],
+    throwaway_database_only: None,
+) -> None:
+    assert throwaway_database_only is None
     response = case.call(session=client, headers=superuser_headers, timeout=30)
     assert response.status_code < 500 or response.status_code == 503, (
         f"{response.status_code} from {case.method} {case.formatted_path}\n"

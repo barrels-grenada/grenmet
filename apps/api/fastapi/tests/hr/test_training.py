@@ -72,7 +72,9 @@ async def test_manager_records_employee_reads_and_archive_retains_history(db_asy
         session=db_async, actor=manager, payload=payload(employee.id)
     )
     own = await records(db_async, employee, employee.id)
-    assert own.count == 1 and not own.can_create and not own.data[0].can_manage
+    assert own.count == 1
+    assert not own.can_create
+    assert not own.data[0].can_manage
     assert (await records(db_async, manager, employee.id)).data[0].can_manage
     with pytest.raises(AppException):
         await service.archive_record(
@@ -90,10 +92,8 @@ async def test_manager_records_employee_reads_and_archive_retains_history(db_asy
     assert archived.archived_by == manager.id
     assert (await records(db_async, employee, employee.id)).count == 0
     history = await records(db_async, employee, employee.id, True)
-    assert (
-        history.count == 1
-        and history.data[0].archive_reason == "Incorrect completion date"
-    )
+    assert history.count == 1
+    assert history.data[0].archive_reason == "Incorrect completion date"
 
 
 @pytest.mark.asyncio
@@ -118,7 +118,8 @@ async def test_scopes_apply_to_counts_picker_and_writes(db_async):
         page=1,
         size=1,
     )
-    assert choice.count == 1 and choice.data[0].user_id == employee.id
+    assert choice.count == 1
+    assert choice.data[0].user_id == employee.id
     own = await service.list_employees(
         session=db_async,
         actor=outsider,
@@ -206,7 +207,8 @@ async def test_future_history_rejected_and_pagination_stable(db_async):
         size=2,
     )
     assert first.count == second.count == 3
-    assert len(first.data) == 2 and len(second.data) == 1
+    assert len(first.data) == 2
+    assert len(second.data) == 1
     assert not {r.id for r in first.data} & {r.id for r in second.data}
 
 
@@ -294,7 +296,8 @@ async def test_historical_organisation_remains_available_to_subject(db_async):
         page=1,
         size=20,
     )
-    assert choices.count == 1 and not choices.data[0].can_create
+    assert choices.count == 1
+    assert not choices.data[0].can_create
     assert (await records(db_async, employee, employee.id)).count == 1
 
 

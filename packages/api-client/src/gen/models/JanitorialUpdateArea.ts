@@ -8,6 +8,11 @@ import type { AreaUpdate } from "./AreaUpdate.js";
 import type { JanitorialArea } from "./JanitorialArea.js";
 
 export type JanitorialUpdateAreaPath = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   area_id: number;
 };
 

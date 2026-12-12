@@ -1,11 +1,11 @@
 # Launch checklist: legal, support and access status
 
-**Status:** Active checklist; evidence from the repository on 2026-10-30  
+**Status:** Active checklist; evidence from the repository on 2026-10-30, with the privacy, terms, hosting, restore drill and authenticator lines re-checked on 2026-12-11  
 **Owner:** Barrels Grenada engineering (decisions: repository owner)  
-**Last updated:** 2026-11-18 (hosting line and restore drill section only; the rest is still the 2026-10-30 evidence)
+**Last updated:** 2026-12-11
 
-Planned launch: about 10 November 2026. This table covers the non-monitoring
-launch gaps. Monitoring inputs are in [launch monitoring inputs](launch-monitoring-inputs.md);
+The launch has happened; the open items below remain. This table covers the
+non-monitoring launch gaps. Monitoring inputs are in [launch monitoring inputs](launch-monitoring-inputs.md);
 response is in the [incident runbook](incident-runbook.md). Engineering does not
 draft legal text. Wherever a page is missing, the table lists what it must cover
 and flags it for the owner and a lawyer.
@@ -14,8 +14,8 @@ and flags it for the owner and a lawyer.
 
 | Item | Owner | State | What is missing |
 | --- | --- | --- | --- |
-| Privacy notice | Owner, with a lawyer; client sponsor for GAA and GMS sites | Partial: 4 of the public sites have a page; 3 are marked in code as drafts awaiting owner review and the gms page carries no marker | Review of all four pages (gms has never been marked for review); pages for the public apps without one (below) |
-| Terms of service | Owner, with a lawyer | Missing for the platform; one informal "terms of use" section on the CAP hub | Decision on which apps need terms; a lawyer-reviewed text |
+| Privacy notice | Owner, with a lawyer; client sponsor for GAA and GMS sites | Partial: the platform policy `barrels.gd/privacy` (since 1 Dec 2026, linked from auth, account and bookings) and 4 app pages; 3 app pages are marked in code as drafts awaiting owner review and the gms page carries no marker | Lawyer review (not recorded); pages or links for the public apps without one (below) |
+| Terms of service | Owner, with a lawyer | Platform terms at `barrels.gd/terms` since 1 Dec 2026, linked from account and the bookings storefronts; one informal "terms of use" section on the CAP hub | Lawyer review (not recorded); a record of what each user accepted |
 | Support route | Owner | Address chosen: `support@barrels.gd`, linked from auth, bookings, babydoll (Barrels credit only), cap, elections and docs (2026-10-30). gms and mbia are left to the clients | Mailbox live: `support@barrels.gd` forwards through Cloudflare Email Routing (owner set up and tested end to end, 2026-10-30). Still open: a named person or role behind it and a response target |
 | Restore drill | Engineering, owner approves the run | Done for the core backup: passed against the production backup on 4 and 9 Nov 2026 | The optional application check (`api_check`) has not been run |
 | Authenticator enforcement | Owner | Code ready; not enforced in any environment | Key, variable, enrolment and staging acceptance |
@@ -32,19 +32,18 @@ marker, so treat it as unreviewed too):
 | signal | `apps/web/signal/src/app/privacy` | Points to the Barrels contact page for requests |
 | events | `apps/web/events/src/app/(public)/privacy` | Points to the Barrels contact page for requests |
 | gms (public weather site) | `apps/web/gms/src/app/(pages)/privacy` | Linked from its footer; points to its contact page |
+| barrels (platform policy) | `apps/web/barrels/privacy/index.html` (`barrels.gd/privacy`) | Linked from auth and account (consent prompt) and the bookings storefronts |
 
 Apps in the production catalogue that are public (or have public sign-up) and
-have **no privacy notice page**:
+have **no privacy notice page or link to the platform policy** (auth, account and
+bookings link to `barrels.gd/privacy`):
 
 | App | Why it needs one |
 | --- | --- |
-| auth (Barrels ID) | Collects accounts, email addresses and sessions; open registration |
-| bookings | Collects customer names, contact details and booking history for businesses |
 | babydoll (client site, Cloudflare Pages) | Booking links and contact; analytics consent applies |
 | cap (public alert hub) | Probably collects little; confirm whether any personal data or analytics are used |
 | elections | Public site with a register page; confirm what, if anything, it collects |
 | docs | Has a feedback route; confirm what it stores |
-| barrels (company site) | Has a cookie and analytics choice control and a contact and newsletter form, but no notice page or link to one |
 
 Staff-only apps (admin, gaa-admin, gmsdash, cms) do not need a public notice but
 need an internal staff data notice from the owner.
@@ -65,11 +64,13 @@ A privacy notice must cover (owner and lawyer to confirm; not drafted here):
 
 ## Terms of service
 
-Nothing exists at platform level. The CAP hub (`apps/web/cap/src/app/about`) has a
+The platform terms are at `barrels.gd/terms` (`apps/web/barrels/terms/index.html`,
+1 Dec 2026), covering Barrels software including Bookings and subscriptions. A
+lawyer's review is not recorded here. The CAP hub (`apps/web/cap/src/app/about`) has a
 short "Terms of use" list that says alerts are shown as issued; that is a
 disclaimer, not a contract.
 
-Needs, for the owner and a lawyer to decide and write:
+Still to check against that page, with the owner and a lawyer:
 
 - which apps need terms at all (at least auth, bookings and any paid or
   account-based service; public information sites may need only a disclaimer);
@@ -129,7 +130,7 @@ the row-count check has no floors to enforce.
 Source: [privileged MFA](privileged-mfa.md). State: implemented and ready for
 staged acceptance; the deploy renderer defaults `AUTH_PRIVILEGED_MFA_MODE` to
 `disabled`, and neither GitHub environment sets the variable (checked
-2026-11-15), so **nothing is enforced**. The secret `AUTH_TOTP_ENCRYPTION_KEYS`
+2026-12-11), so **nothing is enforced**. The secret `AUTH_TOTP_ENCRYPTION_KEYS`
 exists in staging and production (production set 2026-10-30). On 2026-11-15 a
 named production superuser on a `barrels.gd` address enrolled an authenticator
 and saved recovery codes. The configured first superuser cannot enrol: its
@@ -158,5 +159,5 @@ Also tick the provider accounts in the [account 2FA checklist](account-2fa-check
 - [Launch monitoring inputs](launch-monitoring-inputs.md)
 - [Incident runbook](incident-runbook.md)
 - [Release runbook](release-runbook.md)
-- [Post-launch review](post-launch-review.md)
-- [Launch findings register](launch-findings.md)
+- Archived September launch records: [post-launch review](../archive/post-launch-review.md),
+  [launch findings register](../archive/launch-findings.md)

@@ -1,0 +1,58 @@
+"""The integration events incidents publishes (#2887, ADR-0078, ADR-0079).
+
+``incidents.incident_opened`` when a draft is opened and ``incidents.incident_closed``
+when an open incident is closed. Both carry ``IncidentEvent``: identity, reference,
+title and a severity word only, no names of people and no free-text details.
+The occurrence key is ``<incident id>:<open|close>``, so publishing a step twice
+adds nothing. A reopening publishes nothing yet: the ops picture never reopens an
+ended item (follow-up in #2887). Training exercises publish nothing.
+"""
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import integration_events
+from src.models import BaseModel
+
+from .models import Incident
+from .register import CLOSED, OPENED, PUBLISHER
+
+#: Incidents carry no severity of their own yet; every one shows as a warning.
+DEFAULT_SEVERITY = "warning"
+
+
+class IncidentEvent(BaseModel):
+    """What a consumer learns about an incident step."""
+
+    incident_id: str
+    reference: str | None = None
+    title: str
+    severity: str = DEFAULT_SEVERITY
+
+
+async def _publish(
+    session: AsyncSession, incident: Incident, event: str, step: str
+) -> None:
+    if incident.exercise:
+        return
+    await integration_events.publish(
+        session,
+        publisher=PUBLISHER,
+        event=event,
+        data=IncidentEvent(
+            incident_id=incident.id,
+            reference=incident.reference,
+            title=incident.title,
+        ),
+        key=f"{incident.id}:{step}",
+        organisation_id=incident.organisation_id,
+    )
+
+
+async def publish_opened(session: AsyncSession, incident: Incident) -> None:
+    """Publish the opening in the caller's transaction (no commit)."""
+    await _publish(session, incident, OPENED, "open")
+
+
+async def publish_closed(session: AsyncSession, incident: Incident) -> None:
+    """Publish the closing in the caller's transaction (no commit)."""
+    await _publish(session, incident, CLOSED, "close")

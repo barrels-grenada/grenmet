@@ -54,6 +54,8 @@ export function getAuthConfig(): AuthConfig {
     authApiPrefix: getAuthApiPrefix(),
     authAppUrl: getAuthAppUrl(),
     appName: getAppName(),
+    trustedWebSecret: env.TRUSTED_WEB_SECRET,
+    visitorProxyHops: env.VISITOR_IP_PROXY_HOPS,
     sessionCookieName: getSessionCookieName(),
   };
 }

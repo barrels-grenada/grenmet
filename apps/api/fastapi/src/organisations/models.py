@@ -155,7 +155,9 @@ class MembershipGrant(Base):
 
     ``role_key`` names a product-owned bundle (``role_bundles.py``); the bundle's
     organisation keys are resolved by ``grants.effective_keys``. A grant ends at
-    ``expires_at`` or ``revoked_at``; rows are never deleted so history stays.
+    ``expires_at`` or ``revoked_at``; ended rows are kept so history stays. The one
+    exception is a system-made default bundle (``role_bundles.DEFAULT_BUNDLES``, no
+    granter): it is deleted when its member leaves, and re-granted on rejoining.
     A member holds at most one live grant per ``role_key``.
     """
 

@@ -14,13 +14,14 @@ export interface MdastNode {
 
 // A pull request reference is `#` and 3 to 6 digits, not all the same digit
 // (`#000` and `#111` read as colours). Shorter or longer runs stay text.
-const REFERENCE = /(?<![\w&#/])#(?!(\d)\1*(?!\d))(\d{3,6})(?![\w-])/gu;
+export const PULL_REFERENCE =
+  /(?<![\w&#/])#(?!(\d)\1*(?!\d))(\d{3,6})(?![\w-])/gu;
 const SKIPPED = new Set(["code", "inlineCode", "link", "linkReference"]);
 
 function split(value: string): MdastNode[] | undefined {
   const out: MdastNode[] = [];
   let last = 0;
-  for (const match of value.matchAll(REFERENCE)) {
+  for (const match of value.matchAll(PULL_REFERENCE)) {
     const start = match.index;
     if (start > last) {
       out.push({ type: "text", value: value.slice(last, start) });

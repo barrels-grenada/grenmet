@@ -30,6 +30,7 @@ from src.auth.models import (
 from src.auth.schemas import (
     SessionCreate,
 )
+from src.auth.second_factor import METHOD_RECOVERY, METHOD_TOTP, passkey_counts
 from src.auth.session_policy import SessionLifetimeError, absolute_end, end_reason
 from src.auth.user_queries import get_user_by_id
 from src.auth.utils import (
@@ -100,8 +101,13 @@ async def create_session(
     mfa_verified_at: datetime | None = None,
     mfa_source_session: AuthSession | None = None,
     step_up_verified_at: datetime | None = None,
+    identity_confirmed_at: datetime | None = None,
     email_code_verified_at: datetime | None = None,
     signed_in_at: datetime | None = None,
+    mfa_method: str | None = None,
+    mfa_credential_id: uuid.UUID | None = None,
+    step_up_credential_id: uuid.UUID | None = None,
+    sign_in_credential_id: uuid.UUID | None = None,
     privileged_floor: bool = False,
     commit: bool = True,
 ) -> tuple[AuthSession, str]:
@@ -129,7 +135,19 @@ async def create_session(
         # A completed factor check cannot outlive concurrent disable/re-enrolment.
         await session.flush()
         await session.refresh(user, with_for_update=True)
-        if not user.totp_enabled or user.totp_secret != verified_secret:
+        # A passkey stamp (ADR-0082 decision 6) stands on the passkey, not on the
+        # authenticator app, so it survives an account that has no app.
+        if mfa_method == METHOD_RECOVERY:
+            # A recovery code given to passkey staff stands on the account's second
+            # factor: kept while an authenticator app or a counting passkey remains.
+            if not (
+                (user.totp_enabled and user.totp_secret == verified_secret)
+                or await passkey_counts(session, user)
+            ):
+                mfa_verified_at = None
+        elif mfa_method != "passkey" and (
+            not user.totp_enabled or user.totp_secret != verified_secret
+        ):
             mfa_verified_at = None
         if mfa_source_session is not None:
             source = await session.scalar(
@@ -144,10 +162,20 @@ async def create_session(
             ):
                 raise AppException("Sign in again", 401)
             mfa_verified_at = source.mfa_verified_at
+            mfa_method = source.mfa_method
+            mfa_credential_id = source.mfa_credential_id
+            sign_in_credential_id = source.sign_in_credential_id
             privileged_floor = privileged_floor or source.privileged
     if mfa_verified_at is None:
         # A step-up stands on the factor check; without one it cannot be carried.
         step_up_verified_at = None
+        mfa_method = mfa_credential_id = None
+    elif mfa_method is None:
+        # Wherever ``mfa_verified_at`` is set without a passkey, the authenticator app
+        # (or a recovery code) gave it (ADR-0082 decision 6).
+        mfa_method = METHOD_TOTP
+    if step_up_verified_at is None:
+        step_up_credential_id = None
     if enforce_approval:
         require_approved_account(user)
     now = utc_now()
@@ -180,6 +208,14 @@ async def create_session(
             last_used_at=now,
         ).model_dump()
     )
+    # How the stamps were given, so a removed passkey takes back exactly its own.
+    db_session.mfa_method = mfa_method
+    db_session.mfa_credential_id = mfa_credential_id
+    db_session.step_up_credential_id = step_up_credential_id
+    # Its own stamp (#3083), never tied to the factor check: rotation carries it with
+    # its original time, so the window still counts from the confirmation (#3192).
+    db_session.identity_confirmed_at = identity_confirmed_at
+    db_session.sign_in_credential_id = sign_in_credential_id
     session.add(db_session)
     if not commit:
         await session.flush()
@@ -416,11 +452,15 @@ async def revoke_user_app_sessions(
     return revoked
 
 
-def app_refuses(db_session: AuthSession, user: User | None) -> bool:
+def app_refuses(
+    db_session: AuthSession, user: User | None, *, passkey_counts: bool = False
+) -> bool:
     """Whether the session's app now refuses it (ADR-0061).
 
     True when the app's cap has passed since the original sign-in, or when the app
-    requires an authenticator and this person no longer has one.
+    requires an authenticator and this person no longer has one. ``passkey_counts``
+    says a passkey stands in for the authenticator app for this person (ADR-0082
+    decision 6, ``second_factor.passkey_counts``).
     """
     app = find_app(db_session.app_name)
     if app is None:
@@ -433,6 +473,7 @@ def app_refuses(db_session: AuthSession, user: User | None) -> bool:
         user is not None
         and app.authenticator_required_of(user)
         and not user.totp_enabled
+        and not passkey_counts
     )
 
 
@@ -440,7 +481,12 @@ async def end_refused_session(
     *, session: AsyncSession, db_session: AuthSession, user: User | None
 ) -> bool:
     """Revoke the session if its app refuses it now. True when it was refused."""
-    if not app_refuses(db_session, user):
+    passkey = False
+    if user is not None and not user.totp_enabled and app_refuses(db_session, user):
+        # The only thing left to refuse on may be a missing authenticator: ask whether a
+        # passkey stands in for it before ending the session.
+        passkey = await passkey_counts(session, user)
+    if not app_refuses(db_session, user, passkey_counts=passkey):
         return False
     if db_session.revoked_at is None:
         await revoke_session(session=session, db_session=db_session)
@@ -538,6 +584,7 @@ async def rotate_session(
     (cap passed, or authenticator gone) is revoked and refused, so no access token
     can be minted from it afterwards.
     """
+    # Lock order: account, then session (docs/api/auth-decisions.md; src/auth/AGENTS.md).
     await session.refresh(user, with_for_update=True)
     # Lock the old row as well. A concurrent refresh of the same secret waits here,
     # then sees it revoked and gets the 401, so the chain cannot fork (#2193).
@@ -561,6 +608,11 @@ async def rotate_session(
         mfa_verified_at=db_session.mfa_verified_at,
         # The timestamp is unchanged, so the step-up window still counts from the code.
         step_up_verified_at=db_session.step_up_verified_at,
+        identity_confirmed_at=db_session.identity_confirmed_at,
+        mfa_method=db_session.mfa_method,
+        mfa_credential_id=db_session.mfa_credential_id,
+        step_up_credential_id=db_session.step_up_credential_id,
+        sign_in_credential_id=db_session.sign_in_credential_id,
         signed_in_at=original_sign_in,
         privileged_floor=db_session.privileged,
         app_name=db_session.app_name,

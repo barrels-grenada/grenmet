@@ -240,7 +240,7 @@ async def test_a_redirect_is_not_followed() -> None:
 @pytest.mark.usefixtures("public_dns")
 async def test_an_oversize_body_is_refused() -> None:
     body = b"x" * (external_calendar.MAX_FEED_BYTES + 1)
-    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+    transport = httpx.MockTransport(lambda _request: httpx.Response(200, content=body))
     async with httpx.AsyncClient(transport=transport, trust_env=False) as http:
         with pytest.raises(external_calendar.FeedFetchError) as caught:
             await external_calendar._fetch_body(URL, http)
@@ -249,7 +249,7 @@ async def test_an_oversize_body_is_refused() -> None:
 
 @pytest.mark.usefixtures("public_dns")
 async def test_an_error_status_is_a_fetch_failure_without_the_url() -> None:
-    transport = httpx.MockTransport(lambda request: httpx.Response(404))
+    transport = httpx.MockTransport(lambda _request: httpx.Response(404))
     async with httpx.AsyncClient(transport=transport, trust_env=False) as http:
         with pytest.raises(external_calendar.FeedFetchError) as caught:
             await external_calendar._fetch_body(URL, http)
@@ -650,7 +650,8 @@ async def test_refresh_now_reads_the_feed_and_is_rate_limited(
     assert first.status_code == 200, first.text
     assert first.json()["stale"] is False
     assert first.json()["last_error"] is None
-    assert HOST in first.text and SECRET_PATH not in first.text
+    assert HOST in first.text
+    assert SECRET_PATH not in first.text
 
     second = await async_client.post(
         f"{API}/org/external-calendars/{feed['id']}/refresh", headers=studio.headers
@@ -738,7 +739,7 @@ async def test_a_slow_drip_response_hits_the_total_deadline(
 ) -> None:
     monkeypatch.setattr(external_calendar, "FETCH_DEADLINE_SECONDS", 0.2)
     transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, stream=_SlowDrip())
+        lambda _request: httpx.Response(200, stream=_SlowDrip())
     )
     async with httpx.AsyncClient(transport=transport, trust_env=False) as http:
         started = time.perf_counter()
@@ -787,8 +788,10 @@ async def test_one_poison_feed_does_not_stop_the_others(
     db_async.expire_all()
     good_row = await db_async.get(ExternalCalendarFeed, uuid.UUID(good["id"]))
     bad_row = await db_async.get(ExternalCalendarFeed, uuid.UUID(bad.json()["id"]))
-    assert good_row is not None and bad_row is not None
-    assert good_row.last_success_at is not None and good_row.last_error is None
+    assert good_row is not None
+    assert bad_row is not None
+    assert good_row.last_success_at is not None
+    assert good_row.last_error is None
     assert bad_row.last_attempt_at is not None
     assert bad_row.last_error == external_calendar.ERROR_FETCH_FAILED
     assert bad_row.last_success_at is None
@@ -1070,7 +1073,7 @@ async def test_dns_resolution_is_inside_the_fetch_deadline(
     monkeypatch.setattr(ssrf, "resolve_host", slow_dns)
     monkeypatch.setattr(external_calendar, "FETCH_DEADLINE_SECONDS", 0.2)
     async with httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda request: httpx.Response(200)),
+        transport=httpx.MockTransport(lambda _request: httpx.Response(200)),
         trust_env=False,
     ) as http:
         started = time.perf_counter()
@@ -1111,7 +1114,7 @@ async def test_each_feed_read_uses_its_own_client(
 
     def factory() -> httpx.AsyncClient:
         transport = httpx.MockTransport(
-            lambda request: httpx.Response(200, content=body)
+            lambda _request: httpx.Response(200, content=body)
         )
         made = httpx.AsyncClient(transport=transport, trust_env=False)
         created.append(made)
@@ -1328,8 +1331,8 @@ async def test_feed_parsing_runs_off_the_event_loop_thread(
         return original(body, zone_name, now)
 
     monkeypatch.setattr(external_calendar, "_read_busy", read)
-    outcome = await external_calendar.read_target(
-        URL, "America/Grenada", utc_now()
-    )
-    assert outcome.error is None and outcome.reading is not None
-    assert threads and threads[0] != threading.get_ident()
+    outcome = await external_calendar.read_target(URL, "America/Grenada", utc_now())
+    assert outcome.error is None
+    assert outcome.reading is not None
+    assert threads
+    assert threads[0] != threading.get_ident()

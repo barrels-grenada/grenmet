@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted 2026-10-20; built for bookings. The `contacts` domain exists (foundations slice PF3, `src/contacts`) and `bookings.customer` links to it by `contact_id` (`src/bookings/models.py`). No other domain is linked yet (`billing.customer`, event attendees, rewards members).
+Accepted 2026-10-20; built for bookings. The `contacts` domain exists (foundations slice PF3, `src/contacts`) and `bookings.customer` links to it by `contact_id` (`src/bookings/models.py`). Since then (checked 11 Dec 2026) Events cash orders link their walk-in buyer by `contact_id` (`events.orders`, #1986) and Salesbus route stops name their customer by `contact_id` (`src/salesbus/models.py`). `billing.customer`, online event attendees and rewards members are not linked.
 
 ## Context
 

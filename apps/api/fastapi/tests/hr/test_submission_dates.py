@@ -1,7 +1,5 @@
 """Dates come from submission, never draft creation or later approval."""
 
-from datetime import datetime
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.hr.leave import router
@@ -11,6 +9,7 @@ from src.hr.workflow.models import WorkflowInstance, WorkflowStatus
 from src.pagination import PaginationParams
 from tests.factories import make_department, make_ready_staff, make_user
 from tests.hr.test_workflow import _leave_payload, _setup_leave_template
+from tests.naive_time import naive_utc
 
 
 async def test_submission_date_survives_listing_and_approval(
@@ -27,7 +26,7 @@ async def test_submission_date_survives_listing_and_approval(
     assert draft.submitted_at is None
     row = await db_async.get(LeaveRequest, draft.id)
     assert row is not None
-    row.created_at = datetime(2020, 1, 1)
+    row.created_at = naive_utc(2020, 1, 1)
     db_async.add(row)
     await db_async.commit()
     submitted = await router.submit_leave_request(
@@ -42,7 +41,7 @@ async def test_submission_date_survives_listing_and_approval(
     assert workflow is not None
     assert submitted.submitted_at == workflow.submitted_at
     workflow.status = WorkflowStatus.APPROVED
-    workflow.resolved_at = datetime(2030, 1, 1)
+    workflow.resolved_at = naive_utc(2030, 1, 1)
     db_async.add(workflow)
     await db_async.commit()
     listed = await router.read_my_leave_requests(

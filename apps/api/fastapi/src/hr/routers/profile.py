@@ -1,9 +1,17 @@
 import uuid
-from typing import Any
+from collections.abc import Sequence
+from typing import Annotated, Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
-from src.dependencies import CurrentUser, SessionDep
+from src.auth import step_up
+from src.auth.models import User
+from src.dependencies import (
+    CurrentUser,
+    SessionDep,
+    TokenDep,
+    require_global_permission,
+)
 from src.hr import organisations
 from src.hr.schemas import (
     HrMeEmploymentPublic,
@@ -96,14 +104,19 @@ async def read_my_employment(
     response_model=OrganisationPublic,
     status_code=201,
     summary="Register an HR organisation",
-    description="Superuser-only registration of an employer identity. Does not grant membership, app access or enable other modules.",
+    description="Registration of an employer identity; needs `hr.organisations.create` (superusers hold it). Does not grant membership, app access or enable other modules.",
     responses={
-        403: {"model": ApiError, "description": "Superuser required"},
+        403: {"model": ApiError, "description": "`hr.organisations.create` required"},
         409: {"model": ApiError, "description": "ID or code exists"},
     },
 )
 async def create_organisation(
-    *, session: SessionDep, current_user: CurrentUser, body: OrganisationCreate
+    *,
+    session: SessionDep,
+    current_user: Annotated[
+        User, Depends(require_global_permission("hr.organisations.create"))
+    ],
+    body: OrganisationCreate,
 ) -> OrganisationPublic:
     organisation = await organisations.create_organisation(
         session, current_user, organisation_id=body.id, code=body.code, name=body.name
@@ -168,7 +181,7 @@ async def list_departments_endpoint(
     response_model=DepartmentPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create department",
-    description="Create a department. Requires user.manage permission.",
+    description="Create a department. Requires hr.departments.manage permission.",
     responses={
         status.HTTP_201_CREATED: {"description": "Department created"},
         status.HTTP_400_BAD_REQUEST: {
@@ -193,7 +206,7 @@ async def create_department_endpoint(
     "/departments/{department_id}",
     response_model=DepartmentPublic,
     summary="Rename department",
-    description="Update a department's name. Requires user.manage permission.",
+    description="Update a department's name. Requires hr.departments.manage permission.",
     responses={
         status.HTTP_200_OK: {"description": "Department updated"},
         status.HTTP_400_BAD_REQUEST: {
@@ -375,6 +388,10 @@ async def read_hr_profile_me(session: SessionDep, current_user: CurrentUser) -> 
             "model": ApiError,
             "description": "HR profile not found for this user",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The account has been deleted",
+        },
     },
 )
 async def update_hr_profile_me(
@@ -395,7 +412,7 @@ async def update_hr_profile_me(
     "/employment/{user_id}",
     response_model=UserProfilePublic,
     summary="Update employment (admin)",
-    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility.",
+    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
     responses={
         status.HTTP_200_OK: {"description": "Employment updated"},
         status.HTTP_400_BAD_REQUEST: {
@@ -416,13 +433,21 @@ async def update_hr_employment(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    token: TokenDep,
     user_id: uuid.UUID,
     payload: EmploymentAdminUpdate,
 ) -> Any:
+    async def console_guard(role_ids: Sequence[uuid.UUID]) -> None:
+        # Ending a console role is a console change: real step-up, no GMS portal
+        # exception (#3344).
+        await step_up.require_step_up_for_console_roles(
+            session, current_user, token, role_ids=role_ids
+        )
+
     return await service.update_employment_for_user(
         session=session,
         current_user=current_user,
         target_user_id=user_id,
         employment_update=payload.employment,
-        approval_update=payload.approval_authority,
+        console_guard=console_guard,
     )

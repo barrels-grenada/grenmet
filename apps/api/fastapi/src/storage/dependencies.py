@@ -6,6 +6,7 @@ app-scoped session (Events). An app-scoped token may only upload for its own
 app; the service enforces that against the request body.
 """
 
+import contextlib
 import uuid
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
@@ -78,10 +79,8 @@ async def get_upload_context(
     try:
         yield UploadContext(org=context, token_app=token_app)
     finally:
-        try:
+        with contextlib.suppress(ValueError):
             reset_organisation_id(token)
-        except ValueError:
-            pass
 
 
 UploadMember = Annotated[UploadContext, Depends(get_upload_context)]

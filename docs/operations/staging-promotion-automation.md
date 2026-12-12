@@ -1,8 +1,8 @@
 # Staging promotion automation
 
-**Status:** On: `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the two daily cuts run; the owner approves the nightly production release (2-3 Dec 2026; `docs/scrum.md` → Daily release train). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
+**Status:** On, but held since 11 Dec 2026 (`PROMOTE_STAGING_HOLD=true`, see Hold below): `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the hourly weekday cuts are scheduled but skip while the hold is set; the owner approves the nightly production release (2-3 Dec 2026; `docs/scrum.md` → Release). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-11
 
 The daily `dev` to `staging` promotion needs no human click. A person or agent
 only reviews the result on staging. This covers `staging` only. `staging` to
@@ -11,12 +11,15 @@ only reviews the result on staging. This covers `staging` only. `staging` to
 
 ## What runs
 
-1. `promote-staging.yml` runs every day at 13:17, 13:47 and 14:17 UTC (09:17, 09:47 and
-   10:17 in Grenada: the morning cut and two backups, because GitHub sometimes
-   drops a scheduled slot, #2537) and at 21:17 UTC (17:17 in Grenada), and on
-   demand. A backup run is harmless: if the morning PR already merged, `dev` is
-   not ahead of `staging` and the run skips; if the PR is still open it is
-   updated, never duplicated. It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
+1. `promote-staging.yml` runs hourly at :17 on weekdays, 08:17 to 17:17 in Grenada
+   (10 cuts a day; cron `17 12-21 * * 1-5`, UTC, no daylight
+   saving), and on demand. GitHub sometimes drops a scheduled slot (#2537); the
+   next hourly slot is the backup. A run with nothing to do is harmless: if
+   `dev` is not ahead of `staging` it skips; if the PR is still open it is
+   updated, never duplicated; if a Staging Pipeline or Staging Smoke run on
+   `staging` is still queued or running it skips and the next slot retries, so
+   deploys never pile up; runs of this workflow never overlap (concurrency group
+   `promote-staging`, no cancelling). It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
    `PROMOTE_STAGING_HOLD` is not `true`. It then checks that `dev` is ahead of
    `staging`, that CI is green at the `dev` head (workflows `ci-api.yml`,
    `ci-web.yml`, `ci-api-client.yml`). If CI there is still running, the slot
@@ -50,6 +53,8 @@ a cut out of schedule the owner dispatches it:
 hand: `node scripts/ops/staging-smoke.mjs`. The promote job refuses to run from
 any other branch.
 
+Promotion does not trust stored labels: it recomputes each merged PR's tier from its files (`prRiskTier`, the labeler's classifier) and uses the higher of that and the label. An unlabelled PR, or one whose files cannot be read, counts as `risk:high` (#3408).
+
 If any included `risk:high` PR has no Security review line in its body (the
 line `Security review: no open findings (<reviewer>, <40-character head sha>)`
 as a whole line, naming that PR's own head sha; a `## Security review` heading
@@ -69,6 +74,15 @@ the armed commit with `--match-head-commit` and re-arms after a refresh. The
 staging ruleset's required checks are the final gate; the script's own CI check
 is an extra, not a replacement.
 
+Only merge commits belong on `dev`. The script reads the first-parent commits in
+`origin/staging..origin/dev`. It refuses when any has fewer than two parents (a
+squash or rebase, whatever its subject says), has a subject that is not
+`Merge pull request #N from` (the merge-queue form qualifies), or names a PR
+that GitHub does not report as MERGED by that exact commit. It names each
+commit, opens or edits no PR, and disables auto-merge on any existing promotion
+PR, so nothing stays armed. A red dev CI run disarms the same way (#3449). The
+owner restricts the `dev` ruleset to merge commits so this cannot happen.
+
 ## Why a token, not GITHUB_TOKEN
 
 A PR created with the default `GITHUB_TOKEN` does not trigger other workflows,
@@ -77,6 +91,51 @@ forever. The workflow therefore uses the secret `PROMOTE_STAGING_TOKEN` and
 stops with a clear error if it is missing. A GitHub App token works the same
 way. The smoke workflow only comments and opens issues, so the default token is
 enough there.
+
+## Cloudflare cron trigger (#3421)
+
+GitHub's scheduler drops or delays `promote-staging.yml` runs by hours (10 Dec
+2026). The Worker `infra/workers/promote-trigger/` dispatches the workflow
+(`POST .../actions/workflows/promote-staging.yml/dispatches`, `{"ref":"main"}`)
+at the same hourly weekday slots (`17 12-21 * * MON-FRI` UTC, 08:17 to 17:17 in Grenada; named days because Cloudflare numbers weekdays differently from GitHub). The GitHub schedule stays
+as a fallback; the workflow is idempotent, so a double run is harmless. The
+Worker has no fetch handler, never logs the token (the status code is in the error), and a non-204 answer
+fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.
+
+Owner steps (once):
+
+0. Do not create the token until #3426 is merged.
+1. Create a dedicated fine-grained token on GitHub (not one shared with
+   anything else): repository `barrels-grenada/grenmet` only, permission
+   Actions read and write, nothing else (Metadata read is automatic). Set a
+   90-day expiry and diarise the renewal.
+2. From `infra/workers/promote-trigger/`, store it:
+   `pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN` (paste at the prompt).
+3. Deploy: `pnpm exec wrangler deploy`.
+4. Check: Cloudflare, Workers, `promote-trigger`, Triggers shows both crons.
+   The Worker writes no success log line: after the next slot, a successful
+   cron invocation in Cloudflare and a `workflow_dispatch` run of
+   `promote-staging.yml` in the Actions tab mean it worked. A failure shows as
+   a failed invocation with the status code in the error.
+
+What the token can do. Actions write is wider than "promote staging": the
+holder can dispatch any `workflow_dispatch` workflow in this repository, with
+any inputs, on any branch, and can cancel or re-run runs. A dispatched
+workflow that targets an environment with no required reviewers runs with that
+environment's secrets without a human click (check Settings, Environments for
+which ones have reviewers; every environment except `production` has no
+required reviewers, with these branch policies: `build` (dev), `staging`
+(staging), and `cloudflare-preview`, `production-backup`,
+`production-monitoring`, `staging-backup`, `staging-monitoring` and
+`staging-promotion` (main)). The restore-drill dispatch input risk is tracked in
+#3426. The Worker only ever sends `{"ref":"main"}` to
+`promote-staging.yml`, but anyone with Workers edit rights on the Cloudflare
+account can redeploy the Worker or read the secret's use, so treat that
+permission as equal to this token. Keep the token dedicated, expiry at 90 days,
+and revoke it on any doubt.
+
+Token expired: the cron fails with status 401 in Cloudflare; create a new token
+and repeat step 2.
 
 ## Owner one-time setup
 
@@ -148,15 +207,11 @@ The smoke result (PR comment) and the signed-in checks with the staging test
 account, including pages the smoke test cannot see. Nothing here counts as
 acceptance.
 
-## Proposed AGENTS.md wording
+## Agent rule
 
-AGENTS.md is an owner-merge file, so this change is in its own commit that the
-owner can accept or drop. Replace "(agents do not arm auto-merge)" with:
-
-> (agents do not arm auto-merge, with one exception: the
-> `promote-staging.yml` workflow arms auto-merge on the `dev` to `staging`
-> promotion PR only, never on `main`, releases or production; see
-> `docs/operations/staging-promotion-automation.md`)
+The agent-side rule for the promotion PR (agents leave it to the workflow and do not
+open or merge it by hand) is in [agent workflow](../agents/workflow.md); the earlier
+proposed `AGENTS.md` wording is no longer needed.
 
 ## Safety rails
 

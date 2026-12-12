@@ -1,10 +1,10 @@
 # Barrels Events — v1 Product Definition
 
-**Status:** Draft for approval — clears the *Now* exit gate in [`barrels-portfolio-implementation-plan.md`](../portfolio/barrels-portfolio-implementation-plan.md) (lines 77-80)
+**Status:** v1 definition written for the *Now* exit gate in the [portfolio plan](../portfolio/barrels-portfolio-implementation-plan.md#now--establish-trustworthy-boundaries); Events v1 is now built (current behaviour: `apps/web/events/AGENTS.md` and [Events decisions](../api/events-decisions.md)). Section 5 still defines the pilot gate  
 **Effective:** 2026-08-28
 **Owner:** Barrels product owner
 **Surface:** `apps/web/events` (`@barrelsgd/web-events`, port 3009)  
-**Last updated:** 2026-10-22
+**Last updated:** 2026-12-11
 
 The gate requires an approved problem statement, actor model, operational loop,
 payment/payout feasibility decision, and pilot acceptance criteria. Sections 1-3
@@ -16,9 +16,9 @@ The app now has two surfaces. The organiser console described below moved to
 `/dash`, where promoters build and customise events. The public root (`/`) is
 a discovery and community site: every event in Grenada, groups and recurring
 meetups, member profiles, connections and messaging. It reads and writes the
-Events API (the `events` schema of the main database, per the 2026-10-21 events migration and `apps/api/fastapi/src/events/AGENTS.md`; this replaces the "own database" wording that stood before this PR; app-scoped sign-in per ADR-0016); the organiser sales,
-settlement and readiness overview at `/dash` is still demo data until ticketing
-exists. Direct messages are limited to accepted connections or shared group
+Events API (the `events` schema of the main database, per the 2026-10-21 events migration and `apps/api/fastapi/src/events/AGENTS.md`; this replaces the "own database" wording that stood before this PR; app-scoped sign-in per ADR-0016); the `/dash` overview
+reads the organiser's listings and settlement summaries from the API (no page
+renders the demo fixtures). Direct messages are limited to accepted connections or shared group
 members, and resident suggestions stay review-before-publish. Design lane:
 [`docs/design/events.md`](../design/events.md).
 
@@ -116,6 +116,10 @@ real conflict-resolution work, currently justified by nothing.
 The log shape above makes offline **additive**: buffer the same events locally
 and replay them. No schema change, no rewrite.
 
+Offline admission was later built in the Barrels Events Scanner
+(`apps/pwa/printix`; see the [scanner app](events-scanner-app.md), offline
+section, and ADR-0060's offline amendment).
+
 **Open action:** take one connectivity reading at Marian Playing Field during
 the October event, before the pilot commits to online-only admission.
 
@@ -124,9 +128,13 @@ One ledger across all channels. Must tolerate delayed and duplicated card
 postings, expose unmatched items rather than hiding them, and reconcile outlet
 cash against issued inventory.
 
-## 4. Payment and payout feasibility — BLOCKED
+## 4. Payment and payout feasibility (as researched 2026-08-28)
 
-**This section cannot be completed and the gate cannot close without it.**
+> **Superseded for implementation.** The PF4 payments core
+> ([ADR-0027](../adr/0027-payments-core-and-providers.md)) now carries Events
+> paid tiers: a `manual` provider, Stripe in test mode only, and per-business
+> WiPay (`apps/api/fastapi/src/payments/AGENTS.md`). Live card payments wait for
+> the ADR-0027 gate. The provider research below is kept as recorded.
 
 Two candidate providers. **Republic ePay is now the likely choice**, with WiPay
 the alternative.
@@ -190,7 +198,7 @@ admissible given timestamps and chain of custody — relevant to the scan log).
 ## 5. Pilot acceptance criteria
 
 The portfolio plan's *Next* exit gate is: *"A trusted organiser completes an
-Events pilot and reconciliation succeeds."* Its metric row (line 150) names
+Events pilot and reconciliation succeeds."* Its Events measures row names
 verified organisers, event coverage, purchase completion, admission success,
 reconciliation accuracy, and support/refund resolution.
 

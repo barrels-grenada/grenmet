@@ -1,8 +1,8 @@
 # GAA next wave: mbia, gaa.gd, Janitor, Bus, Parking, Flyer rewards
 
-**Status:** Working plan (planning only; each slice starts after its blocking decisions)  
+**Status:** Working plan (each slice starts after its blocking decisions). Progress checked against `dev` on 11 Dec 2026: the mbia first slice and its contrast fix, the Janitor first slice and app scaffold, and build lane 4 are done; gaa.gd, the Bus app, parking and flyer rewards are not started  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-27
+**Last updated:** 2026-12-11 (progress notes; the plan is from 2026-10-27)
 
 The owner said on 2026-10-27 that GMS/GAA operational work is mostly
 finished. Five things restart or start now, in parallel with Events and
@@ -19,13 +19,15 @@ decisions that block each start. It follows the
 [GAA implementation guide](gaa-modular-monolith-implementation.md) and the
 [delivery map](../portfolio/repository-delivery-map.md).
 
-**Hosting rule** (ADR-0036 and its 2026-10-27 amendment): anything with
-sign-in, credentialed API calls or stored data runs on the DigitalOcean
-droplets. Plain static public sites go to Cloudflare Pages.
+**Hosting rule** (ADR-0036 and its 2026-10-27 amendment, as written on 27 Oct):
+anything with sign-in, credentialed API calls or stored data runs on the
+DigitalOcean droplets. Plain static public sites go to Cloudflare Pages.
+Since then ADR-0061 lets browser-only apps that sign in use Cloudflare Pages,
+and ADR-0073 moves Next.js front ends to Cloudflare in phases; the "Hosting"
+lines below are the 27 Oct plan, and `docs/ports.md` records where each app runs.
 
-**Order of merging:** this plan refers to `apps/web/commit` and to the
-Cloudflare Pages amendment of ADR-0036. Both arrive in the Commit app pull
-request (branch `feat/commit-app`), which should merge into `dev` first.
+**Order of merging:** done; `apps/web/commit` and the Cloudflare Pages amendment
+of ADR-0036 are on `dev`.
 
 ## 1. mbia: public airport site (`apps/web/mbia`, port 3005)
 
@@ -34,9 +36,9 @@ request (branch `feat/commit-app`), which should merge into `dev` first.
 - The live flight path is OpenSky (`GET /api/v1/flights/board`), switched off
   by the `FLIGHTS_OPENSKY_ENABLED` flag. It only gives previous-day movements,
   under a research-only licence.
-- The contact form still calls the deprecated `POST /api/v1/contact/messages`
-  (`src/app/api/contact/route.ts`). Its replacement is
-  `POST /api/v1/contact/public/{site_key}/messages`.
+- The contact form called the deprecated `POST /api/v1/contact/messages`.
+  *Done since:* it posts to the per-site route
+  `POST /api/v1/contact/public/{site_key}/messages` (`src/lib/contact-api.ts`).
 - The corporate, development, business and news sections are really GAA
   corporate content.
 
@@ -46,7 +48,7 @@ request (branch `feat/commit-app`), which should merge into `dev` first.
 - Tests in the existing route and form tests.
 
 **Then, in order**
-1. Fix input contrast below 3:1 (`docs/design/mbia.md`).
+1. Fix input contrast below 3:1 (`docs/design/mbia.md`). *Done* (`src/app/input-contrast.test.tsx`).
 2. Passenger services: assistance, feedback, tour evaluation.
 3. Move corporate content to gaa.gd with redirects.
 4. A real flight feed once a licensed source exists.
@@ -87,8 +89,10 @@ these would move it to the droplets).
 - API domain `src/janitorial`: shifts, zones, assignments, shift patterns.
 - Portal pages in `apps/web/gaa-admin/src/app/(admin)/janitor/*`.
 - Decisions of 2026-09-25 in `docs/products/janitorial-and-transport-data-model.md`.
-- Missing: no "my assignments" endpoint, and visits are phase 3, which needs
-  approval.
+- Missing on 27 Oct: no "my assignments" endpoint, and visits are phase 3, which
+  needs approval. *Built since:* `/janitorial/me/shift-assignments`, clock-in,
+  visits and problem reports (`src/janitorial/work/`), the `app.janitor.access`
+  key and the app scaffold `apps/pwa/janitor` (Today and Me tabs).
 
 **First slice (read-only)**
 - `GET /janitorial/me/shift-assignments`, scoped to the signed-in caller (the
@@ -103,9 +107,9 @@ these would move it to the droplets).
 **Hosting:** droplets.
 
 **Open questions**
-1. Host. *Default:* `janitor.barrels.gd`.
+1. Host. *Decided 7 Dec 2026 (ADR-0079):* `janitor.barrels.gd/<org>`.
 2. How contractor cleaners get access: a new permission `app.janitor.access`
-   that does not exist yet in `src/auth/permissions.py`. This widens access, so
+   (it exists now, declared in `src/janitorial/register.py`). This widens access, so
    it needs approval. *Default:* granted automatically with
    janitorial staff membership.
 3. No-phone fallback. *Default:* the supervisor records work for them.
@@ -167,8 +171,8 @@ trips are flagged, and the timetable is cached offline.
   - velocity flags and 12-month expiry.
   - Buying points, cash-out and transfers are banned.
 - `flights` cannot verify that a person flew: it holds no passenger data.
-- `docs/strategy/loyalty-reference-study.md`: loyalty is a feature of the
-  transaction, merchant-funded first.
+- `docs/strategy/barrels-product-strategy.md` (Merchant rewards): loyalty is a
+  feature of the transaction, merchant-funded first.
 
 **Research (general industry practice)**
 - **Earning:** airport programmes mostly reward spend (shops, food, parking,
@@ -212,7 +216,7 @@ sign-in) on the existing `rewards` APIs, not a separate app.
 | 1 | mbia contact route with Turnstile | Nothing |
 | 2 | Janitor `me/shift-assignments` endpoint, then the PWA shell | Host and access grant before deploy |
 | 3 | Bus next-departure slice | Host |
-| 4 | Events and Bookings restart (open PRs #538, #550, #551, #552; #542 is an owner merge) | Nothing |
+| 4 | Events and Bookings restart (PRs #538, #550, #551, #552 and #542, all merged) | Done |
 | 5 | gaa.gd static scaffold on Cloudflare Pages | GAA content owner before publishing |
 | after | Flyer rewards module in mbia | Goal, funding, merchant participation |
 | after | Parking permit renewal reminder | Parking scope |

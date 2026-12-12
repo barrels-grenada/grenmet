@@ -16,14 +16,13 @@ import {
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   authApiFetch,
-  clearSessionCookie,
   exchangeSessionForAccessToken,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
-import type { EmailChangeState } from "@/lib/security-types";
+import type { EmailChangeState, GuardedResult } from "@/lib/security-types";
 
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 // The API answers 429 when a limit on these routes is reached: a one-minute window, or
@@ -32,6 +31,14 @@ const TOO_MANY_ATTEMPTS =
   "Too many attempts. Wait a few minutes and try again.";
 const SIGN_IN_TO_MANAGE = "Sign in to manage account security";
 const EMAIL_PROOF_PREFIX = "email_change_proof_required: ";
+const RECENT_SIGN_IN_REQUIRED = "recent_sign_in_required";
+const CONFIRM_FIRST = "For your safety, confirm it's you before changing this.";
+const CHANGE_FAILED = "That did not work. Try again in a moment.";
+/** Where an email change lands: this device stays signed in (#3083). */
+const EMAIL_CHANGED_PATH = "/security?notice=email-changed";
+
+/** The API wants a fresh "Confirm it's you" (403 `recent_sign_in_required`). */
+class ConfirmRequiredError extends Error {}
 
 const messageParser = {
   parse: (payload: unknown) => messageSchema.parse(payload),
@@ -66,6 +73,16 @@ function securityClient(accessToken: string) {
     signal: AbortSignal.timeout(10_000),
   }));
   client.interceptors.error.use((error) => {
+    const data: unknown = error.data;
+    if (
+      error.status === 403 &&
+      typeof data === "object" &&
+      data !== null &&
+      "code" in data &&
+      data.code === RECENT_SIGN_IN_REQUIRED
+    ) {
+      throw new ConfirmRequiredError(CONFIRM_FIRST);
+    }
     if (error.status === 429) {
       throw new Error(TOO_MANY_ATTEMPTS);
     }
@@ -74,6 +91,32 @@ function securityClient(accessToken: string) {
     );
   });
   return client;
+}
+
+/**
+ * Run a change that needs a fresh confirmation. A refusal for an old sign-in comes
+ * back as `confirm`, and any other failure as one sentence (the rate-limit one
+ * passes through); nothing here carries a value the person typed.
+ */
+async function guarded<T>(
+  area: string,
+  task: () => Promise<T>
+): Promise<GuardedResult<T>> {
+  try {
+    return { status: "ok", value: await task() };
+  } catch (error) {
+    if (error instanceof ConfirmRequiredError) {
+      return { status: "confirm", message: CONFIRM_FIRST };
+    }
+    reportError(error, area);
+    return {
+      status: "error",
+      message:
+        error instanceof Error && error.message === TOO_MANY_ATTEMPTS
+          ? TOO_MANY_ATTEMPTS
+          : CHANGE_FAILED,
+    };
+  }
 }
 
 /** Security details, read on the server with the current session. */
@@ -94,9 +137,11 @@ export async function loadSecurity() {
 }
 
 export async function beginMfa() {
-  return authTwofaSetup({
-    client: securityClient(await accessTokenFromCookie()),
-  }).unwrap();
+  return await guarded("account-security-two-step-setup", async () =>
+    authTwofaSetup({
+      client: securityClient(await accessTokenFromCookie()),
+    }).unwrap()
+  );
 }
 
 export async function activateMfa(code: string, emailCode?: string) {
@@ -107,18 +152,16 @@ export async function activateMfa(code: string, emailCode?: string) {
 }
 
 /**
- * Change the password. Every session ends on success, this one included, so
- * the account cookie is cleared here.
+ * Change the password after "Confirm it's you" (#3083). This device stays signed in
+ * and every other session ends, so the cookie is kept.
  */
-export async function changeAccountPassword(
-  currentPassword: string,
-  newPassword: string
-) {
-  await authUpdatePasswordMe({
-    body: { current_password: currentPassword, new_password: newPassword },
-    client: securityClient(await accessTokenFromCookie()),
-  }).unwrap();
-  await clearSessionCookie(getAuthConfig());
+export async function changeAccountPassword(newPassword: string) {
+  return await guarded("account-security-password", async () =>
+    authUpdatePasswordMe({
+      body: { new_password: newPassword },
+      client: securityClient(await accessTokenFromCookie()),
+    }).unwrap()
+  );
 }
 
 /** What adding a first password came to. `needs_code` means the session's proof ran
@@ -196,37 +239,79 @@ export async function addAccountPassword(
   return { status: "added" };
 }
 
-/** `password` is undefined for an email-code account, which has none to confirm. */
-export async function replaceRecoveryCodes(
-  password: string | undefined,
-  code: string
-) {
-  return authReplaceRecoveryCodes({
-    body: { password, code },
-    client: securityClient(await accessTokenFromCookie()),
-  }).unwrap();
+/** New recovery codes, after "Confirm it's you" (#3083). */
+export async function replaceRecoveryCodes() {
+  return await guarded("account-security-recovery-codes", async () =>
+    authReplaceRecoveryCodes({
+      body: {},
+      client: securityClient(await accessTokenFromCookie()),
+    }).unwrap()
+  );
 }
+
+/** Turn two-step off, after "Confirm it's you" (#3083). */
+export async function disableMfa() {
+  return await guarded("account-security-two-step-off", async () =>
+    authTwofaDisable({
+      body: {},
+      client: securityClient(await accessTokenFromCookie()),
+    }).unwrap()
+  );
+}
+
+const LOST_APP_REFUSED =
+  "That was not accepted. Check your password or emailed code and your recovery code, then try again.";
 
 /**
- * Turn two-step off. `password` is undefined for an email-code account, which
- * sends `emailCode` instead (from `sendTwoStepCode`).
+ * Turn two-step off with a recovery code, for someone who lost the authenticator
+ * ("Confirm it's you" cannot take a recovery code). The body proof stands in for the
+ * confirmation: the password, or an emailed code for an account with none, plus the
+ * recovery code (#3083, #1533). Nothing typed is kept in an error.
  */
-export async function disableMfa(
-  password: string | undefined,
-  code: string,
-  emailCode?: string
-) {
-  return authTwofaDisable({
-    body: { password, code, email_code: emailCode },
-    client: securityClient(await accessTokenFromCookie()),
-  }).unwrap();
+export async function disableMfaWithRecoveryCode(proof: {
+  emailCode?: string;
+  password?: string;
+  recoveryCode: string;
+}): Promise<GuardedResult<{ enabled: boolean }>> {
+  try {
+    const value = await authTwofaDisable({
+      body: {
+        code: proof.recoveryCode,
+        password: proof.password || undefined,
+        email_code: proof.emailCode || undefined,
+      },
+      client: securityClient(await accessTokenFromCookie()),
+    }).unwrap();
+    return { status: "ok", value };
+  } catch (error) {
+    reportError(error, "account-security-two-step-off-recovery");
+    return {
+      status: "error",
+      message:
+        error instanceof Error && error.message === TOO_MANY_ATTEMPTS
+          ? TOO_MANY_ATTEMPTS
+          : LOST_APP_REFUSED,
+    };
+  }
 }
 
-/** Email a 6-digit code to an account that has no password (#3080). */
-export async function sendTwoStepCode() {
-  await authTwofaSendCode({
-    client: securityClient(await accessTokenFromCookie()),
-  }).unwrap();
+/** Email a code to the account address, the proof for turning two-step off with no password. */
+export async function sendDisableCodeAction(): Promise<EmailChangeState> {
+  try {
+    await authTwofaSendCode({
+      client: securityClient(await accessTokenFromCookie()),
+    }).unwrap();
+  } catch (error) {
+    reportError(error, "account-security-two-step-off-code");
+    return {
+      error:
+        error instanceof Error && error.message === TOO_MANY_ATTEMPTS
+          ? TOO_MANY_ATTEMPTS
+          : "Unable to send a code. Try again.",
+      codeSent: false,
+    };
+  }
+  return { error: null, codeSent: true };
 }
 
 export async function revokeSecuritySession(id: string) {
@@ -236,68 +321,33 @@ export async function revokeSecuritySession(id: string) {
   }).unwrap();
 }
 
-/** Changing the sign-in email needs proof (#1535): the current password, or for an
- * account with no password a code emailed to the current address. The server
- * message begins with a stable code; show the reason after it. */
+/** The sentence for a refused email change. The API's wording is kept for a 4xx. */
 function describeEmailChangeError(error: unknown): string {
-  if (!isAuthApiError(error)) return "Unable to change your email. Try again.";
-  if (error.detail.startsWith(EMAIL_PROOF_PREFIX)) {
-    return error.detail.slice(EMAIL_PROOF_PREFIX.length);
+  if (isAuthApiError(error) && error.status === 429) return TOO_MANY_ATTEMPTS;
+  if (isAuthApiError(error) && error.status < 500) {
+    return error.detail.startsWith(EMAIL_PROOF_PREFIX)
+      ? error.detail.slice(EMAIL_PROOF_PREFIX.length)
+      : error.detail;
   }
-  return error.detail;
+  return "Unable to change your email. Try again.";
 }
 
-/** Account with no password: email a code to the current address first. */
-export async function sendEmailChangeCodeAction(): Promise<EmailChangeState> {
-  const config = getAuthConfig();
-  const sessionToken = await readSessionCookie(config);
-  if (!sessionToken) redirect("/signin");
-  try {
-    const { access_token: accessToken } = await exchangeSessionForAccessToken(
-      config,
-      sessionToken
-    );
-    await authApiFetch(
-      config,
-      "/auth/users/me/email-change/code",
-      messageParser,
-      { accessToken, method: "POST" }
-    );
-  } catch (error) {
-    reportError(error, "account-security-email-code");
-    return {
-      error: isAuthApiError(error)
-        ? error.detail
-        : "Unable to send a code. Try again.",
-      codeSent: false,
-    };
-  }
-  return { error: null, codeSent: true };
-}
-
-/** Change the sign-in email. Send `current_password`, or `email_code` for an account
- * with no password. Every session is signed out on success, so the cookie is cleared
- * here and the person signs in again, back on this page. */
+/**
+ * Change the sign-in email in two steps after "Confirm it's you" (#3083). With no
+ * `email_code` this asks the API to send a code to the NEW address; with one it sends
+ * the change, and only then does the address switch. This device stays signed in and
+ * every other one ends; the old address is emailed a notice. An old sign-in comes back
+ * as `confirm`, and the page asks inline and sends the same form again.
+ */
 export async function changeEmailAction(
   _previousState: EmailChangeState,
   formData: FormData
 ): Promise<EmailChangeState> {
   const email = readString(formData, "email");
-  const currentPassword = readString(formData, "current_password");
   const emailCode = readString(formData, "email_code");
   if (!email) {
     return { error: "Enter your new email address.", codeSent: false };
   }
-  if (!(currentPassword || emailCode)) {
-    return {
-      error: "Enter your current password to change your email address.",
-      codeSent: false,
-    };
-  }
-  const body: Record<string, string> = { email };
-  if (currentPassword) body.current_password = currentPassword;
-  if (emailCode) body.email_code = emailCode;
-
   const config = getAuthConfig();
   const sessionToken = await readSessionCookie(config);
   if (!sessionToken) redirect("/signin");
@@ -306,19 +356,40 @@ export async function changeEmailAction(
       config,
       sessionToken
     );
+    if (!emailCode) {
+      await authApiFetch(
+        config,
+        "/auth/users/me/email-change/code",
+        messageParser,
+        { accessToken, body: { email }, method: "POST" }
+      );
+      return { error: null, codeSent: true, confirm: null };
+    }
     await authApiFetch(config, "/auth/users/me", userParser, {
       accessToken,
-      body,
+      body: { email, email_code: emailCode },
       method: "PATCH",
     });
   } catch (error) {
+    if (
+      isAuthApiError(error) &&
+      error.status === 403 &&
+      error.code === RECENT_SIGN_IN_REQUIRED
+    ) {
+      return {
+        error: null,
+        codeSent: Boolean(emailCode),
+        confirm: CONFIRM_FIRST,
+      };
+    }
     reportError(error, "account-security-email-change");
-    return { error: describeEmailChangeError(error), codeSent: false };
+    return {
+      error: describeEmailChangeError(error),
+      codeSent: Boolean(emailCode),
+    };
   }
-  await clearSessionCookie(config);
-  // A cookie change inside a Server Action re-renders the page it was sent from.
-  // Send the person to sign in again, back to this page: a fixed path, no input.
-  redirect("/signin?returnTo=%2Fsecurity");
+  // A redirect, not a re-render: the page tells the person what changed.
+  redirect(EMAIL_CHANGED_PATH);
 }
 
 function readString(formData: FormData, key: string): string {

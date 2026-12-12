@@ -3,7 +3,9 @@
 ## Status
 
 Accepted — 2026-11-15 by the owner (built and in use). Earlier status, kept for history: Built, awaiting owner acceptance. The owner accepts after a staging check: signing out of one app leaves the others signed in; "Sign out of all apps" ends every session; the handoff code is single-use and expires in 60 s. (proposed 2026-10-06; steps 1–4 per the exec plan, `src/auth/app_router.py` `/handoff` routes). Amended 9 Dec 2026 (#3081, joining). Amends ADR-0016 decision 1 ("There is no cross-app
-single sign-on"). Implementation plan: `docs/exec-plans/app-sso-handoff.md`.
+single sign-on"). Implementation plan (archived, all four phases built): `docs/archive/app-sso-handoff.md`.
+
+Amended by [ADR-0086](0086-one-front-door-sign-in.md) (11 Dec 2026): phone apps sign in through the handoff as public clients with PKCE.
 
 ## Context
 

@@ -48,7 +48,7 @@ class _Register:
     async def begin_nested(self) -> AsyncIterator[None]:
         yield
 
-    async def execute(self, statement: Any, params: dict[str, Any]) -> _Result:
+    async def execute(self, _statement: Any, params: dict[str, Any]) -> _Result:
         self.statements += 1
         wanted: set[datetime] = set()
         for value in params.values():

@@ -48,7 +48,7 @@ export function capDeleteFeedMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Deletes an external CAP feed source and stops its scheduled ingestion.
+ * @description Deletes an external CAP feed source and stops its scheduled ingestion. Needs `cap.feed.delete`.
  * @summary Delete an external CAP feed source
  * {@link /api/v1/cap/feeds/:feed_id}
  */

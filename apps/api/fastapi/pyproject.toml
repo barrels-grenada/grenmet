@@ -133,11 +133,16 @@ select = [
     "B",  # flake8-bugbear
     "C4",  # flake8-comprehensions
     "UP",  # pyupgrade
-    "ARG001", # unused arguments in functions
+    "ARG",    # unused arguments, methods and lambdas (#3271)
+    "DTZ",    # naive datetimes (#3271)
+    "PT",     # flake8-pytest-style (#3271)
     "T201",   # print statements are not allowed
     "ASYNC",  # flake8-async: blocking calls inside async def
     "S",      # flake8-bandit: common security anti-patterns
     "FAST",   # FastAPI: Annotated params, redundant response_model
+    "RET",    # flake8-return: redundant else/return/assignments (#3271)
+    "SIM",    # flake8-simplify (#3271)
+    "RUF",    # Ruff-specific rules (#3271)
     # Logging calls pass values as arguments, never pre-formatted text: Sentry Logs
     # sends only the template and drops text values (src/telemetry.py, ADR-0037).
     "G001", "G002", "G003", "G004",
@@ -152,6 +157,9 @@ ignore = [
     "S105",  # only false-positives here: token-type/error-message label constants
     "S311",  # non-crypto random is fine; crypto paths use `secrets`
     "FAST003", # path IDs are often read by a validation dependency (e.g. StatusReportDep), which Ruff cannot see
+    # Weather and Grenada content uses typographic characters (en dash, multiplication
+    # sign, degree-adjacent marks) on purpose in user-facing strings and docs.
+    "RUF001", "RUF002", "RUF003",
     "UP042", # deliberately keep `str, Enum` over `StrEnum` — different str() semantics (see AGENTS.md → Enums)
 ]
 
@@ -163,6 +171,45 @@ ignore = [
 # SQLAlchemy metadata, so Ruff would otherwise flag every one as unused.
 "src/database.py" = ["F401"]
 "alembic/env.py" = ["F401"]
+# SQLAlchemy reads the `__table_args__ = {"schema": ...}` dict once at class creation
+# and never mutates it, so the RUF012 ClassVar annotation adds noise to ~50 models.
+"src/*/models.py" = ["RUF012"]
+"src/*/*/models.py" = ["RUF012"]
+# Pydantic copies a mutable field default per instance, and default_factory would drop
+# the `default: []` from openapi.json (an API contract change), so these stay.
+"src/environmental/schemas.py" = ["RUF012"]
+"src/flights/schemas.py" = ["RUF012"]
+"src/hr/payroll/schemas.py" = ["RUF012"]
+"src/hr/timesheet/schemas.py" = ["RUF012"]
+"src/incidents/schemas.py" = ["RUF012"]
+"src/janitorial/shifts/schemas.py" = ["RUF012"]
+"src/opslog/schemas.py" = ["RUF012"]
+"src/rewards/schemas_gamification.py" = ["RUF012"]
+"src/salesbus/schemas.py" = ["RUF012"]
+"src/transport/timetable/schemas.py" = ["RUF012"]
+# ARQ WorkerSettings read `functions` and `cron_jobs` as plain class attributes.
+"src/worker/main.py" = ["RUF012"]
+"src/nhc/worker.py" = ["RUF012"]
+# The spooled file is returned open to the caller, so it cannot use `with`.
+"src/wxwatch/assets.py" = ["SIM115"]
+# The payment rail methods keep the keyword-only parameters of the shared provider
+# protocol, so callers can pass them by name even where a rail ignores them.
+"src/payments/providers/manual.py" = ["ARG002"]
+"src/payments/providers/wipay.py" = ["ARG002"]
+# Naive datetimes on purpose: these match naive database columns or parse Grenada
+# local wall-clock text and convert it explicitly; making them aware changes
+# comparisons against stored values. Each file is listed so a new one is flagged.
+"scripts/seed_events_demo.py" = ["DTZ001"]
+"scripts/seed_staging_demo.py" = ["DTZ001"]
+"src/almanac/tides.py" = ["DTZ007"]
+"src/auth/usernames.py" = ["DTZ001"]
+"src/bookings/acuity_import.py" = ["DTZ007"]
+"src/bookings/ics_reader.py" = ["DTZ001"]
+"src/eregister/daily_import.py" = ["DTZ007"]
+"src/eregister/sends.py" = ["DTZ001"]
+"src/events/service/messaging.py" = ["DTZ901"]
+"src/hr/attendance/terminal_parser.py" = ["DTZ007"]
+"src/models_guidance/extract.py" = ["DTZ001"]
 # Tests: hardcoded test secrets/URLs are expected.
 "tests/*.py" = ["S105", "S106", "S107", "S108"]
 
@@ -195,6 +242,7 @@ markers = [
     "unit: no database required",
     "integration: requires Postgres",
     "real_step_up: keep the real step-up gate (ADR-0070); tests/conftest.py opens it by default",
+    "real_payment_confirmation: keep the real \"Confirm it's you\" check on Bookings payment fields and the WiPay account (tests/conftest.py opens it by default)",
     "mfa_step_up_gate: open only the step-up stamp check; keep the MFA session check (tests/conftest.py)",
     "allow_network: let this test reach real hosts (default: only the test database, Redis and loopback; #2603)",
     "fuzz: Schemathesis API fuzzing; skipped by default, CI runs it with -m fuzz",

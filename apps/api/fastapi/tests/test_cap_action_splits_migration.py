@@ -1,0 +1,138 @@
+"""Rehearse the CAP action key splits (capactionsplits20261211, #3424).
+
+Every role that held an old key must hold each key split from it after the
+migration, and no other role gains anything, so nobody gains or loses access.
+Uses an autocommit connection like ``tests/test_cap_cancel_expire_migration.py``.
+"""
+
+import os
+import uuid
+from collections.abc import AsyncIterator, Callable
+from types import ModuleType
+
+import pytest
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
+from sqlalchemy import Connection, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.config import settings
+from src.database import engine
+from tests.database_target import require_owned_database
+
+REVISION = "capactionsplits20261211"
+SPLITS = {
+    "cap.alert.approve": {"cap.alert.review"},
+    "cap.alert.create": {"cap.alert.import", "cap.alert.escalate"},
+    "cap.settings.manage": {"cap.areas.manage"},
+    "cap.integrations.manage": {"cap.integrations.read", "cap.webhooks.manage"},
+    "cap.feed.manage": {"cap.feed.delete"},
+}
+NEW_KEYS = sorted({key for keys in SPLITS.values() for key in keys})
+
+
+def _run(connection: Connection, step: Callable[[], None]) -> None:
+    connection.commit()
+    context = MigrationContext.configure(connection)
+    with Operations.context(context), context.begin_transaction():
+        step()
+    connection.commit()
+
+
+def _held(connection: Connection, role_id: uuid.UUID) -> set[str]:
+    rows = connection.execute(
+        text(
+            "SELECT permission.key FROM role_permission "
+            "JOIN permission ON permission.id = role_permission.permission_id "
+            "WHERE role_permission.role_id = :role_id"
+        ),
+        {"role_id": role_id},
+    )
+    return {row[0] for row in rows}
+
+
+@pytest.fixture
+async def holders(
+    db_async: AsyncSession,
+) -> AsyncIterator[tuple[Connection, ModuleType, dict[str, uuid.UUID], uuid.UUID]]:
+    await db_async.rollback()
+    require_owned_database(settings.POSTGRES_DB, os.environ)
+    target = ScriptDirectory.from_config(Config("alembic.ini")).get_revision(REVISION)
+    assert target is not None
+    by_old = {old: uuid.uuid4() for old in SPLITS}
+    bystander = uuid.uuid4()
+    with engine.connect() as raw:
+        connection = raw.execution_options(isolation_level="AUTOCOMMIT")
+        for role_id in (*by_old.values(), bystander):
+            connection.execute(
+                text(
+                    "INSERT INTO role (id, name, description, created_at, updated_at) "
+                    "VALUES (:id, :name, '', NOW(), NOW())"
+                ),
+                {"id": role_id, "name": f"MIGTEST_{role_id.hex[:8]}"},
+            )
+        for old, role_id in by_old.items():
+            connection.execute(
+                text(
+                    "INSERT INTO permission (id, key, action, entity, access, "
+                    "description, created_at, updated_at) "
+                    "VALUES (gen_random_uuid(), :key, 'x', 'cap', 'any', 'old', "
+                    "NOW(), NOW()) ON CONFLICT (key) DO NOTHING"
+                ),
+                {"key": old},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO role_permission (role_id, permission_id) "
+                    "SELECT :role_id, id FROM permission WHERE key = :key"
+                ),
+                {"role_id": role_id, "key": old},
+            )
+        # Put the database back to its state before the migration for these roles.
+        connection.execute(
+            text(
+                "DELETE FROM role_permission WHERE role_id = ANY(:ids) AND "
+                "permission_id IN (SELECT id FROM permission WHERE key = ANY(:keys))"
+            ),
+            {"ids": list(by_old.values()), "keys": NEW_KEYS},
+        )
+        try:
+            yield connection, target.module, by_old, bystander
+        finally:
+            for role_id in (*by_old.values(), bystander):
+                connection.execute(
+                    text("DELETE FROM role_permission WHERE role_id = :id"),
+                    {"id": role_id},
+                )
+                connection.execute(
+                    text("DELETE FROM role WHERE id = :id"), {"id": role_id}
+                )
+
+
+def test_the_revision_follows_the_cancel_expire_head() -> None:
+    script = ScriptDirectory.from_config(Config("alembic.ini"))
+    target = script.get_revision(REVISION)
+    assert target is not None
+    assert target.down_revision == "capcancelexpire20261210"
+
+
+def test_every_old_key_holder_gains_exactly_the_split_keys(
+    holders: tuple[Connection, ModuleType, dict[str, uuid.UUID], uuid.UUID],
+) -> None:
+    connection, migration, by_old, bystander = holders
+    _run(connection, migration.upgrade)
+    for old, role_id in by_old.items():
+        assert _held(connection, role_id) == {old, *SPLITS[old]}, old
+    assert _held(connection, bystander) == set()
+
+
+def test_a_rerun_changes_nothing(
+    holders: tuple[Connection, ModuleType, dict[str, uuid.UUID], uuid.UUID],
+) -> None:
+    connection, migration, by_old, _bystander = holders
+    _run(connection, migration.upgrade)
+    _run(connection, migration.upgrade)
+    for old, role_id in by_old.items():
+        assert _held(connection, role_id) == {old, *SPLITS[old]}, old

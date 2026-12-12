@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, status
 
 from src.auth.browser import BrowserUser
 from src.janitorial.dependencies import JanitorialSession
+from src.janitorial.ids import RowId
 from src.janitorial.responses import FORBIDDEN, INVALID, NOT_FOUND, UNAVAILABLE, WRITE
 
 from . import schemas, service
@@ -59,7 +60,7 @@ async def update_shift_pattern(
     *,
     user: BrowserUser,
     session: JanitorialSession,
-    pattern_id: int,
+    pattern_id: RowId,
     payload: schemas.ShiftPatternUpdate,
 ) -> Any:
     return await service.update_pattern(session, user, pattern_id, payload)
@@ -90,7 +91,7 @@ async def update_zone(
     *,
     user: BrowserUser,
     session: JanitorialSession,
-    zone_id: int,
+    zone_id: RowId,
     payload: schemas.ZoneUpdate,
 ) -> Any:
     return await service.update_zone(session, user, zone_id, payload)

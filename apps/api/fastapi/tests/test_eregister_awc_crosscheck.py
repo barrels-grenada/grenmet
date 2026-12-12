@@ -59,7 +59,7 @@ class FakeRedis:
             raise RedisError("down")
         return self.values.get(key)
 
-    async def set(self, key: str, value: str, ex: int | None = None) -> None:
+    async def set(self, key: str, value: str, **_kwargs: object) -> None:
         if self.fail:
             raise RedisError("down")
         self.values[key] = value

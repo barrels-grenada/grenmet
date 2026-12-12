@@ -5,9 +5,11 @@ import sys
 from types import ModuleType
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.bookings import transitions
 from src.bookings.models import (
@@ -20,7 +22,7 @@ from src.bookings.models import (
     WorkingHours,
 )
 from src.config import settings
-from src.events.models import Activity, Listing, Order, Organiser, Ticket
+from src.events.models import Listing, Order, Organiser, Ticket
 from src.organisations.models import (
     Membership,
     OrganisationApp,
@@ -356,11 +358,12 @@ async def test_the_organiser_is_approved_by_the_demo_moderator(
 ) -> None:
     await seed.seed_demo(db_async)
     actor = await db_async.scalar(
-        select(Activity.actor_id)
-        .join(Organiser, Organiser.id == Activity.organiser_id)
+        select(AuditEntry.actor_user_id)
+        .join(Organiser, AuditEntry.entity_id == sa.cast(Organiser.id, sa.String))
         .where(
             Organiser.slug == seed.ORGANISER_SLUG,
-            Activity.action == "organiser.verified",
+            AuditEntry.entity_type == "events.organiser",
+            AuditEntry.action == "verified",
         )
     )
     moderator = await db_async.scalar(

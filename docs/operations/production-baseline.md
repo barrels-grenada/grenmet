@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-09-18
+**Last updated:** 2026-12-11  
 
 The existing production database is authoritative. Do not reset it or replace it with a local development database. A baseline is the minimum configuration needed to operate safely; operational records can be entered online later.
 
@@ -24,7 +24,7 @@ Do not manufacture observations, leave balances, employee numbers, employment da
 ## Existing production rollout
 
 1. Inventory the exact environment, database names, volumes, images and migration revisions. `bash scripts/production/inventory.sh` is read-only and must run on the host with Docker access.
-2. Take database and uploaded-file backups before migrations. Verify that a backup restores into an isolated environment; configure off-host retention and monitoring. The earlier one-hour recovery target is not met merely by having a daily backup. A 30-minute backup cadence and 30-day retention still need to be configured and restore-tested if that target is retained.
+2. Take database and uploaded-file backups before migrations. Verify that a backup restores into an isolated environment (the [restore drill](restore-drill.md) does this monthly); off-host retention and monitoring are in [infrastructure](../infrastructure.md#backups-and-restore). The earlier one-hour recovery target is not met merely by having a daily backup. A 30-minute backup cadence and 30-day retention still need to be configured and restore-tested if that target is retained.
 3. Review and apply pending Alembic migrations for each FastAPI store using the existing release runbook. FastAPI prestart applies these serially before dependent applications start.
 4. Preview the approved staff baseline with `scripts/seed_production.py --profile <approved-profile.json> --environment production` from the API workspace using the production runtime configuration. Check every reported account conflict. Do not change account names, privileges or passwords just to make a seed pass.
 5. Apply a reviewed seed only where the corresponding baseline has not been initialised. The main seed, transport and janitorial seeds track completion; repeat runs preserve online edits. Existing unmarked catalogue data must be reviewed rather than truncated. `scripts/production/seed-main.sh` is an operator helper; its preview describes targets and does not replace record-level review.
@@ -54,7 +54,7 @@ Google requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI
 
 Email verification requires working outbound mail and a reachable auth frontend. Do not mark an address verified merely because it appears in a roster. Before launch, verify both administrator addresses and enroll their authenticators; staff without a working inbox can use the administrator-issued activation flow in [staff onboarding](staff-onboarding.md). Mailbox provisioning is recorded independently and never changes account activity, passwords or sessions. Provider delivery and live Google sign-in require external credentials and end-to-end verification; tests do not establish that these services are configured.
 
-The Digital ID remains independent of account email and personnel number. Rewards, loyalty and gamification are future extensions; no points, rewards balances or QR verification claims are seeded.
+The Digital ID remains independent of account email and personnel number. Rewards, loyalty and gamification live in their own domains (`src/rewards`, `src/rewards_social`, `src/rewards_gamification`); the baseline seeds no points, rewards balances or QR verification claims.
 
 
 ## Repeatable onboarding startup and repair

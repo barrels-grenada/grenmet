@@ -117,9 +117,8 @@ async def test_policy_api_is_admin_only_and_rejects_unknown_products_and_grades(
             response.text,
         )
     response = await async_client.get(url, headers=superuser_token_headers_async)
-    assert response.status_code == 200 and len(response.json()) == len(
-        product_access.PRODUCT_KINDS
-    )
+    assert response.status_code == 200
+    assert len(response.json()) == len(product_access.PRODUCT_KINDS)
     response = await async_client.get(
         "/api/v1/hr/product-access/me", headers=normal_user_token_headers_async
     )

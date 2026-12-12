@@ -16,11 +16,13 @@ DOMAIN = Domain(
         Mount("auth.twofa", "src.auth.routers.twofa:router"),
         Mount("auth.roles", "src.auth.routers.roles:router"),
         Mount("auth.permissions", "src.auth.routers.permissions:router"),
+        Mount("auth.org_roles", "src.auth.routers.org_roles:router"),
         Mount("auth.role_assignments", "src.auth.routers.role_assignments:router"),
         Mount("auth.admin", "src.auth.routers.admin:router"),
         Mount("auth.browser", "src.auth.browser:router"),
         Mount("auth.onboarding", "src.auth.onboarding_router:router"),
         Mount("auth.modern", "src.auth.modern:router"),
+        Mount("auth.passkeys", "src.auth.passkeys.router:router"),
         Mount("auth.app", "src.auth.app_router:router"),
         Mount("auth.account_apps", "src.auth.app_router:account_router"),
         Mount("auth.role_configuration", "src.auth.routers.governance:roles_router"),
@@ -32,10 +34,51 @@ DOMAIN = Domain(
         PermissionDef(
             "user.manage",
             "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
+            risk="privileged",
+        ),
+        # One key per account-administration action, split from user.manage (#3424,
+        # D2). Each copies its risk, so two-step sign-in never drops; migration
+        # usermanagesplits20261212 copies them to every role holding user.manage.
+        PermissionDef(
+            "user.accounts.create",
+            "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.accounts.deactivate",
+            "Deactivate an account; still superuser-only until an organisation route uses it",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.roles.assign",
+            "Grant and revoke ordinary staff roles in your scope, never above your own access",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.sign_in_setup.issue",
+            "Issue or cancel a one-use sign-in setup link for an account in your scope (needs a two-step session)",
+            risk="privileged",
         ),
         PermissionDef(
             "user.username.change",
             "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)",
+        ),
+        # Roles an organisation administrator may assign (#3424, B3). Global key held
+        # per organisation; the list is capped by the caller's own delegation ceiling.
+        PermissionDef(
+            "auth.roles.read",
+            "List the roles you may assign in the organisation you administer (never roles above your own access)",
+        ),
+        # Date of birth (ADR-0085 s5, #3425): global keys, one action each.
+        PermissionDef(
+            "user.date_of_birth.read",
+            "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.date_of_birth.override",
+            "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)",
+            risk="privileged",
         ),
         # Admin console (ADR-0070). Held through the console-* roles; superusers pass
         # everywhere. The new admin-zone people route honours user.read.all only while
@@ -45,6 +88,7 @@ DOMAIN = Domain(
         PermissionDef(
             "app.barrels-admin.access",
             "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key",
+            risk="privileged",
         ),
         PermissionDef(
             "platform.health.read",
@@ -119,7 +163,6 @@ DOMAIN = Domain(
         ),
         PermissionDef("app.signal.access", "Sign in to Grenada Signal"),
         PermissionDef("app.docs.access", "Sign in to GMS Documentation"),
-        PermissionDef("app.elections.access", "Sign in to Elections Grenada"),
         PermissionDef("app.gmsdash.access", "Sign in to the GMS Dashboard"),
         PermissionDef("app.account.access", "Sign in to your Barrels account"),
     ),

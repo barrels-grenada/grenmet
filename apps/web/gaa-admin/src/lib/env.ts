@@ -4,6 +4,9 @@ import { z } from "zod";
 
 export const env = createEnv({
   server: {
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
     RESEND_API_KEY: z.string().min(1),
     AUTH_APP_URL: z.string().url().optional().default("http://localhost:3000"),
     AUTH_API_URL: z.string().url().optional().default("http://localhost:8000"),
@@ -22,9 +25,22 @@ export const env = createEnv({
       .optional()
       .default("http://localhost:3010/desk"),
     CAP_DESK_CUTOVER: z.enum(["true", "false"]).default("false"),
+    // Barrels HR (apps/web/hr, hr.barrels.gd). When set, the HR dashboard links
+    // to it ("Open the new HR site"); unset keeps the portal as it was (#2273).
+    HR_APP_URL: z.string().url().optional(),
     // Janitor PWA origin; area QR labels link to `${JANITOR_APP_URL}/a/<code>`.
     // When unset, labels encode the bare area code.
     JANITOR_APP_URL: z.string().url().optional(),
+    // Shared with the API's TRUSTED_WEB_SECRET. Set only on the Cloudflare
+    // Worker (it reaches the API from shared Cloudflare addresses, so the API
+    // needs the visitor's address to rate-limit the sign-in hand-off per
+    // visitor). Unset: no visitor address is forwarded, as on Docker.
+    TRUSTED_WEB_SECRET: z.preprocess(
+      (value) => value || undefined,
+      z.string().min(32).optional()
+    ),
+    // Trusted proxies in front of this server that append to x-forwarded-for.
+    VISITOR_IP_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
   },
   client: {
     NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE: z
@@ -43,6 +59,7 @@ export const env = createEnv({
       .default("https://us.i.posthog.com"),
   },
   runtimeEnv: {
+    NODE_ENV: process.env.NODE_ENV,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     AUTH_APP_URL: process.env.AUTH_APP_URL,
     AUTH_API_URL: process.env.AUTH_API_URL,
@@ -52,7 +69,10 @@ export const env = createEnv({
     CAP_API_URL: process.env.CAP_API_URL,
     CAP_DESK_URL: process.env.CAP_DESK_URL,
     CAP_DESK_CUTOVER: process.env.CAP_DESK_CUTOVER,
+    HR_APP_URL: process.env.HR_APP_URL,
     JANITOR_APP_URL: process.env.JANITOR_APP_URL,
+    TRUSTED_WEB_SECRET: process.env.TRUSTED_WEB_SECRET,
+    VISITOR_IP_PROXY_HOPS: process.env.VISITOR_IP_PROXY_HOPS,
     NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE:
       process.env.NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE,
     NEXT_PUBLIC_API_URL: readPublicEnv("NEXT_PUBLIC_API_URL") ?? "",

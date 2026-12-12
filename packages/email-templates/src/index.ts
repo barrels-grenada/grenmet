@@ -1,3 +1,5 @@
+export type { BookingsPriceNoticeProps } from "./bookings-price-notice";
+export { BookingsPriceNoticeEmail } from "./bookings-price-notice";
 export type { CapAlertEmailProps } from "./cap-alert";
 export { CapAlertEmail } from "./cap-alert";
 export type { CardEmailProps } from "./card";

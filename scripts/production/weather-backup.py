@@ -4,6 +4,7 @@ import argparse
 import datetime
 import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -13,6 +14,17 @@ import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 from uuid import uuid4
+
+
+def load_age_backup():
+    """Load the sibling helper by path, so this works from any working directory."""
+    spec = importlib.util.spec_from_file_location("age_backup", Path(__file__).with_name("age_backup.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+age_backup = load_age_backup()
 
 
 def run(args, **kwargs):
@@ -34,6 +46,8 @@ def backup(config, lock_held=False):
     environment = config["environment"]
     if environment not in {"staging", "production"}:
         raise ValueError("Invalid environment")
+    # Stop before any service is quiesced if the dump cannot be encrypted (#2356).
+    age_backup.require_age()
     bucket, endpoint = os.environ["DO_SPACES_BUCKET"], os.environ["DO_SPACES_ENDPOINT"]
     prefix = f"{environment}/weather/"
     lifecycle = json.loads(run(["aws", "s3api", "get-bucket-lifecycle-configuration", "--bucket", bucket, "--endpoint-url", endpoint], capture_output=True, text=True).stdout)
@@ -93,6 +107,11 @@ def backup(config, lock_held=False):
                     run(["docker", "exec", surface, "sh", "-c", 'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom'], stdout=output)
                 with (root / "surface.dump").open("rb") as source:
                     run(["docker", "exec", "-i", surface, "pg_restore", "--list"], stdin=source, stdout=subprocess.DEVNULL)
+                # Off-site copies are encrypted (#2356); the plaintext dump never reaches the upload.
+                try:
+                    age_backup.encrypt_file(root / "surface.dump", root / "surface.dump.age")
+                finally:
+                    (root / "surface.dump").unlink(missing_ok=True)
                 es_request(es, "PUT", f"/_snapshot/{repository}", {"type": "fs", "settings": {"location": f"/snapshots/{repository}"}})
                 registered = True
                 snapshot = es_request(es, "PUT", f"/_snapshot/{repository}/complete?wait_for_completion=true", {"include_global_state": True})
@@ -122,6 +141,11 @@ def backup(config, lock_held=False):
                         raise ValueError("SURFACE archive must explicitly exclude its database directory")
                     with (root / f"{name}.tar.gz").open("wb") as output:
                         run(args + includes, stdout=output)
+                    # Archives hold credentials and private files: only ciphertext is uploaded (#3486).
+                    try:
+                        age_backup.encrypt_file(root / f"{name}.tar.gz", root / f"{name}.tar.gz.age")
+                    finally:
+                        (root / f"{name}.tar.gz").unlink(missing_ok=True)
             finally:
                 try:
                     if registered:
@@ -159,6 +183,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         backup(json.loads(Path(args.config).read_text()), args.lock_held)
+    except age_backup.AgeError as error:
+        print(f"Weather backup failed: {error}", file=sys.stderr)
+        sys.exit(1)
     except (KeyError, ValueError, OSError, subprocess.SubprocessError):
         print("Weather backup failed; no new complete backup marker recorded", file=sys.stderr)
         sys.exit(1)

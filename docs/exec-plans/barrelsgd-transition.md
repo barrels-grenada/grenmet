@@ -1,6 +1,16 @@
 # Barrels Grenada Platform Transition
 
-**Status:** In progress — boundaries 1-8 complete; Events unblocked
+> **Historical record (11 Dec 2026).** Boundaries 1 to 8 are done, and the
+> Barrels admin app and hub (`apps/web/admin`, `apps/web/barrels`) and app-scoped
+> sign-in (ADR-0016) exist. The Drizzle and Hono designs in boundary 9 were replaced
+> by FastAPI (ADR-0015). The repository rename (18) and the `grenmet` remnant audit
+> (17) did not happen as written: the repository is `barrels-grenada/grenmet` and the
+> Compose projects keep `grenmet` names. Nothing here is current guidance: use
+> the ADRs, [docs/ports.md](../ports.md) and
+> [backlog-queue.md](backlog-queue.md). The file stays at this path because
+> `scripts/docs/check-portfolio-coverage.mjs` scans it.
+
+**Status:** Historical (was: in progress, boundaries 1-8 complete)
 **Recorded:** 2026-07-18
 **Amended:** 2026-08-16 — GAA/GMS corrected from product to client programme
 **Owner:** Repository maintainers  

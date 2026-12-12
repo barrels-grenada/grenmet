@@ -11,8 +11,13 @@ Accepted 7 Dec 2026 (owner: "build", after reviewing the design on issue
 - [ADR-0020](0020-feature-flags-with-success-metrics.md): feature flags;
 - [ADR-0065](0065-barrels-app-subscriptions.md): app subscriptions.
 
-Nothing here is built beyond what those records already describe. The build
-order is at the end.
+Nothing here was built beyond what those records describe when it was accepted.
+Since then (checked 11 Dec 2026), step 1 of the build order, the #2873 slices, is
+under way on `dev`: permission keys collected from manifests
+(`permission_catalogue()` in `src/domains.py`), every router mounted from a
+manifest, organisation hooks and per-product account deletion; typed integration
+events between modules are built (`src/integration_events.py`, #2886). Steps 2 to
+4 are not built. The build order is at the end.
 
 ## Context
 

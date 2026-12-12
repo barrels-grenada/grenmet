@@ -26,6 +26,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock("@/app/(console)/step-up-actions", () => ({
+  startPasskeyStepUpAction: vi.fn(),
   verifyStepUpAction: vi.fn(),
 }));
 
@@ -187,7 +188,7 @@ describe("person page", () => {
       })
     );
     expect(
-      screen.getByRole("heading", { name: "Confirm with your authenticator" })
+      screen.getByRole("heading", { name: "Confirm it's you" })
     ).toBeTruthy();
     expect(
       screen.getByRole("textbox", { name: "Authenticator code" })

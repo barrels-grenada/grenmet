@@ -77,8 +77,19 @@ describe("feed server actions", () => {
     expect(writes.deleteCapFeed).toHaveBeenCalledWith("token-test", FEED);
   });
 
+  it("refuses a delete without cap.feed.delete even with cap.feed.manage", async () => {
+    gate.getDeskGate.mockResolvedValue(staffGate({ feedDelete: false }));
+    const result = await deleteFeed(FEED);
+    expect(result.ok).toBe(false);
+    expect(writes.deleteCapFeed).not.toHaveBeenCalled();
+    const update = await updateFeed(FEED, { name: "A" });
+    expect(update.ok).toBe(true);
+  });
+
   it("refuses every feed write without cap.feed.manage", async () => {
-    gate.getDeskGate.mockResolvedValue(staffGate({ feedsManage: false }));
+    gate.getDeskGate.mockResolvedValue(
+      staffGate({ feedDelete: false, feedsManage: false })
+    );
     const results = [
       await createFeed({ name: "A", url: "https://a.example.test" }),
       await updateFeed(FEED, { name: "A" }),

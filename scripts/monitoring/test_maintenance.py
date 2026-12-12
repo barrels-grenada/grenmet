@@ -216,7 +216,7 @@ class MaintenanceTests(unittest.TestCase):
         self.assert_backup_failure_stops_heartbeat("latest-success.json")
 
     def test_failed_eregister_upload_never_sends_heartbeat(self):
-        self.assert_backup_failure_stops_heartbeat("eregister_staging.dump")
+        self.assert_backup_failure_stops_heartbeat("eregister_staging.dump.age")
 
     def assert_backup_failure_stops_heartbeat(self, failed_object):
         names = maintenance.inventory("staging")
@@ -260,6 +260,14 @@ class MaintenanceTests(unittest.TestCase):
             ),
             patch.object(backup, "run", side_effect=command),
             patch.object(backup.subprocess, "run") as heartbeat,
+            patch.object(backup.age_backup, "require_age"),
+            patch.object(
+                backup.age_backup,
+                "encrypt_file",
+                side_effect=lambda source, destination: destination.write_bytes(
+                    b"age-encryption.org/v1\n"
+                ),
+            ),
         ):
 
             def upload(path, bucket, key, endpoint):
@@ -501,17 +509,72 @@ class FailureCategoryTests(unittest.TestCase):
         )
         self.assertEqual(self.validate(mixed), "manifest: batch")
 
-    def restore(self, manifest=None, memory_kb=4194304, free=100 * 1024**3, fail=None):
-        manifest = manifest or self.manifest()
+    def test_encrypted_and_legacy_keys_are_both_valid(self):
+        encrypted = self.manifest()
+        for row in encrypted["databases"]:
+            row["key"] += ".age"
+        self.assertEqual(
+            len(
+                maintenance.validate_manifest(
+                    encrypted, "staging", datetime.now(timezone.utc)
+                )
+            ),
+            7,
+        )
+        encrypted["databases"][0]["key"] += ".x"
+        self.assertEqual(self.validate(encrypted), "manifest: object")
+
+    def test_encrypted_object_that_is_not_age_fails_the_restore(self):
+        manifest = self.manifest()
         for row in manifest["databases"]:
-            row["bytes"] = 4
+            row["key"] += ".age"
+        self.assertEqual(self.restore(manifest), "download: not an age file")
+
+    def test_all_encrypted_is_reported_as_not_restored_and_starts_no_container(self):
+        manifest = self.manifest()
+        body = "age-encryption.org/v1\n-> X25519 stub\nx"
+        for row in manifest["databases"]:
+            row["key"] += ".age"
+        result = self.restore(manifest, body=body, returns=True)
+        self.assertEqual(result["status"], "encrypted-not-restored")
+        self.assertEqual(result["databasesRestored"], 0)
+        self.assertEqual(result["databasesHeaderChecked"], 7)
+        self.assertNotIn("databasesVerified", result)
+        self.assertFalse(
+            any(call[:2] == ["docker", "run"] for call in self.calls),
+            "no restore container may start with nothing to restore",
+        )
+
+    def test_restore_result_statuses(self):
+        self.assertEqual(maintenance.restore_result(7, 0)["status"], "verified")
+        self.assertEqual(
+            maintenance.restore_result(3, 4)["status"], "partially-restored"
+        )
+        self.assertEqual(
+            maintenance.restore_result(0, 7)["status"], "encrypted-not-restored"
+        )
+
+    def restore(
+        self,
+        manifest=None,
+        memory_kb=4194304,
+        free=100 * 1024**3,
+        fail=None,
+        body="dump",
+        returns=False,
+    ):
+        manifest = manifest or self.manifest()
+        self.calls = []
+        for row in manifest["databases"]:
+            row["bytes"] = len(body)
 
         def command(args, **kwargs):
+            self.calls.append(list(args))
             if args[:3] == ["aws", "s3", "cp"]:
                 if fail == "download":
                     raise subprocess.CalledProcessError(1, args, stderr="secret-key")
                 Path(args[4]).write_text(
-                    json.dumps(manifest) if args[3].endswith(".json") else "dump"
+                    json.dumps(manifest) if args[3].endswith(".json") else body
                 )
             if args[:2] == ["docker", "ps"]:
                 return SimpleNamespace(
@@ -551,6 +614,8 @@ class FailureCategoryTests(unittest.TestCase):
             ),
             patch("time.sleep"),
         ):
+            if returns:
+                return maintenance.restore("staging", "grenmet-staging")
             with self.assertRaises(Exception) as caught:
                 maintenance.restore("staging", "grenmet-staging")
         return maintenance.failure_category(caught.exception)

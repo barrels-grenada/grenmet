@@ -10,6 +10,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "api",
   "auth",
   "checkout",
+  "csp-report",
   "signin",
   "studio",
 ]);

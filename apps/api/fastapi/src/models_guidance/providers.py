@@ -156,7 +156,7 @@ class GfsFetcher:
         lats = [p.latitude for p in points]
         lons = [p.longitude % 360.0 for p in points]
         pad = 0.5
-        query = {
+        return {
             "dir": f"/{self._dir(run_time)}",
             "file": self._file(run_time, step),
             "var_TMP": "on",
@@ -177,7 +177,6 @@ class GfsFetcher:
             "leftlon": f"{min(lons) - pad:.2f}",
             "rightlon": f"{max(lons) + pad:.2f}",
         }
-        return query
 
     async def fetch_run(
         self, run_time: datetime, points: list[GuidancePoint]

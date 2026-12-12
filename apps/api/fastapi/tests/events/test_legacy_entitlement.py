@@ -55,8 +55,8 @@ def _soon() -> str:
 
 ROUTES = [
     # Reads.
-    Route("workspace", lambda c, s: c.get(MANAGE), (200,)),
-    Route("settlement-all", lambda c, s: c.get(f"{MANAGE}/settlement"), (200,)),
+    Route("workspace", lambda c, _s: c.get(MANAGE), (200,)),
+    Route("settlement-all", lambda c, _s: c.get(f"{MANAGE}/settlement"), (200,)),
     Route(
         "settlement",
         lambda c, s: c.get(f"{MANAGE}/{s.listing_id}/settlement"),
@@ -121,7 +121,7 @@ ROUTES = [
     ),
     Route(
         "create-listing",
-        lambda c, s: c.post(f"{MANAGE}/listings", json=_payload(status="draft")),
+        lambda c, _s: c.post(f"{MANAGE}/listings", json=_payload(status="draft")),
         (201,),
     ),
     Route(
@@ -133,10 +133,10 @@ ROUTES = [
     ),
     Route(
         "logo",
-        lambda c, s: c.put(f"{MANAGE}/organiser/logo", json={"file_id": None}),
+        lambda c, _s: c.put(f"{MANAGE}/organiser/logo", json={"file_id": None}),
         (200,),
     ),
-    Route("resubmit", lambda c, s: c.post(f"{MANAGE}/organiser/resubmit"), (409,)),
+    Route("resubmit", lambda c, _s: c.post(f"{MANAGE}/organiser/resubmit"), (409,)),
 ]
 
 

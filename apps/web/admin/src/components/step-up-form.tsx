@@ -8,8 +8,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { verifyStepUpAction } from "@/app/(console)/step-up-actions";
 import {
+  startPasskeyStepUpAction,
+  verifyStepUpAction,
+} from "@/app/(console)/step-up-actions";
+import {
+  PASSKEY_PENDING_KEY,
   STEP_UP_CODE_PATTERN,
   STEP_UP_IDLE,
   type StepUpFormState,
@@ -68,6 +72,10 @@ function StepUpCodeForm({
     verifyStepUpAction,
     STEP_UP_IDLE
   );
+  const [passkey, passkeyAction, passkeyPending] = useActionState<
+    StepUpFormState,
+    FormData
+  >(startPasskeyStepUpAction, STEP_UP_IDLE);
   const input = useRef<HTMLInputElement>(null);
   const section = useRef<HTMLElement>(null);
   const headingId = useId();
@@ -87,6 +95,13 @@ function StepUpCodeForm({
 
   const message = stepUpMessage(state);
   const verified = state.outcome === "verified";
+  // One alert region for both ways of confirming, so a screen reader hears one.
+  const problem = message && !verified ? message : stepUpMessage(passkey);
+
+  function rememberPasskeyStepUp() {
+    // The return to the console redeems the request once, and only if this was sent.
+    window.sessionStorage.setItem(PASSKEY_PENDING_KEY, "1");
+  }
 
   function cancel() {
     onDismiss();
@@ -100,12 +115,25 @@ function StepUpCodeForm({
       ref={section}
     >
       <h2 className="font-semibold" id={headingId}>
-        Confirm with your authenticator
+        Confirm it's you
       </h2>
       <p className="text-muted-foreground" id={hintId}>
-        This change needs a current code from your authenticator app. Enter the
-        6-digit code. The action is not repeated for you.
+        This change needs a current code from your authenticator app, or your
+        passkey. The action is not repeated for you.
       </p>
+      <form
+        action={passkeyAction}
+        className="flex flex-wrap items-center gap-2"
+      >
+        <button
+          className={BUTTON}
+          disabled={passkeyPending}
+          onClick={rememberPasskeyStepUp}
+          type="submit"
+        >
+          Use your passkey
+        </button>
+      </form>
       <form action={action} className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1">
           Authenticator code
@@ -131,9 +159,7 @@ function StepUpCodeForm({
       </form>
       <div>
         <p role="status">{verified ? message : null}</p>
-        <p role="alert">
-          {message && !verified ? `Problem: ${message}` : null}
-        </p>
+        <p role="alert">{problem ? `Problem: ${problem}` : null}</p>
       </div>
     </section>
   );

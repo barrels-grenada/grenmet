@@ -1,10 +1,12 @@
 ---
 name: ui-check
-description: "Implements or refines a UI component against a design reference (Claude Design canvas, screenshot or description): maps intent onto the --gm-* token contract, lists discrepancies, applies token-legal changes, iterates on screenshots. Use when the user shares a design or screenshot to match, or asks to make a component look like a reference."
+description: "Implements or refines a UI component against a design reference (Claude Design canvas, screenshot or description): maps intent onto the --gm-* token contract, lists discrepancies, applies token-legal changes, iterates on screenshots. With no reference, critiques a surface against the Refactoring UI ladder and returns a ranked, token-legal fix list (critique.md). Use when the user shares a design or screenshot to match, asks to make a component look like a reference, or asks for a design critique of a page with no reference."
 allowed-tools: Bash(pnpm dev:*), Bash(pnpm design-system:*), Bash(pnpm ui:screenshots *), Read, Edit, Glob, Grep
 ---
 
 ## UI Check
+
+Two modes. With a reference (canvas, screenshot, description): follow the steps below. With no reference ("critique this page", "is this well designed?", `/ui-check` on a page): follow [critique.md](critique.md), which returns a ranked fix list and edits nothing until the user says so.
 
 Figma is not linked to this repo. The design reference is a Claude Design canvas,
 a screenshot the user supplies, or a written description. Never ask for a Figma
@@ -64,7 +66,7 @@ them for light-only apps (`docs`). To check a deployed build instead, pass
 **Step 6 — Independent review**
 Do not approve your own render. Start a fresh-context subagent and give it only:
 the reference (or the intent from Step 2), the screenshot paths, and
-`.claude/skills/design-critique/SKILL.md` to follow. Ask for the three most
+`.claude/skills/ui-check/critique.md` to follow. Ask for the three most
 important problems, each with the screenshot file, what is visibly wrong, the
 smallest token-legal fix, and what must not change. It must judge the PNGs, not
 your description of them.

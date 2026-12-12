@@ -94,12 +94,13 @@ async function submit(
     const parsed = parseFlagCreate(formData);
     if (!parsed.ok) return invalid(formData);
     await createFlag(token, parsed.value);
-    return;
+    return undefined;
   }
   const parsed = parseFlagUpdate(formData, await getFlag(token, flagId));
   if (!parsed.ok) return invalid(formData);
   if (Object.keys(parsed.value).length === 0) done("flag-unchanged");
   await updateFlag(token, flagId, parsed.value);
+  return undefined;
 }
 
 export async function saveFlagAction(

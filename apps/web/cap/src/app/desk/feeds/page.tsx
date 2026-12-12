@@ -28,7 +28,7 @@ export default async function FeedsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">External CAP feeds</h1>
-      <FeedManager feeds={feeds} />
+      <FeedManager canDelete={gate.permissions.feedDelete} feeds={feeds} />
     </div>
   );
 }

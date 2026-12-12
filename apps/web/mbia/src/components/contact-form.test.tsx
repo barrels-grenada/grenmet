@@ -5,8 +5,13 @@ import { ContactForm } from "@/components/contact-form";
 
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({
-  env: { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0xSITEKEY" },
+  env: {
+    NEXT_PUBLIC_API_URL: "https://api.example.test",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0xSITEKEY",
+  },
 }));
+const submitContact = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/contact-api", () => ({ submitContact }));
 vi.mock("@barrelsgd/ui/components/ui/turnstile", () => ({
   Turnstile: ({
     onToken,
@@ -23,13 +28,12 @@ vi.mock("@barrelsgd/ui/components/ui/turnstile", () => ({
 }));
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  submitContact.mockReset();
 });
 
 describe("ContactForm Turnstile", () => {
   it("shows the widget when a site key is configured and sends its token", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
-    vi.stubGlobal("fetch", fetchMock);
+    submitContact.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
     render(<ContactForm />);
     await user.type(screen.getByLabelText("Name"), "Jane Reader");
@@ -40,16 +44,14 @@ describe("ContactForm Turnstile", () => {
     );
     await user.click(screen.getByRole("button", { name: "Solve check" }));
     await user.click(screen.getByRole("button", { name: "Send message" }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({
-      turnstileToken: "tok-1",
+    await waitFor(() => expect(submitContact).toHaveBeenCalledOnce());
+    expect(submitContact).toHaveBeenCalledWith({
+      apiUrl: "https://api.example.test",
+      input: expect.objectContaining({ turnstileToken: "tok-1" }),
     });
   });
 
   it("explains a validation problem without sending the form", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     render(<ContactForm />);
     await user.type(screen.getByLabelText("Name"), "J");
@@ -62,22 +64,14 @@ describe("ContactForm Turnstile", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Name: please enter at least 2 characters."
     );
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(submitContact).not.toHaveBeenCalled();
   });
 
   it("shows the refusal message and keeps what the visitor typed", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            ok: false,
-            error: "Verification failed. Please try again.",
-          }),
-          { status: 400, headers: { "Content-Type": "application/json" } }
-        )
-      )
-    );
+    submitContact.mockResolvedValue({
+      ok: false,
+      message: "Verification failed. Please try again.",
+    });
     const user = userEvent.setup();
     render(<ContactForm />);
     await user.type(screen.getByLabelText("Name"), "Jane Reader");
@@ -95,15 +89,7 @@ describe("ContactForm Turnstile", () => {
   });
 
   it("confirms receipt and clears the form after a successful send", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ ok: true }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        })
-      )
-    );
+    submitContact.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
     render(<ContactForm />);
     await user.type(screen.getByLabelText("Name"), "Jane Reader");

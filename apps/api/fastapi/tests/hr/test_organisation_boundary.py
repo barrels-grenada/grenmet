@@ -13,6 +13,7 @@ from src.auth.models import Role, RoleAssignmentScope, User
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.policy import can_act_on_user
 from src.auth.utils import create_access_token
+from src.baseline.console_guard import TRUSTED
 from src.dependencies import get_current_user
 from src.exceptions import AppException
 from src.hr.documents import service
@@ -198,7 +199,7 @@ async def test_all_scope_stays_inside_organisation(db_async: AsyncSession):
 async def test_department_grant_may_target_another_unit_but_not_another_org(
     db_async: AsyncSession,
 ):
-    actor, employee, outsider, gaa, other, _, role, grant = await setup_pair(db_async)
+    actor, employee, _outsider, gaa, other, _, _role, grant = await setup_pair(db_async)
     grant.scope = RoleAssignmentScope.DEPARTMENT
     grant.department_id = gaa.id
     await db_async.commit()
@@ -341,7 +342,8 @@ async def test_document_filing_org_survives_employment_change(db_async: AsyncSes
         organisation_id="other",
         user_id=outsider.id,
     )
-    assert count == 1 and rows[0].id == document.id
+    assert count == 1
+    assert rows[0].id == document.id
 
 
 async def test_expired_self_grant_cannot_upload(db_async: AsyncSession):
@@ -396,7 +398,8 @@ async def test_own_historical_document_does_not_grant_directory_access(
     response = await async_client.get(
         "/api/v1/hr/departments", params={"organisation_id": "other"}
     )
-    assert response.status_code == 200 and response.json()["count"] == 0
+    assert response.status_code == 200
+    assert response.json()["count"] == 0
     response = await async_client.get(f"/api/v1/hr/departments/{other.id}/members")
     assert response.status_code == 403
 
@@ -417,7 +420,8 @@ async def test_role_list_and_detail_share_department_scope_and_null_is_rejected(
     staff = await db_async.scalar(
         select(Role).where(Role.name == "staff").options(selectinload(Role.permissions))
     )
-    assert manager is not None and staff is not None
+    assert manager is not None
+    assert staff is not None
     await assign_role(
         db_async,
         user=actor,
@@ -470,7 +474,7 @@ async def test_cross_org_employment_and_supervisor_are_rejected(db_async: AsyncS
             current_user=actor,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=outsider.id),
-            approval_update=None,
+            console_guard=TRUSTED,
         )
     employment.organisation_id = "gaa"
     with pytest.raises(IntegrityError):

@@ -4,8 +4,12 @@
 
 Accepted 8 Dec 2026 (owner decision, issue #3089). The owner approved passkeys
 and the two dependencies, `webauthn` (py_webauthn) for the API and
-`@simplewebauthn/browser` for the web through the pnpm catalog. Nothing here is
-built yet; the slices are listed at the end.
+`@simplewebauthn/browser` for the web through the pnpm catalog. Slices 2 to 6
+are built (PRs #3103, #3138, #3229, #3310, #3323; `src/auth/passkeys`), and so
+is slice 7, the end-to-end journey (#3096, closed 11 Dec 2026):
+`apps/web/auth/e2e/passkey.spec.ts` with a virtual authenticator in
+`tests/kit/virtual-authenticator.ts` (checked 12 Dec 2026). Everything sits
+behind the `passkeys` flag.
 
 Builds on:
 - [ADR-0016](0016-app-scoped-accounts-and-sessions.md), which named passkeys as
@@ -41,7 +45,7 @@ only signs for the real website address.
 - Sign-in is already central: every app signs in on `auth.barrels.gd` and
   receives a handoff (ADR-0017). Authenticated surfaces stay on `*.barrels.gd`
   because session cookies cannot cross registrable domains
-  (`docs/weather-gd-golive.md`); `weather.gd` and `gaa.gd` are public faces
+  (`docs/archive/weather-gd-golive.md`); `weather.gd` and `gaa.gd` are public faces
   with no sign-in (ADR-0079 treats `gaa.gd` as a later paid add-on).
 - Production is `*.barrels.gd`, staging is `*.staging.barrels.gd`
   (`docs/infrastructure.md`).
@@ -290,8 +294,11 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
 - Limits (`lockout.py`, per client address and per account, same fail-open
   caveat as the other mail-free limits, so the challenge store is the real
   guard): options 30 a minute per address; failed verifications 10 per
-  10 minutes per address and 10 per hour per account; makes 10 per hour per
-  account.
+  hour per account (failures count per account, after a valid challenge and
+  credential were found; a per-address failure limit was removed in #3138, so
+  the route's own rate limit is the per-address guard); makes 10 per hour per
+  account. The staff second step and step-up share the authenticator-code
+  budget (`factor_lockout`).
 - Audit rows (`audit_entry.action` is 20 characters or fewer):
   `passkey_added`, `passkey_removed`, `passkey_renamed`, `passkey_sign_in`,
   `passkey_failed`, `passkey_clone`. They carry the credential row id and

@@ -15,7 +15,8 @@
     "check:ci": "biome ci .",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@barrelsgd/api-client": "workspace:*",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@barrelsgd/tsconfig": "workspace:*",
+    "@playwright/test": "catalog:",
     "@tailwindcss/postcss": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",

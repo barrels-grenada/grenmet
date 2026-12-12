@@ -2,7 +2,7 @@
 
 **Status:** Built, not yet switched on: it waits for the test accounts and secrets listed under "Owner steps to switch it on"  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-07  
+**Last updated:** 2026-12-10  
 **Issue:** #2927
 
 CI fuzzes every endpoint against a test database, the staging smoke
@@ -20,6 +20,7 @@ so leave it.
 | Part | Where | When | Scope |
 | --- | --- | --- | --- |
 | Nightly sweep | `.github/workflows/live-contract.yml` (GitHub-hosted runner) | 03:23 Grenada every night, and on dispatch | Staging: every GET that needs no parameters, anonymously and as each configured role |
+| Nightly production sweep | `.github/workflows/live-contract.yml` › `production` | 03:23 Grenada every night, and on dispatch | Production: the short read-only allowlist `sweep.production`, anonymously and as the member account only, against the contract of the release production runs |
 | Scheduled subset | `scripts/monitoring/probe.py` on each server (the probe runner) | Every 5 minutes | Staging and production: sign-in plus one read per main module |
 
 Both use one checker, `scripts/monitoring/contract.py` (Python standard library
@@ -49,8 +50,10 @@ the summary lists the gap under "contract gaps"; fix it by adding the status to
 the route's `responses`.
 
 The sweep only calls **reviewed** paths: `sweep.approved` in
-`contract-checks.json` lists every parameterless GET someone has checked for
-side effects and heavy work. A new GET stays out (listed as "not reviewed yet")
+`contract-checks.json` lists every GET someone has checked for
+side effects and heavy work: parameterless ones, and 13 whose required values are
+dates, a period or a catalogue key (`sweep.params`, fixed past dates, query values only, never
+a real record id). A new GET stays out (listed as "not reviewed yet")
 until it is added, and `test_contract.py` fails in CI when the repository
 contract gains one that is neither approved nor in `sweep.skip`. Exports and
 downloads (`/api/v1/cap/statistics/export.csv`, the profile photo) and routes
@@ -73,6 +76,44 @@ organisation API key, a scanner pairing). To bring a parameterised route in, add
 known staging values under `sweep.params` in `contract-checks.json`, for example
 `"/api/v1/hr/staff/{staff_id}": {"path": {"staff_id": "<a staging test id>"}}`.
 `sweep.skip` lists routes left out on purpose, with the reason.
+
+## Production sweep
+
+Production is only ever read. The `production` job calls the paths listed in
+`sweep.production` in `contract-checks.json` (reviewed GETs: the member's own
+account, bookings and organisation lists, public weather and alerts, readiness)
+and nothing else; a path outside the list is reported as "not on the production
+list". It signs in as the member account only: no staff or admin role, and no
+app sessions, because the Events app sign-in grants a role and an app
+connection. `test_contract.py` fails if a listed path is not a reviewed GET, is
+an app-session route, an admin route or an export. The only writes are the
+sign-in and sign-out of the contract account's own session. The job fails (not
+skips) if the member secrets are missing, and a failure opens or updates one
+issue labelled `live-contract-production`; the next clean run closes it.
+The tracking issue is found by that label and by author (the workflow's bot),
+so a label added by someone else never makes the job comment on or close another
+issue.
+
+The contract is the one of the tag in the ref of the last successful
+`production` environment deployment (`scripts/monitoring/contract_ref.py`, read
+through the deployments API with `deployments: read`; the deploy job runs in
+that environment, so each release records one). With no such deployment it falls
+back to the newest `vX.Y.Z` tag. Only plain `vX.Y.Z` names are accepted.
+
+Member-only is enforced when the run starts: a `sweep.production.roles` that is
+anything but `["member"]` is refused, so staff or admin accounts present in the
+environment are never signed in. Besides the sign-in and sign-out POSTs, the
+checker may call the token refresh POST (`/api/v1/auth/sessions/access-token`) for the same
+session when a run outlasts the access token; it sends only that session's own
+token. A path listed in `sweep.production` that is missing from the contract is
+shown as a warning line in the summary (the run stays green); remove or fix the
+entry.
+
+The job reads its secrets from the `production-contract` environment (locked to
+`main`), as `PRODUCTION_CONTRACT_MEMBER_EMAIL` and
+`PRODUCTION_CONTRACT_MEMBER_PASSWORD`, not from `production`, which is limited
+to release tags and waits for a reviewer. Setup:
+[secrets to environments](secrets-to-environments.md).
 
 ## Accounts and settings
 
@@ -98,6 +139,7 @@ and never follows a redirect.
 | `STAGING_CONTRACT_STAFF_EMAIL`, `STAGING_CONTRACT_STAFF_PASSWORD` | Repository secrets | Nightly sweep, role `staff`: approved staff with read-only roles in a staging test organisation |
 | `STAGING_CONTRACT_STAFF_ORGANISATION` | Repository variable (optional) | The staff account's organisation ID, when it belongs to more than one |
 | `STAGING_CONTRACT_ADMIN_EMAIL`, `STAGING_CONTRACT_ADMIN_PASSWORD` | Repository secrets (optional) | Nightly sweep, role `admin`: a staging-only superuser that calls only `sweep.roleScope.admin`. Never create one on production |
+| `PRODUCTION_CONTRACT_MEMBER_EMAIL`, `PRODUCTION_CONTRACT_MEMBER_PASSWORD` | `production-contract` environment secrets (locked to `main`) | Nightly production sweep, the member account |
 | `CONTRACT_MEMBER_EMAIL`, `CONTRACT_MEMBER_PASSWORD` | `staging` and `production` environment secrets | The scheduled subset. `deploy.yml` passes them to `scripts/monitoring/install.sh`, which writes them to `/etc/grenmet/monitoring.conf` (mode 0600) |
 
 Production uses a member account only: no staff role, no organisation, so a
@@ -158,11 +200,23 @@ the default branch to run the sweep in GitHub.
 ## Owner steps to switch it on
 
 1. Create the staging accounts above (member, staff; admin optional) and add
-   their repository secrets.
+   their repository secrets. Add the staff account with **Users → Add staff**
+   ([staff onboarding](staff-onboarding.md#add-staff-in-one-step)): one form
+   covers the account, department, approval and roles.
+   That account signs in with an emailed code and has no password, but the checker
+   needs one (`CONTRACT_STAFF_PASSWORD`; without it the staff role is skipped, not
+   failed). Sign in once with the emailed code, then use **Users → Manage → Set up
+   sign-in for this person** ([set up
+   sign-in](staff-onboarding.md#set-up-sign-in-for-someone-who-cannot-receive-email-codes)):
+   the account holder chooses the password through the link. Store it as the
+   `STAGING_CONTRACT_STAFF_PASSWORD` repository secret.
 2. Create the member accounts on staging and production and add
    `CONTRACT_MEMBER_EMAIL` and `CONTRACT_MEMBER_PASSWORD` to the `staging` and
    `production` environments.
 3. Deploy with `MONITORING_DEPLOY_ENABLED=true`, or rerun the monitoring
    install by hand with the same two values added (see
    [analytics and monitoring](analytics-monitoring.md#heartbeats-and-installation)).
-4. The nightly schedule starts once the workflow reaches the default branch.
+4. Create the `production-contract` environment and its two secrets (see
+   [secrets to environments](secrets-to-environments.md)), using the production
+   member account's values.
+5. The nightly schedule starts once the workflow reaches the default branch.

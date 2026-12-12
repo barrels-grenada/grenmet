@@ -10,4 +10,7 @@ export type ClockRequest = {
    * @type string
    */
   token: string;
+  idempotency_key?: string | null;
+  device_time?: string | null;
+  location_accuracy_m?: number | null;
 };

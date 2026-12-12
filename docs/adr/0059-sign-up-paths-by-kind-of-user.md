@@ -21,6 +21,8 @@ set-up".
 
 Amended 24 November 2026 by ADR-0066: Bookings businesses may also create
 themselves; rule 6 stays for every other app and for businesses Barrels sets up.
+Amended by [ADR-0070](0070-admin-console-roles-and-step-up.md): who can reach the
+admin app, and the superuser invitation needs a recent step-up.
 
 ## Context
 

@@ -50,7 +50,7 @@ async def _signed_in(
         email_code_verified_at=None if code_age is None else now - code_age,
     )
     if step_up_age is not None:
-        db_session.step_up_verified_at = datetime.now(UTC) - step_up_age
+        db_session.identity_confirmed_at = datetime.now(UTC) - step_up_age
         db.add(db_session)
         await db.commit()
     token, _ = service.issue_access_token_for_user(
@@ -144,6 +144,21 @@ async def test_fresh_step_up_also_counts(async_client, db_async):
     )
 
     assert response.status_code == 200, response.text
+
+
+async def test_an_admin_step_up_stamp_does_not_count(async_client, db_async):
+    user = await _code_only_user(db_async)
+    db_session, headers = await _signed_in(db_async, user)
+    db_session.step_up_verified_at = datetime.now(UTC) - timedelta(minutes=1)
+    db_async.add(db_session)
+    await db_async.commit()
+
+    response = await async_client.post(
+        SET, json={"new_password": NEW_PASSWORD}, headers=headers
+    )
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "password_proof_required"
 
 
 async def test_old_step_up_does_not_count(async_client, db_async):

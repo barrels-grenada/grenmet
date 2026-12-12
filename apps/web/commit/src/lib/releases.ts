@@ -61,11 +61,17 @@ const TRAILING_SLASHES = /\/+$/u;
 /** Sitemap entries: the home page, then every release page (newest first). */
 export function sitemapEntries(
   siteUrl: string,
-  posts: readonly { date: string; slug: string }[]
+  posts: readonly { date: string; slug: string }[],
+  apps: readonly string[] = []
 ): { lastModified?: string; url: string }[] {
   const base = siteUrl.replace(TRAILING_SLASHES, "");
   return [
     { url: base, lastModified: posts[0]?.date },
+    { url: `${base}/changes`, lastModified: posts[0]?.date },
+    ...apps.map((app) => ({
+      url: `${base}/apps/${app}`,
+      lastModified: posts[0]?.date,
+    })),
     ...posts.map((post) => ({
       url: `${base}${releasePath(post.slug)}`,
       lastModified: post.date,

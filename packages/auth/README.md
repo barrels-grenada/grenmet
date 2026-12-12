@@ -1,6 +1,6 @@
 # @barrelsgd/auth
 
-Shared authentication and session package for all Grenmet web apps.
+Shared authentication and session package for all Barrels web apps.
 
 Two entry points — client and server — with a strict boundary between them:
 
@@ -105,12 +105,27 @@ import {
   clearSessionCookie,
   clearSessionCookieOnResponse,
 
+  writeSessionCookieOnResponse,
+
   // Session helpers
   createSession,
   exchangeSessionForAccessToken,
   refreshSession,
   logoutSession,
   logoutAllSessions,
+  getEffectiveAccess,
+  loginWithPassword,
+  requestPasswordRecovery,
+  resetPassword,
+
+  // Single sign-on into an app (ADR-0017)
+  startAppSignIn,
+  completeAppSignIn,
+
+  // Account status routes for public sites
+  accountStatusResponse,
+  signOutResponse,
+  noticeCookieName,
 
   // Redirect helpers
   buildSharedSignInUrl,
@@ -119,6 +134,8 @@ import {
 
   // Typed fetch
   authApiFetch,
+  authApiFetchResponse,
+  authApiFormFetch,
 } from "@barrelsgd/auth/server";
 ```
 
@@ -284,7 +301,8 @@ and `POST /auth/logout` → `signOutResponse(config, request)`, and render
 `AccountButton` from `@barrelsgd/ui/components/account-button` in the header.
 The button reads `/auth/me` in the browser (pages stay static) and shows "Sign
 in", the account menu, and — after `completeAppSignIn(..., { notice: true })` —
-a one-time "signed in with your Barrels account" notice. Pattern: `apps/web/gms`.
+a one-time "signed in with your Barrels account" notice. No app mounts these
+routes today: the public sites (docs, signal, gms) have no sign-in.
 
 ---
 
@@ -324,7 +342,7 @@ import type {
 interface SessionUserPublic {
   id: string;
   email: string;
-  full_name: string | null;
+  full_name: string;
   is_active: boolean;
   is_superuser: boolean;
 }
@@ -356,11 +374,15 @@ Fields:
 
 ---
 
-## Which apps use which exports
+## Which apps use it
 
-| App | Client | Server |
-|---|---|---|
-| `auth` | — | `createSession`, `writeSessionCookie`, `buildSharedSignInUrl` |
-| `admin-gms` | `SessionUserProvider`, `useSessionUser`, `signOut` | `readSessionCookie`, `exchangeSessionForAccessToken`, `authApiFetch` |
-| `wxwatch` | `SessionUserProvider`, `useSessionUser`, `signOut` | `readSessionCookie`, `exchangeSessionForAccessToken`, `buildSharedSignInUrl` |
-| `hr`, `docs`, `gms` | `signOut` | `readSessionCookie`, `buildSharedSignInUrl` |
+`account`, `admin`, `auth`, `bookings`, `cap`, `cms`, `events`, `gaa-admin`,
+`gmsdash` and `hr` import `@barrelsgd/auth` and `@barrelsgd/auth/server`
+(each defines its `AuthConfig` in `src/lib/auth-config.ts`; `cap` in
+`src/lib/desk/auth-config.ts`). Find the exact calls with
+`grep -rn "@barrelsgd/auth" apps/web/<app>/src`. The public sites and the phone
+apps do not use it.
+
+## Mutation testing
+
+`pnpm --filter @barrelsgd/auth test:mutation` runs StrykerJS from `packages/mutation-testing` (separate so Stryker's Babel 8 does not fork how next resolves its peers) (weekly in CI, `.github/workflows/mutation-testing.yml`). It runs in place: run on a clean tree; a killed run can leave mutated src files, restore them with `git checkout -- packages/auth/src`.

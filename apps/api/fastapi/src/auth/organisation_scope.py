@@ -48,27 +48,20 @@ async def require_organisation_permission(
     An organisation-wide assignment always counts; a department assignment
     counts only for ``department_id``. Superusers pass.
     """
-    if actor.is_superuser:
+    from src.auth.policy import AccessScope, can
+
+    if organisation_id is None:
+        # A caller that lost its organisation: refuse (fail closed) rather than let
+        # ``can`` raise a ValueError for a department id with no organisation (#3318).
+        raise AppException("Insufficient scope for this organisation", 403)
+    if await can(
+        session,
+        actor,
+        key,
+        organisation=organisation_id,
+        scope=AccessScope(department_id=department_id),
+    ):
         return
-    roles = {
-        role.id
-        for role in actor.roles
-        if any(p.key.lower() == key.lower() for p in role.permissions)
-    }
-    for assignment in await active_assignments(session, actor.id):
-        if (
-            assignment.organisation_id != organisation_id
-            or assignment.role_id not in roles
-        ):
-            continue
-        if assignment.scope == RoleAssignmentScope.ALL:
-            return
-        if (
-            department_id
-            and assignment.scope == RoleAssignmentScope.DEPARTMENT
-            and assignment.department_id == department_id
-        ):
-            return
     raise AppException("Insufficient scope for this organisation", 403)
 
 
@@ -106,6 +99,40 @@ async def resolve_organisation(
     if len(choices) != 1:
         raise AppException("Select an organisation; context is not unique", 400)
     return next(iter(choices))
+
+
+# Keys for which a SELF grant widens to the holder's own department: the view keys
+# that let staff see their department's roster, calendar and workflow items, and the
+# keys that let staff file into their own department (calendar entry, status report).
+# Every other key at SELF means the holder's own records only (as in training).
+SELF_WIDENS_TO_DEPARTMENT_KEYS = frozenset(
+    {
+        "roster.view",
+        "calendar.view",
+        "calendar.event.create",
+        "workflow.instance.view",
+        "status.report.create",
+    }
+)
+
+
+async def holds_organisation_wide(
+    session: AsyncSession, actor: User, organisation_id: str, key: str
+) -> bool:
+    """True when ``actor`` holds ``key`` through an ``ALL`` scope assignment there."""
+    if actor.is_superuser:
+        return True
+    roles = {
+        r.id
+        for r in actor.roles
+        if any(p.key.lower() == key.lower() for p in r.permissions)
+    }
+    return any(
+        a.organisation_id == organisation_id
+        and a.role_id in roles
+        and a.scope == RoleAssignmentScope.ALL
+        for a in await active_assignments(session, actor.id)
+    )
 
 
 async def permitted_departments(
@@ -149,6 +176,10 @@ async def permitted_departments(
             and assignment.department_id
         ):
             permitted.add(assignment.department_id)
-        elif assignment.scope == RoleAssignmentScope.SELF and employment:
+        elif (
+            assignment.scope == RoleAssignmentScope.SELF
+            and employment
+            and key.lower() in SELF_WIDENS_TO_DEPARTMENT_KEYS
+        ):
             permitted.add(employment.department_id)
     return permitted & departments

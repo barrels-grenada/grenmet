@@ -4,7 +4,8 @@ import { COLLECTIONS } from "@/lib/discovery";
 import { env } from "@/lib/env";
 import { buildLlmsText } from "@/lib/llms-txt";
 
-export const dynamic = "force-dynamic";
+// The site is a static export: prerendered to out/llms.txt at build time.
+export const dynamic = "force-static";
 
 export function GET(): Response {
   return llmsTxtResponse(

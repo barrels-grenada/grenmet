@@ -10,4 +10,5 @@ export type ContractorCreate = {
    * @type string
    */
   name: string;
+  organisationSlug?: string | null;
 };

@@ -15,8 +15,12 @@ uv run --frozen --package gms-ingest nhc point --lat 12.05 --lon -61.75
 ```
 
 The default archive is `data/gms-ingest/nhc/` inside the checkout, regardless of
-working directory. It is ignored by Git. No API key is needed. No timer, service,
-backend endpoint, or dashboard is installed.
+working directory. It is ignored by Git. No API key is needed. The CLI installs
+no timer or service itself: the API's dedicated NHC worker (`src/nhc`, compose
+service `nhc-worker`) imports this package and collects on request from the
+staff desk (gaa-admin `/wxproducts/nhc`; rules in
+`apps/api/fastapi/src/nhc/AGENTS.md`), and the weather host can run it as a
+collector job (`infra/weather/README.md`).
 
 Collect selected groups or change the archive/decoded grid region:
 
@@ -194,5 +198,5 @@ eligible input records, not newly inserted rows. Missing/corrupt artifacts
 abort a manifest rather than silently dropping evidence. Failed attempts are
 recorded separately without importing their cached prior files. HTTP 304 checks
 retain both the earlier download time and later check time. The command never
-starts a collector, modifies source files or uploads anything. NHC text display
-and event history in gaa-admin are a later integration step.
+starts a collector, modifies source files or uploads anything. Staff read the
+imported products in gaa-admin's `/wxproducts/nhc` page.

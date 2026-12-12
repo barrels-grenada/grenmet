@@ -53,7 +53,7 @@ export function capUpdateWebhookMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Renames or retargets a webhook, or disables it with status INACTIVE. The signing secret is never changed or returned here.
+ * @description Renames or retargets a webhook, or disables it with status INACTIVE. The signing secret is never changed or returned here. Needs `cap.webhooks.manage`.
  * @summary Update a CAP webhook
  * {@link /api/v1/cap/webhooks/:webhook_id}
  */

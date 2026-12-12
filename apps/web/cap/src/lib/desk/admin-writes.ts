@@ -97,7 +97,7 @@ export function updateCapWebhook(
   );
 }
 
-/** A saved area is reusable in every later alert. Needs cap.settings.manage. */
+/** A saved area is reusable in every later alert. Needs cap.areas.manage. */
 export function createPredefinedArea(
   accessToken: string,
   body: CapPredefinedAreaCreate

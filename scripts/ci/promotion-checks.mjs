@@ -2,6 +2,15 @@
 // promote-images.mjs and promotion-verified.mjs (kept apart so the two do not
 // import each other through select-images.mjs).
 
+/**
+ * Required status contexts that only a pull_request_target workflow reports
+ * (Labeler's "Apply risk tier"). It runs on the PR head, re-runs itself when
+ * the base changes, and never runs on a push to dev, so the dev-commit
+ * promotion gate and the retarget guard both leave it out. Kept in this
+ * owner-merge file on purpose: it decides what promotion may skip.
+ */
+export const PR_ONLY_CHECKS = new Set(["Apply risk tier"]);
+
 const TREE = /^[0-9a-f]{40}$/u;
 const DEV_HISTORY_DEPTH = "2000";
 
@@ -36,10 +45,14 @@ export function requiredChecks(rulesets) {
   const rule = dev?.rules.find(
     (candidate) => candidate.type === "required_status_checks"
   );
-  const checks = rule?.parameters.required_status_checks.map((check) => ({
-    name: check.context,
-    appId: check.integration_id ?? null,
-  }));
+  // A dev commit is a push: checks that run only on pull requests never
+  // report on it, so they cannot gate promotion.
+  const checks = rule?.parameters.required_status_checks
+    .filter((check) => !PR_ONLY_CHECKS.has(check.context))
+    .map((check) => ({
+      name: check.context,
+      appId: check.integration_id ?? null,
+    }));
   if (!checks?.length) throw new Error("No required checks found for dev");
   return checks;
 }

@@ -74,6 +74,6 @@ async def load_board(
             datetime.fromisoformat(doc["fetched_at"]),
             [FlightRow.model_validate(r) for r in doc["rows"]],
         )
-    except Exception:  # noqa: BLE001 - a cache fault must read as "unavailable"
+    except Exception:
         logger.warning("flight cache read failed", exc_info=True)
         return None

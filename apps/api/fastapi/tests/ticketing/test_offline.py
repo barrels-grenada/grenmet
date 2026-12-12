@@ -791,7 +791,7 @@ async def test_the_list_is_refused_when_a_barcode_is_shorter_than_twelve(
 ) -> None:
     event = await make_event(db_async)
     await make_ticket(db_async, event, "001", barcode="SHORT11CHAR")  # 11 characters
-    pairing, secret = await make_pairing(db_async, event)
+    _pairing, secret = await make_pairing(db_async, event)
 
     listing = await async_client.get(LIST, headers=bearer(secret))
     syncing = await sync(async_client, secret, item("SHORT11CHAR"))

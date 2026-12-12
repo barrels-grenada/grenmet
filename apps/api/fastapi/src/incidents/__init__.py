@@ -10,9 +10,9 @@ lookup filters on the organisation in SQL.
   ``incident``, ``incident_check``, ``timeline_entry``, ``note``.
 - Lifecycle: draft, open, closed. ``open`` copies the category's active checklist
   into ``incident_check`` (template edits never rewrite a past response). The
-  category is fixed once open. ``close`` needs ``incidents.incidents.manage`` and
+  category is fixed once open. ``close`` needs ``incidents.incidents.close`` and
   every required check done; closing locks the record (every write is 409).
-  ``reopen`` needs the same key and a reason, recorded on the timeline.
+  ``reopen`` needs ``incidents.incidents.reopen`` and a reason, recorded on the timeline.
 - The timeline (response actions) and notes are insert only. Private notes need
   ``incidents.incidents.private`` to write and to see.
 - Opening, closing and reopening enqueue ``opslog.entry_post`` (dedupe key

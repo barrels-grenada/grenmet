@@ -15,7 +15,7 @@ export interface DeskNavItem {
 export const DESK_NAV_ITEMS: readonly DeskNavItem[] = [
   { href: "/desk", label: "Board" },
   { href: "/desk/new", label: "New warning", need: (p) => p.create },
-  { href: "/desk/escalations", label: "GMS alerts", need: (p) => p.create },
+  { href: "/desk/escalations", label: "GMS alerts", need: (p) => p.escalate },
   { href: "/desk/areas", label: "Areas", need: (p) => p.read },
   { href: "/desk/audit", label: "Audit", need: (p) => p.read },
   { href: "/desk/statistics", label: "Statistics", need: (p) => p.read },
@@ -23,12 +23,12 @@ export const DESK_NAV_ITEMS: readonly DeskNavItem[] = [
   {
     href: "/desk/integrations",
     label: "Integrations",
-    need: (p) => p.integrationsManage,
+    need: (p) => p.integrationsRead,
   },
   { href: "/desk/settings", label: "Settings", need: (p) => p.settingsManage },
   { href: "/desk/matrix", label: "Impact matrix" },
   { href: "/desk/profiles", label: "Hazard profiles" },
-  { href: "/desk/import", label: "Import", need: (p) => p.create },
+  { href: "/desk/import", label: "Import", need: (p) => p.importAlert },
   { href: "/", label: "Public alerts" },
 ];
 

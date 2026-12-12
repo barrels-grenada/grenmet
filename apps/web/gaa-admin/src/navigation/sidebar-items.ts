@@ -12,6 +12,7 @@ import {
   Fingerprint,
   Gauge,
   House,
+  Library,
   type LucideIcon,
   NotebookPen,
   Package,
@@ -165,6 +166,12 @@ export const sidebarItems: NavGroup[] = [
         icon: Plane,
       },
       {
+        id: "aviation-warnings",
+        title: "Aviation warnings",
+        url: "/wxproducts/warnings",
+        icon: AlertTriangle,
+      },
+      {
         id: "bulletin-marine",
         title: "Alerts",
         url: "/wxproducts/alerts",
@@ -279,6 +286,12 @@ export const sidebarItems: NavGroup[] = [
         title: "Resources",
         url: "/resources",
         icon: BookOpen,
+      },
+      {
+        id: "docs",
+        title: "Documentation",
+        url: "/docs",
+        icon: Library,
       },
     ],
   },

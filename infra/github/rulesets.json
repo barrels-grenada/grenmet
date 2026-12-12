@@ -18,7 +18,7 @@
       },
       {
         "parameters": {
-          "allowed_merge_methods": ["merge", "squash", "rebase"],
+          "allowed_merge_methods": ["merge"],
           "dismiss_stale_reviews_on_push": false,
           "require_code_owner_review": false,
           "require_extra_approval_for_unattributed_changes": true,
@@ -39,6 +39,10 @@
           "required_status_checks": [
             {
               "context": "api-client",
+              "integration_id": 15368
+            },
+            {
+              "context": "Apply risk tier",
               "integration_id": 15368
             },
             {

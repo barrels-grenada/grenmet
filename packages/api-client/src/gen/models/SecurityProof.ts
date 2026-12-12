@@ -5,10 +5,6 @@
 
 export type SecurityProof = {
   password?: string | null;
-  /**
-   * @minLength 6
-   * @maxLength 64
-   * @type string
-   */
-  code: string;
+  code?: string | null;
+  email_code?: string | null;
 };

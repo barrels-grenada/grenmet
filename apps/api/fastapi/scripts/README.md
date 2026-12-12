@@ -1,39 +1,72 @@
 # FastAPI Scripts
 
-Development and seeding scripts for the FastAPI backend. Run from inside the running API container:
+Development, seeding, import and operations scripts for the FastAPI backend.
+Run them from inside the running API container:
 
 ```bash
 docker compose exec api bash
 ```
 
+Each Python script's docstring explains its arguments; most writing scripts
+preview by default and write only with `--apply`.
+
 ## Scripts
 
 | Script | Purpose |
 |---|---|
-| `seed_data.py` | Create custom users defined in `CUSTOM_USERS` |
-| `clear_seed_data.py` | Remove test users matching `testuser*@example.com` |
 | `format.sh` | Run ruff check --fix + ruff format |
-| `lint.sh` | Run ruff check, ruff format --check, and mypy |
+| `lint.sh` | Check the Python version, then run ruff check, ruff format --check and mypy |
 | `dev.sh` | Convenience wrapper for common docker compose commands |
+| `prestart.sh`, `backend_pre_start.py`, `initial_data.py` | Container start-up: wait for the database, run migrations, create initial data |
+| `backup-database.sh` | Manual database backup |
+| `generate-secrets.sh` | Generate strong secrets for a deployment |
+| `seed_data.py` | Create the local development users in `CUSTOM_USERS` (refused outside `ENVIRONMENT=local`) |
+| `clear_seed_data.py` | Remove test users matching `testuser*@example.com` |
+| `seed_production.py` | First-time initialisation of a deployed environment; preview by default, `--apply --environment <exact environment>` writes once |
+| `grant_superuser.py` | Grant superuser to the first administrator of an empty system (ADR-0059 rule 1) |
+| `seed_auth_catalogue.py` | Initialise permission and role definitions without creating accounts |
+| `seed_catalogues.py` | Create-once seeds for the FastAPI-owned GAA catalogues |
+| `seed_gaa_organisation.py`, `seed_department.py` | Preview, then add missing GAA structure or department membership |
+| `seed_public_holidays.py` | Seed a year of Grenada public holidays into `hr.public_holiday` |
+| `seed_staging_demo.py` | Staging-only demo data for Barrels Bookings and Barrels Events (see below) |
+| `seed_events_demo.py`, `seed_hr_leave_demo.py` | Local demo data for Events and HR leave approval |
+| `seed_e2e_cap.py`, `seed_e2e_hr.py`, `e2e_wis2.py` | Browser-journey fixtures (ADR-0081 step 5) |
+| `check_onboarding.py` | Read-only onboarding preflight; `--require-complete` for acceptance gates |
 | `leave_reconciliation.py` | Read-only CSV comparing the leave ledger with legacy balance and carry-over tables; `--require-reconciled` exits 1 on findings. Output contains staff emails: HR only |
+| `import_roster.py`, `import_roster_json.py` | Import a monthly duty roster from a CSV grid or the converter's JSON file |
+| `import_cl1_synop.py`, `import_daily_values.py`, `mark_imported_historical.py` | Import a month of the hourly register sheet (CL1) as drafts, add daily values, mark the importer's drafts historical |
+| `import_nhc_archive.py` | Verify and preview an NHC run manifest; `--apply` writes the catalogue |
+| `import_tide_table.py`, `build_almanac_year.py` | Load the predicted tide table and build a year of the almanac |
+| `backfill_wxwatch_catalogue.py` | Preview or apply one bounded WxWatch catalogue batch |
+| `fetch_iwxxm_schemas.py` | Fetch the pinned WMO IWXXM schemas for offline validation |
+| `metpy_fixtures.py` | MetPy oracle fixtures for the TypeScript met calculations |
 
 ## Seeding
 
-See [SEED_DATA.md](SEED_DATA.md) for full usage of the seed scripts, including `--reset` and `--count` options.
-
-Quick reference:
-
 ```bash
 # From inside the container
-python scripts/seed_data.py            # create custom users
+python scripts/seed_data.py            # create the users in CUSTOM_USERS
 python scripts/seed_data.py --reset    # clear test users first, then create
 python scripts/clear_seed_data.py      # remove test users only
 ```
-
-Staging only: `seed_staging_demo.py` creates a synthetic studio (bookings in every state, a deposit service) and a verified and a pending events organiser with orders. It refuses unless `ENVIRONMENT=staging`, `DEMO_SEED_ENABLED=true` and the database name ends with `_staging` (see `docs/env.md`); it previews by default and `--apply` writes. Safe to repeat; demo bookings are matched by their `[demo] <key>` notes, so do not edit those.
 
 Or via docker compose from `apps/api/fastapi`:
 
 ```bash
 docker compose exec api python scripts/seed_data.py --reset
 ```
+
+`seed_data.py` options:
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `--count` | Number of users to create from `CUSTOM_USERS` | All |
+| `--reset` | Clear existing test users before creating | False |
+| `--verbose`, `-v` | Enable detailed logging | False |
+
+Edit the `CUSTOM_USERS` list at the top of `seed_data.py` to choose which users
+are created; there are no automatic generic users. Existing users are skipped,
+so use `--reset` for a clean slate. If the database connection fails, check
+that the stack is running (`pnpm status`).
+
+Staging only: `seed_staging_demo.py` creates a synthetic studio (bookings in every state, a deposit service) and a verified and a pending events organiser with orders. It refuses unless `ENVIRONMENT=staging`, `DEMO_SEED_ENABLED=true` and the database name ends with `_staging` (see `docs/env.md`); it previews by default and `--apply` writes. Safe to repeat; demo bookings are matched by their `[demo] <key>` notes, so do not edit those.

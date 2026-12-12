@@ -22,6 +22,11 @@ class BillingConfig(BaseSettings):
     #: Live mode switch (ADR-0065 "Going live"). Off: test keys only and live
     #: events refused. On: live keys only and live-mode events only. Owner-set.
     STRIPE_LIVE_ENABLED: bool = False
+    #: Owner switch for the seat sync job (#2898), off by default. Turn it on only
+    #: after every subscription has been moved to the new pricing (runbook step 4,
+    #: after the 14-day notice): the job then keeps each subscription's extra-login
+    #: quantity equal to its staff logins minus one.
+    SEAT_SYNC_ENABLED: bool = False
     #: Fallback return URLs, used only when an organisation has no slug or the
     #: bookings app address is unset. App subscriptions return to the organisation's
     #: studio plan page instead (ADR-0065 amendment).

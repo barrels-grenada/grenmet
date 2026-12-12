@@ -47,7 +47,7 @@ const ALERT_ID = "99999999-aaaa-4bbb-8ccc-dddddddddddd";
 const STAFF = {
   accessToken: "t",
   email: "forecaster@example.org",
-  permissions: { create: true, read: true },
+  permissions: { escalate: true, read: true },
   status: "staff",
   userId: "u1",
 };
@@ -106,7 +106,7 @@ describe("GMS alerts page", () => {
   it("says plainly that read access is needed when the account has none", async () => {
     mocks.requireDeskGate.mockResolvedValue({
       ...STAFF,
-      permissions: { create: true, read: false },
+      permissions: { escalate: true, read: false },
     });
     await renderPage();
     expect(screen.getByRole("heading", NEEDS_READ_HEADING)).toBeInTheDocument();
@@ -178,10 +178,10 @@ describe("GMS alerts page", () => {
     expect(mocks.listPublishedProducts).not.toHaveBeenCalled();
   });
 
-  it("refuses an account that can read but not create warnings", async () => {
+  it("refuses an account that can read but not raise warnings", async () => {
     mocks.requireDeskGate.mockResolvedValue({
       ...STAFF,
-      permissions: { create: false, read: true },
+      permissions: { escalate: false, read: true },
     });
     await renderPage();
     expect(

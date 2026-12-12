@@ -24,5 +24,3 @@ site has no backend.
   `SITE_URL`) and `babydoll.barrels.gd`, an explicit DNS record so it does not fall
   through the DigitalOcean wildcard.
 - No environment variables are needed.
-- The old Vercel project (`babydoll-beauty-bar`, settings in `vercel.json`) is
-  kept as the rollback for about a week after the move, then deleted.

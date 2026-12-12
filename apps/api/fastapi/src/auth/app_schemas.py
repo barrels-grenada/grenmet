@@ -30,6 +30,11 @@ class AppEmailCodeStart(BaseModel):
     #: Used only when this creates a new account.
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
+    #: The versions of the Terms and Privacy Notice the person agreed to on the
+    #: "Agree and create account" button (#3419, #3444). Only a new account needs
+    #: them; the verify step records them after the second factor.
+    terms_version: str | None = Field(default=None, max_length=20)
+    privacy_version: str | None = Field(default=None, max_length=20)
 
 
 class AccountEmailCodeStart(AppEmailCodeStart):
@@ -69,6 +74,14 @@ class AppHandoffStart(BaseModel):
     state: str = Field(min_length=16, max_length=200)
     #: Grant a self-sign-up app's default role ("Join <app>").
     join: bool = False
+    #: Public clients only (ADR-0086): PKCE S256 challenge, base64url of the
+    #: SHA-256 of the app's code verifier (43 characters). ``plain`` is refused.
+    code_challenge: str | None = Field(
+        default=None, min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$"
+    )
+    code_challenge_method: Literal["S256"] | None = None
+    #: Public clients only: one of the app's registered redirect URIs, exactly.
+    redirect_uri: str | None = Field(default=None, max_length=500)
 
 
 class AppHandoffCode(BaseModel):
@@ -80,8 +93,15 @@ class AppHandoffCode(BaseModel):
 class AppHandoffRedeem(BaseModel):
     code: str = Field(min_length=16, max_length=200)
     state: str = Field(min_length=16, max_length=200)
-    #: The app's own secret, so only its web server can redeem codes.
-    client_secret: str = Field(min_length=1, max_length=200)
+    #: A confidential app's own secret, so only its web server can redeem codes.
+    #: Public clients send ``code_verifier`` and ``redirect_uri`` instead.
+    client_secret: str | None = Field(default=None, min_length=1, max_length=200)
+    #: Public clients only (ADR-0086): the PKCE verifier (RFC 7636, 43 to 128 characters).
+    code_verifier: str | None = Field(
+        default=None, min_length=43, max_length=128, pattern=r"^[A-Za-z0-9._~-]+$"
+    )
+    #: Public clients only: the redirect URI the code was issued for.
+    redirect_uri: str | None = Field(default=None, max_length=500)
 
 
 class AccountSessionRequest(BaseModel):

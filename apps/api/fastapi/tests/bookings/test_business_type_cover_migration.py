@@ -78,7 +78,7 @@ def test_upgrade_adds_the_two_columns_and_the_fixed_list_check(rehearsal):
     assert _check_definition(connection) is None
 
     migration.upgrade()
-    assert COLUMNS <= _profile_columns(connection)
+    assert _profile_columns(connection) >= COLUMNS
     definition = _check_definition(connection)
     assert definition is not None
     for value in FIXED_LIST:

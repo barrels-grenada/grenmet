@@ -4,13 +4,14 @@ from uuid import UUID
 
 from pydantic import Field
 
+from src.janitorial.ids import INT_MAX, RowId
 from src.models import BaseModel
 
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 Name = Annotated[str, Field(min_length=1, max_length=100)]
 Note = Annotated[str | None, Field(max_length=4000)]
-Revision = Annotated[int, Field(ge=1)]
-AreaIds = Annotated[list[int], Field(max_length=1000)]
+Revision = Annotated[int, Field(ge=1, le=INT_MAX)]
+AreaIds = Annotated[list[RowId], Field(max_length=1000)]
 AssignmentStatus = Literal["scheduled", "cancelled"]
 
 
@@ -26,7 +27,7 @@ class JanitorialShiftPattern(BaseModel):
 
 
 class ShiftPatternCreate(BaseModel):
-    siteId: int
+    siteId: RowId
     name: Name
     startsAt: Clock
     endsAt: Clock
@@ -50,7 +51,7 @@ class JanitorialZone(BaseModel):
 
 
 class ZoneCreate(BaseModel):
-    siteId: int
+    siteId: RowId
     name: Name
     areaIds: AreaIds = []
 
@@ -75,16 +76,16 @@ class JanitorialShiftAssignment(BaseModel):
 
 class ShiftAssignmentCreate(BaseModel):
     workDate: date
-    shiftPatternId: int
+    shiftPatternId: RowId
     staffId: UUID
-    zoneId: int
+    zoneId: RowId
     note: Note = None
 
 
 class ShiftAssignmentUpdate(BaseModel):
     # To move work to another person, cancel this assignment and add a new one.
-    shiftPatternId: int
-    zoneId: int
+    shiftPatternId: RowId
+    zoneId: RowId
     status: AssignmentStatus
     note: Note = None
     expectedRevision: Revision

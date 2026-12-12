@@ -1,6 +1,6 @@
 # @barrelsgd/ui
 
-Shared UI component library for all Grenmet web apps. Built on [Base UI](https://base-ui.com) primitives with shadcn-style component patterns and the [GrenMet v1 design system](../../docs/design-system.md).
+Shared UI component library for all Barrels web apps. Built on [Base UI](https://base-ui.com) primitives with shadcn-style component patterns and the [Barrels design system](../../docs/design-system.md).
 
 ---
 
@@ -30,30 +30,13 @@ Use `cn` any time you need to merge Tailwind classes conditionally:
 
 ## Available components
 
-| Component | Import path | Notes |
-|---|---|---|
-| `Accordion`, `AccordionItem`, `AccordionTrigger`, `AccordionContent` | `.../accordion` | Collapsible sections |
-| `Alert`, `AlertTitle`, `AlertDescription` | `.../alert` | Inline feedback messages |
-| `Avatar`, `AvatarImage`, `AvatarFallback` | `.../avatar` | User avatar with fallback |
-| `Badge` | `.../badge` | Small status label |
-| `Button` | `.../button` | Primary interactive element — see variants below |
-| `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | `.../card` | Content container |
-| `Checkbox` | `.../checkbox` | Boolean form input |
-| `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | `.../dialog` | Modal overlay |
-| `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuSeparator`, ... | `.../dropdown-menu` | Contextual action menu |
-| `Input` | `.../input` | Text input field |
-| `Label` | `.../label` | Form label |
-| `Popover`, `PopoverTrigger`, `PopoverContent` | `.../popover` | Floating content panel |
-| `RadioGroup`, `RadioGroupItem` | `.../radio-group` | Radio button group |
-| `Select`, `SelectTrigger`, `SelectContent`, `SelectItem`, ... | `.../select` | Dropdown selection |
-| `Separator` | `.../separator` | Horizontal or vertical divider |
-| `Sheet`, `SheetTrigger`, `SheetContent`, `SheetHeader`, `SheetTitle`, `SheetDescription` | `.../sheet` | Side panel / drawer |
-| `Skeleton` | `.../skeleton` | Loading placeholder |
-| `Switch` | `.../switch` | Toggle boolean input |
-| `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableCaption` | `.../table` | Data table |
-| `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | `.../tabs` | Tabbed content |
-| `Textarea` | `.../textarea` | Multi-line text input |
-| `Tooltip`, `TooltipTrigger`, `TooltipContent`, `TooltipProvider` | `.../tooltip` | Hover hint |
+Each file in `src/components/ui/` is one component family, imported from
+`@barrelsgd/ui/components/ui/<name>` (the folder is the full list):
+
+`accordion`, `alert`, `alert-dialog`, `aspect-ratio`, `attachment`, `avatar`, `badge`, `breadcrumb`, `bubble`, `button`, `button-group`, `calendar`, `card`, `carousel`, `chart`, `checkbox`, `collapsible`, `combobox`, `command`, `context-menu`, `dialog`, `direction`, `drawer`, `dropdown-menu`, `empty`, `field`, `hover-card`, `icon-tile`, `input`, `input-group`, `input-otp`, `item`, `kbd`, `label`, `marker`, `menubar`, `message`, `native-select`, `navigation-menu`, `pagination`, `popover`, `progress`, `radio-group`, `resizable`, `scroll-area`, `select`, `separator`, `sheet`, `sidebar`, `skeleton`, `skip-link`, `slider`, `sonner`, `spinner`, `switch`, `table`, `tabs`, `textarea`, `toggle`, `toggle-group`, `tooltip`, `turnstile`.
+
+Composed components that are not primitives (for example `AccountButton`) live
+in `src/components/<name>.tsx`; see `AGENTS.md`.
 
 ---
 
@@ -63,7 +46,7 @@ Use `cn` any time you need to merge Tailwind classes conditionally:
 
 ```tsx
 // variant: default | destructive | outline | secondary | ghost | link
-// size:    default | sm | lg | icon | icon-sm | icon-lg
+// size:    default | xs | sm | lg | touch | icon | icon-xs | icon-sm | icon-lg
 
 <Button>Default</Button>
 <Button variant="outline">Outline</Button>
@@ -80,7 +63,7 @@ Use `cn` any time you need to merge Tailwind classes conditionally:
 
 ## Design system tokens
 
-All apps receive the GrenMet v1 foundation block when they import `@barrelsgd/ui`. It provides `--gm-*` CSS custom properties, Tailwind v4 utility aliases (`text-gm-heading-md`, `h-gm-header`, etc.), and shadcn-compatible semantic tokens (`--primary`, `--background`, etc.).
+All apps receive the design system's foundation block when they import `@barrelsgd/ui`. It provides `--gm-*` CSS custom properties, Tailwind v4 utility aliases (`text-gm-heading-md`, `h-gm-header`, etc.), and shadcn-compatible semantic tokens (`--primary`, `--background`, etc.).
 
 Use tokens instead of hardcoded values. Run `pnpm design-system:audit` to find drift in your app.
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { type Problem, problemMessage } from "@/lib/problems";
 import type { ShopSession } from "@/lib/session";
 import { requestEmailCode, verifyEmailCode } from "@/lib/shop-api";
@@ -27,9 +27,11 @@ export function SignInScreen({
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const [totpCode, setTotpCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sent, setSent] = useState(false);
+  const totpField = useRef<HTMLInputElement>(null);
 
   async function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,12 +51,20 @@ export function SignInScreen({
     event.preventDefault();
     setBusy(true);
     setProblem(null);
-    const outcome = await verifyEmailCode(session, email.trim(), code.trim());
+    const outcome = await verifyEmailCode(
+      session,
+      email.trim(),
+      code.trim(),
+      totpCode.trim() || undefined
+    );
     setBusy(false);
     if (outcome.ok) {
       onSignedIn();
     } else {
       setProblem(outcome.problem);
+      if (outcome.problem.kind === "authenticator-needed") {
+        totpField.current?.focus();
+      }
     }
   }
 
@@ -129,6 +139,17 @@ export function SignInScreen({
               value={code}
             />
           </label>
+          <label className="flex flex-col gap-2 font-semibold">
+            Authenticator code (only if you use an authenticator app)
+            <input
+              autoComplete="off"
+              className={`${FIELD} tracking-widest`}
+              name="totp_code"
+              onChange={(event) => setTotpCode(event.target.value)}
+              ref={totpField}
+              value={totpCode}
+            />
+          </label>
           <button className={BUTTON} disabled={busy} type="submit">
             {busy ? "Signing in…" : "Sign in"}
           </button>
@@ -137,6 +158,7 @@ export function SignInScreen({
             onClick={() => {
               setStep("email");
               setCode("");
+              setTotpCode("");
               setProblem(null);
             }}
             type="button"

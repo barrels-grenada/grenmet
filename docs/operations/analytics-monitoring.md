@@ -1,8 +1,8 @@
 # Analytics and monitoring rollout
 
-**Status:** Dev implementation; staging availability pilot active, with a known gap (staging probes report gated web apps as down, 2026-11-14); production rollout pending
+**Status:** Active reference. Production monitoring is on: ten Better Stack monitors and three heartbeats, declared in `scripts/monitoring/betterstack.json`. Staging is covered by the probe runner only, with a known gap (staging probes report gated web apps as down; see "Known gap" below)
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 Roll out **development → staging → production**. A successful `dev` push is not
 production delivery. The owner confirmed on 2026-10-03 that all providers use free
@@ -79,7 +79,7 @@ unsupported delivery claims. Empty mappings are deliberate; do not copy legacy
 shared keys into every row.
 
 Build and runtime Sentry routing use the same catalogue. **Preserve existing Sentry
-reporting and include all nine Next.js apps, API and worker.** The owner explicitly
+reporting and include the deployed Next.js apps, API and worker.** The owner explicitly
 accepted shared Barrels/GAA project access for this repository on 2026-10-03.
 Each staging entry references `SENTRY_DSN_STAGING` / `grenmet-staging`; production
 references `SENTRY_DSN_PRODUCTION` / `grenmet-production`. This supersedes the
@@ -364,7 +364,7 @@ probe runner and reports to the shared Sentry projects (`SENTRY_DSN_ADMIN`, rend
 from the environment's DSN secret). Babydoll (`babydoll.barrels.gd`), Commit
 (`commit.barrels.gd`) and the Printix scanner (`scan.barrels.gd`) are Cloudflare
 Pages sites without Sentry, in the service catalogue and covered by the probe runner only.
-Shop Keeper and Salesbus are in the catalogue with their staging and production
+Shop Keeper, Salesbus and Janitor are in the catalogue with their staging and production
 addresses and `deployment: pending`, so the probe runner skips them until each host
 is live ([launch steps](../deployment.md#launch-steps-owner)); their staging hosts are
 on Cloudflare Pages and are never sent the staging edge credential.
@@ -458,14 +458,13 @@ and logs warning `Outbox backlog above threshold` when dead rows in the last
 `OUTBOX_DEAD_WINDOW_HOURS` (24) or rows overdue by `OUTBOX_STALE_MINUTES` (30)
 exceed `OUTBOX_ALERT_THRESHOLD` (0). Counters need `TELEMETRY_ENABLED=true`.
 
-## Live evidence on 2026-10-02
+## DigitalOcean host alerts
 
-- Staging API readiness monitor 5014248 (deleted 9 Nov 2026 to free the slot for production): up; checks every 180 s; validates TLS and `"status":"ready"`; confirmation/recovery 180 s; email only.
-- [Synthetic incident 1026034957](https://incidents.betterstack.com/team/t476349/incidents/1026034957): email sent at 18:15:51 UTC, opened at 18:16:11, acknowledged at 18:16:19, resolved at 18:18:43. No application outage was induced. Recovery email receipt is not yet evidenced.
-- [Staging probe snapshot](monitoring-evidence/2026-10-02-staging-probes.jsonl): all nine configured HTTPS surfaces returned 200. This is one observation, not continuous availability.
-- [Provider summary](monitoring-evidence/2026-10-02-providers.json): observed Sentry staging issue activity and partial GitHub run counts; no app-specific synthetic delivery/source-map verification.
-- DigitalOcean staging Droplet 567264159: CPU and memory >90%, disk >80% warning and >90% critical, sustained 5 min, email to the agreed recipient. IDs: `90bb5699-a62d-404b-a592-c1c528c0e7d0`, `f18809be-b9f9-41e6-86ab-9a0983ab7f14`, `9865ac9a-89be-42e6-b7e1-7b02455ceebd`, `b1f33fa9-099a-459f-925d-13726b9f764c`. Alert configuration is verified; actual threshold-crossing receipt is not.
-- Before the rollout-order clarification, production's mislabeled memory alert was corrected from CPU to memory and disk >90% alert `31773e62-6ba9-48ce-a1a1-4b8c613bfeb8` was added. Existing production CPU/disk warning policies were preserved. No application deployment occurred.
+Each droplet has DigitalOcean alert policies for CPU, memory and disk (warning
+and critical thresholds, sustained 5 minutes, email only); read the current
+policies in the DigitalOcean dashboard. The 2 Oct 2026 pilot evidence (staging
+probe snapshot and provider summary) is archived in
+[`docs/archive/monitoring-evidence/`](../archive/monitoring-evidence/).
 
 ## Heartbeats and installation
 
@@ -515,8 +514,9 @@ The probe runner also runs the signed-in live API contract subset as
 
 The probe runner retains its new journal for 14 days and sanitized monthly
 sample totals for at most 24 calendar months in the same atomic journal. No cleanup applies to old datasets. The owner installed the probe
-service through SSH; CI/CD adoption is prepared below. Worker settings and scheduled
-backup hooks are not yet live.
+service through SSH; CI/CD adoption is prepared below. On staging the worker and
+backup heartbeats stay paused (`betterstack.json`); production's three heartbeats
+are on.
 
 ## Version 1.0.0 additions to watch
 
@@ -533,30 +533,24 @@ only. This is where a failure shows instead. Nothing here adds a new monitor.
 
 ## Remaining promotion gates and owner steps
 
-1. In Better Stack Uptime billing, verify actual included monitors/heartbeats and
-   zero paid overages. The advertised allowance is ten of each; the MCP does not
-   expose subscription limits. The account currently has the staging pilot, the
-   pre-existing paused Google monitor and three paused heartbeats. No plan change
-   was made. Repurpose/remove the Google test and retire the staging direct pilot
-   before allocating all ten planned production slots; staging moves to probes.
-2. GA4 provider configuration and all 12 exact-origin mappings were verified on
+The ten production monitors and the free-plan limits are settled (see
+"Production monitoring as code"). What remains:
+
+1. GA4 provider configuration and all 12 exact-origin mappings were verified on
    2026-10-05. After deployment, verify one consented synthetic page view per
    app/environment/release in Realtime, plus no collection before consent or
    after withdrawal. Consent-gated PostHog uses the run-time key (#2637).
-3. Use the owner-approved shared Sentry projects with matching environment secrets.
+2. Use the owner-approved shared Sentry projects with matching environment secrets.
    Verify browser/server/worker delivery and exact-release source maps; configure
    Elections in Cloudflare Pages separately. Stay within the free error quota; no upgrade
    or replay/performance collection is authorized.
-4. Provide an existing SSH session/agent for the staging host, or have the host
-   operator install the runner/settings above. Confirm a real complete backup and
-   worker heartbeat, then verify a missed heartbeat and recovery email.
-5. Finish the marked remaining event/reporting/retention work, real-browser
-   consent acceptance, staging deployment and quota review. Only then promote
-   through the existing production release process and allocate the ten direct
-   production monitors. Keep production certificate failures from the
-   [domain investigation](domain-configuration.md) open until rechecked/fixed.
+3. Staging: fix the probe install (see "Known gap" below), then confirm a real
+   complete backup and worker heartbeat and verify a missed heartbeat and
+   recovery email.
+4. Finish the marked remaining event/reporting/retention work and real-browser
+   consent acceptance.
 
-Alerts go to the the owner's private mailbox. The application remains
+Alerts go to the owner's private mailbox. The application remains
 usable with optional collection disabled. Rollback removes provider mappings;
 rebuild browser bundles through the same release gates.
 
@@ -584,7 +578,7 @@ require at least 24 hours of staging evidence before production promotion.
   **This step does not work on staging today** (see "Known gap" below), so the
   variable is unset there.
 - `Monitoring maintenance` runs daily at 02:17 UTC and restores weekly Sunday at
-  04:17 UTC. The workflow must first land on `main`, where GitHub schedules execute.
+  04:17 UTC (GitHub runs schedules from `main`, where the workflow is).
   Its environment variable `MONITORING_REVISION` must equal the full SHA
   installed in `/opt/grenmet/monitoring-revision`; no mutable ref is accepted.
 - Set `MONITORING_STORAGE_VERIFIED=true` only after checking the existing storage
@@ -634,7 +628,7 @@ Remaining monitoring activation gates (distinct from the staging application dep
 provider free-account limits, credential validation, workflow publication on the default
 branch, runner installation privileges, storage lifecycle/capacity,
 controlled incident recovery delivery,
-live per-target incident/maintenance validation and 24-hour staging observation. No production application was deployed by this work.
+live per-target incident/maintenance validation and 24-hour staging observation.
 
 ### Known gap: staging probes and the monitoring install (2026-11-14)
 

@@ -3,6 +3,10 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import { stopReminderAction } from "./actions";
 
+// A token page is never prerendered or cached (not in the R2 incremental cache
+// on Workers either): the token is in the address.
+export const dynamic = "force-dynamic";
+
 // The page a reminder to book again links to (#2075). Opening it changes nothing;
 // the button does, so mail scanners that follow links cannot unsubscribe anyone.
 export const metadata: Metadata = {

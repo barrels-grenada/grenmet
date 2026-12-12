@@ -40,6 +40,15 @@ class ClockSiteActive(BaseModel):
 
 class ClockRequest(BaseModel):
     token: str = Field(min_length=8, max_length=200)
+    # Optional offline-outbox fields (#3309). The same key from the same user
+    # answers with the original result and ``duplicate=true``, never a second punch.
+    idempotency_key: str | None = Field(
+        default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
+    )
+    # The phone's clock, stored as evidence only. The punch time is the server's.
+    device_time: UtcDateTime | None = None
+    # Location accuracy in metres at the punch; never a location.
+    location_accuracy_m: float | None = Field(default=None, ge=0, le=100000)
 
 
 class ClockPunchPublic(BaseModel):
@@ -88,6 +97,8 @@ class ClockResult(BaseModel):
     late_minutes: int = 0
     early_departure_minutes: int = 0
     overtime_minutes: int = 0
+    # True when this answer repeats an earlier punch with the same idempotency key.
+    duplicate: bool = False
 
 
 class ClockPunchApproveBody(RootModel[ClockPunchApprove | None]):

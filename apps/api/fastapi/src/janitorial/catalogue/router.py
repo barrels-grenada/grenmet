@@ -4,6 +4,7 @@ from fastapi import APIRouter, Query, status
 
 from src.auth.browser import BrowserUser
 from src.janitorial.dependencies import JanitorialSession
+from src.janitorial.ids import RowId
 from src.janitorial.responses import FORBIDDEN, NOT_FOUND, UNAVAILABLE, WRITE
 
 from . import schemas, service
@@ -55,7 +56,7 @@ async def update_building(
     *,
     user: BrowserUser,
     session: JanitorialSession,
-    building_id: int,
+    building_id: RowId,
     payload: schemas.BuildingUpdate,
 ) -> Any:
     return await service.update_building(session, user, building_id, payload)
@@ -86,7 +87,7 @@ async def update_section(
     *,
     user: BrowserUser,
     session: JanitorialSession,
-    section_id: int,
+    section_id: RowId,
     payload: schemas.SectionUpdate,
 ) -> Any:
     return await service.update_section(session, user, section_id, payload)
@@ -117,7 +118,7 @@ async def update_area(
     *,
     user: BrowserUser,
     session: JanitorialSession,
-    area_id: int,
+    area_id: RowId,
     payload: schemas.AreaUpdate,
 ) -> Any:
     return await service.update_area(session, user, area_id, payload)
@@ -135,7 +136,7 @@ async def create_task(
     *,
     user: BrowserUser,
     session: JanitorialSession,
-    area_id: int,
+    area_id: RowId,
     payload: schemas.TaskCreate,
 ) -> Any:
     return await service.create_task(session, user, area_id, payload)
@@ -152,7 +153,7 @@ async def update_task(
     *,
     user: BrowserUser,
     session: JanitorialSession,
-    task_id: int,
+    task_id: RowId,
     payload: schemas.TaskUpdate,
 ) -> Any:
     return await service.update_task(session, user, task_id, payload)

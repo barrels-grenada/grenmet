@@ -8,6 +8,8 @@ model) and [ADR-0048](0048-catalogue-provenance-and-curation.md). Builds on
 [ADR-0024](0024-bookings-domain.md), [ADR-0027](0027-payments-core-and-providers.md),
 [ADR-0044](0044-organisation-scoped-permissions-via-membership-grants.md) and
 [ADR-0050](0050-barrels-staff-operations-access-to-organisations.md).
+Amended by [ADR-0064](0064-one-ticket-registry-for-all-tickets.md): when
+occurrences land, the ticket registry holds one event per occurrence.
 
 ## Context
 

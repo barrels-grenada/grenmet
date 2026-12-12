@@ -3,7 +3,7 @@
 Port **3016**. Host `hr.barrels.gd`, planned and not deployed (S1 scaffold). Barrels
 HR is a separate multi-organisation app: the organisation is in the path
 (`hr.barrels.gd/<orgSlug>/...`). HR screens still live in `apps/web/gaa-admin`
-(`/hr`) until a later slice moves them here. Backend and contract:
+(`/hr`) until a later slice moves them here; the portal's HR dashboard links here when `HR_APP_URL` is set (#2273). Redirects of old portal paths wait until each screen is live in production. Backend and contract:
 `apps/api/fastapi/src/hr/AGENTS.md` and `docs/api/contracts.md` ("HR organisation
 ownership").
 
@@ -44,8 +44,9 @@ ownership").
 
 - Types, fetch clients and Zod schemas come from `@barrelsgd/api-client`. Never
   hand-write an HR response type.
-- Server Components by default. No React Query yet: there are no client
-  mutations or polling in S1.
+- Server Components by default. No React Query: the browser holds no API token, so a
+  change is a Server Action that checks the slug first (`[orgSlug]/staff/actions.ts`,
+  Add staff, `POST /hr/org/staff`, #3237). The form works with scripts off.
 - Unexpected errors throw to `error.tsx` and `global-error.tsx`. A caught failure
   that shows a fallback calls `reportError` from `src/lib/report-error.ts`.
 - No personal data in Sentry: pages never pass names or emails to it.
@@ -59,9 +60,12 @@ ownership").
 src/app/
   page.tsx                 ← organisation picker (server read)
   [orgSlug]/page.tsx       ← one organisation's home (server read, slug checked)
-  [orgSlug]/staff/page.tsx ← staff list for HR admins (read-only; API decides access)
+  [orgSlug]/staff/page.tsx ← staff list for HR admins; Add staff form (grades read first; API decides access)
   [orgSlug]/staff/[userId]/page.tsx ← one staff record, read from that org's list (no per-person route)
   [orgSlug]/me/page.tsx    ← own employment and leave balances (slug checked first)
+  [orgSlug]/me/leave/page.tsx ← own leave requests (`GET /hr/leave-requests/me`), links to the form
+  [orgSlug]/me/leave/new/page.tsx ← request leave: department from `/hr/me/employment`, Server Action posts `POST /hr/leave-requests` (days blank = `/hr/leave/working-days`); no signature or co-approvers yet (#2273)
+  [orgSlug]/advanced/page.tsx ← advanced settings, each linking to its portal screen (GAA_ADMIN_APP_URL; slice 8)
   signin/page.tsx          ← hand-off to auth; `sign_in=expired` says so
   auth/start|callback|logout
   api/health/route.ts
@@ -76,6 +80,7 @@ folders here.
 
 ## Not built yet
 
+- Add staff has no role choice: the role list route is superuser-only. It needs an org-zone roles read with its own key.
 - HR screens (roster, approvals, leave, timesheet, documents, setup) move here
   from gaa-admin in later slices.
 - Deployment: no Dockerfile, release-scope entry, Compose service, Traefik route

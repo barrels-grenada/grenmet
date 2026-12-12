@@ -3,7 +3,7 @@
 **Status:** Authoritative repository coverage map  
 **Effective:** 2026-08-16  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-26
+**Last updated:** 2026-12-11
 
 ## Purpose
 
@@ -31,13 +31,14 @@ X-like community app. Neither is an implemented repository surface. No package,
 port or deployment allocation is made here. Barrels owns product acceptance;
 the portfolio amendment records discovery dependencies.
 
-The auth application currently includes account management and rewards. Since
-ADR-0057 (2026-11-13) a separate account app holds the profile photo (in
-v1.0.8) and My bookings (on `dev`); the other account pages, tickets and
-rewards still live in the auth app until ADR-0057 steps 2 to 4. Moving
-those experiences into the daily home is future work, gated on identity and
-migration design. The target separate personal and per-business work accounts
-must not be presented as existing enforcement. Client sites and standalone apps
+Since ADR-0057 (2026-11-13) the account app (`apps/web/account`) holds a
+person's profile, security, sessions, rewards, tickets, organisations and My
+bookings; the auth app keeps sign-in, and its old rewards and tickets paths
+redirect to the account app. Moving those experiences into the daily home is
+future work, gated on identity and migration design. Separate personal and
+organisation-owned work accounts are decided in
+[ADR-0080](../adr/0080-barrels-access-model.md) and must not be presented as
+existing enforcement beyond that record's Evidence section. Client sites and standalone apps
 retain their own purpose; the Barrels admin control plane remains distinct.
 
 ## Applications and APIs
@@ -45,20 +46,23 @@ retain their own purpose; the Barrels admin control plane remains distinct.
 | Repository surface | Primary classification and owner | Lifecycle | Planning destination |
 | --- | --- | --- | --- |
 | `apps/web/auth` | Barrels platform identity | Active | Product-aware shared sign-in with application-scoped access |
-| `apps/web/admin` | Barrels control plane (superuser-only; status, organisations; no GMS or GAA modules) | Built (C1); deployed at `admin.<domain>` with the 2026-10-21 admin host move (staging first) | `admin.barrels.gd` (the GAA portal is at `gms.barrels.gd`); never merges with the client portal |
+| `apps/web/admin` | Barrels control plane (superuser-only; status, organisations; no GMS or GAA modules) | Built (C1); deployed at `admin.barrels.gd` behind Cloudflare Access (status in the [deployment](../deployment.md) host table) | `admin.barrels.gd` (the GAA portal is at `gms.barrels.gd`); never merges with the client portal |
 | `apps/web/cap` | GMS-branded public CAP alert hub (active alerts, map, history, feeds); built and operated by Barrels for GMS | Built and deployed at `cap.barrels.gd` (staging: `cap.staging.barrels.gd`) | Public alert hub first; sign-in CAP authoring moves here from `apps/web/gaa-admin` later |
-| `apps/web/gmsdash` | GMS Dashboard: GMS client service giving organisations raw ECMWF/NOAA model point meteograms (not an official forecast); access by organisation entitlement approved by GMS | Built and deployed at `gmsdash.barrels.gd` (staging: `gmsdash.staging.barrels.gd`; `GMSDASH_SSO_CLIENT_SECRET` is set on production only, so staging sign-in is off) | Premium GMS products for external users; more products join later |
+| `apps/web/gmsdash` | GMS Dashboard: GMS client service giving organisations raw ECMWF/NOAA model point meteograms (not an official forecast); access by organisation entitlement approved by GMS | Built and deployed at `gmsdash.barrels.gd` (staging: `gmsdash.staging.barrels.gd`; sign-in configuration per environment in [deployment](../deployment.md)) | Premium GMS products for external users; more products join later |
 | `apps/web/barrels` | Barrels Grenada company holding page | Active | Independent static Cloudflare Pages site at barrels.gd |
-| `apps/web/babydoll` | Client website for Babydoll Beauty Bar (lash, brow and skin studio); built by Barrels, client owns its name, logo and content | Live (static) at `babydoll.barrels.gd`; pilot tenant for Barrels Bookings | Static Next.js export on Cloudflare Pages; takes no bookings since 2026-11-13 (Book buttons open the studio's page on `apps/web/bookings` after the cutover; the studio screens are in that app); the client's own domain `babydollbeautybar.com` later |
-| `apps/pwa/printix` | Printix Scanner: gate scanning for Printix, a collaboration and Barrels Grenada's main ticket app (security-printed tickets; also scans Barrels Events tickets); built and run by Barrels, Printix name with Barrels shown | Live at scan.barrels.gd for a first event on 26 December 2026; scanner, offline mode, organiser screens and staff onboarding built (ADR-0060 amendment, ADR-0061) | Installable phone app (React built with Vite, files only) on Cloudflare Pages at `scan.barrels.gd` |
+| `apps/web/babydoll` | Client website for Babydoll Beauty Bar (lash, brow and skin studio); built by Barrels, client owns its name, logo and content | Live (static) at the client's domain `babydollbeautybar.com`; `babydoll.barrels.gd` redirects there; pilot tenant for Barrels Bookings | Static Next.js export on Cloudflare Pages; takes no bookings itself (where its Book buttons point and the remaining go-live steps: `apps/web/babydoll/AGENTS.md` and the [cutover checklist](../operations/babydoll-cutover.md)) |
+| `apps/pwa/printix` | Barrels Events Scanner (formerly Printix Scanner; renamed by [ADR-0076](../adr/0076-barrels-events-scanner-replaces-printix.md), folder and package keep the old name until the code rename): gate scanning for Barrels Events tickets; owned and run by Barrels with Barrels branding | Live at `scan.barrels.gd`; scanner, offline mode, organiser screens and staff onboarding built (ADR-0060 amendment, ADR-0061) | Installable phone app (React built with Vite, files only) on Cloudflare Pages at `scan.barrels.gd` |
+| `apps/pwa/shopkeeper` | Barrels Shop Keeper: shop records for small businesses on the Commerce core ([ADR-0063](../adr/0063-shopkeeper-salesbus-commerce-core.md)) | Built; deployed on Cloudflare Pages (status in [deployment](../deployment.md#shop-keeper-and-salesbus-cloudflare-pages)) | `shopkeeper.barrels.gd`, port 3043; Shop Keeper pilot |
+| `apps/pwa/salesbus` | Barrels Salesbus: route sales on the same Commerce core (ADR-0063) | Built; deployed on Cloudflare Pages (status in [deployment](../deployment.md#shop-keeper-and-salesbus-cloudflare-pages)) | `salesbus.barrels.gd`, port 3030; the old module leaves the client portal |
+| `apps/pwa/janitor` | Barrels Janitor crew app ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)); first customer is a janitorial contractor that cleans at several client sites | Built (sign-in, Today, Me); not live (status in [deployment](../deployment.md#shop-keeper-and-salesbus-cloudflare-pages)) | `janitor.barrels.gd/<org>`, port 3061 |
 | `apps/web/commit` | Commit, the Barrels Grenada engineering blog: a post every week (one per release from 1.0.0 until 21 Nov 2026; release notes still ship every release) | Live on Cloudflare Pages at `commit.barrels.gd` | Static Next.js export on Cloudflare Pages (ADR-0036 amendment); posts are MDX in `content/posts/` |
 | `apps/web/gaa-admin` | GAA staff portal with GMS and GAA modules | Active; renamed at transition boundary 7 | `apps/web/gaa-admin`; GMS pilot followed by GAA department rollout |
 | `apps/web/gms` | GMS public weather service | Active foundation; renamed at transition boundary 6 | `apps/web/gms`; forecasts, observations, warnings, and public products |
 | `apps/web/cms` | GMS editorial content service delivered by Barrels | Active development | Dedicated CMS database, shared FastAPI identity, reviewed migrations and publishing |
 | `apps/web/docs` | GMS public documentation and preparedness content | Active content application; renamed at transition boundary 8 | `apps/web/docs` on the dedicated GMS documentation host |
 | `apps/web/events` | Barrels Events product | Active: live in production at `events.barrels.gd` | Events discovery and ticketing; first of the Barrels products in the owner's order (21 Nov 2026) |
-| `apps/web/bookings` | Barrels Bookings: appointment booking for Grenada businesses (ADR-0024) | Live on production (it was deployed before v1.0.8); pilot tenant not yet seeded there (2026-11-14) | Public booking pages at `bookings.barrels.gd/{business}` and `/studio` on Barrels sign-in; the booking flow comes from `packages/bookings-web` |
-| `apps/web/account` | Barrels account: a person's profile and photo, security, sessions, apps, access, rewards, tickets, organisations, notification preferences, delete my account (ADR-0057) and My bookings (ADR-0058) | Built; production sign-in reported live in a 2 Dec 2026 audit, not re-verified (remaining go-live items in #1335) | `account.barrels.gd`; signs in through `auth.barrels.gd` (single sign-on); photo API from the FastAPI profile-images routes |
+| `apps/web/bookings` | Barrels Bookings: appointment booking for Grenada businesses (ADR-0024) | Live on production (status in the [deployment](../deployment.md) host table) | Public booking pages at `bookings.barrels.gd/{business}` and `/studio` on Barrels sign-in; the booking flow comes from `packages/bookings-web` |
+| `apps/web/account` | Barrels account: a person's profile and photo, security, sessions, apps, access, rewards, tickets, organisations, notification preferences, delete my account (ADR-0057) and My bookings (ADR-0058) | Built and deployed (status in the [deployment](../deployment.md) host table) | `account.barrels.gd`; signs in through `auth.barrels.gd` (single sign-on); photo API from the FastAPI profile-images routes |
 | `apps/web/hr` | Barrels HR: multi-organisation staff HR app, organisation in the path (`hr.barrels.gd/<orgSlug>`) | Scaffold (S1): sign-in and organisation picker only; not deployed; HR screens still live in `apps/web/gaa-admin` | `hr.barrels.gd`, port 3016 (reserved for hr); deploy wiring waits for owner merge |
 | `apps/web/elections` | Barrels Elections Grenada product (Grenada election coverage and history) | Prototype; 2026 coverage first | Election coverage and results history from static checked data; a FastAPI domain for results night later |
 | `apps/web/signal` | Barrels Signal media product | Active | Editorial reader redesign and discovery preview; dedicated Signal CMS deferred until frontend review |
@@ -91,6 +95,7 @@ transition:
 | `packages/api-client` | Barrels platform generated client | Generated | Regenerate from FastAPI OpenAPI; never edit generated output manually |
 | `packages/email-templates` | Barrels platform messaging | Active | Product/client branding supplied by caller |
 | `packages/tsconfig` | Barrels engineering configuration | Active | Shared compile policy only |
+| `packages/mutation-testing` | Barrels engineering configuration | Active | Weekly mutation-test tooling only (#3277); no runtime code |
 
 ## FastAPI domains and data responsibility
 
@@ -148,22 +153,24 @@ GMS or GAA.
 | `infra/docker` | Barrels platform infrastructure | Active; legacy naming remains during transition | Shared app/API databases and local/staging/production composition |
 | `infra/weather` | GMS weather delivery operated by Barrels | Active development | Separate SURFACE/WIS2 lifecycles, collector schedules, durable storage and recovery; GeoNetCast remains local |
 | `infra/postgres` | Barrels database bootstrap and compatibility assets | Active | Keep roles/extensions aligned with application migrations and independently managed stacks |
+| `infra/backups` | Barrels backup configuration: the public age recipient that encrypts off-site database backups (#2356) | Active | Public key only; the private key is held offline by the owner. Rotation and restore: [restore runbook](../operations/restore-drill.md#encrypted-backups) |
 | `infra/cloudflare` | Barrels edge configuration: vendored Cloudflare edge address ranges | Active; used only when `CLOUDFLARE_PROXY_ENABLED` is on | Refresh with `scripts/production/cloudflare_ranges.py --check` / `--update` (quarterly); trusted by Traefik and the origin firewall ([runbook](../operations/cloudflare-proxy.md)) |
 | `infra/github` | Barrels repository governance: committed snapshot of GitHub branch rulesets | Active | Regenerate with `scripts/guardrails/github-rulesets.mjs --snapshot` after a ruleset change; `rulesets-drift.yml` fails when GitHub differs from it |
+| `infra/workers` | Barrels Cloudflare Workers that are not apps: `promote-trigger` cron dispatches `promote-staging.yml` (#3421) | Active; deployed by the owner with `wrangler deploy`, never from CI | Secret `GITHUB_DISPATCH_TOKEN` (fine-grained, Actions read and write); runbook in [staging promotion automation](../operations/staging-promotion-automation.md) |
 | `.github/workflows` | Barrels engineering delivery automation | Active | CI, images, deployment orchestration, backups, and database preparation |
 | `.github/security` | Barrels engineering security policy | Active | Versioned, reviewed vulnerability exceptions with bounded expiry |
 | `.github/actions` | Reusable Barrels CI actions | Active | Centralize supported setup behavior without hiding workflow permissions |
 | `.github/dependabot.yml` and `.github/labeler.yml` | Repository maintenance automation | Active | Dependency and change classification only; no product authority |
 | `.github/CODEOWNERS` | Barrels engineering review routing | Active | Requests owner review on security-sensitive paths; enforcement is a ruleset setting |
 | `.gitleaks.toml` | Barrels engineering secret-scan policy | Active | Default gitleaks rules plus reviewed placeholder allowlists for the secret-scan workflow |
-| `.coderabbit.yaml` | Barrels engineering review automation (trial, issue #1944) | Trial | Advisory pull request comments only; never approves, blocks or sets a status; no product authority |
 | `.github/ISSUE_TEMPLATE` | Barrels engineering issue intake | Active | Agent-task template: deliverable, constraints, non-goals and acceptance check |
 | `docs/operations` | Mixed Barrels engineering and GMS operational controls | Active | Each runbook identifies its operational owner and environment |
 | `docs/products` | Product specifications and implementation plans, classified by their named owner | Planned/reference | Keep product scope and acceptance criteria aligned with the portfolio and client programme plans |
 | `docs/api` and `docs/web` | Barrels engineering references | Active | Describe current interfaces and delivery practice, not programme priority |
 | `docs/adr` | Durable architecture decisions | Active/historical by ADR status | Amend decisions explicitly; never let a roadmap silently override an accepted ADR |
 | `docs/internal` | GMS programme, catalogue, evidence, and reporting documents | Mixed draft/active/historical | Subordinate to the client programme view; retain specialist authority |
-| `docs/strategy` | Barrels company/product strategy | Active | Governs product direction, not client operational acceptance |
+| `docs/strategy` | Barrels product direction for engineering, AI engineering direction, IP boundary and integration opportunities | Active | Governs product direction for engineering, not client operational acceptance; business strategy is kept outside the repository |
+| `docs/archive` | Finished or superseded documents kept for history | Archived | Not maintained; describes the repository as it was on each document's date (`docs/archive/README.md`) |
 | `docs/exec-plans` | Repository transition/migration execution | Active plus superseded material | Governs approved implementation boundaries and records historical sequencing |
 | `docs/playbooks` | Engineering and agent playbooks | Active | End-to-end implementation recipes linked from `AGENTS.md`; follow the governing AGENTS.md rules |
 | `docs/portfolio` | Authoritative portfolio planning system | Active | Reconcile company priorities, client outcomes, and repository coverage |
@@ -171,16 +178,16 @@ GMS or GAA.
 | `docs/hr` | GAA staff-platform design evidence | Active/reference | Subordinate to the GAA client programme and productization gate |
 | `docs/grenada-ict-law.md` | Grenadian ICT legislation | Active | Identify applicable laws, confirm commencement and record feature acceptance checks |
 | `docs/architecture.md`, `docs/data-architecture.md`, `docs/privacy-policy-gap.md`, and `docs/technical-overview.md` | Architecture system of record | Active | Describe current boundaries and approved direction |
-| `docs/deployment.md`, `docs/infrastructure.md`, `docs/staging-prep.md`, and `docs/weather-gd-golive.md` | Delivery and cutover references | Active | Require environment owner and release authorization |
+| `docs/deployment.md` and `docs/infrastructure.md` | Delivery and cutover references | Active | Require environment owner and release authorization |
 | `docs/design`, `docs/design-system.md`, `docs/design-workflow.md`, `docs/email-design.md`, `docs/env.md`, and `docs/env-reference.md` (generated environment variable reference) | Cross-cutting engineering references | Active | Preserve brand and configuration boundaries |
-| `docs/audit-2026-06.md`, `docs/audit-2026-09-documentation.md`, `docs/fastapi-cap-audit.md`, `docs/quality-score.md`, and `docs/security.md` | Audit and quality evidence | Snapshot/active by document | Refresh claims explicitly; never treat a score as acceptance |
+| `docs/quality-score.md` and `docs/security.md` | Audit and quality evidence | Snapshot/active by document | Refresh claims explicitly; never treat a score as acceptance |
 | `docs/legal` | Third-party licence notices and the proposed licence gate | Draft | Owner and lawyer review (#934) before public use |
 | `docs/testing.md` | Barrels engineering repository testing strategy | Active reference | Assign verification by runtime and delivery stage; distinguish passing checks from operational acceptance |
 | `docs/releases` | Release notes, one file per release, published as the GitHub release text | Active | Written before the release cut so the citation and review checks see them (owner decision on #2025); the published text omits the metadata header |
-| `docs/scrum.md` | Barrels engineering way of working (Scrum roles, weekly sprint rhythm, daily release train, Definition of Done) | Active | Owner confirms goal and process changes; production release decisions stay with the owner |
+| `docs/scrum.md` | Barrels engineering way of working (Scrum roles, two-week sprint rhythm, daily release train, Definition of Done) | Active | Owner confirms goal and process changes; production release decisions stay with the owner |
 | `docs/grenada-streaming-events-brief.md`, `docs/ports.md`, and `docs/troubleshooting.md` | Product option and engineering references | Mixed Explore/active reference | Follow the authority and lifecycle stated in each document |
 
-The fourteen current workflow files under `.github/workflows` are one delivery
+The workflow files under `.github/workflows` are one delivery
 surface. Their individual image, CI, deployment, backup, database, labeling,
 and smoke responsibilities remain documented in workflow and deployment
 references rather than duplicated here.
@@ -209,7 +216,6 @@ references rather than duplicated here.
 | `pnpm-lock.yaml`, `.node-version`, and `.npmrc` | JavaScript runtime/dependency lock | Regenerate only through approved package-manager work |
 | `.dockerignore`, `.editorconfig`, `.gitattributes`, and `.gitignore` | Repository hygiene and build context | Review broad pattern changes for hidden artifacts |
 | `skills-lock.json` | Agent skill dependency lock | Update through the skill-management workflow |
-| `July 2026.pdf` | Historical programme source report at repository root | Reference; migrate into `docs/internal/reports` when provenance is preserved |
 
 These rows deliberately classify support and governance surfaces without turning
 them into delivery initiatives. Root configuration changes inherit the portfolio
@@ -236,19 +242,15 @@ documented data boundaries.
 | `notebooks` | Data exploration | Research | Results are non-operational until converted to a reviewed package, service, or procedure |
 | `docs/internal/reports` | Source reports and evidence | Reference | Preserve provenance; derived commitments live in an approved plan |
 | `docs/agent-configuration-guide.md` | Agent-workspace design tutorial | Reference | Keep aligned with the configuration it teaches, or retire it when the tooling moves on |
-| `docs/sutron-serial-capture.md` | Operator learning note for the Sutron serial capture | Reference | Promote confirmed findings into `scripts/sutron-collector` documentation |
+| `docs/archive` | Finished or superseded documents, each with an archive note naming its current source | Archived | Read for history only; never cite as current state |
 | `VENDORED.md` | Vendored-system provenance and upgrade policy | Active reference | Update when a vendored release or ownership boundary changes |
 
 ## Planned identities not present as applications
 
 | Planned surface | Classification | Horizon | Creation gate |
 | --- | --- | --- | --- |
-| Barrels corporate hub | Barrels company surface | Next | Transition dependencies and approved brand/copy |
-| Barrels superuser admin | Barrels control plane | Next | Explicit access model and minimal operational scope |
 | GAA corporate site | GAA public-service delivery | Later | GAA content owner, domain, scope, and acceptance |
-| Shop Keeper (`apps/pwa/shopkeeper`, `shopkeeper.barrels.gd`, port 3043) | Barrels product, accepted 21 Nov 2026 ([ADR-0063](../adr/0063-shopkeeper-salesbus-commerce-core.md)) | Next (after Events, Babydoll and Bookings) | Shared Commerce core first; Shop Keeper pilot |
-| Salesbus (`apps/pwa/salesbus`, `salesbus.barrels.gd`, port 3030) | Barrels product, accepted 21 Nov 2026 ([ADR-0063](../adr/0063-shopkeeper-salesbus-commerce-core.md)) | Next, after Shop Keeper | Same Commerce core; remove the old module from the client portal |
-| Barrels Health (`health.barrels.gd`, port 3042) | Barrels product, accepted 18 Nov 2026 ([ADR-0062](../adr/0062-health-records-foundation.md)) | Now: foundation started | No real patient data before the ADR-0062 go-live gate |
+| Barrels Health (`health.barrels.gd`, port 3042) | Barrels product, accepted 18 Nov 2026 ([ADR-0062](../adr/0062-health-records-foundation.md)) | Now: nothing built yet | No real patient data before the ADR-0062 go-live gate |
 | Barrels Shop (customer-facing, `shop`, port 3008) | Barrels product option | Explore | Separate product discovery and investment approval |
 | Barrels Human Resource | Barrels product (investment approved 2026-10-18) | Next | Stays inside `apps/web/gaa-admin` until built; decision 2026-10-21: a separate multi-organisation HR app at `hr.barrels.gd` with the organisation in the path (`/<orgSlug>/...`), port 3016 (ADR-0043). Organisation-scoped HR built from shared workforce code; launch needs GAA pilot evidence, signed licence, tenant isolation, support and pricing |
 | Streaming/media application | Barrels product option | Explore | Audience, rights, economics, operating model, and architecture approval |
@@ -286,4 +288,4 @@ completed interface.
 
 ### Planned PWA surfaces
 
-Separate Janitor, Bus and GMS PWAs are planned; paths/deployments are not yet selected. Janitor and Bus belong to GAA departmental operations; the GMS PWA belongs to GMS public services. They call FastAPI business capabilities directly (the Hono stub was retired, ADR-0015), with Payload retaining CMS ownership. See the [implementation guide](../exec-plans/gaa-modular-monolith-implementation.md).
+Janitor now exists as a Barrels crew app (`apps/pwa/janitor`, ADR-0079, above). Separate Bus and GMS PWAs are planned; paths/deployments are not yet selected. Bus is a Barrels crew app under ADR-0079; the GMS PWA belongs to GMS public services. They call FastAPI business capabilities directly (the Hono stub was retired, ADR-0015), with Payload retaining CMS ownership. See the [implementation guide](../exec-plans/gaa-modular-monolith-implementation.md).

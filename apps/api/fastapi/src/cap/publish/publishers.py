@@ -270,7 +270,7 @@ async def publish_webhooks(
         try:
             async with asyncio.timeout(HOOK_BUDGET_SECONDS):
                 sent = await _deliver_to_hook(url=url, secret_ref=secret_ref, body=body)
-        except Exception as exc:  # noqa: BLE001 - record per-hook failure, continue
+        except Exception as exc:
             failures.append({"webhook_id": hook_id, "error": type(exc).__name__})
         else:
             if isinstance(sent, str):

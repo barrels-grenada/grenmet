@@ -22,6 +22,11 @@ const cutover = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/env", () => ({
   getCapDeskCutoverUrl: () => cutover.deskUrl,
+  env: {
+    NODE_ENV: "test",
+    NEXT_PUBLIC_SENTRY_DSN: undefined,
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: undefined,
+  },
 }));
 
 import { config, proxy } from "./proxy";

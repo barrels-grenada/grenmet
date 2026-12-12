@@ -59,4 +59,4 @@ def test_repeat_of_a_final_state_is_refused_with_the_callers_message() -> None:
 def test_live_statuses_are_everything_but_rejected() -> None:
     """The set HR counts as a punch that stands. Must match the SQL predicate
     ``status <> 'REJECTED'`` used in the clock and punch services."""
-    assert pt.LIVE_PUNCH_STATUSES == frozenset(ClockPunchStatus) - {_R}
+    assert frozenset(ClockPunchStatus) - {_R} == pt.LIVE_PUNCH_STATUSES

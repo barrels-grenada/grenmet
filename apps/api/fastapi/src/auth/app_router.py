@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, status
 from starlette.requests import Request
 
-from src.auth import app_service, cms_access
+from src.auth import app_service, cms_access, terms
 from src.auth.app_dependencies import OptionalBearer, unauthorized, user_for_app
 from src.auth.app_schemas import (
     AccountAppPublic,
@@ -43,7 +43,7 @@ from src.auth.schemas import SessionLoginResponse
 from src.dependencies import SessionDep
 from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
-from src.rate_limit import limiter, mail_limit_address
+from src.rate_limit import handoff_redeem_address, limiter, mail_limit_address
 
 router = APIRouter(prefix="/auth/apps/{app}", tags=["auth"])
 account_router = APIRouter(prefix="/auth/account/apps", tags=["auth"])
@@ -112,7 +112,11 @@ async def app_email_code_start(
     *, request: Request, session: SessionDep, app: AppDep, body: AppEmailCodeStart
 ) -> Message:
     return await app_service.email_code_start(
-        session=session, app=app, body=body, client_ip=mail_limit_address(request)
+        session=session,
+        app=app,
+        body=body,
+        client_ip=mail_limit_address(request),
+        agreement=terms.Agreement(body.terms_version, body.privacy_version),
     )
 
 
@@ -292,7 +296,7 @@ async def app_phone_link_verify(
     response_model=AppHandoffCode,
     status_code=status.HTTP_200_OK,
     summary="Start single sign-on into an app",
-    description="Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017).",
+    description="Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.",
     responses={
         **_PUBLIC,
         401: {
@@ -320,19 +324,19 @@ async def app_handoff_start(
     response_model=SessionLoginResponse,
     status_code=status.HTTP_200_OK,
     summary="Redeem a single sign-on code",
-    description="Exchange a handoff code and its state for a new session in this app only.",
+    description="Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.",
     responses={
         **_PUBLIC,
         400: {
             "model": ApiError,
             "description": "Code expired, already used, or for another app or state",
         },
-        401: {"model": ApiError, "description": "Wrong app client secret"},
+        401: {"model": ApiError, "description": "Wrong or missing app client secret"},
         403: {"model": ApiError, "description": "Account cannot use this app"},
         503: {"model": ApiError, "description": "Single sign-on is not configured"},
     },
 )
-@limiter.limit("60/minute")
+@limiter.limit("60/minute", key_func=handoff_redeem_address)
 async def app_handoff_redeem(
     *, request: Request, session: SessionDep, app: AppDep, body: AppHandoffRedeem
 ) -> SessionLoginResponse:

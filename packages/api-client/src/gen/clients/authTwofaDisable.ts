@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthTwofaDisable.js";
 
 /**
- * @description Disable 2FA after confirming the account password and an authenticator or recovery code. An account with no password (it signs in with email codes) sends email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.
+ * @description Disable 2FA. Needs "Confirm it's you" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the full proof in the body instead: the account password and an authenticator or recovery code (for an account with no password, email_code from POST /auth/users/me/security/2fa/code), so a lost authenticator can be removed.
  * @summary Disable 2FA
  * {@link /api/v1/auth/users/me/security/2fa/disable}
  */

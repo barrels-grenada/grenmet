@@ -22,6 +22,13 @@ test("a staff member signs in and reaches the products desk and the register", a
   account,
   stagingDomain,
 }) => {
+  // The release gate sets STAGING_REQUIRE_ACCOUNT=1: a missing account is a
+  // failure there, never a skip that lets an unverified tree pass (#3436).
+  if (!account && process.env.STAGING_REQUIRE_ACCOUNT === "1") {
+    throw new Error(
+      "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
+    );
+  }
   test.skip(!account, "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set");
   if (!account) return;
   const errors = watchPageErrors(page);

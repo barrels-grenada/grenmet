@@ -54,7 +54,7 @@ export function capDeletePredefinedAreaMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Deletes a saved geographic area. Refused (409) while a published alert uses it.
+ * @description Deletes a saved geographic area. Refused (409) while a published alert uses it. Needs `cap.areas.manage`.
  * @summary Delete a predefined CAP area
  * {@link /api/v1/cap/areas/predefined/:area_id}
  */

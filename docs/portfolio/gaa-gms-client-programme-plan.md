@@ -6,7 +6,7 @@
 **Institutional authority:** Grenada Airports Authority  
 **Meteorological authority:** Grenada Meteorological Service  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-18
+**Last updated:** 2026-12-11
 
 ## Current delivery focus — 7 October 2026
 
@@ -40,11 +40,12 @@ record. See [ADR-0018](../adr/0018-modular-access-and-onboarding.md) and the
 
 ## Purpose and programme shape
 
-September execution is amended by the [23 September delivery plan](gaa-gms-september-delivery.md).
-It activates Staff, GrenMet Operations, People, Clean and Quality, with Clean
-and Quality released only after acceptance. Earlier Janitor → Bus → PWA
-sequencing below remains historical context where it conflicts with that plan.
-The [readiness ledger](../operations/launch-readiness-coverage.md) holds current
+September 2026 execution followed the
+[23 September delivery plan](../archive/gaa-gms-september-delivery.md)
+(archived). Earlier Janitor → Bus → PWA sequencing below remains historical
+context where it conflicts with the current focus above or with
+[ADR-0079](../adr/0079-airport-and-met-ecosystem.md).
+The [readiness ledger](../archive/launch-readiness-coverage.md) holds current
 journey evidence; HR/People implementation is assigned to a separate model.
 
 This plan coordinates Barrels delivery for GAA while keeping two programmes
@@ -95,7 +96,7 @@ acceptance gate pass.
 
 ### Workstream register
 
-The [GMS operating baseline](../operations/gms-operating-baseline.md) records
+The [GMS operating baseline](../archive/gms-operating-baseline.md) records
 user-confirmed practice as of 2026-09-10 and the ordered acceptance checklist.
 It distinguishes operational practice from repository implementation and
 unverified deployment. DigitalOcean is the interim hosting choice until an AWS
@@ -137,8 +138,8 @@ operational acceptance.
 
 ### National CAP authoring implementation
 
-The user-authorized draft composer now offers 182 national event suggestions
-across 29 families, editable category selections, custom events and explicit
+The user-authorized draft composer offers 182 national event suggestions
+across 29 families (`apps/api/fastapi/src/cap/catalogue.py`), editable category selections, custom events and explicit
 assessment defaults. Contact defaults are meteorology@gaa.gd and
 1-473-444-4142. This uses the existing API and is not deployment or operational
 acceptance. Authority governance, approved rules and channel-specific public
@@ -162,7 +163,7 @@ Detailed requirements remain in the GMS
 
 ### Masterlist evidence for existing workstreams
 
-The [GMS masterlist adoption brief](../operations/gms-masterlist-adoption.md)
+The [GMS masterlist adoption brief](../archive/gms-masterlist-adoption.md)
 provides an extracted 85-entry institutional document inventory, candidate
 procedure crosswalk and bounded delivery slices for document control,
 product traceability, handover and corrective actions. Use it to refine the
@@ -174,7 +175,7 @@ Instrument records should first map to the existing SURFACE capabilities.
 
 ### CMO evidence and reporting delivery
 
-The [feature implementation brief](../products/gms-evidence-library-implementation.md) turns the [2025–2026 PDF review](../internal/gms-product-strategy-and-roadmap.md#extracted-20252026-evidence-and-implementation-consequences) into bounded features within existing workstreams. These are specified additions awaiting implementation and institutional acceptance.
+The [feature implementation brief](../products/gms-evidence-library-implementation.md) turns the [2025–2026 PDF review](../archive/gms-product-strategy-and-roadmap.md#extracted-20252026-evidence-and-implementation-consequences) into bounded features within existing workstreams. These are specified additions awaiting implementation and institutional acceptance.
 
 | Horizon | Workstream and deliverable | Acceptance gate |
 | --- | --- | --- |
@@ -184,7 +185,7 @@ The [feature implementation brief](../products/gms-evidence-library-implementati
 | Later, impact/partner reporting | CMO-04–05 event evidence and annual impact-report export under F33/E09; manually reviewed reporting may begin earlier | Meteorological/partner owners validate a sample event and report before automation; preserve source claims and actual submission evidence. |
 | After accepted library pilot | CMO-06 source refresh and review queue | New/changed PDFs enter review, previous revisions remain traceable, and recurring review/support capacity is assigned. |
 
-These additions retain Programme A sequencing and reuse the staff portal, SURFACE and existing publication systems. The 2026 CMO reporting dates inform preparation, not software release promises. No external submission is scheduled or authorized by this plan. The historical May roadmap remains a snapshot; current delivery is recorded here.
+These additions retain Programme A sequencing and reuse the staff portal, SURFACE and existing publication systems. The 2026 CMO reporting dates inform preparation, not software release promises. No external submission is scheduled or authorized by this plan. The historical [May roadmap](../archive/roadmap.md) remains a snapshot; current delivery is recorded here.
 
 ## Programme B — GAA Staff and Operations Platform
 
@@ -226,14 +227,14 @@ gate.
 
 | Capability | Current evidence | Horizon | Pilot gate |
 | --- | --- | --- | --- |
-| Organisation and access model | Department-scoped roles exist; organisation/application dimensions are designed but not implemented | Now | Approved hierarchy and access matrix; no cross-department visibility leakage |
+| Organisation and access model | Organisations, memberships and app entitlements built ([ADR-0022](../adr/0022-platform-organisations-and-memberships.md)); module role bundles, scoped grants and organisation-owned work accounts decided in [ADR-0080](../adr/0080-barrels-access-model.md), not built beyond its Evidence section | Now | Approved hierarchy and access matrix; no cross-department visibility leakage |
 | Employee registry and profile | FastAPI HR models and staff portal profile/user surfaces | Now | GMS pilot roster reconciles to named staff ownership and joiner/leaver procedure |
 | Roster and approval workflow | Substantial API/web implementation and tests | Now | Representative duty cycles, leave, exchanges, timesheets, and approvals pass UAT |
-| Audit, documents, and notifications | Audit/document behavior partial; notifications mostly planned | Next | Required actions are traceable and users receive reliable, accessible notifications |
-| Attendance/time-check | Architecture direction only | Next | GMS pilot proves shift matching, corrections, device fallback, and privacy rules |
+| Audit, documents, and notifications | Audit and HR documents exist; the `notifications` domain provides an in-app inbox and email | Next | Required actions are traceable and users receive reliable, accessible notifications |
+| Attendance/time-check | Clock punches and terminal imports built in `src/hr/attendance` ([ADR-0040](../adr/0040-staff-attendance.md)) | Next | GMS pilot proves shift matching, corrections, device fallback, and privacy rules |
 | Staff requests | Planned shared-workflow module | Later | Routing, service levels, ownership, and naming approved; never conflated with event tickets |
-| Janitorial operations | Existing portal prototype/data surface; first selected PWA | Next, after shared foundation | Janitorial department validates phone-first tasks, exceptions, reporting, and no-phone fallback |
-| Staff transport | Existing portal prototype/data surface; second selected PWA | Next, after Janitor pilot | Transport validates schedules, eligibility, sign-up, exceptions, and operational ownership |
+| Janitorial operations | Portal pages in `apps/web/gaa-admin`; the Janitor crew app (`apps/pwa/janitor`) is a scaffold and, since ADR-0079, a Barrels product whose first customer is a janitorial contractor serving the airport | Next, after shared foundation | Janitorial department validates phone-first tasks, exceptions, reporting, and no-phone fallback |
+| Staff transport | Portal pages in `apps/web/gaa-admin`; the Bus crew app is planned as a Barrels product (ADR-0079) | Next, after Janitor pilot | Transport validates schedules, eligibility, sign-up, exceptions, and operational ownership |
 | Payroll readiness | Deferred | Explore | GAA decides export versus in-platform computation after attendance and leave data prove reliable |
 
 ### Department rollout
@@ -295,6 +296,7 @@ Each active milestone records:
 - go, hold, revise, or stop decision.
 
 Review programme status jointly at least quarterly and after every safety
-exercise, operational pilot, or department rollout. The unsigned GMS charter,
-DTO Terms of Reference, and incomplete July 2026 report remain planning or
-reporting inputs—not approval evidence—until completed by their authorities.
+exercise, operational pilot, or department rollout. The GMS charter, DTO Terms
+of Reference, and July 2026 report (all held privately by the owner) are
+planning or reporting inputs, not approval evidence, until their authorities
+complete them.

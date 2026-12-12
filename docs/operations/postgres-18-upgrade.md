@@ -2,7 +2,7 @@
 
 **Status:** Staging runs PostgreSQL 18 since 2026-11-14. Production is still on 17 and moves with the owner present  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-11  
 
 How the core database moves from PostgreSQL 17 to 18 without losing data. A database
 major version is a one-way change for the data files, so each environment moves in an
@@ -185,7 +185,7 @@ release. A wrong ref fails that job, visibly, and nothing runs on the droplet.
    soon as a run ends, whether it succeeded or failed. Tracked in
    [issue #1371](https://github.com/barrels-grenada/grenmet/issues/1371).
 10. Repeat steps 2 to 9 for production, from the release tag that contains this change,
-    with the owner present. Not done yet (2026-11-14): production is still on 17.
+    with the owner present. Not done yet (checked 2026-12-11): production is still on 17.
 
 If the PostGIS extension is ever installed (not today), add `ALTER EXTENSION postgis
 UPDATE;` in each database that has it after the restore.

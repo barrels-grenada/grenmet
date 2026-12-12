@@ -42,8 +42,8 @@
         "useErrorCause": "off",
         "useFilenamingConvention": "off",
         "useBlockStatements": "off",
-        "useTemplate": "warn",
-        "noNestedTernary": "warn",
+        "useTemplate": "error",
+        "noNestedTernary": "error",
         "noProcessEnv": "error",
         "useImportsFirst": "off", // adopt separately
         "useNamedCaptureGroup": "off", // adopt separately
@@ -55,7 +55,7 @@
         "noBarrelFile": "off"
       },
       "a11y": {
-        "noSvgWithoutTitle": "warn",
+        "noSvgWithoutTitle": "error",
         "noLabelWithoutControl": "off" // adopt separately
       },
       "correctness": {
@@ -67,6 +67,8 @@
       "complexity": {
         "noRedundantDefaultExport": "off",
         "useArrayFind": "off",
+        // Stays a warning on purpose: 42 functions exceed 20 and each needs a
+        // real refactor, not a mechanical fix (#3272). Warnings do not fail CI.
         "noExcessiveCognitiveComplexity": {
           "level": "warn",
           "options": { "maxAllowedComplexity": 20 }
@@ -77,7 +79,7 @@
         "noUnnecessaryConditions": "off",
         "noLeakedRender": "off",
         "noEqualsToNull": "off",
-        "noConsole": "warn",
+        "noConsole": "error",
         "useBaseline": "off", // adopt separately
         "noDuplicateSelectors": "off" // adopt separately
       }

@@ -273,6 +273,7 @@ _APPEND_ONLY = (
     ("commerce.price", "price_append_only"),
     ("commerce.sale", "sale_append_only"),
     ("commerce.sale_line", "sale_line_append_only"),
+    ("aviationmet.transmission", "transmission_append_only"),
 )
 _clear_sql: str | None = None
 
@@ -320,7 +321,8 @@ def _expected_category_rows() -> set[tuple[object, ...]]:
         / "2026-10-22_events_taxonomy.py"
     )
     spec = importlib.util.spec_from_file_location("events_taxonomy_seed", path)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     rows: set[tuple[object, ...]] = set()
@@ -462,6 +464,30 @@ async def db_async(test_database: None) -> AsyncGenerator[AsyncSession]:
 
 
 @pytest.fixture(autouse=True)
+def _open_payment_confirmation(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Let tests that save a studio's payment fields (#3618) or the business's WiPay
+    account (#3672) reach the route's own logic: each would otherwise need a session
+    that confirmed it's you. A test of the check carries
+    ``@pytest.mark.real_payment_confirmation``
+    (``tests/bookings/test_profile_payment_confirmation.py``,
+    ``tests/payments/test_merchant_account_confirmation.py``)."""
+    if request.node.get_closest_marker("real_payment_confirmation"):
+        return
+
+    async def confirmed(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(
+        "src.bookings.confirmation.require_payment_settings_confirmation", confirmed
+    )
+    monkeypatch.setattr(
+        "src.payments.confirmation.require_merchant_account_confirmation", confirmed
+    )
+
+
+@pytest.fixture(autouse=True)
 def _open_step_up_gate(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[None]:
@@ -476,10 +502,14 @@ def _open_step_up_gate(
         return
     from src.auth import step_up
     from src.dependencies import (
+        CurrentUser,
+        SessionDep,
+        TokenDep,
         get_current_active_superuser,
         get_current_mfa_superuser,
         get_step_up_superuser,
         require_console_step_up,
+        require_holder_step_up,
     )
 
     async def no_step_up(*_args: object, **_kwargs: object) -> None:
@@ -498,11 +528,31 @@ def _open_step_up_gate(
         else get_current_active_superuser
     )
     app.dependency_overrides[require_console_step_up] = open_console_gate
+    # The keyed variant for routes that hold a global key (#3424): its key check stays.
+    # Under ``mfa_step_up_gate`` a superuser keeps the authenticator and MFA-session
+    # checks and only the step-up stamp is skipped.
+    if request.node.get_closest_marker("mfa_step_up_gate"):
+
+        async def mfa_holder_gate(
+            current_user: CurrentUser, session: SessionDep, token: TokenDep
+        ) -> None:
+            from src.auth import privileged_mfa, superuser_mfa
+
+            if current_user.is_superuser:
+                superuser_mfa.require_superuser_mfa(current_user)
+                await privileged_mfa.require_mfa_session(
+                    session, current_user, token=token
+                )
+
+        app.dependency_overrides[require_holder_step_up] = mfa_holder_gate
+    else:
+        app.dependency_overrides[require_holder_step_up] = open_console_gate
     try:
         yield
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
         app.dependency_overrides.pop(require_console_step_up, None)
+        app.dependency_overrides.pop(require_holder_step_up, None)
 
 
 @pytest.fixture

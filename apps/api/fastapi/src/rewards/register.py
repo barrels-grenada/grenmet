@@ -22,12 +22,16 @@ DOMAIN = Domain(
         ),
         # Organisation API-key scopes (ADR-0029): the key is the scope.
         PermissionDef(
-            "rewards.read", "API key: read Barrels Rewards data", binding="organisation"
+            "rewards.read",
+            "API key: read Barrels Rewards data",
+            binding="organisation",
+            entitlement="rewards",
         ),
         PermissionDef(
             "rewards.write",
             "API key: change Barrels Rewards data",
             binding="organisation",
+            entitlement="rewards",
         ),
     ),
 )

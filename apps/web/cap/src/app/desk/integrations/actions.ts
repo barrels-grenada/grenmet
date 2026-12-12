@@ -16,7 +16,7 @@ import { describeDeskError } from "@/lib/desk/errors";
 import { parseUuid } from "@/lib/desk/uuid";
 
 /**
- * Each action checks the gate and `cap.integrations.manage` here (a server action
+ * Each action checks the gate and `cap.webhooks.manage` here (a server action
  * is a public POST endpoint), then FastAPI checks the same key again.
  * The create result is the only place the signing secret ever reaches the browser.
  */
@@ -26,7 +26,7 @@ export async function createWebhook(
   const parsed = capWebhookCreateSchema.safeParse(input);
   if (!parsed.success)
     return failedAction(validationError(parsed.error.issues));
-  const result = await runDeskAction("integrationsManage", (token) =>
+  const result = await runDeskAction("webhooksManage", (token) =>
     createCapWebhook(token, parsed.data)
   );
   return result;
@@ -41,7 +41,7 @@ export async function updateWebhook(
   const parsed = capWebhookUpdateSchema.safeParse(input);
   if (!parsed.success)
     return failedAction(validationError(parsed.error.issues));
-  const result = await runDeskAction("integrationsManage", (token) =>
+  const result = await runDeskAction("webhooksManage", (token) =>
     updateCapWebhook(token, id, parsed.data)
   );
   return result;

@@ -1,4 +1,3 @@
-# ruff: noqa: ARG001  (pytest fixtures requested for their side effects)
 """Provider adapters: the live-key refusal, signatures and the Stripe test-mode client."""
 
 import inspect
@@ -25,6 +24,7 @@ from src.payments.providers import stripe as stripe_module
 from src.payments.providers.base import EventKind
 from src.payments.providers.manual import ManualProvider
 from src.payments.providers.stripe import StripeProvider, verify_signature
+from tests.naive_time import naive_utc
 from tests.payments.conftest import (
     WEBHOOK_SIGNING_KEY,
     StripeStub,
@@ -144,9 +144,8 @@ def test_signature_accepts_any_matching_v1_for_a_rotated_secret() -> None:
     )
 
 
-def test_verify_callback_uses_a_case_insensitive_header_and_normalises(
-    stripe_env: StripeStub,
-) -> None:
+@pytest.mark.usefixtures("stripe_env")
+def test_verify_callback_uses_a_case_insensitive_header_and_normalises() -> None:
     provider = StripeProvider()
     intent_id = uuid.uuid4()
     body, headers = signed(checkout_completed(intent_id))
@@ -161,7 +160,8 @@ def test_verify_callback_uses_a_case_insensitive_header_and_normalises(
     assert event.payment_ref == "pi_test_1"
 
 
-def test_unpaid_or_unknown_events_are_ignored(stripe_env: StripeStub) -> None:
+@pytest.mark.usefixtures("stripe_env")
+def test_unpaid_or_unknown_events_are_ignored() -> None:
     provider = StripeProvider()
     unpaid = checkout_completed(uuid.uuid4())
     unpaid["data"]["object"]["payment_status"] = "unpaid"
@@ -203,7 +203,7 @@ async def test_create_payment_can_end_the_checkout_at_a_time(
 ) -> None:
     intent = _intent(provider_ref=None)
     # Naive UTC, as every stored time is; Stripe takes Unix seconds.
-    await StripeProvider().create_payment(intent, expires_at=datetime(2026, 11, 27, 9))
+    await StripeProvider().create_payment(intent, expires_at=naive_utc(2026, 11, 27, 9))
     assert stripe_env.form()["expires_at"] == str(
         int(datetime(2026, 11, 27, 9, tzinfo=UTC).timestamp())
     )
@@ -344,8 +344,9 @@ def test_return_addresses_never_come_from_the_request() -> None:
     ]
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_provider_errors_become_502_without_leaking_detail(
-    monkeypatch: pytest.MonkeyPatch, stripe_env: StripeStub
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def explode(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down", request=request)
@@ -391,8 +392,9 @@ async def test_refund_always_sends_the_full_balance_marker(
     assert stripe_env.form()["metadata[requested_full_balance]"] == "true"
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_a_stripe_idempotency_mismatch_is_a_409_not_a_502(
-    monkeypatch: pytest.MonkeyPatch, stripe_env: StripeStub
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def mismatch(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(

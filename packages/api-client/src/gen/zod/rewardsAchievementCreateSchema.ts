@@ -11,5 +11,5 @@ export const rewardsAchievementCreateSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(500).optional().default(""),
   rule_type: achievementRuleSchema,
-  parameters: z.looseObject({}).optional().default({}),
+  parameters: z.looseObject({}).optional(),
 });

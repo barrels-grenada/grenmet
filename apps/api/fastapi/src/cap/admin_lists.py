@@ -201,7 +201,7 @@ async def list_predefined_areas(
 async def create_predefined_area(
     *, session: AsyncSession, current_user: User, payload: CapPredefinedAreaCreate
 ) -> CapPredefinedAreaPublic:
-    require_permission(current_user=current_user, permission_key="cap.settings.manage")
+    require_permission(current_user=current_user, permission_key="cap.areas.manage")
     if await _name_is_taken(session=session, name=payload.name, exclude_id=None):
         raise CapPredefinedAreaNameTakenError()
     area = CapPredefinedArea(
@@ -260,7 +260,7 @@ async def update_predefined_area(
     payload: CapPredefinedAreaUpdate,
 ) -> CapPredefinedAreaPublic:
     """Edit a saved area. Alerts keep the geometry they copied when they used it."""
-    require_permission(current_user=current_user, permission_key="cap.settings.manage")
+    require_permission(current_user=current_user, permission_key="cap.areas.manage")
     area = await session.get(CapPredefinedArea, area_id)
     if area is None:
         raise CapPredefinedAreaNotFoundError()
@@ -302,7 +302,7 @@ async def delete_predefined_area(
     Drafts and other unpublished alerts keep their copied geometry; only their
     link to the saved area is cleared.
     """
-    require_permission(current_user=current_user, permission_key="cap.settings.manage")
+    require_permission(current_user=current_user, permission_key="cap.areas.manage")
     # Row lock: the check, the unlink and the delete run as one unit, so a draft
     # saving a reference to this area cannot interleave between them.
     area = await session.get(CapPredefinedArea, area_id, with_for_update=True)
@@ -374,9 +374,7 @@ async def create_webhook(
     *, session: AsyncSession, current_user: User, payload: CapWebhookCreate
 ) -> CapWebhookCreated:
     """Register a webhook target. The signing secret is generated here and returned once."""
-    require_permission(
-        current_user=current_user, permission_key="cap.integrations.manage"
-    )
+    require_permission(current_user=current_user, permission_key="cap.webhooks.manage")
     await validate_webhook_url(payload.url)
     secret = secrets.token_urlsafe(32)
     row = CapWebhook(
@@ -413,9 +411,7 @@ async def update_webhook(
     payload: CapWebhookUpdate,
 ) -> CapWebhookPublic:
     """Rename, retarget or disable (``status: INACTIVE``) a webhook. Never returns the secret."""
-    require_permission(
-        current_user=current_user, permission_key="cap.integrations.manage"
-    )
+    require_permission(current_user=current_user, permission_key="cap.webhooks.manage")
     row = await session.get(CapWebhook, webhook_id)
     if row is None:
         raise CapWebhookNotFoundError()
@@ -454,7 +450,7 @@ async def list_integrations(
     *, session: AsyncSession, current_user: User
 ) -> dict[str, list[dict[str, object]]]:
     require_permission(
-        current_user=current_user, permission_key="cap.integrations.manage"
+        current_user=current_user, permission_key="cap.integrations.read"
     )
     webhooks = (
         await session.execute(select(CapWebhook).order_by(CapWebhook.name).limit(100))

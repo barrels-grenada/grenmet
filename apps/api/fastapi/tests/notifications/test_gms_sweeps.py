@@ -788,7 +788,7 @@ async def test_new_nhc_product_tells_gms_staff_once(sources: AsyncSession) -> No
 
 
 class _Broken:
-    async def execute(self, *args: object, **kwargs: object) -> None:
+    async def execute(self, *_args: object, **_kwargs: object) -> None:
         raise RuntimeError("source down")
 
     scalar = execute

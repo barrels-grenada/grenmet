@@ -12,6 +12,13 @@ acceptance: the `membership_grant` table, role bundles and resolver
 (`src/organisations/team.py`, `apps/web/events/src/app/dash/team`). S4 (Bookings
 enforcement) and S5 are not built.
 
+Checked again 11 Dec 2026: S4 is built (Bookings routes check the `bookings.*`
+organisation keys through `require_org_permission`, `src/bookings/router.py`); S5
+(retiring the API-key scope aliases) is not. Also amended by
+[ADR-0064](0064-one-ticket-registry-for-all-tickets.md) (the `events.gates.manage`
+key) and [ADR-0080](0080-barrels-access-model.md) (role bundles in module manifests,
+scoped grants, organisation-defined roles).
+
 ## Context
 
 Organisation products (Barrels Events, Barrels Bookings) need finer roles than

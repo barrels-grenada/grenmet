@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-11
 
 Common development issues and how to fix them.
 
@@ -59,7 +59,7 @@ Causes and fixes:
 1. **Single sign-on not configured** — the app's `*_SSO_CLIENT_SECRET` must be set to the same value for the API and the web app (ADR-0017); a 503 from `/auth/callback` means it is missing.
 2. **`AUTH_APP_URL` wrong** — must point to where `web-auth` is running, e.g. `http://localhost:3000`.
 3. **`AUTH_ALLOWED_RETURN_HOSTS` missing or wrong** — in `web-auth`'s `.env.local`, this must include the host of the app you're redirecting back to, e.g. `localhost:3002`.
-4. **Session cookie not set** — open browser DevTools → Application → Cookies and check the app's own cookie (`admin_session`, `cms_session`, `events_session`; `auth_session` on auth) is present after sign-in.
+4. **Session cookie not set** — open browser DevTools → Application → Cookies and check the app's own cookie (for example `admin_session` on gaa-admin, `cms_session`, `events_session`, `auth_session` on auth; every name is in [env.md](./env.md)) is present after sign-in.
 
 ### `exchangeSessionForAccessToken` throws 401
 
@@ -69,7 +69,7 @@ The session token is invalid or expired. Fix:
 
 ### Sign-out doesn't redirect
 
-The `signOut()` client call posts to `/auth/logout` on the current app. Make sure the Route Handler exists at `src/app/api/auth/logout/route.ts` in the app. Check the network tab for a 404.
+The `signOut()` client call posts to `/auth/logout` on the current app. Make sure the Route Handler exists at `src/app/auth/logout/route.ts` in the app (it uses the helper in `packages/auth/src/server/account-routes.ts`). Check the network tab for a 404.
 
 ---
 
@@ -120,12 +120,12 @@ Turbo aggressively caches. Force a clean run:
 
 ```bash
 turbo run build --force   # ignore cache for this run
-pnpm clean                # nuclear option: removes all node_modules (destructive)
+pnpm clean                # removes the root node_modules only (git clean -xdf node_modules)
 ```
 
 ### `pnpm type-check` passes locally but CI fails
 
-Check that all env vars used in `turbo.json` `env` arrays are declared. If you added a new env var to an app's `env.ts`, add it to the `turbo.json` `build.env` (or `check.env`) for that package.
+Turbo hashes only the variables in the root `turbo.json` `globalEnv` (`NODE_ENV`, `NEXT_PUBLIC_*`, `SENTRY_PROJECT`) and in a package's own `turbo.json` task `env` (for example `apps/web/auth/turbo.json`), so a new variable listed in neither does not invalidate the cache. If a new variable in an app's `env.ts` changes its build, add it to that app's `turbo.json` `build.env`; see [env.md](./env.md#turbo-cache-and-env-vars).
 
 ---
 
@@ -220,11 +220,11 @@ If you added a new dep with `"package-name": "catalog:"` but didn't add the vers
 ### `node_modules` corruption after switching branches
 
 ```bash
-pnpm clean    # removes all node_modules via git clean -xdf
+pnpm clean    # removes the root node_modules only (git clean -xdf node_modules)
 pnpm install
 ```
 
-> Warning: `pnpm clean` is destructive — it removes all untracked files, not just `node_modules`.
+`pnpm clean` only touches `node_modules` paths; your untracked source files stay.
 
 ### `pnpm install` rewrites `pnpm-lock.yaml` on WSL (adds `@pnpm/exe`)
 
@@ -254,17 +254,11 @@ command -v pnpm                                                    # must not be
 pnpm install --frozen-lockfile && git diff --stat -- pnpm-lock.yaml   # must print nothing
 ```
 
-Until it is fixed, never commit that rewrite. Read `git diff pnpm-lock.yaml`
+Never commit that rewrite. Read `git diff pnpm-lock.yaml`
 first: if the only change is the `@pnpm/exe` importer entry and its package and
 snapshot blocks, `git checkout pnpm-lock.yaml` removes it. If you changed
 dependencies on purpose, or another agent's lockfile change is in the tree,
-delete just the `@pnpm/exe` blocks and keep the rest. Tracked in issue #432.
-
----
-
-If your issue isn't covered here, check the [Technical Overview](./technical-overview.md) for how the system fits together, or inspect the relevant app's `AGENTS.md` for app-specific context.
-
----
+delete just the `@pnpm/exe` blocks and keep the rest (issue #432, closed).
 
 ### `Required uv version ... does not match the running version`
 
@@ -276,6 +270,8 @@ may be outside the range. Install the pinned one:
 ```bash
 uv self update 0.13.8
 ```
+
+---
 
 ## Cloud sessions
 
@@ -297,3 +293,6 @@ Node is below `engines.node`, or pnpm re-exec'd into a placeholder tool shim. Th
 
 Both are side effects of tools run outside the bootstrap. Restore the lockfile with `git checkout -- pnpm-lock.yaml`; `dump.rdb` is now ignored, but start Redis with `--dir /tmp --save ""`.
 
+---
+
+If your issue isn't covered here, check the [Technical Overview](./technical-overview.md) for how the system fits together, or inspect the relevant app's `AGENTS.md` for app-specific context.

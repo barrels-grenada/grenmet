@@ -16,11 +16,13 @@ import { fileURLToPath } from "node:url";
 
 import { changedPaths } from "./changed-paths.mjs";
 import { promotionVerified } from "./promotion-verified.mjs";
+import { queueVerified } from "./queue-verified.mjs";
 import { releaseScope, weatherImages, webImages } from "./release-scope.mjs";
 import {
   narrowJobs,
   runWebChecks,
   selectChecks,
+  webReadsPath,
   writeShadowRecord,
 } from "./select-checks.mjs";
 
@@ -212,6 +214,30 @@ export function selectCoverage(paths, mode = "affected") {
   );
 }
 
+// One vitest run per coverage app (#3267): web-coverage is the only job that
+// runs these apps (the `tests` job in ci-web.yml excludes them), so the matrix
+// must never be narrower than the web suite selection. Everything but a pull
+// request into dev runs every coverage app (dev pushes included). On such a
+// pull request the apps follow the image selection, except when the web suite
+// is selected for a reason images do not model: web tests read API sources and
+// the committed contract, ports.md, or the diff has a path no web image owns.
+// Then every coverage app runs. No web suite selected: none.
+const apiReadsDocs = (path) =>
+  webReadsPath.test(path) ||
+  path.startsWith("packages/api-client/") ||
+  path === "docs/ports.md";
+export function narrowCoverage(coverage, jobs, paths = [], pullRequest = true) {
+  if (!jobs.webtests) return [];
+  const all = selectCoverage([], "full");
+  if (!pullRequest) return all;
+  const widen = paths.some(
+    (path) =>
+      apiReadsDocs(path) ||
+      (selectImages([path]).web.length === 0 && !nonCodePath(path))
+  );
+  return widen ? all : coverage;
+}
+
 // Job scope: which test suites a diff needs, beside the image checks above.
 // Only documentation and agent/editor configuration skip suites. The API and
 // web suites read each other's files (API tests read packages/gms and web
@@ -285,6 +311,34 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         : `Running every check: ${result.reason}`
     );
   }
+  // A dev push whose commit the merge queue already tested reuses that result
+  // (scripts/ci/queue-verified.mjs, #3286). No-op until the queue is on.
+  if (
+    requestedMode === "affected" &&
+    process.env.GITHUB_EVENT_NAME === "push" &&
+    process.env.GITHUB_REF === "refs/heads/dev"
+  ) {
+    const result = queueVerified({
+      git: (args) =>
+        execFileSync("git", args, {
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+        }),
+      gh: (args) =>
+        execFileSync("gh", args, {
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+        }),
+      repository,
+      sha: process.env.GITHUB_SHA,
+    });
+    verified = result.verified;
+    console.log(
+      verified
+        ? `Reusing the merge queue's checks: ${result.reason}.`
+        : `Running every check: ${result.reason}`
+    );
+  }
   const mode = requestedMode === "promotion" ? "full" : requestedMode;
   appendFileSync(output, `verified=${JSON.stringify(verified)}\n`);
   if (verified) {
@@ -317,6 +371,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     jobs = narrowJobs(selectJobs(paths, mode), paths, event, mode, rollout);
     // Type Check and Peer Dependencies skip only for a docs-only pull request
     // into dev (#3140); the dev push keeps them, as promotion requires.
+    coverage = narrowCoverage(
+      coverage,
+      jobs,
+      paths,
+      Boolean(event.pull_request?.base?.ref === "dev")
+    );
     webchecks = runWebChecks(paths, {
       mode,
       baseRef: event.pull_request?.base?.ref,

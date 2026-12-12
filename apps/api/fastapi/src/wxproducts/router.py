@@ -1,22 +1,31 @@
 import logging
 from collections import OrderedDict
 from datetime import UTC, date, datetime
+from functools import partial
 from typing import Annotated, Any, get_args
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Query, Response, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Query, Request, Response, status
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
-from src.exceptions import NotFoundError
+from src.audit import exports as audit_exports
+from src.auth.policy import require_permission
+from src.dependencies import SessionDep
+from src.exceptions import AppException, NotFoundError
+from src.openapi_responses import RateLimitedBody
+from src.rate_limit import account_address, limiter
+from src.streaming import release_before_streaming
+from src.utils import export_stream
 from src.utils.pdf_response import pdf_response
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
     advisories,
     aviation_rules,
+    export,
     forecast,
     forecast_pdf,
     guidance,
@@ -988,4 +997,96 @@ async def get_public_tropical_system(
                 TropicalSystemPublicEntry.model_validate(entry) for entry in entries
             ],
         }
+    )
+
+
+async def _finished(export_id: UUID, user_id: UUID, rows: int) -> None:
+    await audit_exports.record_done(
+        scope="wxproducts", export_id=export_id, actor_id=user_id, rows=rows
+    )
+
+
+@router.get(
+    "/wxproducts/export",
+    response_model=None,
+    status_code=200,
+    summary="Export published weather products",
+    description=(
+        "Streams every published product revision whose publication time is in "
+        "`start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON "
+        "with the same columns: product, kind, issue time, revision, action, "
+        "publication time, forecaster name and fields. Read-only; needs "
+        "`wxproducts.products.export`. Each export writes an audit entry when it starts."
+    ),
+    tags=["wxproducts"],
+    responses={
+        **STAFF_ERRORS,
+        403: {"model": AuthoringError, "description": "Export permission denied"},
+        429: {"model": RateLimitedBody, "description": "Too many exports"},
+        413: {"model": AuthoringError, "description": "Too many rows for one export"},
+        422: {"model": AuthoringError, "description": "Invalid range"},
+        200: {
+            "description": "The revisions",
+            "content": {
+                "text/csv": {"schema": {"type": "string"}},
+                "application/json": {"schema": {"type": "array", "items": {}}},
+            },
+        },
+    },
+)
+@limiter.limit("5/minute", key_func=account_address)
+async def export_products(
+    request: Request,
+    *,
+    author: AuthorDep,
+    app_session: SessionDep,
+    session: AuthoringSessionDep,
+    start: Annotated[datetime, Query(description="Inclusive start (with time zone)")],
+    end: Annotated[datetime, Query(description="Exclusive end (with time zone)")],
+    export_format: Annotated[
+        export_stream.ExportFormat, Query(alias="format")
+    ] = export_stream.ExportFormat.CSV,
+) -> StreamingResponse:
+    _ = request
+    require_permission(
+        current_user=author.user, permission_key="wxproducts.products.export"
+    )
+    export_stream.check_range(start, end)
+    try:
+        rows = await export.count(session, start, end, author.allowed_kinds)
+    except SQLAlchemyError, OSError, TimeoutError:
+        raise WeatherUnavailable()
+    if rows > export_stream.MAX_ROWS:
+        raise AppException("Too many rows for one export; choose a shorter range", 413)
+    export_id = uuid4()
+    user_id = author.user.id
+    await audit_exports.record_start(
+        app_session,
+        scope="wxproducts",
+        export_id=export_id,
+        actor_id=user_id,
+        values={
+            "format": export_format.value,
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "kinds": ",".join(sorted(author.allowed_kinds)),
+            "rows": rows,
+        },
+    )
+    await app_session.commit()
+    await release_before_streaming(app_session, session)
+    return StreamingResponse(
+        export.stream(
+            start,
+            end,
+            author.allowed_kinds,
+            export_format,
+            on_complete=partial(_finished, export_id, user_id),
+        ),
+        media_type=export_stream.MEDIA_TYPES[export_format],
+        headers={
+            **NO_STORE,
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'attachment; filename="gms-products.{export_format.value}"',
+        },
     )

@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Request, status
 
 from src.auth import security_proof, service, totp
+from src.auth.account_security import require_confirmation, require_recent_sign_in
 from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     TwoFactorActivatedPublic,
@@ -50,9 +51,14 @@ async def twofa_status(*, current_user: AccountUser) -> TwoFactorStatusPublic:
     description="Generate a new TOTP secret and provisioning URI. 2FA is not active "
     "until a code is confirmed via /auth/users/me/security/2fa/activate. For a "
     "privileged account a one-time code is emailed to the account, and activation "
-    "needs it as email_code (email_code_required is true).",
+    "needs it as email_code (email_code_required is true). Needs a recent sign-in or "
+    '"Confirm it\'s you" from the last 10 minutes (403 `recent_sign_in_required`).',
     responses={
         **AUTHENTICATED,
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+        },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
             "description": "Too many attempts; try again later",
@@ -68,6 +74,7 @@ async def twofa_setup(
     token: TokenDep,
 ) -> TwoFactorSetupResponse:
     _ = request  # the rate limiter reads it
+    await require_recent_sign_in(session, current_user, token)
     keep_session_id = session_id_from_token(token)
     secret = await service.begin_totp_setup(
         session=session, user=current_user, keep_session_id=keep_session_id
@@ -127,10 +134,16 @@ async def twofa_activate(
     "/disable",
     response_model=TwoFactorStatusPublic,
     summary="Disable 2FA",
-    description="Disable 2FA after confirming the account password and an authenticator "
-    "or recovery code. An account with no password (it signs in with email codes) sends "
-    "email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.",
+    description='Disable 2FA. Needs "Confirm it\'s you" (POST /auth/users/me/confirm) from the last '
+    "10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or "
+    "the full proof in the body instead: the account password and an authenticator or "
+    "recovery code (for an account with no password, email_code from POST "
+    "/auth/users/me/security/2fa/code), so a lost authenticator can be removed.",
     responses={
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+        },
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
             "description": "Incorrect password, emailed code or authenticator code",
@@ -147,18 +160,36 @@ async def twofa_disable(
     request: Request,
     session: SessionDep,
     current_user: RateLimitedOwnAccountAnyUser,
+    token: TokenDep,
     payload: TwoFactorDisableRequest,
 ) -> TwoFactorStatusPublic:
     _ = request  # the rate limiter reads it
-    # Password and factor checks, with their lockouts (#1533), live in the service.
-    await service.verify_disable_proof(
-        session=session,
-        user=current_user,
-        password=payload.password,
-        code=payload.code,
-        email_code=payload.email_code,
-    )
-    current_user.mfa_recovery_hashes = []
+    if payload.code is None and (payload.password or payload.email_code):
+        raise AppException(
+            "Send the authenticator code with the password or emailed code.",
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    if payload.code is None:
+        await require_confirmation(session, current_user, token)
+    else:
+        # The full proof in the body (the password and an authenticator or recovery
+        # code) stands in for the confirm stamp, so someone who signed in with a
+        # recovery code after losing the app can still turn two-step off. It is checked
+        # with its lockouts (#1533) in the service.
+        await service.verify_disable_proof(
+            session=session,
+            user=current_user,
+            password=payload.password,
+            code=payload.code,
+            email_code=payload.email_code,
+        )
+    if not current_user.totp_enabled:
+        # Nothing to turn off: no false audit row or notice (#3083).
+        raise AppException(
+            "Two-step verification is already off.", status.HTTP_400_BAD_REQUEST
+        )
+    # ``disable_totp`` decides about the recovery codes: a passkey that still counts
+    # keeps them (ADR-0082 decision 7), otherwise they are cleared.
     await service.disable_totp(session=session, user=current_user)
     return TwoFactorStatusPublic(enabled=False)
 

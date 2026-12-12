@@ -12,7 +12,7 @@ import {
 const NOW = Date.parse("2026-12-06T00:00:00Z");
 const DATA_NOTICE = /untrusted PR data/u;
 
-// A fake gh: PR 1 and 2 share a finding; PR 3 has a CodeRabbit comment.
+// A fake gh: PR 1 and 2 share a finding; PR 3 has only an inline bot comment, which is no longer read.
 function fakeGh({ existingIssue = false } = {}) {
   const calls = [];
   const gh = (args) => {
@@ -43,12 +43,12 @@ test("classify sorts a finding into kinds", () => {
   assert.deepEqual(classify("all fine"), []);
 });
 
-test("collect reads Verdict comments and CodeRabbit inline comments only", () => {
+test("collect reads trusted Verdict comments only; inline bot comments are ignored", () => {
   const { gh } = fakeGh();
   const entries = collect(gh, 14, NOW);
   const prs = (id) => [...entries.find((e) => e.kind.id === id).prs].sort();
   assert.deepEqual(prs("mangled-workflow-expression"), [1, 2]);
-  assert.deepEqual(prs("unbounded-size"), [3]);
+  assert.deepEqual(prs("unbounded-size"), []);
   assert.deepEqual(prs("duplicated-script"), []);
 });
 
@@ -91,7 +91,7 @@ test("issue dedupe searches open and closed issues by this account", () => {
   assert.match(list[list.indexOf("--search") + 1], /in:title/u);
 });
 
-test("only trusted Verdict authors and the exact CodeRabbit login count", () => {
+test("only trusted Verdict authors count, never an inline bot or lookalike", () => {
   const gh = (args) => {
     const joined = args.join(" ");
     if (joined.startsWith("pr list")) return "5\n";

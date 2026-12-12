@@ -51,7 +51,6 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
         "src.auth.outbox_handlers",
         "src.notifications.outbox_handlers",
         "src.rewards.outbox_handlers",
-        "src.subscriptions.app_open",
         "src.content_distribution.outbox_handlers",
         *worker_modules(),
     ):
@@ -141,7 +140,6 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
         "src.auth.outbox_handlers",
         "src.notifications.outbox_handlers",
         "src.rewards.outbox_handlers",
-        "src.subscriptions.app_open",
         "src.content_distribution.outbox_handlers",
         *worker_modules(),
     ):

@@ -12,7 +12,9 @@ const MAX_RETRY_SECONDS = 3600;
 export type Problem =
   | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number }
   | { readonly kind: "wrong-code" }
+  | { readonly kind: "authenticator-needed" }
   | { readonly kind: "forbidden" }
+  | { readonly kind: "no-access" }
   | { readonly kind: "not-found" }
   | { readonly kind: "refused" }
   | { readonly kind: "conflict" }
@@ -28,6 +30,7 @@ export type Outcome<T> =
   | { readonly ok: false; readonly problem: Problem };
 
 interface HttpError extends Error {
+  readonly data?: unknown;
   readonly response: Response;
   readonly status: number;
 }
@@ -62,6 +65,14 @@ export function isHttpError(error: unknown): error is HttpError {
   );
 }
 
+/** The server's own wording for a refusal, or empty. */
+export function detailOf(data: unknown): string {
+  if (typeof data !== "object" || data === null || !("detail" in data)) {
+    return "";
+  }
+  return typeof data.detail === "string" ? data.detail : "";
+}
+
 function hasName(error: unknown, names: readonly string[]): boolean {
   return (
     typeof error === "object" &&
@@ -88,13 +99,18 @@ function retryAfterSeconds(response: Response): number {
 export function problemOf(
   error: unknown,
   area: string,
-  context: "sign-in" | "till" = "sign-in"
+  context: "sign-in" | "verify" | "till" = "sign-in"
 ): Problem {
   if (isHttpError(error)) {
     switch (error.status) {
       case 400:
-        return context === "till"
-          ? { kind: "refused" }
+        if (context === "till") {
+          return { kind: "refused" };
+        }
+        // The server's own wording for a missing or wrong authenticator code
+        // (`_require_totp`); the emailed code is still good, so say so.
+        return detailOf(error.data).includes("Two-factor")
+          ? { kind: "authenticator-needed" }
           : { kind: "wrong-code" };
       case 409:
         return { kind: "conflict" };
@@ -103,7 +119,11 @@ export function problemOf(
       case 401:
         return { kind: "session-ended" };
       case 403:
-        return { kind: "forbidden" };
+        // At sign-in a refusal means the account has no role for this app (the
+        // server does not self-enrol); elsewhere it is a refused action.
+        return context === "verify"
+          ? { kind: "no-access" }
+          : { kind: "forbidden" };
       case 404:
         return { kind: "not-found" };
       case 429:
@@ -137,7 +157,7 @@ export function problemOf(
 export function failed(
   error: unknown,
   area: string,
-  context: "sign-in" | "till" = "sign-in"
+  context: "sign-in" | "verify" | "till" = "sign-in"
 ): { ok: false; problem: Problem } {
   return { ok: false, problem: problemOf(error, area, context) };
 }
@@ -147,8 +167,12 @@ export function problemMessage(problem: Problem): string {
   switch (problem.kind) {
     case "rate-limited":
       return `Too many tries. Try again in ${problem.retryAfterSeconds} seconds.`;
+    case "authenticator-needed":
+      return "Enter the code from your authenticator app (or a recovery code), as well as the code from the email.";
     case "wrong-code":
       return "That code is wrong or has expired. Check the email and try again.";
+    case "no-access":
+      return "This account doesn't have access to Shop Keeper yet. Ask the business owner to add you.";
     case "forbidden":
       return "Your role does not allow this. Ask the business owner.";
     case "not-found":

@@ -392,7 +392,8 @@ async def test_net_pay_never_goes_below_zero(
         f"{API}/me/deductions/{created.json()['id']}/confirmation", headers=own
     )
     mine = (await async_client.get(f"{API}/me/deductions", headers=own)).json()["data"]
-    assert mine and all("amount" not in key for key in mine[0])
+    assert mine
+    assert all("amount" not in key for key in mine[0])
     await async_client.post(f"{API}/periods/{period_id}/computation", headers=headers)
     row = (await _summary(async_client, headers, period_id))["employees"][0]
     assert row["net_minor"] == 0
@@ -682,7 +683,7 @@ async def test_approvers_are_counted_across_every_workflow_instance(
 async def test_refresh_needs_read_amounts_and_shows_no_money(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    headers, approver, period_id, nis_id, tables = await _approved_period(
+    _headers, _approver, period_id, _nis_id, _tables = await _approved_period(
         async_client, db_async
     )
     ops, _, _ = await departments(db_async)
@@ -701,7 +702,8 @@ async def test_refresh_needs_read_amounts_and_shows_no_money(
         f"{API}/periods/{period_id}/table-state-refresh", headers=issuer
     )
     assert done.status_code == 200, done.text
-    assert "amount" not in done.text and "minor" not in done.text  # quantities only
+    assert "amount" not in done.text
+    assert "minor" not in done.text
     # A closed period is refused cleanly, and the database agrees (defence in depth).
     await db_async.execute(
         text("UPDATE hr.pay_period SET status = 'CLOSED' WHERE id = :id"),

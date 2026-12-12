@@ -3,23 +3,34 @@ import type { DeskPermissions } from "@/lib/desk/permissions";
 
 export const ALL_PERMISSIONS: DeskPermissions = {
   approve: true,
+  areasManage: true,
+  cancel: true,
   create: true,
   edit: true,
   emergencyPublish: true,
+  escalate: true,
+  expire: true,
+  feedDelete: true,
   feedsManage: true,
-  integrationsManage: true,
+  importAlert: true,
+  integrationsRead: true,
   libraryManage: true,
   publish: true,
   read: true,
+  review: true,
   settingsManage: true,
   submit: true,
+  webhooksManage: true,
 };
 
 export const NO_ADMIN_PERMISSIONS: DeskPermissions = {
   ...ALL_PERMISSIONS,
+  areasManage: false,
+  feedDelete: false,
   feedsManage: false,
-  integrationsManage: false,
+  integrationsRead: false,
   settingsManage: false,
+  webhooksManage: false,
 };
 
 /** A signed-in staff gate. Pass overrides to remove a permission. */

@@ -66,7 +66,7 @@ function SavedAreas({ areas }: { areas: CapPredefinedAreaPublic[] }) {
 
 /**
  * Saved areas for every staff member, and a form to save a new one when the
- * account holds cap.settings.manage. Without it the form area says so plainly.
+ * account holds cap.areas.manage. Without it the form area says so plainly.
  * The API has no edit or delete for areas yet, so the list is not editable.
  */
 export function PredefinedAreaManager({
@@ -84,8 +84,8 @@ export function PredefinedAreaManager({
           <CreateArea />
         ) : (
           <p className="text-body-sm rounded-lg border p-4" role="status">
-            No access to save predefined areas. This needs the
-            cap.settings.manage permission.
+            No access to save predefined areas. This needs the cap.areas.manage
+            permission.
           </p>
         )}
       </section>

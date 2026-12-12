@@ -3,13 +3,13 @@ import type { MetadataRoute } from "next";
 import { env } from "@/lib/env";
 
 /**
- * The airport site is public and meant to be indexed. Only the sign-in
- * callbacks, the contact endpoint and the runtime config are kept out of search.
+ * The airport site is public and meant to be indexed. Only the container health
+ * document and the runtime config are kept out of search.
  */
-const PRIVATE_DISALLOW = ["/api/", "/auth/", "/runtime-env.js"];
+const PRIVATE_DISALLOW = ["/api/", "/runtime-env.js"];
 
-// Built from this environment's site address at request time (issue #1019).
-export const dynamic = "force-dynamic";
+// The site is a static export (output: "export"): written to out at build time.
+export const dynamic = "force-static";
 
 export default function robots(): MetadataRoute.Robots {
   return robotsRules({

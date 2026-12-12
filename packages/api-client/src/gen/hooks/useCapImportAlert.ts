@@ -46,7 +46,7 @@ export function capImportAlertMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Fetches or parses CAP XML from the supplied source and creates an alert draft. The endpoint is rate limited.
+ * @description Fetches or parses CAP XML from the supplied source and creates an alert draft. Needs `cap.alert.import`. The endpoint is rate limited.
  * @summary Import a CAP alert from a URL or pasted XML
  * {@link /api/v1/cap/alerts/import}
  */

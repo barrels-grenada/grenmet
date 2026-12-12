@@ -20,6 +20,8 @@ import {
   janitorialCreateZone,
   janitorialCreateZoneBodySchema,
   janitorialRevokeGrant,
+  janitorialSetContractorOrganisation,
+  janitorialSetContractorOrganisationBodySchema,
   janitorialUpdateArea,
   janitorialUpdateAreaBodySchema,
   janitorialUpdateBuilding,
@@ -73,6 +75,12 @@ export const saveContractor = (id: string | null, body: unknown) =>
         path: { contractor_id: id },
         body: janitorialUpdateContractorBodySchema.parse(body),
       }).unwrap();
+
+export const linkContractorOrganisation = (id: string, body: unknown) =>
+  janitorialSetContractorOrganisation({
+    path: { contractor_id: id },
+    body: janitorialSetContractorOrganisationBodySchema.parse(body),
+  }).unwrap();
 
 export const saveSection = (id: number | null, body: unknown) =>
   id === null

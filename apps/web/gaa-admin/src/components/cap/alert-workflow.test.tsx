@@ -1,6 +1,6 @@
 import { type CapAlertPublic, configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -293,9 +293,23 @@ it("hides review actions from users without the approve permission", async () =>
   ).not.toBeInTheDocument();
 });
 
-it("records an optional colleague review without changing the state", async () => {
+it("offers review to a review-only holder, not to an approve-only holder", async () => {
   setState("SUBMITTED");
   permissionKeys = ["cap.alert.approve"];
+  show();
+  await screen.findByRole("button", { name: "Record approval" });
+  expect(
+    screen.queryByRole("button", { name: "Mark reviewed" })
+  ).not.toBeInTheDocument();
+  cleanup();
+  permissionKeys = ["cap.alert.review"];
+  show();
+  await screen.findByRole("button", { name: "Mark reviewed" });
+});
+
+it("records an optional colleague review without changing the state", async () => {
+  setState("SUBMITTED");
+  permissionKeys = ["cap.alert.review"];
   let body: unknown;
   server.use(
     http.post(`${URL}/reviews`, async ({ request }) => {
@@ -314,6 +328,7 @@ it("records an optional colleague review without changing the state", async () =
 });
 
 it("cancels a published alert after confirming, and issuing a Cancel message", async () => {
+  permissionKeys = ["cap.alert.cancel"];
   setState("PUBLISHED");
   show();
   const cancel = await screen.findByRole("button", { name: "Cancel alert" });
@@ -330,6 +345,7 @@ it("cancels a published alert after confirming, and issuing a Cancel message", a
 });
 
 it("asks before marking a published alert expired, and does nothing until confirmed", async () => {
+  permissionKeys = ["cap.alert.expire"];
   setState("PUBLISHED");
   show();
   fireEvent.click(await screen.findByRole("button", { name: "Mark expired" }));
@@ -401,12 +417,48 @@ it("keeps Publish disabled when the API does not list publish, even when approve
 });
 
 it("hides Cancel when the API does not list cancel, and keeps Mark expired", async () => {
+  permissionKeys = ["cap.alert.cancel", "cap.alert.expire"];
   setState("PUBLISHED");
   alert = { ...alert, allowed_actions: ["expire"] };
   show();
   await screen.findByRole("button", { name: "Mark expired" });
   expect(
     screen.queryByRole("button", { name: "Cancel alert" })
+  ).not.toBeInTheDocument();
+});
+
+it("shows only Mark expired to a holder of the expire key alone", async () => {
+  permissionKeys = ["cap.alert.expire"];
+  setState("PUBLISHED");
+  show();
+  await screen.findByRole("button", { name: "Mark expired" });
+  expect(
+    screen.queryByRole("button", { name: "Cancel alert" })
+  ).not.toBeInTheDocument();
+});
+
+it("shows only Cancel to a holder of the cancel key alone", async () => {
+  permissionKeys = ["cap.alert.cancel"];
+  setState("PUBLISHED");
+  show();
+  await screen.findByRole("button", { name: "Cancel alert" });
+  expect(
+    screen.queryByRole("button", { name: "Mark expired" })
+  ).not.toBeInTheDocument();
+});
+
+it("shows neither withdraw button to a publish-only holder", async () => {
+  permissionKeys = ["cap.alert.publish"];
+  setState("PUBLISHED");
+  show();
+  await screen.findByRole("heading", { name: "Heavy rain warning" });
+  // Let the access query settle before asserting the buttons are absent.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(
+    screen.queryByRole("button", { name: "Cancel alert" })
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Mark expired" })
   ).not.toBeInTheDocument();
 });
 

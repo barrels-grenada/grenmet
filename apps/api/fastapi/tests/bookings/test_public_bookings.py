@@ -250,7 +250,8 @@ async def test_create_confirms_and_never_stores_the_token(
     assert customer is not None
     contact = await db_async.get(Contact, customer.contact_id)
     assert contact is not None
-    assert contact.email_hash and contact.email_hash != contact.email
+    assert contact.email_hash
+    assert contact.email_hash != contact.email
     # The customer keeps no personal data of its own (ADR-0028).
     assert not {"name", "email", "email_hash", "phone", "marketing_consent"} & set(
         vars(customer)
@@ -643,7 +644,7 @@ async def _booked(
 async def test_get_booking_by_token(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    studio, receipt, _ = await _booked(db_async, async_client)
+    _studio, receipt, _ = await _booked(db_async, async_client)
     token = receipt["manage_token"]
     response = await async_client.get(f"{API}/public/bookings/{token}")
     assert response.status_code == 200
@@ -696,7 +697,7 @@ async def test_cancel_inside_the_cutoff_is_409(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    studio, receipt, _ = await _booked(db_async, async_client, cancel_cutoff_hours=24)
+    _studio, receipt, _ = await _booked(db_async, async_client, cancel_cutoff_hours=24)
     starts_at = datetime.fromisoformat(receipt["booking"]["starts_at"]).replace(
         tzinfo=None
     )

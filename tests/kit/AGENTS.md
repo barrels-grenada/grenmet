@@ -1,6 +1,6 @@
 # AGENTS.md — tests/kit (shared Playwright kit)
 
-the end-to-end testing strategy (#1259), #3065. Plain TypeScript, not a workspace package: apps and
+The shared Playwright kit for the end-to-end testing strategy (#1259, #3065). Plain TypeScript, not a workspace package: apps and
 `tests/staging` import it by relative path, so it adds no lockfile importer.
 Use `@playwright/test` from the catalog only; no new dependency.
 

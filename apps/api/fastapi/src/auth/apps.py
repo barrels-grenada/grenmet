@@ -21,6 +21,7 @@ permissions come from the app's roles. See ADR-0016.
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Literal
+from urllib.parse import urlsplit
 
 from src.auth.config import auth_settings
 from src.exceptions import AppException
@@ -75,6 +76,40 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: A public client has no server to keep a secret (a phone app, ADR-0086). It
+    #: takes part in single sign-on with PKCE (S256) instead of ``client_secret``,
+    #: and only returns to one of ``redirect_uris``, compared exactly.
+    public_client: bool = False
+    #: Exact return addresses of a public client (https, no fragment).
+    redirect_uris: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.public_client:
+            return
+        if self.client_secret:
+            raise ValueError("A public client has no client secret")
+        if self.scope != "app":
+            raise ValueError("A public client cannot be a staff app")
+        if not self.redirect_uris:
+            raise ValueError("A public client needs registered redirect URIs")
+        app_origin = urlsplit(self.url)
+        for uri in self.redirect_uris:
+            parsed = urlsplit(uri)
+            loopback = parsed.hostname in {"localhost", "127.0.0.1"}
+            if parsed.username is not None or parsed.password is not None:
+                raise ValueError(f"Redirect URI must not carry credentials: {uri}")
+            if parsed.fragment or parsed.query or not parsed.hostname:
+                raise ValueError(f"Redirect URI must be https with no query: {uri}")
+            if loopback and parsed.scheme == "http":
+                # Local development only; never registered in staging or production.
+                if auth_settings.ENVIRONMENT != "local":
+                    raise ValueError(f"Redirect URI must be https: {uri}")
+            elif parsed.scheme != "https" or (
+                (parsed.scheme, parsed.netloc) != (app_origin.scheme, app_origin.netloc)
+            ):
+                raise ValueError(
+                    f"Redirect URI must be https on the app's own origin: {uri}"
+                )
 
     async def admits(self, *, session: AsyncSession, user: User) -> bool:
         """Whether this app's own rule admits an otherwise staff-eligible user.
@@ -122,7 +157,7 @@ class AppDefinition:
 
     @property
     def sso(self) -> bool:
-        return bool(self.client_secret)
+        return bool(self.client_secret) or self.public_client
 
     @property
     def callback_url(self) -> str:
@@ -149,6 +184,16 @@ def _lookup(key: str | None) -> AppDefinition | None:
     if key is None:
         return None
     return _apps().get(RETIRED_APP_KEYS.get(key, key))
+
+
+def _salesbus_redirect_uris() -> tuple[str, ...]:
+    """Salesbus's exact return addresses: its own address (``SALESBUS_APP_URL``, so
+    staging's API names the staging app) and, only when the API runs locally, the
+    dev server. The app has one page, so the path is ``/``."""
+    uris = [f"{auth_settings.SALESBUS_APP_URL.rstrip('/')}/"]
+    if auth_settings.ENVIRONMENT == "local":
+        uris.append("http://localhost:3030/")
+    return tuple(uris)
 
 
 def _apps() -> dict[str, AppDefinition]:
@@ -265,13 +310,31 @@ def _apps() -> dict[str, AppDefinition]:
         scope="app",
         max_session_hours=12,
     )
-    # Salesbus (ADR-0063, #2670): the van driver's app, same rules as Shop Keeper.
+    # Salesbus (ADR-0063, #2670): the van driver's app. Since ADR-0086 step 2 (#3611) it
+    # signs in at auth.barrels.gd as a public client (PKCE, no secret, exact return
+    # addresses) and keeps everyday session lengths (30 days, 14 idle).
     salesbus = AppDefinition(
         key="salesbus",
         label="Salesbus",
         url=auth_settings.SALESBUS_APP_URL.rstrip("/"),
         self_signup=False,
         default_role="salesbus-member",
+        google_redirect_uri="",
+        methods=frozenset({"email_code"}),
+        client_secret="",
+        scope="app",
+        public_client=True,
+        redirect_uris=_salesbus_redirect_uris(),
+    )
+    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only with
+    # an emailed code and a 12-hour cap (Salesbus left these rules in ADR-0086 step 2).
+    # A contractor admin or a Barrels admin gives the janitor-member role.
+    janitor = AppDefinition(
+        key="janitor",
+        label="Janitor",
+        url=auth_settings.JANITOR_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="janitor-member",
         google_redirect_uri="",
         methods=frozenset({"email_code"}),
         client_secret="",
@@ -347,6 +410,7 @@ def _apps() -> dict[str, AppDefinition]:
             ticketing,
             shopkeeper,
             salesbus,
+            janitor,
             *sites,
         )
     }

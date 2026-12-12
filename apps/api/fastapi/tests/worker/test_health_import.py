@@ -10,10 +10,10 @@ import pytest
 
 @pytest.mark.parametrize(
     "worker_path",
-    ["src.worker.main.WorkerSettings", "src.wxwatch.nhc_worker.NhcWorkerSettings"],
+    ["src.worker.main.WorkerSettings", "src.nhc.worker.NhcWorkerSettings"],
 )
 @pytest.mark.parametrize("startup_failure", [False, True])
-@pytest.mark.parametrize("heartbeat,expected", [("alive", 0), ("", 1)])
+@pytest.mark.parametrize(("heartbeat", "expected"), [("alive", 0), ("", 1)])
 def test_health_cli_uses_only_heartbeat_dependencies(
     tmp_path: Path,
     heartbeat: str,
@@ -35,7 +35,7 @@ assert "src.cap.publish.dispatch" not in sys.modules
 assert "sqlalchemy" not in sys.modules
 assert "PIL.Image" not in sys.modules
 assert "src.wxwatch.database" not in sys.modules
-assert "src.wxwatch.nhc_import" not in sys.modules
+assert "src.nhc.importer" not in sys.modules
 class Redis:
     async def get(self, key):
         assert key == WorkerSettings.health_check_key

@@ -70,6 +70,6 @@ def verify_xml(xml: str) -> bool:
             x509_cert=_load(cert_src).decode("utf-8"),
         )
         return True
-    except Exception:  # noqa: BLE001 - any verification failure is a False
+    except Exception:
         logger.warning("CAP XML signature verification failed", exc_info=True)
         return False

@@ -185,7 +185,7 @@ def test_sso_fields_cover_every_registered_app() -> None:
     sso_capable = {
         app.key
         for app in all_apps()
-        if app.key not in {"ticketing", "shopkeeper", "salesbus"}
+        if app.key not in {"ticketing", "shopkeeper", "salesbus", "janitor"}
     }
     assert set(SSO_CLIENT_SECRET_FIELDS) == sso_capable
 

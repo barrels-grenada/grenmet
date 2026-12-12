@@ -11,8 +11,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   reactCompiler: true,
-  // CSP is Report-Only until a clean report window (docs/security.md). Outside
-  // production the helper returns no headers, and Next rejects an empty rule.
+  // Bookings is a NONCE_APPS app: src/proxy.ts sets its CSP per request with a
+  // nonce (Report-Only until a clean report window, docs/security.md), so the
+  // helper only returns Reporting-Endpoints here. Outside production it
+  // returns no headers, and Next rejects an empty rule.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "bookings",

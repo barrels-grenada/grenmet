@@ -94,6 +94,7 @@ class HrMeEmploymentPublic(BaseModel):
     organisation_id: str
     status: EmploymentStatus
     position: str | None = None
+    department_id: str | None = None
     department_name: str
     employment_type: EmploymentType | None = None
     start_date: date | None = None
@@ -235,11 +236,17 @@ class LeavePublic(BaseModel):
     )
 
 
+_APPROVAL_FLAG_DEPRECATION = (
+    "Deprecated (#3244): no approval reads this flag; permission keys and role "
+    "assignments decide. Kept for one release, then removed."
+)
+
+
 class ApprovalAuthorityPublic(BaseModel):
-    can_approve_leave: bool = False
-    can_approve_shift_swap: bool = False
-    can_approve_timesheets: bool = False
-    can_approve_absentee_reports: bool = False
+    can_approve_leave: bool = Field(default=False, deprecated=True)
+    can_approve_shift_swap: bool = Field(default=False, deprecated=True)
+    can_approve_timesheets: bool = Field(default=False, deprecated=True)
+    can_approve_absentee_reports: bool = Field(default=False, deprecated=True)
 
 
 class ProfileAuditPublic(BaseModel):
@@ -259,7 +266,9 @@ class UserProfilePublic(BaseModel):
     permissions: list[str] = Field(default_factory=list)
     roster_preferences: RosterPreferencesPublic
     leave: LeavePublic
-    approval_authority: ApprovalAuthorityPublic
+    approval_authority: ApprovalAuthorityPublic = Field(
+        deprecated=True, description=_APPROVAL_FLAG_DEPRECATION
+    )
     audit: ProfileAuditPublic
 
 
@@ -335,12 +344,18 @@ class EmploymentUpdate(BaseModel):
 
 
 class ApprovalAuthorityUpdate(BaseModel):
-    can_approve_leave: bool | None = None
-    can_approve_shift_swap: bool | None = None
-    can_approve_timesheets: bool | None = None
-    can_approve_absentee_reports: bool | None = None
+    """Accepted and ignored (#3244): the flags are no longer written."""
+
+    can_approve_leave: bool | None = Field(default=None, deprecated=True)
+    can_approve_shift_swap: bool | None = Field(default=None, deprecated=True)
+    can_approve_timesheets: bool | None = Field(default=None, deprecated=True)
+    can_approve_absentee_reports: bool | None = Field(default=None, deprecated=True)
 
 
 class EmploymentAdminUpdate(BaseModel):
     employment: EmploymentUpdate | None = None
-    approval_authority: ApprovalAuthorityUpdate | None = None
+    approval_authority: ApprovalAuthorityUpdate | None = Field(
+        default=None,
+        deprecated=True,
+        description=_APPROVAL_FLAG_DEPRECATION + " Accepted and ignored.",
+    )

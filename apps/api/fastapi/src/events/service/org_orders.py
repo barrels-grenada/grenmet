@@ -10,7 +10,7 @@ transaction. The caller commits.
 """
 
 import uuid
-from collections.abc import AsyncIterator, Mapping, Set
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Set
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -472,7 +472,7 @@ async def record_payment(
         order_id=order.id,
         intent_id=intent.id,
     )
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action="order.payment_recorded",
@@ -525,7 +525,7 @@ async def refund_order(
         reason_code="organiser_refund",
         amount_minor=body.amount_minor,
     )
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action="order.refunded" if outcome == "refunded" else "order.refund_queued",
@@ -581,9 +581,14 @@ async def cancel_order(
     order_id: uuid.UUID,
     body: schemas.OrgOrderCancel,
     show_email: bool,
+    refund_gate: Callable[[], Awaitable[None]] | None = None,
 ) -> schemas.OrgOrderCancelResult:
     """The organiser cancels one order: its tickets stop working, the seats go
     back on sale and the refund choice decides the money.
+
+    ``refund_gate`` runs under the order lock, before anything changes, when the
+    cancel would send money back; it raises to refuse (the cancel key alone does
+    not move money, #3424).
 
     A refund that fails on the manual rail aborts the cancel (nothing is saved); a
     provider-rail refund is queued and followed on the order's ``refund_status``."""
@@ -654,6 +659,8 @@ async def cancel_order(
                 paid_ticket_count=paid_tickets,
                 paid_minor=paid_minor,
             )
+        if due > 0 and refund_gate is not None:
+            await refund_gate()
         kept = refundable - due
         # Keeping money needs a reason whoever asked for the cancel: an explicit
         # `none`, or an organiser keeping money.
@@ -712,7 +719,7 @@ async def cancel_order(
                 refund_minor = due
             elif outcome == "queued":
                 refund_minor = queued_minor
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action="order.cancelled",

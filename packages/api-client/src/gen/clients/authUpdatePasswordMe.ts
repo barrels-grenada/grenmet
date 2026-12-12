@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthUpdatePasswordMe.js";
 
 /**
- * @description Change password for the currently authenticated user.
+ * @description Change password for the currently authenticated user. Needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`). This session stays signed in; every other session ends. A current_password sent is still checked.
  * @summary Change current user password
  * {@link /api/v1/auth/users/me/password}
  */

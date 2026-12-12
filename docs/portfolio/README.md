@@ -27,6 +27,8 @@ records the daily home, account boundaries, community and business direction.
 Its [portfolio amendment](barrels-portfolio-implementation-plan.md#ecosystem-planning-amendment--31-october-2026)
 keeps discovery separate from scheduled delivery. Use these amendments when
 interpreting older assumptions about the corporate homepage and shared accounts.
+[ADR-0080](../adr/0080-barrels-access-model.md) (7 Dec 2026) records the
+architecture for organisation-owned work accounts.
 
 ## AI workflow evidence
 

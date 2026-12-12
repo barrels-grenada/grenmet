@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-10-25 (weather links, hour-to-hour warnings, METAR cross-check, 908 and 909 unconfirmed)
+**Last updated:** 2026-12-11
 
 What the eRegister (SYNOP workbook) and the aviation composer (METAR, SPECI,
 TAF) check against WMO-No. 306 (Manual on Codes, Vol. I.1 and I.2) and ICAO
@@ -266,13 +266,18 @@ QNH is still taken from the MSL pressure group (an approximation).
 
 ## QC accept step, `src/eregister/qc.py`
 
-Owner decision (Barrels foundations plan): a duty or senior forecaster accepts
-each observation. `POST /api/v1/eregister/observations/{id}/accept`, `/reject`
-and `/reopen`, permission `eregister.qc` (role `eregister-qc`). The observer
-who saved an observation can never accept it, superusers included; with no
-other QC holder the observation waits rather than being waved through. Reject
-and reopen need a reason; accept needs a workbook that validates; reopen is
-refused once the observation is queued for WIS2. Every decision is audited
+`POST /api/v1/eregister/observations/{id}/accept`, `/review`, `/reject` and
+`/reopen` follow the owner decisions of 23 Oct 2026 (above): the observer who keyed a
+SYNOP may accept it alone, and so may any other register staff member. Since
+12 Dec 2026 (#3424 B4) each action checks its own key:
+`eregister.observations.accept`, `.review`, `.reject` and `.reopen` (and
+`.correct`), replacing the old any-of `eregister.observe`, `eregister.qc` or
+`eregister.send` check. Migration `eregistersplits20261212` copied the new keys
+to every role that held one of the old ones, so nobody gained or lost access.
+An earlier plan that required a second
+forecaster and barred the observer was replaced by that decision. Review is optional
+and never holds a report back. Reject and reopen need a reason; accept needs a
+workbook that validates; reject and reopen are refused once the observation is queued or sent to WIS2. Every decision is audited
 (`eregister_observation`). WIS2 publication always requires `accepted`; email
 requires it too by default (`EREGISTER_SEND_REQUIRE_ACCEPTED` defaults to true;
 set it to false to email validated, unaccepted observations for internal use,
@@ -341,7 +346,9 @@ precipitation, total cloud and present weather. Tolerances are the element resol
   at send time.
 - **Reviewer override** (owner decision, GitHub #1201, 10 Nov): `POST
   /eregister/observations/{id}/bufr-override` with a required reason of 10 to 500
-  characters after the shared cleaner. Only `eregister.qc` holders, never the observer
+  characters after the shared cleaner. Only holders of `eregister.bufr.override`
+(split from `eregister.qc` on 12 Dec 2026, #3424 B3; migration
+`eregistersplits20261212` gave it to every role holding `eregister.qc`), never the observer
   (superusers included): neither who recorded this row nor who recorded any row it
   corrects (the `supersedes_id` chain), and only on a live SYNOP whose check failed. It writes
   `bufr.override` = `{by, by_name, at, reason, record_sha256}` on the current record and
@@ -397,5 +404,5 @@ so empty: soil, radiation, snow, wind gust direction. The ground state E fills `
 - **IWXXM:** METAR and SPECI first slice is built (see the IWXXM section above).
   Still open: TAF (FM 51), Schematron (needs an XSLT 2.0 engine), the agreed
   exchange profile and transport decision with CMO and ROC. The external converter
-  evaluation is in `aviation-converter-evaluation.md`; no converter was adopted.
+  evaluation is in `docs/archive/aviation-converter-evaluation.md`; no converter was adopted.
 - **Annex 3 conformance of a whole SPECI decision** and **TAF forecast quality**.

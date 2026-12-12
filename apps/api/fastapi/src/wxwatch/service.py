@@ -169,7 +169,7 @@ async def browse_archive(
         )
         .mappings()
         .all()
-    )  # noqa: S608 -- predicates are fixed strings, values are bound
+    )
     return ArchivePage(
         items=[ArchiveEdition.model_validate(row) for row in rows[:limit]],
         has_more=len(rows) > limit,

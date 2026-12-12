@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthReplaceRecoveryCodes.js";
 
 /**
- * @description Returns eight recovery codes once after confirming an authenticator code or an unused recovery code. The password is also required when the account has one; email-code accounts send none. Only hashes are stored.
+ * @description Returns eight recovery codes once. Needs "Confirm it's you" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the proof in the body instead: an authenticator code or an unused recovery code, and the password when the account has one (an account with no password sends `email_code` from POST /auth/users/me/security/2fa/code), so a lost authenticator can be replaced. Only hashes are stored.
  * @summary Replace MFA recovery codes
  * {@link /api/v1/auth/users/me/security/recovery-codes}
  */

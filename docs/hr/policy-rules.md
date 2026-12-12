@@ -2,7 +2,7 @@
 
 **Status:** Working evidence register for the GMS pilot, updated 2026-09-26. GMS is a department of GAA. This document records what the available sources say and what the current application does; it does not approve a policy or change an entitlement. HR must confirm coverage, amendments, current law, and operational interpretation before a rule becomes enforceable.  
 **Owner:** GAA/GMS (policy); Barrels Grenada engineering (maintains this register)  
-**Last updated:** 2026-10-18
+**Last updated:** 2026-12-11
 
 **Scope:** The first official leave journey and the following leave-year allocation. Add rules for later HR work only when that work starts. Keep policy documents and employee balance files in their controlled locations; this register contains no personal data.
 
@@ -39,7 +39,7 @@ The memorandum is a collective agreement between GAA and its staff union; its te
 | GAA-LV-HOLIDAY-01 | Handbook p. 8 recognises declared public holidays. The union agreement gives an extra day's leave when a public holiday occurs during vacation. | Provisional (2026-10-18): Grenada statutory holidays for 2026 and 2027 are loaded as provisional rows flagged to verify. The leave form shows "Policy (provisional): N public holiday(s) inside this vacation — HR may grant N extra day(s)" (`suggested_extra_days` on `/hr/leave/working-days`, annual vacation only, holidays on would-be working days) and never posts to a balance; HR grants any extra day by a balance adjustment. The timesheet prefill and editor mark rostered days that are public holidays (provisional ones flagged); no automatic pay rule. Editable at HR setup > Holidays (`/hr-setup`); confirm with GAA HR | Confirm holiday list, how the extra day counts for each shift pattern, and holiday pay treatment on timesheets. Reuse the existing `PublicHoliday` model. |
 | GAA-LV-YEAR-01 | `employee_handbook.pdf`, p. 12: the vacation wording refers to a calendar year. | Provisional (2026-10-18): calendar year; no automatic January rollover or prorating, balances change only by HR-posted ledger entries. Editable by posting adjustments at HR setup > Staff baseline (`/hr-setup`); confirm with GAA HR | Confirm year boundary, prorating, allocations, and approved carry-over before automating January rollover. |
 | GAA-LV-FORM-01 | `Application-For-Leave-of-Absence.pdf`, p. 1: the form captures leave type, balance before and after, requested dates, decision with possible changes, and expected return. | Provisional (2026-10-18): the app runs alongside paper; paper stays the record until HR signs the opening balances and sets a cutover date, recorded outside the app. Confirm with GAA HR | Confirm the current form and the exact app cutover date for this process. |
-| GAA-LV-TYPES-01 | Leave form p. 1 offers vacation, maternity, professional appointment, bereavement, paternity, and other. The union agreement also lists sick, special, study, national service, jury duty, and compensatory training time. Current code has `CASUAL`, `COMPASSIONATE`, and `STUDY`. | Conflict | Map agreement categories to form choices and existing codes with HR; retain historical codes until records are reconciled. |
+| GAA-LV-TYPES-01 | Leave form p. 1 offers vacation, maternity, professional appointment, bereavement, paternity, and other. The union agreement also lists sick, special, study, national service, jury duty, and compensatory training time. Current code (`LeaveType` in `hr/leave/models.py`) has `VACATION`, `SICK`, `CASUAL`, `MATERNITY`, `PATERNITY`, `STUDY`, `COMPASSIONATE`, `PROFESSIONAL_APPOINTMENT`, `BEREAVEMENT`, `WITHOUT_PAY`, `JURY_DUTY` and `OTHER`. | Conflict | Map agreement categories to form choices and existing codes with HR; retain historical codes until records are reconciled. |
 
 The memorandum also describes certified illness during vacation as a reclassification that restores overlapping vacation days and requires mutual agreement to schedule the remaining leave. Training on a day off or during vacation can create compensatory time. These need distinct request and ledger treatment if HR includes them in the pilot; neither is an instruction to alter balances automatically.
 
@@ -83,7 +83,7 @@ The register can be reviewed immediately; missing inputs block only the rules th
 
 ## Current leave balance and request map
 
-**Updated 2026-09-25 (Stage 3.1a, ledger core).** Every ledger read and write now goes through [`hr/leave/ledger.py`](../../apps/api/fastapi/src/hr/leave/ledger.py). [`LeaveBalanceEvent`](../../apps/api/fastapi/src/hr/leave/models.py) stores a delta, the resulting balance, an `entry_kind` (`OPENING`, `ADJUSTMENT`, `APPROVAL_DEBIT`) and a per-employee, per-leave-type `sequence`. The database enforces one sequence per (user, leave type) and one approval debit per leave request. Migration `c9d0e1f2a3b4` backfilled existing rows in `created_at, id` order and stops, listing the request IDs, if any request already has more than one debit. The ledger still has no leave-year, effective-date or import-provenance field. Organisation ownership still follows the employee through `user_id`.
+**Updated 2026-09-25 (Stage 3.1a, ledger core).** Every ledger read and write now goes through [`hr/leave/ledger.py`](../../apps/api/fastapi/src/hr/leave/ledger.py). [`LeaveBalanceEvent`](../../apps/api/fastapi/src/hr/leave/models.py) stores a delta, the resulting balance, an `entry_kind` (`OPENING`, `ADJUSTMENT`, `APPROVAL_DEBIT`, `CANCELLATION_REVERSAL`) and a per-employee, per-leave-type `sequence`. The database enforces one sequence per (user, leave type) and one approval debit per leave request. Migration `c9d0e1f2a3b4` backfilled existing rows in `created_at, id` order and stops, listing the request IDs, if any request already has more than one debit. The ledger still has no leave-year, effective-date or import-provenance field. Organisation ownership still follows the employee through `user_id`.
 
 ### Writers and readers
 
@@ -97,7 +97,7 @@ The register can be reviewed immediately; missing inputs block only the rules th
 | [`hr/dashboard/service.py`](../../apps/api/fastapi/src/hr/dashboard/service.py) and [dashboard UI](../../apps/web/gaa-admin/src/components/hr/dashboard/dashboard-data.ts) | `ledger.balance` for vacation. |
 | [`hr/service.py::_build_profile_response`](../../apps/api/fastapi/src/hr/service.py) | `leave.balances` from `ledger.balances`, so it matches the dashboard. The old `LeaveCarryOver` figures appear only as `leave.unverified_carry_over`. The old `LeaveBalance` table is no longer read but is kept for the reconciliation report (Stage 3.1b). |
 
-Still open: a policy for backdated corrections and reversal of approved leave (no path cancels approved leave today).
+Still open: a policy for backdated corrections. Cancelling approved leave posts a `CANCELLATION_REVERSAL` that restores exactly the approval debit (`ledger.reverse_approval`).
 
 ### Reconciliation report (Stage 3.1b)
 
@@ -118,7 +118,7 @@ The [leave router](../../apps/api/fastapi/src/hr/leave/router.py) exposes create
 
 ## First accounting change: implementation brief
 
-**Goal:** Every pilot balance shown to staff and HR can be reproduced from one ordered event stream and reconciled to HR's signed opening figures at their as-of date. This is the first code change after this evidence stage; the full leave journey and leave-year engine follow as separate reviewable work.
+**Goal:** Every pilot balance shown to staff and HR can be reproduced from one ordered event stream and reconciled to HR's signed opening figures at their as-of date. This brief was the first code change after the evidence stage and is implemented (`leave/ledger.py`, `leave/reconciliation.py`, `scripts/leave_reconciliation.py`; see above); the full leave journey and leave-year engine follow as separate reviewable work.
 
 **Scope to inspect and change together:** the three production writers above; `LeaveBalanceEvent` and any required migration; old balance and carry-over readers in `hr/service.py`; dashboard reader; baseline import path; affected schemas, routes, generated client, and web consumers if the public contract changes. Reuse existing workflow and permission checks. Do not silently copy old integer balances over HR's signed source.
 

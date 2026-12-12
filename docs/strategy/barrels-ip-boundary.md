@@ -3,7 +3,7 @@
 **Status:** Owner decision recorded 2026-10-03; licence text and GAA agreement pending legal review  
 **Recorded:** 2026-09-23  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-10-03
+**Last updated:** 2026-12-11
 
 ## Purpose
 
@@ -30,10 +30,15 @@ have prevented Barrels from reusing shared capabilities (see the
 | --- | --- | --- |
 | Barrels platform IP | `packages/ui`, `packages/theme`, `packages/auth`, `packages/email-templates`, `packages/tsconfig`, API-client generation tooling; FastAPI `auth`, `audit`, `notifications`, `storage`, `billing`, `worker`; deployment and engineering tooling | Owned by Barrels |
 | Barrels product IP | `apps/web/events`, `apps/web/signal`, `apps/web/auth`, future Barrels Core domains | Owned by Barrels |
-| Software built for clients | GMS domains (`cap`, `wxproducts`, `wxwatch`, `eregister`), staff platform (`hr`, roster, workflow, `janitorial`, `transport`, `baseline`) and client apps (`apps/web/gms`, `apps/web/gaa-admin`, `apps/web/mbia`, `apps/web/docs`, `apps/web/cms`) | Owned by Barrels; licensed to the client by agreement |
+| Software built for clients | GMS domains (`cap`, `wxproducts`, `wxwatch`, `eregister`), staff platform (`hr`, roster, workflow, `janitorial`, `transport`, `baseline`; since [ADR-0079](../adr/0079-airport-and-met-ecosystem.md) `janitorial` and `transport` also serve the Janitor and Bus crew apps, which are Barrels products) and client apps (`apps/web/gms`, `apps/web/gaa-admin`, `apps/web/mbia`, `apps/web/docs`, `apps/web/cms`) | Owned by Barrels; licensed to the client by agreement |
 | Client data and documents | GAA/GMS operational data and records; official products and warnings; CMS content; documents marked `Owner: GAA` or `Owner: GMS` (for example `docs/internal/`) | Owned by the client |
 | Client names and marks | GAA/GMS names and logos (`packages/gms` brand assets) | Remain the marks of their owners; used under licence |
 | Third-party code | Vendored stacks (`surface/`, `wis2box/`, `geonetcast/`) and template code; see `VENDORED.md` | Keep upstream licences |
+
+The table names the surfaces that existed when the position was recorded.
+Later applications and domains take the classification and owner given in the
+[repository delivery map](../portfolio/repository-delivery-map.md); all of them
+are Barrels Grenada software.
 
 ## Open questions
 

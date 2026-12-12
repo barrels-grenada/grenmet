@@ -9,7 +9,15 @@
 //      running; default 25, 0 turns waiting off).
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { securityReviewsFor } from "../agents/review-lines.mjs";
 
@@ -53,6 +61,47 @@ export function ciWaitMs(env) {
     return DEFAULT_CI_WAIT_MINUTES * 60_000;
   }
   return Math.min(minutes, 35) * 60_000;
+}
+
+// Staging Smoke is a workflow_run workflow: its runs report the default branch
+// (main) as head branch, not staging; the pipeline is a push run on staging.
+const STAGING_WORKFLOWS = [
+  { workflow: "pipeline-staging.yml", args: ["--branch", BASE] },
+  {
+    workflow: "staging-smoke.yml",
+    args: ["--branch", "main", "--event", "workflow_run"],
+  },
+];
+
+/**
+ * Names the staging workflow runs still queued or running. A cut waits for them
+ * (the next hourly slot picks it up) so deploys never pile up or race.
+ */
+export function busyRuns(workflow, runs) {
+  return runs
+    .filter((run) => run.status !== "completed")
+    .map((run) => `${workflow} run ${run.databaseId} is ${run.status}`);
+}
+
+function stagingBusy() {
+  const busy = [];
+  for (const { workflow, args } of STAGING_WORKFLOWS) {
+    const runs = JSON.parse(
+      gh([
+        "run",
+        "list",
+        "--workflow",
+        workflow,
+        ...args,
+        "--json",
+        "databaseId,status",
+        "--limit",
+        "10",
+      ])
+    );
+    busy.push(...busyRuns(workflow, runs));
+  }
+  return busy;
 }
 
 /** Decides whether to run. The switch and hold are always honoured. */
@@ -127,10 +176,34 @@ export function hasSecurityReview(body, headSha) {
   return securityReviewsFor(body, headSha).length > 0;
 }
 
+const RISK_RANK = { "risk:low": 0, "risk:standard": 1, "risk:high": 2 };
+
+/**
+ * The tier a promotion trusts: the higher of the stored risk label(s) and the
+ * tier recomputed from the PR's files (computedTier, "low"|"standard"|"high").
+ * A missing or unknown label, several labels, or no recomputed tier are all
+ * ambiguous and count as high, so removing a label can only raise the tier
+ * the promotion checks, never lower it (#3408).
+ */
+export function effectiveRisk(labels, computedTier) {
+  const stored = labels.filter((name) => name.startsWith("risk:"));
+  const computed = `risk:${computedTier}`;
+  if (
+    stored.length === 0 ||
+    !stored.every((name) => Object.hasOwn(RISK_RANK, name)) ||
+    !Object.hasOwn(RISK_RANK, computed)
+  ) {
+    return "risk:high";
+  }
+  return [...stored, computed].reduce((a, b) =>
+    RISK_RANK[b] > RISK_RANK[a] ? b : a
+  );
+}
+
 export function describePull(pr) {
   const labels = labelNames(pr);
   const area = labels.find((name) => name.startsWith("area:")) ?? "other";
-  const risk = labels.find((name) => name.startsWith("risk:")) ?? "unlabelled";
+  const risk = effectiveRisk(labels, pr.computedTier);
   return {
     number: pr.number,
     title: pr.title,
@@ -139,6 +212,124 @@ export function describePull(pr) {
     securitySection: hasSecurityReview(pr.body, pr.headRefOid),
   };
 }
+
+const TIER_SCRIPT = "scripts/guardrails/risk-tier.mjs";
+const TIER_LINE = /^risk-tier: (low|standard|high)$/mu;
+const TIER_LIST = "apps/api/fastapi/module-tiers.json";
+
+/**
+ * The tier of a PR's file list by the rules at the dev tip being promoted, not
+ * the rules on main (this workflow runs from main, so a path newly made high
+ * on dev would otherwise still pass as standard, #3449). The two files are
+ * read with `git show` into a scratch tree and run as a child process; any
+ * failure is "high".
+ */
+export function devTipTier(pages, expected) {
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), "promote-tier-"));
+    for (const file of [TIER_SCRIPT, TIER_LIST]) {
+      const text = git(["show", `origin/${HEAD}:${file}`]);
+      if (!text) {
+        return "high";
+      }
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), `${text}\n`);
+    }
+    writeFileSync(join(dir, "files.json"), JSON.stringify(pages));
+    const out = execFileSync(
+      process.execPath,
+      [
+        join(dir, TIER_SCRIPT),
+        "--pr-files",
+        join(dir, "files.json"),
+        "--expected",
+        String(expected),
+      ],
+      {
+        encoding: "utf8",
+        // The dev-tip classifier is pure: it gets no token or other secret.
+        env: { PATH: process.env.PATH },
+        timeout: 60_000,
+      }
+    );
+    const tier = TIER_LINE.exec(out)?.[1];
+    return tier ?? "high";
+  } catch {
+    return "high";
+  } finally {
+    if (dir) {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  }
+}
+
+/**
+ * Recomputes a merged PR's tier from its files with the same classifier as the
+ * labeler and pr-open.mjs, taken from the dev tip. Any failure to read the
+ * files is "high".
+ */
+export function recomputeTier(number, changedFiles) {
+  try {
+    const repo = process.env.GH_REPO || "{owner}/{repo}";
+    const pages = JSON.parse(
+      gh([
+        "api",
+        "--paginate",
+        "--slurp",
+        `repos/${repo}/pulls/${number}/files?per_page=100`,
+      ])
+    );
+    const expected = Number.isInteger(changedFiles)
+      ? changedFiles
+      : Number.MAX_SAFE_INTEGER;
+    return deps.tier(pages, expected);
+  } catch {
+    return "high";
+  }
+}
+
+/**
+ * Parses `git log --first-parent --format=%H%x09%P%x09%s` lines.
+ */
+export function parseFirstParent(logLines) {
+  return logLines.map((line) => {
+    const [sha = "", parents = "", ...rest] = line.split("\t");
+    return {
+      sha,
+      parents: parents.split(" ").filter(Boolean).length,
+      subject: rest.join("\t"),
+    };
+  });
+}
+
+/**
+ * Returns the commits that are not a real merge of a PR: fewer than two
+ * parents (a squash or rebase, whatever its subject says) or a subject that is
+ * not `Merge pull request #N from`. Such a commit was never tier-checked
+ * (#3449). The merge-queue form has the same subject and two parents.
+ */
+export function unrecognisedCommits(commits) {
+  return commits.filter(
+    (commit) => commit.parents < 2 || !MERGE_SUBJECT.test(commit.subject)
+  );
+}
+
+/**
+ * Checks each commit's PR number against GitHub: the PR must be MERGED and its
+ * merge commit must be this very commit, so a crafted subject naming another
+ * PR is refused. Returns the commits that fail.
+ */
+export function mismatchedMerges(commits, prs) {
+  return commits.filter((commit) => {
+    const number = pullNumbers([commit.subject])[0];
+    const pr = prs.get(number);
+    return pr?.state !== "MERGED" || pr.mergeCommit?.oid !== commit.sha;
+  });
+}
+
+const describeCommit = (commit) =>
+  `${commit.sha.slice(0, 9)} ${commit.subject}`;
 
 export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
   const missing = missingSecurityReview(pulls);
@@ -204,11 +395,21 @@ export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
   return lines.join("\n");
 }
 
+// A hung call must fail the run (and disarm), not hold the job to its timeout.
+const GH_TIMEOUT_MS = 120_000;
+
 function defaultGh(args, options = {}) {
-  return execFileSync("gh", args, { encoding: "utf8", ...options }).trim();
+  return execFileSync("gh", args, {
+    encoding: "utf8",
+    timeout: GH_TIMEOUT_MS,
+    ...options,
+  }).trim();
 }
 function defaultGit(args) {
-  return execFileSync("git", args, { encoding: "utf8" }).trim();
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    timeout: GH_TIMEOUT_MS,
+  }).trim();
 }
 function defaultSleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -218,6 +419,7 @@ export const deps = {
   git: defaultGit,
   sleep: defaultSleep,
   now: () => Date.now(),
+  tier: devTipTier,
 };
 const gh = (args, options) => deps.gh(args, options);
 const git = (args) => deps.git(args);
@@ -282,22 +484,45 @@ function plan({ waitForCi = false } = {}) {
   }
   if (ci.length > 0) {
     const waited = waitForCi && onlyPending(ci) ? " after waiting" : "";
-    return { skip: `dev CI is not green${waited}.\n- ${ci.join("\n- ")}` };
+    return {
+      skip: `dev CI is not green${waited}.\n- ${ci.join("\n- ")}`,
+      disarm: !onlyPending(ci),
+    };
   }
   const total = Number(git(["rev-list", "--count", range]));
-  const pulls = pullNumbers(
-    lines(git(["log", "--merges", "--format=%s", range]))
-  ).map((number) =>
-    JSON.parse(
-      gh([
-        "pr",
-        "view",
-        String(number),
-        "--json",
-        "number,title,labels,body,headRefOid",
-      ])
-    )
+  const commits = parseFirstParent(
+    lines(git(["log", "--first-parent", "--format=%H%x09%P%x09%s", range]))
   );
+  const odd = unrecognisedCommits(commits);
+  if (odd.length > 0) {
+    return {
+      disarm: true,
+      skip: `Refusing to arm: ${odd.length} first-parent commit(s) on dev are not a two-parent "Merge pull request #N from" merge, so their PR tier was not checked. Only merge commits are allowed on dev; the owner decides.\n- ${odd.map(describeCommit).join("\n- ")}`,
+    };
+  }
+  const fetched = new Map();
+  const pulls = pullNumbers(commits.map((commit) => commit.subject)).map(
+    (number) => {
+      const pr = JSON.parse(
+        gh([
+          "pr",
+          "view",
+          String(number),
+          "--json",
+          "number,title,labels,body,headRefOid,changedFiles,state,mergeCommit",
+        ])
+      );
+      fetched.set(number, pr);
+      return { ...pr, computedTier: recomputeTier(number, pr.changedFiles) };
+    }
+  );
+  const wrong = mismatchedMerges(commits, fetched);
+  if (wrong.length > 0) {
+    return {
+      disarm: true,
+      skip: `Refusing to arm: ${wrong.length} commit(s) name a pull request that is not merged by that commit.\n- ${wrong.map(describeCommit).join("\n- ")}`,
+    };
+  }
   const migrations = migrationsFromDiff(
     lines(
       git([
@@ -337,6 +562,30 @@ function disableAuto(number) {
     throw new Error(
       `Auto-merge is STILL armed on PR #${number}; disable it by hand now.`
     );
+  }
+}
+
+/** A skipped run must leave nothing armed on an existing promotion PR. */
+function disarmOpenPromotion() {
+  if (process.env.DRY_RUN === "true") {
+    return;
+  }
+  const open = JSON.parse(
+    gh([
+      "pr",
+      "list",
+      "--base",
+      BASE,
+      "--head",
+      HEAD,
+      "--state",
+      "open",
+      "--json",
+      "number",
+    ])
+  );
+  for (const { number } of open) {
+    disableAuto(number);
   }
 }
 
@@ -394,6 +643,43 @@ function upsertPr(planned) {
   return Number(url.split("/").pop());
 }
 
+/**
+ * A failed lookup refuses and goes red, but must not leave an earlier armed
+ * promotion PR armed for this run (#3449). If the disarm fails too, the caller
+ * still rethrows the original error; this says where the owner will see that a
+ * promotion PR may be left armed.
+ */
+function disarmAfterFailedLookup() {
+  try {
+    disarmOpenPromotion();
+  } catch (disarmError) {
+    const reason =
+      disarmError instanceof Error ? disarmError.message : String(disarmError);
+    const note = `Could not disarm the open promotion PR after a failed lookup (${reason}); check it by hand.`;
+    console.log(`::error::${note}`);
+    summary(note);
+  }
+}
+
+/** True (and says why) when this slot has nothing to do or must wait. */
+function skipIdleSlot() {
+  // Git-only check first: most hourly slots find nothing new, and need no API call.
+  git(["fetch", "--quiet", "origin", BASE, HEAD]);
+  const range = `origin/${BASE}..origin/${HEAD}`;
+  if (Number(git(["rev-list", "--count", range])) === 0) {
+    summary("Promotion skipped: dev is not ahead of staging.");
+    return true;
+  }
+  const busy = stagingBusy();
+  if (busy.length > 0) {
+    summary(
+      `Promotion skipped: a staging deploy or smoke is still running; the next slot retries.\n- ${busy.join("\n- ")}`
+    );
+    return true;
+  }
+  return false;
+}
+
 function main() {
   assertStagingOnly();
   const decision = gate(process.env);
@@ -406,9 +692,21 @@ function main() {
       "PROMOTE_STAGING_TOKEN is missing. Add a fine-grained token as that repository secret (see docs/operations/staging-promotion-automation.md)."
     );
   }
-  const first = plan({ waitForCi: true });
+  if (process.env.DRY_RUN !== "true" && skipIdleSlot()) {
+    return;
+  }
+  let first;
+  try {
+    first = plan({ waitForCi: true });
+  } catch (error) {
+    disarmAfterFailedLookup();
+    throw error;
+  }
   if (first.skip) {
     summary(`Promotion skipped: ${first.skip}`);
+    if (first.disarm) {
+      disarmOpenPromotion();
+    }
     return;
   }
   if (process.env.DRY_RUN === "true") {

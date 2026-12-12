@@ -3,9 +3,25 @@
  * Do not edit manually.
  */
 
+/**
+ * @description Accepted and ignored (#3244): the flags are no longer written.
+ * @type object
+ */
 export type ApprovalAuthorityUpdate = {
+  /**
+   * @deprecated
+   */
   can_approve_leave?: boolean | null;
+  /**
+   * @deprecated
+   */
   can_approve_shift_swap?: boolean | null;
+  /**
+   * @deprecated
+   */
   can_approve_timesheets?: boolean | null;
+  /**
+   * @deprecated
+   */
   can_approve_absentee_reports?: boolean | null;
 };

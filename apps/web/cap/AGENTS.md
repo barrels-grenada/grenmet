@@ -41,7 +41,7 @@ Backend and public-feed contract: `apps/api/fastapi/src/cap/AGENTS.md`.
   (settings, areas, feeds, import, audit) are under `/desk`; GAA Admin's
   desk keeps working during the parallel run
   (`docs/operations/cap-desk-acceptance.md`).
-- **Webhooks (`/desk/integrations`).** Staff add, rename, retarget, disable and enable CAP webhooks (`cap.integrations.manage`) through server actions in `app/desk/integrations/actions.ts`. The create result shows the signing secret once in `components/desk/webhook-manager.tsx`; no read path returns it.
+- **Webhooks (`/desk/integrations`).** Staff add, rename, retarget, disable and enable CAP webhooks (`cap.webhooks.manage`; the page itself needs `cap.integrations.read`) through server actions in `app/desk/integrations/actions.ts`. The create result shows the signing secret once in `components/desk/webhook-manager.tsx`; no read path returns it.
 - **Hazard profiles (`/desk/profiles`).** Parity with GAA Admin's editor for
   one slice: save a new draft version (`POST /cap/hazard-profiles/{key}/versions`,
   gated by `cap.library.manage`, `versionDraftCheck` in `lib/desk/profiles.ts`),

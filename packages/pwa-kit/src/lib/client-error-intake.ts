@@ -305,6 +305,38 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
   };
 
   /**
+   * Posts one waiting report. True when it was accepted and dropped from the queue;
+   * false when the pass must stop (a retry is scheduled, or this intake is disposed).
+   */
+  const sendOne = async (next: QueuedReport): Promise<boolean> => {
+    // Snapshot before the await: with the memory fallback `next` is the very
+    // object a coalesced occurrence mutates, so reading it later would be wrong.
+    const submitted = next.count;
+    let outcome: { status: number; retryAfterMs: number | undefined };
+    try {
+      outcome = await post({ ...next });
+    } catch {
+      // No signal, a failed request or a timeout: keep it and retry after a backoff.
+      if (!disposed) {
+        scheduleRetry(undefined);
+      }
+      return false;
+    }
+    if (disposed) {
+      return false;
+    }
+    if (outcome.status === 429 || outcome.status >= 500) {
+      // The server is busy or failing: keep it and retry (Retry-After first).
+      scheduleRetry(outcome.retryAfterMs);
+      return false;
+    }
+    failures = 0;
+    notBefore = 0;
+    dropSubmitted(next.id, submitted);
+    return true;
+  };
+
+  /**
    * Sends the queue oldest first. Stops at a failure, leaving the rest for the
    * retry timer; drops refused reports. Only the retry timer (`fromRetry`) may send
    * before `notBefore`.
@@ -325,30 +357,9 @@ export function installErrorIntake(options: ErrorIntakeOptions): () => void {
           writeQueue(readQueue().filter(isFresh));
           return;
         }
-        // Snapshot before the await: with the memory fallback `next` is the very
-        // object a coalesced occurrence mutates, so reading it later would be wrong.
-        const submitted = next.count;
-        let outcome: { status: number; retryAfterMs: number | undefined };
-        try {
-          outcome = await post({ ...next });
-        } catch {
-          // No signal, a failed request or a timeout: keep it and retry after a backoff.
-          if (!disposed) {
-            scheduleRetry(undefined);
-          }
+        if (!(await sendOne(next))) {
           return;
         }
-        if (disposed) {
-          return;
-        }
-        if (outcome.status === 429 || outcome.status >= 500) {
-          // The server is busy or failing: keep it and retry (Retry-After first).
-          scheduleRetry(outcome.retryAfterMs);
-          return;
-        }
-        failures = 0;
-        notBefore = 0;
-        dropSubmitted(next.id, submitted);
       }
     } finally {
       sending = false;

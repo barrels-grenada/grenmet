@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
+import { DataExport } from "@/components/wxproducts/data-export";
 
 export const metadata = { title: "Weather products" };
 
@@ -61,6 +62,7 @@ export default function WeatherProductsPage() {
           ))}
         </ul>
       </nav>
+      <DataExport kind="products" />
       <section
         aria-labelledby="hourly-register"
         className="space-y-3 rounded-lg border p-6"

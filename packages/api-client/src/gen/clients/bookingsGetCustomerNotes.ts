@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsGetCustomerNotes.js";
 
 /**
- * @description Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute.
+ * @description Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).
  * @summary Read the business's private notes about a customer
  * {@link /api/v1/bookings/org/customers/:customer_id/notes}
  */

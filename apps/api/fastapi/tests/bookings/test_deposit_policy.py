@@ -360,7 +360,7 @@ async def test_policy_html_is_stored_as_text_and_escaped_in_the_mail(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     text = 'Pay <img src="x" onerror="boom"> & "bring" the late fee'
-    studio, receipt, _ = await _booked(db_async, async_client, booking_policy=text)
+    studio, _receipt, _ = await _booked(db_async, async_client, booking_policy=text)
     stored = await async_client.get(f"{API}/org/profile", headers=studio.headers)
     assert stored.json()["booking_policy"] == text
     rows = await _emails(db_async, studio.org_id)
@@ -511,7 +511,7 @@ async def test_a_booking_made_before_the_switch_is_refunded_after_it_is_turned_o
 async def test_a_customer_cancel_of_an_unaccepted_request_refunds_the_deposit(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    studio, receipt = await _paid(
+    _studio, receipt = await _paid(
         db_async,
         async_client,
         requires_confirmation=True,
@@ -580,7 +580,7 @@ async def test_the_studio_detail_shows_the_booking_terms(
 async def test_an_unaccepted_request_mail_says_the_promise_waits_for_confirmation(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    studio, receipt = await _paid(
+    studio, _receipt = await _paid(
         db_async,
         async_client,
         requires_confirmation=True,

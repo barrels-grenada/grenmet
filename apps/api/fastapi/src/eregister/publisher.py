@@ -100,7 +100,7 @@ async def _deliver(row: ERegisterSend, sink: Sink, max_attempts: int) -> bool:
         await asyncio.to_thread(
             sink, str(row.detail["key"]), str(row.detail["content"])
         )
-    except Exception as exc:  # noqa: BLE001 - one bad file must not stop the batch
+    except Exception as exc:
         row.last_error = str(exc)[:1000] or type(exc).__name__
         if is_exhausted(row.attempts, max_attempts):
             row.status = STATUS_FAILED

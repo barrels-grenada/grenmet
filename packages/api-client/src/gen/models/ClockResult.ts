@@ -27,4 +27,9 @@ export type ClockResult = {
    * @type integer | undefined
    */
   overtime_minutes?: number;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  duplicate?: boolean;
 };

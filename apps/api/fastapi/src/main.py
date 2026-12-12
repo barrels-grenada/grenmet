@@ -595,7 +595,7 @@ def _lift_inline_enums(schema: dict[str, Any]) -> None:
             )
             name = known.get(signature)
             if name is None:
-                name = f"{pascal(context)}Enum" or "InlineEnum"
+                name = f"{pascal(context)}Enum"
                 base = name
                 suffix = 2
                 while name in components and components[name] != node:

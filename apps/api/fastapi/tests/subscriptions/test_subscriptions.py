@@ -215,7 +215,7 @@ async def test_expired_confirm_token_says_expired_and_confirms_nothing(
     await _subscribe(async_client, address)
     row = await _row(db_async, address)
     assert row is not None
-    expired = service._make_token(  # noqa: SLF001 - building a stale token
+    expired = service._make_token(
         subscription_id=row.id, purpose=CONFIRM_PURPOSE, ttl=timedelta(seconds=-5)
     )
     resp = await async_client.get(
@@ -467,7 +467,8 @@ async def test_site_route_subscribes_to_a_site_list_and_redirects_to_its_origin(
     assert resp.json() == {"message": service.ACCEPTED_MESSAGE}
 
     row = await _row(db_async, address)
-    assert row is not None and row.list_key == key
+    assert row is not None
+    assert row.list_key == key
     mails = await _outbox(db_async, address)
     assert mails[0].props["listName"] == "Site List"
     confirm = await async_client.get(

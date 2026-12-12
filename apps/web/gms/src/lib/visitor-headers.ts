@@ -3,6 +3,7 @@
 // secret matches its TRUSTED_WEB_SECRET. Server only: never import in client code.
 
 import { isIP } from "node:net";
+import { isCloudflareWorker } from "@/lib/runtime";
 
 interface HeaderReader {
   get: (name: string) => string | null;
@@ -19,6 +20,14 @@ export function visitorAddress(
   incoming: HeaderReader,
   hops = 1
 ): string | null {
+  // On Cloudflare Workers the platform sets cf-connecting-ip itself and
+  // overwrites any value the visitor sent. Never read it anywhere else.
+  if (isCloudflareWorker()) {
+    const connecting = incoming.get("cf-connecting-ip")?.trim();
+    if (connecting && isIP(connecting)) {
+      return connecting;
+    }
+  }
   const entries = incoming
     .get("x-forwarded-for")
     ?.split(",")

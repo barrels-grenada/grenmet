@@ -11,7 +11,7 @@ import type {
 } from "../models/IncidentsReopenIncident.js";
 
 /**
- * @description Needs `incidents.incidents.manage` and a reason, which goes on the timeline and the operations log.
+ * @description Needs `incidents.incidents.reopen` and a reason, which goes on the timeline and the operations log.
  * @summary Reopen a closed incident
  * {@link /api/v1/incidents/org/incidents/:incident_id/reopen}
  */

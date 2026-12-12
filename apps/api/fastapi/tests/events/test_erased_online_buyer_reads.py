@@ -130,13 +130,15 @@ async def test_an_unlinked_order_of_an_erased_buyer_shows_no_identity_at_the_doo
         profile = await events.scalar(
             select(MemberProfile).where(MemberProfile.user_id == buyer.id)
         )
-        assert profile is not None and profile.display_name
+        assert profile is not None
+        assert profile.display_name
         name = profile.display_name
         ticket = await events.scalar(
             select(Ticket).where(Ticket.order_id == uuid.UUID(order_id))
         )
         order = await events.get(Order, uuid.UUID(order_id))
-        assert ticket is not None and order is not None
+        assert ticket is not None
+        assert order is not None
         code = qr_token(ticket.code)
         ticket.user_id = buyer.id
         # An account-linked order is an online one (a check forbids it on the outlet).
@@ -198,13 +200,15 @@ async def _erased_unlinked_order(
         profile = await events.scalar(
             select(MemberProfile).where(MemberProfile.user_id == buyer.id)
         )
-        assert profile is not None and profile.display_name
+        assert profile is not None
+        assert profile.display_name
         name = profile.display_name
         ticket = await events.scalar(
             select(Ticket).where(Ticket.order_id == uuid.UUID(order_id))
         )
         order = await events.get(Order, uuid.UUID(order_id))
-        assert ticket is not None and order is not None
+        assert ticket is not None
+        assert order is not None
         code = ticket.code
         ticket.user_id = buyer.id
         order.channel = "online"

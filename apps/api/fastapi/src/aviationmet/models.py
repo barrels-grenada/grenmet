@@ -1,0 +1,193 @@
+"""Aviation met tables (ADR-0079, main database, ``aviationmet`` schema).
+
+``warning`` is one aerodrome or wind-shear warning as structured data;
+``transmission`` is the log of each send. User ids carry no foreign key.
+Datetimes are naive UTC.
+"""
+
+import secrets
+import uuid
+from datetime import date, datetime
+from enum import Enum
+
+import sqlalchemy as sa
+from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from src.orm import Base
+from src.utils.datetime import utc_now
+
+SCHEMA = "aviationmet"
+
+
+class WarningKind(str, Enum):
+    AERODROME = "aerodrome"
+    WIND_SHEAR = "wind_shear"
+
+
+class WarningStatus(str, Enum):
+    DRAFT = "draft"
+    CHECKED = "checked"
+    ISSUED = "issued"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+
+
+class Phenomenon(str, Enum):
+    """Aerodrome warning phenomena (Annex 3 Appendix 6, local agreement) and the
+    one a wind-shear warning is about."""
+
+    THUNDERSTORM = "thunderstorm"
+    HAIL = "hail"
+    HEAVY_RAIN = "heavy_rain"
+    TROPICAL_CYCLONE = "tropical_cyclone"
+    STRONG_SURFACE_WIND = "strong_surface_wind"
+    GUSTS = "gusts"
+    SQUALL = "squall"
+    SANDSTORM = "sandstorm"
+    DUSTSTORM = "duststorm"
+    FREEZING_PRECIPITATION = "freezing_precipitation"
+    SNOW = "snow"
+    FROST = "frost"
+    WIND_SHEAR = "wind_shear"
+
+
+class Trend(str, Enum):
+    INTENSIFYING = "intensifying"
+    WEAKENING = "weakening"
+    NO_CHANGE = "no_change"
+
+
+class TransmissionChannel(str, Enum):
+    OPS_FEED = "ops_feed"
+    AFTN = "aftn"
+    EMAIL = "email"
+
+
+class TransmissionAction(str, Enum):
+    ISSUE = "issue"
+    CANCEL = "cancel"
+
+
+class TransmissionResult(str, Enum):
+    QUEUED = "queued"
+    SENT = "sent"
+    FAILED = "failed"
+
+
+def _values(enum: type[Enum]) -> str:
+    return ", ".join(f"'{member.value}'" for member in enum)
+
+
+def new_warning_id() -> str:
+    return f"avw_{secrets.token_hex(8)}"
+
+
+def new_transmission_id() -> str:
+    return f"avt_{secrets.token_hex(8)}"
+
+
+class AviationWarning(Base):
+    __tablename__ = "warning"
+    __table_args__ = (
+        sa.CheckConstraint(f"kind IN ({_values(WarningKind)})", name="kind"),
+        sa.CheckConstraint(f"status IN ({_values(WarningStatus)})", name="status"),
+        sa.CheckConstraint(f"phenomenon IN ({_values(Phenomenon)})", name="phenomenon"),
+        sa.CheckConstraint(f"trend IN ({_values(Trend)})", name="trend"),
+        sa.CheckConstraint("char_length(aerodrome) = 4", name="aerodrome"),
+        sa.CheckConstraint("valid_to > valid_from", name="validity"),
+        sa.CheckConstraint(
+            "(kind = 'wind_shear') = (phenomenon = 'wind_shear')",
+            name="kind_phenomenon",
+        ),
+        sa.CheckConstraint(
+            "status <> 'draft' OR (checked_by IS NULL AND issued_by IS NULL)",
+            name="draft_unsigned",
+        ),
+        sa.CheckConstraint(
+            "issued_by IS NULL OR issued_by <> checked_by", name="two_person"
+        ),
+        sa.UniqueConstraint(
+            "organisation_id",
+            "aerodrome",
+            "kind",
+            "issue_day",
+            "sequence",
+            name="warning_sequence",
+        ),
+        sa.Index("warning_organisation_status_idx", "organisation_id", "status"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_warning_id
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    kind: Mapped[str] = mapped_column(String(20))
+    #: ICAO location indicator, upper case (``TGPY``).
+    aerodrome: Mapped[str] = mapped_column(String(4))
+    phenomenon: Mapped[str] = mapped_column(String(30))
+    #: ``observed`` is true for a phenomenon seen, false for one forecast.
+    observed: Mapped[bool] = mapped_column(default=False)
+    trend: Mapped[str] = mapped_column(String(20), default=Trend.NO_CHANGE.value)
+    wind_speed_kt: Mapped[int | None]
+    gust_kt: Mapped[int | None]
+    wind_direction_deg: Mapped[int | None]
+    runway: Mapped[str | None] = mapped_column(String(10))
+    remarks: Mapped[str | None] = mapped_column(String(300))
+    valid_from: Mapped[datetime]
+    valid_to: Mapped[datetime]
+    status: Mapped[str] = mapped_column(String(20), default=WarningStatus.DRAFT.value)
+    #: Counts the drafter's edits; a check names the revision it reviewed.
+    revision: Mapped[int] = mapped_column(default=1)
+    drafted_by: Mapped[uuid.UUID]
+    checked_by: Mapped[uuid.UUID | None]
+    checked_at: Mapped[datetime | None]
+    issued_by: Mapped[uuid.UUID | None]
+    issued_at: Mapped[datetime | None]
+    #: UTC day of issue and the warning's number that day, per aerodrome and kind.
+    issue_day: Mapped[date | None]
+    sequence: Mapped[int | None]
+    #: The text sent, kept as issued.
+    issued_text: Mapped[str | None] = mapped_column(Text)
+    #: The cancellation message's own number and text, kept as sent.
+    cancel_sequence: Mapped[int | None]
+    cancel_text: Mapped[str | None] = mapped_column(Text)
+    cancelled_by: Mapped[uuid.UUID | None]
+    cancelled_at: Mapped[datetime | None]
+    cancel_reason: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class Transmission(Base):
+    """One send of a warning. Insert only: a result changes by a new row. The database
+    refuses UPDATE and DELETE (trigger in the migration), and the foreign keys
+    restrict, so deleting a warning or organisation cannot erase the log."""
+
+    __tablename__ = "transmission"
+    __table_args__ = (
+        sa.CheckConstraint(
+            f"channel IN ({_values(TransmissionChannel)})", name="channel"
+        ),
+        sa.CheckConstraint(f"action IN ({_values(TransmissionAction)})", name="action"),
+        sa.CheckConstraint(f"result IN ({_values(TransmissionResult)})", name="result"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_transmission_id
+    )
+    warning_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.warning.id", ondelete="RESTRICT"), index=True
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT"), index=True
+    )
+    action: Mapped[str] = mapped_column(String(20))
+    channel: Mapped[str] = mapped_column(String(20))
+    sent_at: Mapped[datetime] = mapped_column(default=utc_now)
+    result: Mapped[str] = mapped_column(String(20))
+    detail: Mapped[str | None] = mapped_column(String(300))

@@ -480,6 +480,7 @@ async def invite(
     )
     if existing is not None:
         raise AlreadyMemberError()
+    await product_hooks.check_invitation(session, context.organisation_id, role.value)
 
     # A fresh invitation replaces any pending one for the same address.
     now = utc_now()
@@ -599,6 +600,10 @@ async def accept_invitation(
         )
         .with_for_update()
     )
+    if membership is None or membership.status != MembershipStatus.ACTIVE.value:
+        # An invitation issued while the business paid cannot be redeemed after it
+        # lapsed (#3460); an already-active member adds no login.
+        await product_hooks.check_invitation(session, organisation.id, invitation.role)
     if membership is None:
         membership = Membership(
             id=new_membership_id(),
@@ -617,6 +622,9 @@ async def accept_invitation(
     invitation.accepted_at = utc_now()
     invitation.accepted_by_user_id = user.id
     await session.flush()
+    await grants.ensure_default_grants(
+        session, organisation_id=organisation.id, membership_id=membership.id
+    )
     return membership, organisation
 
 

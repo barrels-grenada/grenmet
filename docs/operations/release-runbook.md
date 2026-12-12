@@ -2,13 +2,13 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-11  
 
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
-(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the 09:00
-and 17:00 cuts (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
+weekday cuts (08:17 to 17:17 Grenada) (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
 train). Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
 with the automation off or held. Staging is checked the same evening and the
@@ -41,7 +41,8 @@ run the next deploy with `FORCE_MIGRATIONS=1` on the environment, or delete
 
 ## Pull-request check selection
 
-With the repository variable `CI_PATH_SELECTION` set to `on`, a pull request
+With the repository variable `CI_PATH_SELECTION` set to `enforce` (or `on`, the
+same switch), a pull request
 **into `dev`** runs only the expensive checks its changed files can affect. Everything else runs everything: pull requests into `staging` and
 `main`, pushes to `dev`, `staging` and `main`, merge-group, scheduled and manual
 runs. Selection is by job, never by a workflow-level `paths:` filter (a workflow
@@ -82,17 +83,18 @@ and variables, Actions, Variables): `off` runs every check as before; `shadow`
 (the default when the variable is unset, empty or unknown) also runs every check
 and only records what selection would have skipped, in each run's job summary
 and as the `ci-selection` artifact of the Browser journeys run (PR number, head
-sha, per-group decisions); `on` applies the selection. One exception in
+sha, per-group decisions); `enforce` (alias `on`) applies the selection. One exception in
 `shadow` (#2623): a diff that selects nothing (only the docs row above, not an
 empty diff) skips the selected checks already, as the image and suite selection
-in `select-images.mjs` always has; it leaves no shadow record. Roll out in this order:
+in `select-images.mjs` always has; it leaves no shadow record. The rollout below is done: the
+repository variable has been `enforce` since 9 Dec 2026. It was rolled out in this order:
 
 1. Leave the variable unset (shadow) and merge this change.
 2. After one week of pull requests into `dev`, run
    `node scripts/ci/selection-report.mjs` (needs `gh`; `--limit 200` runs by
    default). It lists every check that selection would have skipped but that
    failed on the same head (a wrong skip) and exits 1 if there is any.
-3. Only if there are no wrong skips, the owner sets `CI_PATH_SELECTION` to `on`.
+3. Only if there are no wrong skips, the owner sets `CI_PATH_SELECTION` to `enforce`.
    Any wrong skip: fix the path map first (`select-checks.mjs`), keep `shadow`,
    and measure another week.
 
@@ -113,10 +115,10 @@ skip.
   `pnpm check:ci` or `pnpm type-check` locally (promotion reuses dev's results when
   the tree matches; a local full run is killed by the memory cap, use
   `turbo run <task> --concurrency=2` if one is ever needed).
-- Every merge into `dev` restarts dev CI and changes an open promotion PR. Land the
-  last PRs back to back, open the promotion PR, and hold further merges into `dev`
-  until the owner has merged staging.
-- Run the `/pre-merge` check (types, lint, Docker names, env drift, API-client
+- Merges into `dev` carry on at any time; the automatic cuts take whatever is on
+  `dev` at each hourly cut (`docs/scrum.md` → Release). In a manual promotion,
+  land the last PRs back to back before opening the promotion PR.
+- Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
   sync, Actions pinning). Fix findings before promoting.
 - `git status` clean, `dev` pushed.
 - A commit that touches a FastAPI route or schema file must also stage the
@@ -136,7 +138,7 @@ skip.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every day at 09:00 and 17:00
+  creates or updates the `dev` to `staging` PR every weekday hour at :17 from 08:17 to 17:17
   Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
@@ -172,7 +174,7 @@ Production receives a commit only if the `Staging Smoke` run for it passed both
 the smoke and the journeys jobs (the end-to-end testing decision (#3077), owner decision 9 Dec 2026). Only the
 final `verify` job of that run adds `staging-journeys-verified-tree-<tree>`, so a red or
 aborted run leaves the tree unverified and `promote production` fails with "no
-staging-journeys-verified-tree digests". It never blocks the next 09:00 or 17:00 staging
+staging-journeys-verified-tree digests". It never blocks the next hourly staging
 cut: the next tree is verified on its own run. Residual risk: the journeys test the
 commit staging serves (checked by the ready `release` field), not a recorded list of
 digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
@@ -218,7 +220,7 @@ job and nothing writes the new tag. To let that release through:
    (read-only):
 
    ```bash
-   GITHUB_REPOSITORY_OWNER=Marcus100 GITHUB_REPOSITORY=Marcus100/grenmet \
+   GITHUB_REPOSITORY_OWNER=barrels-grenada GITHUB_REPOSITORY=barrels-grenada/grenmet \
      node scripts/ci/promote-images.mjs list-legacy-verified
    ```
 
@@ -249,8 +251,8 @@ job and nothing writes the new tag. To let that release through:
 - Tag convention: `vX.Y.Z`, strictly increasing (v1.0.0, v1.0.1, …). Releases
   before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag — it must be new.
 - Easiest: run the **Draft Release** workflow (`gh workflow run draft-release.yml`).
-  It picks the next `vX.Y.Z` (patch plus one; pass `-f tag=vX.Y.Z` for a minor or
-  major release), creates a **draft** release on `main` with notes
+  It picks the next `vX.Y.Z` (patch plus one, also for a nightly release; the
+  owner passes `-f tag=vX.Y.Z` for a minor or major release, `docs/scrum.md` → Release), creates a **draft** release on `main` with notes
   generated from the PRs merged since the previous release, and prints its URL.
   A draft does not deploy anything; review the notes, then **human publishes**
   it from the Releases page.
@@ -292,9 +294,9 @@ The draft's generated notes only list pull request titles. Before publishing, ad
 `migrations` (phases: render-config, auth, disk, pull-verify, backup-gate,
 network, databases, migrations, grants, start, smoke). The gate only lists the
 backup store, so it runs before `network`, which stops the whole project when
-the network's pinned subnet changed. It warns by default and blocks
-only when you turn on `enforce`, so a deploy is not yet a guaranteed backup
-point (see "Backup gate" below). Scheduled backups run separately
+the network's pinned subnet changed. Its default is to warn; the repository
+variable `DEPLOY_BACKUP_GATE` has been `enforce` since 30 Nov 2026, so it blocks
+(see "Backup gate" below). Scheduled backups run separately
 (`monitoring-maintenance.yml`, `backup-database.yml`, `core.sh backup`).
 Before any migration that deletes, nulls or hashes existing data:
 
@@ -317,13 +319,14 @@ newer than a limit (`DAILY_REQUIRED` in `scripts/production/restore-drill.py`).
 The nightly job also dumps the CMS database `gms_cms`, which the gate does not
 check.
 
-**Today the gate cannot verify.** The `production` deploy environment does not
-have the backup store's read keys (they live in `production-backup`), so every
-production deploy reports the backup as unverifiable and, in the default
-`warn` mode, continues: the gate passes open. Fix the keys before relying on it. It lists the
+The `production` deploy environment holds the backup store's read keys
+(`DO_SPACES_READ_*` and the bucket settings; names checked on 11 Dec 2026), so
+the gate can verify. It lists the
 `production/YYYY/MM/DD/<database>_<timestamp>.dump` objects written by
 `backup-database.yml` and reuses the discovery logic of `restore-drill.py`; it
-does not use the unused `latest-success.json` markers.
+does not read the `latest-success.json` markers (those are written by
+`backup-core.py` and the file backups, and read by `check-backup-age.py` and the
+daily monitoring receipts).
 
 | Setting | Where | Default |
 | --- | --- | --- |
@@ -336,7 +339,7 @@ does not use the unused `latest-success.json` markers.
   summary; the deploy continues.
 - `enforce`: a stale, missing or unverifiable dump stops the deploy before any
   migration, naming each database and its age or what could not be checked. Nothing in the repository sets
-  `enforce`; the owner enables it by setting the variable.
+  `enforce`; the owner set the variable (30 Nov 2026).
 - Override: dispatch **Deploy** with `backup_gate_override` set to a reason
   (for a hotfix with a stale backup). The deploy continues and the summary
   records the actor and reason. Setting `DEPLOY_BACKUP_GATE=warn` also unblocks
@@ -353,13 +356,10 @@ If the runner lacks the read credentials, the `aws` CLI, or cannot list the
 bucket, the summary says exactly what could not be checked. In `warn` the deploy
 continues (it fails open, loudly). In `enforce` an unverifiable backup blocks the
 deploy before any migration, the same as a stale one, unless
-`backup_gate_override` gives a reason. As of v1.3.0 the production deploy job
-cannot read the backup store, so set the secrets below before setting `enforce`.
-The gate reads
+`backup_gate_override` gives a reason. The gate reads
 `DO_SPACES_READ_ACCESS_KEY_ID` / `DO_SPACES_READ_SECRET_ACCESS_KEY`,
 `DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT` and `DO_SPACES_REGION`; the read keys
-live in the `production-backup` environment, so confirm the `production`
-deploy environment can resolve them before relying on `enforce`.
+are set in the `production` deploy environment as well as `production-backup`.
 
 **Stale dumps (issue 2443).** `backup-database.yml` runs at 02:00 and 14:00 UTC.
 `backup-stale-alert.yml` runs the same gate at 12:30 UTC with a 20 hour limit; if a
@@ -472,8 +472,8 @@ that tree: what staging proved is exactly what production runs.
 **Server side (PR #1020).** `core.sh` pulls only images missing on the host
 (`PULL_PARALLEL`, default 4). With `ROLLING_DEPLOY=1` routed services (`api`,
 `web-*`) roll in batches of `ROLLOUT_PARALLEL` (`1` is one at a time). The code
-defaults are 4 on staging and 2 on production, but the repository variables
-set `ROLLOUT_PARALLEL=1` and `PULL_PARALLEL=2`, so both environments roll one
+defaults are 4 on staging and 2 on production, but the `staging` and
+`production` environment variables set `ROLLOUT_PARALLEL=1` and `PULL_PARALLEL=2`, so both environments roll one
 service at a time today.
 A new container is probed every 2 seconds while it starts (`start_interval`,
 Docker Engine 25 or later; an older engine stops the deploy in the `disk` phase).
@@ -481,12 +481,10 @@ A healthy routed container whose Compose config hash is unchanged is kept. After
 a failed service no later batch starts. The backup gate, serial migrations,
 grants and smoke tests are unchanged.
 
-**Owner actions before the first run.** Create the GitHub environment `build`
-(no reviewers, deployment branch `dev`) with the secrets `SENTRY_AUTH_TOKEN` and
-`SENTRY_DSN_PRODUCTION`. Without them dev builds pass but skip source-map upload
-and the build-time Sentry endpoint. The first dev push after the merge builds every
-image (no earlier tree tags), and staging must deploy a tree before production can
-release it.
+**Build environment.** The GitHub environment `build` (no reviewers, deployment
+branch `dev`) holds the secrets `SENTRY_AUTH_TOKEN` and `SENTRY_DSN_PRODUCTION`.
+Without them dev builds pass but skip source-map upload and the build-time Sentry
+endpoint. Staging must deploy a tree before production can release it.
 
 **Runtime settings.** Web images no longer carry the environment's
 public settings; see [Public settings at run time](../env.md#public-settings-at-run-time).
@@ -758,6 +756,7 @@ therefore means redeploying the old image and leaving the schema as it is.
 
 | Migration | Change | Old image on new schema? | If the release is reverted |
 | --- | --- | --- | --- |
+| `20261102_101957_desk_pin_and_platform_images` | Adds `pinned` (boolean, default false) and per-platform social image references (Facebook, Instagram, WhatsApp; nullable, foreign keys to `media` with `ON DELETE set null`) to `desk_updates`, and the matching `version_*` columns to `_desk_updates_v` | Yes (additive: default or nullable) | Leave the schema. Pins and per-platform images are ignored by the old image. `down` drops the columns and loses those values; use it only on staging. |
 | `20261101_172726_desk_post_types` | Adds `format` (enum, NOT NULL, default `standard`), `media_url`, `author_role` to `desk_updates`, and the matching `version_*` columns to `_desk_updates_v`, plus two enum types | Yes: old inserts omit the columns and the default applies | Leave the schema. Posts created with a non-standard format show as ordinary posts in the old image. `down` drops the columns and loses those values; use it only on staging. |
 | `20261029_150427_author_name_and_desk_cover` | Adds `author_name` (live posts) and a cover image reference (desk updates) | Yes (additive, nullable) | Leave the schema |
 | `20261029_095750_newsletter_and_social_ticks` | Adds newsletter and social tick columns | Yes (additive) | Leave the schema |
@@ -779,6 +778,14 @@ Security updates ignore that setting and open against `main`. The **Dependabot
 retarget** workflow (`dependabot-retarget.yml`) moves each one to `dev` when it
 opens, so it follows dev → staging → main like any other change.
 
+Routine version updates arrive weekly (Monday 06:00 Grenada time) as one grouped
+pull request per ecosystem: GitHub Actions, uv (the AWS stack in its own group), npm
+(Biome and Ultracite excluded) and one `docker-images` group for every Dockerfile and
+compose file. Major versions of npm, uv and Actions packages are not grouped and open on their
+own; Docker image majors that the `ignore` holds allow are in the weekly
+`docker-images` batch. Security updates
+ignore the schedule, groups and limits, and open at once.
+
 1. **Rebase after a retarget.** The branch was cut from `main`, and a change made
    with the workflow token does not start CI. Comment `@dependabot rebase` on the
    pull request, then review it on `dev` once CI passes.
@@ -794,401 +801,5 @@ The workflow runs on `pull_request_target`, so it has a write token. It never
 checks out pull request code; it only changes the base branch and posts a comment.
 Keep it that way.
 
-
-## CI acceleration rollout acceptance
-
-Phase 1 must pass a real staging deployment before runtime configuration or
-manifest promotion changes release behaviour. Local regression tests do not
-satisfy that gate. Confirm the run belongs to the reviewed commit, all required
-checks pass, migrations and runtime permissions succeed, and external readiness
-and page-content smoke checks pass (including the auth form at `/`).
-
-Retain the workflow run URL, commit, runner type, image set, BuildKit build
-records and timestamped logs for comparable cold-cache and warm-cache runs.
-Record these measurements separately; parallel job durations must not be added
-together as end-to-end elapsed time:
-
-| Measurement | Evidence |
-| --- | --- |
-| Build | BuildKit compilation vertices, excluding image export; record cache hits per image |
-| Export | Docker load/export and registry push vertices in BuildKit records |
-| Queue | Workflow/job timestamps and runner/environment approval waiting time, separately from execution |
-| Migration | Timestamped log interval for `prestart` and `cms-migrate` |
-| Startup | Timestamped interval from application start to Compose readiness |
-| Functional verification | External readiness and page-content smoke interval |
-| Feedback and deployment | Commit-to-required-check completion and trigger-to-successful-deployment elapsed times |
-
-The first successful staging run and its timing evidence are recorded below.
-A comparable cold-cache/warm-cache pair is still required before claiming
-performance improvement or consistent ten-minute feedback.
-Portable runtime configuration, verified release manifests, authenticated
-synthetic-account tests, vulnerability baseline review/enforcement, and retained
-manifest rollback remain later work. At that acceptance point, vulnerability scans still reported
-findings without blocking publication; they do not yet enforce the planned
-high/critical policy.
-
-
-### Phase 1 staging evidence — 7 September 2026
-
-[Staging run 34163246536](https://github.com/barrels-grenada/grenmet/actions/runs/34163246536)
-completed successfully for merge commit
-`20702e69f5522f6f07ac096da967423938af1bf5`, promoted by
-[PR #236](https://github.com/barrels-grenada/grenmet/pull/236).
-The run started at 21:28:09 UTC and completed at 21:42:44 UTC.
-Image builds used GitHub-hosted Ubuntu runners and `linux/amd64`; deployment
-used the self-hosted `grenmet-staging-01` runner.
-
-All code checks, core storage integration, twelve image verification/publishing
-jobs, reference validation, and core deployment succeeded. The image set was
-FastAPI, auth, gaa-admin, docs, gms, signal, mbia, events, CMS, Hono, and the
-separate gaa-admin/CMS migration targets. Weather delivery was disabled and its
-publication/deployment jobs were skipped. Duplicate image checks in reusable
-CI were intentionally omitted because publishing jobs performed verification.
-
-The [core deployment log](https://github.com/barrels-grenada/grenmet/actions/runs/34163246536/job/101870299875)
-records successful API migrations, all four admin-domain migration/baseline
-checks, CMS migration completion, and verified FastAPI runtime login/schema
-access. Application startup followed those gates. At 21:42:39.859 UTC it reports
-`External functional smoke passed`.
-That script checks CMS public content, API/admin/CMS readiness, the auth form
-at `/`, and `<main` content on docs/weather/signal/mbia/events, rejecting HTTP
-and streamed rendering errors. A separate read-only rerun from the agent
-workspace also passed. This establishes the automated core staging deployment
-acceptance gate; it does not establish authenticated user-flow or rollback
-acceptance.
-
-#### Deployment timings
-
-These are elapsed wall times from job metadata and timestamped phase markers,
-rounded to the nearest tenth where useful. They are not CPU time.
-
-| Interval | Duration | Measurement boundary |
-| --- | --- | --- |
-| Pipeline | 14m35s | Workflow creation to completion |
-| Web aggregate feedback | 1m37s | Workflow creation to web aggregate success |
-| API aggregate feedback | 5m45s | Workflow creation to API aggregate success |
-| Initial scheduling | About 3s | Workflow creation to first jobs starting; not an isolated runner-queue measurement |
-| Deploy scheduling | About 2s | Reference-validation job completion to deploy job start; approval wait cannot be separated from this metadata |
-| Core deployment job | 8m02s | 21:34:41–21:42:43 UTC |
-| Image resolution, pull and label validation | 4m26.4s | Resolve/pull marker to database provisioning marker |
-| Database provisioning | 2.2s | Provisioning marker to migration marker |
-| Migrations and catalogue initialization | 1m05.3s | Migration marker to runtime-permission marker |
-| API prestart | About 19.8s | Migration marker to CMS migration marker; includes invocation overhead |
-| Admin migrations/baselines | About 22.0s | Included in the FastAPI prestart interval; catalogue seeds run in the same container |
-| CMS migration | About 23.5s | cms-migrate creation to runtime-permission marker; includes invocation overhead |
-| Runtime permissions | 2.2s | Permission marker to application-start marker |
-| Application startup/readiness | 2m09.6s | Application-start marker to external smoke marker |
-| External functional verification | 5.8s | External smoke marker to success message |
-
-The API test job finished at 21:33:49, after the last image job at 21:33:27;
-code checks therefore remained on the pre-deployment critical path in this run.
-The feedback figures use workflow creation, not commit creation, and do not
-establish a general commit-to-feedback guarantee.
-
-#### Build and export timings
-
-Values below are BuildKit vertex durations in seconds, not full action durations.
-Compilation excludes dependency installation and image assembly. Export vertices
-can overlap, so **do not sum the columns** to reconstruct elapsed time.
-
-| Image | Application build | Docker export/load | Registry export/push | GHA cache export |
-| --- | --- | --- | --- | --- |
-| FastAPI | N/A; uv install vertices 4.0 + 1.3 | 18.0 | 8.9 | 62.9 |
-| auth | 30.5 | 4.3 | 3.8 | 82.1 |
-| gaa-admin | 35.8 | 5.8 | 5.0 | 96.2 |
-| docs | 36.3 | 4.3 | 5.4 | 127.7 |
-| gms | 31.4 | 4.7 | 4.0 | 86.0 |
-| signal | 22.6 | 3.9 | 3.8 | 79.1 |
-| mbia | 23.7 | 4.3 | 3.9 | 79.8 |
-| events | 16.5 | 4.0 | 3.9 | 84.8 |
-| CMS | 29.8 | 6.1 | 4.8 | 121.8 |
-| Hono | 0.4 | 2.7 | 2.9 | 82.2 |
-| gaa-admin migration | No application compilation | 44.6 | 6.0 | 100.9 |
-| CMS migration | No application compilation | 42.8 | 6.6 | 159.3 |
-
-All nine web/Hono application-build vertices were `CACHED` during publishing;
-FastAPI's two uv installation vertices were also `CACHED`. This confirms reuse
-within each build/test/publish job. It does not prove cross-environment image
-reuse or a fully warm run. Initial application compilation still executed.
-
-GitHub lists 24 unexpired `.dockerbuild` artifacts for this run, one per
-verification/publishing build. Download the run logs and artifacts from the
-linked run before retention expires. The investigation retained job metadata,
-13 job logs, all 24 raw build artifacts and extracted vertices locally under
-`/tmp/grenmet-staging-34163246536`; temporary workspace storage is not a durable
-release archive. GitHub CLI's automatic artifact extraction reported an invalid
-ZIP; separate raw downloads succeeded and matched the listed byte sizes. Measurements above
-come from job logs, not decoded build records.
-
-#### Remaining evidence and next investigation
-
-- Obtain comparable cold-cache and warm-cache runs with the same source, runner
-  class, image set and configuration. This run alone proves no speedup ratio.
-- Measure true runner queue and environment approval time separately if either
-  becomes material; current metadata only provides scheduling bounds.
-- Investigate cache-export cost and staging image-pull time before buying more
-  compute. They are measured costs here, not yet proven reducible overhead.
-- Complete dedicated synthetic-account flows and a schema-compatible rollback
-  exercise. Neither is established by public smoke checks.
-- Keep vulnerability baseline review/enforcement and Phase 2 runtime portability
-  as explicit outstanding work. Passing report-only scans is not security-policy
-  acceptance, and production has not been used as a test target.
-
-
-#### Follow-up: worker probes and migration extraction
-
-Operator diagnostics on `grenmet-staging-01` after the successful run showed
-1.9 GiB RAM, 637 MiB available, 535 MiB swap used, and root storage 43% used.
-Swap occupancy alone does not establish active swapping or explain deployment
-latency. Container block-I/O totals are cumulative, not instantaneous throughput.
-Five healthy worker probes took 9.7–11.7 seconds each; API probes took
-0.08–0.21 seconds. These were steady-state probes around 21:55–21:58 UTC,
-not startup measurements.
-
-The worker settings module loaded CAP publishing and database dependencies for
-every `arq --check` invocation. Task imports now happen inside the task functions,
-with an `on_startup` hook warming and validating them once in the real worker.
-The existing host-specific Redis heartbeat, expiry behavior, intervals and CLI
-remain intact. This uses arq's documented
-[startup hook and health-check mechanisms](https://arq-docs.helpmanual.io/).
-Regression tests exercise the actual CLI with present/missing heartbeat values,
-and startup with available/missing task dependencies, in fresh Python processes.
-
-Five fresh-process settings imports on the same local workspace had a median
-of 1.851 seconds before and 0.320 seconds after the change (about 83% lower).
-This measures imports only, not Redis round trips or staging deployment time.
-Recheck the deployed worker's health logs after promotion before claiming a
-staging speedup. Local database integration tests could not bootstrap because
-the available role lacks CREATE DATABASE; the full CI database suite remains
-required. Local Docker daemon access was denied, so real container acceptance
-also remains required in CI/staging.
-
-The CMS migration dependency layer finished downloading at 21:36:20.829 UTC
-and completed extraction at 21:39:11.670 UTC: approximately 171 seconds of
-extraction, inside the measured image-pull interval. Registry metadata reports
-162,048,837 compressed bytes for that layer. Review migration-only dependency
-requirements and measure storage/CPU/memory pressure during deployment before
-changing image contents or purchasing compute.
-
-The API suite passed 302 tests in 283.30 seconds in the recorded CI run. CI now
-prints its slowest 20 setup/call/teardown durations using
-[pytest's duration reporting](https://docs.pytest.org/en/stable/how-to/usage.html#profiling-test-execution-duration).
-Keep database isolation intact when considering parallel execution.
-
-Keep BuildKit cache `mode=max` until a comparison proves a better choice:
-[Docker documents](https://docs.docker.com/build/cache/backends/) that `min`
-exports final-image layers, while `max` also retains intermediate stages.
-Changing the mode solely to shorten export risks losing expensive builder cache.
-
-For the next staging deployment, capture `vmstat 1 60` and, if already installed,
-`iostat -xz 1 60` during image extraction and startup. Ignore the initial
-since-boot sample; correlate subsequent swap-in/out, I/O wait, CPU steal and disk
-latency with workflow timestamps. These read-only measurements help distinguish
-resource contention from image size and file-count overhead.
-
-
-#### Follow-up: reduce admin migration dependencies
-
-Staging run [34165847203](https://github.com/barrels-grenada/grenmet/actions/runs/34165847203)
-passed all 306 API tests, migrations, readiness and external functional checks.
-Elapsed pipeline time was 13m32s versus 14m35s for the preceding run; image
-pull/validation was 3m49s versus 4m26s. This is not a controlled cache comparison.
-The operator's five post-deployment worker probes took 2.28–5.04 seconds, median
-4.33 seconds, versus the earlier 9.71–11.74 seconds, median 10.26 seconds.
-That establishes a lower observed median probe time, not sole causation for the
-pipeline improvement.
-
-Admin migrations previously deployed the full web application's production
-The FastAPI service now owns GAA domain migrations and seeds. Web images no longer package or execute the deleted admin-migrations workspace; deployment migration steps run through the FastAPI migration service.
-source-only changes can reuse the packaged dependency layer.
-
-Local `pnpm deploy --legacy --prod` measurements for the original and minimal
-packages (same workspace, Linux host, September 7) were:
-
-| Dependency footprint | Web application graph | Migration graph |
-| --- | --- | --- |
-| Installed packages reported by pnpm | 331 | 15 |
-| Regular files, excluding symlinks | 61,239 | 2,807 |
-| Sum of regular-file bytes | 624,081,624 | 10,894,860 |
-
-This is about 98.3% fewer dependency bytes. These are unpacked local package
-measurements, not compressed Alpine image sizes or measured deployment savings.
-The standalone minimal package passed all eleven migration-runtime tests,
-including every entrypoint and all four SQL journals. Removing a SQL directory
-from a temporary fixture made the check fail. CI now runs the same checks in
-the exact migration image with networking disabled before publishing.
-
-This follows [pnpm's portable deploy packaging](https://pnpm.io/cli/deploy) and
-[Docker's guidance to omit unnecessary runtime packages](https://docs.docker.com/build/building/best-practices/).
-The CMS migration image remains a separate investigation: its Payload runtime
-has different dependency requirements. Local Docker daemon access is still
-denied, so image verification and actual migration execution must pass CI and
-staging before accepting this change. Compare image size, pull/extraction time
-and migration success on the next staging run; retain the previous image for
-schema-compatible rollback.
-
-
-#### Verified admin packaging and next CMS reduction
-
-Staging run [34168206336](https://github.com/barrels-grenada/grenmet/actions/runs/34168206336)
-passed the admin image's eleven runtime checks, core storage integration,
-actual migrations, readiness and external smoke checks. For linux/amd64, registry
-manifest layer sizes totalled 211,584,675 bytes before and 61,929,795 bytes after.
-The admin dependency layer fell from 151,116,751 to 1,461,355 compressed bytes.
-Observed extraction for that layer fell from about 142 seconds to 5.3 seconds;
-admin image pull elapsed time fell from 3m40s to 47s. Concurrent image pulls and
-cache conditions prevent treating these timings as a controlled benchmark.
-
-The verified admin image index digest is
-`sha256:105bdcc940301f78a76ea1dd9cd4f4a7cc3563f5d3be5e31f8ed76ccda3cc09e`.
-Total staging pipeline elapsed time increased from 13m32s to 14m22s, while the
-deployment job decreased from 7m03s to 6m47s. Pre-deployment work therefore offset
-the delivery improvement. CMS remained the last image pull at about 3m15s.
-
-The CMS migration image now uses `packages/cms-migrations`, which retains the
-canonical app config and its runtime imports while excluding Next.js UI
-packages. Local isolated deployment measurements on September 8 were:
-
-| Dependency footprint | Web application graph | Migration graph |
-| --- | --- | --- |
-| Installed packages reported by pnpm | 388 | 142 |
-| Regular files excluding symlinks | 49,086 | 23,761 |
-| Sum of regular-file bytes | 686,071,650 | 204,255,586 |
-
-This is approximately 70% fewer unpacked dependency bytes. It does not establish
-compressed image size or staging delivery savings. The reduced runtime loaded
-the canonical config and migration modules using Payload's CLI, including with
-the email adapter configured. Missing shared tsconfig and missing migration
-assets must fail verification. The image smoke gate exercises this path with
-networking disabled and test-only configuration; actual migrations remain behind
-the database integration and staging gates.
-
-This uses [pnpm's supported portable packaging](https://pnpm.io/cli/deploy),
-[Docker's test-before-push pattern](https://docs.docker.com/build/ci/github-actions/test-before-push/)
-and [Payload's standard migration flow](https://payloadcms.com/docs/database/migrations).
-The `--legacy` deploy flag is pnpm's documented compatibility option for the
-repository's non-injected workspace dependencies, not a separate package manager
-or an unlocked install. No production credentials or environment files are used
-for image verification. Existing pinned base images, non-root runtime users,
-migration locks, schema-push refusal and deployment approvals remain required.
-
-This packaging work does not complete the security or release-promotion plan:
-reviewed vulnerability enforcement, runtime environment portability, attested
-release manifests, authenticated staging flows and a schema-compatible rollback
-exercise remain explicit acceptance items. Confirm the CMS image build, actual
-migrations and end-to-end staging checks before the next release behavior change.
-
-
-#### Vulnerability enforcement candidate
-
-The next candidate adds a shared pre-publish image policy gate. See
-[the security baseline](../security.md#image-vulnerability-policy) for coverage,
-exception requirements and the reviewed findings. It intentionally starts with
-no exceptions. The September 8 staging baseline contains fixable high/critical
-findings, so remediation is required before a passing promotion. This source
-change is not evidence of completed security acceptance. Preserve production
-approval and all existing migration and readiness checks while resolving it.
-
-
-### Next architecture phases
-
-Advance each release-behavior change only after its predecessor passes staging.
-
-| Order | Scope | Acceptance |
-| --- | --- | --- |
-| 1A | [Legacy service retirement](../deployment.md#legacy-service-retirement): inspect ownership, traffic, mounts and recovery images; stop only reviewed containers | Current routes remain healthy; retired routers disappear; volumes preserved; repeat inventory |
-| 1B | Fix the reviewed vulnerability baseline and scan exact runtime/migration images | Fixable HIGH/CRITICAL policy passes; exceptions explicitly owned and limited to 14 days; real migrations pass |
-| 2 | Consolidate service inventory and gate all required enabled images, including weather | Missing selection, unexpected skips, failed scans/builds and cancellations block deployment; six required check names preserved |
-| 3 | Narrow Docker build inputs and separate builder tools from runtimes | Shared dependencies invalidate correctly; unrelated changes reuse compilation; real container checks and cache measurements pass |
-| 4 | Typed runtime public configuration and shared browser loader | Same image digest works with two isolated environment configurations; no secrets or configuration leakage; SSR preserved |
-| 5 | Complete release manifests, fingerprints, staging evidence and attestations | Production verifies matching Git tree and fresh security results, then promotes identical digests without compilation |
-| 6 | Authenticated synthetic staging tests, retained-manifest rollback and timing comparison | Schema-compatible rollback succeeds; comparable cold/warm runs separate queue, compile, export, pull, migration, startup and external checks |
-
-Current service inventory implementation is read-only and does not change the
-deployment sequence. Production interruption tolerance remains an open decision
-before choosing overlapping old/new containers. No host resource increase is
-assumed. Initial feedback targets ten minutes; report deployment duration
-separately and do not treat different commits/cache conditions as a controlled
-benchmark.
-
-
-### Security remediation checkpoint — September 8, 2026
-
-The pending candidate removes package-manager tooling from final Node runtime
-and migration stages and adds a fail-closed filesystem check to the shared image
-smoke command. The shared Python lockfile updates only cryptography to 50.0.1
-and PyOpenSSL to 26.4.0. Isolated CAP signing tests (2) and scraper tests (38)
-passed. See [security remediation evidence](../security.md#cryptography-remediation-candidate).
-
-Real image build/scan acceptance is pending; FastAPI/Starlette and CMS embedded
-tool vulnerabilities are still unresolved. Keep the security policy enforced;
-this checkpoint is not approval to promote a passing release. The legacy staging
-containers are stopped with restart disabled, with removal deferred through the
-next successful staging deployment.
-
-
-### Hono runtime image verification — September 8, 2026
-
-The operator built the Hono `runner` target on the development workstation and
-ran the shared image smoke command successfully. The final image passed the
-package-manager absence check, reported Node v24.18.0, and served `/health` with
-HTTP 200 and `status: ok`. Image config ID:
-`sha256:480d7e41b9be925c41d083fbe02b2ae4a388d0aabfd291ee917dbc8975cb7a8f`.
-The exported image index was
-`sha256:6dd74b65f8e556e80c3f7b9046d3f2635825836faf85091d1ba11dd6fad83d84`.
-
-| Observed step | Duration / size |
-| --- | --- |
-| Entire local build | 273.8 seconds |
-| Context transfer | 22.4 seconds / 261.09 MB |
-| Workspace dependency installation | 126.3 seconds |
-| Source copy | 30.6 seconds |
-| Hono build command | 20.9 seconds |
-| Production dependency packaging | 7.0 seconds |
-| Image export | 6.3 seconds |
-
-Steps overlap; do not sum them as elapsed time. This is one local build, not a
-controlled warm/cold comparison or CI benchmark. Broad workspace installation
-and context transfer remain measured optimization targets. The operator's Trivy
-0.70.0 archive scan with a fresh database passed the repository policy with
-`reported: 0`, `blocked: []`, `excepted: []`. Other images remain pending.
-
-### CMS migration security verification — September 8, 2026
-
-The initial workstation build passed the offline Payload configuration, adapter
-and migration-module smoke check. It took 549.7 seconds: dependency installation
-123.3s, API-client compilation 54.0s, production packaging 142.3s, node_modules
-copy 33.0s and export 64.4s (including 35.3s unpacking). Steps overlap. The
-690.39 kB context transfer was incremental, not evidence of a pruned build context.
-Image config ID: `sha256:119e24468fcd95b2099b9c9e99d83f1ae00e363fea7cee82883b57fcefb892ac`.
-
-Its Trivy 0.70.0 scan reported 133 findings and failed policy with no exceptions.
-Blocking findings came from two esbuild binaries (0.18.20 and 0.25.12) and the
-native TypeScript 7.0.2 compiler. The follow-up dependency candidate replaces
-Drizzle's esbuild dependencies with 0.28.2 and supplies JavaScript TypeScript
-6.0.3 only to the migration package. Isolated production packaging excludes all
-three flagged binaries and passes the extended offline smoke check, including
-compiler transpilation and an unchanged-schema Drizzle migration diff. A rebuilt
-image scan and real database migration tests are still required.
-
-
-### CMS follow-up acceptance — September 8, 2026
-
-Operator rebuild: 376.3 seconds total, dependency installation 137.5s, API-client
-build 25.3s, production packaging 106.8s, node_modules copy 20.4s and export
-38.3s. Caches differ from the previous run, so this is not a controlled speedup.
-Extended offline migration smoke passed. Trivy policy then reported one MEDIUM
-Payload finding, zero blockers and zero exceptions. See [security review](../security.md#september-8-verification-update).
-Database migration execution still requires CI/staging acceptance.
-
-The [dependency audit](dependency-audit-2026-09-08.md) tracks remaining Python,
-JavaScript and uv image/CI alignment work. Live OAuth is not configured fully;
-synthetic OAuth unit tests do not establish provider integration acceptance.
-
-
-### API framework host regression — September 8, 2026
-
-MARCUS100 ran `uv run --frozen --package fast-back pytest -x -q` with localhost
-PostgreSQL/Redis and the test database bootstrap: 306 passed, 68 warnings in
-297.14 seconds. FastAPI 0.141.1 / Starlette 1.6.0 host regression acceptance is
-complete. Production image smoke/scan and CI/staging deployment remain pending.
+The September 2026 CI acceleration rollout acceptance and its evidence logs are archived in
+[release-runbook-ci-acceleration-2026-09.md](../archive/release-runbook-ci-acceleration-2026-09.md).

@@ -36,7 +36,7 @@ def es(container, method, path, data=None):
 with tempfile.TemporaryDirectory() as directory:
     archives = {name: {"type": "bind", "source": directory, "include": ["media"]} for name in ["surface-files", "wis2box-config", "wis2box-auth", "mosquitto-config", "grafana", "prometheus", "loki"]}
     config = dict(environment="staging", elasticsearch_container="es", surface_postgres_container="pg", wis2box_project="wis", surface_project="surface", archive_image="example@sha256:" + "a" * 64, archives=archives)
-    with patch.object(module, "run", run), patch.object(module, "inspect", inspect), patch.object(module, "es_request", es), patch.dict(os.environ, {"DO_SPACES_BUCKET": "test", "DO_SPACES_ENDPOINT": "https://example.test"}):
+    with patch.object(module, "run", run), patch.object(module, "inspect", inspect), patch.object(module, "es_request", es), patch.object(module.age_backup, "require_age"), patch.object(module.age_backup, "encrypt_file"), patch.dict(os.environ, {"DO_SPACES_BUCKET": "test", "DO_SPACES_ENDPOINT": "https://example.test"}):
         try:
             module.backup(config, lock_held=True)
         except ValueError:

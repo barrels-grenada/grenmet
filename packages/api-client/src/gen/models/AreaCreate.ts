@@ -6,6 +6,11 @@
 import type { AreaCreatePropertiesSpaceTypeAnyOfEnum } from "./AreaCreatePropertiesSpaceTypeAnyOfEnum.js";
 
 export type AreaCreate = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   buildingId: number;
   sectionId?: number | null;
   /**

@@ -23,7 +23,7 @@ entry. Never allowlist a route to make the matrix pass.
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 import httpx
@@ -67,11 +67,11 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
-from src.rewards import gamification
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
-from src.rewards.models_gamification import CheckIn, Trail
 from src.rewards.schemas import ProgramCreate
+from src.rewards_gamification import service as gamification
+from src.rewards_gamification.models import CheckIn, Trail
 from src.rewards_social import service as social
 from src.rewards_social.models import Challenge, ChallengeMetric, Gift
 from src.storage import service as storage
@@ -114,6 +114,7 @@ APPS = (
     "opslog",
     "incidents",
     "safety",
+    "aviationmet",
 )
 #: Domains with ``me``/``org`` routes the matrix does not walk, and why. Empty since
 #: #2381: every domain is walked, so a new domain fails ``test_every_route_is_covered``
@@ -132,6 +133,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
+    "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
     "profile-images": (Base.metadata.tables[UserImage.__tablename__],),
@@ -199,6 +201,32 @@ ALLOWED: dict[tuple[str, str], str] = {
         "/auth/apps/{app}/me",
     ): "the parameter is an app name, not a record; the answer is the caller's own "
     "identity in that app",
+    (
+        "POST",
+        "/janitorial/me/visits/{visit_id}/complete",
+    ): "janitorial is a separate database with no organisations; the visit is "
+    "matched to the caller's own staff record in the query, and another cleaner's "
+    "visit answers 404 (tests/janitorial/test_cleaner_api.py)",
+    (
+        "POST",
+        "/janitorial/me/visits/{visit_id}/photos",
+    ): "janitorial is a separate database with no organisations; the visit is "
+    "matched to the caller's own staff record in the query (another cleaner's visit "
+    "answers 404) and the photo's organisation is the contractor's, never the "
+    "client's (tests/janitorial/test_problems_api.py)",
+    (
+        "POST",
+        "/janitorial/me/shift-assignments/{assignment_id}/clock-in",
+    ): "janitorial is a separate database with no organisations; the assignment "
+    "is matched to the caller's own staff record in the query, and another "
+    "cleaner's shift answers 404 with nothing written "
+    "(tests/janitorial/test_cleaner_api.py)",
+    (
+        "POST",
+        "/janitorial/me/problems/{problem_id}/photos",
+    ): "same as the visit photo: the report is matched to the caller's own staff "
+    "record in the query and another cleaner's report answers 404 "
+    "(tests/janitorial/test_problems_api.py)",
     ("GET", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("POST", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",
@@ -330,7 +358,7 @@ async def bookings_exception(w: World) -> Params:
 
 
 async def bookings_closure(w: World) -> Params:
-    today = date.today()
+    today = datetime.now(UTC).date()
     row = BusinessClosure(
         organisation_id=w.a.org_id,
         starts_on=today + timedelta(days=10),
@@ -389,7 +417,7 @@ async def bookings_waitlist(w: World) -> Params:
     contact = await contacts_service.create_without_email(
         w.db, w.a.org_id, name="Waiting client", source="test"
     )
-    wanted = date.today() + timedelta(days=5)
+    wanted = datetime.now(UTC).date() + timedelta(days=5)
     row = WaitlistEntry(
         organisation_id=w.a.org_id,
         service_id=uuid.UUID(service_id),
@@ -974,6 +1002,54 @@ async def opslog_entry(w: World) -> Params:
     }
 
 
+def _warning_body() -> dict[str, Any]:
+    start = datetime.now(UTC) - timedelta(minutes=5)
+    return {
+        "kind": "aerodrome",
+        "aerodrome": "TGPY",
+        "phenomenon": "thunderstorm",
+        "valid_from": start.isoformat(),
+        "valid_to": (start + timedelta(hours=2)).isoformat(),
+    }
+
+
+async def aviationmet_draft(w: World) -> Params:
+    """A draft warning of A, drafted by a forecaster (not the owner who acts on it)."""
+    forecaster = await _member_with(w, w.a, "aviationmet-forecaster")
+    warning = await _made(
+        w, "/aviationmet/org/warnings", _warning_body(), by=forecaster
+    )
+    return {"warning_id": warning["id"]}
+
+
+async def aviationmet_owned_draft(w: World) -> Params:
+    """A draft warning of A drafted by A's owner, who alone may edit it."""
+    warning = await _made(w, "/aviationmet/org/warnings", _warning_body())
+    return {"warning_id": warning["id"]}
+
+
+async def aviationmet_issued(w: World) -> Params:
+    """An issued warning of A: drafted by a forecaster, checked by a checker."""
+    params = await aviationmet_draft(w)
+    checker = await _member_with(w, w.a, "aviationmet-checker")
+    base = f"/aviationmet/org/warnings/{params['warning_id']}"
+    await _made(w, f"{base}/check", {"revision": 1}, by=checker)
+    await _made(w, f"{base}/issue")
+    return params
+
+
+async def aviationmet_checked(w: World) -> Params:
+    params = await aviationmet_draft(w)
+    checker = await _member_with(w, w.a, "aviationmet-checker")
+    await _made(
+        w,
+        f"/aviationmet/org/warnings/{params['warning_id']}/check",
+        {"revision": 1},
+        by=checker,
+    )
+    return params
+
+
 async def incidents_draft(w: World) -> Params:
     """A category of A with one checklist item, and a draft incident in it."""
     category_id = (
@@ -1133,10 +1209,11 @@ SR = "/commerce/org/salesbus/runs/{run_id}"
 CS = "/commerce/org/sales/{sale_id}"
 PE = "/ticketing/org/events/{event_id}"
 IN = "/incidents/org/incidents/{incident_id}"
+AW = "/aviationmet/org/warnings/{warning_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
-DUE = (date.today() + timedelta(days=30)).isoformat()
+DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
 
 CASES: list[Case] = [
@@ -1293,7 +1370,7 @@ CASES: list[Case] = [
         {
             "amount_minor": 100,
             "wipay_reference": "MATRIX-1",
-            "refunded_on": date.today().isoformat(),
+            "refunded_on": datetime.now(UTC).date().isoformat(),
             "reason": "Matrix probe",
         },
         control_ok=False,
@@ -1434,6 +1511,12 @@ CASES: list[Case] = [
         auth_session,
         auth="account",
     ),
+    # aviationmet
+    Case("GET", AW, aviationmet_draft),
+    Case("PUT", AW, aviationmet_owned_draft, lambda _params: _warning_body()),
+    Case("POST", f"{AW}/check", aviationmet_draft, {"revision": 1}),
+    Case("POST", f"{AW}/issue", aviationmet_checked),
+    Case("POST", f"{AW}/cancel", aviationmet_issued),
     # incidents
     Case(
         "PATCH",

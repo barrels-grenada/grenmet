@@ -894,7 +894,8 @@ async def test_the_migration_records_and_restores_renamed_clashes(
 
     path = Path(__file__).parents[2] / "alembic/versions/2026-12-04_username_choice.py"
     spec = importlib.util.spec_from_file_location("username_choice_migration", path)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
 

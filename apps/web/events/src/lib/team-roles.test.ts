@@ -27,6 +27,10 @@ describe("bundleCopy", () => {
     expect(permissionLabel("events.door.scan")).toBe(
       "Scan and admit tickets at the door"
     );
+    expect(permissionLabel("events.listings.cancel")).toBe("Cancel events");
+    expect(permissionLabel("events.orders.cancel")).toBe(
+      "Cancel ticket orders"
+    );
     expect(allowedActions(["events.new.thing"])).toEqual(["Events new thing"]);
   });
 });

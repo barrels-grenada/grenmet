@@ -21,6 +21,7 @@ from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.utils.datetime import utc_now
 
+from .events import publish_entry_posted
 from .exceptions import (
     OpsLogCategoryNotFoundError,
     OpsLogConflictError,
@@ -533,6 +534,7 @@ async def create_entry(
     )
     session.add(entry)
     await session.flush()
+    await publish_entry_posted(session, entry)
     return EntryView(entry=entry, author_name=author.full_name or None, comment_count=0)
 
 
@@ -704,6 +706,7 @@ async def add_automatic_entry(
     )
     session.add(entry)
     await session.flush()
+    await publish_entry_posted(session, entry)
     return entry
 
 

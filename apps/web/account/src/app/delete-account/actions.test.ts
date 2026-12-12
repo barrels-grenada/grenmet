@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   clear: vi.fn(),
+  confirm: vi.fn(),
+  security: vi.fn(),
+  sendCode: vi.fn(),
   client: vi.fn(),
   del: vi.fn(),
   redirect: vi.fn(),
@@ -23,7 +26,10 @@ const { FakeResponseError } = vi.hoisted(() => {
 });
 
 vi.mock("@barrelsgd/api-client", () => ({
+  authConfirmIdentityMe: mocks.confirm,
   authDeleteUserMe: mocks.del,
+  authGetAccountSecurity: mocks.security,
+  authSendConfirmIdentityCode: mocks.sendCode,
   createClient: mocks.client,
   ResponseError: FakeResponseError,
 }));
@@ -44,7 +50,11 @@ vi.mock("@/lib/session", () => ({ getSession: mocks.session }));
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
 
 import { DELETE_IDLE } from "@/lib/delete-account";
-import { deleteMyAccountAction } from "./actions";
+import {
+  confirmItsYouAction,
+  deleteMyAccountAction,
+  sendConfirmCodeAction,
+} from "./actions";
 
 const EMPLOYED =
   "You are still employed. Contact HR before deleting your account.";
@@ -131,23 +141,48 @@ describe("deleteMyAccountAction", () => {
     expect(mocks.del).not.toHaveBeenCalled();
   });
 
-  it("asks to sign in again when the sign-in is too old", async () => {
+  it("asks to confirm it's you, with what this account needs, when the sign-in is too old", async () => {
+    mocks.security.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({ has_password: false, totp_enabled: true }),
+    });
     apiAnswers(
       Promise.reject(
         new FakeResponseError(403, {
           code: "recent_sign_in_required",
-          detail:
-            "For your safety, sign in again before deleting your account.",
+          detail: "For your safety, confirm it's you before deleting.",
         })
       )
     );
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
     expect(state).toEqual({
       status: "reauth",
-      message: "For your safety, sign in again before deleting your account.",
+      message: "For your safety, confirm it's you before deleting.",
+      hasPassword: false,
+      twoStep: true,
     });
     expect(mocks.clear).not.toHaveBeenCalled();
     expect(mocks.report).not.toHaveBeenCalled();
+  });
+
+  it("asks to try again, and guesses nothing, when the account details cannot be read", async () => {
+    mocks.security.mockReturnValue({
+      unwrap: () => Promise.reject(new Error("down")),
+    });
+    apiAnswers(
+      Promise.reject(
+        new FakeResponseError(403, { code: "recent_sign_in_required" })
+      )
+    );
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message: "We could not check that. Try again in a moment.",
+    });
+    expect(mocks.report).toHaveBeenCalledWith(
+      expect.any(Error),
+      "account-delete-proof"
+    );
   });
 
   it("shows the API's reason for another 403 (still employed) and keeps the session", async () => {
@@ -181,5 +216,78 @@ describe("deleteMyAccountAction", () => {
       "account-delete"
     );
     expect(mocks.clear).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirming it's you", () => {
+  function proof(values: Record<string, string>): FormData {
+    const data = new FormData();
+    for (const [key, value] of Object.entries(values)) data.set(key, value);
+    return data;
+  }
+
+  it("sends the password exactly as typed, with no trimming", async () => {
+    mocks.confirm.mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    const result = await confirmItsYouAction(
+      proof({ password: " my-password-01 ", code: " ", email_code: "" })
+    );
+    expect(result).toEqual({ ok: true });
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: {
+          password: " my-password-01 ",
+          email_code: undefined,
+          code: undefined,
+        },
+      })
+    );
+    expect(mocks.clear).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's sentence for a wrong proof, and a plain one for a lockout", async () => {
+    mocks.confirm.mockReturnValueOnce({
+      unwrap: () =>
+        Promise.reject(
+          new FakeResponseError(400, { detail: "That did not match." })
+        ),
+    });
+    expect(await confirmItsYouAction(proof({ password: "x" }))).toEqual({
+      ok: false,
+      message: "That did not match.",
+    });
+    mocks.confirm.mockReturnValueOnce({
+      unwrap: () => Promise.reject(new FakeResponseError(429, {})),
+    });
+    expect(await confirmItsYouAction(proof({ password: "x" }))).toEqual({
+      ok: false,
+      message: "Too many attempts. Wait a few minutes and try again.",
+    });
+  });
+
+  it("needs a session, and does not call the API without one", async () => {
+    mocks.session.mockResolvedValue(null);
+    expect((await confirmItsYouAction(proof({ password: "x" }))).ok).toBe(
+      false
+    );
+    expect((await sendConfirmCodeAction()).ok).toBe(false);
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.sendCode).not.toHaveBeenCalled();
+  });
+
+  it("emails a code, or says to wait", async () => {
+    mocks.sendCode.mockReturnValueOnce({ unwrap: () => Promise.resolve({}) });
+    expect(await sendConfirmCodeAction()).toEqual({ ok: true });
+    mocks.sendCode.mockReturnValueOnce({
+      unwrap: () =>
+        Promise.reject(
+          new FakeResponseError(429, {
+            detail: "Wait a minute before asking for another code.",
+          })
+        ),
+    });
+    expect(await sendConfirmCodeAction()).toEqual({
+      ok: false,
+      message: "Wait a minute before asking for another code.",
+    });
   });
 });

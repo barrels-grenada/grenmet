@@ -16,7 +16,7 @@ describe("robots", () => {
   it("disallows the sign-in callbacks, the API and the runtime config", () => {
     const disallow = (robots().rules as { disallow: string[] }).disallow;
     expect(disallow).toEqual(
-      expect.arrayContaining(["/api/", "/auth/", "/runtime-env.js"])
+      expect.arrayContaining(["/api/", "/runtime-env.js"])
     );
   });
 });

@@ -2,7 +2,7 @@
 
 **Status:** Active reference — individual SOPs in draft  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11
 
 | Field | Detail |
 |---|---|
@@ -29,8 +29,8 @@
 
 ## Institutional masterlist reconciliation
 
-The [masterlist adoption brief](gms-masterlist-adoption.md) and its
-[85-entry source inventory](gms-document-masterlist.csv) identify institutional
+The [masterlist adoption brief](../archive/gms-masterlist-adoption.md) and its
+[85-entry source inventory](../archive/gms-document-masterlist.csv) identify institutional
 MET procedures, forms and manuals supplied on 2026-09-10. The register below
 tracks digital-workflow documentation: `Gap` or `Stub` does not establish that
 GMS lacks an existing institutional procedure. Retrieve and compare the MET
@@ -43,7 +43,7 @@ codes/titles and retention discrepancies remain unresolved in the brief.
 
 | ID | SOP Title | Owner | Status | File |
 |---|---|---|---|---|
-| SOP-PUB-001 | Daily Public Forecast — Production Procedure | Senior Forecaster | Stub | `sop-pub-001-daily-forecast.md` |
+| SOP-PUB-001 | Daily Public Forecast — Production Procedure | Senior Forecaster | Stub | — (file not created) |
 | SOP-PUB-002 | 3-Day Forecast — Production Procedure | Senior Forecaster | Gap | — |
 | SOP-PUB-003 | Current Conditions — Observation Entry and Display | Duty Forecaster | Gap | — |
 | SOP-PUB-004 | Weather Graphic Card — Production and Posting | Duty Forecaster | Gap | — |
@@ -52,11 +52,11 @@ codes/titles and retention discrepancies remain unresolved in the brief.
 
 | ID | SOP Title | Owner | Status | File |
 |---|---|---|---|---|
-| SOP-WARN-001 | Warning Issuance — General Procedure | Warning Lead | Stub | `sop-warn-001-warning-issuance.md` |
-| SOP-WARN-002 | Warning Cancellation and All-Clear | Warning Lead | Stub | `sop-warn-002-warning-cancellation.md` |
+| SOP-WARN-001 | Warning Issuance — General Procedure | Warning Lead | Stub | Inline below (no separate file) |
+| SOP-WARN-002 | Warning Cancellation and All-Clear | Warning Lead | Stub | — (file not created) |
 | SOP-WARN-003 | Heavy Rainfall Warning — Specific Thresholds and Workflow | Warning Lead | Gap | — |
 | SOP-WARN-004 | Flash Flood Advisory / Watch / Warning | Warning Lead | Gap | — |
-| SOP-WARN-005 | CAP Alert — Composition, Review, and Publication | Warning Lead | Stub | `sop-warn-005-cap-alert.md` |
+| SOP-WARN-005 | CAP Alert — Composition, Review, and Publication | Warning Lead | Stub | — (file not created) |
 | SOP-WARN-006 | Multi-Channel Dissemination — Warning Distribution | Warning Lead | Gap | — |
 | SOP-WARN-007 | Post-Event Warning Review | Warning Lead + DTO | Gap | — |
 
@@ -74,9 +74,9 @@ codes/titles and retention discrepancies remain unresolved in the brief.
 
 | ID | SOP Title | Owner | Status | File |
 |---|---|---|---|---|
-| SOP-AV-001 | METAR — Observation, Encoding, and Transmission | Aviation MET Lead | Stub | `sop-av-001-metar.md` |
+| SOP-AV-001 | METAR — Observation, Encoding, and Transmission | Aviation MET Lead | Stub | — (file not created) |
 | SOP-AV-002 | SPECI — Threshold-Triggered Observation Procedure | Aviation MET Lead | Gap | — |
-| SOP-AV-003 | TAF — Drafting, Review, and Issuance | Aviation MET Lead | Stub | `sop-av-003-taf.md` |
+| SOP-AV-003 | TAF — Drafting, Review, and Issuance | Aviation MET Lead | Stub | — (file not created) |
 | SOP-AV-004 | TAF Amendment — Trigger and Procedure | Aviation MET Lead | Gap | — |
 | SOP-AV-005 | Aerodrome Warning — Issuance and Cancellation | Aviation MET Lead | Gap | — |
 | SOP-AV-006 | Aviation Pilot Briefing — Procedure | Aviation MET Lead | Gap | — |
@@ -104,10 +104,10 @@ codes/titles and retention discrepancies remain unresolved in the brief.
 
 | ID | SOP Title | Owner | Status | File |
 |---|---|---|---|---|
-| SOP-SYS-001 | System Outage — Response and Backup Procedure | DTO | Stub | `sop-sys-001-system-outage.md` |
+| SOP-SYS-001 | System Outage — Response and Backup Procedure | DTO | Stub | — (file not created) |
 | SOP-SYS-002 | Data Ingestion Failure — Response | DTO | Gap | — |
-| SOP-SYS-003 | Security Incident — Response | DTO | Gap | — |
-| SOP-SYS-004 | Backup and Restore Verification | DTO | Gap | — |
+| SOP-SYS-003 | Security Incident — Response | DTO | Gap | — (engineering side: [incident runbook](incident-runbook.md)) |
+| SOP-SYS-004 | Backup and Restore Verification | DTO | Gap | — (engineering side: [restore drill](restore-drill.md), monthly) |
 
 ---
 

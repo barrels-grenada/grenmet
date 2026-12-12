@@ -21,7 +21,13 @@ import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { reportError } from "@/lib/report-error";
 import { ManageUserDialog } from "./manage-user-dialog";
+import {
+  describeSuperuserFailure,
+  isStepUpRequired,
+  REACTIVATE_STEP_UP_MESSAGE,
+} from "./superuser-action-error";
 
 export function UserRowActions({
   row,
@@ -37,10 +43,21 @@ export function UserRowActions({
   const updateUserMutation = useAuthUpdateUser();
 
   async function toggleActive() {
-    await updateUserMutation.mutateAsync({
-      path: { user_id: user.id },
-      body: { is_active: !user.is_active },
-    });
+    try {
+      await updateUserMutation.mutateAsync({
+        path: { user_id: user.id },
+        body: { is_active: !user.is_active },
+      });
+    } catch (error) {
+      if (isStepUpRequired(error)) {
+        toast.error(REACTIVATE_STEP_UP_MESSAGE);
+        return;
+      }
+      const failure = describeSuperuserFailure(error);
+      if (failure.unexpected) reportError(error, "user-row-actions");
+      toast.error(failure.message);
+      return;
+    }
     await queryClient.invalidateQueries({
       queryKey: authGetUsersQueryKey({}),
     });

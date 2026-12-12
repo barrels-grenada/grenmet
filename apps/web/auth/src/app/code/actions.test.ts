@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const authApiFetch = vi.hoisted(() => vi.fn());
@@ -7,6 +7,16 @@ vi.mock("@barrelsgd/auth/server", () => ({ authApiFetch }));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
+// The versions come from the API at the moment of the click, never from this build.
+const API_VERSIONS = {
+  privacy_version: "2031-02-03",
+  terms_version: "2031-01-02",
+};
+const currentTermsVersions = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/terms-versions", () => ({ currentTermsVersions }));
+// The one-time passkey prompt has its own tests (lib/passkey-offer.test.ts).
+const passkeyUpgradeDestination = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/passkey-offer", () => ({ passkeyUpgradeDestination }));
 vi.mock("@/lib/return-to", () => ({
   getSafeReturnTo: (value: string | null) =>
     value?.startsWith("/") ? value : null,
@@ -40,6 +50,7 @@ async function outcome(promise: Promise<unknown>) {
 }
 
 afterEach(() => vi.resetAllMocks());
+beforeEach(() => currentTermsVersions.mockResolvedValue(API_VERSIONS));
 
 describe("emailCodeAction", () => {
   it("sends a code, then signs in and returns to where sign-in started", async () => {
@@ -131,7 +142,11 @@ describe("emailCodeAction", () => {
       "/auth/email-code/start",
       expect.anything(),
       {
-        body: { email: "k@example.com", turnstile_token: "tok-1" },
+        body: {
+          email: "k@example.com",
+          ...API_VERSIONS,
+          turnstile_token: "tok-1",
+        },
         method: "POST",
       }
     );
@@ -143,8 +158,12 @@ describe("emailCodeAction", () => {
       initialEmailCodeState,
       form({ email: "k@example.com" })
     );
+    // The button is the agreement: the versions this page showed go with the request.
     expect(authApiFetch.mock.calls[0]?.[3]).toEqual({
-      body: { email: "k@example.com" },
+      body: {
+        email: "k@example.com",
+        ...API_VERSIONS,
+      },
       method: "POST",
     });
   });
@@ -189,5 +208,47 @@ describe("emailCodeAction", () => {
     );
     expect(result.needsCheck).toBe(true);
     expect(result.step).toBe("code");
+  });
+});
+
+describe("emailCodeAction and the one-time passkey prompt", () => {
+  it("goes to the prompt when the offer is made, with returnTo kept", async () => {
+    authApiFetch.mockResolvedValueOnce({
+      access_token: "access",
+      session_token: "account-session",
+      session_expires_at: "2030-01-01T00:00:00Z",
+    });
+    passkeyUpgradeDestination.mockResolvedValueOnce(
+      "/passkeys/new?returnTo=%2Fcontinue"
+    );
+    const result = await outcome(
+      emailCodeAction(
+        { email: "kezia@example.com", error: null, step: "code" },
+        form({
+          email: "kezia@example.com",
+          code: "123456",
+          returnTo: "/continue?app=events",
+        })
+      )
+    );
+    expect(passkeyUpgradeDestination).toHaveBeenCalledWith(
+      "access",
+      "/continue?app=events"
+    );
+    expect(result).toBe("redirect:/passkeys/new?returnTo=%2Fcontinue");
+  });
+
+  it("still sends the code, with no versions, when the API cannot give them", async () => {
+    currentTermsVersions.mockResolvedValue({});
+    authApiFetch.mockResolvedValueOnce({ message: "sent" });
+    const sent = await emailCodeAction(
+      initialEmailCodeState,
+      form({ email: "kezia@example.com" })
+    );
+    expect(sent.step).toBe("code");
+    expect(authApiFetch.mock.calls[0]?.[3]).toEqual({
+      body: { email: "kezia@example.com" },
+      method: "POST",
+    });
   });
 });

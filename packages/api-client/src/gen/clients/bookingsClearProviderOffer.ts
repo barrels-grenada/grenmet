@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsClearProviderOffer.js";
 
 /**
- * @description The service's own price and length apply to this provider again.
+ * @description The service's own price and length apply to this provider again. A member needs `bookings.provider_offers.clear` (owners and admins hold it).
  * @summary Clear a provider's own price and length for a service
  * {@link /api/v1/bookings/org/providers/:provider_id/services/:service_id/offer}
  */

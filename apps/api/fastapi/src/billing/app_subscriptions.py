@@ -25,12 +25,13 @@ from src.auth.models import User
 from src.db_io import end_transaction
 from src.utils.secret_value import secret_value
 
-from . import app_hooks
+from . import app_hooks, bookings_pricing
 from .app_subscription_transitions import move_app_subscription
 from .config import billing_settings
 from .exceptions import (
     AppSubscriptionAlreadyExistsError,
     AppSubscriptionNotYetWrittenError,
+    AppSubscriptionOptionsNotSupportedError,
     AppSubscriptionPlanNotFoundError,
     AppSubscriptionPriceNotConfiguredError,
     AppSubscriptionPriceNotFoundError,
@@ -128,6 +129,8 @@ def _view(subscription: AppSubscription, amount_minor: int) -> AppSubscriptionPu
         current_period_end=subscription.current_period_end,
         cancel_at_period_end=subscription.cancel_at_period_end,
         trial_end=subscription.trial_end,
+        premium=subscription.premium,
+        bought_logins=subscription.bought_logins,
         created_at=subscription.created_at,
     )
 
@@ -160,6 +163,8 @@ async def _resume_pending(
     pending: AppSubscription,
     plan_key: str,
     currency: str,
+    extra_logins: int = 0,
+    premium: bool = False,
 ) -> AppSubscriptionCheckoutPublic | None:
     """Answer a repeat checkout while a live row exists (issue #1723 item 2).
 
@@ -185,7 +190,16 @@ async def _resume_pending(
         gateway.get_app_subscription_checkout,
         session_id=checkout_session_id,
     )
-    if state.status == "open" and state.url:
+    replaced = state.status == "open" and (
+        state.extra_logins != extra_logins or state.premium != premium
+    )
+    if replaced:
+        # The options changed since this session was made (#2898): resuming it would
+        # charge what was quoted before. Expire it and make a new one.
+        await run_in_threadpool(
+            gateway.expire_app_subscription_checkout, session_id=checkout_session_id
+        )
+    elif state.status == "open" and state.url:
         logger.info(
             "App subscription checkout resumed",
             extra={
@@ -196,7 +210,7 @@ async def _resume_pending(
         return AppSubscriptionCheckoutPublic.model_validate(
             {"id": pending.id, "url": state.url}
         )
-    if state.status != "expired":
+    elif state.status != "expired":
         raise AppSubscriptionAlreadyExistsError()
 
     await session.refresh(pending, with_for_update=True)
@@ -345,6 +359,37 @@ async def _trial_days(
     return math.ceil(left / 86_400) if left > 0 else None
 
 
+def _bookings_items(
+    plan_key: str, payload: AppSubscriptionCheckoutCreate
+) -> tuple[str | None, int, str | None]:
+    """The Stripe price ids and quantity for the Bookings options (#2898).
+
+    Returns ``(extra-login price id, extra logins, Premium price id)``. The quantity is
+    staff logins minus one (``bookings_pricing.extra_logins``), the same figure the
+    public quote bills. A price that is asked for but has no configured Stripe id is a
+    503 before Stripe is called; other plans refuse the options with 422."""
+    if plan_key != bookings_pricing.PLAN_KEY:
+        if payload.staff_logins != 1 or payload.premium:
+            raise AppSubscriptionOptionsNotSupportedError()
+        return None, 0, None
+    extra = bookings_pricing.extra_logins(payload.staff_logins)
+    extra_id: str | None = None
+    if extra:
+        extra_id = billing_settings.STRIPE_PRICES.get(
+            price_key(bookings_pricing.EXTRA_LOGIN_PRICE_PLAN_KEY, payload.currency)
+        )
+        if not extra_id:
+            raise AppSubscriptionPriceNotConfiguredError()
+    premium_id: str | None = None
+    if payload.premium:
+        premium_id = billing_settings.STRIPE_PRICES.get(
+            price_key(bookings_pricing.PREMIUM_PRICE_PLAN_KEY, payload.currency)
+        )
+        if not premium_id:
+            raise AppSubscriptionPriceNotConfiguredError()
+    return extra_id, extra, premium_id
+
+
 async def start_checkout(
     session: AsyncSession,
     *,
@@ -371,6 +416,9 @@ async def start_checkout(
     price_id = billing_settings.STRIPE_PRICES.get(price_key(plan.key, payload.currency))
     if not price_id:
         raise AppSubscriptionPriceNotConfiguredError()
+    extra_login_price_id, extra_logins, premium_price_id = _bookings_items(
+        plan.key, payload
+    )
 
     live = await session.scalar(
         select(AppSubscription)
@@ -389,6 +437,8 @@ async def start_checkout(
             pending=live,
             plan_key=plan.key,
             currency=payload.currency,
+            extra_logins=extra_logins,
+            premium=payload.premium,
         )
         if resumed is not None:
             return resumed
@@ -442,6 +492,9 @@ async def start_checkout(
         trial_period_days=trial_days,
         success_url=success_url,
         cancel_url=cancel_url,
+        extra_login_price_id=extra_login_price_id,
+        extra_login_quantity=extra_logins,
+        premium_price_id=premium_price_id,
     )
 
     subscription = AppSubscription(
@@ -454,6 +507,9 @@ async def start_checkout(
         status=_INCOMPLETE.value,
         checkout_session_id=checkout.id,
         cancel_at_period_end=False,
+        bought_logins=(
+            extra_logins + 1 if plan.key == bookings_pricing.PLAN_KEY else None
+        ),
     )
     session.add(subscription)
     try:
@@ -590,8 +646,10 @@ def _past_retry_window(event: WebhookEventResult) -> bool:
     return datetime.now(UTC).replace(tzinfo=None) - created > _RETRY_WINDOW
 
 
-def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> None:
-    """Apply a status report; a refused move is logged, never raised to Stripe."""
+def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> bool:
+    """Apply a status report; a refused move is logged, never raised to Stripe.
+
+    Returns whether the move applied."""
     try:
         move_app_subscription(subscription, target)
     except AppSubscriptionStateError:
@@ -602,6 +660,8 @@ def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> None:
                 "target_id": str(subscription.id),
             },
         )
+        return False
+    return True
 
 
 async def _tell_app(session: AsyncSession, subscription: AppSubscription) -> None:
@@ -663,6 +723,49 @@ async def _checkout_expired(
     return "applied"
 
 
+def _premium_after(
+    subscription: AppSubscription, obj: Mapping[str, Any], event_time: datetime
+) -> bool:
+    """The Premium flag after a ``customer.subscription.*`` event (#2898).
+
+    Only the subscription's own items decide: true when one is the configured Premium
+    price, false when items are listed without it, so removing the item always clears
+    the flag. Checkout metadata is never read (it would outlive the item). An event
+    without items keeps the stored flag. Premium needs a paid status (owner decision:
+    it includes paid messages): the flag turns on only for ``active``; ``past_due``
+    keeps it only if it was already on (#3536); trialing, unpaid and the rest clear it. Stripe's times are whole seconds,
+    so on a same-second tie with the last applied event the order is unknowable and
+    the stored flag is kept; the next subscription event corrects it. Invoice and
+    checkout events never reach this function."""
+    items = obj.get("items")
+    data = items.get("data") if isinstance(items, Mapping) else None
+    if not isinstance(data, list) or not data:
+        return subscription.premium
+    if (
+        subscription.last_event_at is not None
+        and subscription.last_event_at == event_time
+    ):
+        return subscription.premium
+    premium_id = billing_settings.STRIPE_PRICES.get(
+        price_key(bookings_pricing.PREMIUM_PRICE_PLAN_KEY, bookings_pricing.CURRENCY)
+    )
+    has_item = any(
+        isinstance(item, Mapping)
+        and isinstance(item.get("price"), Mapping)
+        and item["price"].get("id") == premium_id
+        for item in data
+    )
+    if not premium_id or not has_item:
+        return False
+    status = obj.get("status")
+    if status == "active":
+        return True
+    # A subscription that has not paid (a trial whose first charge failed) must not
+    # gain Premium during dunning (#3536); one that already had it keeps it until
+    # Stripe says otherwise.
+    return status == "past_due" and subscription.premium
+
+
 async def _subscription_event(
     session: AsyncSession,
     obj: Mapping[str, Any],
@@ -685,8 +788,9 @@ async def _subscription_event(
     if subscription.stripe_subscription_id is None and stripe_subscription_id:
         subscription.stripe_subscription_id = stripe_subscription_id
 
+    moved = True
     if deleted:
-        _move(subscription, _CANCELED)
+        moved = _move(subscription, _CANCELED)
     else:
         target = STRIPE_STATUS.get(_text(obj.get("status")) or "")
         if target is None:
@@ -695,12 +799,16 @@ async def _subscription_event(
                 extra={"target_id": str(subscription.id)},
             )
         else:
-            _move(subscription, target)
+            moved = _move(subscription, target)
     period_end = _optional_time(_period_end(obj))
     if period_end is not None:
         subscription.current_period_end = period_end
     subscription.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
     subscription.trial_end = _optional_time(obj.get("trial_end"))
+    premium = _premium_after(subscription, obj, event_time)
+    # A refused status move (a late active event on a canceled row) can still clear
+    # Premium but never grants it: only an applied status can turn the flag on.
+    subscription.premium = premium if moved else premium and subscription.premium
     subscription.last_event_at = event_time
     await _tell_app(session, subscription)
     return "applied"

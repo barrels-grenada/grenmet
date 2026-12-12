@@ -7,7 +7,8 @@ name: Mirror base images
 # What to mirror is derived from the repository files by
 # scripts/ci/base-images.mjs; see docs/operations/ci-base-images.md.
 #
-# Schedules and workflow_dispatch only run from the default branch (main). The
+# Schedules only run from the default branch (main); a manual dispatch runs the copy of
+# this file on the ref it is started from, which is why extra_ref is checked below. The
 # push trigger runs the version of this file on dev and staging as well, so the
 # mirror is populated before the Dockerfiles that reference it reach main.
 on:
@@ -53,33 +54,49 @@ jobs:
       # come from every long-lived branch, so a digest that is on dev but not yet
       # on main is already mirrored.
       - name: Check out the triggering ref
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           path: self
           persist-credentials: false
       - name: Check out main
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: main
           path: refs/main
           persist-credentials: false
       - name: Check out staging
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: staging
           path: refs/staging
           persist-credentials: false
       - name: Check out dev
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: dev
           path: refs/dev
           persist-credentials: false
-      - name: Check out the extra branch
+      # Only a branch that exists on origin: a plain name, resolved as refs/heads/<name>.
+      # Pull request refs, tags and full ref paths are refused (#3426).
+      - name: Resolve the extra branch
+        id: extra
         if: inputs.extra_ref != ''
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        env:
+          EXTRA_REF: ${{ inputs.extra_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$EXTRA_REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$ && "$EXTRA_REF" != refs/* && "$EXTRA_REF" != *..* ]] ||
+            { echo "::error::extra_ref must be a plain branch name"; exit 1; }
+          sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${EXTRA_REF}" --jq '.object.sha // empty' 2>/dev/null || true)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] ||
+            { echo "::error::extra_ref is not a branch on this repository"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Check out the extra branch
+        if: steps.extra.outputs.sha != ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ inputs.extra_ref }}
+          ref: ${{ steps.extra.outputs.sha }}
           path: refs/extra
           persist-credentials: false
       - name: Derive the images to mirror
@@ -89,8 +106,17 @@ jobs:
         run: |
           set -euo pipefail
           roots=(--root refs/main --root refs/staging --root refs/dev)
-          if [ -d refs/extra ]; then roots+=(--root refs/extra); fi
           node self/scripts/ci/base-images.mjs plan "${roots[@]}" --owner "${OWNER,,}" > plan.json
+          if [ -d refs/extra ]; then
+            # The extra branch may add tags and digests of Docker Hub repositories the
+            # long-lived branches already mirror, never a new source repository.
+            node self/scripts/ci/base-images.mjs plan "${roots[@]}" --root refs/extra --owner "${OWNER,,}" > plan-extra.json
+            strip='.source | sub("@sha256:[0-9a-f]{64}$"; "") | sub(":[^:/]+$"; "")'
+            jq -r ".operations[] | $strip" plan.json | sort -u > known-sources.txt
+            unknown="$(jq -r ".operations[] | $strip" plan-extra.json | sort -u | comm -13 known-sources.txt -)"
+            [ -z "$unknown" ] || { printf '::error::extra_ref adds source repositories outside main, staging and dev: %s\n' "$unknown"; exit 1; }
+            mv plan-extra.json plan.json
+          fi
           jq -r '.operations[] | "\(.kind)\t\(.source)\t\(.target)"' plan.json
           echo "operations=$(jq -c .operations plan.json)" >> "$GITHUB_OUTPUT"
 
@@ -99,7 +125,15 @@ jobs:
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Branch-locked environment (main, staging, dev) holds GHCR_MIRROR_TOKEN
+    # (#3436, docs/operations/secrets-to-environments.md). GitHub Apps cannot
+    # push to GHCR, so the credential is a classic token of a bot account.
+    environment: base-mirror
     permissions:
+      # TODO(#3436): remove `packages: write` once the owner has set each
+      # base/* package's "Manage Actions access" to Read for this repository and
+      # GHCR_MIRROR_TOKEN is in the base-mirror environment (runbook step 7).
+      # Until then GITHUB_TOKEN is the fallback below, and any ref can use it.
       packages: write
     env:
       OWNER: ${{ github.repository_owner }}
@@ -115,8 +149,8 @@ jobs:
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ vars.GHCR_MIRROR_USER || github.actor }}
+          password: ${{ secrets.GHCR_MIRROR_TOKEN || secrets.GITHUB_TOKEN }}
       # This job holds the write token and runs no repository code. The plan is
       # data, re-validated here: sources must be Docker Hub, targets must be under
       # <owner>/base/.

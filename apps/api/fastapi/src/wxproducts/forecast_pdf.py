@@ -17,7 +17,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from src.cap.ibf import IMPACTS, LIKELIHOODS, WMO_MATRIX
-from src.wxwatch.nhc_schemas import ProductGuidance
+from src.nhc.schemas import ProductGuidance
 
 from . import advisories, climate, units
 from .exceptions import UnsupportedSheetKind

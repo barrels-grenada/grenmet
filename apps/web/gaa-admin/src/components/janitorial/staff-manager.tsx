@@ -32,6 +32,7 @@ import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import {
   errorMessage,
   grantBuildings,
+  linkContractorOrganisation,
   revokeGrant,
   saveContractor,
   saveStaff,
@@ -122,6 +123,13 @@ export function StaffManager({
                 <span className="flex items-center gap-2 font-medium">
                   {contractor.name}
                   <InactiveBadge active={contractor.active} />
+                  {canManageScope ? (
+                    <span className="text-muted-foreground text-xs font-normal">
+                      {contractor.organisationSlug
+                        ? `Organisation: ${contractor.organisationSlug}`
+                        : "No organisation linked (photos need one)"}
+                    </span>
+                  ) : null}
                 </span>
                 {canManageStaff ? (
                   <Button
@@ -238,7 +246,11 @@ export function StaffManager({
       ) : null}
 
       {editing?.type === "contractor" ? (
-        <ContractorDialog contractor={editing.contractor} onClose={close} />
+        <ContractorDialog
+          canManageScope={canManageScope}
+          contractor={editing.contractor}
+          onClose={close}
+        />
       ) : null}
       {editing?.type === "staff" ? (
         <StaffDialog
@@ -330,23 +342,41 @@ function GrantsPanel({
 }
 
 function ContractorDialog({
+  canManageScope,
   contractor,
   onClose,
 }: {
+  canManageScope: boolean;
   contractor: JanitorialContractor | null;
   onClose: () => void;
 }) {
   const id = useId();
   const [name, setName] = useState(contractor?.name ?? "");
   const [active, setActive] = useState(contractor?.active ?? true);
-  const save = () =>
-    contractor
-      ? saveContractor(contractor.id, {
-          name: name.trim(),
-          active,
-          expectedRevision: contractor.revision,
-        })
-      : saveContractor(null, { name: name.trim() });
+  const [organisation, setOrganisation] = useState(
+    contractor?.organisationSlug ?? ""
+  );
+  const save = async () => {
+    const slug = organisation.trim();
+    if (!contractor) {
+      return saveContractor(null, {
+        name: name.trim(),
+        ...(canManageScope && slug ? { organisationSlug: slug } : {}),
+      });
+    }
+    const saved = await saveContractor(contractor.id, {
+      name: name.trim(),
+      active,
+      expectedRevision: contractor.revision,
+    });
+    if (canManageScope && slug && slug !== contractor.organisationSlug) {
+      return linkContractorOrganisation(contractor.id, {
+        organisationSlug: slug,
+        expectedRevision: saved.revision,
+      });
+    }
+    return saved;
+  };
 
   return (
     <SaveDialog
@@ -366,6 +396,27 @@ function ContractorDialog({
           value={name}
         />
       </Field>
+      {canManageScope ? (
+        <Field>
+          <FieldLabel htmlFor={`${id}-organisation`}>
+            Organisation (slug)
+          </FieldLabel>
+          <Input
+            disabled={Boolean(contractor?.organisationLocked)}
+            id={`${id}-organisation`}
+            maxLength={100}
+            onChange={(e) => setOrganisation(e.target.value)}
+            placeholder="The organisation that owns this company's uploads"
+            value={organisation}
+          />
+          {contractor?.organisationLocked ? (
+            <p className="text-muted-foreground text-sm">
+              Photos already exist for this company, so its organisation can no
+              longer be changed.
+            </p>
+          ) : null}
+        </Field>
+      ) : null}
       {contractor ? (
         <ActiveCheckbox
           checked={active}

@@ -41,7 +41,7 @@ publish must use privileged MFA.
 4. **Privileged MFA** applies (in `enforce` mode and in the readiness report) to
    holders of `user.manage`, `cap.alert.approve`, `cap.alert.publish` and
    `cap.alert.publish_emergency`.
-5. Cancel and expire are unchanged (`cap.alert.publish`).
+5. Cancel and expire have their own keys, `cap.alert.cancel` and `cap.alert.expire` (elevated, two-step like publish; split in #3424, publish holders were granted both, and emergency-publish holders cancel). Publishing a Cancel message needs `cap.alert.cancel` too.
 
 ## Consequences
 

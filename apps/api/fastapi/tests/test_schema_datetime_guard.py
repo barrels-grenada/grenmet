@@ -18,11 +18,13 @@ from pydantic import PlainSerializer
 import src.main  # noqa: F401  # imports every router so all schemas register
 from src.main import app
 from src.models import CustomModel, datetime_to_gmt_str
+from tests.naive_time import naive_utc
 
 
 def test_datetime_serializer_emits_rfc3339_utc_z_suffix() -> None:
     assert (
-        datetime_to_gmt_str(datetime(2026, 9, 20, 19, 13, 54)) == "2026-09-20T19:13:54Z"
+        datetime_to_gmt_str(naive_utc(2026, 9, 20, 19, 13, 54))
+        == "2026-09-20T19:13:54Z"
     )
     assert (
         datetime_to_gmt_str(datetime.fromisoformat("2026-09-20T15:13:54-04:00"))
@@ -129,10 +131,15 @@ MAP_TYPE_EXEMPTIONS = {
     "src.wxproducts.schemas.PublicPublishedProduct.values": "frozen anonymous product feed contract",
     "src.wxproducts.schemas.PublishedProductBase[dict[str, str]].values": "frozen legacy product payload",
     "src.wxproducts.schemas.StoredProductBase[dict[str, str]].values": "frozen legacy product payload",
-    "src.rewards.schemas_gamification.RewardsAchievementCreate.parameters": "rule-type-specific parameters (n, days, trail_id) validated by the rewards service",
-    "src.rewards.schemas_gamification.RewardsAchievementDefinitionPublic.parameters": "rule-type-specific parameters (n, days, trail_id) validated by the rewards service",
+    "src.rewards_gamification.schemas.RewardsAchievementCreate.parameters": "rule-type-specific parameters (n, days, trail_id) validated by the rewards service",
+    "src.rewards_gamification.schemas.RewardsAchievementDefinitionPublic.parameters": "rule-type-specific parameters (n, days, trail_id) validated by the rewards service",
     "src.storage.schemas.UploadTicket.headers": "presigned PUT headers are dictated by the object store signature",
-    "src.wxwatch.nhc_schemas.NhcPrefill.values": "proposed legacy scalar product values; structured facts are typed separately",
+    "src.auth.passkeys.schemas.PasskeyOptionsPublic.options": "WebAuthn options JSON for navigator.credentials, produced by py_webauthn",
+    "src.auth.passkeys.schemas.PasskeyRegisterVerify.credential": "WebAuthn registration credential JSON from the browser, verified by py_webauthn",
+    "src.auth.passkeys.schemas.PasskeySignInVerify.credential": "WebAuthn assertion credential JSON from the browser, verified by py_webauthn",
+    "src.auth.passkeys.schemas.PasskeyCeremonyVerify.credential": "WebAuthn assertion credential JSON from the browser for the second step, verified by py_webauthn",
+    "src.auth.passkeys.schemas.StepUpCeremonyVerify.credential": "WebAuthn assertion credential JSON from the browser for step-up, verified by py_webauthn",
+    "src.nhc.schemas.NhcPrefill.values": "proposed legacy scalar product values; structured facts are typed separately",
 }
 
 

@@ -1,6 +1,6 @@
 [Unit]
 Description=Archive new GOES-19 images from the GeoNetCast receiver
-Documentation=https://github.com/Marcus100/grenmet/blob/dev/docs/operations/geonetcast-receiver.md
+Documentation=https://github.com/barrels-grenada/grenmet/blob/dev/docs/operations/geonetcast-receiver.md
 After=network-online.target
 Wants=network-online.target
 

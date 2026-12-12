@@ -15,7 +15,8 @@
       "entry": [
         "{src/,}env.ts",
         "content-collections.ts",
-        "scripts/**/*.{mjs,ts}"
+        "scripts/**/*.{mjs,ts}",
+        "open-next.config.ts"
       ]
     },
     "apps/web/auth": {

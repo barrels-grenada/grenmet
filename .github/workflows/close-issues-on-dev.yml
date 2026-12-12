@@ -37,7 +37,7 @@ jobs:
       issues: write
     steps:
       # The merged code on dev, never a PR head.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.event_name == 'push' && github.sha || github.event.pull_request.merge_commit_sha }}
           sparse-checkout: scripts/ci

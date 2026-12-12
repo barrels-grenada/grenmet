@@ -11,7 +11,7 @@ import type {
 } from "../models/CapCreateWebhook.js";
 
 /**
- * @description Registers a public https receiver for CAP events. The signing secret is returned once in this response and cannot be read again.
+ * @description Registers a public https receiver for CAP events. The signing secret is returned once in this response and cannot be read again. Needs `cap.webhooks.manage`.
  * @summary Register a CAP webhook
  * {@link /api/v1/cap/webhooks}
  */

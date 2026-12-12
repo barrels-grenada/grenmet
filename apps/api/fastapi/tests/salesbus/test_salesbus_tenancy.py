@@ -195,7 +195,7 @@ async def test_a_visit_client_id_from_another_organisation_is_id_reused(
 async def test_a_stop_contact_from_another_organisation_is_404(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    victim_user, victim_org = await entitled_org(db_async, "Contact Owner")
+    _victim_user, victim_org = await entitled_org(db_async, "Contact Owner")
     contact = Contact(organisation_id=victim_org.id, name="Their shop", source="test")
     db_async.add(contact)
     await db_async.commit()

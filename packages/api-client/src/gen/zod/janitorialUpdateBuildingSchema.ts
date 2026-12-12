@@ -8,7 +8,10 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { buildingUpdateSchema } from "./buildingUpdateSchema.js";
 import { janitorialBuildingSchema } from "./janitorialBuildingSchema.js";
 
-export const janitorialUpdateBuildingPathBuildingIdSchema = z.int();
+export const janitorialUpdateBuildingPathBuildingIdSchema = z
+  .int()
+  .min(1)
+  .max(2147483647);
 
 export const janitorialUpdateBuildingStatus200Schema = janitorialBuildingSchema;
 
@@ -51,5 +54,5 @@ export const janitorialUpdateBuildingErrorSchema = z.union([
 export const janitorialUpdateBuildingBodySchema = buildingUpdateSchema;
 
 export const janitorialUpdateBuildingPathSchema = z.object({
-  building_id: z.int(),
+  building_id: z.int().min(1).max(2147483647),
 });

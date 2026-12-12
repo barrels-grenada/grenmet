@@ -1,7 +1,7 @@
 import {
   balanceInputSchema,
   gradeInputSchema,
-  hrApproveStaffRegistration,
+  hrAddStaffMember,
   hrGetSetupGrades,
   hrGetSetupPolicies,
   hrGetStaffSetup,
@@ -13,6 +13,7 @@ import {
   hrUpdateStaffBalance,
   hrUpdateStaffSetup,
   policyInputSchema,
+  staffAddInputSchema,
   staffInputSchema,
 } from "@barrelsgd/api-client";
 
@@ -52,11 +53,6 @@ export const recordBalance = (id: string, body: unknown) =>
     body: balanceInputSchema.parse(body),
   }).unwrap();
 
-export const approveRegistration = (id: string) =>
-  hrApproveStaffRegistration({
-    path: { user_id: id },
-  }).unwrap();
-
 export const previewCatalogue = (departmentId: string) =>
   hrPreviewCatalogue({
     query: { department_id: departmentId },
@@ -65,3 +61,6 @@ export const importCatalogue = (departmentId: string) =>
   hrImportCatalogue({
     body: { department_id: departmentId },
   }).unwrap();
+
+export const addStaff = (body: unknown) =>
+  hrAddStaffMember({ body: staffAddInputSchema.parse(body) }).unwrap();

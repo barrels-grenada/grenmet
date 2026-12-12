@@ -41,7 +41,7 @@ const PINNED = `sha256:${"c".repeat(64)}`;
 const OTHER = `sha256:${"d".repeat(64)}`;
 
 const PULL_LIMIT_ERROR =
-  /::error title=Base image not mirrored::docker\.io\/library\/python@sha256:c+ -> ghcr\.io\/marcus100\/base\/python:sha256-c+: Docker Hub answered 429 Too Many Requests.*Fix: re-run this workflow/u;
+  /::error title=Base image not mirrored::docker\.io\/library\/python@sha256:c+ -> ghcr\.io\/barrels-grenada\/base\/python:sha256-c+: Docker Hub answered 429 Too Many Requests.*Fix: re-run this workflow/u;
 const LIMIT_SKIPPED =
   /::error title=Base image not mirrored::docker\.io\/library\/redis@sha256:d+ .*pull limit reached earlier in this run/u;
 const TAG_WARNING =
@@ -52,7 +52,7 @@ const REFUSED_DIGEST = /::error::Refusing digest sha256:nothex/u;
 const PULLS_LEFT =
   /Docker Hub pulls left \(count;w=window in seconds\): 87;w=21600/u;
 const DIGEST_CHANGED =
-  /ghcr\.io\/marcus100\/base\/node:24-alpine is sha256:a+, expected sha256:b+/u;
+  /ghcr\.io\/barrels-grenada\/base\/node:24-alpine is sha256:a+, expected sha256:b+/u;
 
 const COPY_GAVE_UP = /copy failed after 3 attempts/u;
 const SUMMARY_HEADING = /### Not mirrored/u;
@@ -81,7 +81,7 @@ function pinned(name, digest) {
   return {
     kind: "pinned",
     source: `docker.io/library/${name}@${digest}`,
-    target: `ghcr.io/marcus100/base/${name}:sha256-${digest.slice(7)}`,
+    target: `ghcr.io/barrels-grenada/base/${name}:sha256-${digest.slice(7)}`,
     digest,
   };
 }
@@ -90,7 +90,7 @@ function track(name, tag) {
   return {
     kind: "track",
     source: `docker.io/library/${name}:${tag}`,
-    target: `ghcr.io/marcus100/base/${name}:${tag}`,
+    target: `ghcr.io/barrels-grenada/base/${name}:${tag}`,
     digest: null,
   };
 }
@@ -140,7 +140,7 @@ function run(
       PATH: [bin, process.env.PATH].join(delimiter),
       HOME: root,
       STATE: state,
-      OWNER: "Marcus100",
+      OWNER: "barrels-grenada",
       OPERATIONS: JSON.stringify(operations),
       RUNNER_TEMP: temp,
       GITHUB_STEP_SUMMARY: summary,

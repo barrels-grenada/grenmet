@@ -2,7 +2,7 @@
 
 **Status:** Draft — receiver installed; collector not yet deployed  
 **Owner:** GMS (receiver and data); maintained by Barrels Grenada  
-**Last updated:** 2026-10-27
+**Last updated:** 2026-12-11  
 
 The Met office runs a GeoNetCast Americas (GNC-A) receiving station on a
 separate Linux PC on the office network. This runbook covers what it receives,
@@ -90,8 +90,9 @@ storage, so the receiver never needs to accept connections for it.
 3. Prove it offline: `gnc-collector collect --input-dir <fazzt-folder>
    --work-dir /var/lib/gnc-collector --dry-run`, then look at the PNGs.
 4. Put `WXWATCH_API_URL`, `WXWATCH_INGEST_TOKEN` and the four `STORAGE_*`
-   values in `/etc/gnc-collector/env` (mode 600, owned by root). The API must
-   already accept the `gnca` source.
+   values in `/etc/gnc-collector/env` (mode 600, owned by root). The API accepts
+   the `gnca` source (`src/wxwatch/ingestion.py`); the target environment must run
+   a release that includes it.
 5. Copy `deploy/gnc-collector.service` and `.timer` to `/etc/systemd/system/`,
    set the real `--input-dir`, then `systemctl enable --now gnc-collector.timer`.
 6. Check: `journalctl -u gnc-collector -n 50` shows `archived gnca/...` lines
@@ -127,7 +128,7 @@ storage, so the receiver never needs to accept connections for it.
 | `Archive API returned HTTP 401` | Token mismatch | Token in `/etc/gnc-collector/env` vs FastAPI |
 | `HTTP 409` | Previous pass crashed with its archive run still open | The API expires a run's lease after 45 minutes; later passes succeed after that |
 | `failed … (attempt 3 of 3)` | File is permanently unreadable | Given up on; check FAZZT reception logs for that time |
-| `HTTP 422` | API does not yet accept `gnca` | Deploy the API change first |
+| `HTTP 422` | The environment runs a release from before `gnca` was accepted | Deploy a current release first |
 
 ## Not yet decided
 

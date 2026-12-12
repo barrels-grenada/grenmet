@@ -15,6 +15,7 @@ from src.auth.assignments import create_user_role_assignment
 from src.auth.email_verification import (
     ERROR_CODE,
     EmailNotVerifiedError,
+    is_admin_activated,
     require_verified_email,
 )
 from src.auth.models import Role
@@ -28,6 +29,7 @@ from tests.bookings.email_code_helpers import get_proof
 from tests.bookings.test_deposits import _deposit_studio
 from tests.bookings.test_public_bookings import API as BOOKINGS
 from tests.bookings.test_public_bookings import _body, _slots, _studio
+from tests.email_change_proof import code_for
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 from tests.organisations.test_members import API as ORGS
@@ -175,7 +177,8 @@ async def test_staff_role_needs_a_verified_email(db_async: AsyncSession) -> None
             session=db_async, assignment_in=payload
         )
     except AppException as error:
-        assert not error.message.startswith(ERROR_CODE)
+        refused_by_gate = error.message.startswith(ERROR_CODE)
+        assert not refused_by_gate
         raise
     assert created.user_id == target.id
 
@@ -425,9 +428,20 @@ async def test_activated_account_that_changes_its_email_is_refused_again(
     await update_user_me(
         session=db_async,
         current_user=person,
-        user_in=UserUpdateMe(email=victim_email, current_password="New-password-123!"),
+        user_in=UserUpdateMe(
+            email=victim_email,
+            email_code=await code_for(db_async, person.id, victim_email),
+        ),
     )
     assert person.email_verification_required is True
+    # The code proved the new mailbox (#3083), so it is verified; the exemption that
+    # an administrator's activation gave the old address is gone all the same.
+    assert person.email_verified_at is not None
+    assert await is_admin_activated(db_async, person) is False
+    # A row whose address is not proven (an older change) is still refused.
+    person.email_verified_at = None
+    db_async.add(person)
+    await db_async.commit()
 
     refused = await _accept(async_client, person, token)
     assert refused.status_code == 403, refused.text

@@ -15,6 +15,7 @@ from src.config import settings
 from src.rate_limit import (
     VISITOR_IP_HEADER,
     VISITOR_SECRET_HEADER,
+    handoff_redeem_address,
     limiter,
     visitor_address,
 )
@@ -287,3 +288,52 @@ async def test_turnstile_gets_the_connecting_address_when_untrusted(
     forged = {VISITOR_IP_HEADER: "2001:db8::7", VISITOR_SECRET_HEADER: "wrong"}
     assert await _turnstile_ip(monkeypatch, _request(forged)) == "10.0.0.9"
     assert await _turnstile_ip(monkeypatch, _request({})) == "10.0.0.9"
+
+
+HANDOFF_PATH = f"{API}/auth/apps/account/handoff/redeem"
+
+
+def test_handoff_redeem_keys_on_the_visitor_with_a_valid_secret() -> None:
+    request = _request(_trusted("203.0.113.7"), path=HANDOFF_PATH)
+    assert handoff_redeem_address(request) == "203.0.113.7"
+    v6 = _request(_trusted("2001:db8::1"), path=HANDOFF_PATH)
+    assert handoff_redeem_address(v6) == "2001:db8::/64"
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {VISITOR_IP_HEADER: "203.0.113.7"},
+        {VISITOR_IP_HEADER: "203.0.113.7", VISITOR_SECRET_HEADER: "wrong"},
+        {VISITOR_SECRET_HEADER: SECRET},
+        _trusted("not-an-ip"),
+        {},
+    ],
+)
+def test_handoff_redeem_without_a_valid_pair_keys_on_the_connecting_address(
+    headers: dict[str, str],
+) -> None:
+    request = _request(headers, path=HANDOFF_PATH)
+    assert handoff_redeem_address(request) == "10.0.0.9"
+
+
+def test_handoff_redeem_ignores_the_header_when_no_secret_is_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "TRUSTED_WEB_SECRET", "")
+    request = _request(_trusted("203.0.113.7"), path=HANDOFF_PATH)
+    assert handoff_redeem_address(request) == "10.0.0.9"
+
+
+def test_other_auth_routes_still_ignore_the_visitor_header() -> None:
+    request = _request(_trusted("203.0.113.7"), path=f"{API}/auth/login")
+    assert visitor_address(request) == "10.0.0.9"
+
+
+def test_handoff_redeem_route_uses_the_handoff_key() -> None:
+    from src.auth import app_router
+
+    route = f"{app_router.app_handoff_redeem.__module__}.{app_router.app_handoff_redeem.__name__}"
+    limits = limiter._route_limits[route]
+    assert [limit.key_func for limit in limits] == [handoff_redeem_address]
+    assert [str(limit.limit) for limit in limits] == ["60 per 1 minute"]

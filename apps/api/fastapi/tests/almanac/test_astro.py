@@ -4,6 +4,7 @@ Anchors are published new and full moon instants (UTC). Principal-phase dates
 are the Grenada local date of the phase, accepted within one day.
 """
 
+import itertools
 import json
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -48,7 +49,7 @@ def test_principal_phases_are_about_a_week_apart_and_in_order() -> None:
     days = [day for _, day in found]
     assert days == sorted(days)
     assert 48 <= len(found) <= 52  # four principal phases per ~29.5-day lunation
-    gaps = [(b - a).days for a, b in zip(days, days[1:], strict=False)]
+    gaps = [(b - a).days for a, b in itertools.pairwise(days)]
     assert all(5 <= gap <= 9 for gap in gaps), gaps
 
 
@@ -111,10 +112,7 @@ def test_a_whole_year_computes_and_missing_moon_events_are_none() -> None:
         # About one day in a lunar month has no event here (13 a year in 2027).
         assert 5 <= missing <= 25, name
         present = [event for event in events if event is not None]
-        gaps = [
-            later - earlier
-            for earlier, later in zip(present, present[1:], strict=False)
-        ]
+        gaps = [later - earlier for earlier, later in itertools.pairwise(present)]
         # One event a lunar day apart (~24 h 50 min), or two when a day is skipped.
         for gap in gaps:
             assert timedelta(hours=22) <= gap <= timedelta(hours=28) or (

@@ -1,0 +1,437 @@
+"""Cleaner-facing work: my shifts and QR area visits.
+
+Everything here is scoped to the signed-in user's own active staff record,
+read from the session, never from the URL or the body. A visit may only start
+at an area in a zone the cleaner is scheduled on while the shift is on (15 minutes
+grace before, 30 after, Grenada time; overnight shifts run past midnight), so a label from another contractor's zone or
+another site is refused. Times are written by the database clock.
+"""
+
+import logging
+from datetime import date, datetime, time, timedelta
+from uuid import UUID
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.auth.policy import require_permission
+from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
+from src.janitorial import access, history
+from src.janitorial.exceptions import JanitorialConflict
+from src.janitorial.models import (
+    Area,
+    Building,
+    Contractor,
+    ShiftAssignment,
+    ShiftClockIn,
+    ShiftPattern,
+    Staff,
+    Visit,
+    Zone,
+    ZoneArea,
+)
+from src.utils.timezones import GRENADA
+
+from . import qr, schemas
+
+logger = logging.getLogger(__name__)
+
+SITE_ZONE = GRENADA
+MAX_RANGE_DAYS = 31
+GRACE_BEFORE = timedelta(minutes=15)
+GRACE_AFTER = timedelta(minutes=30)
+NOT_STAFF = "You are not on the active cleaning staff list"
+NOT_ON_SHIFT = "This area is not on one of your shifts"
+NOT_ON_SHIFT_NOW = "This shift is not on now"
+BAD_CODE = "This QR code is not valid"
+
+
+def _now() -> datetime:
+    return datetime.now(SITE_ZONE)
+
+
+def _today() -> date:
+    return _now().date()
+
+
+def _shift_is_on(
+    assignment: ShiftAssignment, pattern: ShiftPattern, now: datetime
+) -> bool:
+    """Grenada time: from the start less a grace to the end plus a grace.
+
+    A shift that ends at or before its start crosses midnight and ends the
+    next day, so its window follows from the two datetimes.
+    """
+    start = datetime.combine(assignment.work_date, pattern.starts_at, tzinfo=SITE_ZONE)
+    end = datetime.combine(assignment.work_date, pattern.ends_at, tzinfo=SITE_ZONE)
+    if pattern.ends_at <= pattern.starts_at:
+        end += timedelta(days=1)
+    return start - GRACE_BEFORE <= now <= end + GRACE_AFTER
+
+
+def _clock(value: time) -> str:
+    return value.strftime("%H:%M")
+
+
+async def cleaner(session: AsyncSession, user: User) -> Staff:
+    """The caller's own active staff record; nothing else identifies a cleaner."""
+    require_permission(current_user=user, permission_key="janitorial.work")
+    staff = await session.scalar(
+        select(Staff)
+        .join(Contractor, Contractor.id == Staff.contractor_id)
+        .where(
+            Staff.user_id == user.id,
+            Staff.active.is_(True),
+            Contractor.active.is_(True),
+        )
+    )
+    if staff is None:
+        raise AuthorizationError(NOT_STAFF)
+    return staff
+
+
+async def my_shifts(
+    session: AsyncSession, user: User, start: date | None, end: date | None
+) -> list[schemas.CleanerShift]:
+    staff = await cleaner(session, user)
+    start = start or _today()
+    end = end or start + timedelta(days=6)
+    if end < start or (end - start) > timedelta(days=MAX_RANGE_DAYS):
+        raise AppValidationError(
+            f"Choose a date range of at most {MAX_RANGE_DAYS} days"
+        )
+    rows = (
+        await session.execute(
+            select(ShiftAssignment, ShiftPattern, Zone)
+            .join(ShiftPattern, ShiftPattern.id == ShiftAssignment.shift_pattern_id)
+            .join(Zone, Zone.id == ShiftAssignment.zone_id)
+            .where(
+                ShiftAssignment.staff_id == staff.id,
+                ShiftAssignment.status == "scheduled",
+                ShiftAssignment.work_date.between(start, end),
+            )
+            .order_by(ShiftAssignment.work_date, ShiftPattern.starts_at)
+        )
+    ).all()
+    areas: dict[int, list[schemas.CleanerArea]] = {}
+    zone_ids = {zone.id for _, _, zone in rows}
+    if zone_ids:
+        for zone_id, area in await session.execute(
+            select(ZoneArea.zone_id, Area)
+            .join(Area, Area.id == ZoneArea.area_id)
+            .where(ZoneArea.zone_id.in_(zone_ids), Area.active.is_(True))
+            .order_by(Area.sort_order, Area.id)
+        ):
+            areas.setdefault(zone_id, []).append(
+                schemas.CleanerArea(
+                    id=area.id,
+                    code=area.code,
+                    name=area.name,
+                    buildingId=area.building_id,
+                )
+            )
+    return [
+        schemas.CleanerShift(
+            id=assignment.id,
+            workDate=assignment.work_date,
+            shiftName=pattern.name,
+            startsAt=_clock(pattern.starts_at),
+            endsAt=_clock(pattern.ends_at),
+            zoneId=zone.id,
+            zoneName=zone.name,
+            note=assignment.note,
+            areas=areas.get(zone.id, []),
+        )
+        for assignment, pattern, zone in rows
+    ]
+
+
+def _visit(visit: Visit, area: Area) -> schemas.CleanerVisit:
+    return schemas.CleanerVisit(
+        id=visit.id,
+        areaId=area.id,
+        areaCode=area.code,
+        areaName=area.name,
+        shiftAssignmentId=visit.shift_assignment_id,
+        startedAt=visit.started_at,
+        completedAt=visit.completed_at,
+    )
+
+
+async def current_assignment(
+    session: AsyncSession, user: User, staff: Staff, area_id: int
+) -> ShiftAssignment:
+    """The caller's scheduled shift that is on now and covers this area, else 403.
+
+    Shared by visits and problem reports: an area off the cleaner's current shift
+    window (another zone, another site, outside the grace) is refused.
+    """
+    now = _now()
+    today = now.date()
+    candidates = (
+        await session.execute(
+            select(ShiftAssignment, ShiftPattern)
+            .join(ShiftPattern, ShiftPattern.id == ShiftAssignment.shift_pattern_id)
+            .join(Zone, Zone.id == ShiftAssignment.zone_id)
+            .join(ZoneArea, ZoneArea.zone_id == Zone.id)
+            .where(
+                ShiftAssignment.staff_id == staff.id,
+                ShiftAssignment.status == "scheduled",
+                ShiftAssignment.work_date.in_([today, today - timedelta(days=1)]),
+                Zone.active.is_(True),
+                ZoneArea.area_id == area_id,
+            )
+            .order_by(ShiftAssignment.work_date.desc())
+        )
+    ).all()
+    assignment: ShiftAssignment | None = next(
+        (a for a, pattern in candidates if _shift_is_on(a, pattern, now)), None
+    )
+    if assignment is None:
+        logger.warning(
+            "Refused work outside the cleaner's shifts",
+            extra={"user_id": str(user.id)},
+        )
+        raise AuthorizationError(NOT_ON_SHIFT)
+    return assignment
+
+
+def _clock_in(row: ShiftClockIn, duplicate: bool) -> schemas.CleanerClockIn:
+    return schemas.CleanerClockIn(
+        id=row.id,
+        shiftAssignmentId=row.shift_assignment_id,
+        clockedInAt=row.clocked_in_at,
+        duplicate=duplicate,
+    )
+
+
+async def clock_in(
+    session: AsyncSession,
+    user: User,
+    assignment_id: UUID,
+    payload: schemas.ClockInRequest,
+) -> schemas.CleanerClockIn:
+    """Clock the caller in on their own scheduled shift while it is on.
+
+    Idempotent: one record per assignment, and a key already used by this cleaner
+    returns its record. Another cleaner's or unknown assignment is a 404. The
+    time is the database clock.
+    """
+    staff = await cleaner(session, user)
+    key = payload.idempotencyKey
+    if key is not None:
+        keyed = await session.scalar(
+            select(ShiftClockIn).where(
+                ShiftClockIn.staff_id == staff.id, ShiftClockIn.idempotency_key == key
+            )
+        )
+        if keyed is not None:
+            if keyed.shift_assignment_id != assignment_id:
+                raise JanitorialConflict("This key was used for another shift")
+            return _clock_in(keyed, True)
+    found = (
+        await session.execute(
+            select(ShiftAssignment, ShiftPattern, Zone.active)
+            .join(ShiftPattern, ShiftPattern.id == ShiftAssignment.shift_pattern_id)
+            .join(Zone, Zone.id == ShiftAssignment.zone_id)
+            .where(
+                ShiftAssignment.id == assignment_id,
+                ShiftAssignment.staff_id == staff.id,
+                ShiftAssignment.status == "scheduled",
+            )
+            .with_for_update(of=ShiftAssignment)
+        )
+    ).first()
+    if found is None:
+        raise NotFoundError("Shift not found")
+    assignment, pattern, zone_active = found
+    existing = await session.scalar(
+        select(ShiftClockIn).where(ShiftClockIn.shift_assignment_id == assignment.id)
+    )
+    if existing is not None:
+        return _clock_in(existing, True)
+    # As for visits, a deactivated zone is no longer worked: refuse a new clock-in.
+    if not zone_active or not _shift_is_on(assignment, pattern, _now()):
+        logger.warning(
+            "Refused a clock-in outside the shift window",
+            extra={"user_id": str(user.id)},
+        )
+        raise AuthorizationError(NOT_ON_SHIFT_NOW)
+    row = ShiftClockIn(
+        shift_assignment_id=assignment.id,
+        staff_id=staff.id,
+        idempotency_key=key,
+        device_time=payload.deviceTime,
+    )
+    session.add(row)
+    await history.flush(session, "You are already clocked in on this shift")
+    await session.refresh(row)
+    history.record(
+        session,
+        entity="shift_clock_in",
+        entity_id=row.id,
+        revision=1,
+        action="clocked_in",
+        actor_id=user.id,
+        changes={"shiftAssignmentId": [None, str(assignment.id)]},
+    )
+    await history.commit(session, "You are already clocked in on this shift")
+    return _clock_in(row, False)
+
+
+async def _replay_visit(
+    session: AsyncSession, staff_id: UUID, area_id: int, key: str
+) -> schemas.CleanerVisit | None:
+    """The cleaner's earlier visit under this key, or None; another area is a 409.
+
+    A replay answers even after the shift window has closed."""
+    earlier = await session.scalar(
+        select(Visit).where(Visit.staff_id == staff_id, Visit.idempotency_key == key)
+    )
+    if earlier is None:
+        return None
+    if earlier.area_id != area_id:
+        raise JanitorialConflict("This key was used for another visit")
+    area = await session.get(Area, area_id)
+    return None if area is None else _visit(earlier, area)
+
+
+async def start_visit(
+    session: AsyncSession, user: User, payload: schemas.VisitStart
+) -> schemas.CleanerVisit:
+    staff = await cleaner(session, user)
+    code = qr.verify_area(payload.qrToken)
+    if code is None:
+        logger.warning("Refused an unsigned or altered area QR code")
+        raise AppValidationError(BAD_CODE)
+    area = await session.scalar(
+        select(Area)
+        .join(Building, Building.id == Area.building_id)
+        .where(Area.code == code, Area.active.is_(True), Building.active.is_(True))
+    )
+    if area is None:
+        raise AppValidationError(BAD_CODE)
+    staff_id = staff.id
+    area_id = area.id
+    key = payload.idempotencyKey
+    if key is not None:
+        replay = await _replay_visit(session, staff_id, area_id, key)
+        if replay is not None:
+            return replay
+    assignment = await current_assignment(session, user, staff, area.id)
+    open_visit = await session.scalar(
+        select(Visit.id).where(
+            Visit.staff_id == staff.id,
+            Visit.area_id == area.id,
+            Visit.completed_at.is_(None),
+        )
+    )
+    if open_visit is not None:
+        # The open visit may be this very key's, filed by a request that raced
+        # the first look: answer with it.
+        if key is not None:
+            replay = await _replay_visit(session, staff_id, area_id, key)
+            if replay is not None:
+                return replay
+        raise JanitorialConflict("You already have an open visit at this area")
+    visit = Visit(
+        area_id=area.id,
+        staff_id=staff.id,
+        shift_assignment_id=assignment.id,
+        idempotency_key=key,
+    )
+    session.add(visit)
+    try:
+        await history.flush(session, "You already have an open visit at this area")
+    except JanitorialConflict:
+        # A retry of the same key that raced this request won the unique index.
+        if key is not None:
+            replay = await _replay_visit(session, staff_id, area_id, key)
+            if replay is not None:
+                return replay
+        raise
+    await session.refresh(visit)
+    history.record(
+        session,
+        entity="visit",
+        entity_id=visit.id,
+        revision=1,
+        action="started",
+        actor_id=user.id,
+        changes={"areaId": [None, area.id]},
+    )
+    await history.commit(session, "You already have an open visit at this area")
+    return _visit(visit, area)
+
+
+async def complete_visit(
+    session: AsyncSession, user: User, visit_id: UUID
+) -> schemas.CleanerVisit:
+    staff = await cleaner(session, user)
+    found = (
+        await session.execute(
+            select(Visit, Area)
+            .join(Area, Area.id == Visit.area_id)
+            .where(Visit.id == visit_id, Visit.staff_id == staff.id)
+            .with_for_update(of=Visit)
+        )
+    ).first()
+    if found is None:
+        raise NotFoundError("Visit not found")
+    visit, area = found
+    if visit.completed_at is None:
+        visit.completed_at = func.now()
+        history.record(
+            session,
+            entity="visit",
+            entity_id=visit.id,
+            revision=2,
+            action="completed",
+            actor_id=user.id,
+        )
+        await history.commit(session, "This visit was already completed")
+        await session.refresh(visit)
+    return _visit(visit, area)
+
+
+async def my_visits(session: AsyncSession, user: User) -> list[schemas.CleanerVisit]:
+    """The cleaner's visits since local midnight yesterday plus every unfinished one.
+
+    Grenada time defines the day. Yesterday's visits stay listed so an overnight
+    shift shows its finished areas as Done after midnight, and an unfinished
+    visit stays listed so the cleaner can still complete it; the partial unique
+    index keeps that set small, so it is never row-limited. Newest first.
+    """
+    staff = await cleaner(session, user)
+    midnight = datetime.combine(
+        _today() - timedelta(days=1), datetime.min.time(), tzinfo=SITE_ZONE
+    )
+    unfinished = await session.execute(
+        select(Visit, Area)
+        .join(Area, Area.id == Visit.area_id)
+        .where(Visit.staff_id == staff.id, Visit.completed_at.is_(None))
+    )
+    today = await session.execute(
+        select(Visit, Area)
+        .join(Area, Area.id == Visit.area_id)
+        .where(Visit.staff_id == staff.id, Visit.started_at >= midnight)
+        .order_by(Visit.started_at.desc())
+        .limit(200)
+    )
+    merged = {visit.id: (visit, area) for visit, area in [*today, *unfinished]}
+    ordered = sorted(merged.values(), key=lambda pair: pair[0].started_at, reverse=True)
+    return [_visit(visit, area) for visit, area in ordered]
+
+
+async def area_qr(session: AsyncSession, user: User, area_id: int) -> schemas.AreaQr:
+    """Supervisor: the signed label value for an area in their scope."""
+    access.require_shifts(user)
+    area = await session.get(Area, area_id)
+    if area is None:
+        raise NotFoundError("Area not found")
+    await access.require_areas(session, user, {area.id})
+    token = qr.sign_area(area.code)
+    return schemas.AreaQr(
+        areaId=area.id, areaCode=area.code, token=token, path=f"/a/{token}"
+    )

@@ -2,13 +2,14 @@
 
 **Status:** Working plan  
 **Owner:** GAA (institutional content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-23
+**Last updated:** 2026-12-11
 
 Prepared 23 September 2026. **Proposed, not approved or operational.**
-Acceptance evidence belongs in the [readiness ledger](../operations/launch-readiness-coverage.md)
+Acceptance evidence belongs in the [readiness ledger](../archive/launch-readiness-coverage.md)
 (J-Clean, J-Quality, J-CMS). HR/People changes belong to the separate workstream.
-These proposals are concrete review boundaries; no tables, permissions or
-mutation endpoints described below have been installed.
+These proposals are concrete review boundaries. Apart from the CMS editorial
+links slice (see "Revised scope approved September 23"), none of the tables,
+permissions or mutation endpoints described below have been installed.
 
 ## Shared decisions
 
@@ -30,7 +31,9 @@ identity services; do not create cross-database foreign keys or HR writers.
 > (frequent work) from the [data model v2](./janitorial-and-transport-data-model.md);
 > the "no PWA/QR/inventory" limit no longer applies. Scope is per building, as
 > below. Reference data, staff, grants and shifts shipped in `janitorial_0002`;
-> assignments are next (phase 3).
+> visits, problems with photos, shift clock-ins and contractor sites followed in
+> `janitorial_0003` to `janitorial_0007`. The `clean_assignments` tables below are
+> not built.
 
 Storage stays in the existing janitorial domain database. The current
 `GET /api/v1/janitorial/spec` catalogue is reused unchanged. Catalogue assignments
@@ -133,7 +136,7 @@ Acceptance: independent document approval/supersession, restricted-record denial
 action submission and review, rejected closure with unfinished action, independent
 closure/reopening and concurrent revision conflict. Owner: **unassigned**.
 
-Until this module is approved, use the [document findings register](../operations/launch-findings.md).
+Until this module is approved, use the [document findings register](../archive/launch-findings.md).
 
 ## CMS references to Forecast Studio products
 
@@ -160,7 +163,8 @@ Migration `20260923_170000_editorial_links` adds Payload child/version tables
 and product-category enum values without rewriting existing content. Payload
 types are regenerated. Rollout requires applying the CMS migration before the
 new application code; automatic destructive downgrade is intentionally blocked
-to preserve links and version history. Production migration has not been run.
+to preserve links and version history. Check each environment's CMS migration
+state before relying on the links.
 
 The following exact-revision design is deferred, not part of this implementation.
 

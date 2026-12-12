@@ -5,6 +5,7 @@ import { getAppDisplayName } from "@/components/app-directory";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
 import { OrDivider } from "@/components/or-divider";
+import { PasskeySignIn } from "@/components/passkey-sign-in";
 import { SignInForm } from "@/components/SignInForm";
 import {
   GoogleSignInLink,
@@ -29,6 +30,7 @@ import {
   type SessionAccessTokenResponse,
 } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
+import { agreeDestination } from "@/lib/terms-api";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -143,6 +145,12 @@ export default async function Home({ searchParams }: PageProps) {
       ? { pageError: null, sessionData: null }
       : await loadSessionState();
 
+  // A new Terms or Privacy Notice version shows the one "Agree" screen first (#3419).
+  if (sessionData) {
+    const agree = await agreeDestination(sessionData.access_token, returnTo);
+    if (agree) redirect(agree);
+  }
+
   if (sessionData && returnTo) {
     redirect(returnTo);
   }
@@ -224,6 +232,7 @@ export default async function Home({ searchParams }: PageProps) {
       ) : null}
 
       <EmailCodeForm returnTo={returnTo} />
+      <PasskeySignIn returnTo={returnTo} />
       <OrDivider />
       <GoogleSignInLink returnTo={returnTo} />
       <MoreWaysToSignIn

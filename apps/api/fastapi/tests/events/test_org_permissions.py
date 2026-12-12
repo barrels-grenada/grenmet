@@ -91,25 +91,25 @@ ROUTES = [
         "list-orders",
         "events-manager",
         "events-door",
-        lambda c, h, o, s: c.get(f"{ORG}/events/{s.listing_id}/orders", headers=h),
+        lambda c, h, _o, s: c.get(f"{ORG}/events/{s.listing_id}/orders", headers=h),
     ),
     Route(
         "get-order",
         "events-manager",
         "events-door",
-        lambda c, h, o, s: c.get(f"{ORG}/orders/{o}", headers=h),
+        lambda c, h, o, _s: c.get(f"{ORG}/orders/{o}", headers=h),
     ),
     Route(
         "list-attendees",
         "events-door",
         "events-till",
-        lambda c, h, o, s: c.get(f"{ORG}/events/{s.listing_id}/attendees", headers=h),
+        lambda c, h, _o, s: c.get(f"{ORG}/events/{s.listing_id}/attendees", headers=h),
     ),
     Route(
         "manual-payment",
         "events-till",
         "events-door",
-        lambda c, h, o, s: c.post(
+        lambda c, h, o, _s: c.post(
             f"{ORG}/orders/{o}/manual-payments",
             headers=_idem(h),
             json={"method": "cash"},
@@ -120,7 +120,7 @@ ROUTES = [
         "refund-order",
         "events-refunds",
         "events-till",
-        lambda c, h, o, s: c.post(
+        lambda c, h, o, _s: c.post(
             f"{ORG}/orders/{o}/refunds",
             headers=_idem(h),
             json={"reason": "Event issue"},
@@ -132,7 +132,7 @@ ROUTES = [
         "cancel-order",
         "events-refunds",
         "events-manager",
-        lambda c, h, o, s: c.post(
+        lambda c, h, o, _s: c.post(
             f"{ORG}/orders/{o}/cancel", headers=h, json={"refund": "none"}
         ),
     ),
@@ -140,7 +140,7 @@ ROUTES = [
         "cancel-event",
         "events-manager",
         "events-refunds",
-        lambda c, h, o, s: c.post(
+        lambda c, h, _o, s: c.post(
             f"{ORG}/events/{s.listing_id}/cancel",
             headers=h,
             json={"confirm": True, "refund": "none"},

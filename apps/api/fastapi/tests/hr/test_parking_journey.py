@@ -60,7 +60,8 @@ async def test_authenticated_parking_draft_pdf_submit_approval_and_issuance(
     preview = await async_client.post(
         "/api/v1/hr/parking-permits/preview-pdf", headers=auth, json=payload
     )
-    assert preview.status_code == 200 and preview.content.startswith(b"%PDF")
+    assert preview.status_code == 200
+    assert preview.content.startswith(b"%PDF")
     assert preview.headers["cache-control"] == "private, no-store"
     assert "Parking" in preview.headers["content-disposition"]
     assert await db_async.scalar(select(func.count()).select_from(ParkingPermit)) == 0
@@ -74,10 +75,8 @@ async def test_authenticated_parking_draft_pdf_submit_approval_and_issuance(
     updated = await async_client.patch(
         f"/api/v1/hr/parking-permits/{permit_id}", headers=auth, json=payload
     )
-    assert (
-        updated.status_code == 200
-        and updated.json()["vehicle_registration_no"] == "P5678"
-    )
+    assert updated.status_code == 200
+    assert updated.json()["vehicle_registration_no"] == "P5678"
     listed = await async_client.get("/api/v1/hr/parking-permits", headers=auth)
     assert listed.json()["data"][0]["phone"] == "473-555-0100"
     submitted = await async_client.post(
@@ -91,7 +90,8 @@ async def test_authenticated_parking_draft_pdf_submit_approval_and_issuance(
     document = await async_client.get(
         f"/api/v1/hr/signed-documents/{document_id}/pdf", headers=auth
     )
-    assert document.status_code == 200 and document.content.startswith(b"%PDF")
+    assert document.status_code == 200
+    assert document.content.startswith(b"%PDF")
     record = await db_async.get(SignedDocument, document_id)
     snapshot = json.loads(record.snapshot)
     assert snapshot["form"]["employee_name"] == actor.full_name

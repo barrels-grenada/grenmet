@@ -2,7 +2,7 @@
 
 **Status:** Active runbook (owner actions). Applied so far: step 2 on staging (the `deploy` sudo user; root and password SSH login off, checked by the owner on 2026-11-13: root refused, `deploy` accepted). This page does not record which other steps have been applied  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-07 (origin firewall marked done)
+**Last updated:** 2026-12-11  
 
 Plain, step-by-step hardening for the DigitalOcean droplets. Every step says
 **why**, gives the exact command or dashboard path, how to **verify** it, and how
@@ -324,7 +324,8 @@ Checklist:
    Undo: none needed; this only checks.
 2. **Only trusted workflows use it.** Self-hosted jobs in this repository are
    `deploy.yml`, `deploy-weather.yml`, `ensure-databases.yml`,
-   `backup-database.yml`, `restore-drill.yml` and `monitoring-maintenance.yml`.
+   `backup-database.yml`, `restore-drill.yml`, `monitoring-maintenance.yml`,
+   `monitoring-daily.yml` and `postgres-major-upgrade.yml` (checked 2026-12-11).
    None runs on `pull_request`. Keep it that way: never add a self-hosted
    `runs-on` to a workflow triggered by pull requests, because this repository
    is public and anyone can open one.

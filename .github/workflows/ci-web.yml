@@ -42,6 +42,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read # merge-queue runs of this commit (#3286)
     outputs:
       verified: ${{ steps.select.outputs.verified }}
       web: ${{ steps.select.outputs.web }}
@@ -76,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node
@@ -100,7 +101,7 @@ jobs:
       TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -128,7 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm (strict peers)
         uses: ./.github/actions/setup-node
@@ -156,7 +157,7 @@ jobs:
     steps:
       - name: Check out the dev tip's guardrail script (never the PR head)
         if: github.event_name == 'pull_request'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: dev
           persist-credentials: false
@@ -221,7 +222,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -295,7 +296,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node
@@ -329,7 +330,7 @@ jobs:
       TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -343,10 +344,11 @@ jobs:
 
       - name: Run all TypeScript unit tests
         # gaa-admin is the slowest suite and runs sharded in `gaa-admin-tests`
-        # below, so every other package runs here.
+        # below. The coverageApps (select-images.mjs) run once, with coverage,
+        # in `web-coverage` below (#3267), so every other package runs here.
         env:
           TURBO_SCM_BASE: ${{ (github.event_name == 'pull_request' && github.base_ref == 'dev') && 'origin/dev' || '' }}
-        run: pnpm exec turbo run test --concurrency=2 --filter='!@barrelsgd/web-gaa-admin' ${{ (github.event_name == 'pull_request' && github.base_ref == 'dev') && '--affected' || '' }}
+        run: pnpm exec turbo run test --concurrency=2 --filter='!@barrelsgd/web-gaa-admin' --filter='!@barrelsgd/web-admin' --filter='!@barrelsgd/web-auth' --filter='!@barrelsgd/web-bookings' --filter='!@barrelsgd/web-cap' --filter='!@barrelsgd/web-events' --filter='!@barrelsgd/web-gms' --filter='!@barrelsgd/web-gmsdash' --filter='!@barrelsgd/web-mbia' --filter='!@barrelsgd/web-signal' ${{ (github.event_name == 'pull_request' && github.base_ref == 'dev') && '--affected' || '' }}
 
   # Job 6b: gaa-admin Vitest suite split into three parallel shards. Together the
   # shards run every test file exactly once, with the same affected-only scope on
@@ -370,7 +372,7 @@ jobs:
       TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -388,7 +390,8 @@ jobs:
         run: pnpm exec turbo run test --concurrency=2 --filter=@barrelsgd/web-gaa-admin ${{ (github.event_name == 'pull_request' && github.base_ref == 'dev') && '--affected' || '' }} -- --shard=${{ matrix.shard }}/3
 
   # Job 7: Vitest coverage floors for the apps in coverageApps (select-images.mjs).
-  # Runs beside the test job, one matrix entry per app, and fails when a measured
+  # The only job that runs those apps' tests (`tests` excludes them), so each app
+  # has one vitest run, with coverage. One matrix entry per app; fails when a measured
   # line or branch rate falls below its committed floor. Dev PRs and pushes run
   # only the affected apps; promotion PRs and pushes run all of them.
   web-coverage:
@@ -404,7 +407,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.image-selection.outputs.coverage) }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm
         # Turbo's task cache is not used: vitest runs directly so the coverage
@@ -474,7 +477,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.image-selection.outputs.web) }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Log in to Docker Hub for base images
         # Fork and Dependabot PRs cannot access repository Actions secrets.
         if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -529,7 +532,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: ghcr.io/marcus100/base/postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f
+        image: ghcr.io/barrels-grenada/base/postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f
         env:
           POSTGRES_USER: storage_test
           POSTGRES_PASSWORD: test-only-password

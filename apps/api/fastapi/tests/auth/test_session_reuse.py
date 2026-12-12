@@ -494,7 +494,8 @@ async def test_a_replay_waits_on_the_user_row_while_a_rotation_holds_it(
         leaf_for_rotation = await sessions.get_session_by_secret(
             session=rotator, session_secret=leaf_secret
         )
-        assert rotator_user is not None and leaf_for_rotation is not None
+        assert rotator_user is not None
+        assert leaf_for_rotation is not None
         rotation = asyncio.create_task(
             sessions.rotate_session(
                 session=rotator, db_session=leaf_for_rotation, user=rotator_user

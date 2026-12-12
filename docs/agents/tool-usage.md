@@ -105,14 +105,14 @@ forking. Runtime hook trust and client permissions remain separate checks.
 ## Heavy commands on the shared WSL machine
 
 Several agents share one WSL machine with limited memory, and parallel test runs or
-builds have restarted it before. The rule is one heavy job at a time,
+builds have restarted it before. The rule is the `heavy` wrapper's `HEAVY_SLOTS` limit,
 machine-wide. Two small scripts in `~/.local/bin` (outside the repository, set
 up per machine) guard against that:
 
 - `heavy <command>` runs the command only when the slot is free and memory is
   available, otherwise it waits. Tests, builds, installs, type-checks, commits
-  and pushes go through it: `~/.local/bin/heavy pnpm verify:changed`. One heavy
-  command runs at a time (`HEAVY_SLOTS`, default 1), and it waits while available
+  and pushes go through it: `~/.local/bin/heavy pnpm verify:changed`. Heavy
+  commands run up to the `HEAVY_SLOTS` limit the wrapper sets, and it waits while available
   memory is below `HEAVY_MIN_MB` (default 3000). Locks live in `HEAVY_LOCK_DIR`
   (default `/tmp/heavy-slots`).
 - `memwatch` is an emergency brake that runs in the background. When available memory
@@ -153,7 +153,7 @@ until it is hours late. Each of these cost an agent real time on 27 November 202
   monitor grepping for `passed` alone stays quiet through a crash, a hang and an
   out-of-memory kill, and all three look exactly like "still running".
 - **Never poll with a `pgrep` pattern that can match your own command line.**
-  The loop waits for itself forever (it held the single `heavy` slot for twenty-five
+  The loop waits for itself forever (it held a `heavy` slot for twenty-five
   minutes). `scripts/guardrails/heavy-wrapper-rules.test.mjs` now fails on a
   `pgrep` wait loop in scripts and agent docs; wait on a PID you hold or poll a log
   file with a bounded `sleep` loop.

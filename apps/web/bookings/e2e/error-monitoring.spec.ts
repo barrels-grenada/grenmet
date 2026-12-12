@@ -10,6 +10,9 @@ const PUBLIC_ENV = /Object\.freeze\((?<values>\{.*?\})\)/u;
 const UNHANDLED_ERROR = "auto.browser.global_handlers.onerror";
 const EARLY_ERROR = "e2e error raised before the monitoring SDK loaded";
 const TEXT_ERROR = "e2e text thrown before the monitoring SDK loaded";
+// Fixed script text (no code built from a value); it must match TEXT_ERROR.
+const TEXT_ERROR_SCRIPT_BODY =
+  'setTimeout(() => { throw "e2e text thrown before the monitoring SDK loaded"; }, 0);';
 const TEXT_ERROR_SCRIPT = "/e2e-text-error.js";
 // Stands in for something private in the address of the page.
 const PRIVATE_QUERY = "e2e-private-address-value";
@@ -102,7 +105,7 @@ test.describe("Browser error monitoring", () => {
     // text with the file and position, and there is no stack.
     await page.route(`**${TEXT_ERROR_SCRIPT}`, (route) =>
       route.fulfill({
-        body: `setTimeout(() => { throw ${JSON.stringify(TEXT_ERROR)}; }, 0);`,
+        body: TEXT_ERROR_SCRIPT_BODY,
         contentType: "text/javascript",
       })
     );

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { grenadaAddressSchema } from "./grenadaAddressSchema.js";
 import { titleSchema } from "./titleSchema.js";
 
 export const accountProfileUpdateSchema = z
@@ -17,6 +18,30 @@ export const accountProfileUpdateSchema = z
       .optional()
       .describe(
         "With the country code, e.g. +1 473 440 1234. Stored as E.164."
+      ),
+    date_of_birth: z
+      .union([z.iso.date(), z.null()])
+      .optional()
+      .describe(
+        "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
+      ),
+    address: z
+      .union([grenadaAddressSchema, z.null()])
+      .optional()
+      .describe(
+        "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
+      ),
+    preferred_name: z
+      .union([z.string().max(100), z.null()])
+      .optional()
+      .describe(
+        "Optional: what the account app greets the person by. Blank or null removes it."
+      ),
+    onboarding_skipped: z
+      .union([z.boolean(), z.null()])
+      .optional()
+      .describe(
+        "True records that the person skipped the profile set-up, on every device; false brings it back. Null leaves it unchanged."
       ),
   })
   .describe(

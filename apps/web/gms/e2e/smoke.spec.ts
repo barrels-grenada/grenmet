@@ -11,9 +11,10 @@ const PAGES = [
 ];
 
 for (const { name, path } of PAGES) {
-  test(`${name} page renders its landmarks without errors`, async ({
-    page,
-  }) => {
+  test(`${name} page renders its landmarks without errors`, {
+    // The home page is the smoke journey; the other pages run in the full set.
+    tag: name === "home" ? "@smoke" : [],
+  }, async ({ page }) => {
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
 

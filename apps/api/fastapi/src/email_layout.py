@@ -300,7 +300,7 @@ async def render_card(card: EmailCard) -> RenderedEmail:
                 to_props(card),
                 timeout_seconds=CARD_RENDER_TIMEOUT_SECONDS,
             )
-        except Exception:  # noqa: BLE001 - the fallback is the safety net
+        except Exception:
             logger.warning("React Email card render failed; using the Python fallback")
         else:
             text = data.text_content or render_text(card)
@@ -342,10 +342,10 @@ def render_text(card: EmailCard) -> str:
         if row.value
     ]
     if details:
-        lines += details + [""]
+        lines += [*details, ""]
     actions = [text for text in map(_usable, (card.primary, *card.secondary)) if text]
     if actions:
-        lines += actions + [""]
+        lines += [*actions, ""]
     if card.link_fallback and safe_url(card.link_fallback):
         lines += [
             f"If the button does not work, open this link: {card.link_fallback}",

@@ -23,10 +23,15 @@ test("countChecks tallies pass, pending and fail", () => {
   assert.deepEqual(countChecks(rollup), { fail: 1, pass: 1, pending: 1 });
 });
 
-test("statusLine counts only CodeRabbit comments on the current head", () => {
-  const comments = [`coderabbitai[bot] ${HEAD}`, `coderabbitai[bot] old`, `someone ${HEAD}`, `coderabbitai[bot] ${HEAD}`].join("\n");
-  const line = statusLine(fakeGh([], comments), "o/r", "7");
-  assert.equal(line, "#7 OPEN CLEAN abcdef1 pass=0 pending=0 fail=0 coderabbit=2");
+test("statusLine prints state, head and check counts, and makes no comment call", () => {
+  const calls = [];
+  const gh = (args) => {
+    calls.push(args[0]);
+    return fakeGh([], "")(args);
+  };
+  const line = statusLine(gh, "o/r", "7");
+  assert.equal(line, "#7 OPEN CLEAN abcdef1 pass=0 pending=0 fail=0");
+  assert.deepEqual(calls, ["pr"]);
 });
 
 test("unreadable PR prints one line", () => {

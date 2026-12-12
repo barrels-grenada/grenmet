@@ -194,6 +194,10 @@ jobs:
           # user:password of one STAGING_BASIC_AUTH_USERS entry, so the post-deploy
           # smoke can pass the staging gate. Unset on production.
           STAGING_PROBE_CREDENTIALS: ${{ inputs.environment == 'staging' && secrets.STAGING_PROBE_CREDENTIALS || '' }}
+          # Cloudflare Access service token for events.<domain> on staging (#3429);
+          # smoke.mjs sends it only to https://events.<domain>, without following redirects. Unset on production.
+          CF_ACCESS_CLIENT_ID: ${{ inputs.environment == 'staging' && secrets.CF_ACCESS_CLIENT_ID || '' }}
+          CF_ACCESS_CLIENT_SECRET: ${{ inputs.environment == 'staging' && secrets.CF_ACCESS_CLIENT_SECRET || '' }}
           # Application object storage reads STORAGE_* in every environment (issue #1146).
           STORAGE_ENDPOINT_URL: ${{ secrets.STORAGE_ENDPOINT_URL }}
           STORAGE_REGION: ${{ secrets.STORAGE_REGION }}

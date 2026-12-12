@@ -3,6 +3,8 @@ packages:
   - "apps/web/*"
   # Installable phone apps (progressive web apps)
   - "apps/pwa/*"
+  # Cloudflare Workers that are not apps (#3421)
+  - "infra/workers/*"
   # Note: fastapi is Python, not managed by pnpm
 
   # Shared packages
@@ -42,6 +44,8 @@ allowBuilds:
   core-js: false
   sharp: false
   unrs-resolver: false
+  # workerd runs Workers locally (wrangler dev, preview:cf); its postinstall links the binary.
+  workerd: true
 allowedDeprecatedVersions:
   "@esbuild-kit/core-utils": "3.3.2"
   "@esbuild-kit/esm-loader": "2.6.5"
@@ -61,7 +65,7 @@ catalog:
   # Core
   react: ^19.3.1
   react-dom: ^19.3.1
-  next: 16.4.6
+  next: 16.5.0
   babel-plugin-react-compiler: "^1.0.0"
   server-only: "0.0.1"
   # Barcode reading where the browser has no BarcodeDetector (iPhone Safari):
@@ -69,14 +73,14 @@ catalog:
   barcode-detector: "3.2.5"
   # App-first phone apps (apps/pwa/*) build with Vite, not Next.js (owner, 16 Nov 2026).
   vite: "^8.3.3"
-  "@vitejs/plugin-react": "^6.3.0"
+  "@vitejs/plugin-react": "^6.3.1"
   # Offline opening for the phone apps (service worker and precache; owner approved 16 Nov 2026).
   vite-plugin-pwa: "^2.0.0"
   workbox-window: "^7.4.1"
   # The phone's own database for offline lists and queues (owner approved 16 Nov 2026).
   dexie: "^4.4.7"
   # Test-only stand-in for the phone's database (owner approved 16 Nov 2026).
-  fake-indexeddb: "^6.2.8"
+  fake-indexeddb: "^6.2.9"
   typescript: "^7.0.2"
 
 
@@ -85,33 +89,32 @@ catalog:
   "@tailwindcss/postcss": "^4.3.5"
 
   # HR app (apps/web/hr; owner approved 22 Nov 2026): typed forms and error boundaries.
-  "@tanstack/react-form": ^1.33.5
+  "@tanstack/react-form": ^1.33.6
   react-error-boundary: ^6.1.6
 
   # Weather and GIS maps
-  "maplibre-gl": ^6.19.0
+  "maplibre-gl": ^6.21.0
   "react-map-gl": "^8.1.3"
   "pmtiles": "^4.5.0"
-  "@turf/boolean-point-in-polygon": "^7.4.0"
+  "@turf/boolean-point-in-polygon": "^7.5.1"
 
   # Data fetching
-  "@tanstack/react-query": ^5.108.4
+  "@tanstack/react-query": ^5.108.6
 
   # UI
-  lucide-react: ^1.79.0
+  lucide-react: ^1.88.0
 
-  # Brand marks for the GMS footer social links (CC0). Pinned exactly: the
-  # release-age exclusion above names this version.
-  simple-icons: 16.38.1
+  # Brand marks for the GMS footer social links (CC0). Pinned exactly.
+  simple-icons: 16.40.0
   "@base-ui/react": "^1.9.0"
   class-variance-authority: "^0.7.1"
   cn: ^0.5.2
   tw-animate-css: "^1.4.0"
   cmdk: "^1.1.1"
   sonner: "^2.0.8"
-  recharts: "^3.11.1"
+  recharts: "^3.11.3"
   vaul: "^1.1.2"
-  react-resizable-panels: "^4.24.0"
+  react-resizable-panels: "^4.27.1"
   input-otp: "^1.5.0"
   qrcode: "^1.5.4"
   "@types/qrcode": "^1.5.6"
@@ -128,8 +131,8 @@ catalog:
   motion: ^14.14.0
 
   # Types
-  "@types/node": ^26.6.7
-  "@types/react": ^19.3.1
+  "@types/node": ^26.6.11
+  "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
 
 
@@ -159,18 +162,18 @@ catalog:
   "@kubb/plugin-zod": 5.8.3
 
   # Repository tooling
-  "@biomejs/biome": "~2.6.8"
-  turbo: "^2.11.13"
+  "@biomejs/biome": "2.6.8"
+  turbo: "^2.11.14"
   ultracite: "8.2.1"
   husky: "^9.1.7"
-  knip: "^6.48.0"
-  lint-staged: ^17.6.2
+  knip: "^6.53.0"
+  lint-staged: 17.6.2
 
   # MDX — content-collections stack (docs, signal)
-  "@content-collections/core": "^0.15.3"
-  "@content-collections/cli": "^0.1.9"
+  "@content-collections/core": "^0.15.5"
+  "@content-collections/cli": "^0.1.10"
   "@content-collections/mdx": "^0.2.2"
-  "@content-collections/next": ^0.2.11
+  "@content-collections/next": ^0.2.12
   "@tailwindcss/typography": "^0.5.20"
   mdx-annotations: "^0.1.4"
   remark-gfm: "^4.0.1"
@@ -182,25 +185,35 @@ catalog:
   "react-day-picker": "^10.0.2"
 
   # Error tracking
-  "@sentry/nextjs": ^11.17.0
+  "@sentry/nextjs": ^11.23.0
+
+  # Next.js on Cloudflare Workers (ADR-0073 phase 2, #2652). Owner approved
+  # 9 Dec 2026. Exact versions, each at least two weeks old when added, except
+  # 1.20.20 and its @opennextjs/aws 4.2.2 (both 4 Dec 2026): the owner approved it on 10 Dec 2026 as an exception
+  # to the age rule because it fixes #3415 (Next 16.5 500s on 1.20.18).
+  "@opennextjs/cloudflare": "1.20.20"
+  wrangler: "4.168.0"
 
   # Passkeys (ADR-0082): browser side of WebAuthn
   "@simplewebauthn/browser": ^14.0.0
 
   # Analytics
-  "posthog-js": ^1.454.3
-  "posthog-node": ^6.1.0
+  "posthog-js": ^1.457.11
+  "posthog-node": ^6.7.0
 
   # Testing
-  vitest: ^5.1.1
-  "@vitest/coverage-v8": ^5.1.1
+  vitest: ^5.1.2
+  "@vitest/coverage-v8": ^5.1.2
+  # Weekly mutation testing (owner approved 9 Dec 2026, #3277); exact pins, versions in use 2+ weeks.
+  "@stryker-mutator/core": 10.1.1
+  "@stryker-mutator/vitest-runner": 10.1.1
   msw: "^2.15.0"
   "@testing-library/react": "^16.3.3"
-  "@testing-library/user-event": "^14.6.12"
+  "@testing-library/user-event": "^14.6.14"
   "@testing-library/jest-dom": "^8.0.0"
   "@testing-library/dom": ^10.4.2
   jsdom: ^31.0.1
-  "@playwright/test": "^1.65.1"
+  "@playwright/test": "^1.65.2"
   # Accessibility checks in the staging journeys (owner approved, 11 Nov 2026).
   "@axe-core/playwright": "^4.14.1"
 
@@ -217,6 +230,10 @@ overrides:
   # ws < 8.23.0 is affected (Dependabot #284). socket.io-adapter pins 8.21.3
   # exactly. Remove once it depends on ws >= 8.23.0.
   "socket.io-adapter@2.5.8>ws": "8.23.1"
+  # ws < 8.23.0 is affected (GHSA-37g9-w4hg-h9qr). miniflare, pulled in by
+  # wrangler for the Events Workers deploy, pins 8.21.0 exactly. Remove once
+  # it depends on ws >= 8.23.0.
+  "miniflare@5.20261123.1-beta>ws": "8.23.1"
   # glob <= 14.0.5 is affected (Dependabot #278, #279, #287); 14.0.6 is the
   # first fixed release. workbox-build pins 11.1.0 exactly and only uses the
   # `glob` function. Remove once it moves on.

@@ -89,7 +89,7 @@ async def test_alert_is_sent_in_the_background(
         ip_address="203.0.113.7",
         signed_in_at=datetime(2026, 9, 23, 14, 5, tzinfo=UTC),
     )
-    await asyncio.gather(*devices._pending_alerts)  # noqa: SLF001 - drain for the test
+    await asyncio.gather(*devices._pending_alerts)
     [message] = auth_emails
     assert message["email_to"] == "devices@example.com"
     assert message["subject"] == "New sign-in from Safari on iOS"
@@ -103,7 +103,7 @@ async def test_alert_failure_never_raises(monkeypatch: pytest.MonkeyPatch) -> No
         raise RuntimeError("render down")
 
     monkeypatch.setattr(devices, "_new_sign_in_email", broken)
-    await devices._send_new_sign_in_alert(  # noqa: SLF001 - exercising the guard
+    await devices._send_new_sign_in_alert(
         email_to="devices@example.com",
         device="Safari on iOS",
         ip_address=None,
@@ -121,4 +121,4 @@ def test_no_alert_without_email_configured(monkeypatch: pytest.MonkeyPatch) -> N
         ip_address=None,
         signed_in_at=datetime(2026, 9, 23, tzinfo=UTC),
     )
-    assert not devices._pending_alerts  # noqa: SLF001
+    assert not devices._pending_alerts

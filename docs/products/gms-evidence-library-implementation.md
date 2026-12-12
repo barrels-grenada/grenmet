@@ -4,11 +4,11 @@
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-10
 
-Recorded 2026-09-10. **Status: specified; runtime implementation and operational acceptance pending.** GMS owns the content and acceptance; Barrels delivers the software. This brief refines existing F/E work packages under the [client programme plan](../portfolio/gaa-gms-client-programme-plan.md) and [strategy backlog](../internal/gms-product-strategy-and-roadmap.md). It does not add another application or displace current operational work.
+Recorded 2026-09-10. **Status: specified; runtime implementation and operational acceptance pending.** GMS owns the content and acceptance; Barrels delivers the software. This brief refines existing F/E work packages under the [client programme plan](../portfolio/gaa-gms-client-programme-plan.md) and [strategy backlog](../archive/gms-product-strategy-and-roadmap.md). It does not add another application or displace current operational work.
 
 ## Product outcome and evidence
 
-GMS staff can find a sourced fact, assess its local relevance, assign follow-up and reproduce a reviewed briefing or impact report. Start with the CMO 2025–2026 material, using the [extraction findings](../internal/gms-product-strategy-and-roadmap.md#extracted-20252026-evidence-and-implementation-consequences) and [source inventory](../internal/reports/cmo-2025-2026-source-inventory.json). Seventeen PDFs were extracted; this establishes source availability, not accepted records or full-page technical review. The four 2026 PDFs are preparatory agendas/notes; the unavailable substantive reports remain a follow-up queue.
+GMS staff can find a sourced fact, assess its local relevance, assign follow-up and reproduce a reviewed briefing or impact report. Start with the CMO 2025–2026 material, using the [extraction findings](../archive/gms-product-strategy-and-roadmap.md#extracted-20252026-evidence-and-implementation-consequences) and [source inventory](../internal/reports/cmo-2025-2026-source-inventory.json). Seventeen PDFs were extracted; this establishes source availability, not accepted records or full-page technical review. The four 2026 PDFs are preparatory agendas/notes; the unavailable substantive reports remain a follow-up queue.
 
 ## Feature slices and acceptance
 

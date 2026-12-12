@@ -538,11 +538,14 @@ async def load_provider(
         and account.live_approved_at is None
     ):
         raise ProviderUnavailableError("Live WiPay payments are not approved yet")
-    if production() and account.environment == MerchantEnvironment.SANDBOX.value:
-        if not allow_sandbox_test:
-            raise ProviderUnavailableError(
-                "WiPay sandbox is not used for customer payments in production"
-            )
+    if (
+        production()
+        and account.environment == MerchantEnvironment.SANDBOX.value
+        and not allow_sandbox_test
+    ):
+        raise ProviderUnavailableError(
+            "WiPay sandbox is not used for customer payments in production"
+        )
     creds = _credentials(account)
     return WiPayProvider(
         environment=account.environment,

@@ -1,6 +1,6 @@
 """Browser-only apps call the API from their own hosts (#2697).
 
-Printix, Shop Keeper and Salesbus are static apps with no server of their own
+Printix, Shop Keeper, Salesbus and Janitor are static apps with no server of their own
 (ADR-0061, ADR-0063): the browser calls the API across origins, so CORS is the
 only host rule that applies to them. They hold no cookie, so no cookie domain
 is involved, and the commerce ``apps=`` rule is by the app key in the token,
@@ -42,6 +42,7 @@ BROWSER_APPS = [
     ("scan", "TICKETING_APP_URL"),
     ("shopkeeper", "SHOPKEEPER_APP_URL"),
     ("salesbus", "SALESBUS_APP_URL"),
+    ("janitor", "JANITOR_APP_URL"),
 ]
 #: The Cloudflare Pages dev preview of barrels.gd (apps/web/barrels, #2183).
 BARRELS_PREVIEW_ORIGIN = "https://dev.barrels-site.pages.dev"

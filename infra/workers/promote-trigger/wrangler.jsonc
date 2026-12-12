@@ -1,0 +1,16 @@
+{
+  // Cron trigger for promote-staging.yml (#3421). GitHub drops scheduled runs,
+  // so this Worker dispatches the workflow instead. Never deployed from CI.
+  // Runbook: docs/operations/staging-promotion-automation.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "promote-trigger",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Hourly :17 from 08:17 to 17:17 in Grenada (UTC-4), Monday to Friday. Named days
+  // because Cloudflare numbers weekdays differently from GitHub (1 = Sunday).
+  "triggers": { "crons": ["17 12-21 * * MON-FRI"] }
+  // Secret GITHUB_DISPATCH_TOKEN is set with `wrangler secret put`, never here.
+}

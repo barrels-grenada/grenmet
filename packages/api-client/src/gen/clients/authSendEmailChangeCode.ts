@@ -11,12 +11,12 @@ import type {
 } from "../models/AuthSendEmailChangeCode.js";
 
 /**
- * @description For an account with no password: email a six-digit code to the current address. Send it back as email_code with PATCH /auth/users/me.
+ * @description Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "Confirm it's you" (403 `recent_sign_in_required`). Send the code back as email_code with PATCH /auth/users/me; the address changes only then. The reply is the same for an address another account uses or a mailbox that was just sent a code (nothing is sent). Counts toward 10 email-change attempts an hour (429).
  * @summary Send a code to change the email address
  * {@link /api/v1/auth/users/me/email-change/code}
  */
 export function authSendEmailChangeCode<ThrowOnError extends boolean = true>(
-  options: Options<AuthSendEmailChangeCodeOptions, ThrowOnError> = {}
+  options: Options<AuthSendEmailChangeCodeOptions, ThrowOnError>
 ): Unwrappable<RequestResult<AuthSendEmailChangeCodeResponses, ThrowOnError>> {
   const { client: request = client, ...config } = options;
 
@@ -25,6 +25,7 @@ export function authSendEmailChangeCode<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/auth/users/me/email-change/code",
       security: [{ type: "oauth2" }],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: config.throwOnError ?? true,
     }) as Promise<RequestResult<AuthSendEmailChangeCodeResponses, ThrowOnError>>

@@ -438,7 +438,7 @@ text on paper.
 - **Loading:** a polite `role="status"` line, never a spinner alone.
 - **Error:** a short sentence with the next step ("Try a different time"),
   linked to the field with `aria-describedby`. The live region is `role="alert"`.
-- **Not open:** the public copy above. No payment wording until deposits exist.
+- **Not open:** the public copy above.
 - **Empty studio:** say what to set up first, with a link. Never hide the
   section.
 

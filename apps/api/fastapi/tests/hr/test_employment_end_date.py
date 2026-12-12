@@ -4,7 +4,7 @@ Access and status effects of the date live in tests/auth/test_employment_end_dat
 the daily job in tests/worker/test_employment_end_job.py.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy import select
@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope
 from src.auth.policy import _active_assignments
+from src.baseline.console_guard import TRUSTED
 from src.exceptions import AppException, AuthorizationError
 from src.hr import service
 from src.hr.models import EmploymentRecord, EmploymentStatus
@@ -50,7 +51,7 @@ async def test_end_date_before_start_date_is_rejected_and_changes_nothing(
             current_user=superuser,
             target_user_id=user.id,
             employment_update=EmploymentUpdate(end_date=date(2026, 1, 9)),
-            approval_update=None,
+            console_guard=TRUSTED,
         )
 
     assert raised.value.status_code == 400
@@ -70,7 +71,7 @@ async def test_end_date_on_start_date_is_allowed_and_returned(
         current_user=superuser,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(end_date=date(2026, 1, 10)),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
 
     await db_async.refresh(record)
@@ -88,7 +89,7 @@ async def test_end_date_can_be_set_without_a_start_date(db_async: AsyncSession) 
         current_user=superuser,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(end_date=date(2027, 3, 1)),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
 
     await db_async.refresh(record)
@@ -107,7 +108,7 @@ async def test_end_date_can_be_cleared(db_async: AsyncSession) -> None:
         current_user=superuser,
         target_user_id=user.id,
         employment_update=EmploymentUpdate.model_validate({"end_date": None}),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
 
     await db_async.refresh(record)
@@ -158,7 +159,7 @@ async def test_reinstating_with_a_passed_end_date_is_refused(
             current_user=superuser,
             target_user_id=user.id,
             employment_update=EmploymentUpdate(status=EmploymentStatus.ACTIVE),
-            approval_update=None,
+            console_guard=TRUSTED,
         )
 
     assert raised.value.status_code == 400
@@ -180,7 +181,7 @@ async def test_reinstating_with_the_end_date_cleared_in_the_same_edit(
         employment_update=EmploymentUpdate(
             status=EmploymentStatus.ACTIVE, end_date=None
         ),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
 
     await db_async.refresh(record)
@@ -200,7 +201,7 @@ async def test_reinstating_with_a_future_end_date_is_allowed(
         current_user=superuser,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(status=EmploymentStatus.ACTIVE),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
 
     await db_async.refresh(record)
@@ -263,7 +264,7 @@ async def _set_end(db: AsyncSession, actor, user, end: date | None):
         current_user=actor,
         target_user_id=user.id,
         employment_update=EmploymentUpdate.model_validate({"end_date": end}),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
 
 
@@ -357,7 +358,9 @@ async def test_reinstating_on_the_last_day_is_allowed_and_before_it_is_refused(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The last day is still worked, so a record ending today may be reinstated."""
-    monkeypatch.setattr(timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0))
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0, tzinfo=UTC)
+    )
     department = await make_department(db_async, "end_date_reinstate4")
     superuser = await make_user(db_async, superuser=True)
     user, record = await _terminated_with_end_date(
@@ -369,7 +372,7 @@ async def test_reinstating_on_the_last_day_is_allowed_and_before_it_is_refused(
             current_user=superuser,
             target_user_id=user.id,
             employment_update=EmploymentUpdate(status=EmploymentStatus.ACTIVE),
-            approval_update=None,
+            console_guard=TRUSTED,
         )
     await service.update_employment_for_user(
         session=db_async,
@@ -378,7 +381,7 @@ async def test_reinstating_on_the_last_day_is_allowed_and_before_it_is_refused(
         employment_update=EmploymentUpdate(
             status=EmploymentStatus.ACTIVE, end_date=date(2026, 10, 30)
         ),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
     await db_async.refresh(record)
     assert record.status == EmploymentStatus.ACTIVE
@@ -388,7 +391,9 @@ async def test_named_approver_is_not_live_once_the_last_day_has_passed(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """#797: a named approver whose last day has passed cannot act before the job runs."""
-    monkeypatch.setattr(timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0))
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0, tzinfo=UTC)
+    )
     department = await make_department(db_async, "end_date_approver")
 
     async def approver_with_end(end: date | None) -> object:

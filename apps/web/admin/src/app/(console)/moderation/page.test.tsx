@@ -19,6 +19,7 @@ vi.mock("@/app/(console)/moderation/actions", () => ({
   rejectAction: () => Promise.resolve({}),
 }));
 vi.mock("@/app/(console)/step-up-actions", () => ({
+  startPasskeyStepUpAction: vi.fn(),
   verifyStepUpAction: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
@@ -130,7 +131,7 @@ describe("moderation pages", () => {
       })
     );
     expect(
-      screen.getByRole("heading", { name: "Confirm with your authenticator" })
+      screen.getByRole("heading", { name: "Confirm it's you" })
     ).toBeTruthy();
     expect(screen.getByLabelText("Authenticator code")).toBeTruthy();
   });

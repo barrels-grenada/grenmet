@@ -100,6 +100,22 @@ jobs:
             exit 1
           fi
           python3 scripts/monitoring/maintenance.py "$OPERATION" --environment "$TARGET" --report "$RUNNER_TEMP/monitoring-$TARGET.json"
+      # An encrypted backup cannot be restored here (no private key). That is a
+      # warning on the run, never a silent pass (#2356).
+      - name: Warn when the restore check did not restore
+        if: always() && steps.target.outputs.enabled == 'true'
+        env:
+          TARGET: ${{ matrix.environment }}
+        run: |
+          report="$RUNNER_TEMP/monitoring-$TARGET.json"
+          [[ -f "$report" ]] || exit 0
+          status="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$report")"
+          case "$status" in
+            encrypted-not-restored|partially-restored)
+              echo "::warning::Weekly restore check for $TARGET is $status: encrypted backups were checked by header only. Do the owner's manual decrypt test (docs/operations/restore-drill.md)."
+              ;;
+          esac
+
       - name: Remove this run's isolated restore containers even on cancellation
         if: always() && steps.target.outputs.enabled == 'true'
         env:

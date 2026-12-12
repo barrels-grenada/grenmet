@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { env as processEnv } from "node:process";
 import test, { before } from "node:test";
 import {
   apiOriginFor,
@@ -23,6 +24,10 @@ import {
 
 // Every test below reads dist/, so build it first. A test key is used so the
 // Notify me forms are built; the no-key build is tested on its own.
+const CONNECT_SRC = /connect-src ([^;]*);/u;
+const QUOTED = /"([^"]+)"/u;
+const WORK_WITH_US_QUIET =
+  /class="button-link button-link-quiet" href="\/work-with-us\/"\s*>Work with us/u;
 const BUILD = new URL("./build.mjs", import.meta.url).pathname;
 const TEST_SITE_KEY = "0xTESTKEY";
 const buildWith = (key) => execFileSync("node", [BUILD, key]);
@@ -324,20 +329,26 @@ test("quotedOrigins finds URLs in all three quote styles", () => {
     'const a = "https://api.barrels.gd/x";',
     "const a = 'https://api.barrels.gd/x';",
     "const a = `https://api.barrels.gd/x`;",
-    "const a = `https://api.barrels.gd${path}`;",
+    ["const a = `https://api.barrels.gd", "$", "{path}`;"].join(""),
   ];
   for (const sample of samples)
     assert.deepEqual(quotedOrigins(sample), [PRODUCTION_API_ORIGIN], sample);
-  assert.deepEqual(quotedOrigins("const a = `${API_ORIGIN}/x`;"), []);
+  assert.deepEqual(
+    quotedOrigins(["const a = `", "$", "{API_ORIGIN}/x`;"].join("")),
+    []
+  );
 });
 
 const buildEnv = (env) =>
   execFileSync("node", [BUILD, TEST_SITE_KEY], {
-    env: { ...process.env, CF_PAGES_BRANCH: "", ...env },
+    env: { ...processEnv, CF_PAGES_BRANCH: "", ...env },
   });
 
 test("apiOriginFor: production only for the main branch (#2183)", () => {
-  assert.equal(apiOriginFor({ CF_PAGES_BRANCH: "main" }), PRODUCTION_API_ORIGIN);
+  assert.equal(
+    apiOriginFor({ CF_PAGES_BRANCH: "main" }),
+    PRODUCTION_API_ORIGIN
+  );
   for (const env of [
     {},
     { CF_PAGES_BRANCH: "dev" },
@@ -360,12 +371,12 @@ test("a preview build calls staging; the main build calls production (#2183)", (
         read("api-config.mjs"),
         `export const API_ORIGIN = ${JSON.stringify(origin)};\n`
       );
-      const connect = read("_headers")
-        .match(/connect-src ([^;]*);/u)[1]
-        .split(" ");
+      const connect = read("_headers").match(CONNECT_SRC)[1].split(" ");
       assert.ok(connect.includes(origin), "CSP allows the build's API");
       const other =
-        origin === STAGING_API_ORIGIN ? PRODUCTION_API_ORIGIN : STAGING_API_ORIGIN;
+        origin === STAGING_API_ORIGIN
+          ? PRODUCTION_API_ORIGIN
+          : STAGING_API_ORIGIN;
       assert.ok(!connect.includes(other), "CSP does not allow the other API");
     }
   } finally {
@@ -576,7 +587,7 @@ test("Cloudflare Pages serves the same response headers as vercel.json", () => {
   const lines = read("_headers").split("\n");
   assert.equal(lines[0], "/*");
   // Only the API origin in the CSP differs by build (#2183).
-  const origin = read("api-config.mjs").match(/"([^"]+)"/u)[1];
+  const origin = read("api-config.mjs").match(QUOTED)[1];
   for (const header of config.headers[0].headers) {
     const value =
       header.key === "Content-Security-Policy"
@@ -1017,7 +1028,7 @@ test("the store shows featured, available, coming soon and business sections", (
   ])
     assert.ok(html.includes(`>${heading}</h2>`), heading);
   assert.ok(html.includes("Know before you step outside"));
-  assert.ok(html.includes('href="/work-with-us/">Work with us'));
+  assert.match(html, WORK_WITH_US_QUIET);
   assert.ok(html.includes('id="store-search-input"'), "search entry");
   assert.ok(html.includes('href="https://account.barrels.gd">Sign in'));
   for (const { id } of appCatalogue.categories)
@@ -1495,6 +1506,29 @@ test("old products address redirects to the store home", () => {
   );
 });
 
+const WORK_WITH_US_LLMS = /\(https:\/\/barrels\.gd\/work-with-us\/\)/u;
+const WORK_WITH_US_SITEMAP =
+  /<loc>https:\/\/barrels\.gd\/work-with-us\/<\/loc>/u;
+const SIGNUP_ACTION =
+  /class="button-link"\s+href="https:\/\/bookings\.barrels\.gd\/studio\/signup"\s*>Start taking bookings/u;
+test("the business sections lead with self-serve bookings signup (#3348)", () => {
+  for (const page of ["index.html", "work-with-us/index.html"]) {
+    const html = read(page);
+    assert.match(html, SIGNUP_ACTION, `${page} primary signup action`);
+    const at = html.indexOf('id="business-title"');
+    assert.ok(at > 0, `${page} business section`);
+    assert.ok(
+      html.slice(at).indexOf("studio/signup") < 700,
+      `${page} signup sits in the business section`
+    );
+  }
+  assert.match(
+    read("llms.txt"),
+    WORK_WITH_US_LLMS,
+    "llms.txt still lists work with us"
+  );
+  assert.match(read("sitemap.xml"), WORK_WITH_US_SITEMAP);
+});
 test("header and footer link to work with us and the services page on every page", () => {
   for (const page of PAGES) {
     const html = read(page);
@@ -2303,6 +2337,10 @@ test("the fixed privacy bar offsets by the safe-area insets", () => {
 
 // Legal pages: plain-language terms and privacy, in the shared layout.
 const LEGAL_PAGES = ["terms/index.html", "privacy/index.html"];
+const LEGAL_UPDATED = {
+  "terms/index.html": "Last updated 1 December 2026",
+  "privacy/index.html": "Last updated 11 December 2026",
+};
 const FOOTER = /<footer class="site-footer">[\s\S]*?<\/footer>/u;
 const LOCAL_LINK = /\s(?:href|src)="(\/[^"#?]*)(?:[#?][^"]*)?"/gu;
 
@@ -2312,7 +2350,7 @@ test("terms and privacy pages have a title, one h1, the shared footer and legal 
     assert.match(html, TITLE_TAG_PRESENT, `${page} title`);
     assert.equal((html.match(H1_TAG) ?? []).length, 1, `${page} one h1`);
     assert.match(html, LEGAL_H1, page);
-    assert.ok(html.includes("Last updated 1 December 2026"), `${page} date`);
+    assert.ok(html.includes(LEGAL_UPDATED[page]), `${page} date`);
     assert.ok(
       html
         .replace(WHITESPACE_RUN, " ")

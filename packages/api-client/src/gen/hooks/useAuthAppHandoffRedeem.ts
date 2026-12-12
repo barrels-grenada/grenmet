@@ -59,7 +59,7 @@ export function authAppHandoffRedeemMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Exchange a handoff code and its state for a new session in this app only.
+ * @description Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.
  * @summary Redeem a single sign-on code
  * {@link /api/v1/auth/apps/:app/handoff/redeem}
  */

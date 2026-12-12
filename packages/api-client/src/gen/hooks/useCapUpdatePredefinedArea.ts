@@ -55,7 +55,7 @@ export function capUpdatePredefinedAreaMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Edits a saved geographic area. Alerts that already copied it keep their geometry.
+ * @description Edits a saved geographic area. Alerts that already copied it keep their geometry. Needs `cap.areas.manage`.
  * @summary Update a predefined CAP area
  * {@link /api/v1/cap/areas/predefined/:area_id}
  */

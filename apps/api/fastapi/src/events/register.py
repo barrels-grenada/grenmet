@@ -44,6 +44,12 @@ DOMAIN = Domain(
         "src.events.models:Listing.image_file_id",
     ),
     permissions=(
+        # Was superuser-only with step-up (#3424). A superuser holds every global key.
+        PermissionDef(
+            "events.organisers.approve",
+            "Approve an organiser so they can publish events",
+            risk="elevated",
+        ),
         # Barrels Events — app access is a permission; module keys narrow it further
         PermissionDef("app.events.access", "Sign in to Barrels Events"),
         PermissionDef(
@@ -69,7 +75,11 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "events.ops.refunds",
-            "Staff: refund and cancel orders for any organiser's event (needs two-step sign-in)",
+            "Staff: refund orders for any organiser's event, including the refund of an order cancel (with events.ops.cancel) or of an event cancel with paid online sales (with events.ops.listings) (needs two-step sign-in)",
+        ),
+        PermissionDef(
+            "events.ops.cancel",
+            "Staff: cancel orders for any organiser's event; a cancel that refunds money also needs events.ops.refunds (needs two-step sign-in)",
         ),
         PermissionDef(
             "events.ops.settlement",
@@ -83,33 +93,57 @@ DOMAIN = Domain(
         # its membership, never through a staff role. Role bundles arrive in S1.
         PermissionDef(
             "events.listings.manage",
-            "Create, edit, publish, cancel and postpone the organisation's events",
+            "Create, edit, publish and postpone the organisation's events. No route checks it now; it stays in the events-manager bundle (cancelling is events.listings.cancel)",
             binding="organisation",
+            entitlement="events",
+        ),
+        PermissionDef(
+            "events.listings.cancel",
+            "Cancel the organisation's events",
+            binding="organisation",
+            entitlement="events",
+        ),
+        PermissionDef(
+            "events.listings.cancel_refund",
+            "Cancel an event that has paid sales, which refunds its buyers (also needs events.listings.cancel)",
+            binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.door.scan",
             "Admit tickets at the door and see the door manifest",
             binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.tickets.sell",
             "Sell tickets for cash at the outlet and run your own till",
             binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.refunds.issue",
-            "Record manual refunds of outlet tickets",
+            "Record manual refunds of outlet tickets and refund online orders, including the refund of an order cancel (cancelling an order is events.orders.cancel)",
             binding="organisation",
+            entitlement="events",
+        ),
+        PermissionDef(
+            "events.orders.cancel",
+            "Cancel the organisation's ticket orders; a cancel that refunds money also needs events.refunds.issue",
+            binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.settlement.view",
             "View event settlement and download the settlement CSV",
             binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.team.manage",
             "Give organisation members Events roles you hold yourself",
             binding="organisation",
+            entitlement="events",
         ),
     ),
 )

@@ -13,7 +13,6 @@ from src.auth.models import User
 from src.events import schemas, service
 from src.events.exceptions import EventsConflict
 from src.events.models import (
-    Activity,
     Admission,
     Listing,
     Order,
@@ -25,6 +24,7 @@ from tests.events.roles import user_with_role
 from tests.events.support import (
     BASE,
     SessionFactory,
+    activity_rows,
     client_as,
     client_with_real_roles,
     make_user,
@@ -139,16 +139,14 @@ async def test_outlet_sale_issues_scannable_tickets_without_an_account(
         again = await client.get(outlet(event, f"/sales/{body['order_id']}"))
         assert again.json()["tickets"][0]["code"] == body["tickets"][0]["code"]
 
-    async with events_db() as db:
-        rows = (
-            await db.scalars(
-                select(Activity).where(
-                    Activity.action.in_(["till.opened", "ticket.sold_outlet"])
-                )
-            )
-        ).all()
+    rows = await activity_rows(events_db, action=["till.opened", "ticket.sold_outlet"])
     assert {row.action for row in rows} == {"till.opened", "ticket.sold_outlet"}
     assert all(row.actor_id == staff.id for row in rows)
+    sale = next(row for row in rows if row.action == "ticket.sold_outlet")
+    assert (sale.record_type, sale.record_id) == (
+        "events.order",
+        sale.summary["order_id"],
+    )
     assert all("Marcia" not in str(row.summary) for row in rows)
     # The phone number itself, not "555": the summary holds random UUIDs that can
     # contain those digits by chance.

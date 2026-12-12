@@ -8,7 +8,9 @@ alert again needs approval by a different person before publish. The other
 decisions (bulletin linkage and the rest) stand, as do the CAP-XML, audit and
 public-feed decisions of [ADR-0007](0007-cap-warning-lifecycle.md).
 Also reverses the "linking is deferred" stance in
-`docs/operations/gms-products.md`.
+`docs/operations/gms-products.md`. The bulletin-linkage practice is amended by
+[ADR-0051](0051-gms-product-model.md): the link becomes a button that pre-fills a
+CAP draft.
 
 ## Context
 

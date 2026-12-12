@@ -2,12 +2,13 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-04
+**Last updated:** 2026-12-11
 
 For Grenada Meteorological Service (GMS) staff who write "From the Desk" posts in the
 CMS (the content editor behind the weather site). It describes what the CMS does
 today. The collection is called **Desk updates** in the admin menu, under **GMS
-Content**. Technical detail for engineers is in `apps/web/cms/AGENTS.md`.
+Content**. Technical detail for engineers is in `apps/web/cms/AGENTS.md`; writing style (hooks,
+body, bylines) is in the [GMS CMS content guide](gms-cms-content-guide.md).
 
 ## What a desk post is
 
@@ -24,7 +25,7 @@ and tick **Main link** so the site shows the live details.
 | Post type (`format`) | Standard (words and a picture), Audio, Video or Chart (the picture is a chart). |
 | Media link (`mediaUrl`) | Shown only for Audio and Video, and required for them. Paste a YouTube or Facebook share link for video, a SoundCloud link for audio. The link is checked when you save; a link from another site is refused. The reader presses play to start it. |
 | Your role (`authorRole`) | Optional, up to 60 characters, for example "Duty forecaster". Shown after your name on the card. |
-| Pin to the top of From the Desk (`pinned`) | Puts the post right after the official forecast cards, ahead of newer posts. Several pinned posts show newest first. Only editors who may manage the homepage can change it. |
+| Pin to the top of From the Desk (`pinned`) | Puts the post right after the official forecast cards, ahead of newer posts. Only the newest three pinned posts lead; further pins sort with the other posts by date. Only editors who may manage the homepage can change it. |
 | Summary | Short text, up to 200 characters. |
 | Cover picture | Every desk card shows a picture; the credit comes from the Credit field of the picture in the media library. |
 | Related links | Pasted addresses, one marked **Main link**. Blank titles and categories are filled in for you. |
@@ -39,8 +40,9 @@ Open **Social media sharing** on the post.
 
 - **Approve for social:** only publishers of this section can tick it. Nothing is sent
   to a social platform without it. When the post is published with it ticked, it is
-  sent to each platform you chose. Facebook, Instagram and WhatsApp Channel are sent
-  automatically; X, YouTube and LinkedIn are copy-and-paste only. If the post has
+  sent to each platform you chose. Facebook and Instagram are sent automatically once
+  live posting is switched on (it is off today: see [social posting](social-live-posting.md));
+  WhatsApp Channel, X, YouTube and LinkedIn are copy-and-paste only. If the post has
   already gone out, saving it again does not post it twice.
 - **Pictures, one per platform:** Facebook image (1200 x 630 pixels, landscape),
   Instagram image (1080 x 1080 or 1080 x 1350 pixels, square or portrait) and

@@ -1,8 +1,8 @@
 """The permission catalogue and every default role's keys, frozen (#2883).
 
 Permission keys moved from one hand-kept list into the module manifests. This
-snapshot proves the move changed nothing: the same keys with the same binding
-and description, and every default role granting the same keys, both as the
+snapshot proves the move changed nothing: the same keys with the same binding,
+entitlement, risk, grant-only and audit-reads flags (ADR-0080, S1) and description, and every default role granting the same keys, both as the
 code describes them and as the seeder writes them to the database.
 
 A deliberate change (a new key, a new role, a key added to a role) rewrites the
@@ -48,7 +48,14 @@ def _role_keys() -> dict[str, list[str]]:
 def _current() -> dict[str, Any]:
     return {
         "permissions": {
-            p.key: {"binding": p.binding, "description": p.description}
+            p.key: {
+                "binding": p.binding,
+                "entitlement": p.entitlement_key,
+                "risk": p.risk,
+                "grant_only": p.grant_only,
+                "audit_reads": p.audit_reads,
+                "description": p.description,
+            }
             for p in sorted(PERMISSIONS, key=lambda p: p.key)
         },
         "roles": {
@@ -80,7 +87,7 @@ def test_catalogue_and_role_keys_match_the_snapshot() -> None:
             for name in set(current[part]) & set(snapshot[part])
             if current[part][name] != snapshot[part][name]
         )
-        assert not (added or removed or changed), (
+        assert not any((added, removed, changed)), (
             f"{part} changed: added {added}, removed {removed}, changed {changed}. "
             "If deliberate, rerun with PERMISSION_CATALOGUE_UPDATE=1."
         )
@@ -93,7 +100,7 @@ def test_organisation_bound_keys_match_the_snapshot() -> None:
         for key, entry in _snapshot()["permissions"].items()
         if entry["binding"] == "organisation"
     }
-    assert ORGANISATION_BOUND_KEYS == bound
+    assert bound == ORGANISATION_BOUND_KEYS
 
 
 async def test_seeded_roles_hold_the_snapshot_keys(db_async: AsyncSession) -> None:

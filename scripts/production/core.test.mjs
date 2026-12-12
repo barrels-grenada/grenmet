@@ -42,6 +42,7 @@ function runDeploy({
   freeKb = ENOUGH_FREE_KB,
   extraEnv = {},
   operation = "deploy",
+  envFile = "",
 }) {
   const root = mkdtempSync(join(tmpdir(), "core-delivery-"));
   try {
@@ -57,6 +58,8 @@ function runDeploy({
       new URL("./core.sh", import.meta.url),
       join(root, "scripts/production/core.sh")
     );
+    if (envFile)
+      writeFileSync(join(root, `infra/docker/${environment}.env`), envFile);
     // The real release registry supplies the service lists core.sh starts.
     mkdirSync(join(root, "scripts/ci"), { recursive: true });
     for (const file of ["release-scope.mjs", "check-release-scope.mjs"])
@@ -88,6 +91,7 @@ esac
       join(root, "bin/docker"),
       `#!/bin/bash
 printf 'docker %s\\n' "$*" >> "$TEST_LOG"
+[[ "$*" != *"config --images"* ]] || printf 'profiles=%s\\n' "$COMPOSE_PROFILES" >> "$TEST_LOG"
 state=$(dirname "$TEST_LOG")
 args="$*"
 # Rolling starts: each routed service runs old-<service> until a scaled start adds new-<service>.
@@ -396,6 +400,26 @@ const SUMMARY_SUCCEEDED =
 // Release A's staging deploy failed this way: #485 pinned the network subnet, Compose
 // had to recreate the network, but only db and redis were being started, so the web
 // containers kept it in use and the deploy stopped with db and redis down.
+test("the image inventory reads the lock with the profiles the env files select", () => {
+  const { result, calls } = runDeploy({
+    environment: "staging",
+    envFile: "COMPOSE_PROFILES=staging\nCOMPOSE_PROFILES=staging,rollback\n",
+    extraEnv: { COMPOSE_PROFILES: undefined },
+  });
+  assert.equal(result.status, 0, `${result.stderr}\n${calls}`);
+  assert.ok(calls.includes("profiles=staging,rollback\n"), calls);
+});
+
+test("a COMPOSE_PROFILES value already in the shell wins over the env files", () => {
+  const { result, calls } = runDeploy({
+    environment: "production",
+    envFile: "COMPOSE_PROFILES=rollback\n",
+    extraEnv: { COMPOSE_PROFILES: "other" },
+  });
+  assert.equal(result.status, 0, `${result.stderr}\n${calls}`);
+  assert.ok(calls.includes("profiles=other\n"), calls);
+});
+
 test("a changed network subnet stops the whole project before the databases start", () => {
   const { result, calls } = runDeploy({
     environment: "staging",

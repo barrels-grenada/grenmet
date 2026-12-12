@@ -21,7 +21,7 @@ export function preparePnpmShim(
   if (!realpathSync(home).startsWith(`${realpathSync(root)}/`))
     throw new Error("Pnpm shim must remain in its own checkout");
   const bin = mkdtempSync(join(home, "bin-"));
-  const quoted = "'" + corepack.replaceAll("'", "'\\''") + "'";
+  const quoted = `'${corepack.replaceAll("'", "'\\''")}'`;
   writeFileSync(join(bin, "pnpm"), `#!/bin/sh\nexec ${quoted} pnpm "$@"\n`, {
     mode: 0o755,
     flag: "wx",

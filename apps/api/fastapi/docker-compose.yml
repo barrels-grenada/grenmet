@@ -205,7 +205,7 @@ services:
       - .env.local
     # The worker has no HTTP server; override the API image's inherited probe.
     healthcheck:
-      test: ["CMD", "arq", "--check", "src.wxwatch.nhc_worker.NhcWorkerSettings"]
+      test: ["CMD", "arq", "--check", "src.nhc.worker.NhcWorkerSettings"]
       interval: 30s
       timeout: 15s
       retries: 3
@@ -229,7 +229,7 @@ services:
       - ./pyproject.toml:/app/apps/api/fastapi/pyproject.toml
       - ../../../pyproject.toml:/app/pyproject.toml
       - ../../../uv.lock:/app/uv.lock
-    command: sh -c "uv sync --frozen --package fast-back --package gms-ingest && exec arq src.wxwatch.nhc_worker.NhcWorkerSettings"
+    command: sh -c "uv sync --frozen --package fast-back --package gms-ingest && exec arq src.nhc.worker.NhcWorkerSettings"
     networks:
       - grenmet
 

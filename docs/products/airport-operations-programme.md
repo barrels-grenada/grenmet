@@ -1,10 +1,10 @@
 # Airport operations programme
 
 **Status:** Phase 1 in progress. The first API slices of `opslog`, `incidents`
-and `cases` are merged on `dev` (API only, no screens yet, not in a production
-release); everything else below is planned  
+and `cases` are built (API only, no screens yet; in release tags since v1.11.0
+and v1.12.0); everything else below is planned  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-11
 
 Architecture: ADR-0067.
 
@@ -57,9 +57,9 @@ airport authority is simply the first organisation switched on.
 
 | Capability | What exists | Module and phase | GAA plan |
 | --- | --- | --- | --- |
-| Operations logbook, shift handover report | `opslog` API on `dev`: logs, categories, entries, comments, automatic entries, photos, daily summary (#1911, #1924, #1941) | `opslog`, phase 1 | GAA-13 |
-| Incidents (occurrence, response timeline, checklists, review) | `incidents` API on `dev`: lifecycle, timeline, notes, checklists, lock on close, persons, witnesses, damage, resources, manager alert, weather at the time, photos, record links (#1915, #1924, #1935, #1936) | `incidents`, phase 1 | GAA-12, GAA-14 |
-| Safety, security, occupational health and safety, environmental management | `cases` safety core API on `dev`: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942) | `cases` engine, phase 1 | GAA-12 |
+| Operations logbook, shift handover report | `opslog` API: logs, categories, entries, comments, automatic entries, photos, daily summary (#1911, #1924, #1941) | `opslog`, phase 1 | GAA-13 |
+| Incidents (occurrence, response timeline, checklists, review) | `incidents` API: lifecycle, timeline, notes, checklists, lock on close, persons, witnesses, damage, resources, manager alert, weather at the time, photos, record links (#1915, #1924, #1935, #1936) | `incidents`, phase 1 | GAA-12, GAA-14 |
+| Safety, security, occupational health and safety, environmental management | `cases` safety core API: risk grid, assessments, corrective actions, investigation with contributing factors, 5 whys and approval (ADR-0069, #1919, #1942) | `cases` engine, phase 1 | GAA-12 |
 | Work orders, assets, preventive maintenance | nothing | `workorders`, phase 2 | GAA-10 |
 | Inspections (quality, pre-operational, ad hoc) | janitorial plans only | `inspections`, phase 2 | GAA-10 |
 | QR codes for any record | janitorial area labels | shared helper, phase 2 | — |
@@ -177,5 +177,5 @@ One engine, several programmes, each its own entitlement and permissions.
 ## Tracking
 
 Tracking issue #1873 lists one issue per module (#1874 to #1901) and the three
-owner decisions (#1902 to #1904). All carry `later` while the programme is in
-planning; phase 1 moves to `ready-for-agent` when the owner says build.
+owner decisions (#1902 to #1904). The owner said build on 25 Nov 2026
+(ADR-0067); each issue's labels show its current state.

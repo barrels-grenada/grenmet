@@ -2,17 +2,18 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-09-06
+**Last updated:** 2026-12-11
 
 The end-to-end loop for designing and building web UI in this monorepo: design → code → verify → token guard. This is the *how*. For the token contract, governance, and per-app migration status, see [Design System](./design-system.md). For app-agnostic primitive rules, see [`packages/ui/AGENTS.md`](../packages/ui/AGENTS.md).
 
 ## Mental model
 
-This is **CSS-first**. `packages/ui/src/styles/globals.css` owns the token contract; every app reads it. Design intent arrives as a Claude Design canvas, a screenshot, or a description — it is never fetched from a linked design tool.
+This is **CSS-first**. `packages/ui/src/styles/globals.css` owns the brand-neutral token contract; brand palettes live in brand packages (the GMS `--gm-*` palette in `packages/gms/src/styles/foundation.css`). Each app's lane spec is `docs/design/<lane>.md`; read it before building UI. Design intent arrives as a Claude Design canvas, a screenshot, or a description — it is never fetched from a linked design tool.
 
 ```text
 design intent  ──►  packages/ui/src/styles/globals.css  ──@theme──►  Tailwind v4 utils
- (Claude Design,      --gm-* + semantic contract                     bg-primary, px-6
+ (Claude Design,      semantic contract (+ brand package,            bg-primary, px-6
+  screenshot, brief)   e.g. --gm-* from packages/gms)
   screenshot, brief)              │
                                   ▼
                     @barrelsgd/ui components  ──imported by──►  apps/web/<app>
@@ -26,14 +27,14 @@ design intent  ──►  packages/ui/src/styles/globals.css  ──@theme──
 
 Two non-negotiables, both backed by `AGENTS.md` gates:
 
-- **Never invent a color / spacing / radius / type value.** If it exists as a `--gm-*` token, use the token (or its Tailwind alias / shadcn semantic). Adding a `--gm-*` token or changing a value is a cross-app contract change and requires user approval; approved changes land in `globals.css` and are propagated with `pnpm design-system:sync`.
-- **Never add design values to Tailwind config.** Tailwind v4 reads from `@theme` in `globals.css`, which reads from `--gm-*`. That single file is the source.
+- **Never invent a color / spacing / radius / type value.** If it exists as a token (a semantic token, or `--gm-*` on GMS surfaces), use the token or its Tailwind alias. Adding a `--gm-*` token or changing a value is a cross-app contract change and requires user approval; approved changes land in `packages/gms/src/styles/foundation.css`, and changes to the shared contract land in `packages/ui/src/styles/globals.css` and are propagated with `pnpm design-system:sync`.
+- **Never add design values to Tailwind config.** Tailwind v4 reads from `@theme` in the stylesheets above; they are the source.
 
 ## The loop
 
 ### 1. Establish the design intent
 
-Use the **`/design`** skill to produce a design canvas when there is nothing to work from — it publishes an Artifact with multiple artboards the user can refine visually. Otherwise the reference is a screenshot the user supplies, or a written description.
+Use the **`/prototype`** skill (`.claude/skills/prototype`) to sketch options when there is nothing to work from; the lane spec in `docs/design/<lane>.md` sets the tokens and rules. Otherwise the reference is a screenshot or a Claude Design canvas the user supplies, or a written description.
 
 Before building, resolve every intended value onto the token contract. If an intended color or measurement has no token, say so explicitly: that is a token request needing approval, not a licence to hardcode.
 
@@ -62,7 +63,7 @@ pnpm design-system:audit:full # uncapped report
 pnpm design-system:contrast   # WCAG check for warning fg/bg pairs
 ```
 
-If you changed the canonical token block in `packages/ui/src/styles/globals.css`, run `pnpm design-system:sync` **first** to regenerate every app's foundation block, then re-run `check`.
+If you changed the canonical token block in `packages/ui/src/styles/globals.css`, run `pnpm design-system:sync` **first** to regenerate the foundation block in `gms`, `gaa-admin`, `auth` and `docs`, then re-run `check`. If you changed a lane spec's colours, `node --test scripts/docs/design-md.test.mjs` checks them against the CSS.
 
 ### 5. Close out
 
@@ -81,7 +82,7 @@ Pick where to build based on the app's design-system lane (full table in [Design
 
 - **`gms`** — public web **reference app**. Prototype and validate new public-facing patterns here first; it is the lowest-drift baseline.
 - **`gaa-admin`** — dense **internal dashboard** lane. Preserve operational density; map TailAdmin aliases back to design-system tokens. Charts use `var(--gm-*)` directly.
-- **`wxproducts`, `hr`** — **document / print** lane. Use `font-document` (Noto Sans) and keep fixed A4/PDF dimensions inside official templates. Never let those assumptions leak into shared `@barrelsgd/ui` primitives.
+- **`gaa-admin`'s wxproducts and hr modules** — **document / print** lane. Use `font-document` (Noto Sans) and keep fixed A4/PDF dimensions inside official templates. Never let those assumptions leak into shared `@barrelsgd/ui` primitives.
 - Other apps follow the [migration order](./design-system.md#migration-order), guided by audit output.
 
 ## What requires approval first

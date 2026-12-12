@@ -5,14 +5,11 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { emailChangeCodeRequestSchema } from "./emailChangeCodeRequestSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const authSendEmailChangeCodeStatus200Schema = messageSchema;
-
-export const authSendEmailChangeCodeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
 
 export const authSendEmailChangeCodeStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
@@ -35,9 +32,13 @@ export const authSendEmailChangeCodeResponseSchema =
   authSendEmailChangeCodeStatus200Schema;
 
 export const authSendEmailChangeCodeErrorSchema = z.union([
-  authSendEmailChangeCodeStatus400Schema,
   authSendEmailChangeCodeStatus401Schema,
   authSendEmailChangeCodeStatus403Schema,
   authSendEmailChangeCodeStatus422Schema,
   authSendEmailChangeCodeStatus429Schema,
 ]);
+
+export const authSendEmailChangeCodeBodySchema =
+  emailChangeCodeRequestSchema.describe(
+    "The new address a code is sent to (#3083)."
+  );

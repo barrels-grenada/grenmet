@@ -16,6 +16,7 @@ regexes = [
   '''^abc_DEF-123456(7890)?$''',
   '''^v1\.venue\.123\.abcdef0123456789$''',
   '''^BT1\.7K3M9Q2XVD\.AbCdEfGhIjKlMnOp$''',
+  '''^phc_testkey12345678$''',
   '''^BT1\.CCCCCDDDDD\.abcdEFGH12345678$''',
   '''^BT1\.ABCDEFGHJK\.abcdEFGH12345678$''',
   '''^abcdefghijklmnop1234$''',
@@ -36,6 +37,14 @@ regexes = [
   # Idempotency keys are request ids, not credentials.
   '''^5b1d0f6c-0c0a-4c53-9a51-6a2ee2b3c001$''',
   '''^deposit-double-click-1$''',
+  # CAP webhook golden-test signing key (tests/cap/test_webhook_wire_format.py):
+  # made up. The file now uses a plainly fake key; this exact value only matches
+  # in commit 79733a42d, which the new-commits scan still covers (#3245).
+  '''^golden-cap-signing-secret-01$''',
+  # A made-up fill value in scripts/guardrails/staging-journey-artifacts.test.mjs,
+  # line 115 of commit 58e73ed5 (#2902). HEAD no longer has it; this exact value only
+  # matches in that commit, which the new-commits scan still covers.
+  '''^correct-horse-battery-9xq$''',
 ]
 
 [[allowlists]]

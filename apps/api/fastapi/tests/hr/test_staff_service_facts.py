@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from src.audit.models import SetupAudit
 from src.baseline import service as setup_service
+from src.baseline.console_guard import TRUSTED
 from src.baseline.schemas import StaffInput
 from src.exceptions import AppException
 from src.hr import service
@@ -41,7 +42,9 @@ async def test_recorded_service_facts_setup_profile_and_authorized_api(
         probation_completed_date=date(2024, 11, 1),
         service_details_source="HR appointment and confirmation letters",
     )
-    await setup_service.save_staff(db_async, admin, employee.id, body)
+    await setup_service.save_staff(
+        db_async, admin, employee.id, body, console_guard=TRUSTED
+    )
     profile = await service.read_profile_for_user(
         session=db_async, current_user=employee
     )
@@ -60,6 +63,7 @@ async def test_recorded_service_facts_setup_profile_and_authorized_api(
         admin,
         employee.id,
         StaffInput(department_id=department.id, grade_id=grade.id, mailbox_ready=True),
+        console_guard=TRUSTED,
     )
     employment = await db_async.scalar(
         select(EmploymentRecord).where(EmploymentRecord.user_id == employee.id)
@@ -115,7 +119,7 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
                 current_user=admin,
                 target_user_id=employee.id,
                 employment_update=EmploymentUpdate(**changes),
-                approval_update=None,
+                console_guard=TRUSTED,
             )
     sup_record.supervisor_id = manager.id
     manager_record.supervisor_id = employee.id
@@ -126,7 +130,7 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
             current_user=admin,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=supervisor.id),
-            approval_update=None,
+            console_guard=TRUSTED,
         )
     sup_record.supervisor_id = None
     sup_record.status = EmploymentStatus.TERMINATED
@@ -137,7 +141,7 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
             current_user=admin,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=supervisor.id),
-            approval_update=None,
+            console_guard=TRUSTED,
         )
     new_employee = await make_user(db_async)
     with pytest.raises(AppException):

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AccountSlot } from "@/components/account-slot";
 import { NAV_LINKS } from "@/lib/nav";
 
 /**
@@ -13,8 +12,7 @@ const PRIMARY_NAV_HREFS: ReadonlySet<string> = new Set([
   "/sport",
 ]);
 
-/** `accountLabel` shows "Sign in" with the Barrels account (ADR-0017). */
-export function SiteHeader({ accountLabel }: { accountLabel?: string }) {
+export function SiteHeader() {
   return (
     <header className="mx-auto max-w-7xl px-4 sm:px-8">
       <div className="border-signal-rule flex flex-wrap justify-between gap-x-6 gap-y-2 border-b py-3 text-sm">
@@ -27,7 +25,6 @@ export function SiteHeader({ accountLabel }: { accountLabel?: string }) {
           >
             At home. Away. Connected.
           </Link>
-          {accountLabel ? <AccountSlot appLabel={accountLabel} /> : null}
         </div>
       </div>
       <div className="py-8 text-center sm:py-10">

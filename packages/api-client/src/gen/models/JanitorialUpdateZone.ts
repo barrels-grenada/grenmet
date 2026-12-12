@@ -8,6 +8,11 @@ import type { JanitorialZone } from "./JanitorialZone.js";
 import type { ZoneUpdate } from "./ZoneUpdate.js";
 
 export type JanitorialUpdateZonePath = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   zone_id: number;
 };
 

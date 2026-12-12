@@ -168,7 +168,7 @@ async def dispatch_job(
         logger.warning(
             "CAP job failed", extra={"job_id": str(job.id), "kind": job.kind}
         )
-    except Exception as exc:  # noqa: BLE001 - never let one job kill the batch
+    except Exception as exc:
         # A failed statement leaves the transaction unusable: roll back, then reload the
         # job as committed (including the hooks the run saved before it failed).
         await session.rollback()

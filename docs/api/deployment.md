@@ -2,9 +2,13 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-09-06
+**Last updated:** 2026-12-11
 
-Deployment guide for the FastAPI service at `apps/api/fastapi`.
+How to build and run the production FastAPI image (`apps/api/fastapi`) on your own
+machine. Staging and production do not use these steps: CI builds the image once on
+`dev` and promotes it by digest through `infra/docker/docker-compose.deploy.yml`
+(see [deployment](../deployment.md#pipeline-overview) and the
+[release runbook](../operations/release-runbook.md)).
 
 ## Prerequisites
 
@@ -67,11 +71,9 @@ In `local` and `staging` environments, docs are exposed at:
 
 ## Rollback
 
-Rollback strategy is image-tag based:
-
-1. Keep previous successful API image tags.
-2. Stop the current API container.
-3. Start the previous known-good image with the same env and network settings.
+Locally, start the previous image tag with the same env and network settings.
+Staging and production roll back by redeploying an earlier release's digests; see
+[Rollback / redeploy](../operations/release-runbook.md#rollback--redeploy).
 
 ## Notes
 

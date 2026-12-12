@@ -3,7 +3,7 @@ import uuid
 from datetime import date
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -296,9 +296,11 @@ async def read_status_report_details(
         session=session,
         report_id=report_id,
     )
-    await require_report_scope(
-        session, current_user, report.department_id, "status.report.read"
-    )
+    if report.submitted_by_user_id != current_user.id:
+        # A SELF grant covers the holder's own reports only.
+        await require_report_scope(
+            session, current_user, report.department_id, "status.report.read"
+        )
     result = await session.execute(
         select(StatusReportEntry).where(StatusReportEntry.status_report_id == report_id)
     )
@@ -336,12 +338,16 @@ async def list_status_reports(
                     session, current_user, org.id, "status.report.read"
                 )
             )
-        statement = statement.where(StatusReport.department_id.in_(allowed))
+        statement = statement.where(
+            or_(
+                StatusReport.department_id.in_(allowed),
+                StatusReport.submitted_by_user_id == current_user.id,
+            )
+        )
     if department_id:
         await require_report_scope(
             session, current_user, department_id, "status.report.read"
         )
-    if department_id:
         statement = statement.where(StatusReport.department_id == department_id)
     total = await session.scalar(select(func.count()).select_from(statement.subquery()))
     result = await session.execute(

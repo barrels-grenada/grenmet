@@ -9,23 +9,28 @@ Forecasting (IBF) practice.
 
 **Scheduled Product**:
 A product issued on a fixed, recurring time regardless of whether a hazard is
-present — Morning/Midday/Evening Forecast, Tropical Weather Outlook, and Marine
-Bulletin. Identified in code by having an entry in `ISSUE_TIMES`.
+present — Morning/Midday/Evening Forecast, the 05:00 Marine Forecast
+(`marine-forecast`) and the Tropical Weather Outlook. Identified in code by
+having an entry in `ISSUE_TIMES` (the older Small Craft bulletin `marine` also
+keeps a 05:00 entry). The monthly Climate Bulletin (`climate-bulletin`, issued
+on the 15th for the previous month) is recurring but has no `ISSUE_TIMES` entry.
 _Avoid_: routine forecast, PWS product (ambiguous on its own — see Service Categories)
 
 **Hazard Bulletin**:
 A product issued only when a specific hazard is active or expected, not on a
-fixed schedule — Cyclone, Flood, Thunderstorm, Wind, Heat, Dust, Coastal,
-Tsunami. Has no `ISSUE_TIMES` entry.
+fixed schedule — the nine `BULLETIN_CATEGORIES`: Cyclone, Marine / Small Craft,
+Flood, Thunderstorm, Wind, Heat, Dust, Coastal, Tsunami. Hazard Bulletins are
+the GMS alerts, and since ADR-0051 they are green only.
 _Avoid_: warning (that's the CAP Alert, not the bulletin), advisory (a `notice`
 value *within* a bulletin, not the bulletin type itself)
 
 **CAP Alert**:
 The standardized, machine-readable alerting message (WMO/ITU Common Alerting
-Protocol v1.2) escalated from a Scheduled Product or Hazard Bulletin once its
-IBF assessment crosses the Warning Threshold. Not an authored product in its
-own right — it is a derived artifact with its own lifecycle (draft → submitted
-→ approved → published → expired → cancelled, per ADR-0007) and its own risk
+Protocol v1.2) that carries a yellow, orange or red warning. A forecaster
+raises one from a green Hazard Bulletin with "Raise to warning" (ADR-0051,
+`apps/api/fastapi/src/cap/escalation.py`), or authors one directly in CAP. It has
+its own lifecycle (draft → submitted → approved → published → expired /
+cancelled, per ADR-0023; the author may approve their own alert) and its own risk
 vocabulary (Severity/Urgency/Certainty), separate from the source bulletin's
 Likelihood/Impact/Response.
 _Avoid_: warning, alert bulletin, CAP product
@@ -45,63 +50,59 @@ _Avoid_: likelihood, impact level — those belong to the source bulletin's IBF
 assessment, not the CAP Alert
 
 **Warning Threshold**:
-The decision point at which a Scheduled Product's or Hazard Bulletin's IBF
-assessment gets escalated into a CAP Alert. Not currently codified — left to
-forecaster judgment. (Open question — see below.)
+The decision point at which a Hazard Bulletin's IBF assessment gets escalated
+into a CAP Alert. The CAP domain suggests a colour from the WMO impact matrix
+(`src/cap/ibf.py`, or an approved `ibf-<kind>` hazard profile); the forecaster
+decides, and a colour that differs from the suggestion needs an override
+reason. See "Warning Threshold" below.
 
 ## Service Categories (recommended, WMO-aligned)
 
-- **Public Weather Service (PWS)** — Morning/Midday/Evening Forecast, Tropical
-  Weather Outlook, Marine Bulletin. Marine Bulletin is grouped here, not with
-  the Hazard Bulletins, because it's schedule-driven (05:00 daily, issues even
-  on a Green/no-action day) rather than hazard-triggered.
-- **Disaster Risk Reduction / Early Warning (MHEWS)** — the 8 Hazard Bulletins
-  (Cyclone, Flood, Thunderstorm, Wind, Heat, Dust, Coastal, Tsunami) plus the
-  CAP Alert escalation path out of any Scheduled Product or Hazard Bulletin.
+- **Public Weather Service (PWS)** — Morning/Midday/Evening Forecast, Marine
+  Forecast (05:00 daily), Tropical Weather Outlook, Climate Bulletin.
+- **Disaster Risk Reduction / Early Warning (MHEWS)** — the 9 Hazard Bulletins
+  (green GMS alerts) plus the "Raise to warning" path into a CAP Alert.
 - **Aviation Meteorological Service (AeMS)** — TAF (`wxproducts/aviation`),
   METAR/SPECI (e-register).
 - **Observation / Climate Data Service** — Hourly observations, SYNOP logging
   (e-register), NHC imagery ingestion (wxwatch). Feeds the categories above;
   not itself an authored public product.
 
-**Publishing Lifecycle** (target state, decided — supersedes today's split):
-One shared state machine for every product, CAP Alert included: Draft
-(accumulating revisions) → Published (self-published by the author, no
-mandatory approval gate) → Withdraw/Cancel. This retires CAP's separate
-Submitted/Approved gate (ADR-0007's current model) in favour of the same
-self-publish shape ordinary bulletins already use.
-_Avoid_: approved, submitted — no longer states in this model once ADR-0007 is
-superseded (see Open questions)
+**Publishing Lifecycle** (two state machines, by design):
+GMS products (forecasts and Hazard Bulletins) are drafted as revisions and
+published by the author, then withdrawn with a reason. CAP Alerts keep the
+ADR-0023 approval gate (Draft → Submitted → Approved → Published → Expired /
+Cancelled), which superseded ADR-0013's self-publish model; the author may
+approve their own alert, and `cap.alert.publish_emergency` is the one audited
+bypass.
 
 **Review**:
-An optional, non-blocking look another person can give a Draft *before* it
-publishes. Available on request, never required — the author can always
-publish without it. Distinct from the old CAP "Approve" step, which blocked
-publish; Review never blocks.
-_Avoid_: approve, approval — those imply a required gate, which this isn't
+An optional look a colleague can give a CAP Alert before it publishes,
+recorded in the audit trail. Not required: one forecaster can approve and
+publish an alert for GMS.
 
-**Linkage** (what connects these products — current code state, then target):
-- **Real today**: CAP Alert → PWS forecast (Morning/Midday/Evening only).
-  `CapForecastPicker` copies a *published, Actual* CAP Alert's
-  headline/description/instruction into the forecast's `summary` (or a
-  `dayNWeather` field on Evening), tagged with the CAP identifier.
-- **Target**: extend that same picker so Marine Bulletin, Tropical Weather
-  Outlook, and all 8 Hazard Bulletins can pull in current CAP text too — not
-  just the 3 general forecasts. (`isForecastKind` today excludes Outlook the
-  same way it excludes Marine and the Hazard Bulletins.)
-- **Hazard Bulletin → CAP Alert (decided: manual convention, no schema
-  change)**: when a bulletin escalates to a CAP Alert, write the bulletin's
-  product ID and revision into the CAP Alert's existing free-text `note`
-  field. Not queryable or enforced — a documented convention, not a database
-  relationship.
-- **Lifecycle coupling (decided, split by source category)**: withdrawing the
-  source bulletin always cascades to cancelling its linked CAP Alert. The
+**Linkage** (what connects these products in code):
+- **CAP or bulletin text → product**: the staff desk's CAP picker
+  (`apps/web/gaa-admin/src/components/wxproducts/cap-forecast-picker.tsx`)
+  copies a current CAP Alert's headline, description or instruction, or a
+  published GMS bulletin's text, into the fields `capInsertTargets(kind)`
+  returns (`packages/gms/src/products.ts`): the forecast `summary` (plus
+  `dayNWeather` on Evening), the Marine Forecast synopsis, the Outlook's
+  narrative fields, or a bulletin's synopsis, impacts and response, tagged
+  with the source. Forecasts also import the alerts and warnings in force.
+- **Hazard Bulletin → CAP Alert**: "Raise to warning" (ADR-0051) creates a
+  pre-filled CAP draft that links back through the `GMS:source-bulletin-*`
+  parameters. A CAP Alert authored by hand can still record its source in
+  the free-text `note` field (ADR-0013 convention).
+- **Lifecycle coupling (decided as forecaster practice, split by source
+  category; nothing cascades automatically in code)**: withdrawing the
+  source bulletin always means cancelling its linked CAP Alert. The
   reverse depends on what kind of product the CAP Alert came from:
-  - **PWS-sourced** (Marine Bulletin, a general forecast): cancelling/expiring
+  - **PWS-sourced** (Marine Forecast, a general forecast): cancelling/expiring
     the CAP Alert does **not** withdraw the source — it's a valid scheduled
     record regardless of whether the hazard it flagged is still live.
   - **Hazard-Bulletin-sourced** (Cyclone, Flood, etc.): cancelling/expiring
-    the CAP Alert **does** withdraw the source bulletin — an event-triggered
+    the CAP Alert means withdrawing the source bulletin too — an event-triggered
     bulletin has no standing reason to stay public once the hazard it existed
     for has been called off.
   Publishing stays two independent actions either way: publishing the
@@ -110,46 +111,46 @@ _Avoid_: approve, approval — those imply a required gate, which this isn't
 
 **Warning Threshold** (decided: modular, not a hard gate):
 No single system-enforced rule for when a bulletin's IBF assessment escalates
-to a CAP Alert. Instead, a per-hazard-category advisory table (cyclone's
-threshold looks nothing like heat's) that guides — but never blocks — the
-forecaster's judgment call. Default posture where no table exists yet: pure
-judgment, same as today.
+to a CAP Alert. The WMO matrix in `src/cap/ibf.py` suggests a colour, and a
+hazard may adopt its own grid through an approved `ibf-<kind>` hazard profile
+(`src/cap/ibf_suggest.py`); the suggestion guides but never blocks the
+forecaster, who records a reason when choosing a different colour.
 
 **Dissemination**:
 How a Published product or CAP Alert reaches the public GMS website
-(`apps/web/gms`) — verified in code, and currently **two separate channels**,
+(`apps/web/gms`) — **two separate channels**,
 not one:
 - **Product feed**: `fetchPublishedProducts` (`apps/web/gms/src/lib/products.ts`)
   reads FastAPI's public products endpoint and renders per-kind pages (e.g.
-  `/marine/forecast` → `<PublishedProducts kinds={["marine"]} />`), each issue
-  linking to `/products/issued/{id}`. Covers every PWS product and every
+  `/marine/forecast` → `<PublishedProducts kinds={["marine-forecast", "marine"]} />`),
+  each issue linking to `/weather/issued/{id}`. Covers every PWS product and every
   Hazard Bulletin — Published, currently valid, non-withdrawn only; a feed
   outage renders "cannot be retrieved," never a silent empty list.
 - **CAP warnings feed**: `fetchActiveAlerts` (`apps/web/gms/src/lib/cap.ts`)
   reads `${CAP_API_URL}/api/cap/warnings` directly (a distinct public CAP
-  endpoint) and drives `/warnings`, `/warnings/cyclone`, `/warnings/marine`,
-  `/warnings/tsunami`, `/marine/small-craft`, and the site-wide alerts panel
+  endpoint) and drives `/alerts`, `/alerts/cyclone`, `/alerts/tsunami`,
+  `/alerts/bulletins/[hazard]`, `/marine/small-craft`, the home page and the
+  site-wide alerts panel
   (severity picks the banner level: Extreme/Severe → take-action, Moderate →
   be-prepared, else be-aware). Same "outage ≠ all-clear" rule.
-- These two feeds are **documented as deliberately decoupled today**:
-  `docs/operations/gms-products.md` states outright — "CAP is independent.
-  These bulletins do not create CAP messages, synchronize their statuses or
-  contribute to CAP warning counts. Linking is deferred." Every linkage
-  decision resolved above (manual `note` back-reference, cascading
-  withdraw/cancel, CAP fan-out into bulletins) reverses that deferral and
-  needs to be reconciled with this doc, not just with ADR-0007.
+- The two feeds stay decoupled: `docs/operations/gms-products.md` states that
+  bulletins do not automatically create CAP messages, synchronize their
+  statuses or contribute to CAP warning counts, and that nothing cascades
+  automatically on withdraw or cancel. The lifecycle-coupling rules above are
+  decisions for the forecaster, not automation in code.
 
 **Hazard Bulletin Kind** (decided — no collapse):
-The 8 event-triggered Hazard Bulletins stay distinct `ProductKind`s in code
-(Cyclone, Flood, Thunderstorm, Wind, Heat, Dust, Coastal, Tsunami), not one
+The 9 event-triggered Hazard Bulletins stay distinct `ProductKind`s in code
+(Cyclone, Marine / Small Craft, Flood, Thunderstorm, Wind, Heat, Dust, Coastal,
+Tsunami), not one
 kind parameterized by hazard type. Heat alone has a materially different
 field shape (a heat-health assessment block: consecutive days, night
 recovery, thresholds) that a generic collapse would either bloat everyone
 else with or lose. `Hazard Bulletin` stays a **domain/service-category
 grouping** (this glossary, `CONTEXT.md`) rather than a forced code merge —
-the same relationship PWS already has to its 5 distinct kinds.
+the same relationship PWS already has to its distinct kinds.
 
-More kinds are expected over time. "Modular" here means: adding a 9th kind
+More kinds are expected over time. "Modular" here means: adding a new kind
 is a small, contained addition (a new `BULLETIN_CATEGORIES` entry + a new
 `hazardDetails[kind]` field list, an `ISSUE_TIMES` entry only if it turns out
 to be schedule-driven) — not a schema migration across every existing kind.
@@ -157,14 +158,14 @@ That's already the shape of the code today; the decision is to keep adding
 this way rather than generalizing it away.
 
 **CAP Hazard Taxonomy** (reference for future additions):
-`apps/web/gaa-admin/src/lib/cap-hazards.ts` already defines 29 hazard groups
-for CAP authoring (`CAP_HAZARD_GROUPS`), spanning categories far beyond what
+`HAZARD_GROUPS` in `apps/api/fastapi/src/cap/catalogue.py` defines the hazard
+groups for CAP authoring (served by `GET /api/v1/cap/gms-catalogue`, which the
+CAP desk reads through `src/lib/desk/cap/cap-hazards.ts`), spanning categories far beyond what
 GMS bulletins cover today — Met and Geo (Tsunami, but also Earthquake,
 Landslide, and Volcanic Activity, which names Kick-'em-Jenny explicitly),
 plus Fire, Health, Env, Infra, Transport, Safety, Security, Rescue, CBRNE.
-Only ~7 of the 8 current Hazard Bulletin kinds have a matching CAP_HAZARD_GROUPS
-entry (Thunderstorm and Wind share one CAP group; Marine's group covers the
-now-PWS Marine Bulletin, not a Hazard Bulletin). Any new Hazard Bulletin kind
+Not every Hazard Bulletin kind has its own `HAZARD_GROUPS` entry
+(Thunderstorm and Wind share one CAP group). Any new Hazard Bulletin kind
 should take its `event`/category naming from this existing list rather than
 inventing parallel vocabulary — CAP is the broader, already-built taxonomy;
 GMS bulletins are presently a subset of it.
@@ -172,7 +173,7 @@ GMS bulletins are presently a subset of it.
 ## Open questions
 
 - **Volcanic Activity, Landslide, and Earthquake already have CAP event
-  vocabulary (`cap-hazards.ts`) but no GMS Hazard Bulletin kind.** Kick-'em-
+  vocabulary (`catalogue.py`) but no GMS Hazard Bulletin kind.** Kick-'em-
   Jenny alone makes Volcanic Activity a plausible near-term addition for
   Grenada specifically. Before adding any of these: is GMS the issuing
   authority for geophysical hazards, or does it only relay/co-publish from

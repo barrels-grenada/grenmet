@@ -16,10 +16,10 @@
       "model": "claude-haiku-5-5"
     },
     "api": {
-      "agent": "codex",
-      "evidence": "not measured: 0 api runs, 3 needed for one row; owner preference kept",
+      "agent": "claude",
+      "evidence": "owner decision 9 Dec: Codex reviews only",
       "measured": false,
-      "model": "gpt-6-luna"
+      "model": "claude-sonnet-5-5"
     },
     "docs": {
       "agent": "claude",

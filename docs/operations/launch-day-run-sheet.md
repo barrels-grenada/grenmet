@@ -1,8 +1,8 @@
 # Launch-day run sheet
 
-**Status:** Draft for the owner (issue #927). Names, numbers and times are filled in privately  
+**Status:** Active run sheet for a production release (written for the launch, issue #927, closed). Names, numbers and times are filled in privately  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 One page for the production release. Roles only: the owner keeps real names and
 phone numbers in the private contact sheet described in the
@@ -16,8 +16,8 @@ publish a release without the owner's explicit go.
 | Check | Where | Done |
 | --- | --- | --- |
 | Restore drill has passed on real backups, time recorded | [restore drill](restore-drill.md), [launch checklist](launch-checklist.md#restore-drill) | done: passed on 4 and 9 Nov 2026 |
-| Build-once pipeline merged and its first staging deploy verified (`/runtime-env.js`, Sentry, Turnstile) | [release runbook](release-runbook.md#build-once-promote-by-digest) | lands with PR #1026, #1020, #1025 |
-| GitHub environment `build` exists with `SENTRY_AUTH_TOKEN`, `SENTRY_DSN_PRODUCTION` | release runbook | owner |
+| Build-once pipeline: staging deploy verified (`/runtime-env.js`, Sentry, Turnstile) | [release runbook](release-runbook.md#build-once-promote-by-digest) | pipeline in place: `pipeline-prod.yml` promotes the staging-verified digests (#1019) |
+| GitHub environment `build` exists with `SENTRY_AUTH_TOKEN`, `SENTRY_DSN_PRODUCTION` | release runbook | done (names checked 11 Dec 2026) |
 | Staging deployed the exact tree that will be released | `gh run list --workflow=pipeline-staging.yml --limit 1` | |
 | Production runner online | `gh run list --workflow=pipeline-prod.yml --limit 1` | |
 | Backup under 24 hours old, backup id in the release notes | **Backup database**, [backup gate](release-runbook.md#backup-gate) | |
@@ -41,15 +41,15 @@ different people when possible.
 
 1. Owner confirms staging acceptance and gives the go.
 2. Promote `staging` to `main` by pull request ([release runbook](release-runbook.md#3-promote-staging--main)).
-3. Owner publishes the release. `pipeline-prod.yml` deploys (from PR #1026 it promotes
-   the staging-verified digests; before that it builds at the tag).
+3. Owner publishes the release. `pipeline-prod.yml` promotes the staging-verified
+   digests for the same git tree and deploys them; nothing is rebuilt.
 4. Deploy watcher reports each phase: backup gate, pull, migrations, start, smoke.
 5. Run the verification below. Announce done, or roll back.
 
 ## Verification
 
 - API health: `curl -fsS https://api.barrels.gd/api/v1/utils/health-check/`
-- Spot-check `auth`, `admin`, `docs`, `weather`, `signal`, `mbia`, `events` and `hapi` on `.barrels.gd`.
+- Spot-check `auth`, `admin`, `docs`, `weather`, `signal`, `mbia` and `events` on `.barrels.gd`.
 - `/runtime-env.js` on each web app returns production values; Sentry and Turnstile load.
 - Weather products list: `GET /api/v1/wxproducts/public/products` returns `{ "products": [...] }`; the public weather site shows current forecasts and warnings.
 - CAP feed is reachable and valid (see [CAP desk acceptance](cap-desk-acceptance.md)).
@@ -82,4 +82,4 @@ image from before encrypted TOTP support if authenticator enforcement is on
 ## After
 
 Owner posts the all-clear. Record timings, anything worked around and open items
-in [post-launch review](post-launch-review.md) and `SESSION_LOG.md`.
+in a GitHub issue and `SESSION_LOG.md`.

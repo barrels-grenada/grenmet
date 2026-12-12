@@ -9,11 +9,16 @@ import {
   continuePath,
   type HandoffRequest,
   parseHandoffRequest,
+  pkceFromQuery,
   startHandoff,
+  withoutPrompt,
 } from "@/lib/handoff";
 import { readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
-import { joinApp } from "./actions";
+import { agreeDestinationForSession } from "@/lib/terms-api";
+import { joinApp, signInAgain } from "./actions";
+
+const ACCOUNT_APP = "account";
 
 export const metadata: Metadata = { title: "Continue — Barrels account" };
 export const dynamic = "force-dynamic";
@@ -46,7 +51,8 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const params = await searchParams;
   const request = parseHandoffRequest(
     readQueryParam(params.app),
-    readQueryParam(params.state)
+    readQueryParam(params.state),
+    pkceFromQuery((name) => readQueryParam(params[name]) ?? null)
   );
   if (!request) {
     return (
@@ -57,7 +63,56 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   }
 
   const sessionToken = await readSessionCookie();
-  if (!sessionToken) redirect(signInPath(request));
+  if (!sessionToken) redirect(signInPath(withoutPrompt(request)));
+
+  // The app asked for a fresh credential (`prompt=login`, after its sign-out on a
+  // shared phone): never issue a code on this live session. No "Continue" button.
+  if (request.promptLogin) {
+    return (
+      <AuthShell>
+        <AuthHeading title="Sign in again to continue">
+          You signed out of this app on this phone. Sign in with your Barrels
+          account again to open it.
+        </AuthHeading>
+        <form action={signInAgain} className="grid gap-3">
+          <input name="app" type="hidden" value={request.app} />
+          <input name="state" type="hidden" value={request.state} />
+          <input name="prompt" type="hidden" value="login" />
+          {request.codeChallenge && request.redirectUri ? (
+            <>
+              <input
+                name="code_challenge"
+                type="hidden"
+                value={request.codeChallenge}
+              />
+              <input name="code_challenge_method" type="hidden" value="S256" />
+              <input
+                name="redirect_uri"
+                type="hidden"
+                value={request.redirectUri}
+              />
+            </>
+          ) : null}
+          <button
+            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium"
+            type="submit"
+          >
+            Sign in again
+          </button>
+        </form>
+      </AuthShell>
+    );
+  }
+
+  // A new Terms or Privacy Notice version shows the one "Agree" screen first, then
+  // comes back here (#3419).
+  // The account app is exempt: a person who will not agree must still reach it to
+  // delete their account, see their sessions and sign out.
+  const agree =
+    request.app === ACCOUNT_APP
+      ? null
+      : await agreeDestinationForSession(sessionToken, continuePath(request));
+  if (agree) redirect(agree);
 
   // A self-service app needs no question: the API hands the code over and the
   // app's own callback (which checks `state`) does the joining (#3081). Only a
@@ -83,11 +138,20 @@ export default async function ContinuePage({ searchParams }: PageProps) {
         <AuthShell>
           <AuthHeading title="Confirm your two-step sign-in">
             You signed in without your authenticator code. Sign in again using
-            your authenticator or a saved recovery code.
+            your authenticator or a saved recovery code, or confirm with your
+            passkey.
           </AuthHeading>
-          <a className="text-sm underline" href={signInPath(request, true)}>
-            Sign in again
-          </a>
+          <div className="grid gap-3">
+            <a
+              className="text-sm underline"
+              href={`/second-step?${new URLSearchParams({ returnTo: continuePath(request) })}`}
+            >
+              Use your passkey or a recovery code
+            </a>
+            <a className="text-sm underline" href={signInPath(request, true)}>
+              Sign in again
+            </a>
+          </div>
         </AuthShell>
       );
     case "unavailable":
@@ -139,6 +203,25 @@ export default async function ContinuePage({ searchParams }: PageProps) {
           <form action={joinApp} className="grid grid-cols-2 gap-3">
             <input name="app" type="hidden" value={request.app} />
             <input name="state" type="hidden" value={request.state} />
+            {request.codeChallenge && request.redirectUri ? (
+              <>
+                <input
+                  name="code_challenge"
+                  type="hidden"
+                  value={request.codeChallenge}
+                />
+                <input
+                  name="code_challenge_method"
+                  type="hidden"
+                  value="S256"
+                />
+                <input
+                  name="redirect_uri"
+                  type="hidden"
+                  value={request.redirectUri}
+                />
+              </>
+            ) : null}
             <a
               className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
               href="/"

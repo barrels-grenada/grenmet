@@ -2,6 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from src.janitorial.ids import INT_MAX, RowId
 from src.models import BaseModel
 
 SpaceType = Literal[
@@ -22,7 +23,7 @@ BuildingKind = Literal["terminal", "auxiliary", "other"]
 PeriodUnit = Literal["minute", "day"]
 Name = Annotated[str, Field(min_length=1, max_length=200)]
 Note = Annotated[str | None, Field(max_length=4000)]
-Revision = Annotated[int, Field(ge=1)]
+Revision = Annotated[int, Field(ge=1, le=INT_MAX)]
 Level = Annotated[int | None, Field(ge=1, le=5)]
 Quantity = Annotated[int, Field(ge=1, le=1000)]
 
@@ -99,7 +100,7 @@ class JanitorialCatalogue(BaseModel):
 
 
 class BuildingCreate(BaseModel):
-    siteId: int
+    siteId: RowId
     name: Name
     kind: BuildingKind = "other"
 
@@ -112,7 +113,7 @@ class BuildingUpdate(BaseModel):
 
 
 class SectionCreate(BaseModel):
-    buildingId: int
+    buildingId: RowId
     name: Name
     note: Note = None
 
@@ -125,8 +126,8 @@ class SectionUpdate(BaseModel):
 
 
 class AreaCreate(BaseModel):
-    buildingId: int
-    sectionId: int | None = None
+    buildingId: RowId
+    sectionId: RowId | None = None
     name: Name
     # Omit to infer from the name.
     spaceType: SpaceType | None = None
@@ -135,7 +136,7 @@ class AreaCreate(BaseModel):
 
 
 class AreaUpdate(BaseModel):
-    sectionId: int | None
+    sectionId: RowId | None
     name: Name
     spaceType: SpaceType
     cleanlinessLevel: Level

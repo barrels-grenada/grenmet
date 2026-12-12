@@ -39,23 +39,28 @@ export async function requestEmailCode(
   }
 }
 
-/** Checks the emailed code and, when it passes, stores the session on `session`. */
+/**
+ * Checks the emailed code and, when it passes, stores the session on `session`.
+ * An account with an authenticator also needs `totpCode` (a one-time or recovery
+ * code); an account without one signs in with the email code alone.
+ */
 export async function verifyEmailCode(
   session: ShopSession,
   email: string,
-  code: string
+  code: string,
+  totpCode?: string
 ): Promise<Outcome<true>> {
   session.prepare();
   try {
     const { data } = await authAppEmailCodeVerify({
       path: { app: SHOP_APP },
-      body: { email, code },
+      body: totpCode ? { email, code, totp_code: totpCode } : { email, code },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     session.adopt(parseLogin(data));
     return { ok: true, value: true };
   } catch (error) {
-    return failed(error, "shopkeeper-sign-in");
+    return failed(error, "shopkeeper-sign-in", "verify");
   }
 }
 

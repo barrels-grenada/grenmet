@@ -6,7 +6,7 @@ End-to-end journeys (browser to API, database, worker and email), the release ga
 
 **Owner:** Barrels Grenada engineering
 
-**Last updated:** 2026-10-13
+**Last updated:** 2026-12-11
 
 ## Purpose
 
@@ -52,8 +52,8 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Dev and pull-request CI | Unit/component/API/integration checks, contract drift, lint/types, required aggregate gates |
 | Docker build | Check actual runtime imports, entrypoints, assets, migration dependencies and image vulnerabilities |
 | Staging | Deployed readiness and representative authenticated workflows using owned synthetic data; verify PDF generation, storage and cross-app authentication |
-| Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect and the public weather pages. Also `apps/pwa/salesbus/e2e` has a spec that no workflow runs yet (ADR-0081, step 5). Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
-| Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow on the commit staging deployed (not the default branch's copy). The run reads the deployed release from the API ready response (`release`), stops untested when it is not that commit, and fails as "staging changed" if a deploy lands mid-run (#3063, the end-to-end testing decision (#3077)): public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in, and (#2904) light and dark axe checks of the public pages of cap, gmsdash, admin, docs, Signal and MBIA, failing on serious and critical findings only. Signed-in staff pages (GMS portal, cap desk, gmsdash data, admin) are not covered yet: they need the throwaway journeys stack, not staging. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
+| Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect, the public weather pages and the gate scanner (`apps/pwa/printix/e2e`, built with the API address and served by `vite preview`: pair, type a ticket number, admitted once, then refused as already admitted; the event, ticket and pairing come from `src/ticketing/e2e_seed.py`, run by `e2e-api.sh prepare`). Also `apps/pwa/salesbus/e2e` has a spec that no workflow runs yet (ADR-0081, step 5). Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
+| Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow on the commit staging deployed (not the default branch's copy). The run reads the deployed release from the API ready response (`release`), stops untested when it is not that commit, and fails as "staging changed" if a deploy lands mid-run (#3063, the end-to-end testing decision (#3077)): a read-only smoke of the maintained sites (`sites.spec.ts`, hosts in `sites.ts`: barrels.gd, Commit, Babydoll and Elections on Cloudflare Pages are read in production, GET only, tagged `@production-site` and run only by the non-gating `production-sites` job (`SITE_SMOKE=production`; the release gate skips them, #3306), matching the page title and main landmark rather than copy, with analytics requests blocked so the run sends no analytics and is not counted as a visitor; docs, CMS, MBIA and Signal on staging; #2903), public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in, and (#2904) light and dark axe checks of the public pages of cap, gmsdash, admin, docs, Signal and MBIA, failing on serious and critical findings only. Read-only signed-out permission checks of the cap desk and gmsdash on staging (`cap-desk-signed-out.spec.ts`, `gmsdash-signed-out.spec.ts`: a signed-out visit goes to sign-in and shows no staff page; #2902). Signed-in staff pages need the throwaway journeys stack, not staging: the cap desk board and new warning (`apps/web/cap/e2e/`, `@journey-cap-desk-board`, `@journey-cap-desk-new-warning`, #2902) and the GMS portal (gaa-admin). The gmsdash signed-in journeys (dashboard, meteogram) are held until gmsdash joins `e2e.yml` (owner-merge, #2902). Admin is not covered yet. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
 
@@ -62,9 +62,9 @@ infrastructure, credentials, side effects or purpose differ. Required checks mus
 fail when required services/configuration are missing. An optional local skip
 must not be reported as integration acceptance.
 
-Staging and production currently build environment-specific artifacts. Delivery
-checks image revision/environment labels and resolves digests before startup;
-this is not a claim that the same binary image is promoted between environments.
+Images are built once on `dev` and the same digests are promoted to staging and
+production ([deployment](deployment.md#pipeline-overview)). Delivery checks image
+revision/environment labels and resolves digests before startup.
 Source-controlled workflows and GitHub's externally configured required checks
 both matter. Review them together after changing job names or aggregate gates.
 
@@ -103,6 +103,7 @@ which `pnpm test:guardrails` runs.
 - **Locators.** `getByRole` and `getByLabel` first, then `getByText`. Use `getByTestId` only for a `data-testid` the app states as a contract. No CSS or XPath (`page.locator("...")`, `page.$`, `waitForSelector`): they break when markup changes and say nothing about what a person sees.
 - **Waiting.** Wait for a state with an `expect` assertion or `expect.poll`. No `waitForTimeout`: a fixed sleep is either too short (flaky) or too long (slow).
 - **No `.only`.** A committed `.only` skips every other test in the run.
+- **`@smoke` runs on pull requests (#3067).** `.github/workflows/e2e.yml` runs only the apps a diff can affect (`scripts/ci/select-journeys.mjs`, the image-selection mapping plus the phone apps) and, on a pull request, only tests tagged `@smoke` (`--grep @smoke`); every other event runs every app's whole set. Tag a journey `tag: ["@journey-<name>", "@smoke"]`; the salesbus driver's day (`apps/pwa/salesbus/e2e`) is wired in here.
 - **One journey per file.** Name it with a tag on the file's tests, for example `test.describe("Sign-in page", { tag: "@journey-sign-in" }, ...)`. A `*.spec.ts` without an `@journey-<name>` tag fails the guard (setup and helper files are not specs).
 - **Fixtures over page objects.** Share set-up, accounts and data as Playwright fixtures (`tests/kit`: `docs/web/development.md`, "The shared Playwright kit"). Keep helpers shallow; do not wrap a whole page in a class.
 - **Sign in once, through the API.** Use the kit's storage state, not a page sign-in, except in the dedicated sign-in and two-step specs.
@@ -116,10 +117,10 @@ list may only shrink: a new hit fails, and so does a fixed hit still listed (run
 ## Coverage floors
 
 Line and branch floors live in `scripts/guardrails/coverage-baseline.json`:
-the API and five web apps (`auth`, `gaa-admin`, `gms`, `mbia`, `signal`).
-Current floors (lines / branches): API 89 / 74; auth 79 / 71; gaa-admin 64.8 /
-63.7; gms 90 / 79; mbia 23 / 38; signal 64 / 55. Measured values and their
-source are in [quality-score](quality-score.md).
+the API and each web app listed there. Read the current floors in that file;
+measured values and their
+source are in [quality-score](quality-score.md), which does not list every app
+here (it has no admin row and marks events as not measured).
 
 Where each floor is enforced:
 
@@ -137,7 +138,7 @@ Where each floor is enforced:
   Coverage is branch-aware (`branch = true` in
   `apps/api/fastapi/pyproject.toml`); the floor check uses the Cobertura line and
   branch rates, so no separate `fail_under` is set in pyproject.
-- **Web, locally.** Each of the five apps sets `coverage.thresholds` in its
+- **Web, locally.** Each app in that file sets `coverage.thresholds` in its
   `vitest.config.ts`, so `pnpm --filter <app> test:coverage` (or `vitest run --coverage`)
   fails below the floor. `pnpm coverage:check` then compares the
   `coverage/coverage-summary.json` reports with the baseline. Apps without a report
@@ -146,7 +147,8 @@ Where each floor is enforced:
   app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsdash`, `mbia`,
   `signal`), each running `pnpm -C <app> run test:coverage` and then
   `node scripts/guardrails/check-coverage.mjs --only web`. It runs beside the
-  TypeScript Tests job and is part of the `build` aggregate gate. Dev PRs and dev
+  TypeScript Tests job, which excludes these apps: `web-coverage` is their only
+  vitest run (#3267). It is part of the `build` aggregate gate. Dev PRs and dev
   pushes run only the apps whose files changed (shared packages and root files
   select all, as in image selection); promotion PRs and pushes run all of them. A
   skipped matrix leaves the gate green only when selection succeeded.
@@ -188,9 +190,9 @@ test that calls the operation and delete its line. Never add a line to make `che
 pass. To regenerate it from a full run (only when reviewing a justified change):
 `python -m tests.endpoint_ledger write-allowlist /tmp/ledger`. The unit tests in
 `tests/test_endpoint_ledger.py` cover the recorder, the comparison and that the list
-names only existing operations. Running `check` after the sharded test jobs needs a
-workflow step (merge the shard artifacts into one directory, then `check`); until it
-lands, run it locally on a full run.
+names only existing operations. In CI each non-fuzz test shard writes its ledger and
+uploads it; the `API Endpoint Ledger` job in `ci-api.yml` merges them and runs `check`
+(#3111), so it runs on every pull request that runs the API suites.
 
 ## CI test sharding
 
@@ -245,7 +247,7 @@ suite was not needed.
   push only runs `biome check` on the files its commits add or change
   (`scripts/verification/pre-push-scope.mjs --files`; an unreadable range lints
   nothing). This keeps pushes cheap on small machines (the full gates repeatedly
-  exhausted memory on the 8 GB development host). `PRE_PUSH_FULL=1` restores the
+  exhausted memory on small development machines). `PRE_PUSH_FULL=1` restores the
   previous local gates: `check:ci` and `type-check` for the whole workspace (Turbo
   caches them) and tests only for the packages whose files changed in the pushed
   commits, with no dependants. A change to `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
@@ -278,16 +280,12 @@ not re-measured on 2026-10-18 because a full coverage run there took about 41
 minutes locally and hit a 30 s test timeout under instrumentation, so its floor
 stays at the committed value.
 
-`cms`, `elections`, `events` and `docs` have no coverage provider yet; adding one is
-a separate change.
+`cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
+Vitest and `node --test` suites but no coverage report); adding one is a separate change.
 
 ## Current gaps and follow-up
 
-The September 2026 review found existing suites outside the default workspace
-command, optional CMS integration, and an OpenAPI guard that missed included
-routers. Repairs to these checks must be verified before claiming acceptance.
-
-Further work remains:
+Work that remains:
 
 - Map every FastAPI operation, including hidden routes, to behavior and permission
   evidence; review documented unfinished workflows with domain owners.
@@ -305,17 +303,20 @@ No statement in this document certifies every feature or production environment.
 
 ## Error monitoring and analytics
 
-Sentry SDK configuration exists in all eight web apps, FastAPI and the ARQ worker.
+Sentry SDK configuration exists in every Next.js app in `apps/web` except the static
+`babydoll` and `commit` sites, and in FastAPI and the ARQ worker.
 FastAPI/worker initialization is conditional on a DSN and a non-local environment.
 Browser/server/edge web configuration and build-time source-map upload are separate
 checks. Verify actual event receipt and usable stack traces per environment; SDK
 files, credentials and a successful upload do not establish delivery from every
 runtime. Operational tools need their own coverage review.
 
-PostHog providers currently wrap auth, gaa-admin, docs and gms. The shared provider
-allows restricted page-section counts; auth also sends anonymous outcome events.
-Person profiles, autocapture and session recording are deliberately disabled.
-CMS, events, mbia and signal do not currently mount that provider. Extending
+The shared `PostHogProvider` is mounted in auth, docs, elections, events, gaa-admin,
+gms, mbia and signal, but collects nothing until a PostHog mapping is set in
+`packages/ui/src/lib/service-catalogue.json` (all are empty;
+[security](security.md#implemented-controls)). The shared provider allows
+restricted page-section counts; auth also sends anonymous outcome events.
+Person profiles, autocapture and session recording are deliberately disabled. Extending
 analytics requires an explicit measurement purpose and review of the event data.
 
 The integration diagnostic in `scripts/integrations/check.mjs` distinguishes

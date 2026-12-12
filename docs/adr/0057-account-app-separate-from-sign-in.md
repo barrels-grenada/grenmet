@@ -18,9 +18,13 @@ unconfirmed, because agents cannot read it. The app has no "Join" prompt
 codes, password, sessions), apps, access, rewards, tickets, my organisations and
 the organisation rewards admin, delete my account and notification preferences,
 plus My bookings (ADR-0058 slice 1). The old `auth` paths answer 308 to the
-account app. Still open from #1335: enforcing the content security policy, the
-Better Stack monitor for `account.barrels.gd/api/health` and the shared `/api`
-proxy.
+account app. #1335 was closed on 7 Dec 2026: the content security policy is
+enforced on the account app (`ENFORCED_APPS` in
+`packages/ui/src/lib/content-security-policy.ts`) and
+`scripts/monitoring/betterstack.json` lists `account.barrels.gd/api/health`; the
+shared `/api` proxy was not built and has no issue of its own. Amended by
+[ADR-0072](0072-barrels-id-and-app-store.md): the Apps page becomes "Your apps and
+data".
 
 History, kept for the record: on 14 November 2026 only step 1 had shipped (v1.0.8:
 the scaffold and the profile page with the photo upload), production ran with

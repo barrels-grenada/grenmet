@@ -204,3 +204,25 @@ class RewardsSummaryPublic(BaseModel):
     points_for_next_level: int | None
     by_app: list[RewardsSummaryAppPublic]
     recent: list[RewardsSummaryActionPublic]
+
+
+class RewardsOrgEntryPublic(BaseModel):
+    """A ledger entry as the funding organisation sees it: no account identity."""
+
+    id: uuid.UUID
+    program_id: uuid.UUID
+    program_name: str
+    kind: EntryKind
+    amount: int
+    status: EntryStatus
+    source_type: str | None
+    reason: str | None
+    created_at: UtcDateTime
+    settled_at: UtcDateTime | None
+
+
+class RewardsOrgEntryListPublic(BaseModel):
+    data: list[RewardsOrgEntryPublic]
+    count: int
+    page: int
+    size: int

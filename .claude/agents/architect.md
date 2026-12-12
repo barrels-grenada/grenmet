@@ -2,7 +2,7 @@
 name: architect
 description: Software architect. Reviews or proposes designs, module boundaries, data models and API contracts before implementation, and drafts ADRs for hard-to-reverse decisions. Use proactively for new domains, schema or API contract changes, cross-app changes, or when a plan crosses more than one layer.
 tools: Read, Grep, Glob
-model: opus
+model: fable
 effort: high
 ---
 

@@ -2,7 +2,7 @@
 
 **Status:** Draft for owner read; not legal advice  
 **Owner:** Barrels Grenada engineering (legal wording: lawyer review, #934)  
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-11 (rev. #3524)
 
 Compares the public pages with the code, for #2354 (part of #2341). Pages checked: the shared Barrels policy and terms (`apps/web/barrels/privacy/index.html`, `apps/web/barrels/terms/index.html`) and the per-app policies of GMS, Events, Signal and MBIA. What the code holds is listed in [data-architecture.md](data-architecture.md) "Personal data inventory and vendors". The comparison below was read from the repository on 2 Dec 2026; nothing on a live host was checked.
 
@@ -15,7 +15,9 @@ Compares the public pages with the code, for #2354 (part of #2341). Pages checke
 | Barrels policy, processors | PostHog named, consent-gated on public sites, cookieless in signed-in flows | `packages/ui/src/lib/analytics-runtime.ts` (no autocapture, no recording, GeoIP off, `localStorage`), `funnel-analytics.ts` |
 | Events and Signal policies | Unconfirmed newsletter signups are deleted 7 days after the last confirmation email, not 30 days | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS = 7`; the Barrels policy already said 7 |
 
-The "Last updated" date on the Barrels pages was left at 1 December 2026 because a site test pins it; bump it when the owner approves the wording.
+The "Last updated" date on the Barrels pages is 11 December 2026 and a site test pins it; if the wording changes again, update the date and that test together when the owner approves.
+
+Account fields (#3524): the Barrels policy now also lists the optional contact phone number and profile photo next to the date of birth and postal address that it already covered. The preferred name and the onboarding skip time (PR #3525, #3427) are not on the page yet: add "Preferred name (optional): what your account calls you; only you see it; removed when you delete your account" once #3525 merges. The page date stays 11 December 2026, the day these pages were last changed.
 
 ## Still open: facts the code makes true but the page does not say
 
@@ -26,7 +28,7 @@ The "Last updated" date on the Barrels pages was left at 1 December 2026 because
 | Web push | Browser push endpoints and keys are stored for GMS alert subscribers, with no account link; delivery goes through the browser vendor's push service (FCM for Chrome) | The GMS page already covers it. If the Barrels policy should list it: "If you turn on weather alert notifications, your browser gives us a delivery address. We send alerts through your browser's push service, for example Google's." | Owner decides whether it belongs on the Barrels page |
 | Backups and deletion | A deleted account stays in older backups until they expire | "Copies in backups are removed when the backup expires." | Lawyer |
 | Account deletion | The page says "ask us at support@barrels.gd"; the Account app now has a delete-my-account page, and deletion anonymises the account row | Mention the in-app route once the owner confirms it is live | Owner |
-| "Cloudflare hosts our websites" | Static sites (Barrels, Elections, Babydoll, Commit, docs, Signal and MBIA exports) are on Cloudflare Pages. App sites and the API run on DigitalOcean servers behind Cloudflare. The three Vercel projects are no longer serving (`operations/vercel-exit-plan.md`) | "Cloudflare serves our websites, checks forms for spam and counts visits without cookies. DigitalOcean runs our servers." (Vercel need not be named.) | Owner confirms the Vercel projects are deleted |
+| "Cloudflare hosts our websites" | Static sites (Barrels, Elections, Babydoll, Commit) are on Cloudflare Pages; the docs, Signal and MBIA exports move there at the owner's cutover (`operations/pages-cutover.md`). App sites and the API run on DigitalOcean servers behind Cloudflare. The three Vercel projects are no longer serving (`operations/vercel-exit-plan.md`) | "Cloudflare serves our websites, checks forms for spam and counts visits without cookies. DigitalOcean runs our servers." (Vercel need not be named.) | Owner confirms the Vercel projects are deleted |
 | PostHog gating | The shared provider starts only after consent, and it ignores any key passed by the auth app or `gaa-admin` ("staff mounts never collect browser analytics"), so neither collects browser analytics | The Barrels policy says "where it asks for your permission" | None |
 | Google Analytics | Runs on barrels.gd and GMS after consent | Correct as written | None |
 | Billing and payments data | Billing records (ids, amounts, dates) are kept as financial records, with no stated period | Add a retention sentence after the lawyer review | Lawyer (#934) |

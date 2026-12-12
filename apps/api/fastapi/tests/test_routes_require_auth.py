@@ -87,6 +87,10 @@ ALLOWED: dict[tuple[str, str], str] = {
         "/auth/email-code/verify",
     ): "sign-in: the request carries its own proof (password, code, token or Google state)",
     (
+        "GET",
+        "/auth/terms/current",
+    ): "public and the same for everyone: the Terms and Privacy Notice versions in force",
+    (
         "POST",
         "/auth/google/start",
     ): "sign-in: the request carries its own proof (password, code, token or Google state)",
@@ -98,6 +102,14 @@ ALLOWED: dict[tuple[str, str], str] = {
         "POST",
         "/auth/google/finish",
     ): "sign-in: the request carries its own proof (password, code, token or Google state)",
+    (
+        "POST",
+        "/auth/passkeys/sign-in/options",
+    ): "passkey sign-in: starts a ceremony for a signed-out visitor; answers 404 while the passkeys flag is off",
+    (
+        "POST",
+        "/auth/passkeys/sign-in/verify",
+    ): "passkey sign-in: the signed assertion is the proof; answers 404 while the passkeys flag is off",
     (
         "POST",
         "/auth/onboarding/activate",

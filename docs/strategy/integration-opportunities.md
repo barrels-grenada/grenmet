@@ -3,14 +3,13 @@
 **Status:** Working strategy — options, not approved work  
 **Recorded:** 2026-10-17  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-10-17
+**Last updated:** 2026-12-11
 
 ## Purpose
 
 This document lists what the repository already integrates, the gaps worth
 closing first, and the external and internal APIs that could support Barrels
-products, [service lines](barrels-service-lines.md), and GAA/GMS client
-delivery. It complements the
+products, Barrels service work, and GAA/GMS client delivery. It complements the
 [provider integrations reference](../operations/provider-integrations.md) and
 [integration readiness](../operations/integration-readiness.md), which remain
 authoritative for configured providers and environment status.
@@ -23,26 +22,17 @@ verified before adoption.
 
 ## Current inventory
 
-Snapshot from the committed `apps/api/fastapi/openapi.json` on 2026-10-17: 315
-paths and 378 operations. A declared endpoint is not proof of production
-readiness.
-
-| Domain | Operations |
-| --- | --- |
-| `hr` | 136 |
-| `auth` | 74 |
-| `events` | 36 |
-| `cap` (plus public feeds under `/api`) | 27 + 10 |
-| `janitorial` | 26 |
-| `wxwatch` | 19 |
-| `transport` | 17 |
-| `wxproducts` | 13 |
-| `notifications` | 11 |
-| `eregister`, `utils`, `billing`, `audit` | 4, 3, 1, 1 |
+The generated [API route index](../api/routes.md) lists every operation in the
+committed `apps/api/fastapi/openapi.json`, grouped by domain, with its totals.
+A declared endpoint is not proof of production readiness.
 
 Existing external services: Resend (email and webhooks), Sentry, PostHog,
-Google Analytics (GMS public site), Google OAuth, Cloudflare, DigitalOcean VMs
-and Spaces, and Stripe groundwork in `billing`. Scientific sources include
+Google Analytics (GMS public site), Google OAuth, Cloudflare (including
+Turnstile, `src/turnstile.py`), DigitalOcean VMs and Spaces, Stripe (test mode
+only in `payments`, whose live keys wait for the
+[ADR-0027](../adr/0027-payments-core-and-providers.md) gate; live in `billing`
+for Bookings plans, [ADR-0065](../adr/0065-barrels-app-subscriptions.md)) and WiPay
+(per-business credentials in `payments`). Scientific sources include
 WIS2box, GeoNetCast, and NHC ingestion.
 
 The notifications domain already supports in-app notifications, preferences,
@@ -56,8 +46,8 @@ become delivery channels in that domain, not separate notification systems.
 | Signal subscriptions (closed on dev) | `src/subscriptions` (double opt-in, signed confirm and unsubscribe links, per-list keys); Signal's `/api/subscribe` proxies to it. No reader-facing form exists yet, by design | Remaining: a sign-up form in the reader, and sending broadcasts to confirmed subscribers |
 | MBIA contact delivery (closed on dev) | `src/contact_forms` stores each message and queues one email to `MBIA_CONTACT_RECIPIENT`; MBIA's `/api/contact` proxies to it | Remaining: set the recipient per environment and set `TURNSTILE_*` (`src/turnstile.py`) |
 | Resend feedback (closed on dev) | Webhook writes hard bounces and complaints to `email_suppression`; complaints also unsubscribe list members; non-transactional outbox mail skips suppressed addresses | Remaining: the staff notification mailer does not check the list (transactional by decision) |
-| Stripe settlement unproven | `billing` checkout and webhook groundwork; no reconciliation loop | Pay/Invoice and Events depend on it |
-| NHC collection not scheduled end to end | Ingestion and operator APIs exist; no accepted periodic service | Operational acceptance before relying on it |
+| Stripe settlement unproven in live mode | `src/payments` has the append-only ledger, Stripe webhooks and the daily `reconcile_provider_refunds` job, but the payments core runs Stripe in test mode only until the ADR-0027 gate (Bookings plan billing is separate and live, ADR-0065) (owner decision, accountant and legal sign-off, reconciliation exercise) | Pay/Invoice and Events depend on it |
+| NHC collection not operationally accepted | Ingestion, operator APIs and the `nhc-worker` ARQ service (`src/nhc/worker.py`, in `infra/docker/docker-compose.deploy.yml`) exist | Operational acceptance before relying on it |
 
 The first three are now implemented on `dev`. The last two need product or
 operational acceptance first.
@@ -74,7 +64,7 @@ operational acceptance first.
 | OneSignal | Web and mobile push | Channel in `notifications` | GMS, Events, Delivery |
 | WhatsApp Business Cloud API | Order updates, bookings, opt-in information | Template and messaging costs; extra Meta rules for government users and political content | Customer-facing services |
 | Twilio | SMS, phone verification, SMS fallback | Test sender support, delivery, and cost on local networks | Verification, reminders |
-| Cloudflare Turnstile | Bot protection on public forms | Server-side Siteverify | Sign-up, login, contact, booking |
+| Cloudflare Turnstile | Bot protection on public forms | Already integrated: server-side Siteverify in `src/turnstile.py` | Sign-up, login, contact, booking |
 | Chatwoot | Support inbox and site chat | Self-hostable | Barrels services, Shop, Events |
 
 Marketing and social platforms are never the primary channel for official
@@ -182,8 +172,8 @@ training and briefing video, subject to content rights.
 
 ## Proposed internal APIs
 
-These are not implemented. Each starts as a module in the existing FastAPI
-modular monolith, with its own data boundary where needed, not a new service.
+These are not implemented unless the row says so. Each starts as a module in
+the existing FastAPI modular monolith, with its own data boundary where needed, not a new service.
 
 | API | Builds on | Unlocks |
 | --- | --- | --- |
@@ -192,9 +182,9 @@ modular monolith, with its own data boundary where needed, not a new service.
 | Weather Impact | `cap`, `wxproducts` | Query published hazards and exposure at a location |
 | Marine Conditions | GMS marine products, Copernicus Marine | Waves, swell, currents, sea surface temperature, buoys |
 | Grenada Places | `transport` stops, new geospatial data | Addresses, villages, landmarks, delivery points, boundaries |
-| Inventory and Orders | New commerce domain | Catalogues, stock, suppliers, barcode lookup, fulfilment, returns |
-| Appointments | Planned: Barrels Bookings (`bookings` domain, B1–B7, [ADR-0024](../adr/0024-bookings-domain.md)) | Garages, car washes, salons, hotels; Babydoll Beauty Bar first |
-| Ticketing | `events` | Paid tickets, QR admission, refunds, settlement |
+| Inventory and Orders | `commerce` domain (built for Shop Keeper and Salesbus, [ADR-0063](../adr/0063-shopkeeper-salesbus-commerce-core.md)) | Catalogues, stock, suppliers, barcode lookup, fulfilment, returns |
+| Appointments | Built: Barrels Bookings (`bookings` domain, [ADR-0024](../adr/0024-bookings-domain.md)) | Garages, car washes, salons, hotels; Babydoll Beauty Bar first |
+| Ticketing | Built: `events` and `ticketing` (one ticket registry, [ADR-0064](../adr/0064-one-ticket-registry-for-all-tickets.md)) | Paid tickets, QR admission, refunds, settlement |
 | Publishing | CMS, `wxproducts`, `notifications` | Controlled multichannel publication |
 | Local Economy | New ingestion domain | Price monitoring and economic indicators |
 | Offline Sync | `transport`, `events`, worker | Safe sync of field observations and ticket scans after connectivity loss |
@@ -243,7 +233,7 @@ water intelligence.
 
 | Rank | Option | Value | Effort | Risk |
 | --- | --- | --- | --- | --- |
-| 1 | Close the existing communication gaps (Signal, MBIA, Resend) | 5 | 2 | 1 |
+| 1 | Finish the remaining communication items (Signal sign-up form, MBIA recipient and Turnstile keys per environment) | 5 | 2 | 1 |
 | 2 | Grenada Places API | 5 | 3 | 2 |
 | 3 | Weather Verification API | 5 | 3 | 2 |
 | 4 | NASA POWER integration | 4 | 2 | 1 |

@@ -9,7 +9,6 @@ vi.mock("@barrelsgd/api-client", () => ({
   }),
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/env", () => ({ env: { AUTH_API_URL: "http://api.test" } }));
 
 const { loadFlightData, mapBoardResponse } = await import("@/lib/live-flights");
 
@@ -70,14 +69,14 @@ describe("loadFlightData", () => {
 
   it("falls back to the labelled sample when unavailable", async () => {
     fetchMock.mockResolvedValue(response({ available: false, rows: [] }));
-    const data = await loadFlightData();
+    const data = await loadFlightData("http://api.test");
     expect(data.source).toBe("sample");
     expect(data.flights).toBe(SAMPLE_FLIGHTS);
   });
 
   it("falls back to the sample when the API errors", async () => {
     fetchMock.mockRejectedValue(new Error("down"));
-    const data = await loadFlightData();
+    const data = await loadFlightData("http://api.test");
     expect(data.source).toBe("sample");
   });
 
@@ -89,7 +88,7 @@ describe("loadFlightData", () => {
           : response({ available: false, rows: [] })
       )
     );
-    const data = await loadFlightData();
+    const data = await loadFlightData("http://api.test");
     expect(data.source).toBe("opensky");
     expect(data.fetchedAt).toBe("2026-10-18T12:00:00Z");
     expect(data.flights).toHaveLength(2);

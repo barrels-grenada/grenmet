@@ -21,7 +21,7 @@ def test_parse_shard_accepts_one_based_index() -> None:
 
 @pytest.mark.parametrize("value", ["0/3", "4/3", "1/0", "x", "1-3", "1/3/5"])
 def test_parse_shard_rejects_bad_values(value: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="--shard"):
         parse_shard(value)
 
 

@@ -80,7 +80,7 @@ Install and enable the appropriate daily timer templates only after a successful
 
 `/etc/grenmet/collectors.json` is a mapping from job name to `enabled`, `kind`, `env_file`, `args`, and `mounts`. Default to `enabled: false` until source credentials, inputs and outputs are verified. Deployment supplies `image` in the separate release descriptor.
 
-- wxwatch: one job per source (`goes19`, `sfcana`, `cimss`, `trackthetropics`, `uwyo`), with `kind: "wxwatch"`, `args: ["<source>"]`, and a mode-600 `.env.local`. Explicitly configure the matching core database and Spaces bucket; `DB_HOST` must be the core VPC address. The crawler owns its existing freshness and timeout contracts.
+- wxwatch: one job per source (`goes19`, `sfcana`, `cimss`, `trackthetropics`, `uwyo`), with `kind: "wxwatch"`, `args: ["<source>"]`, and a mode-600 `.env.local`. Explicitly configure the matching core API (`WXWATCH_API_URL`, `WXWATCH_INGEST_TOKEN`) and Spaces bucket; the crawler sends metadata to FastAPI and never connects to the database (`scripts/scrapy-wxwatch/README.md`). The crawler owns its existing freshness and timeout contracts.
 - GMS ingestion: `kind: "gms-ingest"`, `args: ["collect", "--output-dir", "/data/nhc"]`; mount an existing output directory there with `readonly: false`. Verify the existing web/file publishing handoff separately.
 - GEONETCast runs locally only. Its Docker target remains available for local work, but CI does not publish it and the online deployment and collector launcher reject it.
 
@@ -88,7 +88,7 @@ Mount entries use `source` (absolute existing host directory), `target` (under `
 
 ## Isolated restore acceptance
 
-Download a selected batch's `success.json`, then run `restore-files.py` with a **new** destination directory. It refuses existing destinations and verifies every downloaded artifact's size and SHA-256. This is download verification, not proof that an application can recover.
+Download a selected batch's `success.json`, then run `restore-files.py` with a **new** destination directory. It refuses existing destinations and verifies every downloaded artifact's size and SHA-256 (of the age-encrypted objects, #3486); decrypt with `age -d -i <key file>` per [the restore drill](../../docs/operations/restore-drill.md#file-sutron-and-weather-archives-3486). Known gap: the Elasticsearch snapshot and MinIO copies in the weather batch are still unencrypted (#3486 follow-up). This is download verification, not proof that an application can recover.
 
 On an isolated restore host:
 

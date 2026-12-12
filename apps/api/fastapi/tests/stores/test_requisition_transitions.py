@@ -39,8 +39,8 @@ def test_declared_moves_are_exactly_the_expected_rows() -> None:
 
 
 def test_named_groups_match_the_table() -> None:
-    assert rt.EDITABLE == frozenset({_D})
-    assert rt.OPEN_FOR_DELIVERY == frozenset({_A, _P})
+    assert frozenset({_D}) == rt.EDITABLE
+    assert frozenset({_A, _P}) == rt.OPEN_FOR_DELIVERY
 
 
 @pytest.mark.parametrize("move", sorted(EXPECTED_MOVES))

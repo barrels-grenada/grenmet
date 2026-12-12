@@ -16,10 +16,11 @@ import {
   type PublicAppId,
 } from "./app-status";
 
-// Counted from the owner's choices of 3 Dec 2026 (#2475). Apps the owner
-// chose not to list are simply absent; `hidden` counts only the existing
-// launcher keys the status map names so they get no public tile.
-const PICKED = { hidden: 3, live: 13, soon: 22 } as const;
+// Counted from the owner's choices of 3 Dec 2026 (#2475), plus Janitor, a
+// Barrels product since ADR-0079 (7 Dec 2026, #2891). Apps the owner chose not
+// to list are simply absent; `hidden` counts only the existing launcher keys the
+// status map names so they get no public tile.
+const PICKED = { hidden: 3, live: 13, soon: 23 } as const;
 const TOTAL = PICKED.hidden + PICKED.live + PICKED.soon;
 
 const HTTPS_HOST = /^https:\/\/[a-z.]+$/u;

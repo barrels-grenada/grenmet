@@ -281,14 +281,13 @@ async def _post_connect(
 async def _stored_row(db: AsyncSession, organisation_id: str) -> ConnectedAccount:
     # populate_existing: a request on its own session may have changed the row since
     # this session first loaded it.
-    row = (
+    return (
         await db.execute(
             select(ConnectedAccount)
             .where(ConnectedAccount.organisation_id == organisation_id)
             .execution_options(populate_existing=True)
         )
     ).scalar_one()
-    return row
 
 
 async def _ledger_total(db: AsyncSession, organisation_id: str) -> int:
@@ -1200,10 +1199,11 @@ async def test_a_slow_stripe_read_never_overwrites_a_newer_webhook_state(
     await _ready(async_client, org, user, connect_env)
     connect_env.charges_enabled = False  # Stripe's read below says "not yet"
     row = await accounts._row(db_async, org.id)
-    assert row is not None and row.charges_enabled is True
+    assert row is not None
+    assert row.charges_enabled is True
 
     class SlowRead:
-        async def retrieve_connected_account(self, account_id: str) -> dict[str, Any]:
+        async def retrieve_connected_account(self, _account_id: str) -> dict[str, Any]:
             # A webhook lands while the read is in flight.
             async with async_session_factory() as other:
                 newer = await accounts._row(other, org.id)

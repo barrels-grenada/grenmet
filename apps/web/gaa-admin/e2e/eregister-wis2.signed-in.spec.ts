@@ -80,7 +80,7 @@ interface Send {
 }
 
 test("an approved observation reaches the wis2box drop as a WIS2 file", {
-  tag: "@journey-eregister-wis2",
+  tag: ["@journey-eregister-wis2", "@smoke"],
 }, async ({ browser }) => {
   test.skip(
     !(await isJourneyStack(API_URL)),

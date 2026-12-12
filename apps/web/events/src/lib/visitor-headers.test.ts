@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { visitorAddress, visitorHeaders } from "@/lib/visitor-headers";
 
 const secret = "s".repeat(32);
@@ -63,5 +63,37 @@ describe("spoofed forwarding", () => {
       "2001:db8::1"
     );
     expect(visitorAddress(chain, 4)).toBeNull();
+  });
+});
+
+describe("visitorAddress on Cloudflare Workers", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("prefers cf-connecting-ip", () => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const headers = from({
+      "cf-connecting-ip": "198.51.100.9",
+      "x-forwarded-for": "6.6.6.6, 203.0.113.7",
+    });
+    expect(visitorAddress(headers, 1)).toBe("198.51.100.9");
+  });
+
+  it("falls back to x-forwarded-for when cf-connecting-ip is not an address", () => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const headers = from({
+      "cf-connecting-ip": "nonsense",
+      "x-forwarded-for": "203.0.113.7",
+    });
+    expect(visitorAddress(headers, 1)).toBe("203.0.113.7");
+  });
+
+  it("ignores cf-connecting-ip on Node.js, where a visitor could forge it", () => {
+    const headers = from({
+      "cf-connecting-ip": "198.51.100.9",
+      "x-forwarded-for": "203.0.113.7",
+    });
+    expect(visitorAddress(headers, 1)).toBe("203.0.113.7");
   });
 });

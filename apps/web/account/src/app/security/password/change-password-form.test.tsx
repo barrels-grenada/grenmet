@@ -1,63 +1,90 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { confirmItsYouAction } from "@/app/delete-account/actions";
 import { changeAccountPassword } from "../actions";
 import { ChangePasswordForm } from "./change-password-form";
 
 vi.mock("../actions", () => ({ changeAccountPassword: vi.fn() }));
+vi.mock("@/app/delete-account/actions", () => ({
+  confirmItsYouAction: vi.fn(),
+  sendConfirmCodeAction: vi.fn(),
+}));
+vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
 describe("ChangePasswordForm", () => {
-  it("requires matching passwords, then sends the user to sign in", async () => {
-    vi.mocked(changeAccountPassword).mockResolvedValue(undefined);
-    render(
-      <ChangePasswordForm forgotPasswordHref="https://auth.test/forgot-password" />
-    );
-    fill("Current password", "old-password-123");
+  it("asks only for the new password and keeps this device signed in", async () => {
+    vi.mocked(changeAccountPassword).mockResolvedValue({
+      status: "ok",
+      value: {},
+    } as never);
+    render(<ChangePasswordForm twoStep={false} />);
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
     fill("New password", "new-password-4567");
-    fill("Confirm new password", "different-password");
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "New passwords must match."
-    );
-    expect(changeAccountPassword).not.toHaveBeenCalled();
-
-    fill("Confirm new password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() =>
-      expect(changeAccountPassword).toHaveBeenCalledWith(
-        "old-password-123",
-        "new-password-4567"
-      )
+      expect(changeAccountPassword).toHaveBeenCalledWith("new-password-4567")
     );
-    expect(
-      await screen.findByRole("link", {
-        name: "Sign in with your new password",
-      })
-    ).toHaveAttribute("href", "/signin");
-  });
-
-  it("refuses a wrong current password, says so, and does not claim success", async () => {
-    vi.mocked(changeAccountPassword).mockRejectedValue(new Error("wrong"));
-    render(
-      <ChangePasswordForm forgotPasswordHref="https://auth.test/forgot-password" />
-    );
-    fill("Current password", "not-my-password");
-    fill("New password", "new-password-4567");
-    fill("Confirm new password", "new-password-4567");
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Password change failed. Check your current password and try again."
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "You're still signed in here"
     );
     expect(
       screen.queryByRole("link", { name: "Sign in with your new password" })
     ).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Current password")).toHaveValue(
-      "not-my-password"
+  });
+
+  it("asks Confirm it's you inline, then goes on with the typed password", async () => {
+    vi.mocked(changeAccountPassword)
+      .mockResolvedValueOnce({ status: "confirm", message: "Confirm first." })
+      .mockResolvedValueOnce({ status: "ok", value: {} } as never);
+    vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+    expect(
+      await screen.findByRole("region", { name: "Confirm it's you" })
+    ).toHaveTextContent("Confirm first.");
+    fill("Account password", "old-password-123");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+
+    await waitFor(() => expect(changeAccountPassword).toHaveBeenCalledTimes(2));
+    expect(changeAccountPassword).toHaveBeenLastCalledWith("new-password-4567");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Password changed"
+    );
+  });
+
+  it("shows the refusal and does not claim success", async () => {
+    vi.mocked(changeAccountPassword).mockResolvedValue({
+      status: "error",
+      message: "That did not work. Try again in a moment.",
+    });
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That did not work"
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("falls back to one sentence when the action itself fails", async () => {
+    vi.mocked(changeAccountPassword).mockRejectedValue(new Error("down"));
+    render(<ChangePasswordForm twoStep={false} />);
+    fill("New password", "new-password-4567");
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Password change failed. Try again."
     );
   });
 });

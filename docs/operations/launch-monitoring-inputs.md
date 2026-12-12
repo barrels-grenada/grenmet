@@ -1,10 +1,10 @@
 # Launch monitoring inputs (operator checklist)
 
-**Status:** Active checklist, partly done (checked 8 Dec 2026 by names only). Steps 1, 4 and 8 are done, step 5 is mostly done (`MONITORING_SECRET_EXPIRY_DATES` is not set), and #644 and #645 are closed. #646, #647 and #648 are still open  
+**Status:** Active checklist, partly done (names re-read on 11 Dec 2026). Steps 1, 4 and 8 are done and step 5 is mostly done (`MONITORING_SECRET_EXPIRY_DATES` is not set). The runner opens and closes the five issues itself, so read their state on GitHub rather than here  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-05 (backups are not checked on staging, [#648](https://github.com/barrels-grenada/grenmet/issues/648); provider settings table last re-checked 2026-11-14)
+**Last updated:** 2026-12-11  
 
-Planned launch was about 10 November 2026 (that date has passed; the launch plan itself is in the [launch checklist](launch-checklist.md)). The five daily monitoring issues
+The five daily monitoring issues
 ([#644](https://github.com/barrels-grenada/grenmet/issues/644) sentry,
 [#645](https://github.com/barrels-grenada/grenmet/issues/645) eregister-sends,
 [#646](https://github.com/barrels-grenada/grenmet/issues/646) worker-jobs,
@@ -17,7 +17,7 @@ This page holds names and procedures only. Never put a value, token, URL with a
 key, database address, email address or screenshot of a secret in this
 repository, an issue or a pull request.
 
-> Statuses of GitHub secrets and variables in this page go stale quickly. The "Provider settings" table was re-read on 2026-11-14 with `gh secret list` and `gh variable list` (names only). Other statements that give 2026-10-30 are still from that date: re-check them with the same commands.
+> Statuses of GitHub secrets and variables in this page go stale quickly. The "Provider settings" table and the #648 rows were re-read on 11 Dec 2026 with `gh secret list --env <name>` and `gh variable list --env <name>` (names only). Re-check them with the same commands before acting.
 
 ## How these issues are produced (read this first)
 
@@ -213,7 +213,7 @@ docker exec -i "$db" sh -c 'psql -w -h "$(hostname -i | cut -d" " -f1)" -U grenm
 
 To use a different role name, set `MONITORING_DB_ROLE` (step 5).
 
-### Step 3: create a read-only Spaces key (per environment)
+### Step 3: create a read-only Spaces key (per environment; done for production: the four `MONITORING_SPACES_*` secrets exist in `production-monitoring`)
 
 Production only for now: staging has no backup bucket, so skip this step for
 staging (its backups are "not applicable", see step 5).
@@ -367,8 +367,8 @@ The issue covers `worker-jobs` and `notification-sweeps`.
 | --- | --- |
 | Inputs | `MONITORING_BACKUP_KINDS` and the four `MONITORING_SPACES_*` secrets in production (steps 3 and 5). Staging needs none of them: with no backup kinds there, staging is "not applicable" and the issue closes on production's result alone. |
 | What is counted | Each kind's `latest-success.json` marker in Spaces, checked by the same rules as `scripts/production/check-backup-age.py` (under 24 hours old, full coverage). A readable but stale or incomplete marker is a failure; an unreadable marker leaves the issue open as "needs configuration". |
-| Production backup workflow inputs | Environment `production-backup` already holds `DO_SPACES_*` and `POSTGRES_USER`. Still unset on 2026-11-14: variable `BACKUP_MARKERS_ENABLED`, and variables `WEATHER_BACKUP_ENABLED` and `SUTRON_BACKUP_ENABLED` if those backups are wanted. Variable `CMS_BACKUP_ENABLED` exists. |
-| Maintenance workflow inputs | `monitoring-maintenance.yml` (scheduled backup and weekly restore test) is off until variables `MONITORING_MAINTENANCE_ENABLED`, `MONITORING_REVISION` (a full approved commit SHA that matches the installed monitoring revision) and `MONITORING_STORAGE_VERIFIED=true` are set, and the heartbeat secret exists. Production maintenance runs in the `production-backup` environment (`production` accepts only release tags, and this workflow runs only from `main`, #1582): put the three variables there with secret `MAINTENANCE_HEARTBEAT_URL`, the "Production · maintenance" heartbeat. It is separate from the `BACKUP_HEARTBEAT_URL` that `backup-database.yml` pings from the same environment, and the workflow never falls back to it; the `DO_SPACES_*` secrets are already there. Staging maintenance runs in the `staging-backup` environment (no branch rule, because schedules run from `main`, which the `staging` environment refuses): put the variables and the backup-storage secrets (`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY`, `DO_SPACES_REGION`, `BACKUP_HEARTBEAT_URL`) there. Staging maintenance is off by the owner's decision (#648). The restore check needs 1 GiB of available memory (the throwaway container is capped at 768 MiB with no swap, `--oom-score-adj 1000` so the kernel kills it before a live service, Postgres run with `shared_buffers=64MB` and `maintenance_work_mem=32MB`, plus a 256 MiB margin) and max(5 GiB, 10x the dump size) free disk; a memory refusal reports only `capacity: memory` and writes the needed and available MiB to the server log (#1582). The workflow runs the revision in `MONITORING_REVISION`, which must equal `/opt/grenmet/monitoring-revision`: after a change to `scripts/monitoring` merges, the next production deploy with `MONITORING_DEPLOY_ENABLED=true` installs it, then set `MONITORING_REVISION` in `production-backup` to the deployed full SHA (the file's content) and run the restore manually. |
+| Production backup workflow inputs | Environment `production-backup` already holds `DO_SPACES_*` and `POSTGRES_USER`. Still unset on 11 Dec 2026: variable `BACKUP_MARKERS_ENABLED`, and variables `WEATHER_BACKUP_ENABLED` and `SUTRON_BACKUP_ENABLED` if those backups are wanted. Variable `CMS_BACKUP_ENABLED` exists. |
+| Maintenance workflow inputs | Production: the three variables and `MAINTENANCE_HEARTBEAT_URL` are set in `production-backup` (8 Dec 2026); production maintenance runs only when dispatched by hand (scheduled runs select staging). `staging-backup` holds nothing, so staging maintenance is off. In general `monitoring-maintenance.yml` (scheduled backup and weekly restore test) is off until variables `MONITORING_MAINTENANCE_ENABLED`, `MONITORING_REVISION` (a full approved commit SHA that matches the installed monitoring revision) and `MONITORING_STORAGE_VERIFIED=true` are set, and the heartbeat secret exists. Production maintenance runs in the `production-backup` environment (`production` accepts only release tags, and this workflow runs only from `main`, #1582): put the three variables there with secret `MAINTENANCE_HEARTBEAT_URL`, the "Production · maintenance" heartbeat. It is separate from the `BACKUP_HEARTBEAT_URL` that `backup-database.yml` pings from the same environment, and the workflow never falls back to it; the `DO_SPACES_*` secrets are already there. Staging maintenance runs in the `staging-backup` environment (no branch rule, because schedules run from `main`, which the `staging` environment refuses): put the variables and the backup-storage secrets (`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY`, `DO_SPACES_REGION`, `BACKUP_HEARTBEAT_URL`) there. Staging maintenance is off by the owner's decision (#648). The restore check needs 1 GiB of available memory (the throwaway container is capped at 768 MiB with no swap, `--oom-score-adj 1000` so the kernel kills it before a live service, Postgres run with `shared_buffers=64MB` and `maintenance_work_mem=32MB`, plus a 256 MiB margin) and max(5 GiB, 10x the dump size) free disk; a memory refusal reports only `capacity: memory` and writes the needed and available MiB to the server log (#1582). The workflow runs the revision in `MONITORING_REVISION`, which must equal `/opt/grenmet/monitoring-revision`: after a change to `scripts/monitoring` merges, the next production deploy with `MONITORING_DEPLOY_ENABLED=true` installs it, then set `MONITORING_REVISION` in `production-backup` to the deployed full SHA (the file's content) and run the restore manually. |
 | Alert to owner | Better Stack backup heartbeat (24 hour period, 2 hour grace) by email; #648 as a GitHub issue. |
 
 ## Optional: the WSL advisory path
@@ -389,7 +389,7 @@ path is primary. Shapes: [advisory audit](../agents/advisory-audit.md#operationa
 ## Provider settings that back the live alerts
 
 These are not read by the five audit issues but they are what actually tells the
-owner something is down. Status on 2026-11-14 is from `gh secret list` and
+owner something is down. Status on 11 Dec 2026 is from `gh secret list` and
 `gh variable list` names only (values never read).
 
 | Environment | Name | Kind | State |
@@ -399,18 +399,16 @@ owner something is down. Status on 2026-11-14 is from `gh secret list` and
 | production-backup | `BACKUP_HEARTBEAT_URL` | secret | present (set 2026-11-14; read by `backup-database.yml`) |
 | production | `WORKER_HEARTBEAT_URL` | secret | present (set 2026-11-14) |
 | production | `TELEMETRY_ENABLED` | variable | **present, `true`** on `production` and, since 2026-11-28, on `staging` too |
-| production | `MONITORING_DEPLOY_ENABLED` | variable | still missing on 2026-11-14. Do not set it before the runner user can run the monitoring install: on staging the deploy step failed with "sudo: a password is required" on 2026-11-14 and the variable was removed again ([known gap](analytics-monitoring.md#known-gap-staging-probes-and-the-monitoring-install-2026-11-14)) |
+| production | `MONITORING_DEPLOY_ENABLED` | variable | set to `false` on `production` (2026-12-01), so production deploys skip the monitoring install; not set on `staging`, where the deploy step failed with "sudo: a password is required" on 2026-11-14 ([known gap](analytics-monitoring.md#known-gap-staging-probes-and-the-monitoring-install-2026-11-14)) |
 | production | `SENTRY_CRONS_ENABLED` | variable (reaches the worker) | **present, `true`** on both `production` and `staging`, and `SENTRY_DSN_<ENV>` reaches the worker (`render-env.py` includes `worker`), so every ARQ cron job does send Sentry check-ins |
-| production | `AUTH_TOTP_ENCRYPTION_KEYS`, `AUTH_PRIVILEGED_MFA_MODE` | secret, variable | the secret is present (set 2026-10-30); the variable is still missing, so nothing is enforced; see [launch checklist](launch-checklist.md) |
+| production | `AUTH_TOTP_ENCRYPTION_KEYS`, `AUTH_PRIVILEGED_MFA_MODE` | secret, variable | the secret is present; the variable is not set (11 Dec 2026), so nothing is enforced; see [privileged MFA](privileged-mfa.md) |
 | production | `SENTRY_AUTH_TOKEN`, `SENTRY_DSN_PRODUCTION` | secrets | present |
 
-Better Stack apply order, from [analytics and monitoring](analytics-monitoring.md#production-monitoring-as-code-2026-10-20):
-verify the plan allowance, set `limitsVerified` in `scripts/monitoring/betterstack.json`,
-dispatch **Monitoring provider configuration** from a production release tag with
-`operation=preview` then `apply`, copy the three heartbeat URLs into the secrets
-above, then unpause. Prove delivery with `operation=test-alert` and
-`resolve-test-alert`, and confirm both the open and recovery emails arrive (the
-recovery email is not yet evidenced).
+The Better Stack production apply is done: ten monitors and three heartbeats are
+running ([analytics and monitoring](analytics-monitoring.md#production-monitoring-as-code-2026-10-20)).
+To prove delivery, dispatch **Monitoring provider configuration** with
+`operation=test-alert` and then `resolve-test-alert`, and confirm both the open
+and recovery emails arrive.
 
 ## Order of work
 
@@ -420,7 +418,7 @@ recovery email is not yet evidenced).
 4. Step 4 Sentry token (clears #644).
 5. Step 6 telemetry, then wait a full UTC day (clears #646).
 6. Steps 7 to 9: WSL runner mode, enable, dry run, publish, confirm.
-7. Better Stack production apply, heartbeats and test alert (live alerting).
+7. Better Stack test alert and recovery email (the production apply is done).
 
 ## Unknowns to settle with the owner
 
@@ -434,4 +432,4 @@ recovery email is not yet evidenced).
 The month summary, the Marine Forecast, the Climate Bulletin and the CAP feed
 validation have no uptime monitor of their own. Where a failure of each one shows
 is listed in `docs/operations/analytics-monitoring.md` (table "Where a failure
-shows"). Read it before launch so the operator knows what to look for.
+shows") so the operator knows what to look for.

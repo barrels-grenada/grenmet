@@ -37,7 +37,8 @@ async def test_create_organiser_enables_events(
     organiser = await service.create_organiser(db_async, user, name="Wave Makers")
     assert organiser.organisation_id is not None
     row = await _events_row(db_async, organiser.organisation_id)
-    assert row is not None and row.enabled is True
+    assert row is not None
+    assert row.enabled is True
 
 
 @pytest.mark.asyncio
@@ -50,7 +51,8 @@ async def test_request_organiser_enables_events(
         response = await client.post(f"{BASE}/manage/organiser", json={"name": "Reef"})
     assert response.status_code == 201, response.text
     row = await _events_row(db_async, response.json()["organisation_id"])
-    assert row is not None and row.enabled is True
+    assert row is not None
+    assert row.enabled is True
 
 
 @pytest.mark.asyncio
@@ -74,5 +76,7 @@ async def test_linking_adds_a_missing_row_and_keeps_a_staff_disable(
     await db_async.commit()
     fresh_row = await _events_row(db_async, fresh.id)
     off_row = await _events_row(db_async, off.id)
-    assert fresh_row is not None and fresh_row.enabled is True
-    assert off_row is not None and off_row.enabled is False
+    assert fresh_row is not None
+    assert fresh_row.enabled is True
+    assert off_row is not None
+    assert off_row.enabled is False

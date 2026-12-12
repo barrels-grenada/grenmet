@@ -56,7 +56,9 @@ def _smtp(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     messages: list[Any] = []
 
     class FakeSMTP:
-        def __init__(self, host: str, port: int, timeout: float | None = None) -> None:
+        def __init__(
+            self, _host: str, _port: int, timeout: float | None = None
+        ) -> None:
             assert timeout is not None
 
         def starttls(self) -> None:

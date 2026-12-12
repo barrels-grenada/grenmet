@@ -16,7 +16,7 @@ recorded upstream release.
 Full Django/PostGIS source of the SURFACE climate data management system, now
 maintained as the GMS flavor. It was unpacked by the `surface-cdms` installer
 (never a git clone), so there is no upstream commit hash; `SURFACE_CDMS_VERSION`
-in `api/production.env` records the release.
+in `api/production.env` (template: `api/production.env.example`) records the release.
 
 - Runs via its own `docker-compose.yml` on the **host**, not in the devcontainer.
 - Gitignored: `data/` and `backup_restore_dumps/` (runtime bind mounts;
@@ -157,7 +157,7 @@ at them.
 
 Training material from the GeoNetCast Americas (GNC-A) courses: GOES, NWP and
 animation example scripts, Google Colab notebooks (outputs stripped; originals
-in git history at `4c93c9d`), colour tables and FAZZT/NOVRA receiver notes.
+in git history before commit `9fe1f87f7`), colour tables and FAZZT/NOVRA receiver notes.
 It is licensed under the GNU GPL v3 (`geonetcast/LICENSE`).
 
 - Reference only: nothing in the API or web apps imports it. Operational
@@ -165,8 +165,9 @@ It is licensed under the GNU GPL v3 (`geonetcast/LICENSE`).
   independently from NOAA's published GOES-R formulas and does not copy or
   import these GPL scripts. Keep it that way unless the owner accepts GPL
   terms for that package.
-- Runs locally or in the devcontainer only; the weather image's `geonetcast`
-  target is not published (see `infra/weather/README.md`).
+- Runs locally or in the devcontainer only; the `geonetcast` target in
+  `infra/weather/Dockerfile.collectors` is not built or published by
+  `.github/workflows/build-weather-images.yml`.
 - Gitignored: Natural Earth admin-1 shapefiles in `shared/` and the data and
   images the scripts download or render (see `geonetcast/README.md`).
 

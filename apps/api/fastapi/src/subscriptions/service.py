@@ -17,17 +17,15 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
-from src.auth.lockout import LoginLockout
 from src.config import settings
 from src.email_config import email_settings
 from src.exceptions import AppValidationError
 from src.notifications import service as notification_service
 from src.organisations import sites
-from src.redis_config import redis_config
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 
-from . import app_waitlist, transitions
+from . import list_hooks, transitions
 from .config import subscriptions_settings
 from .constants import (
     CONFIRM_PURPOSE,
@@ -37,7 +35,7 @@ from .constants import (
     UNSUBSCRIBE_PURPOSE,
     MailingList,
 )
-from .exceptions import AppNoticeNotFoundError, SubscriptionLinkInvalidError
+from .exceptions import SubscriptionLinkInvalidError
 from .models import ListSubscription, SubscriptionStatus
 
 logger = logging.getLogger(__name__)
@@ -121,7 +119,7 @@ def _action_link(action: str, token: str) -> str:
 
 def _site_url(list_key: str | None) -> str:
     sites = subscriptions_settings.SUBSCRIPTIONS_SITE_URLS
-    key = app_waitlist.site_key_for(list_key or "")
+    key = list_hooks.site_key_for(list_key or "")
     base = sites.get(key) or next(iter(sites.values()), "")
     return base.rstrip("/")
 
@@ -146,7 +144,7 @@ async def site_url_for(session: AsyncSession, list_key: str | None) -> str:
     the deprecated ``SUBSCRIPTIONS_SITE_URLS`` setting. Only configured origins."""
     if list_key:
         site = await sites.resolve_public_site(
-            session, app_waitlist.site_key_for(list_key)
+            session, list_hooks.site_key_for(list_key)
         )
         if site is not None and site.site_url:
             return site.site_url.rstrip("/")
@@ -158,9 +156,8 @@ async def _status_url(session: AsyncSession, list_key: str | None, result: str) 
     (``list=app-open&app=<id>``) so the page can name the app (#2645)."""
     base = await site_url_for(session, list_key)
     query = {"result": result}
-    app_id = app_waitlist.app_id_for(list_key) if list_key else None
-    if app_id is not None:
-        query |= {"list": "app-open", "app": app_id}
+    if list_key:
+        query |= list_hooks.status_query(list_key)
     return f"{base}/subscribe/status?{urlencode(query)}"
 
 
@@ -316,11 +313,9 @@ async def _mark_unsubscribed(
     row.unsubscribed_at = now
     row.updated_at = now
     row.email = None
-    # A queued "now open" mail of this row must not go out (#2495). Local import:
-    # app_open imports this module.
-    from . import app_open
-
-    await app_open.release_queued_mail(session, row)
+    # A queued "now open" mail of this row must not go out (#2495): the
+    # app_waitlists module installs this hook.
+    await list_hooks.unsubscribed(session, row)
 
 
 async def _unsubscribe_row(
@@ -337,7 +332,7 @@ async def _list_name(session: AsyncSession, list_key: str) -> str:
     if mailing_list is not None:
         return mailing_list.name
     # A notify list of an app that has launched keeps its name (#2495).
-    launched = app_waitlist.launched_name(list_key)
+    launched = list_hooks.launched_name(list_key)
     if launched is not None:
         return launched
     site = await sites.resolve_public_site(session, list_key)
@@ -546,56 +541,3 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
             changed += 1
         await session.flush()
     return changed
-
-
-# ── Notify me when a coming-soon app opens (#2475) ───────────────────────────
-
-# Sign-ups one address may make across all coming-soon apps in an hour. Past the
-# cap the reply is unchanged, so the cap cannot be seen from outside. Each sign-up
-# sends a confirmation mail, so the cap is low (#2495).
-APP_NOTICE_EMAIL_LIMIT_PER_HOUR = 3
-APP_NOTICE_EMAIL_LIMIT = LoginLockout(
-    redis_url=redis_config.REDIS_URL,
-    max_attempts=APP_NOTICE_EMAIL_LIMIT_PER_HOUR,
-    lockout_seconds=3600,
-    window_seconds=3600,
-    prefix="appnoticeemail",
-)
-
-
-async def subscribe_to_app_notice(
-    *, session: AsyncSession, app_id: str, email: str
-) -> None:
-    """Sign up an address for one coming-soon app's notify list.
-
-    Only ids the catalogue marks coming soon are accepted; any other id raises
-    ``AppNoticeNotFoundError``. The address then goes through ``subscribe``, so
-    its reply and double opt-in are the same as every other list."""
-    if not app_waitlist.is_coming_soon(app_id):
-        raise AppNoticeNotFoundError()
-    address = notification_service.normalise_email(email)
-    if not await APP_NOTICE_EMAIL_LIMIT.allow(hash_email(address)):
-        logger.info("App notice skipped: address over its sign-up cap")
-        return
-    await subscribe(
-        session=session, list_key=app_waitlist.list_key(app_id), email=address
-    )
-
-
-async def app_open_recipients(
-    session: AsyncSession, app_id: str
-) -> list[ListSubscription]:
-    """Confirmed addresses on one app's notify list (read only, no marker check).
-
-    The "now open" sender (``app_open.send_batch``) does not use this: it claims
-    unsent rows itself, in SQL, so a row is marked in the same transaction as its
-    mail. This list is for reads. It does not check the catalogue."""
-    rows = await session.scalars(
-        select(ListSubscription)
-        .where(
-            ListSubscription.list_key == app_waitlist.list_key(app_id),
-            ListSubscription.status == SubscriptionStatus.CONFIRMED.value,
-        )
-        .order_by(ListSubscription.confirmed_at, ListSubscription.id)
-    )
-    return list(rows)

@@ -502,10 +502,7 @@ def stored_record(encoded: Encoded) -> dict[str, Any]:
         else:
             note = SCHEMAS_MISSING_NOTE
     valid: bool | None
-    if note is not None and not errors:
-        valid = None
-    else:
-        valid = not errors
+    valid = None if note is not None and not errors else not errors
     return {
         "version": IWXXM_VERSION,
         "xml": xml_text,

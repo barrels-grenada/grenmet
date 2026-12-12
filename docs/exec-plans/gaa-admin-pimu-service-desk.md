@@ -5,7 +5,7 @@
 **Client:** Grenada Airports Authority (GAA).
 **Delivery surface:** Authenticated GAA-admin staff portal.  
 **Owner:** Barrels Grenada engineering, for GAA  
-**Last updated:** 2026-09-11
+**Last updated:** 2026-12-11 (repository baseline note only; the plan is unchanged since 2026-09-11)
 
 ## Decisions and recommended delivery
 
@@ -28,7 +28,7 @@ confirmation before their dependent implementation begins.
 
 ### PIMU memorandum
 
-The supplied image, `temp-files/stores.png`, contains an all-employee memorandum
+The supplied image (kept privately by the owner, not in the repository) contains an all-employee memorandum
 dated 11 September 2026 from the GAA Human Resources Director.
 It renames the Stores Department to the **Procurement and Inventory Management
 Unit (PIMU)**, effective immediately. All departments must use the new name in
@@ -111,6 +111,13 @@ Source inspection at planning time found:
 
 Recheck these findings when implementation resumes; concurrent repository work
 may have changed them. Preserve unrelated working-tree edits.
+
+**Update, 11 Dec 2026.** Since this plan, a stores requisition domain was built
+(`apps/api/fastapi/src/stores`, 18 Oct 2026: catalogue, locations, stock and
+department-scoped requisitions with approval), and the gaa-admin Stores pages
+under `/salesbus` call it instead of the mock data described above. The IT
+tickets page is still informational. Procurement, customs, invoice verification,
+fuel and the osTicket replacement are not built.
 
 ## Product and interface design
 

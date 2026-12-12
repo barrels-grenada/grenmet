@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  BUILDER_AGENT,
   chooseRoute,
   formatReport,
   HUMAN_ONLY,
@@ -144,7 +145,7 @@ test("the Pareto frontier drops rows that are worse on both axes and keeps ties"
   assert.deepEqual(frontier.map((r) => r.agent).sort(), ["a", "c", "d"]);
 });
 
-test("the chosen route is the cheapest frontier row within five points of the best", () => {
+test("the chosen route is the cheapest Claude frontier row within five points of the best", () => {
   const rows = [
     row({
       agent: "claude",
@@ -152,24 +153,50 @@ test("the chosen route is the cheapest frontier row within five points of the be
       passRate: 1,
       meanTotalTokens: 1000,
     }),
-    row({ agent: "codex", model: LUNA, passRate: 0.97, meanTotalTokens: 400 }),
-    row({ agent: "codex", model: "other", passRate: 0.9, meanTotalTokens: 10 }),
+    row({
+      agent: "claude",
+      model: "claude-sonnet-5-5",
+      passRate: 0.97,
+      meanTotalTokens: 400,
+    }),
+    row({
+      agent: "claude",
+      model: "claude-other",
+      passRate: 0.9,
+      meanTotalTokens: 10,
+    }),
   ];
   const routes = chooseRoute(rows, {
     preferences: { web: PREFERENCES.web },
   });
-  assert.equal(routes.web.agent, "codex");
-  assert.equal(routes.web.model, LUNA);
+  assert.equal(routes.web.agent, "claude");
+  assert.equal(routes.web.model, "claude-sonnet-5-5");
   assert.equal(routes.web.measured, true);
   assert.match(routes.web.evidence, WEB_EVIDENCE);
   assert.match(routes.web.evidence, DIFFERS);
 });
 
+test("Codex is never chosen as a builder, even when it measures best and cheapest", () => {
+  const rows = [
+    row({ agent: "claude", passRate: 0.8, meanTotalTokens: 1000 }),
+    row({ agent: "codex", model: LUNA, passRate: 1, meanTotalTokens: 1 }),
+  ];
+  const routes = chooseRoute(rows);
+  assert.equal(routes.web.agent, "claude");
+  assert.equal(routes.web.model, CLAUDE_HAIKU);
+
+  const onlyCodex = chooseRoute([
+    row({ agent: "codex", model: LUNA, passRate: 1, meanTotalTokens: 1 }),
+  ]);
+  assert.equal(onlyCodex.web.agent, PREFERENCES.web.agent);
+  assert.equal(onlyCodex.web.model, PREFERENCES.web.model);
+  assert.equal(onlyCodex.web.measured, false);
+});
+
 test("an area with too few runs keeps its preference and says it is unmeasured", () => {
   const rows = [
     row({
-      agent: "codex",
-      model: LUNA,
+      agent: "claude",
       runs: 2,
       passRate: 1,
       meanTotalTokens: 1,
@@ -269,7 +296,7 @@ test("the checked-in routing.json is a complete, parseable route table", () => {
   for (const area of ["web", "api", "docs", "ci"]) {
     const route = routing.areas[area];
     assert.ok(route, `${area} route`);
-    assert.ok(["claude", "codex"].includes(route.agent), `${area} agent`);
+    assert.equal(route.agent, BUILDER_AGENT, `${area} agent`);
     assert.equal(typeof route.model, "string", `${area} model`);
     assert.equal(typeof route.measured, "boolean", `${area} measured`);
     assert.equal(typeof route.evidence, "string", `${area} evidence`);
@@ -277,4 +304,32 @@ test("the checked-in routing.json is a complete, parseable route table", () => {
   assert.equal(routing.human_only.includes("ci"), false);
   for (const area of ["infra", "security"])
     assert.ok(routing.human_only.includes(area), `${area} is human only`);
+});
+
+test("routeFor refuses a route whose agent is not the builder", () => {
+  const routing = {
+    areas: { web: { agent: "codex", measured: false, model: LUNA } },
+    human_only: HUMAN_ONLY,
+  };
+  assert.equal(routeFor(["area:web", "risk:low"], routing).human, true);
+});
+
+test("an area whose preference names another agent gets no route, not the builder with that model", () => {
+  const routes = chooseRoute([], {
+    preferences: {
+      web: { agent: "codex", model: LUNA },
+      api: { agent: "claude", model: "claude-sonnet-5-5" },
+    },
+  });
+  assert.equal(routes.web, undefined);
+  assert.equal(routes.api.agent, BUILDER_AGENT);
+  assert.equal(routes.api.model, "claude-sonnet-5-5");
+});
+
+test("routing.json names only the builder agent", () => {
+  const routing = JSON.parse(
+    readFileSync(join(root, "docs/agents/routing.json"), "utf8")
+  );
+  for (const [area, route] of Object.entries(routing.areas))
+    assert.equal(route.agent, BUILDER_AGENT, `${area} agent`);
 });

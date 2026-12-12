@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11
 
 This document explains how the Barrels Grenada codebase fits together: the
 relationships among applications, shared packages, authentication, and data.
@@ -17,7 +17,7 @@ For commands and setup, see the [root README](../README.md).
 
 ## Monorepo structure
 
-Most web apps use Next.js 16 and React 19. Operational business logic lives in
+Most web apps use Next.js 16 and React 19; the phone apps in `apps/pwa` are static builds on `@barrelsgd/pwa-kit`. Operational business logic lives in
 one Python 3.14 FastAPI application, organised into domain modules: a modular
 monolith. Web apps consume API contracts rather than accessing operational
 databases themselves.
@@ -57,7 +57,7 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | App | Port | Audience and purpose | Current data and authentication |
 | --- | --- | --- | --- |
 | `auth` | 3000 | Shared staff sign-in and account interface | FastAPI identity and browser sessions |
-| `gaa-admin` | 3001 | GAA staff portal, piloted in GMS | Built-in sign-in; FastAPI contracts for operational modules, including Salesbus (the Stores module, `/api/v1/stores/*`) |
+| `gaa-admin` | 3001 | GAA staff portal, piloted in GMS | Sign-in through the auth.barrels.gd handoff (ADR-0017); FastAPI contracts for operational modules, including Salesbus (the Stores module, `/api/v1/stores/*`) |
 | `docs` | 3002 | Public GMS preparedness and documentation | Local MDX; public pages |
 | `gms` | 3003 | Public GMS weather service | Public FastAPI weather products and CMS content |
 | `signal` | 3004 | Barrels news and entertainment | Local editorial MDX; public reader |
@@ -70,20 +70,26 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | `gmsdash` | 3013 | GMS Dashboard: raw-model point meteograms for entitled organisations | FastAPI models-guidance API; app-scoped sign-in through the auth.barrels.gd handoff |
 | `babydoll` | 3014 | Babydoll Beauty Bar client website (static, Cloudflare Pages, since 13 Nov 2026) | Local content; no API calls. Book buttons open `bookings.barrels.gd/babydoll-beauty-bar` |
 | `bookings` | 3015 | Barrels Bookings on `bookings.barrels.gd`: public booking pages and the `/studio` staff area | Bookings API (public and org routes); app-scoped Barrels sign-in (registered in `src/auth/apps.py`) |
+| `hr` | 3016 | Barrels HR, a multi-organisation app with the organisation in the path (scaffold, not deployed) | App-scoped sign-in through the auth.barrels.gd handoff; HR screens still live in `gaa-admin` |
 | `account` | 3018 | Barrels account: a person's name, email and profile photo (ADR-0057) | Profile photo API through the same-origin proxy; app-scoped Barrels sign-in |
 | `commit` | 3019 | Commit, the Barrels engineering blog: release notes every release, a post every week (Cloudflare Pages, static export) | Local MDX content; no API calls |
 | `barrels` | — | Barrels Grenada company homepage | Static HTML/CSS; separate build, no Next.js dev port |
 
+The phone apps in `apps/pwa` (Printix scanner 3064, Shop Keeper 3043, Salesbus 3030, Janitor 3061) are static, browser-only builds on Cloudflare Pages; [ports.md](./ports.md) has their hosts and status.
+
 ### Consolidated staff portal
 
-The former `cap`, `hr`, `wxwatch`, `wxproducts`, and `salesbus` apps now live
-inside `gaa-admin` at `/cap`, `/hr`, `/wxwatch`, `/wxproducts`, and `/salesbus`.
-The shared admin layout authenticates these routes. The old standalone
-subdomains are retired; they are not separate apps to start locally.
+The CAP desk, HR, WxWatch, WxProducts and Salesbus modules live inside
+`gaa-admin` at `/cap`, `/hr`, `/wxwatch`, `/wxproducts`, and `/salesbus`, beside
+others such as `/roster`, `/janitor`, `/bus` and `/climate`. The shared admin
+layout authenticates these routes. The old `wxwatch`, `wxproducts` and `sales`
+subdomains are retired. `apps/web/cap` is a different app, the public alert hub,
+and `apps/web/hr` is the scaffold the HR screens will move to.
 
 Weather domains retain separate databases owned by FastAPI. HR and CAP use the
 main application database. Salesbus is the Stores requisition module on the FastAPI
-`stores` domain: a GAA internal module delivered by Barrels, not a Barrels product. See the
+`stores` domain: a GAA internal module delivered by Barrels, not a Barrels product
+(the Salesbus van-sales phone app in `apps/pwa/salesbus`, ADR-0063, is a separate Barrels product). See the
 [portal guide](../apps/web/gaa-admin/AGENTS.md) for module boundaries.
 
 ### Events implementation status
@@ -105,14 +111,15 @@ source implementation, not deployment or operational acceptance.
 
 FastAPI owns identity, sessions, and permission enforcement. A sign-in UI and a
 backend identity service are different responsibilities: `web-auth` is one UI,
-while `gaa-admin` has its own sign-in pages. Public reading does not require a
-staff session.
+and the other signed-in apps, `gaa-admin` included, hand sign-in off to it
+(ADR-0017). Public reading does not require a staff session.
 
 ### Staff sessions
 
 `auth` and `gaa-admin` use `@barrelsgd/auth/server` to create and exchange
-sessions. `gaa-admin` reads the cookie in its admin layout and redirects to its
-own `/signin` when authentication is missing or invalid. Payload CMS also
+sessions. `gaa-admin` reads the cookie in its admin layout and redirects to
+`/signin`, which starts the handoff to `web-auth`, when authentication is missing
+or invalid. Payload CMS also
 integrates with FastAPI identity; see the [CMS guide](../apps/web/cms/README.md).
 
 The shared package exports `buildSharedSignInUrl()` for apps that delegate
@@ -123,7 +130,8 @@ weather products.
 ### The session cookie
 
 Each app keeps its own **host-only, httpOnly, SameSite=Lax** session cookie
-(`auth_session`, `admin_session`, `cms_session`, `events_session`) holding an
+(for example `auth_session`, `admin_session` for gaa-admin, `barrels_admin_session`
+for admin, `cms_session`, `events_session`; the full list is in [env.md](./env.md)) holding an
 opaque session token; apps sign in through auth.barrels.gd by single sign-on
 handoff (ADR-0017). Server code calls
 `exchangeSessionForAccessToken()` to obtain a short-lived access token and the
@@ -161,11 +169,13 @@ access tokens out of browser code.
 | `@barrelsgd/ui` | Brand-neutral primitives built on Base UI with shadcn-style patterns |
 | `@barrelsgd/gms` | GMS logo, foundation styles, product metadata, and service-specific presentation |
 | `@barrelsgd/theme` | Shared display preferences and theme utilities |
+| `@barrelsgd/admin-kit` | The shell and page blocks every admin dashboard uses (ADR-0068, [admin kit](./web/admin-kit.md)) |
 | `@barrelsgd/pwa-kit` | Shared base for the phone apps in `apps/pwa`: install guide, sounds and vibration, screen-awake, bottom sheet, barcode camera and reader; each app sets the `--color-pwa-*` colours. `pnpm new:pwa` creates a new app on it |
 | `@barrelsgd/bookings-web` | Public booking flow (slot picker, booking form, manage-booking, Turnstile); hosts pass server actions in as props |
 | `@barrelsgd/email-templates` | Shared React Email templates |
 | `@barrelsgd/cms-migrations` | Runtime dependencies for CMS migrations |
 | `@barrelsgd/tsconfig` | Shared TypeScript and Next.js configuration presets |
+| `@barrelsgd/mutation-testing` | StrykerJS tooling for the weekly mutation run |
 
 Product and client presentation packages may depend on shared UI; shared UI
 must not depend on a brand package. Use per-component imports such as
@@ -206,10 +216,9 @@ databases. See [VENDORED.md](../VENDORED.md) and
 
 ## React Compiler
 
-React Compiler is enabled in the Next.js configs for `auth`, `gaa-admin`,
-`docs`, `gms`, `elections`, and `events`. Check the target app's config rather
-than assuming every site uses it. In compiler-enabled apps, follow the Rules of
-Hooks and avoid adding `useMemo`/`useCallback` solely for routine memoization.
+React Compiler is enabled (`reactCompiler: true`) in the Next.js config of every
+app in `apps/web`. Follow the Rules of Hooks and avoid adding
+`useMemo`/`useCallback` solely for routine memoization.
 
 ## Request flow: the HR dashboard
 

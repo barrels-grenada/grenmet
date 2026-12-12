@@ -3,7 +3,6 @@ import { ChevronDownIcon, Mail, Phone, PlaneTakeoff } from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { AccountSlot } from "@/components/account-slot";
 import { MobileNavToggle } from "@/components/mobile-nav-toggle";
 import { NavMenuDismiss } from "@/components/nav-menu-dismiss";
 import { NAV_GROUPS } from "@/lib/nav";
@@ -96,8 +95,7 @@ function DesktopNav() {
   );
 }
 
-/** `accountLabel` shows "Sign in" with the Barrels account (ADR-0017). */
-export function SiteHeader({ accountLabel }: { accountLabel?: string }) {
+export function SiteHeader() {
   return (
     <header className="border-gaa-rule sticky top-0 z-50 border-b bg-white/95 backdrop-blur">
       <UtilityBar />
@@ -115,7 +113,6 @@ export function SiteHeader({ accountLabel }: { accountLabel?: string }) {
         </Link>
         <DesktopNav />
         <div className="flex items-center gap-2">
-          {accountLabel ? <AccountSlot appLabel={accountLabel} /> : null}
           <Button
             asChild
             className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep hidden font-semibold sm:inline-flex"

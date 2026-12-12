@@ -61,7 +61,7 @@ async def test_catalog_is_seeded(db_async: AsyncSession) -> None:
     await seed_permissions_and_roles_async(db_async)
     result = await db_async.execute(select(Permission.key))
     seeded = set(result.scalars().all())
-    assert ALL_PERMISSION_KEYS <= seeded
+    assert seeded >= ALL_PERMISSION_KEYS
 
 
 async def test_default_roles_are_seeded(db_async: AsyncSession) -> None:
@@ -83,13 +83,21 @@ async def test_seeding_is_idempotent(db_async: AsyncSession) -> None:
 
 NEW_ORGANISATION_KEYS = {
     "events.listings.manage",
+    "events.listings.cancel_refund",
     "events.door.scan",
     "events.tickets.sell",
     "events.refunds.issue",
     "events.settlement.view",
     "events.team.manage",
     "bookings.agenda.read",
+    "bookings.bookings.cancel",
+    "bookings.bookings.complete",
+    "bookings.bookings.confirm",
+    "bookings.bookings.create",
+    "bookings.bookings.decline",
     "bookings.bookings.manage",
+    "bookings.bookings.no_show",
+    "bookings.bookings.reschedule",
     "bookings.deposits.manage",
     "bookings.settings.manage",
     "bookings.team.manage",

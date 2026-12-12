@@ -1,8 +1,8 @@
 # Barrels Events: staging bring-up and acceptance runbook
 
-**Status:** Draft checklist; nothing here has been run  
+**Status:** Acceptance runbook for Events on staging. Written on 22 Oct 2026 for the first bring-up (release PR #520, merged 23 Oct 2026; section 3 is the record of that deploy); the tests in section 5 are the gate for the Events Workers cutover ([events-on-workers.md](events-on-workers.md)). Results are recorded in the run's issue, not here  
 **Owner:** Barrels Grenada engineering (the staging owner runs it)  
-**Last updated:** 2026-11-19
+**Last updated:** 2026-12-11  
 
 A hands-on runbook for the owner to bring Barrels Events up on **staging** and
 prove it works, end to end, with Stripe in **test mode**. It follows the format
@@ -38,9 +38,9 @@ describes a synthetic, opt-in check in the organiser editor.
 
 > **Stripe key:** it must be the standard `sk_test_` secret key. Restricted
 > `rk_test_` keys are rejected by the adapter and by `render-env.py`.
-> **Silent fallback:** leaving `PAYMENTS_STRIPE_*` unset still deploys green and
-> Events silently uses the manual rail until the in-progress fix lands. Check
-> T1 really reaches Stripe Checkout.
+> **Silent fallback:** leaving all four `PAYMENTS_STRIPE_*` settings unset still
+> deploys green and Events uses the manual rail (`render-env.py` refuses only a
+> partial set). Check T1 really reaches Stripe Checkout.
 
 Names are exactly what `.github/workflows/deploy.yml` reads and
 `scripts/production/render-env.py` renders. Generate random values with
@@ -53,14 +53,14 @@ Names are exactly what `.github/workflows/deploy.yml` reads and
 | 3 | `PAYMENTS_STRIPE_SUCCESS_URL` | variable | HTTPS page on our domain. Suggested: `https://events.staging.barrels.gd/me/tickets` (route exists). One value for every payment source (Bookings deposits share it). | `payments/config.py`; page choice UNVERIFIED: confirm |
 | 4 | `PAYMENTS_STRIPE_CANCEL_URL` | variable | HTTPS page on our domain. Suggested: `https://events.staging.barrels.gd/events`. Checkout answers 503 until both URLs are set. | `stripe.py` `create_payment` |
 | 5 | `EVENTS_SSO_CLIENT_SECRET` | secret | 32+ characters, unique. Wired for the API and `web-events` in `docker-compose.deploy.yml`. Empty hides "Continue with your Barrels account"; email-code sign-in still works (ADR-0016). | `render-env.py`, `docs/env.md` |
-| 6 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | secret | 32+ characters, unique. Needed for staff to sign in to the console (`admin.staging.barrels.gd`) for moderation, entitlements and the payments page. **Also needs a `deploy.yml` line, see 1c.** | `render-env.py`, compose, [deployment.md](../deployment.md) hostname section |
+| 6 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | secret | 32+ characters, unique. Needed for staff to sign in to the console (`admin.staging.barrels.gd`) for moderation, entitlements and the payments page. Passed by `deploy.yml`. | `render-env.py`, compose, [deployment.md](../deployment.md) hostname section |
 | 7 | `AUTH_TOTP_ENCRYPTION_KEYS` | secret | JSON array of Fernet keys, e.g. `["<key>"]`; generate with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Without keys, MFA enrolment is unavailable. Not the same as `ORG_SECRET_ENCRYPTION_KEYS`. | `render-env.py` `fernet_keys` |
 | 8 | `AUTH_PRIVILEGED_MFA_MODE` | variable | `disabled` (default) or `enforce`. Follow the [privileged MFA gates](privileged-mfa.md) before `enforce`. Moderation decisions need an MFA-enrolled superuser (#511, #523); see 1d. | `render-env.py`, compose |
 | 9 | `STORAGE_ENDPOINT_URL`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_BASE_URL` | secrets | S3-compatible bucket for event images. `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` must be set together or the deploy is rejected. `deploy.yml` falls back to the `DO_SPACES_*` secrets. Without storage, image upload answers 503 "Uploads are not configured". | `render-env.py`, `deploy.yml` |
 | 10 | `RESEND_API_KEY` | secret | Required by `render-env.py` (deploy fails without it). Sender `noreply@barrels.gd` (`EMAILS_FROM_EMAIL` in `staging.env`) needs a verified Resend domain. | `render-env.py`, `staging.env` |
 | 11 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | Comma-separated domain names, no wildcards or addresses. Blank defaults to `barrels.gd` on staging. Add the domain of every tester address (for example `gmail.com`), or notification mail to them is skipped (they still see in-app notices). | `render-env.py`, `notifications/config.py` |
 | 12 | `ORG_SECRET_ENCRYPTION_KEYS` | secret | Optional for Events (only public-site secrets use it). | `render-env.py` |
-| 13 | `TRUSTED_WEB_SECRET` | secret | 32+ characters. **Not wired into the deploy today, see 1c.** Without it all visitors share the rate-limit bucket of the web server. | `docs/env.md`; grep of `.github`, `infra`, `scripts/production` finds no wiring |
+| 13 | `TRUSTED_WEB_SECRET` | secret | 32+ characters. Without it all visitors share the rate-limit bucket of the web server. | `deploy.yml`, `docs/env.md`; Events sends it with `X-Visitor-IP` (`apps/web/events/src/lib/visitor-headers.ts`) |
 
 Already committed and not secret (`infra/docker/staging.env`): `ENVIRONMENT=staging`,
 `BASE_DOMAIN=staging.barrels.gd`, `DOMAIN=api.staging.barrels.gd`,
@@ -90,28 +90,15 @@ keep the request body unmodified (the signature covers the raw body). Whether
 the live Cloudflare zone matches is **UNVERIFIED: confirm** (not visible from
 the repo).
 
-### 1c. Wiring gaps found in the repository (fix before the first deploy)
+### 1c. Wiring checks
 
-Checked against `origin/dev` on 2026-10-22:
-
-1. **`BARRELS_ADMIN_SSO_CLIENT_SECRET` is not in `.github/workflows/deploy.yml`.**
-   `render-env.py` reads it and compose passes it, but the workflow's `env:`
-   block for the render step does not set it, so the console has no secret and
-   staff cannot sign in to it. Add next to `GAA_ADMIN_SSO_CLIENT_SECRET`:
-   `BARRELS_ADMIN_SSO_CLIENT_SECRET: ${{ secrets.BARRELS_ADMIN_SSO_CLIENT_SECRET }}`
-   (owner-only path; agents do not edit `.github`). Re-check with
-   `grep -n BARRELS_ADMIN .github/workflows/deploy.yml`.
-2. **`TRUSTED_WEB_SECRET` has no deploy wiring** (`grep -rn TRUSTED_WEB_SECRET
-   .github infra scripts/production` returns nothing), and `apps/web/events/src`
-   does not send `X-Visitor-IP` at all. Events rate limits in `events/router.py`
-   (suggestions 5/min, reports 10/min, RSVP, follow, join group and send message
-   30/min, save listing 60/min, ticket ordering 20/min) are therefore shared by
-   everyone coming through the Events web server until the visitor-identity
-   change lands (sign-in limits live in the auth module, not here). Expect 429s
-   if several testers act at once (section 6).
-3. `render-env.py` does not read `PAYMENTS_STRIPE_*` as required: leaving them
-   unset still deploys, and Events then falls back to the manual rail
-   (section 6). So a green deploy does **not** prove Stripe is configured.
+The two gaps found on 22 Oct 2026 are closed (checked on `dev`, 11 Dec 2026):
+`deploy.yml` passes `BARRELS_ADMIN_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET`,
+and the Events web app sends the visitor address to the API (`X-Visitor-IP` with
+`X-Visitor-Secret`), so Events rate limits key on each visitor once the secret is
+set. One limit remains: `render-env.py` refuses a partial `PAYMENTS_STRIPE_*` set
+but not an empty one, so a green deploy does **not** prove Stripe is configured;
+Events then falls back to the manual rail (section 6).
 
 ### 1d. People and accounts you need
 
@@ -227,10 +214,11 @@ docs if a number is rejected.
   creates an event with no `intent_id` metadata, so the API answers 200 and
   ignores it. That proves signature and routing, not a purchase.
 
-## 3. Deploy order after merging release PR #520
+## 3. Deploy order used for release PR #520 (record, October 2026)
 
-PR #520 ("release: dev to staging (Release A)") is open; the owner merges it
-into staging in step 2, after the checks in step 1.
+PR #520 ("release: dev to staging (Release A)") was merged into staging on
+23 Oct 2026. Later releases follow the [release runbook](release-runbook.md); the
+compose invocation and the checks below are still the way to inspect staging.
 
 **Compose invocation used everywhere below.** On the droplet, from
 `infra/docker` (the relative env-file paths need that directory; see the headers
@@ -383,7 +371,7 @@ organiser. Use your own staff session for the console.
 | O9 | Refund the Stripe order from the order page: first a **partial** refund, then the remainder. | Card refunds are queued, not instant: `refund_status` goes `queued` then `partial`/`refunded` after the worker sends them (outbox topic `events.order_refund_requested`); ticket stops working when fully refunded. | Stripe dashboard Payments → Refunds; Ledger `refund` entries; Outbox topic; webhook `charge.refunded` 200 (duplicate, no double count) |
 | O10 | Cancel one order with each choice: **follow policy** (refunded when the event is 48+ hours away, kept inside the window), **full**, **none**. | Matches the choice; outlet cash orders allow only `none`. | Ledger; activity |
 | O11 | Cancel the whole event with each refund choice on three separate events (follow policy [default], full, none). | Result counts show queued, refunded, released, kept, failed. Holders and savers are notified. Paid online orders are refunded in full for `follow_policy`. | Outbox `events.notify` rows; Stripe refunds; Ledger |
-| O12 | Invite a team member (`/dash/team`). | **Not available until PR #538 lands** and an API gap is closed (section 6). | n/a |
+| O12 | Invite a team member (`/dash/team`). | PR #538 merged 28 Oct 2026; check the API gap in section 6 before testing. | n/a |
 
 ### Staff journeys (host `admin.staging.barrels.gd`)
 
@@ -436,21 +424,21 @@ and the request id, and hand it to an agent (the repository failure budget).
 ## 6. Known gaps and expected failures today
 
 Facts from `docs/exec-plans/events-legacy-manage-routes.md` and PRs #510, #519,
-#538 (read 2026-10-22). These are **not** bugs to file during acceptance.
+#538 (read 2026-10-22; re-check each against `dev` before relying on it). These
+are **not** bugs to file during acceptance.
 
-- **Rate limits are shared.** No visitor-identity wiring yet (1c item 2), so
-  concurrent testers can hit 429s on ordering and sign-in. Space out actions or
-  use one tester at a time.
+- **Rate limits.** Visitor-identity wiring is in place (1c); if
+  `TRUSTED_WEB_SECRET` is missing on the environment, concurrent testers share
+  one bucket and can hit 429s on ordering. Space out actions in that case.
 - **Stripe not configured means the manual rail.** With no `sk_test_` key, or if
   Stripe fails to start a checkout, `order_payments.start_payment` silently
   falls back to a manual intent (`checkout_url` is null; the organiser records
   the payment). T1 would then show "Reserved, awaiting payment". Confirm the
   key and URLs first.
-- **Team screen is not on dev.** `/dash/team` is PR #538 (open). Known API gaps
+- **Team screen.** `/dash/team` came with PR #538 (merged 28 Oct 2026; this note is from 22 Oct). Known API gaps
   there: bundles have no names or descriptions, the roster route is admin/owner
   only so a plain `events.team.manage` holder sees no member list, no bulk grants
-  route, no "who am I" role endpoint. O12 is blocked until it merges and these
-  are decided.
+  route, no "who am I" role endpoint (as read on 22 Oct 2026).
 - **Door and outlet are admin/owner only.** The legacy `/events/manage/*` routes
   (20 of them) still serve door, outlet, settlement, listing editor and postpone
   and do not check the ADR-0044 keys, so an `events-door` or `events-till` grant

@@ -187,7 +187,8 @@ async def test_last_used_is_throttled_to_once_a_minute(
     created = (await _create(async_client, admin, org)).json()
     headers = _bearer(created["secret"])
     row = await db_async.get(ApiKey, created["id"])
-    assert row is not None and row.last_used_at is None
+    assert row is not None
+    assert row.last_used_at is None
 
     assert (
         await async_client.get(f"{URL}/org/key-info", headers=headers)
@@ -209,7 +210,8 @@ async def test_last_used_is_throttled_to_once_a_minute(
         await async_client.get(f"{URL}/org/key-info", headers=headers)
     ).status_code == 200
     await db_async.refresh(row)
-    assert row.last_used_at is not None and row.last_used_at > stale
+    assert row.last_used_at is not None
+    assert row.last_used_at > stale
 
     # Use is not audited (it would flood history); creation is.
     actions = (
@@ -286,7 +288,8 @@ async def test_rotation_overlaps_then_old_key_stops(
     new = resp.json()
     assert new["secret"] != old["secret"]
     assert new["rotated_from_id"] == old["id"]
-    assert new["scopes"] == old["scopes"] and new["name"] == old["name"]
+    assert new["scopes"] == old["scopes"]
+    assert new["name"] == old["name"]
 
     old_row = await db_async.get(ApiKey, old["id"])
     assert old_row is not None
@@ -406,7 +409,8 @@ async def test_control_plane_lists_filters_and_revokes(
     revoked = await async_client.post(
         f"{URL}/admin/api-keys/{key_a['id']}/revoke", headers=headers
     )
-    assert revoked.status_code == 200 and revoked.json()["revoked_at"]
+    assert revoked.status_code == 200
+    assert revoked.json()["revoked_at"]
     assert (
         await async_client.get(f"{URL}/org/key-info", headers=_bearer(key_a["secret"]))
     ).status_code == 401
@@ -455,7 +459,8 @@ async def test_create_rotate_and_revoke_are_audited_without_the_hash(
     assert (second["id"], "update") in by_key, "revocation"
     dump = " ".join(str(e.changes) for e in entries)
     assert "key_hash" not in dump
-    assert first["secret"] not in dump and second["secret"] not in dump
+    assert first["secret"] not in dump
+    assert second["secret"] not in dump
     assert all(e.actor_user_id == admin.id for e in entries)
 
 
@@ -468,7 +473,7 @@ async def test_rate_limit_answers_429(
     admin, org = await _setup(db_async)
     secret = (await _create(async_client, admin, org)).json()["secret"]
     monkeypatch.setattr(limiter, "enabled", True)
-    patch_limiter_hit(lambda *args, **kwargs: False)
+    patch_limiter_hit(lambda *_args, **_kwargs: False)
     resp = await async_client.get(f"{URL}/org/key-info", headers=_bearer(secret))
     assert resp.status_code == 429
 
@@ -478,10 +483,13 @@ def test_scope_catalogue_covers_every_product() -> None:
 
     assert {api_key_scopes.product_of(s) for s in api_key_scopes.all_scopes()} == set(
         entitlements.PRODUCTS
-    )
+    ) - entitlements.NO_API_KEY_PRODUCTS
+    assert "aviationmet" in entitlements.PRODUCTS
+    assert not api_key_scopes.is_valid("aviationmet.read")
+    assert not api_key_scopes.is_valid("aviationmet.write")
     assert not api_key_scopes.is_valid("bookings")
     assert not api_key_scopes.is_valid("events.read")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Unknown API key scope: bookings\.delete"):
         require_api_key_scope("bookings.delete")
 
 
@@ -523,7 +531,8 @@ async def test_require_api_key_scope_checks_scope_and_entitlement(
             await client.post("/write", headers=_bearer(read_only["secret"]))
         ).status_code == 403
         ok = await client.post("/write", headers=_bearer(writer["secret"]))
-        assert ok.status_code == 200 and ok.json() == {"organisation_id": org.id}
+        assert ok.status_code == 200
+        assert ok.json() == {"organisation_id": org.id}
         # Entitlement is checked on every request, not only at creation.
         await service.set_app_enabled(
             db_async, organisation_id=org.id, app_key="bookings", enabled=False
@@ -549,6 +558,7 @@ def test_every_scope_is_a_registered_permission_key() -> None:
     expected = {
         f"{product}.{level}"
         for product in entitlements.PRODUCTS
+        if product not in entitlements.NO_API_KEY_PRODUCTS
         for level in api_key_scopes.ACCESS_LEVELS
     }
     assert set(scopes) == expected, (

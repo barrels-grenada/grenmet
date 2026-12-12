@@ -73,6 +73,6 @@ def test_alembic_loads_every_table_the_app_maps() -> None:
         )
         return set(json.loads(result.stdout.strip().splitlines()[-1]))
 
-    app = tables("src.main", "src.worker.main", "src.wxwatch.nhc_worker")
+    app = tables("src.main", "src.worker.main", "src.nhc.worker")
     registry = tables("-")
     assert app - registry == set(), "add these model modules to src/model_registry.py"

@@ -56,6 +56,40 @@ def clear_actor_session(session: AsyncSession) -> None:
     session.info.pop(ACTOR_SESSION_KEY, None)
 
 
+def stage_entry(
+    session: AsyncSession,
+    *,
+    entity_type: str,
+    entity_id: str,
+    record_type: str,
+    record_id: str,
+    action: str,
+    changes: list[dict[str, Any]],
+    organisation_id: str | None = None,
+    actor_user_id: uuid.UUID | None = None,
+) -> None:
+    """Add one entry to the caller's transaction (no commit, no await).
+
+    ``actor_user_id`` names the actor when the caller knows it; otherwise the
+    session's actor (``set_actor``) is used."""
+    actor_kind, actor_app = actor_session_fields(session.info)
+    session.add(
+        AuditEntry(
+            entity_type=entity_type,
+            entity_id=entity_id,
+            record_type=record_type,
+            record_id=record_id,
+            organisation_id=organisation_id,
+            action=action,
+            actor_user_id=actor_user_id or session.info.get(ACTOR_KEY),
+            actor_session=actor_kind,
+            actor_app=actor_app,
+            changes=changes,
+            created_at=utc_now(),
+        )
+    )
+
+
 async def record_change(
     session: AsyncSession,
     *,
@@ -69,29 +103,44 @@ async def record_change(
     organisation_id: str | None = None,
 ) -> None:
     """Explicit entry for writes the flush listener cannot see (bulk statements)."""
-    actor_kind, actor_app = actor_session_fields(session.info)
-    session.add(
-        AuditEntry(
-            entity_type=entity_type,
-            entity_id=entity_id,
-            record_type=record_type,
-            record_id=record_id,
-            organisation_id=organisation_id,
-            action=action,
-            actor_user_id=session.info.get(ACTOR_KEY),
-            actor_session=actor_kind,
-            actor_app=actor_app,
-            changes=[
-                {
-                    "field": field,
-                    "old": json_value(old),
-                    "new": json_value(new),
-                    "sensitive": field in sensitive,
-                }
-                for field, (old, new) in changes.items()
-            ],
-            created_at=utc_now(),
-        )
+    stage_entry(
+        session,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        record_type=record_type,
+        record_id=record_id,
+        organisation_id=organisation_id,
+        action=action,
+        changes=[
+            {
+                "field": field,
+                "old": json_value(old),
+                "new": json_value(new),
+                "sensitive": field in sensitive,
+            }
+            for field, (old, new) in changes.items()
+        ],
+    )
+
+
+async def list_for_entity(
+    session: AsyncSession, *, entity_type: str, entity_id: str, limit: int
+) -> list[AuditEntry]:
+    """Newest entries first for one subject, for modules that show their own history.
+
+    No access check: the caller has already authorised the read."""
+    return list(
+        (
+            await session.scalars(
+                select(AuditEntry)
+                .where(
+                    AuditEntry.entity_type == entity_type,
+                    AuditEntry.entity_id == entity_id,
+                )
+                .order_by(AuditEntry.created_at.desc(), AuditEntry.id)
+                .limit(limit)
+            )
+        ).all()
     )
 
 

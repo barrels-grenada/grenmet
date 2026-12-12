@@ -1,22 +1,33 @@
 # Email Templates
 
-MJML email templates for the FastAPI application.
+Jinja HTML templates the FastAPI application falls back to when React Email
+rendering is not configured. The primary renderer is `@barrelsgd/email-templates`
+(`packages/email-templates/AGENTS.md`): `src/email.py` posts to the auth app's
+`/api/email/render` when `EMAIL_RENDER_URL` is set, and otherwise renders the
+matching file from `build/` with Jinja.
 
 ## Structure
 
 ```text
 email-templates/
 ├── src/              ← MJML source files (edit these)
+│   ├── cap_alert.mjml
 │   ├── new_account.mjml
+│   ├── notification.mjml
+│   ├── organisation_invitation.mjml
 │   ├── reset_password.mjml
+│   ├── subscription_confirm.mjml
 │   └── test_email.mjml
-└── build/            ← Compiled HTML output (used by the app at runtime)
-    ├── new_account.html
-    ├── reset_password.html
-    └── test_email.html
+└── build/            ← HTML used by the app at runtime
+    ├── (one .html per .mjml above)
+    ├── newsletter.html             ← hand-written, no MJML source
+    └── superuser_invitation.html   ← hand-written, no MJML source
 ```
 
-Always edit the `.mjml` source files and compile to HTML — do not edit the `build/` HTML directly.
+Edit the `.mjml` source and compile it to HTML; do not edit a compiled file in
+`build/` directly. `newsletter.html` and `superuser_invitation.html` have no
+MJML source and are edited by hand; keep them in step with their React Email
+templates.
 
 ## Editing and building
 
@@ -47,41 +58,28 @@ Preview templates live at [mjml.io/try-it-live](https://mjml.io/try-it-live).
 
 ## Template variables
 
-### `new_account.mjml`
-
-| Variable | Description |
+| Template | Variables |
 |---|---|
-| `{{ project_name }}` | Project name from settings |
-| `{{ username }}` | User's username |
-| `{{ email }}` | User's email |
-| `{{ link }}` | Link to dashboard/app |
-
-### `reset_password.mjml`
-
-| Variable | Description |
-|---|---|
-| `{{ project_name }}` | Project name |
-| `{{ username }}` | User's username |
-| `{{ email }}` | User's email |
-| `{{ valid_hours }}` | Token validity in hours |
-| `{{ link }}` | Password reset link |
-
-### `test_email.mjml`
-
-| Variable | Description |
-|---|---|
-| `{{ project_name }}` | Project name |
-| `{{ email }}` | Recipient email |
+| `new_account` | `project_name`, `username`, `link` |
+| `reset_password` | `project_name`, `username`, `valid_hours`, `link` |
+| `test_email` | `project_name`, `email` |
+| `notification` | `project_name`, `title`, `body` (optional), `link_url` (optional) |
+| `cap_alert` | `projectName`, `listName`, `label`, `event`, `headline`, `severity`, `urgency`, `certainty`, `areas`, `effective`, `expires`, `instruction` (the last four optional), `alertLink`, `capLink`, `unsubscribeLink` |
+| `organisation_invitation` | `projectName`, `organisationName`, `inviterName`, `roleLabel`, `validDays`, `acceptLink` |
+| `subscription_confirm` | `projectName`, `listName`, `confirmLink`, `unsubscribeLink` |
+| `superuser_invitation` | `projectName`, `inviterName`, `validHours`, `acceptLink` |
+| `newsletter` | `projectName`, `listName`, `subject`, `headline`, `dateLabel`, `alerts`, `forecastLines`, `posts`, `hurricaneMode`, `testNotice`, `preferencesLink`, `unsubscribeLink` |
 
 ## Testing
 
-Send a test email via the API:
+Send a test email via the API (needs a superuser token):
 
 ```bash
-curl -X POST "http://localhost:8000/api/v1/utils/test-email?email_to=test@example.com"
+curl -X POST -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:8000/api/v1/utils/test-email/?email_to=test@example.com"
 ```
 
-View the result in MailCatcher: `http://localhost:1080`
+View the result in Mailpit: `http://localhost:1080`
 
 ## Troubleshooting
 

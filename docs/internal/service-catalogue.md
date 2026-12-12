@@ -2,11 +2,11 @@
 
 **Status:** Planning and governance reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-08-19
+**Last updated:** 2026-12-11
 
 This document defines the full catalogue of potential GMS services and their associated products. It is the detailed operational reference that accompanies the strategic framing in [GMS Digital Service Architecture](../architecture.md).
 
-> **Status:** Planning and governance reference. These are potential services, not a committed build order. Each service and product must be phased, resourced, and approved by GMS leadership and relevant stakeholders before it becomes an operational commitment. The [programme roadmap](./roadmap.md) tracks what is actively in scope.
+> **Status:** Planning and governance reference. These are potential services, not a committed build order. Each service and product must be phased, resourced, and approved by GMS leadership and relevant stakeholders before it becomes an operational commitment. The [GAA/GMS Client Programme Plan](../portfolio/gaa-gms-client-programme-plan.md) tracks what is actively in scope.
 
 ---
 
@@ -70,6 +70,11 @@ One of GMS's most important services. Warnings should use impact-based language:
 | Key Messages Bulletin | Short, action-focused hazard summary |
 | Preparedness Instructions | Standardised "what to do now" content |
 | Post-Event Warning Review | Verification and lessons learned after major events |
+
+As built ([ADR-0051](../adr/0051-gms-product-model.md)): an advisory is a green
+GMS alert (notice types Information, Advisory and All clear); a watch or warning
+(yellow, orange or red) is a CAP alert raised from the desk. The advisory, watch
+and warning products above map onto that split.
 
 ### Recommended risk structure
 
@@ -357,6 +362,6 @@ Often underestimated, but it builds the public trust that makes warnings effecti
 | Document | Relationship |
 |---|---|
 | [GMS Digital Service Architecture](../architecture.md) | Strategic framing, design system lanes, warning model, product metadata direction |
-| [Programme Roadmap](./roadmap.md) | What is actively in scope and what is phased/deferred |
+| [GAA/GMS Client Programme Plan](../portfolio/gaa-gms-client-programme-plan.md) | What is actively in scope and what is phased/deferred |
 | [Design System](../design-system.md) | Component and token strategy for implementing product UIs |
-| [WxProducts schema](../data-architecture.md#wxproducts-database) | Current implemented product database (morning, midday, evening, METAR/SPECI, TAF, SYNOP, CAP, IBF, BUFR, marine, outlook, hourly) — owned by gaa-admin since the 2026-06 consolidation |
+| [WxProducts schema](../data-architecture.md#wxproducts-database) | Current implemented product database (morning, midday, evening, METAR/SPECI, TAF, SYNOP, CAP, IBF, BUFR, marine, outlook, hourly) — schema, migrations and runtime access owned by FastAPI (`apps/api/fastapi/src/wxproducts`) |

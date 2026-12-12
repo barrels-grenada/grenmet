@@ -66,7 +66,7 @@ class FakeStore(StorageService):
 def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStore]:
     fake = FakeStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 async def _upload(
@@ -603,7 +603,7 @@ async def test_an_unexpected_delete_error_skips_one_object_and_logs_its_key(
     warnings: list[tuple[object, ...]] = []
 
     class Recorder:
-        def warning(self, message: str, *args: object, **_kwargs: object) -> None:
+        def warning(self, _message: str, *args: object, **_kwargs: object) -> None:
             warnings.append(args)
 
         def info(self, *_args: object, **_kwargs: object) -> None:

@@ -2,8 +2,10 @@
 
 ## Status
 
-Accepted — 2026-11-13 (owner). Nothing here is built yet; each item is its own
-GitHub issue and is scheduled separately. Builds on ADR-0010 and ADR-0032
+Accepted — 2026-11-13 (owner). Each item is its own GitHub issue and is
+scheduled separately. Built (checked 11 Dec 2026): item 6, the extra CAP
+pre-publish checks (#1312); item 10, alerting on the share of time down (#1316);
+item 13, guide screenshots from a list (#1319). The other items are not built. Builds on ADR-0010 and ADR-0032
 (publishing observations to the WMO exchange), ADR-0054 (warning desk),
 ADR-0029 (organisation API keys) and ADR-0015 (backend logic is Python in
 FastAPI).

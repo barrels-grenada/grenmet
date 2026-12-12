@@ -6,7 +6,7 @@ Accepted — 2026-11-15 by the owner (built and in use). Earlier status, kept fo
 defaults to false, so the 07:30 job queues nothing until the owner turns it on. Test list
 only until then. Supersedes the deferral of newsletters in
 `docs/exec-plans/gaa-modular-monolith-implementation.md` and
-`docs/exec-plans/product-and-hardening-handoff.md`, which deferred newsletters (and WhatsApp).
+`docs/archive/product-and-hardening-handoff.md`, which deferred newsletters (and WhatsApp).
 The WhatsApp part of that deferral is not changed by this ADR.
 
 ## Context

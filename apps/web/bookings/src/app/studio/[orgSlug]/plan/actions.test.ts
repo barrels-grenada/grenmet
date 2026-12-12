@@ -61,9 +61,43 @@ describe("startSubscriptionAction", () => {
     expect(startAppSubscriptionCheckout).toHaveBeenCalledWith(
       "tok",
       ORG_ID,
-      "bookings-monthly"
+      "bookings-monthly",
+      { premium: false, staffLogins: 1 }
     );
     expect(redirect).toHaveBeenCalledWith(CHECKOUT);
+  });
+
+  it("passes the chosen staff logins and Premium on, as the person set them", async () => {
+    vi.mocked(startAppSubscriptionCheckout).mockResolvedValue({
+      id: "66666666-6666-4666-8666-666666666666",
+      url: CHECKOUT,
+    });
+    const data = form();
+    data.set("staffLogins", "4");
+    data.set("premium", "1");
+    await expect(startSubscriptionAction(IDLE, data)).rejects.toThrow();
+    expect(startAppSubscriptionCheckout).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      "bookings-monthly",
+      { premium: true, staffLogins: 4 }
+    );
+  });
+
+  it("falls back to one login and no Premium for a bad count", async () => {
+    vi.mocked(startAppSubscriptionCheckout).mockResolvedValue({
+      id: "66666666-6666-4666-8666-666666666666",
+      url: CHECKOUT,
+    });
+    const data = form();
+    data.set("staffLogins", "5000");
+    await expect(startSubscriptionAction(IDLE, data)).rejects.toThrow();
+    expect(startAppSubscriptionCheckout).toHaveBeenCalledWith(
+      "tok",
+      ORG_ID,
+      "bookings-monthly",
+      { premium: false, staffLogins: 1 }
+    );
   });
 
   it("takes the plan from the server, never from the form", async () => {
@@ -77,7 +111,8 @@ describe("startSubscriptionAction", () => {
     expect(startAppSubscriptionCheckout).toHaveBeenCalledWith(
       "tok",
       ORG_ID,
-      "bookings-monthly"
+      "bookings-monthly",
+      { premium: false, staffLogins: 1 }
     );
   });
 

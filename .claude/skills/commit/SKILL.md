@@ -25,14 +25,15 @@ Claude Code fills these in; in Codex, run the commands.
    Run `pnpm verify:changed` only for work you are not pushing, or with `--full`
    before a risky merge. Review the final diff and resolve failures before
    committing. Then run
-   `node scripts/guardrails/risk-tier.mjs --base origin/dev`: for `standard` or
-   `high` risk, run `/code-review` first (Codex: `/review`; a fresh-context reviewer) unless it
-   already ran on this diff, and fix or answer each finding. If a gate fails twice
+   `node scripts/guardrails/risk-tier.mjs --base origin/dev` for the label. Every
+   PR gets a fresh-context review first (the `team-roles` skill, `code-reviewer`
+   role, plus `security-reviewer`; `docs/scrum.md` → Definition of Done) unless
+   it already ran on this diff, and fix or answer each finding. If a gate fails twice
    on the same error, stop and report it (failure budget in `AGENTS.md`).
    For web UI changes in `gms` or `gaa-admin`, also run `pnpm e2e` (a SKIP
    means no dev server is running; say so in the recap). Tests, builds,
    commits and pushes are heavy commands: on the shared machine they run through
-   `~/.local/bin/heavy`, one at a time (the hooks enforce it;
+   `~/.local/bin/heavy`, within its `HEAVY_SLOTS` limit (the hooks enforce it;
    `docs/agents/tool-usage.md` → Heavy commands).
 
 3. Stage only authorized changes, preserving unrelated staged and unstaged work.
@@ -62,13 +63,12 @@ Claude Code fills these in; in Codex, run the commands.
       on its own line: `**Fresh-context review**`, `Reviewer: code-reviewer`,
       `Head: <full head sha>`, the findings, then `Verdict: no blocking
       findings` (`docs/agents/workflow.md` → Review layers). Fix or answer each
-      finding, including every CodeRabbit Major or Critical, as lines in a
-      PR comment: `CodeRabbit <comment id>: Fixed in <sha>`,
-      `CodeRabbit <comment id>: Not applicable: <reason>` or
-      `CodeRabbit <comment id>: Won't fix: <reason>`. A `risk:high` PR also
+      finding. On a standard-risk PR the review also covers migration safety,
+      money paths, authorisation, privacy and test gaps (`docs/agents/workflow.md`
+      → Review layers). A `risk:high` PR also
       needs a clean `security-reviewer` pass, named in the PR body; a
       cross-family review is advisory and never gates the merge
-      (`docs/agents/workflow.md` → Cross-family review for risk:high). For a cross-tool review, post the block from
+      (`docs/agents/workflow.md` → Review layers). For a cross-tool review, post the block from
       `pnpm agents:handoff` as a PR comment the same way.
    4. Enforcement files stop after CI and review: the hook refuses an agent
       merge of one outright. An agent-rules file merges once its security line
@@ -86,16 +86,14 @@ Claude Code fills these in; in Codex, run the commands.
       (`docs/agents/workflow.md` → Merging into dev).
    5. Otherwise run the merge gate, alone in its command:
       `node scripts/agents/review-gate.mjs <num>`. It checks CI, the risk
-      label, the review records, that every CodeRabbit Major or Critical is
-      answered, and the commit trailers, all for the current head
+      label, the review records, and the commit trailers, all for the current head
       (`docs/agents/workflow.md` → Review layers). Exit 1: fix or answer
-      each FAIL and run it again; a WAIT line means CI or CodeRabbit is still
-      running, so wait, do not fix. When it asks for `@coderabbitai review`,
-      post that comment and wait about a minute. Exit 3: owner-merge for an enforcement file, stop as
+      each FAIL and run it again; a WAIT line means CI is still
+      running, so wait, do not fix. Exit 3: owner-merge for an enforcement file, stop as
       in step 4; for an agent-rules file only, the gate still exits 3 until it is
       updated, so check every gate line yourself and merge only when all of them pass: CI green on
       the head, the `Security review` line for this exact head, and each other line the gate prints
-      (the risk label, the review records, every CodeRabbit Major or Critical answered, the commit
+      (the risk label, the review records, the commit
       trailers). A FAIL or WAIT on any of them blocks the merge. Exit 2: bad arguments. A
       `risk:high` cross-family FAIL is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner).
       Only on exit 0, or with that one informational FAIL, merge it yourself,
@@ -110,7 +108,7 @@ Claude Code fills these in; in Codex, run the commands.
       lists the files changed. Use `PushNotification` when the session has it.
       The fallback is the `factory-landed` issue, #2663
       (`docs/agents/factory.md` → Follow-ups): without the tool, post the same
-      text as a comment on it (`docs/agents/workflow.md` → Phone alert).
+      text as a comment on it (`docs/agents/workflow.md` → Merging into dev step 4).
 
    In a cloud session `gh pr` is blocked: use the `gh api` forms in
    `docs/agents/tool-usage.md` → GitHub from a cloud session (create the PR,
@@ -121,7 +119,7 @@ Claude Code fills these in; in Codex, run the commands.
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.
    Once the PR is merged into `dev`, stop: say what is now waiting on `dev`. The
    staging PR is opened and merged by `promote-staging.yml` at the daily cuts
-   (09:00 and 17:00; `docs/scrum.md`). Agents never open or merge it by hand
+   (hourly on weekdays; `docs/scrum.md`). Agents never open or merge it by hand
    and do not arm auto-merge; a manual cut happens only when the owner asks
    (`/release`).
    Main merges and production publication or deployment still require separate

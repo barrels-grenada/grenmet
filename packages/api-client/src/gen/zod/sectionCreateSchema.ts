@@ -6,7 +6,7 @@
 import * as z from "zod";
 
 export const sectionCreateSchema = z.object({
-  buildingId: z.int(),
+  buildingId: z.int().min(1).max(2147483647),
   name: z.string().min(1).max(200),
   note: z.union([z.string().max(4000), z.null()]).optional(),
 });

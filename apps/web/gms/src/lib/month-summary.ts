@@ -66,6 +66,29 @@ const POINT_WORDS: Record<string, string> = {
   NW: "north-west",
 };
 
+/** The longest dry spell's dates, or a plain note when the register has none. */
+function spellRange(
+  start: string | null | undefined,
+  end: string | null | undefined
+): string {
+  if (!(start && end)) return "Not reported yet";
+  if (start === end) return calendarDay(start);
+  return `${calendarDay(start)} to ${calendarDay(end)}`;
+}
+
+function windDirection(point: string | null | undefined): string {
+  if (!point) return "Direction not reported yet";
+  return `Mostly from the ${POINT_WORDS[point] ?? point}`;
+}
+
+function currentSpellDetail(
+  current: number | null,
+  thresholdMm: number | null | undefined
+): string {
+  if (current === 0) return "It rained on the latest day";
+  return `under ${thresholdMm ?? 1} mm a day`;
+}
+
 /**
  * Month figures for the homepage as four cards, one per weather parameter
  * (owner, 1 Nov 2026): rainfall, temperature, wind and dry spells, straight
@@ -79,14 +102,11 @@ export function monthStats(
   final = false
 ): MonthStats {
   const longest = summary.longest_dry_spell_days ?? null;
-  const spell =
-    summary.longest_dry_spell_start && summary.longest_dry_spell_end
-      ? summary.longest_dry_spell_start === summary.longest_dry_spell_end
-        ? calendarDay(summary.longest_dry_spell_start)
-        : `${calendarDay(summary.longest_dry_spell_start)} to ${calendarDay(summary.longest_dry_spell_end)}`
-      : "Not reported yet";
+  const spell = spellRange(
+    summary.longest_dry_spell_start,
+    summary.longest_dry_spell_end
+  );
   const current = summary.current_dry_spell_days ?? null;
-  const point = summary.prevailing_wind_direction ?? null;
   return {
     station: summary.station_name || "MBIA",
     lastObservationAt: summary.last_observation_at,
@@ -147,9 +167,7 @@ export function monthStats(
             measure: { quantity: "speed", value: summary.mean_wind_kt ?? null },
             value: text(summary.mean_wind_kt, 0),
             unit: "kn",
-            detail: point
-              ? `Mostly from the ${POINT_WORDS[point] ?? point}`
-              : "Direction not reported yet",
+            detail: windDirection(summary.prevailing_wind_direction),
           },
           {
             label: "Strongest gust",
@@ -174,10 +192,7 @@ export function monthStats(
             label: final ? "Dry spell at month end" : "Current dry spell",
             value: count(current),
             unit: days(current),
-            detail:
-              current === 0
-                ? "It rained on the latest day"
-                : `under ${summary.dry_day_threshold_mm ?? 1} mm a day`,
+            detail: currentSpellDetail(current, summary.dry_day_threshold_mm),
           },
         ],
       },

@@ -11,7 +11,7 @@ import type {
 } from "../models/CapRecordAlertReview.js";
 
 /**
- * @description Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.approve`. Audited.
+ * @description Records an optional review by someone other than the author: `reviewed` or `changes_requested`, with a note. Never changes the alert's state. Requires `cap.alert.review`. Audited.
  * @summary Record a review of a CAP alert
  * {@link /api/v1/cap/alerts/:alert_id/reviews}
  */

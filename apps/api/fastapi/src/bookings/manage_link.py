@@ -23,14 +23,12 @@ dot, so :func:`is_signed` tells the two forms apart.
 Pure: no database and no clock of its own (the caller passes ``now``).
 """
 
-import base64
-import hashlib
-import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
-from hmac import compare_digest
 
 from src.auth.config import auth_settings
+from src.utils import signed_token
+from src.utils.signed_token import hkdf_sha256 as hkdf_sha256
 
 PURPOSE_MANAGE = "manage"
 #: A link that can only switch off the reminder to book again (#2075). It outlives
@@ -46,28 +44,10 @@ _KEY_INFO = {"v1": b"bookings-manage-link-v1"}
 _TAG_BYTES = 16
 
 
-def hkdf_sha256(ikm: bytes, *, salt: bytes | None, info: bytes, length: int) -> bytes:
-    """RFC 5869 HKDF with SHA-256. ``salt=None`` uses HashLen zero bytes."""
-    if not 0 < length <= 255 * 32:
-        raise ValueError("HKDF output length out of range")
-    prk = hmac.new(
-        salt if salt is not None else bytes(32), ikm, hashlib.sha256
-    ).digest()
-    output, block, counter = b"", b"", 1
-    while len(output) < length:
-        block = hmac.new(prk, block + info + bytes([counter]), hashlib.sha256).digest()
-        output += block
-        counter += 1
-    return output[:length]
-
-
 def signing_key(version: str = CURRENT_VERSION) -> bytes:
     """The HMAC key for one key version, derived from ``SECRET_KEY``."""
-    return hkdf_sha256(
-        auth_settings.SECRET_KEY.get_secret_value().encode(),
-        salt=None,
-        info=_KEY_INFO[version],
-        length=32,
+    return signed_token.derive_key(
+        auth_settings.SECRET_KEY.get_secret_value(), info=_KEY_INFO[version]
     )
 
 
@@ -79,8 +59,7 @@ def _epoch(moment: datetime) -> int:
 
 def _tag(purpose: str, version: str, booking_hex: str, expires: str) -> str:
     message = f"{purpose}|{version}|{booking_hex}|{expires}".encode()
-    digest = hmac.new(signing_key(version), message, hashlib.sha256).digest()
-    return base64.urlsafe_b64encode(digest[:_TAG_BYTES]).rstrip(b"=").decode()
+    return signed_token.tag(signing_key(version), message, length=_TAG_BYTES)
 
 
 def mint(
@@ -109,8 +88,7 @@ def _readable_tag(
         f"readable|{CURRENT_VERSION}|{booking_id.hex}|{organisation_id}|"
         f"{reference}|{secret_hash}"
     ).encode()
-    digest = hmac.new(signing_key(CURRENT_VERSION), message, hashlib.sha256).digest()
-    return base64.urlsafe_b64encode(digest[:_TAG_BYTES]).rstrip(b"=").decode()
+    return signed_token.tag(signing_key(CURRENT_VERSION), message, length=_TAG_BYTES)
 
 
 def mint_readable(
@@ -135,7 +113,7 @@ def readable_matches(
     (``GRACE`` after the booking ends, as a signed link does). The tag is compared
     in constant time, and the lapse is checked whatever the comparison said."""
     expected = _readable_tag(reference, booking_id, organisation_id, secret_hash)
-    valid = compare_digest(expected.encode(), tag.encode())
+    valid = signed_token.matches(expected, tag)
     return valid and _epoch(now) <= _epoch(ends_at + GRACE)
 
 
@@ -162,7 +140,7 @@ def verify(
     if booking_id.hex != booking_hex:  # canonical lowercase hex only
         return None
     expected = _tag(purpose, version, booking_hex, expires)
-    if not hmac.compare_digest(expected.encode(), tag.encode()):
+    if not signed_token.matches(expected, tag):
         return None
     if _epoch(now) > int(expires):
         return None

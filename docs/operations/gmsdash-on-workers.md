@@ -1,0 +1,52 @@
+# GMS Dashboard on Cloudflare Workers: runbook
+
+**Status:** Built. `deploy-gmsdash-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves gmsdash.barrels.gd (Docker `web-gmsdash` until the cutover)  
+**Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
+**Last updated:** 2026-12-11  
+**Issue:** #2653 (ADR-0073 phase 3, first app)
+
+`apps/web/gmsdash` builds for Workers the same way Events does. Read
+[events-on-workers.md](events-on-workers.md) for the full background (what runs
+where, DNS cutover mechanics, Sentry on workerd, known risks); this page lists
+only what differs for gmsdash.
+
+## Differences from Events
+
+- Workers `gmsdash-web` (production) and `gmsdash-web-staging`; R2 buckets `gmsdash-web-opennext-cache` and `gmsdash-web-staging-opennext-cache`.
+- Two Worker secrets: `GMSDASH_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off) and `TRUSTED_WEB_SECRET` (same value as the API; lets the Worker send the visitor address on the sign-in hand-off).
+- Vars in `wrangler.jsonc`: `AUTH_API_URL`, `AUTH_API_V1_STR`, `AUTH_APP_URL`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. The deploy passes `NEXT_PUBLIC_RELEASE` and, when set, `NEXT_PUBLIC_SENTRY_DSN` (variable `SENTRY_DSN_GMSDASH`).
+- Security headers: the Report-Only CSP is sent by the app (`next.config.ts` `headers()`), so it does not depend on Traefik. Traefik's other headers do not apply to a Worker; Cloudflare adds HSTS only if enabled on the zone, so check `curl -sI` on staging against the Docker response before cutover.
+- The staging Access gate (Traefik basic-auth today) does not apply: create a Cloudflare Access application for `gmsdash.staging.barrels.gd` before attaching the domain.
+- Workflow: `.github/workflows/deploy-gmsdash-workers.yml` (staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer; manual run from `staging` or a tag). The staging environment has its Cloudflare token (the staging deploy succeeded on 10 Dec 2026); without a token the deploy step fails and changes nothing.
+
+## Owner steps
+
+1. In the GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN` (Workers and R2 edit; the same token as Events is fine if it is an environment secret) and variable `CLOUDFLARE_ACCOUNT_ID`; optional variable `SENTRY_DSN_GMSDASH`.
+2. Create the buckets:
+   ```bash
+   pnpm --dir apps/web/gmsdash exec wrangler r2 bucket create gmsdash-web-opennext-cache
+   pnpm --dir apps/web/gmsdash exec wrangler r2 bucket create gmsdash-web-staging-opennext-cache
+   ```
+3. Set the secrets per Worker (paste when asked; `TRUSTED_WEB_SECRET` is the same value as the API's, and lets the Worker send the visitor's address on the sign-in hand-off so one visitor cannot use up the API's limit for everyone behind Cloudflare; set it before cutover):
+   ```bash
+   cd apps/web/gmsdash
+   pnpm exec wrangler secret put GMSDASH_SSO_CLIENT_SECRET --env staging
+   pnpm exec wrangler secret put TRUSTED_WEB_SECRET --env staging
+   pnpm exec wrangler secret put GMSDASH_SSO_CLIENT_SECRET   # production
+   pnpm exec wrangler secret put TRUSTED_WEB_SECRET          # production
+   ```
+4. Run the workflow for staging, create the Access application for `gmsdash.staging.barrels.gd`, then add the Custom Domain to `gmsdash-web-staging` (Cloudflare replaces the DNS record; Docker stops receiving traffic). Check `/api/health`, `/`, `/signin`, a meteogram as an entitled member, and `/runtime-env.js`.
+5. Production: first get the production bundle onto `gmsdash-web`. `wrangler secret put` can create an empty placeholder Worker, and staging passing does not deploy production. Run the workflow for production (a published `v*` release from `main`, approved by the `production` reviewer, or a manual run from the tag) and wait for it to succeed. Only then attach the Custom Domain `gmsdash.barrels.gd` to `gmsdash-web`. Keep Docker `web-gmsdash` for one release.
+
+## Rollback
+
+Remove the Custom Domain from the Worker and re-create the DNS record for the host pointing at the droplet (proxied, as the other web hosts); the Docker service still answers. Sessions are host-only cookies exchanged for API tokens, so visitors stay signed in. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
+
+## Not verified
+
+A production deploy, the staging Worker behind its domain, R2 cache population, the origin gate for Worker calls to the API (see the Events runbook), signed-in meteogram rendering on workerd (needs a member session), and HSTS on the Worker host.
+
+## Secret distinctness and the Worker flag (#3329)
+
+- The deploy check that `TRUSTED_WEB_SECRET` differs from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET` (`render-env.py`) never sees a Worker's own secrets: `wrangler secret put` values are write-only and are not in GitHub. So the check is done by hand when setting them: take `TRUSTED_WEB_SECRET` from the same rendered environment value the API uses (never from `SECRET_KEY` or an SSO secret), and give this app's `*_SSO_CLIENT_SECRET` its own value from that environment. A Worker secret must never be copied from another secret. A workflow step cannot compare them without moving the secrets into GitHub, so it is not added.
+- `wrangler.jsonc` sets `BARRELS_RUNTIME=workers` (production and staging). `isCloudflareWorker()` is true when either that flag or workerd's `navigator.userAgent` says Worker, so a compatibility flag that removed `navigator` cannot make the Worker trust forwarded visitor headers. Keep the variable when editing `vars`; `packages/auth` has a test that every Worker sets it.

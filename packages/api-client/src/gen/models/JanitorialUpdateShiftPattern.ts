@@ -8,6 +8,11 @@ import type { JanitorialShiftPattern } from "./JanitorialShiftPattern.js";
 import type { ShiftPatternUpdate } from "./ShiftPatternUpdate.js";
 
 export type JanitorialUpdateShiftPatternPath = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   pattern_id: number;
 };
 

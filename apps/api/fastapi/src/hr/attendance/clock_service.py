@@ -11,7 +11,7 @@ import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import exists, select
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,6 +34,7 @@ from src.utils.timezones import GRENADA
 from .models import (
     AttendanceRecord,
     ClockPunch,
+    ClockPunchKey,
     ClockPunchKind,
     ClockPunchStatus,
     ClockSite,
@@ -43,6 +44,11 @@ from .service import scheduled_bounds
 EARLY_WINDOW = timedelta(hours=2)
 LATE_WINDOW = timedelta(hours=1)
 DOUBLE_SCAN = timedelta(seconds=60)
+#: How long an idempotency key is remembered. Older keys are cleared on the
+#: user's next keyed punch, so the key table only guards recent replays.
+IDEMPOTENCY_WINDOW = timedelta(hours=48)
+
+ClockOutcome = tuple[str, ClockPunch, ClockSite, int, int, int, datetime | None]
 
 
 def hash_token(token: str) -> str:
@@ -257,16 +263,128 @@ async def _open_arrival(
     return None if closing else (record.roster_assignment_id, record.arrived_at)
 
 
+async def replay(
+    *,
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    idempotency_key: str,
+    now: datetime | None = None,
+) -> ClockOutcome | None:
+    """The original result for this user's earlier punch with this key, if any.
+
+    Clears this user's keys older than the window first, so a key is remembered
+    only for a bounded time. Another user's identical key is never matched.
+    """
+    now = now or utc_now()
+    cutoff = now - IDEMPOTENCY_WINDOW
+    await session.execute(
+        delete(ClockPunchKey).where(
+            ClockPunchKey.user_id == user_id, ClockPunchKey.created_at < cutoff
+        )
+    )
+    # Keys written by an older API into the one-key column before #3351.
+    await session.execute(
+        update(ClockPunch)
+        .where(
+            ClockPunch.user_id == user_id,
+            ClockPunch.idempotency_key.is_not(None),
+            ClockPunch.created_at < cutoff,
+        )
+        .values(idempotency_key=None)
+    )
+    punch = await session.scalar(
+        select(ClockPunch)
+        .join(ClockPunchKey, ClockPunchKey.punch_id == ClockPunch.id)
+        .where(ClockPunchKey.user_id == user_id, ClockPunchKey.key == idempotency_key)
+    )
+    if punch is None:
+        punch = await session.scalar(
+            select(ClockPunch).where(
+                ClockPunch.user_id == user_id,
+                ClockPunch.idempotency_key == idempotency_key,
+            )
+        )
+    await session.commit()
+    if punch is None:
+        return None
+    site = await session.get(ClockSite, punch.clock_site_id)
+    if site is None:
+        return None
+    arrived_at = None
+    if punch.kind == ClockPunchKind.DEPART.value:
+        arrived_at = await session.scalar(
+            select(ClockPunch.punched_at).where(
+                ClockPunch.roster_assignment_id == punch.roster_assignment_id,
+                ClockPunch.kind == ClockPunchKind.ARRIVE.value,
+                ClockPunch.status != ClockPunchStatus.REJECTED.value,
+            )
+        )
+    action = "DEPARTED" if punch.kind == ClockPunchKind.DEPART.value else "ARRIVED"
+    return action, punch, site, 0, 0, 0, arrived_at
+
+
 async def clock(
     *,
     session: AsyncSession,
     current_user: User,
     token: str,
     now: datetime | None = None,
-) -> tuple[str, ClockPunch, ClockSite, int, int, int, datetime | None]:
+    idempotency_key: str | None = None,
+    device_time: datetime | None = None,
+    location_accuracy_m: float | None = None,
+) -> ClockOutcome:
+    """``clock_checked`` without the duplicate flag (kept for existing callers)."""
+    outcome, _ = await clock_checked(
+        session=session,
+        current_user=current_user,
+        token=token,
+        now=now,
+        idempotency_key=idempotency_key,
+        device_time=device_time,
+        location_accuracy_m=location_accuracy_m,
+    )
+    return outcome
+
+
+async def _remember_key(
+    session: AsyncSession, punch: ClockPunch, idempotency_key: str | None
+) -> None:
+    """Store the key against a punch this call answered with, so a later retry of
+    the same key replays it instead of creating a new punch. A punch keeps every
+    key that received its result (#3351). A key already stored for this user (a
+    concurrent retry) is left as it is."""
+    if idempotency_key is None:
+        return
+    punch_id, user_id = punch.id, punch.user_id
+    if await session.scalar(
+        select(ClockPunchKey.id).where(
+            ClockPunchKey.user_id == user_id, ClockPunchKey.key == idempotency_key
+        )
+    ):
+        return
+    session.add(ClockPunchKey(punch_id=punch_id, user_id=user_id, key=idempotency_key))
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+
+
+async def clock_checked(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    token: str,
+    now: datetime | None = None,
+    idempotency_key: str | None = None,
+    device_time: datetime | None = None,
+    location_accuracy_m: float | None = None,
+) -> tuple[ClockOutcome, bool]:
     """Record a pending arrival, or a pending departure when a shift is open.
 
-    Returns (action, punch, site, late, early_departure, overtime, arrived_at).
+    Returns ((action, punch, site, late, early_departure, overtime, arrived_at),
+    duplicate). ``duplicate`` is True when the idempotency key repeats an earlier
+    punch; that answer is given only after the permission, employment, department
+    and token checks, and only for the clock point the key was first used at.
     ``arrived_at`` is the arrival a departure closes (None for an arrival). ``now``
     is injectable for tests; production uses the server clock. Nothing here
     writes attendance: a supervisor's approval does.
@@ -274,24 +392,41 @@ async def clock(
     require_permission(
         current_user=current_user, permission_key="timesheet.submit.self"
     )
+    user_id = current_user.id  # read before any rollback expires the user
     site = await session.scalar(
         select(ClockSite).where(ClockSite.token_hash == hash_token(token))
     )
     if site is None or not site.is_active:
         raise AppException("Clock-in code is not valid", 404)
     employment = await session.scalar(
-        select(EmploymentRecord).where(EmploymentRecord.user_id == current_user.id)
+        select(EmploymentRecord).where(EmploymentRecord.user_id == user_id)
     )
     if employment is None or employment.department_id != site.department_id:
         raise AppException("This clock point belongs to another department", 403)
     now = now or utc_now()
+    site_id = site.id
 
-    last = await _latest_live_punch(session, current_user.id, now)
+    if idempotency_key is not None:
+        replayed = await replay(
+            session=session,
+            user_id=user_id,
+            idempotency_key=idempotency_key,
+            now=now,
+        )
+        if replayed is not None:
+            if replayed[1].clock_site_id != site_id:
+                raise AppException(
+                    "This idempotency key was used at another clock point", 409
+                )
+            return replayed, True
+
+    last = await _latest_live_punch(session, user_id, now)
     if last is not None and now - last.punched_at < DOUBLE_SCAN:
         repeat = "DEPARTED" if last.kind == ClockPunchKind.DEPART.value else "ARRIVED"
-        return repeat, last, site, 0, 0, 0, None  # repeat scan, no change
+        await _remember_key(session, last, idempotency_key)
+        return (repeat, last, site, 0, 0, 0, None), False  # repeat scan, no change
 
-    open_arrival = await _open_arrival(session, current_user.id, now)
+    open_arrival = await _open_arrival(session, user_id, now)
     if open_arrival is not None:
         assignment_id, arrived_at = open_arrival
         assignment, shift = await _assignment_and_shift(session, assignment_id)
@@ -303,9 +438,7 @@ async def clock(
             _minutes(now - end),
         )
     else:
-        found = await _current_assignment(
-            session, current_user.id, now, site.department_id
-        )
+        found = await _current_assignment(session, user_id, now, site.department_id)
         if found is None:
             raise AppException("No rostered shift to clock in to at this time", 409)
         assignment, shift = found
@@ -329,22 +462,43 @@ async def clock(
             or site.department_id
         )
     punch = ClockPunch(
-        user_id=current_user.id,
+        id=uuid.uuid4(),
+        user_id=user_id,
         department_id=punch_department,
         clock_site_id=site.id,
         roster_assignment_id=assignment.id,
         kind=kind.value,
         punched_at=now,
         status=ClockPunchStatus.PENDING.value,
+        device_time=device_time.astimezone(UTC).replace(tzinfo=None)
+        if device_time
+        else None,
+        location_accuracy_m=location_accuracy_m,
     )
-    audit_service.set_actor(session, current_user.id)
+    audit_service.set_actor(session, user_id)
     assignment_id_value = assignment.id
     session.add(punch)
+    if idempotency_key is not None:
+        session.add(
+            ClockPunchKey(punch_id=punch.id, user_id=user_id, key=idempotency_key)
+        )
     try:
         await session.commit()
     except IntegrityError:
         # A concurrent scan won the race for this shift: return its punch.
         await session.rollback()
+        if idempotency_key is not None:
+            again = await replay(
+                session=session,
+                user_id=user_id,
+                idempotency_key=idempotency_key,
+            )
+            if again is not None:
+                if again[1].clock_site_id != site_id:
+                    raise AppException(
+                        "This idempotency key was used at another clock point", 409
+                    ) from None
+                return again, True
         existing = await session.scalar(
             select(ClockPunch).where(
                 ClockPunch.roster_assignment_id == assignment_id_value,
@@ -356,10 +510,11 @@ async def clock(
             raise AppException("Clock punch conflict; try again", 409) from None
         await session.refresh(site)
         repeat = "DEPARTED" if kind == ClockPunchKind.DEPART else "ARRIVED"
-        return repeat, existing, site, 0, 0, 0, arrived_at
+        await _remember_key(session, existing, idempotency_key)
+        return (repeat, existing, site, 0, 0, 0, arrived_at), False
     await session.refresh(punch)
     action = "DEPARTED" if kind == ClockPunchKind.DEPART else "ARRIVED"
-    return action, punch, site, late, early, overtime, arrived_at
+    return (action, punch, site, late, early, overtime, arrived_at), False
 
 
 def provisional_attendance(

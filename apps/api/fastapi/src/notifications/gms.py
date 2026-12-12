@@ -44,6 +44,9 @@ CAP_FORMAT_PROBLEM = "gms.cap_format_problem"
 # Permissions that make someone a recipient (on duty first, else every holder).
 REGISTER_REVIEW_PERMISSIONS = ("eregister.qc", "eregister.send")
 OBSERVER_PERMISSIONS = ("eregister.observe",)
+# `cap.integrations.manage` stays here on purpose (#3424): no route checks it any
+# more, but its holders are still who hears that a send failed. Do not swap it for
+# the split keys without changing who is notified.
 SENDER_PERMISSIONS = ("eregister.send", "cap.alert.publish", "cap.integrations.manage")
 CAP_DUTY_PERMISSIONS = ("cap.alert.publish", "cap.alert.publish_emergency")
 # Who can receive any GMS event (#2362): GMS staff, and the permission holders the

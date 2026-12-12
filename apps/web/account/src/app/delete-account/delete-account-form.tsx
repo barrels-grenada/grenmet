@@ -1,12 +1,18 @@
 "use client";
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { useActionState, useId, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { ConfirmItsYou } from "@/components/confirm-its-you";
 import {
   errorBoxClass,
   inputClass,
   labelClass,
-  noticeBoxClass,
 } from "@/components/form-styles";
 import {
   CONFIRM_FIELD,
@@ -19,27 +25,6 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { deleteMyAccountAction } from "./actions";
 
 /**
- * Shown when the sign-in is more than 10 minutes old. The button posts to
- * `/auth/reauth`, which ends every session and starts a fresh sign-in that
- * comes back here.
- */
-function SignInAgain({ message }: { readonly message: string }) {
-  return (
-    <div className={`${noticeBoxClass} space-y-3`} role="alert">
-      <p>{message}</p>
-      <p className="text-muted-foreground">
-        This signs you out on every device first, then brings you back here.
-      </p>
-      <form action="/auth/reauth" method="post">
-        <Button className="min-h-11 px-5" type="submit" variant="outline">
-          Sign in again
-        </Button>
-      </form>
-    </div>
-  );
-}
-
-/**
  * The typed confirmation, the opt-in erase of business contact records, and
  * the one destructive button. Success redirects to `/account-deleted`.
  */
@@ -49,28 +34,45 @@ export function DeleteAccountForm() {
     DELETE_IDLE
   );
   const [typed, setTyped] = useState("");
+  // Held in state and sent by a hidden field: a form reset after the action
+  // returns would otherwise untick the box before the automatic resubmit.
+  const [erase, setErase] = useState(false);
+  // The refusal this person already confirmed: a later one asks again.
+  const [confirmedFor, setConfirmedFor] = useState<unknown>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const hydrated = useHydrated();
   const confirmId = useId();
   const eraseId = useId();
   const hintId = useId();
-  const confirmed = isDeleteConfirmed(typed);
+  const typedRight = isDeleteConfirmed(typed);
 
   return (
     <div className="max-w-md space-y-5">
-      {state.status === "reauth" ? (
-        <SignInAgain message={state.message} />
+      {state.status === "reauth" && confirmedFor !== state ? (
+        <ConfirmItsYou
+          hasPassword={state.hasPassword}
+          message={state.message}
+          onConfirmed={() => {
+            // Go on with the deletion the person already asked for: nothing is retyped.
+            setConfirmedFor(state);
+            startTransition(() => formRef.current?.requestSubmit());
+          }}
+          twoStep={state.twoStep}
+        />
       ) : null}
-      <form action={formAction} className="space-y-5">
+      <form action={formAction} className="space-y-5" ref={formRef}>
         {state.status === "error" ? (
           <div className={errorBoxClass} role="alert">
             {state.message}
           </div>
         ) : null}
+        <input name={ERASE_FIELD} type="hidden" value={erase ? "on" : ""} />
         <div className="flex items-start gap-3">
           <input
+            checked={erase}
             className="accent-primary mt-1 size-5 shrink-0"
             id={eraseId}
-            name={ERASE_FIELD}
+            onChange={(event) => setErase(event.target.checked)}
             type="checkbox"
           />
           <label className="text-foreground text-sm" htmlFor={eraseId}>
@@ -99,7 +101,7 @@ export function DeleteAccountForm() {
         </div>
         <Button
           className="min-h-11 w-full px-5 sm:w-auto"
-          disabled={!confirmed || pending || !hydrated}
+          disabled={!typedRight || pending || !hydrated}
           type="submit"
           variant="destructive"
         >

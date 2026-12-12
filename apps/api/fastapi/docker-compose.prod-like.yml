@@ -1,0 +1,32 @@
+# ===========================================
+# FastAPI - production-like run (#2971)
+# ===========================================
+# Layered over docker-compose.yml by scripts/ops/api-prod-like.sh (or by hand,
+# see docs/api/development.md "Production parity"). It runs the API the way the
+# deploy compose runs it:
+#   - the code baked into the image, no source bind mounts (`docker inspect`
+#     shows no bind mounts on api, prestart, worker or nhc-worker);
+#   - the API starts with the Dockerfile CMD, so no --reload;
+#   - prestart does not `uv sync` at boot (PRESTART_SYNC off), as in production;
+#   - no `develop.watch` rebuild rules.
+# The workers keep their own commands, as in the deploy compose. Everything else
+# (migrations through prestart, Redis, memory limits) is the same as `pnpm start`.
+
+services:
+  prestart:
+    volumes: !reset []
+    environment:
+      PRESTART_SYNC: "0"
+
+  api:
+    volumes: !reset []
+    command: !reset null
+    develop: !reset null
+
+  worker:
+    volumes: !reset []
+
+  nhc-worker:
+    volumes: !reset []
+    # The command stays the local one: the image already holds gms-ingest, so its
+    # boot-time `uv sync` finds nothing to install.

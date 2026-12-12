@@ -1,8 +1,8 @@
 # GitHub environment protection: setup checklist (#970)
 
-**Status:** Partly applied. Checked through the GitHub API on 16 Nov 2026: `production` accepts only `v*` tags and has a required reviewer; `staging` accepts only the `staging` branch; `build` is limited; `staging-promotion`, `staging-monitoring` and `production-monitoring` exist. All of them have a branch limit as of 8 Dec 2026 except `production-backup` and `staging-backup`, which still have none  
+**Status:** Applied. Checked through the GitHub API on 11 Dec 2026: every environment has a branch or tag limit. `production` accepts only `v*` tags and has a required reviewer; `staging` only the `staging` branch; `build` only `dev`; `base-mirror` `dev`, `main` and `staging`; every other environment (including `production-backup`, `staging-backup`, `staging-promotion` and both monitoring environments) only `main`. The steps below are the record of how it was set up  
 **Owner:** Barrels Grenada engineering (the clicks are the repository owner's)  
-**Last updated:** 2026-11-16
+**Last updated:** 2026-12-11
 
 Deploy credentials already live in GitHub **environments**, not repository secrets.
 What is missing is a limit on which branch or tag may use each environment, and three
@@ -31,9 +31,8 @@ For each row choose **Deployment branches and tags → Selected branches and tag
 | `staging-monitoring` | `monitoring-daily.yml` (matrix `<env>-monitoring`) | `main` | the monitoring values that job reads |
 | `production-monitoring` | same | `main` | same |
 
-Do not set the repository variable `PROMOTE_STAGING_ENABLED` until the release that
-carries `promote-staging.yml` has reached `main` and the dry run in
-`staging-promotion-automation.md` has passed.
+`PROMOTE_STAGING_ENABLED` was set once the release carrying `promote-staging.yml`
+reached `main` (see `staging-promotion-automation.md`).
 
 ## 3. Optional secrets
 

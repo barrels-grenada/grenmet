@@ -19,10 +19,16 @@ async function loadSentry() {
     import("@sentry/nextjs"),
   ]);
   loaded.init({
-    dsn: readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"),
+    // The inlined build-time values are the fallback for the run-time ones.
+    dsn:
+      readPublicEnv("NEXT_PUBLIC_SENTRY_DSN") ??
+      process.env.NEXT_PUBLIC_SENTRY_DSN,
     environment:
-      readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ?? "development",
-    release: readPublicEnv("NEXT_PUBLIC_RELEASE"),
+      readPublicEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT") ??
+      process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ??
+      "development",
+    release:
+      readPublicEnv("NEXT_PUBLIC_RELEASE") ?? process.env.NEXT_PUBLIC_RELEASE,
     tracesSampleRate: 0,
     traceLifecycle: privacy.sentryTraceLifecycle,
     dataCollection: privacy.sentryDataCollection,

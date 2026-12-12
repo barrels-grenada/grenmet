@@ -25,6 +25,10 @@ from src.auth.config import auth_settings
 from src.auth.utils import create_access_token, verify_password
 from tests.factories import make_user
 
+# These tests are about what a change checks once allowed; the freshness gate has
+# its own tests in test_confirm_before_sensitive_changes.py (#3083).
+pytestmark = pytest.mark.usefixtures("skip_freshness_gate")
+
 type Handler = Callable[[httpx.Request], httpx.Response]
 
 PASSWORD_ROUTE = "/api/v1/auth/users/me/password"
@@ -61,7 +65,7 @@ def _listing_handler(calls: list[httpx.Request] | None = None) -> Handler:
 
 
 class _SlowTransport(httpx.AsyncBaseTransport):
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+    async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(5)
         return httpx.Response(200, text="")
 

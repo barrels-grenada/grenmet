@@ -80,7 +80,7 @@ async def _grant(client, actor, org, target_membership_id, role_key, **body):
 async def test_member_without_team_manage_is_refused_everywhere(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    _owner, lead, other, org = await _world(db_async)
     mid = (await _membership(db_async, org.id, other)).id
     headers = headers_for(lead, org.id)
     assert (
@@ -103,7 +103,7 @@ async def test_member_without_team_manage_is_refused_everywhere(
 async def test_owner_grants_lists_and_revokes_without_emails(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, _lead, other, org = await _world(db_async)
     mid = (await _membership(db_async, org.id, other)).id
     when = (utc_now() + timedelta(days=2)).isoformat() + "Z"
     created = await _grant(
@@ -122,7 +122,8 @@ async def test_owner_grants_lists_and_revokes_without_emails(
     assert [g["id"] for g in listed.json()] == [body["id"]]
     for response in (created, listed):
         assert "@" not in response.text
-        assert other.email not in response.text and owner.email not in response.text
+        assert other.email not in response.text
+        assert owner.email not in response.text
 
     dup = await _grant(async_client, owner, org, mid, "events-door")
     assert dup.status_code == 409
@@ -150,7 +151,8 @@ async def test_expired_grants_are_not_listed(
     listed = await async_client.get(
         f"{API}/members/{row.id}/grants", headers=headers_for(owner, org.id)
     )
-    assert listed.status_code == 200 and listed.json() == []
+    assert listed.status_code == 200
+    assert listed.json() == []
 
 
 async def test_lead_grants_only_bundles_they_hold_and_not_to_self(
@@ -366,13 +368,15 @@ async def test_removing_an_issuer_revokes_what_they_issued(
             .execution_options(populate_existing=True)
         )
     ).all()
-    assert rows and all(r.revoked_at is not None for r in rows)
+    assert rows
+    assert all(r.revoked_at is not None for r in rows)
     count_entry = await db_async.scalar(
         select(AuditEntry).where(
             AuditEntry.entity_id == org.id, AuditEntry.action == "revoke_issued_grants"
         )
     )
-    assert count_entry is not None and count_entry.actor_user_id == owner.id
+    assert count_entry is not None
+    assert count_entry.actor_user_id == owner.id
     # Audit: the removal's revocations name the person who removed them.
     updates = list(
         (
@@ -385,7 +389,8 @@ async def test_removing_an_issuer_revokes_what_they_issued(
             )
         ).all()
     )
-    assert updates and all(e.actor_user_id == owner.id for e in updates)
+    assert updates
+    assert all(e.actor_user_id == owner.id for e in updates)
 
 
 async def test_conflicts_map_to_409():
@@ -441,7 +446,7 @@ async def test_revoke_checks_authority_before_returning_a_revoked_grant(
 async def test_listing_is_limited_to_products_the_caller_manages(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, _lead, other, org = await _world(db_async)
     await _seed_grant(db_async, owner, org, other, "events-door")
     # A role of a product the organisation is not entitled to (retired or foreign).
     db_async.add(
@@ -500,7 +505,8 @@ TEAM = f"{API}/team"
 async def test_every_bundle_has_label_and_description():
     assert set(role_bundles.BUNDLE_COPY) == set(role_bundles.ROLE_BUNDLES)
     for role_key, (label, description) in role_bundles.BUNDLE_COPY.items():
-        assert label.strip() and description.strip(), role_key
+        assert label.strip(), role_key
+        assert description.strip(), role_key
 
 
 async def test_bundles_return_label_and_description(
@@ -521,7 +527,8 @@ async def test_bundles_return_label_and_description(
     assert {bundle["role_key"] for bundle in bundles} == entitled
     for bundle in bundles:
         label, description = role_bundles.BUNDLE_COPY[bundle["role_key"]]
-        assert bundle["label"] == label and bundle["description"] == description
+        assert bundle["label"] == label
+        assert bundle["description"] == description
 
 
 async def test_roster_for_team_manager_is_limited_to_their_products(
@@ -602,7 +609,7 @@ async def test_roster_marks_only_the_callers_own_row(
 async def test_roster_names_who_gave_each_grant(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, lead, _other, org = await _world(db_async)
     await _seed_grant(db_async, owner, org, lead, "events-team")
     lead_row = await _membership(db_async, org.id, lead)
 
@@ -648,7 +655,7 @@ async def test_roster_names_a_giver_who_has_since_been_removed(
 async def test_roster_refuses_plain_member_and_unknown_org(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, _, org = await _world(db_async)
+    _owner, lead, _, org = await _world(db_async)
     assert (
         await async_client.get(f"{TEAM}/members", headers=headers_for(lead, org.id))
     ).status_code == 403
@@ -696,7 +703,7 @@ async def test_roster_admin_sees_all_entitled_products_and_excludes_inactive(
 async def test_roster_excludes_invited_and_paginates(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, _lead, other, org = await _world(db_async)
     other_row = await _membership(db_async, org.id, other)
     other_row.status = "invited"
     await db_async.commit()
@@ -718,7 +725,8 @@ async def test_roster_excludes_invited_and_paginates(
         first.json()["data"][0]["membership_id"],
         second.json()["data"][0]["membership_id"],
     }
-    assert other_row.id not in ids and len(ids) == 2
+    assert other_row.id not in ids
+    assert len(ids) == 2
 
 
 async def test_team_me_capabilities(
@@ -763,7 +771,7 @@ async def test_product_keys_with_team_manage_are_safe_for_prefix_filter():
 async def test_roster_excludes_deactivated_accounts(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):
-    owner, lead, other, org = await _world(db_async)
+    owner, _lead, other, org = await _world(db_async)
     other.is_active = False
     await db_async.commit()
     response = await async_client.get(

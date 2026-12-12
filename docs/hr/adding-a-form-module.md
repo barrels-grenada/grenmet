@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GAA (institutional content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-20
+**Last updated:** 2026-12-11
 
 A repeatable recipe for turning a paper HR form into a FastAPI module, generalized
 from `src/hr/parking/` and `src/hr/absentee/`. Follow it whenever a new GAA/HR form
@@ -89,9 +89,9 @@ params. Delegate to `service`; never put business logic in the route.
 
 - `src/hr/register.py`: add `Mount("hr.<form>", "src.hr.<form>.router:router")` to `mounts`; add the same key to `MOUNT_ORDER` in `src/domains.py` where the route should appear in `openapi.json` (ADR-0031).
 - `src/hr/workflow/models.py`: add `WorkflowType.<FORM>`.
-- `src/hr/models.py` `ApprovalAuthority`: add `can_approve_<form>: bool = False` if it needs an approval gate.
+- Approval gates are permission keys and named approvers (`workflow/`). Do not add a `can_approve_<form>` flag: `ApprovalAuthority` flags are deprecated and read by nothing (#3244).
 - `src/hr/constants.py`: add `ERROR_<FORM>_NOT_FOUND` (+ any rule messages).
-- `alembic/env.py`: import the new model(s) so autogenerate sees them.
+- `src/model_registry.py`: add `"src.hr.<form>.models"` to `LEGACY_MODEL_MODULES`; `alembic/env.py` and the schema-drift test both read that list, so autogenerate sees the new tables.
 
 ## 7. Migration
 
@@ -99,8 +99,8 @@ params. Delegate to `service`; never put business logic in the route.
 docker compose exec api uv run --frozen --package fast-back alembic revision --autogenerate -m "hr <form>"
 ```
 
-Then **review the generated file** — autogenerate currently also surfaces unrelated
-pre-existing CAP-domain drift; strip those `cap.*` operations out. Hand-edit for the
+Then **review the generated file**: keep only your form's operations (strip anything
+unrelated it picked up). Hand-edit for the
 PostgreSQL enum gotchas below, then:
 
 ```bash

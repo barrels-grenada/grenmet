@@ -30,6 +30,11 @@ export type UserProfilePublic = {
   permissions?: string[];
   roster_preferences: RosterPreferencesPublic;
   leave: LeavePublic;
+  /**
+   * @description Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed.
+   * @deprecated
+   * @type object
+   */
   approval_authority: ApprovalAuthorityPublic;
   audit: ProfileAuditPublic;
 };

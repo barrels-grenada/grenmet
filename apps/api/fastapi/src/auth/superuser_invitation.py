@@ -101,6 +101,16 @@ async def _refuse_address(session: AsyncSession, email: str) -> None:
     user = await user_by_address(session, email)
     if user is not None and (not user.is_active or service.is_anonymised(user)):
         raise AppException("This address cannot be invited", 400)
+    if user is None:
+        # Acceptance creates the account, and account creation refuses a suppressed
+        # or erased address: refuse it now rather than after the code is sent.
+        from src.auth import modern_service
+        from src.notifications import service as notifications
+
+        if await notifications.is_suppressed(
+            session=session, email=email
+        ) or await modern_service._address_is_erased(session, email):
+            raise AppException("This address cannot be invited", 400)
 
 
 async def _check_rate(session: AsyncSession, inviter: User) -> None:

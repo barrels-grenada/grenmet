@@ -290,7 +290,8 @@ async def test_converted_hours_save_through_the_api_as_drafts_and_repeat_safely(
     reports = check([cells(c3=8), cells(c3=9)])
     assert [r.status for r in reports] == ["ready", "ready"]
     for report in reports:
-        assert report.workbook is not None and report.observed_at is not None
+        assert report.workbook is not None
+        assert report.observed_at is not None
         record = {
             "station_id": cl1_import.STATION_ID,
             "kind": "SYNOP",

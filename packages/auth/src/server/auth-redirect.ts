@@ -1,4 +1,5 @@
 import type { AuthConfig } from "../types";
+import { isCloudflareWorker } from "./cloudflare-worker";
 
 export function getSafeLocalReturnTo(
   returnTo: string | null | undefined
@@ -21,10 +22,15 @@ export function getSafeLocalReturnTo(
 }
 
 export function getRequestOrigin(requestHeaders: Headers): string {
+  // On Cloudflare Workers the forwarded-host and forwarded-proto headers come
+  // straight from the visitor. Cloudflare sets the Host to the name it routed,
+  // and a Worker is only reached over https.
+  const forwarded = !isCloudflareWorker();
   const host =
-    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+    (forwarded ? requestHeaders.get("x-forwarded-host") : null) ??
+    requestHeaders.get("host");
   const protocol =
-    requestHeaders.get("x-forwarded-proto") ??
+    (forwarded ? requestHeaders.get("x-forwarded-proto") : null) ??
     (host?.startsWith("localhost") ? "http" : "https");
 
   return host ? `${protocol}://${host}` : "http://localhost:3000";

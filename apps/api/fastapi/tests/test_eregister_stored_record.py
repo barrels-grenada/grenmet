@@ -53,7 +53,7 @@ def test_a_stored_keyed_dew_point_is_sent_in_the_csv_as_keyed() -> None:
     [
         {},
         {"total_correction_hpa": 0.0},
-        {name: 0.0 for name in AMOUNT_NAMES[:3]},
+        dict.fromkeys(AMOUNT_NAMES[:3], 0.0),
     ],
 )
 def test_station_settings_update_needs_every_amount(body: dict[str, float]) -> None:

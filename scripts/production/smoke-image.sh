@@ -52,6 +52,7 @@ case "$kind" in
     trap cleanup EXIT
     container=$(docker run -d -p "127.0.0.1::$port" \
       -e RESEND_API_KEY=ci-placeholder -e EMAILS_FROM_EMAIL=ci@example.test \
+      -e ACCOUNT_APP_URL=https://account.ci.example.test \
       -e PAYLOAD_SECRET=ci-only-placeholder-not-for-runtime-use \
       -e DATABASE_URL=postgresql://unused:unused@127.0.0.1:1/gms_cms "$image")
     address=$(docker port "$container" "$port/tcp")

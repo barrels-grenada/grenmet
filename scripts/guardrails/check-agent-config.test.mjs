@@ -313,7 +313,7 @@ test("skills-lock.json has no dangling entries and no orphaned external skill di
   }
 
   // Skills not in the lockfile are expected: repo-custom skills (api-change,
-  // gaa-admin-change, design-critique, refactoring-ui, stack-doctor) have no
+  // gaa-admin-change, refactoring-ui, stack-doctor) have no
   // upstream source, so they're never locked. This only catches the other direction: a locked skill whose
   // directory is gone.
 });

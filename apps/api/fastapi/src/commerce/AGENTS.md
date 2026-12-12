@@ -20,7 +20,7 @@
   - `commerce.catalogue.manage`: product, price, unit and favourite writes.
   - `commerce.settings.manage`: saving settings.
   - Owners and admins hold them implicitly. No role bundle grants them yet.
-- Access uses `grants.has_org_permission` (`dependencies.py`), which also requires the `commerce` entitlement row. `commerce` is not in `entitlements.PRODUCTS` (ADR-0029). Only a direct `org.organisation_app` row enables an organisation today.
+- Access uses `grants.has_org_permission` (`dependencies.py`), which also requires the `commerce` entitlement row. `commerce` is in `entitlements.PRODUCTS` (#3616), so the admin App access list offers it; it is in `NO_API_KEY_PRODUCTS`, so it has no API-key scopes (ADR-0029). Enabling `salesbus` or `shopkeeper` also enables `commerce` in the same transaction and audit (`BUNDLED_WITH`); switching the app off leaves `commerce` on.
 - Writes that create something require `Idempotency-Key` (ADR-0026). Units, sales and voids also take a client ID.
 - **Sales (online MVP, #2667; full design #2517):** `sales.py`. Tables `sale` (client-ID key, per-organisation `receipt_number` from `receipt_counter`, kind `sale`/`void`, totals, cash tendered and change, `request_hash`) and `sale_line` (product unit or custom amount, quantity, unit price charged, VAT rate). Routes: `POST /sales`, `GET /sales?date=` (one Grenada day, net total, voids subtract), `GET /sales/{sale_id}`, `POST /sales/{sale_id}/voids`. Selling needs `commerce.sell`; voiding needs `commerce.sales.void`. No stock movement yet (TODO #2515).
   - Prices: the till may override the catalogue price (MVP); each unit line also stores `catalogue_price_minor` at sale time, so an override is visible. Custom amounts carry the till's price.
@@ -58,7 +58,7 @@ Moved to its own module `src/salesbus` (#2996); see `src/salesbus/AGENTS.md`. Co
 - No superuser bypass. Services flush; routers commit.
 
 ## Not built yet (ADR-0063 section 7)
-Stock ledger, till sessions, offline sales and cash-up, credit, devices, links and trade documents, support grants, `shopkeeper` app registration, role bundles for commerce.
+Stock ledger, till sessions, offline sales and cash-up, credit, devices, links and trade documents, support grants, role bundles for the shop (`commerce-van-driver` is the only commerce bundle). The `shopkeeper` app is registered in `src/auth/apps.py` (default role `shopkeeper-member`).
 
 ## Decisions for the owner (allowed today)
 - VAT registration can be saved without a registration number.

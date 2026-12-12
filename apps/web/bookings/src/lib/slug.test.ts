@@ -21,7 +21,7 @@ describe("isBusinessSlug", () => {
     expect(isBusinessSlug(slug)).toBe(false);
   });
 
-  it.each(["studio", "signin", "auth", "api"])(
+  it.each(["studio", "signin", "auth", "api", "csp-report"])(
     "rejects the reserved slug %s",
     (slug) => {
       expect(isReservedSlug(slug)).toBe(true);

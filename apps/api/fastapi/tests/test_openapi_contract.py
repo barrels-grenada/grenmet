@@ -181,7 +181,8 @@ def test_the_synop_refusal_body_matches_its_documented_model() -> None:
     try:
         entries.require_valid_synop({"day": "123"}, observed)
     except HTTPException as exc:
-        assert exc.status_code == 422
+        refused_status = exc.status_code
+        assert refused_status == 422
         body = EregisterValidationError.model_validate({"detail": exc.detail})
     else:
         raise AssertionError("an invalid workbook must be refused")
@@ -287,12 +288,15 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         "export_gl_csv",
         # Printix organiser scan list: a streamed CSV download (printed numbers only).
         "export_org_scans_endpoint",
+        # GMS data exports (#2906): streamed CSV or JSON downloads.
+        "export_products",
+        "export_register_observations",
         # A booking's iCalendar file (text/calendar).
         "get_public_booking_ics",
         # A business's subscribed calendar feed (text/calendar, private cache).
         "get_public_calendar_feed",
     }
-    offenders = [
+    return [
         route.name
         for route in iter_route_contexts(application.routes)
         if isinstance(route.original_route, APIRoute)
@@ -301,7 +305,6 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         and route.response_model is None
         and route.name not in raw_response_exemptions
     ]
-    return offenders
 
 
 def test_model_guard_checks_nested_included_routers() -> None:

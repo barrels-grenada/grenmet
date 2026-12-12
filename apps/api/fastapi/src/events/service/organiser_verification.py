@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import User
+from src.exceptions import AppException
 from src.organisations import product_hooks, verification
 from src.organisations import service as organisations
 from src.organisations.models import (
@@ -233,7 +234,7 @@ async def organiser_follows(
         )
     else:
         action = "organiser.unverified"
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action=action,
@@ -241,6 +242,19 @@ async def organiser_follows(
         entity_id=str(organiser.id),
         organiser_id=organiser.id,
         summary={"verified": verified},
+    )
+
+
+async def _belongs_to(db: AsyncSession, user: User, organisation_id: str) -> bool:
+    return (
+        await db.scalar(
+            select(Membership.id).where(
+                Membership.organisation_id == organisation_id,
+                Membership.user_id == user.id,
+                Membership.status != MembershipStatus.REMOVED.value,
+            )
+        )
+        is not None
     )
 
 
@@ -252,14 +266,21 @@ async def decide(
     approve: bool,
     reason: str,
 ) -> schemas.VerificationCaseDetail:
-    """Approve or reject. 404 unless the organisation backs an Events organiser."""
+    """Approve or reject. 404 unless the organisation backs an Events organiser.
+
+    Approving is never done by someone who belongs to the organisation (403), and only
+    a superuser may approve a rejected one (409 for a key holder, checked under the
+    organisation's row lock)."""
     organisation, _ = await _load(db, organisation_id)
+    if approve and await _belongs_to(db, actor, organisation.id):
+        raise AppException("You cannot approve an organiser you belong to", 403)
     await apply_decision(
         db,
         actor,
         organisation.id,
         verified=approve,
         rejected=not approve,
+        refuse_rejected=approve and not actor.is_superuser,
         reason=reason,
     )
     await db.commit()
@@ -272,7 +293,7 @@ async def resubmit(db: AsyncSession, actor: User, organiser: Organiser) -> None:
     if organiser.organisation_id is None:
         raise EventsNotFound("Verification case not found")
     await organisations.resubmit_verification(db, actor, organiser.organisation_id)
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action="organiser.resubmitted",

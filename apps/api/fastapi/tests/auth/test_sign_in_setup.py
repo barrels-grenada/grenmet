@@ -24,6 +24,7 @@ from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.notifications.models import OutboundEmail
 from src.organisations.models import Membership, MembershipRole, MembershipStatus
 from src.utils.datetime import utc_now
+from tests.email_payload import payload_html
 from tests.factories import (
     assign_role,
     make_employee,
@@ -31,11 +32,10 @@ from tests.factories import (
     make_supervised_pair,
     make_user,
 )
-from tests.email_payload import payload_html
 
 BASE = "/api/v1/auth/onboarding"
 PASSWORD = "My-new-password-123!"
-MANAGE = "user.manage"
+MANAGE = "user.sign_in_setup.issue"
 ISSUE = {"identity_confirmed": True, "reason": "Work mailbox not live yet"}
 
 
@@ -101,7 +101,7 @@ async def test_issue_requires_an_mfa_verified_session(
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("db_async", "encryption_keys")
 async def test_issue_requires_an_enrolled_authenticator(async_client, db_async):
-    supervisor, employee, _, _ = await make_supervised_pair(db_async, MANAGE)
+    _supervisor, employee, _, _ = await make_supervised_pair(db_async, MANAGE)
     superuser = await make_user(db_async, superuser=True)
     superuser.totp_enabled = False
     await db_async.commit()
@@ -215,7 +215,7 @@ async def test_inactive_target_is_refused(async_client, db_async):
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("db_async", "encryption_keys")
 async def test_ended_employment_is_refused(async_client, db_async):
-    _, employee, dept, _ = await make_supervised_pair(db_async, MANAGE)
+    _, employee, _dept, _ = await make_supervised_pair(db_async, MANAGE)
     record = await db_async.scalar(
         select(EmploymentRecord).where(EmploymentRecord.user_id == employee.id)
     )
@@ -254,7 +254,8 @@ async def test_link_is_hashed_24_hours_and_no_store(async_client, db_async):
     token = token_from(issued)
     assert issued.headers["cache-control"] == "no-store"
     challenge = await db_async.get(AuthChallenge, modern_service.digest(token))
-    assert challenge is not None and challenge.token_hash != token
+    assert challenge is not None
+    assert challenge.token_hash != token
     assert challenge.purpose == sign_in_setup.PURPOSE
     remaining = challenge.expires_at - utc_now()
     assert timedelta(hours=23, minutes=59) < remaining <= timedelta(hours=24)
@@ -444,7 +445,8 @@ async def test_audit_names_ids_and_expiry_but_no_secret(async_client, db_async):
     assert issued.actor_user_id == supervisor.id
     for row in rows:
         text = str(row.changes)
-        assert token not in text and PASSWORD not in text
+        assert token not in text
+        assert PASSWORD not in text
         assert "@" not in text
         assert "expires_at" in text or row.action == "completed"
 
@@ -604,7 +606,7 @@ async def test_ordinary_staff_can_be_set_up_by_a_manager(async_client, db_async)
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("db_async", "encryption_keys")
 async def test_reason_required_when_the_person_email_works(async_client, db_async):
-    supervisor, employee, dept, _ = await make_supervised_pair(db_async, MANAGE)
+    supervisor, employee, _dept, _ = await make_supervised_pair(db_async, MANAGE)
     employee_id = employee.id
     headers = await mfa_headers(db_async, supervisor)
     no_reason = await issue_status(
@@ -683,23 +685,60 @@ async def test_invisible_characters_never_count_toward_the_reason(
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("db_async", "encryption_keys")
-async def test_no_reason_needed_when_email_is_unverified_or_setup_pending(
-    async_client, db_async
-):
+async def test_no_reason_needed_when_setup_is_pending(async_client, db_async):
     supervisor, _, dept, _ = await make_supervised_pair(db_async, MANAGE)
-    unverified = await make_employee(
-        db_async, user=await make_user(db_async, verified=False), department_id=dept.id
-    )
     pending_user = await make_user(db_async)
     pending_user.password_setup_pending = True
     await db_async.commit()
     pending = await make_employee(db_async, user=pending_user, department_id=dept.id)
+    response = await issue_status(
+        async_client,
+        await mfa_headers(db_async, supervisor),
+        pending.user_id,
+        {"identity_confirmed": True},
+    )
+    assert response.status_code == 201, response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("db_async", "encryption_keys")
+async def test_unverified_email_is_refused_for_a_manager_until_verified(
+    async_client, db_async
+):
+    supervisor, _, dept, _ = await make_supervised_pair(db_async, MANAGE)
+    person = await make_user(db_async, verified=False)
+    await make_employee(db_async, user=person, department_id=dept.id)
     headers = await mfa_headers(db_async, supervisor)
-    for target in (unverified.user_id, pending.user_id):
-        response = await issue_status(
-            async_client, headers, target, {"identity_confirmed": True}
-        )
-        assert response.status_code == 201, response.text
+    refused = await issue_status(
+        async_client, headers, person.id, {"identity_confirmed": True}
+    )
+    assert refused.status_code == 409
+    assert "hasn't confirmed their email" in refused.text
+    person.email_verified_at = utc_now()
+    await db_async.commit()
+    allowed = await issue_status(
+        async_client,
+        headers,
+        person.id,
+        {"identity_confirmed": True, "reason": "ten chars!!"},
+    )
+    assert allowed.status_code == 201, allowed.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("db_async", "encryption_keys")
+async def test_superuser_may_set_up_an_unverified_email(async_client, db_async):
+    _, _, dept, _ = await make_supervised_pair(db_async, MANAGE)
+    person = await make_user(db_async, verified=False)
+    await make_employee(db_async, user=person, department_id=dept.id)
+    superuser = await make_user(db_async, superuser=True)
+    response = await issue_status(
+        async_client,
+        await mfa_headers(db_async, superuser),
+        person.id,
+        {"identity_confirmed": True},
+    )
+    assert response.status_code == 201, response.text
 
 
 @pytest.mark.asyncio
@@ -835,7 +874,8 @@ async def test_confirm_revokes_sessions_keys_devices_and_identities_keeps_totp(
     )
     assert identities.all() == []
     key = await db_async.get(ApiKey, key_id)
-    assert key is not None and key.revoked_at is not None
+    assert key is not None
+    assert key.revoked_at is not None
 
 
 @pytest.mark.asyncio
@@ -928,7 +968,8 @@ async def test_reason_is_stored_but_masked_for_readers_without_view_sensitive(
     )
     masked = issued_reason(own)
     assert masked.masked is True
-    assert masked.new is None and masked.old is None
+    assert masked.new is None
+    assert masked.old is None
 
     superuser = await make_user(db_async, superuser=True)
     seen = await audit_service.list_history(

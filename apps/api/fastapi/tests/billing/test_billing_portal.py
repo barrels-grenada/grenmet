@@ -16,12 +16,12 @@ import pytest
 import stripe
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.billing import gateway as gateway_module
 from src.billing.config import BillingConfig
 from src.billing.exceptions import (
     BillingLiveModeRefusedError,
     BillingProviderError,
 )
-from src.billing import gateway as gateway_module
 from src.billing.gateway import StripeSdkGateway
 from src.billing.models import Customer
 from src.bookings.config import bookings_settings
@@ -250,7 +250,7 @@ def _portal_client(
 
     class Sessions:
         def create(
-            self, params: dict[str, Any], options: dict[str, Any] | None = None
+            self, params: dict[str, Any], _options: dict[str, Any] | None = None
         ) -> SimpleNamespace:
             state.calls.append(params)
             if queued:

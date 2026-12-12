@@ -172,8 +172,8 @@ def test_every_table_action_is_declared_once() -> None:
 
 
 def test_named_groups() -> None:
-    assert transitions.ORDER_ENDED == {OS.EXPIRED, OS.REFUNDED}
-    assert transitions.TICKET_ENDED == {TS.CANCELLED, TS.REFUNDED}
+    assert {OS.EXPIRED, OS.REFUNDED} == transitions.ORDER_ENDED
+    assert {TS.CANCELLED, TS.REFUNDED} == transitions.TICKET_ENDED
     assert transitions.values_of(transitions.TICKET_ENDED) == ["cancelled", "refunded"]
 
 

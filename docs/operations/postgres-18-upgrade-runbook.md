@@ -1,8 +1,8 @@
 # PostgreSQL 18 upgrade and restore-drill runbook
 
-**Status:** Stage 2 (staging) done 2026-11-14. Stage 3 (production) not done; production is still on 17  
+**Status:** Stage 1 done: the restore drill runs on PostgreSQL 18 by default and passed on production dumps on 14 Nov, 22 Nov and 2 Dec 2026. Stage 2 (staging) done 2026-11-14. Stage 3 (production) not done; production is still on 17 (`CORE_POSTGRES_IMAGE`, checked 11 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 The operator steps and stop rules for moving the core database from PostgreSQL 17
 to 18 (issue #926 for the drill, issue #1024 item 4 for this runbook). The plan, the
@@ -51,8 +51,11 @@ production needs `ALTER EXTENSION postgis UPDATE` unless PostGIS is installed fi
 4. Run it a second time with `api_check` on once the first passes
    ([restore drill](restore-drill.md#optional-api-check)).
 5. If either run fails, or the dumps cannot be read by the 18 `pg_restore`, stop and
-   ask the owner. Whether `restore-drill.py` itself is clean on 18 is not yet
-   checked; a failure caused by the drill script is also a stop.
+   ask the owner. A failure caused by the drill script is also a stop.
+
+The drill has passed on 18 against production dumps (run 43600389622 on 14 Nov 2026,
+then 22 Nov and the scheduled run of 2 Dec 2026). The `api_check` run (step 4) has not
+been done.
 
 ## Stage 2: staging rehearsal
 
@@ -101,9 +104,8 @@ upgrade. Record every phase's time from the run summary.
 
 ## Gaps
 
-- The drill passed against real backups on 4 and 9 Nov 2026 but has not been run on PostgreSQL 18
-  ([launch checklist](launch-checklist.md#restore-drill)); the read-only Spaces key is
-  an owner action.
+- The drill has passed on PostgreSQL 18 against production dumps (stage 1), but never
+  with `api_check` ([restore drill](restore-drill.md#optional-api-check)).
 - `pg_upgrade` is unchecked. The upgrade script has run on real data once, on staging
   (2026-11-14); no separate check of the CMS on 18 is recorded beyond that run's smoke
   checks.

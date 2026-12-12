@@ -13,11 +13,15 @@ import { type ActionState, IDLE } from "@/lib/studio-action-state";
 export interface StartSubscriptionButtonProps {
   label: "Start subscription" | "Continue checkout";
   orgSlug: string;
+  premium?: boolean;
+  staffLogins?: number;
 }
 
 export function StartSubscriptionButton({
   label,
   orgSlug,
+  premium = false,
+  staffLogins = 1,
 }: StartSubscriptionButtonProps) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(
     startSubscriptionAction,
@@ -27,6 +31,8 @@ export function StartSubscriptionButton({
   return (
     <form action={formAction} className="space-y-3">
       <input name="orgSlug" type="hidden" value={orgSlug} />
+      <input name="staffLogins" type="hidden" value={staffLogins} />
+      <input name="premium" type="hidden" value={premium ? "1" : "0"} />
       <Button
         className="min-h-11 w-full sm:w-auto"
         disabled={pending}

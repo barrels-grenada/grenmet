@@ -1,8 +1,8 @@
 # Domain security runbook
 
-**Status:** Active runbook. DNSSEC is active on `eugine.me` (DS record published, checked 8 Dec 2026); `barrels.gd` and `weather.gd` still to do. The other owner actions are not confirmed  
+**Status:** Active runbook. Public DNS on 11 Dec 2026: DNSSEC validates on `eugine.me` (DS published); `barrels.gd` and `weather.gd` have no DS record and no CAA record. The registrar and account items cannot be read from DNS and are not confirmed  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 One checklist for `barrels.gd`, `weather.gd` and `eugine.me`. Each step says
 **why**, what to click or type, how to **verify** and how to **undo**. Items
@@ -18,12 +18,12 @@ in for real values.
 
 | Domain | DNS host | Mail today | Mail wanted |
 | --- | --- | --- | --- |
-| `barrels.gd` | Cloudflare | Sends through Resend; unfinished Microsoft 365 setup | Send **and receive** (owner decision) |
-| `eugine.me` | Cloudflare | None known | Probably none (owner to confirm) |
-| `weather.gd` | **Unverified** (not recorded in this repo) | **Unverified** | Owner and GMS to confirm |
+| `barrels.gd` | Cloudflare | Sends through Resend; receives through Cloudflare Email Routing (forwarding, e.g. `support@barrels.gd`); an unfinished Microsoft 365 verification record remains | Send **and receive** (owner decision) |
+| `eugine.me` | Cloudflare | Receives through Cloudflare Email Routing | Owner to confirm |
+| `weather.gd` | Amazon Route 53 (public NS records, 11 Dec 2026) | Microsoft 365 (MX `weather-gd.mail.protection.outlook.com`) | GMS owns it; confirm with GMS before any change |
 
 `weather.gd` is a GMS public domain served by the production stack (see
-[weather.gd go-live](../weather-gd-golive.md)). Confirm who holds its registrar
+[weather.gd go-live](../archive/weather-gd-golive.md)). Confirm who holds its registrar
 account and whether GMS staff receive mail on it **before** changing its mail
 records. Test, seed, example and CI email data use reserved names
 (`example.com` addresses, `.invalid`/`.test` hosts), so tests never imply mail to
@@ -61,17 +61,18 @@ registrar holds each; `barrels.gd` previously listed OnlyDomains nameservers).
 
 ## 2. Cloudflare account 2FA
 
-Cloudflare reported 2FA **disabled** on 5 October 2026. Turn it on first; see
-the [account 2FA checklist](account-2fa-checklist.md#cloudflare).
+Turn it on first if it is not already on; see the
+[account 2FA checklist](account-2fa-checklist.md#cloudflare).
 
 ## 3. DNSSEC
 
 **Why:** stops attackers forging DNS answers for your domain.
 
 Cloudflare signing is on for `barrels.gd` and `eugine.me`; the DS record must
-be added **at the registrar**. Follow the exact values and steps in
+be added **at the registrar** (done for `eugine.me`, still missing for `barrels.gd`
+on 11 Dec 2026). Follow the exact values and steps in
 [domain configuration](domain-configuration.md#owner-finish-dnssec-at-each-registrar).
-For `weather.gd`, enable DNSSEC in whichever DNS host serves it, then add its DS
+For `weather.gd`, enable DNSSEC in Route 53 (its DNS host), then add its DS
 record at its registrar.
 
 **Verify:**
@@ -106,7 +107,7 @@ for your domain unless it is on your list. It blocks mis-issued certificates.
 
 | Domain | Who issues today | Records to add |
 | --- | --- | --- |
-| `barrels.gd` | Traefik (Let's Encrypt) on DigitalOcean; Cloudflare Pages for the homepage | `0 issue "letsencrypt.org"` |
+| `barrels.gd` | Cloudflare edge certificates for every proxied host, Pages and Workers domain; Traefik (Let's Encrypt) for the origin certificate behind the proxy | `0 issue "letsencrypt.org"` plus Cloudflare's CAs (below) |
 | `eugine.me` | Vercel | `0 issue "letsencrypt.org"` |
 | `weather.gd` | Traefik (Let's Encrypt) | `0 issue "letsencrypt.org"` |
 
@@ -120,7 +121,7 @@ Check Vercel's current docs or the issuer of the live certificate:
 echo | openssl s_client -connect barrels.gd:443 -servername barrels.gd 2>/dev/null | openssl x509 -noout -issuer
 ```
 
-**Only when you turn on Cloudflare proxying (orange cloud):** Cloudflare's own
+**Cloudflare proxying (orange cloud) is on for `barrels.gd`**, so Cloudflare's own
 edge certificates need their CAs listed too, including wildcard issuance. The
 expected names are `pki.goog` (Google Trust Services), `letsencrypt.org`,
 `ssl.com` and possibly `sectigo.com`, each as `issue` and `issuewild`.
@@ -147,10 +148,13 @@ show a valid certificate.
 
 ### What exists today
 
+Public DNS on 11 Dec 2026:
+
 | Record | Purpose |
 | --- | --- |
-| TXT `@` `MS=ms<number>` | Microsoft 365 domain verification |
-| MX `@` `ms<number>.msv1.invalid` | Microsoft's placeholder; **receives nothing** |
+| TXT `@` `MS=ms<number>` | Microsoft 365 domain verification, left from an unfinished setup |
+| MX `@` `route1/2/3.mx.cloudflare.net` | Cloudflare Email Routing: inbound mail is forwarded (for example `support@barrels.gd`) |
+| TXT `@` `v=spf1 include:_spf.mx.cloudflare.net ~all` | Apex SPF for Cloudflare Email Routing |
 | TXT `resend._domainkey` | Resend DKIM signing key |
 | MX and TXT (SPF) on `send.barrels.gd` | Resend bounce handling and SPF for Resend's envelope sender |
 | TXT `_dmarc` `p=none` | DMARC in monitoring mode |
@@ -166,12 +170,15 @@ From domain (`barrels.gd`):
   relaxed alignment, `send.barrels.gd` and `barrels.gd` share an organizational
   domain, so this aligns too.
 
-So the apex SPF only has to list Microsoft 365. Do **not** add Resend or Amazon
+So the apex SPF only has to list whatever handles apex mail: Cloudflare Email
+Routing today, Microsoft 365 if you move to it. Do **not** add Resend or Amazon
 SES to the apex, and do not touch the `send` records.
 
-### Finish Microsoft 365 (inbound and outbound mail)
+### Optional: move to Microsoft 365 mailboxes
 
-Prerequisite: an active Microsoft 365 subscription with at least one licensed
+Only if the owner wants real mailboxes instead of forwarding. Moving the MX
+replaces Cloudflare Email Routing, so set up every forwarded address as a
+mailbox or alias first. Prerequisite: an active Microsoft 365 subscription with at least one licensed
 mailbox. **Unverified:** that the tenant behind the existing `MS=` record still
 exists and is the one you want; if not, start from a new tenant and replace the
 `MS=` value with the new one.
@@ -179,7 +186,8 @@ exists and is the one you want; if not, start from a new tenant and replace the
 1. **Microsoft 365 admin center → Settings → Domains → barrels.gd → Continue
    setup.** Choose **Add your own DNS records**. Microsoft shows the exact values
    for your tenant; copy those, not the examples below.
-2. **MX (receive mail).** Delete the `msv1.invalid` MX. Add MX `@` →
+2. **MX (receive mail).** Delete the Cloudflare Email Routing MX records (or
+   disable Email Routing). Add MX `@` →
    `<tenant-key>.mail.protection.outlook.com`, priority `0`. **Why:** tells the
    world to deliver `@barrels.gd` mail to Microsoft.
 3. **Autodiscover.** Add CNAME `autodiscover` → `autodiscover.outlook.com`,
@@ -223,9 +231,9 @@ Then send three test emails:
 3. Trigger an app email that goes through Resend (for example a password reset on
    staging) to Gmail and check **Show original** again: DKIM and DMARC `PASS`.
 
-**Undo:** import your zone export, or put back the old MX
-(`ms<number>.msv1.invalid`) and remove the new MX, autodiscover, SPF and DKIM
-records. Mail sent to `@barrels.gd` while MX points nowhere bounces.
+**Undo:** import your zone export, or put back the Cloudflare Email Routing MX
+and SPF records and remove the new MX, autodiscover, SPF and DKIM records. Mail
+sent to `@barrels.gd` while MX points nowhere bounces.
 
 ### DMARC staged rollout for `barrels.gd`
 
@@ -235,10 +243,12 @@ stages so you never block your own mail.
 
 | Stage | When | `_dmarc` TXT value | What to watch before moving on |
 | --- | --- | --- | --- |
-| 1. Monitor | Now; after Microsoft 365 is live, run at least **2 to 4 weeks** | `v=DMARC1; p=none; rua=mailto:<report address>; fo=1` | Every legitimate sender (Microsoft 365, Resend, anything else you find) shows **pass**. Investigate any unknown source |
+| 1. Monitor | Now (the current record has no `rua`, so add one); run at least **2 to 4 weeks** | `v=DMARC1; p=none; rua=mailto:<report address>; fo=1` | Every legitimate sender (Microsoft 365, Resend, anything else you find) shows **pass**. Investigate any unknown source |
 | 2. Quarantine | After a clean stage 1 | `v=DMARC1; p=quarantine; pct=25; rua=mailto:<report address>` then `pct=100` after 1 week | No legitimate mail failing; app emails still reach inboxes; no complaints of mail in spam |
 | 3. Reject | After **2 to 4 clean weeks** of quarantine at 100% | `v=DMARC1; p=reject; sp=reject; rua=mailto:<report address>` | Keep reading reports monthly |
 
+- Legitimate senders today: Resend (DKIM aligned) and Cloudflare Email Routing
+  forwarding (which rewrites the envelope; check its reports in stage 1).
 - **Report address:** Cloudflare → zone → **Email → DMARC Management → Enable**
   gives you a `rua` address and a dashboard, so you do not have to read XML.
   **Unverified:** the exact menu name.
@@ -257,8 +267,9 @@ the TTL.
 
 ## 7. Lock down domains that send no mail
 
-Use this for `eugine.me` once you confirm it sends and receives no mail, and for
-`weather.gd` **only** after GMS confirms nobody uses `@weather.gd` mailboxes.
+Use this only for a domain that sends and receives no mail. On 11 Dec 2026 none
+of the three qualifies: `eugine.me` receives through Cloudflare Email Routing and
+`weather.gd` receives through Microsoft 365.
 If unsure, ask first: these records make all mail for the domain bounce.
 
 **Why:** a domain with no mail records can still be forged in phishing email.
@@ -293,11 +304,11 @@ dig +short TXT _dmarc.eugine.me @1.1.1.1
 | Registrar 2FA | ☐ | ☐ | ☐ |
 | Registrar lock and auto-renew | ☐ | ☐ | ☐ |
 | DNSSEC active | ☐ | ☐ | ☐ |
-| Wildcards replaced | ☐ | n/a | ☐ (check) |
+| Wildcards kept (section 4) | ☐ | n/a | n/a |
 | CAA | ☐ | ☐ | ☐ |
-| Mail: Microsoft 365 finished | ☐ | n/a | n/a |
-| DMARC at `reject` | ☐ (staged) | ☐ (lockdown) | ☐ (lockdown or staged) |
-| Null MX and `-all` SPF | n/a | ☐ | ☐ (only if no mail) |
+| Mail decision (forwarding or Microsoft 365) | ☐ | n/a | n/a (GMS) |
+| DMARC at `reject` | ☐ (staged) | ☐ (staged) | ☐ (GMS, staged) |
+| Null MX and `-all` SPF | n/a | n/a (receives mail) | n/a (receives mail) |
 
 ## Related
 

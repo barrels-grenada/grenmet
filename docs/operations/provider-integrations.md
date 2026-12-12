@@ -1,11 +1,9 @@
 # Provider integrations: development, staging and production
 
-**Status:** Active reference — configuration prepared; live acceptance pending  
+**Status:** Active reference. Production monitoring is live (see [analytics and monitoring](analytics-monitoring.md)); the dated evidence below is kept as an audit trail  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-11  
 
-Status: repository configuration prepared; account-side setup and live acceptance
-remain pending. No VM, DNS, account subscription or deployment was changed.
 Staging and production use separate DigitalOcean VMs, confirmed by operator SSH
 output on 2026-09-10:
 
@@ -34,8 +32,9 @@ Both hosts reported a pending restart in September; plan maintenance after
 confirming services, backups and recovery access. On 2026-11-14 neither host had
 a reboot pending.
 
-Current repository domains are `*.staging.barrels.gd` and `*.barrels.gd`;
-confirm the GMS public aliases before changing DNS. GAA/GMS and Barrels products
+Current repository domains are `*.staging.barrels.gd` and `*.barrels.gd`, behind the
+Cloudflare proxy ([Cloudflare proxy](cloudflare-proxy.md)); confirm the GMS public
+aliases before changing DNS. GAA/GMS and Barrels products
 must retain separate ownership, reporting and access boundaries.
 
 ## Current rollout
@@ -69,8 +68,8 @@ proof. Current deployment blockers and monitor IDs are in that rollout record.
 
 ## Evidence from this workspace
 
-- Sentry covers all eight web apps (auth, cms, docs, events, gaa-admin, gms,
-  mbia, signal), FastAPI and the CAP worker (2026-09-23). Each web app has
+- On 2026-09-23 Sentry covered the eight web apps of that time (auth, cms, docs, events, gaa-admin, gms,
+  mbia, signal), FastAPI and the CAP worker; apps added since carry the same `instrumentation-client.ts` set-up. Each web app has
   `global-error.tsx` and, except cms, a root route `error.tsx`; gaa-admin also
   has `(admin)/error.tsx`. Caught-and-handled failures call each app's `src/lib/report-error.ts`
   (shared rule: `@barrelsgd/ui/lib/report-error`); the CMS reports Payload 5xx errors through a
@@ -89,10 +88,12 @@ proof. Current deployment blockers and monitor IDs are in that rollout record.
   locals and request bodies. This trades diagnostic detail for content minimisation;
   source maps and local reproduction remain important. Custom SDK integrations,
   attachments and new event channels need their own review before enabling.
-- GitHub staging and production contain Sentry upload tokens and environment DSNs.
-  Neither environment listed PostHog, GA, Cloudflare or DigitalOcean management
-  credentials during this audit. Staging has Spaces credentials; production did
-  not list them. This is metadata evidence, not proof of the VMs' runtime settings.
+- GitHub staging and production contain Sentry upload tokens and environment DSNs,
+  `NEXT_PUBLIC_POSTHOG_KEY` and `CLOUDFLARE_API_TOKEN` (names re-read 2026-12-11).
+  Staging has the Spaces write credentials; production has the read-only
+  `DO_SPACES_READ_*` pair (the write key lives in `production-backup`). Neither lists
+  a GA or DigitalOcean management credential. This is metadata evidence, not proof
+  of the VMs' runtime settings.
 - Resend sending secrets exist in both GitHub environments. Local PostHog keys
   exist in four apps. No local Sentry DSN was configured in the inspected files.
 - API rate limiting, container readiness/health checks, worker heartbeat and

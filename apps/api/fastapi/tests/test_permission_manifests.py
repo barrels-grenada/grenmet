@@ -54,6 +54,8 @@ _KEY_CALLS = frozenset(
         "require_org_permission",
         "require_org_any_permission",
         "require_org_permission_or_staff",
+        "require_global_permission",
+        "require_global_permission_step_up",
     }
 )
 # Keyword arguments that hold a permission key or a tuple of them.
@@ -142,7 +144,7 @@ def _undeclared(catalogue: Iterable[PermissionDef]) -> dict[str, list[str]]:
 
 
 def test_the_catalogue_is_the_manifests_keys() -> None:
-    assert PERMISSIONS == permission_catalogue(DOMAINS)
+    assert permission_catalogue(DOMAINS) == PERMISSIONS
     assert len(ALL_PERMISSION_KEYS) == len(PERMISSIONS)
 
 
@@ -261,14 +263,14 @@ def test_every_manifest_on_disk_is_declared() -> None:
     assert [domain.name for domain in declared_domains()] == on_disk
     # Every manifest is registered today; switching one off is deliberate.
     assert sorted(domain.name for domain in DOMAINS) == on_disk
-    assert DECLARED_PERMISSIONS == permission_catalogue(declared_domains())
+    assert permission_catalogue(declared_domains()) == DECLARED_PERMISSIONS
 
 
 def test_bindings_come_from_every_declared_manifest() -> None:
     """A key keeps its binding whether or not its module is switched on."""
-    assert ORGANISATION_BOUND_KEYS == {
+    assert {
         p.key for p in DECLARED_PERMISSIONS if p.binding == "organisation"
-    }
+    } == ORGANISATION_BOUND_KEYS
     off = next(d for d in DOMAINS if d.name == ORG_BOUND_OFF)
     own_org = {p.key for p in off.permissions if p.binding == "organisation"}
     assert ORG_BOUND_KEY in own_org
@@ -414,7 +416,8 @@ def test_the_app_boots_and_fails_closed_with_modules_switched_off(
         if d.name in boot_script.SWITCHED_OFF
         for p in d.permissions
     }
-    assert ORG_BOUND_KEY in off and "janitorial.view" in off
+    assert ORG_BOUND_KEY in off
+    assert "janitorial.view" in off
 
     # It starts, with exactly the switched-off modules' keys gone.
     active = set(boot["active"])
@@ -442,7 +445,8 @@ def test_the_app_boots_and_fails_closed_with_modules_switched_off(
     # Fail closed. The control key (an active staff key) is granted by the same
     # user, role and stubbed role resolver, so each False comes from the binding.
     control = boot_script.CONTROL_KEY
-    assert control in active and control not in ORGANISATION_BOUND_KEYS
+    assert control in active
+    assert control not in ORGANISATION_BOUND_KEYS
     for check in ("superuser", "staff", "staff_role"):
         assert boot[check] == {ORG_BOUND_KEY: False, control: True}, check
     assert boot["editor_hides"] is True

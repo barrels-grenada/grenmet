@@ -1,0 +1,104 @@
+/**
+ * The maintained public sites the read-only smoke covers (#2903, checklist
+ * point 5 of #2872). The one place their hosts live.
+ *
+ * - "staging": a Docker-stack app; the host is `<app>.<STAGING_DOMAIN>`, so the
+ *   run follows the staging pipeline (docs/ports.md, "Served by the
+ *   DigitalOcean stack").
+ * - "pages": a Cloudflare Pages site with no staging host (docs/ports.md,
+ *   "Hosted on Cloudflare Pages"); production is read, GET only. These run
+ *   in the non-gating production-sites job, never in the release gate (#3306),
+ *   and match on the page title and the main landmark, not on copy.
+ */
+export interface SitePage {
+  /** Required response content type for a non-HTML resource. */
+  contentType?: RegExp;
+  /** The level-1 heading; omitted for a non-HTML resource. */
+  heading?: RegExp;
+  path: string;
+  /**
+   * The page title, for the production Pages sites. A title carries the site
+   * name, not marketing copy, so a copy change does not break the check (#3306).
+   */
+  title?: RegExp;
+}
+
+export type SiteHost =
+  | { kind: "staging"; app: string }
+  | { kind: "pages"; origin: string };
+
+export interface Site {
+  home: SitePage;
+  host: SiteHost;
+  inner: SitePage;
+  name: string;
+}
+
+export const SITES: Site[] = [
+  {
+    name: "barrels.gd",
+    host: { kind: "pages", origin: "https://barrels.gd" },
+    home: { path: "/", title: /barrels/iu },
+    inner: { path: "/services/", title: /barrels grenada/iu },
+  },
+  {
+    name: "Commit",
+    host: { kind: "pages", origin: "https://commit.barrels.gd" },
+    home: { path: "/", title: /commit/iu },
+    // Commit is one page; its other public page is the feed.
+    inner: { path: "/feed.xml", contentType: /xml/iu },
+  },
+  {
+    name: "Babydoll",
+    host: { kind: "pages", origin: "https://babydollbeautybar.com" },
+    home: { path: "/", title: /babydoll beauty bar/iu },
+    inner: { path: "/services", title: /babydoll beauty bar/iu },
+  },
+  {
+    name: "docs",
+    host: { kind: "staging", app: "docs" },
+    home: { path: "/", heading: /met office documentation/iu },
+    inner: {
+      path: "/authentication",
+      heading: /signing in and account security/iu,
+    },
+  },
+  {
+    // "/admin" sends a signed-out visitor to the Barrels sign-in; the CMS has
+    // no public page of its own.
+    name: "CMS",
+    host: { kind: "staging", app: "cms" },
+    home: { path: "/admin", heading: /sign in with your barrels account/iu },
+    inner: { path: "/signin", heading: /sign in with your barrels account/iu },
+  },
+  {
+    name: "Elections",
+    host: { kind: "pages", origin: "https://elections.barrels.gd" },
+    home: { path: "/", title: /elections grenada/iu },
+    inner: { path: "/learn", title: /elections grenada/iu },
+  },
+  {
+    name: "MBIA",
+    host: { kind: "staging", app: "mbia" },
+    home: { path: "/", heading: /gateway to the spice of the caribbean/iu },
+    inner: { path: "/contact", heading: /contact us/iu },
+  },
+  {
+    name: "Signal",
+    host: { kind: "staging", app: "signal" },
+    home: { path: "/", heading: /daily signal|the latest from signal/iu },
+    inner: { path: "/about", heading: /from grenada\. for curious minds/iu },
+  },
+];
+
+/**
+ * Console errors that are known third-party noise. Each entry needs a reason;
+ * add none without one. `pattern` is tested against "<message> <source url>".
+ */
+export const CONSOLE_ERROR_ALLOWLIST: { pattern: RegExp; reason: string }[] = [
+  {
+    pattern: /challenges\.cloudflare\.com\/cdn-cgi\/challenge-platform/u,
+    reason:
+      "Cloudflare Turnstile's own iframe logs its internal state through console.error (format strings such as '%c%d font-size:0') in headless Chrome; it is not an app error.",
+  },
+];

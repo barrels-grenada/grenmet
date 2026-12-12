@@ -51,36 +51,12 @@ EMAIL_CHANGE_PROOF_CODE = "email_change_proof_required"
 
 
 class EmailChangeProofRequiredError(AppException):
-    """400: changing the account email needs the current password (or, for an account
-    with no password, a code sent to the current address)."""
-
-    def __init__(self, *, by_code: bool) -> None:
-        if by_code:
-            reason = "Request a code to your current email address, then enter it"
-        else:
-            reason = "Enter your current password"
-        super().__init__(
-            f"{EMAIL_CHANGE_PROOF_CODE}: {reason} to change your email address.",
-            status.HTTP_400_BAD_REQUEST,
-        )
-
-
-class CurrentPasswordIncorrectError(AppException):
-    """400: the current password given to change the account email is wrong."""
+    """400: changing the account email needs the code sent to the new address."""
 
     def __init__(self) -> None:
         super().__init__(
-            "Your current password is not correct.", status.HTTP_400_BAD_REQUEST
-        )
-
-
-class EmailChangeUsesPasswordError(AppException):
-    """400: this account signs in with a password, so a code is not the proof."""
-
-    def __init__(self) -> None:
-        super().__init__(
-            "This account signs in with a password. Enter your current password to "
-            "change your email address.",
+            f"{EMAIL_CHANGE_PROOF_CODE}: Enter the 6-digit code we sent to the new "
+            "address to change your email address.",
             status.HTTP_400_BAD_REQUEST,
         )
 

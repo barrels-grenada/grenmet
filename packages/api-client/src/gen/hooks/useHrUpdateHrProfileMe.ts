@@ -17,6 +17,7 @@ import type {
   HrUpdateHrProfileMeStatus401,
   HrUpdateHrProfileMeStatus403,
   HrUpdateHrProfileMeStatus404,
+  HrUpdateHrProfileMeStatus409,
   HrUpdateHrProfileMeStatus422,
 } from "../models/HrUpdateHrProfileMe.js";
 
@@ -35,6 +36,7 @@ export function hrUpdateHrProfileMeMutationOptions<TContext = unknown>(
       | HrUpdateHrProfileMeStatus401
       | HrUpdateHrProfileMeStatus403
       | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus409
       | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
@@ -64,6 +66,7 @@ export function useHrUpdateHrProfileMe<TContext>(
         | HrUpdateHrProfileMeStatus401
         | HrUpdateHrProfileMeStatus403
         | HrUpdateHrProfileMeStatus404
+        | HrUpdateHrProfileMeStatus409
         | HrUpdateHrProfileMeStatus422
       >,
       HrUpdateHrProfileMeOptions,
@@ -87,6 +90,7 @@ export function useHrUpdateHrProfileMe<TContext>(
       | HrUpdateHrProfileMeStatus401
       | HrUpdateHrProfileMeStatus403
       | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus409
       | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
@@ -99,6 +103,7 @@ export function useHrUpdateHrProfileMe<TContext>(
       | HrUpdateHrProfileMeStatus401
       | HrUpdateHrProfileMeStatus403
       | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus409
       | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
@@ -116,6 +121,7 @@ export function useHrUpdateHrProfileMe<TContext>(
       | HrUpdateHrProfileMeStatus401
       | HrUpdateHrProfileMeStatus403
       | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus409
       | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,

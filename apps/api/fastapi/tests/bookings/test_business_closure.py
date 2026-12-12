@@ -169,7 +169,8 @@ async def test_closure_removes_every_providers_slots_on_its_days_only(
     salon = await _salon(db_async, async_client)
     monday_before = await _slots(async_client, salon, MONDAY, MONDAY)
     tuesday_before = await _slots(async_client, salon, TUESDAY, TUESDAY)
-    assert monday_before and tuesday_before
+    assert monday_before
+    assert tuesday_before
 
     created = await _close(async_client, salon.headers, MONDAY, MONDAY)
     assert created.status_code == 201, created.text
@@ -352,7 +353,8 @@ async def test_overlapping_closures_each_hold_until_removed(
     salon = await _salon(db_async, async_client)
     week = await _close(async_client, salon.headers, MONDAY, TUESDAY)
     tuesday = await _close(async_client, salon.headers, TUESDAY, TUESDAY)
-    assert week.status_code == 201 and tuesday.status_code == 201
+    assert week.status_code == 201
+    assert tuesday.status_code == 201
 
     assert await _slots(async_client, salon, TUESDAY, TUESDAY) == []
     removed = await async_client.delete(

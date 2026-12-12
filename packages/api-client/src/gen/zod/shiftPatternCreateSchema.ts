@@ -6,7 +6,7 @@
 import * as z from "zod";
 
 export const shiftPatternCreateSchema = z.object({
-  siteId: z.int(),
+  siteId: z.int().min(1).max(2147483647),
   name: z.string().min(1).max(100),
   startsAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   endsAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),

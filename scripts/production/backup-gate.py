@@ -2,7 +2,8 @@
 """Pre-migration backup gate: is the newest nightly backup of every database fresh?
 
 Reads the object keys the scheduled backup (backup-database.yml) writes to
-production/YYYY/MM/DD/<database>_<YYYYMMDD_HHMMSS>.dump and reuses the discovery
+production/YYYY/MM/DD/<database>_<YYYYMMDD_HHMMSS>.dump.age (age-encrypted since
+#2356; older objects end in .dump) and reuses the discovery
 logic of restore-drill.py (discover_daily). It never downloads a dump, never prints
 credentials or the endpoint, and only needs list permission on the bucket.
 

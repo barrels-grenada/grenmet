@@ -5,11 +5,14 @@ import uuid
 import jwt
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import apps, service, totp
+from src.auth import apps, service
 from src.auth.config import auth_settings
 from src.auth.exceptions import SignInAgainError
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
+from src.auth.permissions import TWO_STEP_PERMISSION_KEYS
+from src.auth.second_factor import has_passkey_factor
+from src.auth.superuser_mfa import has_authenticator
 from src.auth.utils import decode_access_token
 from src.exceptions import AuthorizationError
 
@@ -23,15 +26,10 @@ ENROLMENT_REQUIRED_CODE = "mfa_enrolment_required"
 # every holder of the admin console access key (the console-* roles, ADR-0070): the key
 # is held by people whose tokens reach routes that check only a key, so every token of a
 # holder (account session, app session or one with no session) is MFA-checked, not only
-# their barrels-admin sessions.
-PRIVILEGED_PERMISSION_KEYS = (
-    "user.manage",
-    "cap.alert.approve",
-    "cap.alert.publish",
-    "cap.alert.publish_emergency",
-    "cap.library.manage",
-    "app.barrels-admin.access",
-)
+# their barrels-admin sessions. The list is derived from each key's declared ``risk``
+# (``PermissionDef``, ADR-0080): declare ``risk="elevated"`` or ``"privileged"`` in the
+# owning manifest to add a key; this module names no product key.
+PRIVILEGED_PERMISSION_KEYS = TWO_STEP_PERMISSION_KEYS
 
 
 async def is_privileged(session: AsyncSession, user: User) -> bool:
@@ -89,7 +87,7 @@ async def require_mfa_session(
     login_session: LoginSession | None = None,
     app_key: str | None = None,
 ) -> None:
-    """Mode-independent check: an enrolled authenticator and a session that passed MFA.
+    """Mode-independent check: an enrolled second factor and a session that passed MFA.
 
     A bearer token without a ``sid`` (legacy) or whose session never completed the
     factor check (``mfa_verified_at`` empty) is refused."""
@@ -97,7 +95,9 @@ async def require_mfa_session(
         session_id = session_id_from_token(token)
         if session_id is not None:
             login_session = await session.get(LoginSession, session_id)
-    if not user.totp_enabled or not totp.is_encrypted(user.totp_secret):
+    # An authenticator app, or a passkey for staff who are not superusers (ADR-0082
+    # decision 6); a superuser's passkey never counts as enrolment.
+    if not has_authenticator(user) and not await has_passkey_factor(session, user):
         raise AuthorizationError(
             "Set up two-step verification and save recovery codes in account "
             "security before using privileged staff tools "
@@ -113,6 +113,10 @@ async def require_mfa_session(
         )
         or not service.is_session_active(login_session)
         or login_session.mfa_verified_at is None
+        # A passkey never stands in for a superuser's authenticator (ADR-0082
+        # decision 6): a stamp given while the person was staff dies when they become
+        # a superuser.
+        or (login_session.mfa_method == "passkey" and user.is_superuser)
     ):
         raise AuthorizationError(
             "Sign in again with your authenticator or recovery code before using privileged staff tools"

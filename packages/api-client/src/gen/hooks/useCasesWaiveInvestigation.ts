@@ -60,7 +60,7 @@ export function casesWaiveInvestigationMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Needs the approve key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.
+ * @description Needs the investigation approval key and a reason, and a case assessing or investigating. Refused when the caller created, edited or submitted the investigation, or when the draft already has content: it is for a case that needs none. Lets the case move on to actions, as an approved investigation does.
  * @summary Record that no investigation is needed (waiver)
  * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation/waiver}
  */

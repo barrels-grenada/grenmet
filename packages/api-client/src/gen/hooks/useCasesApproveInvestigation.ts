@@ -61,7 +61,7 @@ export function casesApproveInvestigationMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Needs the approve key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.
+ * @description Needs the investigation approval key. Refused to anyone who created, last edited or submitted the investigation. An approved investigation is read-only until the case is reopened.
  * @summary Approve the investigation
  * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation/approve}
  */

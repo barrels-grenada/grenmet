@@ -1,6 +1,6 @@
 [Unit]
 Description=Check the GeoNetCast receiver is still delivering GOES-19 files
-Documentation=https://github.com/Marcus100/grenmet/blob/dev/docs/operations/geonetcast-receiver.md
+Documentation=https://github.com/barrels-grenada/grenmet/blob/dev/docs/operations/geonetcast-receiver.md
 
 [Service]
 Type=oneshot

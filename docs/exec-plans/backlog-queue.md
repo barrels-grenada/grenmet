@@ -2,7 +2,7 @@
 
 **Status:** Active plan; owner instruction of 2026-11-29 (implement and close every open issue and pull request)  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-12-02 (#619 ticked; items closed or merged by 1 Dec ticked with their PRs; #976 and #977 reopened; 29 Nov owner decisions recorded; #1643 replaced by #2159)
+**Last updated:** 2026-12-11 (issues closed by 11 Dec ticked with their closing date and reason; earlier: 2026-12-02, #619 ticked, items closed or merged by 1 Dec ticked with their PRs, 29 Nov owner decisions recorded, #1643 replaced by #2159)
 
 Owner instruction, 29 Nov 2026: every open issue and pull request is to be implemented, then closed. This file is the single order that agents (Claude Code and Codex) follow. Weekly sprints and the daily release train (since 2 Dec 2026) are in [docs/scrum.md](../scrum.md).
 
@@ -19,18 +19,18 @@ Sizes: **S** under half a day, **M** 1-2 days, **L** 3-5 days, **XL** must be sp
 ## Wave 0: close what is already done
 Each is closed with a note giving the evidence.
 - [x] #364 oversized modules: a duplicate of #1042, with its file list folded into it.
-- [ ] #976 oversized modules: reopened on 29 Nov by the codex-audit automation (16 source modules over 1,500 lines). The splits are wave 9 (#1042).
+- [x] #976 oversized modules: reopened on 29 Nov by the codex-audit automation (16 source modules over 1,500 lines). The splits are wave 9 (#1042). Issue closed 9 Dec (as not planned).
 - [x] #433 worktree removal: `scripts/agents/worktree-clean.mjs` exists.
 - [x] #506 pnpm setup hang: `bootstrap-pnpm.sh` uses corepack with a timeout.
 - [x] #591 lock-push gate: `.husky/pre-push` skips the gate for agent locks.
 - [x] #722 SURFACE pins: all on dev.
 - [x] #746 Trivy (Debian 12): the base image is now trixie, uv is fixed, and the remaining findings have no fix upstream.
-- [ ] #977 cleanup risks: reopened on 29 Nov by the codex-audit automation (6 TODO and FIXME markers). The one real marker left, TODO(ADR-0047) in `src/events/reminders.py`, waits on ADR-0047 occurrences.
+- [x] #977 cleanup risks: reopened on 29 Nov by the codex-audit automation (6 TODO and FIXME markers). The one real marker left, TODO(ADR-0047) in `src/events/reminders.py`, waits on ADR-0047 occurrences. Issue closed 9 Dec (as not planned).
 - [x] #1408 transitions decision: shipped (cab761eff, 22c4da808, #1426).
 - [x] #1540 CI health report: stale weekly report.
 - [x] #1976 release-plan decisions: recorded. Its three follow-ups are in Wave 4.
-- [ ] #1373 profile fundamentals: close once ADR-0058 is checked against the bullets. The build lives in #1654 and #1377.
-- [ ] #1665 notifications stories: close after verifying 6.3 end to end.
+- [x] #1373 profile fundamentals: close once ADR-0058 is checked against the bullets. The build lives in #1654 and #1377. Issue closed 1 Dec (as done).
+- [x] #1665 notifications stories: close after verifying 6.3 end to end. Issue closed 1 Dec (as done).
 - [x] #1799 release pre-flight: confirmed that the skill reads dev CI; closed.
 
 ## Track U: upgrade everything (owner, 29 Nov: "everything upgrades")
@@ -84,10 +84,10 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [x] #2011 migration tests pin revision literals: S (PR #2082).
 - [x] #2043 `check-api-breaking` prints "CI runs oasdiff" on success: S (PR #2082).
 - [x] #2070 api-client `dist` missing in fresh worktrees (`prepare` build): S (PR #2082).
-- [ ] #1971 Codex instruction budget: make `format.sh` executable now; trim the root and bookings `AGENTS.md`. **(owner merge)**
+- [x] #1971 Codex instruction budget: make `format.sh` executable now; trim the root and bookings `AGENTS.md`. **(owner merge)** Issue closed 7 Dec (as not planned).
 - [x] #2033 pre-push lints files the branch does not own: this unblocked pushing #1740 and #1668 (PR #2109).
-- [ ] #1720 husky wrappers in linked worktrees. **(owner merge)**
-- [ ] #432 guardrail test against stray `@pnpm/exe` lock entries, plus a stack-doctor check: S.
+- [x] #1720 husky wrappers in linked worktrees. **(owner merge)** Issue closed 7 Dec (as not planned).
+- [x] #432 guardrail test against stray `@pnpm/exe` lock entries, plus a stack-doctor check: S. Issue closed 7 Dec (as not planned).
 - [ ] #828 screenshot capture waits for hydration: S.
 - [ ] #2026 `pnpm --dir` guidance and a resolved-root check: S. **(owner merge for the docs)**
 - [ ] #490 skill-evals sampling and a clear worktree error: S.
@@ -103,7 +103,7 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [x] #1972 Studio wording for removed photos (PR #2087). Then #2014: refuse to serve unreferenced uploads (PR #2094). Then #2016: a written `*_file_id` convention and guard (PR #2089).
 - [x] #1981 cross-business cap on emailed codes (about 10 per hour per address): S (PR #2086).
 - [x] #2075 customers can turn off the reminder to book again (manage page, one-click link, RFC 8058): M (PR #2091).
-- [ ] #544 widen the `TRUSTED_WEB_SECRET` distinctness check: S. **(owner merge)**
+- [x] #544 widen the `TRUSTED_WEB_SECRET` distinctness check: S. **(owner merge)** Issue closed 3 Dec (as done).
 - [ ] #624 the agent-lock exemption checks for a parentless empty-tree commit: S. **(owner merge)**
 - [x] #528 organisations low follow-ups (L2 test, 409 wording, superuser audit test): S (PR #2088).
 - [x] #915 Traefik `aliasHeadersStrategy`: closed 29 Nov on the owner's decision, not configured (only Cloudflare reaches the origin).
@@ -112,7 +112,7 @@ Each starts by measuring today's number, then sets the target and reports honest
   - [ ] agent: route zoning audit and a higher HSTS setting (CSP enforcement on admin is done, PR #2152);
   - [x] **(owner)** unbuilt hosts, the www redirect and the hr 403: done 30 Nov with two Cloudflare Redirect Rules, documented in `docs/deployment.md` (#2174, #2191).
 - [ ] #636 tropical systems: the separate permission and the append-only trigger are done (PR #2096, owner decision 29 Nov). A required reason on close and merge waits for the owner. **(owner decision, items 5 and 10)**
-- [ ] #2007 account deletion and business contacts is done (PR #2092, owner decision 29 Nov). Next: #1986 slice 2 (online buyers on contacts).
+- [x] #2007 account deletion and business contacts is done (PR #2092, owner decision 29 Nov). Next: #1986 slice 2 (online buyers on contacts). Issue closed 29 Nov (as done).
 - [x] #1629 the remaining raw-address stores, a 90-day outbound-email retention, and the deletion email (PR #2093).
 - [x] #733 the low-severity gdal alerts in the offline receiver tooling: closed 1 Dec (dismissed with a recorded reason on 12 Nov).
 
@@ -122,7 +122,7 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [x] #517 the Stripe call moves out of the drain transaction's locks: M (PR #2101).
 - [x] #537 `seed_staging_demo` lock, verified-member check and scoping tests: S (PR #2100).
 - [ ] #1147 migration lint (check overlap with `test_migration_safety.py`) and a restore-drill rehearsal: M.
-- [ ] #1144 agent half: `OnFailure=` on the collector, and per-feed stale checks: M.
+- [x] #1144 agent half: `OnFailure=` on the collector, and per-feed stale checks: M. Issue closed 1 Dec (as done).
 - [x] #627 marine 05:00 overdue-sweep coverage test: S (already on dev in c1076e534, 3 Nov; closed 1 Dec).
 - [ ] #634 green-alerts web pre-check for the Watch/Warning notice kind: S.
 - [ ] #1414 API consistency (pool options, token helpers, version, `lazy="raise"`): M.
@@ -131,9 +131,9 @@ Each starts by measuring today's number, then sets the target and reports honest
 
 ## Wave 4: Bookings and Babydoll
 - [x] #1978 block a slot from the agenda: M (PR #2102).
-- [ ] #1977 import an external calendar's busy times (per provider; reason hidden): L.
+- [x] #1977 import an external calendar's busy times (per provider; reason hidden): L. Issue closed 1 Dec (as done).
 - [x] #1966 aborted view transition on the Studio booking page: S (PR #2105; closed 30 Nov).
-- [ ] #1377 remainder:
+- [x] #1377 remainder: Issue closed 1 Dec (as done).
   - [ ] configurable reminder lead time;
   - [ ] Studio customers list and basic reports;
   - [ ] guest-booking claim on sign-up (ADR-0058);
@@ -144,8 +144,8 @@ Each starts by measuring today's number, then sets the target and reports honest
   - [ ] processing time;
   - [ ] waitlist;
   - [ ] gift cards and packages (needs payments).
-- [ ] #1952 short booking references, plus Studio search; shorter guest links with legacy links still working: L, split.
-- [ ] #1976 follow-ups:
+- [x] #1952 short booking references, plus Studio search; shorter guest links with legacy links still working: L, split. Issue closed 1 Dec (as done).
+- [x] #1976 follow-ups: Issue closed 29 Nov (as done).
   - [ ] the reviews feature;
   - [ ] a test that an unknown business type renders;
   - [ ] the brand-contrast fallback check.
@@ -155,32 +155,32 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [x] #1975 Turnstile on public booking creation (PR #2097).
 - [x] PR #1740 commerce slice 0: merged 30 Nov.
 - [ ] PR #1668 WiPay is merged (30 Nov). Next: #1671 follow-ups and #1663 (close the tracker). **(owner: WiPay written confirmation; CodeQL MD5 decision)**
-- [ ] #1372 Fygaro / Republic ePay adapter. **(owner: merchant account)**
-- [ ] #1670 Babydoll week-one watch; close around 5 Dec. **(owner: late-fee amount and deposit wording)**
+- [x] #1372 Fygaro / Republic ePay adapter. **(owner: merchant account)** Issue closed 1 Dec (as not planned).
+- [x] #1670 Babydoll week-one watch; close around 5 Dec. **(owner: late-fee amount and deposit wording)** Issue closed 1 Dec (as done).
 
 ## Wave 5: platform
 - [ ] #1651 and #1664 per-app subscriptions (audit, XCD presentment, invoice/bank transfer, per-business flag, live gate). (Decided 29 Nov: 7-day grace period, first month free.)
 - [ ] #1658 Stripe Connect follow-ups: items 4, 5 and 7, plus the docs half of 6. **(owner: item 3)**
 - [ ] #1660-#1662, #1666, #1667 requirement stories: file each remaining story as a child, build it, close the umbrella. (Decided 29 Nov: the level is platform-wide, and the retention periods are in [Decided 29 Nov](#decided-29-nov).)
 - [ ] #1655 admin roles and keys, step-up MFA, second approver, health cards, people tools. Then #1656: move screens out of the GMS portal (one host at a time). **(owner: Cloudflare Access, DNS)**
-- [ ] #1335 account app: storage origin in CSP `img-src`, a shared `/api` proxy package, moving pages from auth. **(owner: production secret; the Cloudflare origin script already covers `account.barrels.gd`, which answered 307 to sign-in on 1 Dec)**
-- [ ] #1654 game-style account page (level/tier API): L.
+- [x] #1335 account app: storage origin in CSP `img-src`, a shared `/api` proxy package, moving pages from auth. **(owner: production secret; the Cloudflare origin script already covers `account.barrels.gd`, which answered 307 to sign-in on 1 Dec)** Issue closed 7 Dec (as not planned).
+- [x] #1654 game-style account page (level/tier API): L. Issue closed 3 Dec (as not planned).
 - [ ] #1900 organisation data export (per-domain registry, async job, signed download): L.
-- [ ] #960 passkeys (dependencies approved 8 Nov): L.
+- [x] #960 passkeys (dependencies approved 8 Nov): L. Issue closed 9 Dec (as not planned).
 - [ ] #1901 Microsoft organisational sign-in: ADR first. **(owner: Entra app, GAA IT)**
 - [x] #1761 HR app additive routes: S (PR #2108).
 - [ ] #990 payroll bank account numbers (encrypted, payroll-only, audited): L. **(owner: new encryption key secret)**
 - [x] #1623 Events organiser links and Settings page: M (PR #2137).
-- [ ] #916 `orders_pending` in the Events cancel summary: S.
-- [ ] #810 events category clearing and the duplicate `access` parameter. (Decided 29 Nov: a category can be changed but not cleared.)
+- [x] #916 `orders_pending` in the Events cancel summary: S. Issue closed 6 Dec (as done).
+- [x] #810 events category clearing and the duplicate `access` parameter. (Decided 29 Nov: a category can be changed but not cleared.) Issue closed 1 Dec (as done).
 - [ ] #1317 long jobs report progress and can be cancelled: M.
-- [ ] #1319 user-guide screenshots from a list: S.
-- [ ] #1688 production site audit: file the remaining ~10 items as children. **(owner decision: docs quickstart)**
+- [x] #1319 user-guide screenshots from a list: S. Issue closed 1 Dec (as done).
+- [x] #1688 production site audit: file the remaining ~10 items as children. **(owner decision: docs quickstart)** Issue closed 7 Dec (as not planned).
 - [ ] #1149 CMS and GMS admin in sync (ADR, issue slots, pictures, `full_name`, pin-until): L.
 - [ ] #1150 GMS homepage design pass. **(owner: first area; skill edits are owner-merge)**
 - [ ] #1197 GMS products review remainder (audit D/E/F, stale-data labels, permanent URLs, moon fields): M.
 - [ ] #1721 HR sign-in and CAP desk cutover deploy wiring. **(owner merge and HR secret)**
-- [ ] #1703 Printix scanner error reporting. (Decided 29 Nov: our own FastAPI client-error intake.)
+- [x] #1703 Printix scanner error reporting. (Decided 29 Nov: our own FastAPI client-error intake.) Issue closed 1 Dec (as done).
 
 ## Wave 6: GMS, CAP and weather
 - [x] #909 edit and delete predefined areas: S (PR #2106).
@@ -204,7 +204,7 @@ Each starts by measuring today's number, then sets the target and reports honest
 Check first whether the airport-ops session is still building these. The last landing was #2041 on 28 Nov. Follow the programme's phase order:
 - [ ] #1875 ops log: category notifications, structured fields and the shift handover PDF.
 - [ ] #1876 incidents: the public report form.
-- [ ] #1877 cases: anonymous concern form, reminders and plan approval.
+- [x] #1877 cases: anonymous concern form, reminders and plan approval. Issue closed 1 Dec (as done).
 - [ ] #1884 contact groups, then #1885 operational alerts (push and email only: no text messages, #1902), then #1886 bulk email.
 - [ ] #1880 work orders and assets (XL, split), then #1881 inspections, then #1882 QR codes.
 - [ ] #1878 hazards, indicators and audits; #1879 programmes.
@@ -217,12 +217,13 @@ Check first whether the airport-ops session is still building these. The last la
 
 ## Wave 8: delivery speed and operations
 - [ ] #1634 with #1239 folded in: fastest safe path (path-based selection, auto staging on green dev, release command, auto rollback, changed-only deploy). **(owner merge for each workflow)**
-- [ ] #750 remaining time-to-green levers, and #1141 staging on every merge. **(owner: secrets, GitHub App, rulesets)**
+- [x] #750 remaining time-to-green levers, and #1141 staging on every merge. **(owner: secrets, GitHub App, rulesets)** Issue closed 1 Dec (as not planned).
 - [ ] #1437 toolchain upgrades in three groups, with #1427 folded in for the Debian 13 and Docker cache work. **(owner: remote branch deletion; `turbo.json` is Ask first)**
 - [x] #1416 tiered backup retention, with the WAL-G work (PR #2128).
-- [ ] #2073 later half: per-history lineage.
-- [ ] #2003 hook-enforced agent-rules lane; #2001 and #2018 heavy wrapper; #2022 review dispatch; #2025 tracked release notes; #1944 CodeRabbit decision (about 10 Dec); #1617 factory hook gaps. **(owner: hooks and home scripts)**
-- [ ] #1839 move to the barrelsgd organisation. **(owner, after 5 Dec)**
+- [x] #2073 later half: per-history lineage. Issue closed 30 Nov (as done).
+- [x] #2003 hook-enforced agent-rules lane (closed 3 Dec, not planned); #2001 and #2018 heavy wrapper; #2022 review dispatch; #1944 CodeRabbit decision. **(owner: hooks and home scripts)**
+- [ ] #2025 tracked release notes; #1617 factory hook gaps. **(owner: hooks and home scripts)** Both still open.
+- [x] #1839 move to the barrelsgd organisation. **(owner, after 5 Dec)** Issue closed 9 Dec (as not planned).
 
 ## Wave 9: large refactors
 - [ ] #1042 one pure-refactor PR per file, each with `API-Contract: unchanged`:
@@ -262,7 +263,7 @@ Each answer is from the owner's 29 Nov 2026 decision comment on the issue (for #
 - #1971 Codex instruction budget: trim, and keep the 65,536-byte ceiling; detail moves into docs with one-line pointers.
 - #1859, #2069 `biome.jsonc`: both edits approved. For #1859, raise `files.maxSize` to 4 MiB for `packages/api-client/src/gen/**` only, then reformat the generated client once.
 - #915 Traefik header aliases: not configured, because only Cloudflare reaches the origin; closed.
-- #636 tropical systems: renaming, merging, closing or reopening needs its own permission, `wxproducts.systems.manage`; the audit trail stores the user id and looks the name up when shown.
+- #636 tropical systems: each action needs its own permission: `wxproducts.systems.manage` renames or links NHC ids, `wxproducts.systems.merge` merges, `wxproducts.systems.close` closes or reopens (split on 11 Dec 2026, #3424); the audit trail stores the user id and looks the name up when shown.
 - #810 event categories: a category can be changed but not cleared.
 - #911 CAP basemap: self-hosted map tiles under the warning image; the builder states the tile source and download size before fetching anything.
 - #992 Climpact baseline: 1991-2020 (or the longest complete 78958 record if shorter). Start with the extremes: hottest day, coldest night, wettest day, total rain, dry spells.

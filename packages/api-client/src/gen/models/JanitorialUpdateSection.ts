@@ -8,6 +8,11 @@ import type { JanitorialSection } from "./JanitorialSection.js";
 import type { SectionUpdate } from "./SectionUpdate.js";
 
 export type JanitorialUpdateSectionPath = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   section_id: number;
 };
 

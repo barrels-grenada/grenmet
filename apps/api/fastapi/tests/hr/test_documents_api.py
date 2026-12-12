@@ -63,7 +63,7 @@ async def test_document_http_flow(
     monkeypatch.setattr(
         service.storage_service,
         "presigned_download_url",
-        lambda *args, **kwargs: (
+        lambda *_args, **_kwargs: (
             "https://storage.example.test/private?signature=temporary"
         ),
     )

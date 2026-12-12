@@ -2,13 +2,13 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-19
+**Last updated:** 2026-12-11
 
-`@barrelsgd/ui` owns the token contract and repo enforcement. `packages/ui/src/styles/globals.css` is the single source of `--gm-*`; every app receives a generated copy of it.
+`@barrelsgd/ui` owns the brand-neutral token contract and repo enforcement: `packages/ui/src/styles/globals.css` holds it, and `gms`, `gaa-admin`, `auth` and `docs` receive a generated copy (`pnpm design-system:sync`). The GMS `--gm-*` palette lives in `packages/gms/src/styles/foundation.css` (see [Brand packages](#brand-packages)).
 
 > **Figma is not linked to this repository** (see [ADR-0012](./adr/0012-decouple-design-tooling-from-figma.md)). Design intent arrives as a Claude Design canvas, a screenshot, or a brief — see [Design Workflow](./design-workflow.md). Sections below that describe the old Figma file map and the Code Connect pilots are retained as **history**, not current process.
 
-Compact, agent-readable lane specs in the [DESIGN.md format](https://github.com/google-labs-code/design.md) — tokens by role, type scale, shape, elevation, components, do/don't — live in `docs/design/`: [gms](./design/gms.md), [gaa-admin](./design/gaa-admin.md), [mbia](./design/mbia.md), [signal](./design/signal.md), [elections](./design/elections.md), [bookings](./design/bookings.md), [account](./design/account.md), [babydoll](./design/babydoll.md). `scripts/docs/design-md.test.mjs` fails if their colours drift from the CSS.
+Compact, agent-readable lane specs in the [DESIGN.md format](https://github.com/google-labs-code/design.md) — tokens by role, type scale, shape, elevation, components, do/don't — live in `docs/design/`: [gms](./design/gms.md), [gaa-admin](./design/gaa-admin.md), [admin](./design/admin.md), [account](./design/account.md), [bookings](./design/bookings.md), [events](./design/events.md), [barrels](./design/barrels.md), [commit](./design/commit.md), [mbia](./design/mbia.md), [signal](./design/signal.md), [elections](./design/elections.md), [babydoll](./design/babydoll.md), and the phone apps [printix](./design/printix.md), [shopkeeper](./design/shopkeeper.md), [salesbus](./design/salesbus.md) and [janitor](./design/janitor.md). `scripts/docs/design-md.test.mjs` fails if their colours drift from the CSS.
 
 This guide stays implementation-focused. The broader GMS service framing, catalogue, draft warning model, and roadmap live in [GMS Digital Service Architecture](./architecture.md).
 
@@ -51,10 +51,10 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   Payload's own bundled UI) and `packages/gms/src/styles/foundation.css` (deliberately
   typography-free — colors only, by the file's own design) are out of scope.
 
-  **Retracted:** an earlier design exploration floated a "PWA lane" needing its own
-  font treatment. No PWA manifest or service worker exists anywhere in this repo — the
-  one PWA shell that ever existed (`salesbus`, before it folded into `gaa-admin`) was
-  explicitly dropped. There is no PWA lane to design typography for.
+  **Phone apps:** an earlier exploration floated one shared "PWA lane" font treatment;
+  it was not adopted. The phone apps under `apps/pwa` (Printix, Shop Keeper, Salesbus,
+  Janitor) are built on `packages/pwa-kit` and each has its own lane spec in
+  `docs/design/`.
 
   **Considered and declined:** a wholesale font swap for any lane (e.g. IBM Plex
   Sans) — nothing in a 12-typeface comparison bench justified the visible-rebrand
@@ -76,9 +76,9 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   `src/wxproducts/forecast_pdf.py`); gaa-admin has no in-browser wxproducts print
   layouts left.
 - Dark mode is supported via the class-based `dark` variant (see [Dark Mode](#dark-mode)) —
-  V1's original light-only constraint has been superseded. `gaa-admin` is the only app with
-  a wired runtime toggle as of this writing; the token architecture is being corrected so a
-  brand's dark palette can override cleanly (see Dark Mode below) before other apps adopt it.
+  V1's original light-only constraint has been superseded. `gaa-admin` and the public `gms`
+  site (light by default, its own scoped GMS dark palette) wire a runtime toggle through
+  `@barrelsgd/theme`; see Dark Mode below for the token architecture gap that remains.
 - `gms` is the public web reference implementation.
 - `gaa-admin` is a denser internal dashboard lane that uses the same foundations without copying public-site layout density.
 - For v1, the user is the sole approver for public `--gm-*` token additions or value changes.
@@ -269,8 +269,9 @@ Step 2 is what actually rebrands shared shadcn primitives. Because layer 2
 resolves entirely through layer 1, remapping ~19 primitives rebrands every
 Button, Input, Card, Badge, Sidebar and chart without restating the semantic
 contract. It cannot be an `@import`: CSS requires imports to precede other
-rules, so the generated block would win. `gms`, `gaa-admin`, `auth` and `docs`
-carry it inline; `cap` and `gmsdash` import it.
+rules, so the generated block would win. `gms`, `gaa-admin` and `docs`
+carry it inline; `cap` and `gmsdash` import it. `auth` carries the generated
+block but no GMS brand layer (it uses the Barrels platform look, above).
 
 One correction lives in that block because layer 1 cannot express it:
 `--accent` is the kit sky, a light hue, so it carries `--gm-text-primary`
@@ -317,9 +318,9 @@ for the lockups with text converted to outlines; then they can move to
 
 **Where each variant goes.** The owner prefers the kit's secondary logos (the
 `monogram`). Use it in headers and other tight bars: the `gms`, `docs`,
-`cap` and `gmsdash` headers and the `auth` mobile header. Keep the
+`cap` and `gmsdash` headers. Keep the
 `primary` lockup where the full name earns its space: the `gms` footer, the
-`auth` brand panel, the `gaa-admin` sidebar and official documents. Use
+`gaa-admin` sidebar and official documents. `auth` no longer shows the GMS logo. Use
 `icon` below ~32px, and the `submark` badge only at 180px and above.
 
 The caller constrains the size — `className="h-9 w-auto"` for a lockup,
@@ -421,7 +422,7 @@ App-local aliases are acceptable during migration only when they resolve back to
 The next v1 milestone is foundation compliance, not component migration. Apps should converge first on shared colors, typography, spacing, radius, shadows, and light-mode behavior.
 
 Noto Sans is the Barrels design-system default and flows through `--brand-font-sans`
-(`gms`, `auth`, `docs`, `cap`, `gmsdash`, `admin`); `gaa-admin` overrides it to Inter by default via its
+(`gms`, `docs`, `cap`, `gmsdash`, `admin`; `auth` loads Inter); `gaa-admin` overrides it to Inter by default via its
 font-switcher registry (see Confirmed v1 decisions, above). Official bulletins, PDFs, and
 fixed-output documents use Noto Sans through `--brand-font-document` and the
 `font-document` Tailwind alias. (No `--gm-font-document` or `font-gm-document` token
@@ -454,21 +455,23 @@ Accepted pilot exceptions: fixed media dimensions (`h-[83px]`, `h-[254px]`, `h-[
 
 ### App Roles
 
-`cap`, `hr`, `wxwatch`, `wxproducts`, and `salesbus` are no longer separate apps —
-they are folded into `gaa-admin` as internal modules (a cross-cutting surface; see
-`AGENTS.md`'s Blast-Radius Gate). The table below reflects the current app roster.
+The staff screens for CAP, HR, WxWatch, WxProducts and Stores (route `/salesbus`) are
+modules of `gaa-admin`. Separate apps now exist beside them: `apps/web/cap` (the public
+CAP alert hub and the CAP desk, ADR-0054), `apps/web/hr` (Barrels HR, scaffolded, not
+deployed) and the phone apps in `apps/pwa` (`docs/design/<app>.md`). The table below
+covers the web apps.
 
 | App | Design-system role | Direction |
 |---|---|---|
 | `gms` | Public web reference app | Keep this as the lowest-drift public implementation and validate public patterns here first. |
 | `gaa-admin` | Internal dashboard normalization target; hosts the cap/hr/wxwatch/wxproducts/salesbus modules | Preserve operational density while mapping TailAdmin aliases back to design-system tokens. Keep Noto Sans/A4 dimensions inside the wxproducts and hr document modules; the shell itself defaults to Inter. |
-| `auth` | Brand cleanup lane | Align sign-in/sign-up surfaces with design-system radii, shadows, and semantic colors. |
+| `auth` | Barrels platform lane (decided 2026-11-15): shared Barrels tokens and Inter, no GMS palette or logo | Align sign-in/sign-up surfaces with design-system radii, shadows, and semantic colors. |
 | `docs` | Documentation-template cleanup lane | Keep content-template measurements local until the public shell is rebuilt. |
 | `mbia` | Not yet on the generated foundation block; imports `@barrelsgd/ui/styles/globals` directly | Highest hard-coded-color count outside `gaa-admin`/`docs`; bring under the same audit/doc coverage as the other apps. |
 | `signal` | Not yet on the generated foundation block; imports `@barrelsgd/ui/styles/globals` directly | Uses `Source_Serif_4` instead of the shared sans; carries app-local `--signal-*` tokens unmapped to the design system. |
 | `events` | Not yet on the generated foundation block; imports `@barrelsgd/ui/styles/globals` directly | Lowest drift of the three direct-import apps as of this writing. |
 | `account` | Barrels lane; same shared semantic tokens as `bookings` (no GMS palette), no new tokens | Lane spec in `docs/design/account.md`; a person's own Barrels account (ADR-0057). |
-| `bookings` | Barrels lane; imports `@barrelsgd/ui/styles/globals` directly with shared semantic tokens only (no GMS palette); skeleton | Lane spec in `docs/design/bookings.md`; business name leads public pages. |
+| `bookings` | Barrels lane; imports `@barrelsgd/ui/styles/globals` directly with shared semantic tokens only (no GMS palette) | Lane spec in `docs/design/bookings.md`; business name leads public pages. |
 | `elections` | Imports `@barrelsgd/ui/styles/globals` directly with app-local `--el-*` tokens (party, referendum and map colours) | Colour is reserved for data; lane spec in `docs/design/elections.md`. |
 | `cap` | GMS-branded public CAP alert hub; imports `@barrelsgd/ui/styles/globals` directly plus `@barrelsgd/gms/styles/brand` | Noto Sans via `next/font`; monogram header. |
 | `gmsdash` | GMS Dashboard (a GMS client service); same pattern as `cap` | Noto Sans via `next/font`; monogram header; GMS brand layer since 2026-10-19. |
@@ -526,7 +529,7 @@ _Historically this contract was mirrored in a Figma collection named `GrenMet Fo
 
 Repo-side audit status as of 2026-06-13 (the `design-system:*` scripts were broken from 2026-05-31 until 2026-06-13 by a `rootDir` path bug after they moved under `scripts/design-system/`; fixed, and `cap` added to sync and audit coverage):
 
-- `pnpm design-system:check` passes. Generated app foundation blocks match `@barrelsgd/ui` across all nine web apps, including `cap`.
+- `pnpm design-system:check` passed then. Today the generated block is carried by `gms`, `gaa-admin`, `auth` and `docs` (see Foundation block coverage, above); run the check for the current state.
 - `pnpm design-system:contrast` passes for all five warning foreground/background pairs.
 - `pnpm design-system:audit` remains warning-only. It reports expected migration debt, not CI failures.
 
@@ -566,20 +569,18 @@ Dark mode is supported via the class-based `dark` variant. The foundation define
 
 Apps may follow the user's theme preference (light / dark / system) via the `@barrelsgd/theme` preferences store, which sets `data-theme-mode`/the `dark` class on `<html>` (with SSR cookie persistence + a boot script to avoid flash). Printable document "papers" intentionally stay light (white) in both modes — only the surrounding chrome adapts.
 
-`gaa-admin` ships the shared `.dark` palette in its `globals.css`; the multi-app rollout is to lift that `.dark` block into the shared foundation so every app inherits it. Prefer semantic tokens over parallel `dark:*` utility branches. When a token's dark value needs tuning, edit the `.dark` block alongside the light `:root` block, and keep warning-pattern contrast passing in both modes.
+`gaa-admin` ships the shared `.dark` palette in its `globals.css`. The public `gms` site has its own GMS dark palette (`.gm-site.dark` in `packages/gms/src/styles/foundation.css`, approved 29 Sep 2026), scoped to that site so the other apps importing the foundation keep their own dark themes until they opt in. Prefer semantic tokens over parallel `dark:*` utility branches. When a token's dark value needs tuning, edit the `.dark` block alongside the light `:root` block, and keep warning-pattern contrast passing in both modes.
 
 **Known architecture gap.** `packages/ui/src/styles/globals.css`'s `.dark {}` block
 currently hardcodes semantic-layer values directly (e.g. `--primary: #39a9f5`) instead of
 resolving through layer 1 brand primitives the way the light `:root` block does. Because
 `.dark {}` sits outside `@layer base` while every brand layer (including GMS's) sits
 inside it, the unlayered `.dark` rule wins by CSS layer precedence regardless of source
-order — so activating `.dark` on a GMS surface currently replaces the GMS palette with
-`@barrelsgd/ui`'s own default dark colors instead of a GMS dark palette. `gaa-admin` is
-the only app with a wired runtime toggle today, and it is not GMS-branded in dark mode
-either, for the same reason. This needs a fix (route `.dark` through layer 1, give GMS
-its own `.dark` brand-layer block with dark-appropriate `--gm-*` values) before dark mode
-rolls out to GMS-branded apps; new `--gm-*` tokens for that palette need approval per
-Governance, above.
+order — so activating `.dark` on a GMS surface other than the public site replaces the
+GMS palette with `@barrelsgd/ui`'s own default dark colors. `gaa-admin` is not
+GMS-branded in dark mode for that reason. The public `gms` site avoids it with its scoped
+`.gm-site.dark` palette; routing `.dark` through layer 1 remains the fix for the other
+GMS-branded apps, and new `--gm-*` tokens need approval per Governance, above.
 
 ## Warning Pattern Checklist
 

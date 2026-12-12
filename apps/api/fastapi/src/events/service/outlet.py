@@ -208,7 +208,7 @@ async def open_till(
     except IntegrityError:
         await db.rollback()
         raise EventsConflict("You already opened a till today") from None
-    activity.record(
+    await activity.record(
         db,
         actor_id=user.id,
         action="till.opened",
@@ -237,7 +237,7 @@ async def close_till(
     till.counted_minor = body.counted_minor
     till.close_note = (body.note or "").strip() or None
     view = (await till_views(db, [till]))[0]
-    activity.record(
+    await activity.record(
         db,
         actor_id=user.id,
         action="till.closed",
@@ -498,13 +498,14 @@ async def sell_tickets(
             for _ in range(wanted[tier.id])
         )
     db.add_all(issued)
-    activity.record(
+    await activity.record(
         db,
         actor_id=user.id,
         action="ticket.sold_outlet",
         entity_type="listing",
         entity_id=str(listing.id),
         organiser_id=listing.organiser_id,
+        record_noun="order",
         summary={
             "order_id": str(order.id),
             "tickets": len(issued),

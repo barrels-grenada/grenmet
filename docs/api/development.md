@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-13
+**Last updated:** 2026-12-11
 
 > Scope: FastAPI backend in `apps/api/fastapi`
 
@@ -72,6 +72,7 @@ The API compose file currently defines:
 - `api`
 - `redis`
 - `worker`
+- `nhc-worker` (the NHC collection worker, `src/nhc/AGENTS.md`)
 
 It does not define `db`, `adminer`, or `mailcatcher`; those come from `infra/docker/docker-compose.yml`.
 
@@ -79,6 +80,50 @@ Live-reload details:
 
 - Source, alembic, scripts, tests, and templates are bind-mounted into the API container.
 - `develop.watch` rebuilds when the root lock/workspace or FastAPI `pyproject.toml` changes.
+
+## Production parity
+
+Local development runs the backend the way production runs it (#2968). Check a
+change that way before pushing:
+
+```bash
+scripts/ops/api-prod-like.sh up      # build, start, wait for /api/v1/utils/ready/
+scripts/ops/api-prod-like.sh config  # print the merged compose without starting anything
+scripts/ops/api-prod-like.sh down    # stop the API services; `pnpm start` returns to live reload
+```
+
+The script layers `apps/api/fastapi/docker-compose.prod-like.yml` over the normal
+API compose: no source bind mounts on `prestart`, `api`, `worker` or `nhc-worker`
+(`docker inspect` shows none), the `api` command is the Dockerfile `CMD` (no
+`--reload`), `prestart` does not `uv sync` at boot, and there are no `develop.watch`
+rebuild rules. Host only, like `pnpm start`.
+
+**Deliberately different locally**
+
+- Live reload and source bind mounts (`pnpm start`); `PRESTART_SYNC=1` follows from them.
+- `ENVIRONMENT=local` and the local env template (`apps/api/fastapi/.env.local.example`).
+- No Traefik, TLS or socket proxy; ports published on `localhost`.
+- Mailpit/MailCatcher instead of real mail, and no Resend, Stripe, storage, Sentry or SSO secrets.
+- Web apps run on `next dev`, not the built images.
+- The API image is built from `apps/api/fastapi/Dockerfile`; production builds `Dockerfile.prod`
+  (multi-stage, proxy headers, graceful-shutdown flags) and runs `arq` directly.
+- Local images are built on your machine and tagged `grenmet-api:local`; the Postgres and
+  Redis images are named in `infra/docker/docker-compose.yml` and the API compose, the deploy
+  ones come from the `CORE_POSTGRES_IMAGE` and `CORE_REDIS_IMAGE` repository variables.
+- No `mem_reservation`, restart policy, log bounds, `stop_grace_period` or `oom_score_adj`.
+
+**Kept identical**
+
+- The service set: `prestart` (migrations), `api`, `worker`, `nhc-worker`, `redis`, and Postgres as `db` (`postgres` locally).
+- Postgres: the PostGIS 18 image, digest-pinned.
+- Redis: a digest-pinned Redis 7 image with `--appendonly yes --appendfsync everysec --save 60 1 --maxmemory 96mb --maxmemory-policy noeviction`.
+- `mem_limit` of `db` 768m, `prestart` 768m, `api` 1g, `redis` 128m, `worker` 768m, `nhc-worker` 640m.
+- The migration step (`scripts/prestart.sh`) and the worker commands (`arq`).
+
+CI enforces the identical list: `scripts/guardrails/dev-parity.test.mjs` compares
+`infra/docker/docker-compose.deploy.yml` with the two local compose files and
+fails on any difference outside its allowlist. A deliberate new difference goes in
+that allowlist and in the list above, in the same PR.
 
 ## Development Commands (inside `apps/api/fastapi`)
 
@@ -216,10 +261,9 @@ While it is running, `scripts/agents/api-env.sh` (and so `pnpm verify:changed`)
 uses it automatically, on `127.0.0.1`, when `POSTGRES_SERVER` and `POSTGRES_PORT`
 are not set. Set either, or `TEST_DB_AUTO=0`, to use another database.
 
-Measured on an 8-core host, full API suite (3,456 tests): 4 workers took 711 s on
-a normal on-disk Postgres and 565 s on this one (about 20% faster); a single test
-file about halves (83 s to 42 s), because database setup dominates there. Workers
-matter more than the database: 2 workers took 1,192 s and 6 workers 523 s.
+It made the full suite about 20% faster than an on-disk Postgres when measured, and
+a single test file about twice as fast, because database setup dominates there.
+The worker count matters more than the database.
 
 ## Running tests from the agent devcontainer
 
@@ -252,7 +296,7 @@ Related scripts:
 
 - `scripts/seed_data.py`
 - `scripts/clear_seed_data.py`
-- `scripts/SEED_DATA.md`
+- `scripts/README.md` (seeding options and the other scripts)
 
 ## OpenAPI Export
 

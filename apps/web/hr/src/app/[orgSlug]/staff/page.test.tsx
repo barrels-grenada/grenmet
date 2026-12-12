@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
-import { loadOrganisationStaff } from "@/lib/hr-staff";
+import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
 import OrganisationStaffPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -17,8 +17,10 @@ vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
 }));
 vi.mock("@/lib/hr-staff", () => ({
+  loadOrganisationGrades: vi.fn(),
   loadOrganisationStaff: vi.fn(),
 }));
+vi.mock("./actions", () => ({ addStaffAction: vi.fn() }));
 
 const GAA = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -62,6 +64,15 @@ const PENDING = {
   registration_pending: true,
 };
 
+const GRADE = {
+  id: "grade-1",
+  department_id: "dep-1",
+  code: "OFFICER",
+  label: "Officer",
+  rank: 1,
+  is_active: true,
+};
+
 const ADMIN_ONLY_NOTICE = /The staff list is for HR administrators/u;
 
 function params(orgSlug: string) {
@@ -71,6 +82,11 @@ function params(orgSlug: string) {
 beforeEach(() => {
   vi.mocked(loadMyOrganisations).mockReset();
   vi.mocked(loadOrganisationStaff).mockReset();
+  vi.mocked(loadOrganisationGrades).mockReset();
+  vi.mocked(loadOrganisationGrades).mockResolvedValue({
+    ok: true,
+    grades: [GRADE],
+  });
 });
 
 describe("organisation staff list (/<orgSlug>/staff)", () => {
@@ -213,5 +229,57 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
       "We could not load this organisation just now"
     );
     expect(loadOrganisationStaff).not.toHaveBeenCalled();
+  });
+
+  it("offers Add staff, naming the active grades, to an administrator", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({ ok: true, staff: [] });
+    render(await OrganisationStaffPage(params("gaa")));
+
+    expect(loadOrganisationGrades).toHaveBeenCalledWith("tok-1", GAA.id);
+    expect(
+      screen.getByText("Add staff", { selector: "summary" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email address")).toBeRequired();
+    expect(
+      screen.getByRole("option", { name: "dep-1 — Officer" })
+    ).toBeInTheDocument();
+  });
+
+  it("hides Add staff, and does not read grades, when the API refuses the list", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: false,
+      reason: "not-admin",
+    });
+    render(await OrganisationStaffPage(params("gaa")));
+
+    expect(loadOrganisationGrades).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
+  });
+
+  it("still lists staff, without Add staff, when the grades cannot be read", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [ADA],
+    });
+    vi.mocked(loadOrganisationGrades).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    render(await OrganisationStaffPage(params("gaa")));
+
+    expect(screen.getByText("1 staff record")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
   });
 });

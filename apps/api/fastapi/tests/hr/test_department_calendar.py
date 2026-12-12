@@ -5,7 +5,7 @@ may put something on the calendar, and may change their own entry; changing
 someone else's needs calendar.manage. Entries are cancelled, never deleted.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,11 +32,24 @@ from tests.factories import (
 VIEW_AND_CREATE = ("calendar.view", "calendar.event.create")
 
 
-async def _staff_member(db_async: AsyncSession, department_id: str, *manage: str):
+async def _staff_member(
+    db_async: AsyncSession,
+    department_id: str,
+    *manage: str,
+    scope: RoleAssignmentScope = RoleAssignmentScope.SELF,
+):
     user = await make_user(db_async)
     await make_employee(db_async, user=user, department_id=department_id)
     role, _ = await make_role_with_permission(db_async, *VIEW_AND_CREATE, *manage)
-    await assign_role(db_async, user=user, role=role)
+    await assign_role(
+        db_async,
+        user=user,
+        role=role,
+        scope=scope,
+        department_id=department_id
+        if scope == RoleAssignmentScope.DEPARTMENT
+        else None,
+    )
     return user
 
 
@@ -44,8 +57,8 @@ def _meeting(**overrides) -> CalendarEventCreate:
     payload = {
         "title": "Monthly staff meeting",
         "kind": CalendarEventKind.MEETING,
-        "starts_at": datetime(2026, 7, 6, 9, 30),
-        "ends_at": datetime(2026, 7, 6, 10, 30),
+        "starts_at": datetime(2026, 7, 6, 9, 30, tzinfo=UTC),
+        "ends_at": datetime(2026, 7, 6, 10, 30, tzinfo=UTC),
     }
     payload.update(overrides)
     return CalendarEventCreate(**payload)
@@ -96,8 +109,8 @@ async def test_an_entry_spanning_the_window_edge_still_shows(
         payload=_meeting(
             title="Recurrent training",
             kind=CalendarEventKind.TRAINING,
-            starts_at=datetime(2026, 6, 29, 8, 0),
-            ends_at=datetime(2026, 7, 3, 16, 0),
+            starts_at=datetime(2026, 6, 29, 8, 0, tzinfo=UTC),
+            ends_at=datetime(2026, 7, 3, 16, 0, tzinfo=UTC),
         ),
     )
 
@@ -134,7 +147,12 @@ async def test_editing_someone_elses_entry_needs_calendar_manage(
     department = await make_department(db_async, "cal_ev_other")
     author = await _staff_member(db_async, department.id)
     colleague = await _staff_member(db_async, department.id)
-    supervisor = await _staff_member(db_async, department.id, "calendar.manage")
+    supervisor = await _staff_member(
+        db_async,
+        department.id,
+        "calendar.manage",
+        scope=RoleAssignmentScope.DEPARTMENT,
+    )
     event = await create_calendar_event(
         session=db_async, current_user=author, payload=_meeting()
     )
@@ -154,6 +172,25 @@ async def test_editing_someone_elses_entry_needs_calendar_manage(
         payload=CalendarEventUpdate(title="Rescheduled by the supervisor"),
     )
     assert updated.title == "Rescheduled by the supervisor"
+
+
+async def test_self_scoped_calendar_manage_cannot_edit_others_entries(
+    db_async: AsyncSession,
+) -> None:
+    department = await make_department(db_async, "cal_ev_self_manage")
+    author = await _staff_member(db_async, department.id)
+    self_manager = await _staff_member(db_async, department.id, "calendar.manage")
+    event = await create_calendar_event(
+        session=db_async, current_user=author, payload=_meeting()
+    )
+
+    with pytest.raises(AuthorizationError):
+        await update_calendar_event(
+            session=db_async,
+            current_user=self_manager,
+            event_id=event.id,
+            payload=CalendarEventUpdate(title="Not mine to move"),
+        )
 
 
 async def test_cancelling_keeps_the_record_and_hides_it_by_default(
@@ -196,8 +233,8 @@ async def test_an_entry_cannot_end_before_it_starts(db_async: AsyncSession) -> N
             session=db_async,
             current_user=author,
             payload=_meeting(
-                starts_at=datetime(2026, 7, 6, 14, 0),
-                ends_at=datetime(2026, 7, 6, 9, 0),
+                starts_at=datetime(2026, 7, 6, 14, 0, tzinfo=UTC),
+                ends_at=datetime(2026, 7, 6, 9, 0, tzinfo=UTC),
             ),
         )
 

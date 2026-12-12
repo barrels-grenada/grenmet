@@ -143,7 +143,7 @@ async def read_escalation(
         "through the GMS source parameters. Returns 200 with the existing warning when a "
         "draft, submitted, approved or published CAP alert already links the product; an "
         "expired or cancelled one does not block. "
-        "Needs cap.alert.create and product access to the alert's kind."
+        "Needs cap.alert.escalate and product access to the alert's kind."
     ),
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
@@ -173,7 +173,7 @@ async def create_escalation(
     response_model=CapAlertPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Import a CAP alert from a URL or pasted XML",
-    description="Fetches or parses CAP XML from the supplied source and creates an alert draft. The endpoint is rate limited.",
+    description="Fetches or parses CAP XML from the supplied source and creates an alert draft. Needs `cap.alert.import`. The endpoint is rate limited.",
     responses={**AUTHENTICATED},
 )
 @limiter.limit("10/minute")
@@ -343,7 +343,7 @@ async def submit_alert(
     description=(
         "Records an optional review by someone other than the author: "
         "`reviewed` or `changes_requested`, with a note. Never changes the "
-        "alert's state. Requires `cap.alert.approve`. Audited."
+        "alert's state. Requires `cap.alert.review`. Audited."
     ),
     responses={
         **AUTHENTICATED,
@@ -555,7 +555,7 @@ async def read_predefined_areas(
     response_model=CapPredefinedAreaPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create a predefined CAP area",
-    description="Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).",
+    description="Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409). Needs `cap.areas.manage`.",
     responses={**AUTHENTICATED, **CONFLICT},
 )
 async def create_predefined_area(
@@ -576,7 +576,7 @@ async def create_predefined_area(
     summary="Register a CAP webhook",
     description=(
         "Registers a public https receiver for CAP events. The signing secret is "
-        "returned once in this response and cannot be read again."
+        "returned once in this response and cannot be read again. Needs `cap.webhooks.manage`."
     ),
     responses={**AUTHENTICATED, 422: {"description": "URL refused"}},
 )
@@ -594,7 +594,7 @@ async def create_webhook(
     summary="Update a CAP webhook",
     description=(
         "Renames or retargets a webhook, or disables it with status INACTIVE. "
-        "The signing secret is never changed or returned here."
+        "The signing secret is never changed or returned here. Needs `cap.webhooks.manage`."
     ),
     responses={
         **AUTHENTICATED,
@@ -621,7 +621,7 @@ async def update_webhook(
     "/areas/predefined/{area_id}",
     response_model=CapPredefinedAreaPublic,
     summary="Update a predefined CAP area",
-    description="Edits a saved geographic area. Alerts that already copied it keep their geometry.",
+    description="Edits a saved geographic area. Alerts that already copied it keep their geometry. Needs `cap.areas.manage`.",
     responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
 )
 async def update_predefined_area(
@@ -640,7 +640,7 @@ async def update_predefined_area(
     "/areas/predefined/{area_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a predefined CAP area",
-    description="Deletes a saved geographic area. Refused (409) while a published alert uses it.",
+    description="Deletes a saved geographic area. Refused (409) while a published alert uses it. Needs `cap.areas.manage`.",
     responses={**AUTHENTICATED, **NOT_FOUND, **CONFLICT},
 )
 async def delete_predefined_area(
@@ -654,7 +654,7 @@ async def delete_predefined_area(
 @router.get(
     "/integrations",
     summary="List integrations",
-    description="Return configured webhooks, MQTT brokers, and recent job events.",
+    description="Return configured webhooks, MQTT brokers, and recent job events. Needs `cap.integrations.read`.",
     responses={**AUTHENTICATED},
 )
 async def read_integrations(
@@ -835,7 +835,7 @@ async def update_feed(
     "/feeds/{feed_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete an external CAP feed source",
-    description="Deletes an external CAP feed source and stops its scheduled ingestion.",
+    description="Deletes an external CAP feed source and stops its scheduled ingestion. Needs `cap.feed.delete`.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def delete_feed(

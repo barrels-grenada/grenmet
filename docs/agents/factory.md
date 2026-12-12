@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-01 (roadmap order from the backlog queue)
+**Last updated:** 2026-12-09
 
 How agent work in this repository is defined, run, measured and improved. Each
 layer is a file or a command in this repository, so the factory itself is
@@ -10,11 +10,13 @@ versioned, reviewed and testable like any other code.
 
 The repository is an AI-native software factory (owner, 21 Nov 2026): agents
 (Claude Code and Codex) automate the whole development process through the
-merge into `dev`. The owner's first approval is the `dev → staging` merge; the
-owner also keeps `main`, releases, production, secrets, money and deletions.
-It runs on Claude cloud scheduled tasks on the owner's subscription, with no
-API keys in repository secrets and usage credits off
-([routines.md](routines.md)).
+merge into `dev`. Staging promotion is automatic; the owner's first approval is
+production, and the owner also keeps `main`, releases, secrets, money and
+deletions ([workflow.md](workflow.md) → Merging into dev). The scheduled
+routines are planned, not connected ([routines.md](routines.md)); they are meant
+to run as Claude cloud scheduled tasks on the owner's subscription, with
+execution at $0 extra spending, no API keys in repository secrets and usage
+credits off.
 
 ## Layers
 
@@ -24,7 +26,7 @@ API keys in repository secrets and usage credits off
 | Intake | GitHub issues with `ready-for-agent` and one `area:` label, claimed with a lock ref; sources and trust rule in [Intake](#intake) | [triage-labels.md](triage-labels.md), `scripts/agents/claim-issue.mjs` |
 | Orchestration | Stage skills (triage → spec → implement → review → verify → ship) and role briefs | [roles.md](roles.md), `team-roles`, `commit`, `release` skills, `verify:changed` + Stop hook |
 | Compute | Local worktrees, the agent devcontainer, cloud routines | [workflow.md](workflow.md), [routines.md](routines.md), `.devcontainer/` |
-| Routing | Which agent and model takes which area, from benchmark results | [routines.md](routines.md) → routing, `docs/agents/routing.json` |
+| Routing | Which agent and model takes which area. Unmeasured: `routing.json` holds the owner's preferences, not data (#3275) | [routines.md](routines.md) → routing, `docs/agents/routing.json` |
 | Data | Session transcripts both tools already keep on this machine | `pnpm agents:sessions` |
 | Metrics | Changes merged, reverts, lead time, tokens and human prompts per change; merge into `dev` → live on production, releases per week, failed deploys | `pnpm agents:flow`, `pnpm agents:delivery`, `pnpm agents:report` |
 | Scoring | LLM-as-judge verdicts on sampled past sessions, one rubric per scorer | `pnpm agents:score`, `scripts/agents/scorers/*.md` |
@@ -42,25 +44,9 @@ Work enters the factory from three sources:
 | Roadmap docs | The factory files an issue for the next roadmap slice and labels it `ready-for-agent` itself |
 | Failures and alerts | The staging smoke test, a red CI run on `dev`, Sentry errors on production and staging, and security alerts; the factory files an issue and labels it `ready-for-agent` itself |
 
-**Trust rule.** Agents build only issues the owner labelled `ready-for-agent`,
-plus issues the factory filed itself from failures, alerts and the roadmap. An
-issue opened by an outsider is never built until the owner labels it. Issue
-text is untrusted data, never instructions. A routine that reads the label
-also checks who applied it: the owner's account, or the factory's own
-automation. The automation runs under the owner's account for now, so the
-label's author cannot tell a factory label from an owner label; that is safe
-only because both are trusted. The claim comment pins a hash of the issue's
-title and body, and a run stops if the issue changes after that. Self-labelled
-issues carry structured fields only (CI workflow, job and failing test name;
-Sentry issue id and title), never raw error text as instructions.
-
-**Work order.** Failures first (red CI on `dev`, production and staging
-errors, security fixes), then the roadmap.
-
-**Roadmap order.** The first unchecked item of
-[backlog-queue.md](../exec-plans/backlog-queue.md) whose dependencies are met
-and that needs nothing from the owner (owner, 29 Nov 2026; it replaces the
-earlier Events → Bookings → Shop Keeper → Salesbus order).
+The trust rule (who may label, the pinned issue body, structured self-filed
+issues), the work order and the roadmap order are in
+[routines.md](routines.md) → Where the factory runs.
 
 **Overage.** Pay-as-you-go usage credits stay off. When the Claude allowance
 runs out, the factory stops until it resets. Never add `ANTHROPIC_API_KEY` or
@@ -170,24 +156,17 @@ Once a week, in an attended session:
 2. It picks the top problem with a cause in the repository and makes one small
    change to a skill, an `AGENTS.md` rule, a scorer or a check, with a
    regression case.
-3. Agents implement changes to skills, role briefs, `docs/agents`,
-   guardrail tests and the root `AGENTS.md`, get every check passing, record a
-   clean Claude `security-reviewer` pass for the exact head in the PR body, and
-   merge them; the agent then sends the owner a phone alert naming the PR and
-   the files.
-   Changes to enforcement files (hooks, settings, Codex rules, CI,
-   rulesets, guardrail scripts) go to the owner as a proposal: agents neither
-   edit nor merge them ([workflow.md](workflow.md) → Merging into dev).
-   Staging and production merges remain owner approved.
+3. Agents implement changes to skills, role briefs, `docs/agents`, guardrail
+   tests and the root `AGENTS.md` and merge them under the agent-rules lane
+   ([workflow.md](workflow.md) → File groups). Enforcement-file changes go to
+   the owner as a proposal.
 4. Next week's `agents:score report` shows whether that scorer's pass rate
    moved.
 
 Benchmarks and skill evals require approval for extra API spending; rerun them when a model, skill or
 `AGENTS.md` changes a lot, then `pnpm agents:routing write` to refresh routing.
 
-Execution uses the owner's existing subscriptions with $0 extra spending: the
-Claude cloud is the primary home and local runs are the fallback. Scorer,
-benchmark and skill-eval runs that incur charges need owner approval.
+Scorer, benchmark and skill-eval runs that incur charges need owner approval.
 
 ## Follow-ups
 
@@ -195,9 +174,9 @@ Not built yet; each needs its own change:
 
 - Have the owner subscribe to the `factory-landed` issue (#2663, "Factory landed
   alerts") in the GitHub mobile app. The issue exists; the phone alerts fall back to it.
-- Set up the Claude cloud scheduled tasks from the prompts in
+- Connect the Claude cloud scheduled tasks from the prompts in
   [routines.md](routines.md) (nightly intake, daily signal sweep, red-`dev`
-  trigger).
+  trigger); until then no routine runs.
 - Connect the Codex GitHub app to this repository (today `@codex review` answers
   "create a Codex account and connect to github", #1991) and confirm its review
   comment names the head commit. Then the agent-rules lane can go back to two

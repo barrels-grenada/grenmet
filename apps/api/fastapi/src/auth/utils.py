@@ -71,10 +71,9 @@ def create_access_token(
         to_encode["sid"] = session_id
     if app is not None:
         to_encode["app"] = app
-    encoded_jwt = jwt.encode(
+    return jwt.encode(
         to_encode, auth_settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
     )
-    return encoded_jwt
 
 
 def get_password_hash(password: str) -> str:

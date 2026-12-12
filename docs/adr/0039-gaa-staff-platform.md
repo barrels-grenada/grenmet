@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (owner decision, 2026-10-20). Supersedes [ADR-0009](0009-gaa-staff-platform.md) together with [ADR-0040](0040-staff-attendance.md). Extended by [ADR-0079](0079-airport-and-met-ecosystem.md) (7 Dec 2026): one phone app per department with a shared Me tab, and one workforce core for employees and contractors.
+Accepted (owner decision, 2026-10-20). Supersedes [ADR-0009](0009-gaa-staff-platform.md) together with [ADR-0040](0040-staff-attendance.md). Extended by [ADR-0079](0079-airport-and-met-ecosystem.md) (7 Dec 2026): one phone app per department with a shared Me tab, and one workforce core for employees and contractors. Decision 7 is amended by [ADR-0070](0070-admin-console-roles-and-step-up.md) (who can reach the Barrels admin app).
 
 ## Context
 

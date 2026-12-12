@@ -98,18 +98,24 @@ so it has no `VISITOR_IP_PROXY_HOPS` to set. The weather droplet
    decision: during storms Cloudflare may cache public, same-for-everyone
    weather feeds (alerts, satellite) for about a minute, and static assets
    longer; never anything signed-in, personal, or that changes data. The cache
-   script's fourth rule, `grenmet-<env>-storm-feeds`, runs after the "never
+   script's last rule, `grenmet-<env>-storm-feeds`, runs after the "never
    cache" rule and re-enables caching only for `GET` requests to:
    - `weather.<domain>`: `/api/alerts/rss`, `/api/alerts/geojson`,
      `/api/satellite/*` (feeds only; the `/alerts` HTML pages are never cached);
    - `api.<domain>`: `/api/cap/*` (the public CAP feeds; not the staff
-     `/api/v1/cap/*`) and `/api/v1/wxwatch/public/*`.
+     `/api/v1/cap/*`), `/api/v1/wxwatch/public/*` and the flight board
+     `/api/v1/flights/board` (#3570: `s-maxage=120, stale-while-revalidate=300`).
 
    It is bypassed when the request carries a session cookie (`_session`,
    `payload-token`), an `Authorization` header (so staging, behind basic auth,
    never caches) or an `Origin` header (cross-origin browser calls get
-   per-origin CORS headers that Cloudflare would otherwise share). Edge time
-   comes from the origin: every one of those responses sends `s-maxage=60`
+   per-origin CORS headers that Cloudflare would otherwise share). The flight
+   board is the one exception to the `Origin` bypass: MBIA's browser always
+   sends it, so that path is cached per origin: Cloudflare's default cache key
+   already includes the `Origin` header (a custom key cannot add it, and custom-key
+   headers are Enterprise only), and the API answers `Vary: Origin` (tested in
+   `tests/flights`). Edge time comes from the origin: every other response
+   sends `s-maxage=60` (the flight board 120)
    (browsers revalidate within a minute too), and anything without
    `Cache-Control`, every error and the signed attachment and warnings answers
    (`no-store`) are never stored. Every other `/api/` path and everything on
@@ -231,7 +237,7 @@ AUTH=(-u "<one staging basic-auth user:password>")   # production: AUTH=()
    or Traefik refuses every proxied request with 403. The rule covers every
    `<host>.$DOMAIN` plus any router alias in the env file's
    `*_EXTRA_HOSTS_RULE` values (for example ``API_EXTRA_HOSTS_RULE=" || Host(`api.weather.gd`)"``
-   at the weather.gd cutover, `docs/weather-gd-golive.md`) and in
+   at the weather.gd cutover, `docs/archive/weather-gd-golive.md`) and in
    `CLOUDFLARE_EXTRA_HOSTS` (comma-separated). **When such an alias goes live**
    and its record is proxied, re-run this step; if the alias is in another
    Cloudflare zone (weather.gd), run it once more with that zone's
@@ -555,6 +561,38 @@ WebSockets and no server-sent event streams in the codebase.
 
 None is user-facing and long-running. Long work belongs in the worker.
 
+## Dashboard-only rules
+
+These Redirect Rules were made in the Cloudflare dashboard (zone `barrels.gd`,
+Rules → Redirect Rules). Since #2941 `cloudflare-redirect-rules.py` writes them
+from the repository (see "Redirect rules, /sw.js and the flight board as code"
+below); until its first `--apply` this is their record as live on 11 Dec 2026.
+The cache and origin-header scripts never touch them. Evaluation order matters: the rules run in the
+order below.
+
+1. **`babydoll.barrels.gd` → `babydollbeautybar.com`.** A redirect of the
+   Barrels address of the Babydoll site to the client's own domain, 301, keeping
+   the path and query (`/x?y=1` goes to `https://babydollbeautybar.com/x?y=1`). Details:
+   [deployment.md](../deployment.md#canonical-app-domains).
+2. **Redirect from WWW to root [Template].** `www.barrels.gd` to `https://barrels.gd/`
+   with a 301, from the dashboard's template. Details:
+   [deployment.md](../deployment.md#wwwbarrelsgd-redirect).
+3. **Unbuilt and unknown hosts to the Barrels homepage** (order 3, after the `www`
+   rule). Expression:
+
+   ```text
+   (ends_with(http.host, ".barrels.gd")
+    and not starts_with(http.request.uri.path, "/.well-known/")
+    and not http.host in {…})
+   ```
+
+   `{…}` is the host allowlist: 47 hosts on 11 Dec 2026, listed with their
+   history in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
+   Action: static redirect, **302**, to `https://barrels.gd/`, query string not
+   preserved. Changed 11 Dec 2026: allows `janitor.staging.barrels.gd`, no longer
+   lists `status.barrels.gd` or `status.staging.barrels.gd` (#3054); add
+   `janitor.barrels.gd` when Janitor reaches `main`.
+
 ## Known limits and follow-ups
 
 - **Cloudflare's addresses are shared by every Cloudflare customer.** The
@@ -589,3 +627,40 @@ None is user-facing and long-running. Long work belongs in the worker.
 - **Staging basic auth** makes every staging request carry an `Authorization`
   header, so Cloudflare never caches anything on staging; cache hits can only be
   shown on production.
+
+## Redirect rules, /sw.js and the flight board as code (#2941)
+
+- **Redirect Rules** (babydoll, www to the apex, unbuilt and unknown hosts) are now
+  written by `scripts/production/cloudflare-redirect-rules.py`. It adopts the
+  dashboard-made rules of the same description (or a babydoll redirect) in place,
+  keeps every other rule where it is, and is idempotent. The unknown-hosts allowlist
+  is generated: the Traefik routers in `cloudflare_rulesets.py` plus
+  `scripts/production/cloudflare-hosts.json` (the 47 hosts of 11 Dec 2026, janitor on
+  staging only). Add a launching host to one of those two places, not to the dashboard.
+- **Plan without a token:** `--live-file zone.json` (a saved copy of the zone's
+  rules) prints what would change and can never write; without it the plan reads the
+  zone with GET only. Writing needs `--apply` and is the owner's re-run.
+- **Cache rules** gained `grenmet-<env>-service-worker` (`/sw.js` on the phone-app
+  hosts is never cached) and the flight board `/api/v1/flights/board` on the API
+  host joined the signed-out, origin-decides storm exception (#3570 sends
+  `s-maxage=120, stale-while-revalidate=300`). Both environments now use all 10 of the
+  free plan's cache rules: remove a dashboard `/sw.js` rule before applying.
+- The expressions above were read from this document, not the live zone. The first
+  plan against a saved copy of the live rules shows every field that differs; review
+  it before `--apply`.
+- **After applying to production, check the flight board per origin** (read-only).
+  Cloudflare's default cache key includes the client `Origin` header (see
+  "Default cache key" in Cloudflare's Cache documentation), so the board is stored once
+  per origin. The query string is part of the key (the rule keeps `airport`), so use a
+  fresh `?cfcheck=<unix time>` for every run, or an earlier answer is served from cache:
+  1. Disallowed origin first: `curl -sD- -o/dev/null -H "Origin: https://evil.example" "https://api.barrels.gd/api/v1/flights/board?cfcheck=$T"`
+     (twice). No `Access-Control-Allow-Origin` (ACAO) in either answer.
+  2. MBIA's allowed origin (`https://mbia.barrels.gd`), same `$T`, twice: its own ACAO
+     (`https://mbia.barrels.gd`), never the disallowed one's answer, and
+     `cf-cache-status: MISS` then `HIT`.
+  3. A second allowed origin, same `$T`: its own ACAO, not MBIA's.
+  **If any step fails, roll back at once:** first re-apply the previous rules file
+  (the script from the commit before this change, `--environment production --apply`).
+  `python3 scripts/production/cloudflare-cache-rules.py --environment production --remove --apply`
+  also works but drops all five managed rules, so the default PDF and spreadsheet
+  caching returns until the rules are applied again.

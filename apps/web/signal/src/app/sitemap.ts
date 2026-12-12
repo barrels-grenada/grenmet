@@ -4,8 +4,8 @@ import { COLLECTIONS } from "@/lib/discovery";
 import { env } from "@/lib/env";
 import { buildSitemap } from "@/lib/sitemap";
 
-// Built from this environment's site address at request time (issue #1019).
-export const dynamic = "force-dynamic";
+// The site is a static export (output: "export"): written to out/sitemap.xml at build time.
+export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return buildSitemap(env.NEXT_PUBLIC_SITE_URL, {

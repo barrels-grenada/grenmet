@@ -37,7 +37,7 @@ class Recorder:
     def __init__(self) -> None:
         self.delays: list[float] = []
 
-    def __call__(self, seconds: float, stop: threading.Event | None = None) -> None:
+    def __call__(self, seconds: float, _stop: threading.Event | None = None) -> None:
         self.delays.append(seconds)
 
 
@@ -90,7 +90,7 @@ def test_503_then_200_succeeds_after_one_retry() -> None:
 def test_other_transient_failures_are_retried(transient: Any) -> None:
     calls = 0
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         if calls == 1:
@@ -107,7 +107,7 @@ def test_persistent_503_fails_after_five_attempts_naming_the_file() -> None:
     calls = 0
     sleep = Recorder()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         return httpx.Response(503)
@@ -124,7 +124,7 @@ def test_persistent_503_fails_after_five_attempts_naming_the_file() -> None:
 
 
 def test_persistent_connection_error_fails_loudly_with_the_error_name() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
 
     with pytest.raises(fetcher.DownloadError, match=r"IWXXM/a\.xsd.*ConnectError"):
@@ -135,7 +135,7 @@ def test_404_fails_immediately_without_retry() -> None:
     calls = 0
     sleep = Recorder()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         return httpx.Response(404)
@@ -153,7 +153,7 @@ def test_404_fails_immediately_without_retry() -> None:
 def test_other_4xx_fail_immediately(status: int) -> None:
     calls = 0
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         return httpx.Response(status)
@@ -167,7 +167,7 @@ def test_retry_after_seconds_is_honoured() -> None:
     calls = 0
     sleep = Recorder()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         if calls == 1:
@@ -183,7 +183,7 @@ def test_retry_after_is_capped_at_sixty_seconds() -> None:
     calls = 0
     sleep = Recorder()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         if calls == 1:
@@ -199,7 +199,7 @@ def test_retry_after_http_date_uses_the_injected_clock() -> None:
     sleep = Recorder()
     now = 1_800_000_000.0  # fixed clock: 2027-01-15 08:00:00 UTC
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         if calls == 1:
@@ -221,7 +221,7 @@ def test_retry_after_http_date_uses_the_injected_clock() -> None:
 def test_backoff_doubles_with_jitter_bounds() -> None:
     sleep = Recorder()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(503)
 
     with pytest.raises(fetcher.DownloadError):
@@ -294,14 +294,14 @@ def test_oversized_file_is_rejected_by_name() -> None:
     with pytest.raises(fetcher.DownloadError, match=r"IWXXM/a\.xsd.*larger"):
         run(
             {"raw_base": RAW_BASE, "files": {"IWXXM/a.xsd": "0" * 64}},
-            lambda request: httpx.Response(200, content=big),
+            lambda _request: httpx.Response(200, content=big),
         )
 
 
 def test_server_disconnect_then_200_succeeds() -> None:
     calls = 0
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         if calls == 1:
@@ -318,7 +318,7 @@ def test_persistent_server_disconnect_fails_after_five_attempts() -> None:
     calls = 0
     sleep = Recorder()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         raise httpx.RemoteProtocolError(
@@ -337,7 +337,7 @@ def test_unsupported_protocol_is_not_retried() -> None:
     calls = 0
     sleep = Recorder()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         raise httpx.UnsupportedProtocol("Request URL has an unsupported protocol.")
@@ -353,22 +353,24 @@ def test_a_stopped_download_makes_no_request() -> None:
     stop = threading.Event()
     stop.set()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         return httpx.Response(200, content=b"alpha")
 
-    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(fetcher.DownloadError, match="stopped"):
-            fetcher.fetch_one(
-                client,
-                "IWXXM/a.xsd",
-                RAW_BASE + "IWXXM/a.xsd",
-                sleep=Recorder(),
-                clock=lambda: 0.0,
-                jitter=lambda: 0.0,
-                stop=stop,
-            )
+    with (
+        httpx.Client(transport=httpx.MockTransport(handler)) as client,
+        pytest.raises(fetcher.DownloadError, match="stopped"),
+    ):
+        fetcher.fetch_one(
+            client,
+            "IWXXM/a.xsd",
+            RAW_BASE + "IWXXM/a.xsd",
+            sleep=Recorder(),
+            clock=lambda: 0.0,
+            jitter=lambda: 0.0,
+            stop=stop,
+        )
     assert calls == 0
 
 
@@ -376,26 +378,28 @@ def test_a_failure_elsewhere_ends_a_waiting_retry() -> None:
     calls = 0
     stop = threading.Event()
 
-    def stop_while_waiting(seconds: float, event: threading.Event | None) -> None:
+    def stop_while_waiting(_seconds: float, _event: threading.Event | None) -> None:
         # Another file fails while this one is in its back-off wait.
         stop.set()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(_request: httpx.Request) -> httpx.Response:
         nonlocal calls
         calls += 1
         return httpx.Response(503)
 
-    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(fetcher.DownloadError, match="stopped"):
-            fetcher.fetch_one(
-                client,
-                "IWXXM/a.xsd",
-                RAW_BASE + "IWXXM/a.xsd",
-                sleep=stop_while_waiting,
-                clock=lambda: 0.0,
-                jitter=lambda: 0.0,
-                stop=stop,
-            )
+    with (
+        httpx.Client(transport=httpx.MockTransport(handler)) as client,
+        pytest.raises(fetcher.DownloadError, match="stopped"),
+    ):
+        fetcher.fetch_one(
+            client,
+            "IWXXM/a.xsd",
+            RAW_BASE + "IWXXM/a.xsd",
+            sleep=stop_while_waiting,
+            clock=lambda: 0.0,
+            jitter=lambda: 0.0,
+            stop=stop,
+        )
     assert calls == 1  # no further attempt once the run has failed
 
 
@@ -429,7 +433,7 @@ def test_main_exits_1_and_names_the_file_when_retries_are_spent(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     destination = install_fake_fetch(
-        monkeypatch, tmp_path, ALPHA, lambda request: httpx.Response(503)
+        monkeypatch, tmp_path, ALPHA, lambda _request: httpx.Response(503)
     )
     assert fetcher.main() == 1
     err = capsys.readouterr().err

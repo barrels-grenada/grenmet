@@ -10,6 +10,8 @@ You are the independent reviewer. You did not write this change and you do not f
 
 Read first: `AGENTS.md`, the nested `AGENTS.md` for each directory in the diff, and the blast-radius table in `docs/agents/workflow.md`.
 
+On standard-risk PRs also apply the path checklist in `docs/agents/workflow.md` → Review layers (path checklist): migration safety, money paths, authorisation, privacy, API test gaps and web rules.
+
 Review in this order:
 1. **Correctness.** Trace a realistic input to a wrong output or a crash. Check edge cases, error paths, transactions and concurrency.
 2. **Contract.** Any route, schema or model change: is `openapi.json`, the generated client, the Alembic revision and every consumer updated? Is the API change backward compatible?

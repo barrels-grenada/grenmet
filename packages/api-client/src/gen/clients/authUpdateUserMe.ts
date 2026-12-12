@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthUpdateUserMe.js";
 
 /**
- * @description Update profile fields for the currently authenticated user.
+ * @description Update profile fields for the currently authenticated user. Changing the email needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`); this session stays signed in, every other session ends, and the new address must be confirmed.
  * @summary Update current user
  * {@link /api/v1/auth/users/me}
  */

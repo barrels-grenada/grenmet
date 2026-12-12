@@ -230,7 +230,7 @@ async def test_deleting_a_non_superuser_is_unaffected(
 async def _hr_admin(db: AsyncSession) -> tuple[User, dict[str, str]]:
     """A non-superuser holding hr.setup.manage for the organisation."""
     admin = await make_user(db)
-    role, _ = await make_role_with_permission(db, SETUP_KEY)
+    role, _ = await make_role_with_permission(db, SETUP_KEY, "hr.staff.offboard")
     await assign_role(
         db,
         user=admin,

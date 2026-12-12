@@ -25,7 +25,7 @@ difference is written down and accepted.
    signing in.
 3. Your account has a CAP role (at least `cap.alert.read`; to publish,
    `cap.alert.publish`; for emergency publish, the duty-supervisor role). To
-   raise GMS alerts (step 13) you also need `cap.alert.create` and GMS product
+   raise GMS alerts (step 13) you also need `cap.alert.escalate` and GMS product
    access for the hazard; without the access the page says so and shows no
    raise form.
 4. Open GAA Admin → CAP. Click **Try the new desk**. You are asked to sign in

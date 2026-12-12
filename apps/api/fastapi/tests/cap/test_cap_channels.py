@@ -129,7 +129,8 @@ async def test_email_is_idempotent_per_alert_and_subscriber(
     second = await _run(db_async, alert, "publish.email")
 
     assert len(await _mails(db_async, ident)) == 1
-    assert second.result is not None and second.result["queued"] == 0
+    assert second.result is not None
+    assert second.result["queued"] == 0
     assert second.result["already_queued"] == 1
 
     late = await _subscriber(db_async)
@@ -203,7 +204,8 @@ async def test_push_skipped_when_disabled(
     await _browser(db_async, "a")
     job = await _run(db_async, alert, "publish.push")
     assert job.status == CapJobStatus.SKIPPED
-    assert job.result is not None and job.result["skipped"] is True
+    assert job.result is not None
+    assert job.result["skipped"] is True
 
 
 @pytest.mark.usefixtures("push_on")
@@ -222,7 +224,8 @@ async def test_push_success_updates_state_and_payload(
     assert '"title": "Yellow heavy rain warning"' in sent[0]["data"]
     assert f"/alerts/{quote(ident, safe='')}" in sent[0]["data"]
     await db_async.refresh(browser)
-    assert browser.last_success_at is not None and browser.failure_count == 0
+    assert browser.last_success_at is not None
+    assert browser.failure_count == 0
 
 
 @pytest.mark.usefixtures("push_on")
@@ -237,7 +240,8 @@ async def test_push_removes_gone_subscriptions(
     job = await _run(db_async, alert, "publish.push")
 
     assert job.status == CapJobStatus.SUCCEEDED
-    assert job.result is not None and job.result["removed"] == 1
+    assert job.result is not None
+    assert job.result["removed"] == 1
     db_async.expire_all()
     remaining = (await db_async.scalars(select(PushSubscription))).all()
     assert [r.id for r in remaining] == [keep.id]
@@ -265,7 +269,8 @@ async def test_push_skips_and_removes_a_row_off_the_allowlist(
 
     assert job.status == CapJobStatus.SUCCEEDED
     assert [kw["subscription_info"]["endpoint"] for kw in sent] == [keep.endpoint]
-    assert job.result is not None and job.result["removed"] == 1
+    assert job.result is not None
+    assert job.result["removed"] == 1
     db_async.expire_all()
     remaining = (await db_async.scalars(select(PushSubscription))).all()
     assert [r.id for r in remaining] == [keep.id]
@@ -283,7 +288,8 @@ async def test_push_failure_retries_only_undelivered_browsers(
     job = await _run(db_async, alert, "publish.push")
 
     assert job.status == CapJobStatus.FAILED
-    assert job.result is not None and job.result["delivered"] == [str(ok.id)]
+    assert job.result is not None
+    assert job.result["delivered"] == [str(ok.id)]
     await db_async.refresh(flaky)
     assert flaky.failure_count == 1
 
@@ -295,7 +301,8 @@ async def test_push_failure_retries_only_undelivered_browsers(
         await process_due_jobs(session=db_async, http_client=client)
     await db_async.refresh(job)
     assert job.status == CapJobStatus.SUCCEEDED
-    assert job.result is not None and job.result["delivered"] == [
+    assert job.result is not None
+    assert job.result["delivered"] == [
         str(ok.id),
         str(flaky.id),
     ]

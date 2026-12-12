@@ -29,27 +29,35 @@ jobs:
   # runs the full job below.
   promotion:
     name: Reuse dev checks
-    if: github.event_name == 'pull_request' && github.base_ref != 'dev'
+    # Also a dev push: the merge queue already tested that commit (#3286; a no-op
+    # until the queue is on, because only a queued commit has a merge_group run).
+    if: (github.event_name == 'pull_request' && github.base_ref != 'dev') || (github.event_name == 'push' && github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       checks: read
+      actions: read
     outputs:
       verified: ${{ steps.verify.outputs.verified }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           filter: blob:none
       - id: verify
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci/promotion-verified.mjs
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            node scripts/ci/queue-verified.mjs
+          else
+            node scripts/ci/promotion-verified.mjs
+          fi
 
   api-client:
     needs: [promotion]
-    # Skipped (reported as passed) only on a verified promotion PR.
+    # Skipped (reported as passed) only on a verified promotion PR or a dev push the merge queue tested.
     if: ${{ !cancelled() && needs.promotion.outputs.verified != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -58,7 +66,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node

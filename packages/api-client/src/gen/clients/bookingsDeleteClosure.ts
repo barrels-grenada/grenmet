@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsDeleteClosure.js";
 
 /**
- * @description Removes one closure. Deleting a closure already removed returns 204 again. Another business's closure answers 404.
+ * @description Removes one closure. Deleting a closure already removed returns 204 again. Another business's closure answers 404. A member needs `bookings.closures.delete` (owners and admins hold it).
  * @summary Reopen the business for a closure
  * {@link /api/v1/bookings/org/closures/:closure_id}
  */

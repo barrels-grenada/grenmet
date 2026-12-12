@@ -63,7 +63,7 @@ def test_upgrade_adds_the_rule_with_none_as_the_default(rehearsal):
     assert not COLUMNS & _profile_columns(connection)
 
     migration.upgrade()
-    assert COLUMNS <= _profile_columns(connection)
+    assert _profile_columns(connection) >= COLUMNS
     assert {"profile_deposit_mode_check", "profile_deposit_rule_check"} <= _checks(
         connection
     )

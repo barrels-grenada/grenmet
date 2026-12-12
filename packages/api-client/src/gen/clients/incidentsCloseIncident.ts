@@ -11,7 +11,7 @@ import type {
 } from "../models/IncidentsCloseIncident.js";
 
 /**
- * @description Needs `incidents.incidents.manage`. Refused with 409 while a required checklist item is not done. Closing locks the incident.
+ * @description Needs `incidents.incidents.close`. Refused with 409 while a required checklist item is not done. Closing locks the incident.
  * @summary Close an incident
  * {@link /api/v1/incidents/org/incidents/:incident_id/close}
  */

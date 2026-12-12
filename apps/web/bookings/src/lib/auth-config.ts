@@ -18,6 +18,8 @@ export function getAuthConfig(): AuthConfig {
     authApiBaseUrl: trimTrailingSlash(env.AUTH_API_URL),
     authApiPrefix: prefix.startsWith("/") ? prefix : `/${prefix}`,
     authAppUrl: trimTrailingSlash(env.AUTH_APP_URL),
+    trustedWebSecret: env.TRUSTED_WEB_SECRET,
+    visitorProxyHops: env.VISITOR_IP_PROXY_HOPS,
     sessionCookieName: env.BOOKINGS_SESSION_COOKIE_NAME,
   };
 }

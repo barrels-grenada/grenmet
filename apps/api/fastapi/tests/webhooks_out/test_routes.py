@@ -106,7 +106,8 @@ async def test_ping_reports_failures_without_counting_them(
     assert result.json()["response_status"] == 502
     row = await db_async.get(WebhookEndpoint, created["id"])
     await db_async.refresh(row)
-    assert row is not None and row.consecutive_failures == 0
+    assert row is not None
+    assert row.consecutive_failures == 0
 
 
 async def test_registration_rejects_unsafe_urls_and_event_types(
@@ -336,4 +337,5 @@ async def test_admin_routes_are_superuser_only(
     assert "abuse report" in disabled.json()["disabled_reason"]
     row = await db_async.get(WebhookEndpoint, created["id"])
     await db_async.refresh(row)
-    assert row is not None and row.status == "disabled"
+    assert row is not None
+    assert row.status == "disabled"

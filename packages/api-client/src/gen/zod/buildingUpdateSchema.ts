@@ -10,5 +10,5 @@ export const buildingUpdateSchema = z.object({
   name: z.string().min(1).max(200),
   kind: buildingCreatePropertiesKindEnumSchema.default("other"),
   active: z.boolean(),
-  expectedRevision: z.int().min(1),
+  expectedRevision: z.int().min(1).max(2147483647),
 });

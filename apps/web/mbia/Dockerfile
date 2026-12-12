@@ -31,6 +31,7 @@ COPY apps/web/commit/package.json apps/web/commit/
 COPY apps/pwa/printix/package.json apps/pwa/printix/
 COPY apps/pwa/shopkeeper/package.json apps/pwa/shopkeeper/
 COPY apps/pwa/salesbus/package.json apps/pwa/salesbus/
+COPY apps/pwa/janitor/package.json apps/pwa/janitor/
 COPY apps/web/docs/package.json apps/web/docs/
 COPY apps/web/elections/package.json apps/web/elections/
 COPY apps/web/events/package.json apps/web/events/
@@ -47,6 +48,7 @@ COPY packages/bookings-web/package.json packages/bookings-web/
 COPY packages/cms-migrations/package.json packages/cms-migrations/
 COPY packages/email-templates/package.json packages/email-templates/
 COPY packages/gms/package.json packages/gms/
+COPY packages/mutation-testing/package.json packages/mutation-testing/
 COPY packages/pwa-kit/package.json packages/pwa-kit/
 COPY packages/theme/package.json packages/theme/
 COPY packages/tsconfig/package.json packages/tsconfig/
@@ -63,6 +65,10 @@ ENV NEXT_PUBLIC_RELEASE=$NEXT_PUBLIC_RELEASE
 ARG NEXT_PUBLIC_SENTRY_DSN=""
 ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT="production"
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
+# Build-time fallback only: the container serves /runtime-env.js from its own
+# environment (NEXT_PUBLIC_API_URL in the deploy compose file), which wins.
+ARG NEXT_PUBLIC_API_URL="https://api.barrels.gd"
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV SENTRY_PROJECT=$SENTRY_PROJECT
 ENV NEXT_PUBLIC_POSTHOG_KEY=$NEXT_PUBLIC_POSTHOG_KEY
 ENV NEXT_PUBLIC_POSTHOG_HOST=$NEXT_PUBLIC_POSTHOG_HOST
@@ -88,12 +94,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/mbia/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/mbia/.next/static ./apps/web/mbia/.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/mbia/public ./apps/web/mbia/public
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/mbia/out ./apps/web/mbia/out
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/mbia/scripts/serve-out.mjs ./apps/web/mbia/scripts/serve-out.mjs
+# serve-out.mjs imports the Node guard from static-export.mjs and writes
+# /runtime-env.js with runtime-env.mjs (no dependencies).
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/mbia/scripts/static-export.mjs ./apps/web/mbia/scripts/static-export.mjs
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/mbia/scripts/runtime-env.mjs ./apps/web/mbia/scripts/runtime-env.mjs
 
 USER nextjs
 EXPOSE 3005
 ENV PORT=3005
 ENV HOSTNAME=0.0.0.0
-CMD ["node", "apps/web/mbia/server.js"]
+CMD ["node", "apps/web/mbia/scripts/serve-out.mjs"]

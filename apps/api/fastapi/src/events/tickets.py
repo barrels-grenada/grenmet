@@ -6,12 +6,10 @@ or mistyped token is rejected before any database lookup. Neither the code nor
 the token carries a name, email, event or order: the server looks those up.
 """
 
-import base64
-import hashlib
-import hmac
 import secrets
 
 from src.auth.config import auth_settings
+from src.utils import signed_token
 
 from .exceptions import EventsConflict
 
@@ -43,12 +41,11 @@ def normalise_code(value: str) -> str:
 
 
 def _tag(code: str) -> str:
-    digest = hmac.new(
+    return signed_token.tag(
         auth_settings.SECRET_KEY.get_secret_value().encode(),
         f"events-ticket:{code}".encode(),
-        hashlib.sha256,
-    ).digest()[:_TAG_BYTES]
-    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+        length=_TAG_BYTES,
+    )
 
 
 def qr_token(code: str) -> str:
@@ -67,7 +64,7 @@ def code_from_scan(value: str) -> str:
         if len(parts) != _TOKEN_PARTS:
             raise EventsConflict("That QR code isn't a valid ticket")
         code = normalise_code(parts[1])
-        if not hmac.compare_digest(parts[2], _tag(code)):
+        if not signed_token.matches(_tag(code), parts[2]):
             raise EventsConflict("That QR code isn't a valid ticket")
         return code
     return normalise_code(text)

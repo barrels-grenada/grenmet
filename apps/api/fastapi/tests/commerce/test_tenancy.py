@@ -170,7 +170,7 @@ async def test_other_organisations_product_answers_404(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
 ) -> None:
-    _, victim_org, product = await _victim_product(async_client, db_async)
+    _, _victim_org, product = await _victim_product(async_client, db_async)
     attacker, attacker_org = await entitled_org(db_async, "Attacker Co")
     body = OPERATIONS[(method, path)]
     url = _url(path, product)
@@ -186,7 +186,7 @@ async def test_naming_another_organisation_in_the_header_answers_404(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
 ) -> None:
-    victim_user, victim_org, product = await _victim_product(async_client, db_async)
+    _victim_user, victim_org, product = await _victim_product(async_client, db_async)
     attacker, _ = await entitled_org(db_async, "Header Probe Co")
     body = OPERATIONS[(method, path)]
     url = _url(path, product)

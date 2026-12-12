@@ -20,7 +20,7 @@ async def run_sweeps(session: AsyncSession) -> int:
         try:
             total += await sweep(session)
             await session.commit()
-        except Exception:  # noqa: BLE001 - isolate module failures
+        except Exception:
             await session.rollback()
             logger.exception(
                 "Notification sweep failed", extra={"sweep": sweep.__qualname__}

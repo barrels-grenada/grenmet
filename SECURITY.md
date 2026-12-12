@@ -28,7 +28,7 @@ decide, and credit you if you wish once the fix is released.
 ## Scope
 
 The services and code in this repository. Reports about third-party platforms we use
-(GitHub, DigitalOcean, Stripe and similar) should go to those providers.
+(GitHub, DigitalOcean, Cloudflare, Stripe and similar) should go to those providers.
 
 ## Supported versions
 

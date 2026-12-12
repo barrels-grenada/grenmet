@@ -4,9 +4,11 @@ import {
   type FormEvent,
   startTransition,
   useActionState,
+  useRef,
   useState,
 } from "react";
 import { CodeField } from "@/components/code-field";
+import { ConfirmItsYou } from "@/components/confirm-its-you";
 import {
   errorBoxClass,
   inputClass,
@@ -14,198 +16,58 @@ import {
   noticeBoxClass,
   primaryButtonClass,
 } from "@/components/form-styles";
-import { PasswordField } from "@/components/password-field";
 import { SettingsRow } from "@/components/settings-rows";
 import { initialEmailChangeState } from "@/lib/security-types";
 import { useHydrated } from "@/lib/use-hydrated";
-import { changeEmailAction, sendEmailChangeCodeAction } from "./actions";
+import { changeEmailAction } from "./actions";
 
 // 44px tap target on phones; desktop keeps the compact button.
 const outlineButton =
   "min-h-11 rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted disabled:opacity-50 md:min-h-0";
 
-const choiceLabel =
-  "text-foreground flex min-h-11 items-center gap-3 text-sm md:min-h-0";
-
-type Proof = "password" | "code";
-
 interface EmailChangeSettingsProps {
   /** The address the person signs in with now. It is emailed a notice once it changes. */
   readonly currentEmail: string;
-  /** False for an email-code account: it proves itself with a code only. */
+  /** What "Confirm it's you" asks: a password, or for none a code emailed to the account. */
   readonly hasPassword: boolean;
+  /** Two-step is on: "Confirm it's you" also asks for the app's code. */
+  readonly twoStep: boolean;
 }
 
-interface ProofChoiceProps {
-  readonly currentEmail: string;
-  readonly hasPassword: boolean;
-  readonly onChoose: (proof: Proof) => void;
-  readonly proof: Proof;
-}
-
-/** Which proof to use. An account with no password has only the emailed code. */
-function ProofChoice({
-  currentEmail,
-  hasPassword,
-  onChoose,
-  proof,
-}: ProofChoiceProps) {
-  if (!hasPassword) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        This account has no password. We check it is you with a code we email to{" "}
-        {currentEmail}.
-      </p>
-    );
-  }
-  return (
-    <fieldset className="space-y-2">
-      <legend className={labelClass}>How should we check it is you?</legend>
-      <label className={choiceLabel}>
-        <input
-          checked={proof === "password"}
-          name="proof_method"
-          onChange={() => onChoose("password")}
-          type="radio"
-          value="password"
-        />
-        Use my current password
-      </label>
-      <label className={choiceLabel}>
-        <input
-          checked={proof === "code"}
-          name="proof_method"
-          onChange={() => onChoose("code")}
-          type="radio"
-          value="code"
-        />
-        Email me a code
-      </label>
-    </fieldset>
-  );
-}
-
-function requestCodeLabel(sending: boolean, sent: boolean): string {
-  if (sending) return "Sending…";
-  return sent ? "Send a new code" : "Email me a code";
-}
-
-interface CodeProofProps {
-  readonly codeSent: boolean;
-  readonly currentEmail: string;
-  readonly hydrated: boolean;
-  readonly onRequest: () => void;
-  readonly sending: boolean;
-}
-
-/** The emailed-code proof: send the code, then type it in. Errors show above the form. */
-function CodeProof({
-  codeSent,
-  currentEmail,
-  hydrated,
-  onRequest,
-  sending,
-}: CodeProofProps) {
-  return (
-    <div className="space-y-3">
-      {codeSent ? (
-        <p className={noticeBoxClass} role="status">
-          We sent a 6-digit code to {currentEmail}. Enter it below.
-        </p>
-      ) : null}
-      <button
-        className={outlineButton}
-        disabled={!hydrated || sending}
-        onClick={onRequest}
-        type="button"
-      >
-        {requestCodeLabel(sending, codeSent)}
-      </button>
-      {codeSent ? (
-        <CodeField
-          autoFocus
-          id="email_code"
-          label="6-digit code"
-          name="email_code"
-        />
-      ) : null}
-    </div>
-  );
-}
-
-interface ProofFieldsProps {
-  readonly codeSent: boolean;
-  readonly currentEmail: string;
-  readonly hasPassword: boolean;
-  readonly hydrated: boolean;
-  readonly onRequest: () => void;
-  readonly proof: Proof;
-  readonly sending: boolean;
-}
-
-/** The password or emailed-code field. Remounted after a refusal, so it clears. */
-function ProofFields({
-  codeSent,
-  currentEmail,
-  hasPassword,
-  hydrated,
-  onRequest,
-  proof,
-  sending,
-}: ProofFieldsProps) {
-  if (proof === "password" && hasPassword) {
-    return (
-      <PasswordField
-        autoComplete="current-password"
-        id="email_current_password"
-        label="Current password"
-        name="current_password"
-      />
-    );
-  }
-  if (proof === "code") {
-    return (
-      <CodeProof
-        codeSent={codeSent}
-        currentEmail={currentEmail}
-        hydrated={hydrated}
-        onRequest={onRequest}
-        sending={sending}
-      />
-    );
-  }
-  return null;
+function submitLabel(changing: boolean, codeSent: boolean): string {
+  if (changing) return "Working…";
+  return codeSent ? "Change email" : "Send me a code";
 }
 
 /**
- * Change the sign-in email. The person proves it is them with the current password,
- * or with a code emailed to the current address. Submits through onSubmit and waits
- * for hydration. A refusal clears the password and code fields but keeps the new
- * address. On success the action signs every session out and redirects to sign-in
- * with a notice, so this component has no success state.
+ * Change the sign-in email (#3083). The person types the new address and we send a
+ * code to it; the address changes only when that code is entered. When the API wants
+ * proof it is them, "Confirm it's you" shows on this page (no sign-out, nothing
+ * retyped) and the same step is sent again. On success this device stays signed in,
+ * every other one ends and the old address is told. The action redirects, so this component has no success state.
  */
 export function EmailChangeSettings({
   currentEmail,
   hasPassword,
+  twoStep,
 }: EmailChangeSettingsProps) {
   const [open, setOpen] = useState(false);
-  const [proof, setProof] = useState<Proof>(hasPassword ? "password" : "code");
   const [changeState, changeAction, changing] = useActionState(
     changeEmailAction,
     initialEmailChangeState
   );
-  const [codeState, sendCode, sendingCode] = useActionState(
-    sendEmailChangeCodeAction,
-    initialEmailChangeState
-  );
-  // A new refusal changes the key, which remounts the password and code fields empty.
-  const [seenChange, setSeenChange] = useState(changeState);
-  const [fieldsKey, setFieldsKey] = useState(0);
-  if (changeState !== seenChange) {
-    setSeenChange(changeState);
-    if (changeState.error) setFieldsKey((key) => key + 1);
-  }
+  // The refusal this person already confirmed: a later one asks again.
+  const [confirmedFor, setConfirmedFor] = useState<unknown>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const hydrated = useHydrated();
+
+  function sendAnotherCode() {
+    const data = new FormData();
+    data.set("email", formRef.current?.email.value ?? "");
+    startTransition(() => {
+      changeAction(data);
+    });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -215,16 +77,7 @@ export function EmailChangeSettings({
     });
   }
 
-  function requestCode() {
-    startTransition(() => {
-      sendCode();
-    });
-  }
-
-  // One error region: a refused change wins over a failed code send.
-  const error = changeState.error ?? codeState.error;
-  // A code can only be typed in after one was sent, so the submit waits for it.
-  const canSubmit = proof === "password" || codeState.codeSent;
+  const asking = Boolean(changeState.confirm) && confirmedFor !== changeState;
 
   return (
     <SettingsRow
@@ -242,63 +95,81 @@ export function EmailChangeSettings({
       title="Address you sign in with"
     >
       {open ? (
-        <form className="space-y-5" onSubmit={submit}>
-          <p className="text-muted-foreground text-sm">
-            We will email {currentEmail} to tell it the address has changed.
-            Every device will be signed out, so sign in again with the new
-            address.
-          </p>
-
-          {error ? (
-            <div className={errorBoxClass} role="alert">
-              {error}
-            </div>
-          ) : null}
-
-          <div className="space-y-2">
-            <label className={labelClass} htmlFor="new-email">
-              New email address
-            </label>
-            <input
-              autoComplete="email"
-              autoFocus
-              className={inputClass}
-              id="new-email"
-              maxLength={254}
-              name="email"
-              required
-              type="email"
+        <div className="space-y-5">
+          {asking ? (
+            <ConfirmItsYou
+              hasPassword={hasPassword}
+              message={changeState.confirm ?? ""}
+              onConfirmed={() => {
+                // Go on with the address already typed: nothing is retyped.
+                setConfirmedFor(changeState);
+                startTransition(() => formRef.current?.requestSubmit());
+              }}
+              twoStep={twoStep}
             />
-          </div>
+          ) : null}
+          <form className="space-y-5" onSubmit={submit} ref={formRef}>
+            <p className="text-muted-foreground text-sm">
+              We will email {currentEmail} to tell it the address has changed.
+              Your other devices will be signed out; you stay signed in here. We
+              send a code to the new address first. The address changes only
+              when you enter it.
+            </p>
 
-          <ProofChoice
-            currentEmail={currentEmail}
-            hasPassword={hasPassword}
-            onChoose={setProof}
-            proof={proof}
-          />
+            {changeState.error ? (
+              <div className={errorBoxClass} role="alert">
+                {changeState.error}
+              </div>
+            ) : null}
 
-          <ProofFields
-            codeSent={codeState.codeSent}
-            currentEmail={currentEmail}
-            hasPassword={hasPassword}
-            hydrated={hydrated}
-            key={fieldsKey}
-            onRequest={requestCode}
-            proof={proof}
-            sending={sendingCode}
-          />
+            <div className="space-y-2">
+              <label className={labelClass} htmlFor="new-email">
+                New email address
+              </label>
+              <input
+                autoComplete="email"
+                autoFocus
+                className={inputClass}
+                id="new-email"
+                maxLength={254}
+                name="email"
+                readOnly={changeState.codeSent}
+                required
+                type="email"
+              />
+            </div>
 
-          {canSubmit ? (
+            {changeState.codeSent ? (
+              <div className="space-y-3">
+                <p className={noticeBoxClass} role="status">
+                  If that address can be used, we sent a 6-digit code to it.
+                  Enter it below.
+                </p>
+                <CodeField
+                  id="email_code"
+                  label="6-digit code"
+                  name="email_code"
+                />
+                <button
+                  className={outlineButton}
+                  disabled={!hydrated || changing}
+                  onClick={sendAnotherCode}
+                  type="button"
+                >
+                  Send a new code
+                </button>
+              </div>
+            ) : null}
+
             <button
               className={primaryButtonClass}
               disabled={!hydrated || changing}
               type="submit"
             >
-              {changing ? "Changing…" : "Change email"}
+              {submitLabel(changing, changeState.codeSent)}
             </button>
-          ) : null}
-        </form>
+          </form>
+        </div>
       ) : null}
     </SettingsRow>
   );

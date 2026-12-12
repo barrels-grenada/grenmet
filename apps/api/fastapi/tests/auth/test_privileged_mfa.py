@@ -65,7 +65,9 @@ def test_enforce_requires_dedicated_valid_key():
 
 def test_config_validation_does_not_disclose_encryption_keys():
     key = Fernet.generate_key().decode()
-    with pytest.raises(ValueError) as error:
+    with pytest.raises(
+        ValueError, match="Input should be 'disabled' or 'enforce'"
+    ) as error:
         AuthConfig(
             _env_file=None,
             AUTH_TOTP_ENCRYPTION_KEYS=[key],
@@ -78,7 +80,8 @@ def test_config_validation_does_not_disclose_encryption_keys():
 def test_ciphertext_rotation_and_fail_closed(monkeypatch):
     secret = totp.generate_secret()
     stored = totp.encrypt_secret(secret)
-    assert stored != secret and totp.decrypt_secret(stored) == secret
+    assert stored != secret
+    assert totp.decrypt_secret(stored) == secret
     old = auth_settings.AUTH_TOTP_ENCRYPTION_KEYS[0]
     monkeypatch.setattr(
         auth_settings,
@@ -255,7 +258,8 @@ async def test_storage_command_dry_run_apply_and_readiness(db_async):
     db_async.add(user)
     await db_async.commit()
     counts = await mfa_rollout.prepare_storage(db_async)
-    assert counts["plaintext_secrets"] == 1 and counts["secrets_rewrapped"] == 0
+    assert counts["plaintext_secrets"] == 1
+    assert counts["secrets_rewrapped"] == 0
     await db_async.refresh(user)
     assert user.totp_secret == secret
     counts = await mfa_rollout.prepare_storage(db_async, apply=True)
@@ -335,7 +339,7 @@ async def test_cookie_staff_gate_uses_session_evidence(
     user = await make_user(db_async, superuser=True)
     _, codes = await enrol(db_async, user)
     authenticated = (await login(async_client, user, codes[0])).json()
-    old, old_secret = await service.create_session(session=db_async, user=user)
+    _old, old_secret = await service.create_session(session=db_async, user=user)
     monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
     headers = {"Cookie": f"{auth_settings.BROWSER_SESSION_COOKIE_NAME}={old_secret}"}
     assert (
@@ -378,8 +382,8 @@ async def test_primary_code_waits_for_enrolled_factor_then_is_consumed(
     )
     monkeypatch.setattr(app_service.email_settings, "SMTP_HOST", "localhost")
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
-    monkeypatch.setattr(otp, "send_code", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
+    monkeypatch.setattr(otp, "send_code", lambda **_kwargs: None)
     user = await make_user(db_async, superuser=True)
     user.email_verified_at = utc_now()
     user.phone_e164 = "+14734401234"
@@ -431,8 +435,8 @@ async def test_concurrent_primary_code_submission_has_one_winner(
     )
     monkeypatch.setattr(app_service.email_settings, "SMTP_HOST", "localhost")
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
-    monkeypatch.setattr(otp, "send_code", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
+    monkeypatch.setattr(otp, "send_code", lambda **_kwargs: None)
     user = await make_user(db_async, superuser=True)
     user.email_verified_at = utc_now()
     user.phone_e164 = "+14734401234"
@@ -479,7 +483,8 @@ async def test_onboarding_readiness_distinguishes_enrolment_from_session(
     db_async.add(target)
     await db_async.commit()
     enrolled = await onboarding.status(db_async, actor, target.id)
-    assert enrolled.apps[0].available and enrolled.apps[0].requires_mfa_sign_in
+    assert enrolled.apps[0].available
+    assert enrolled.apps[0].requires_mfa_sign_in
     assert AccessBlocker.MFA_ENROLMENT not in enrolled.apps[0].blockers
     ordinary = await make_user(db_async)
     public = await onboarding.status(db_async, actor, ordinary.id)

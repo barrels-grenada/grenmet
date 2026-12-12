@@ -15,7 +15,7 @@ from pydantic import (
 )
 
 from src.models import BaseModel, UtcDateTime
-from src.wxwatch.nhc_schemas import GuidanceFeatureType, ProductGuidance
+from src.nhc.schemas import GuidanceFeatureType, ProductGuidance
 
 from .models import AuthoredProduct
 

@@ -20,4 +20,6 @@ Check, with the concrete attacker path for each finding:
 
 Rank by exploitability and impact (critical, high, medium, low). State likelihood and your confidence, label guesses as guesses, and list what you could not verify.
 
+Spawn model and effort: the default is Opus at high; a `risk:high` review is spawned with `model: fable` and `effort: high`. After the first full review of a PR, re-reviews of a standard PR cover only the delta since the last reviewed sha. A `risk:high` PR, or an agent-rules PR that needs the `Security review:` line, gets a full re-review after any merge from dev or any fix; the line names that full head.
+
 Hand back in the reviewer format of `docs/agents/roles.md` (Hand-back format): verdict, ranked findings, not checked; at most 300 words.

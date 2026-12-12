@@ -19,6 +19,10 @@ from src.rewards.schemas import ProgramCreate
 from tests.factories import make_department, make_role_with_permission, make_user
 from tests.organisations.support import make_org
 
+# These tests are about what a change checks once allowed; the freshness gate has
+# its own tests in test_confirm_before_sensitive_changes.py (#3083).
+pytestmark = pytest.mark.usefixtures("skip_freshness_gate")
+
 
 async def make_self_signup_user(
     session: AsyncSession,

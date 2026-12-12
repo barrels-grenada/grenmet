@@ -267,7 +267,7 @@ async def test_delete_needs_a_sign_in_from_the_last_ten_minutes(
     response = await async_client.delete(ME, headers=headers)
     assert response.status_code == 403, response.text
     assert response.json()["code"] == RECENT_SIGN_IN_REQUIRED_CODE
-    assert "sign in again" in response.json()["detail"]
+    assert "confirm it's you" in response.json()["detail"]
     assert await get_user_by_email(session=db_async, email=email) is not None
 
 

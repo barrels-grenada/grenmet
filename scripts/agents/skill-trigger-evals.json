@@ -21,8 +21,8 @@
   },
   {
     "prompt": "Critique the HR dashboard layout and give me ranked fixes.",
-    "should_use": ["design-critique"],
-    "should_not_use": ["ui-check"]
+    "should_use": ["ui-check"],
+    "should_not_use": ["land"]
   },
   {
     "prompt": "The roster endpoint got slow since yesterday, diagnose it.",
@@ -66,7 +66,7 @@
   },
   {
     "prompt": "Run the pre-merge checks on this branch.",
-    "should_use": ["pre-merge"],
+    "should_use": ["land"],
     "should_not_use": ["commit"]
   },
   {
@@ -77,7 +77,7 @@
   {
     "prompt": "Why does this card look off? Fix the visual hierarchy.",
     "should_use": ["refactoring-ui"],
-    "should_not_use": ["design-critique"]
+    "should_not_use": ["land"]
   },
   {
     "prompt": "Promote dev to staging.",
@@ -122,7 +122,7 @@
   {
     "prompt": "Make this component match the design reference.",
     "should_use": ["ui-check"],
-    "should_not_use": ["design-critique"]
+    "should_not_use": ["land"]
   },
   {
     "prompt": "Help me write a new skill properly.",
@@ -132,7 +132,7 @@
   {
     "prompt": "Get a fresh-context review of this diff, plus the security reviewer on the new public endpoint.",
     "should_use": ["team-roles"],
-    "should_not_use": ["pre-merge"]
+    "should_not_use": ["commit", "land"]
   },
   {
     "prompt": "What does the wxwatch router return for /metadata?",
@@ -152,12 +152,12 @@
   {
     "prompt": "Is PR 2674 ready to merge into dev, and what is it waiting on?",
     "should_use": ["land"],
-    "should_not_use": ["pre-merge"]
+    "should_not_use": ["commit"]
   },
   {
     "prompt": "The security review of PR 2674 came back clean; write the review line for its head.",
-    "should_use": ["attest"],
-    "should_not_use": ["land"]
+    "should_use": ["land"],
+    "should_not_use": ["commit"]
   },
   {
     "prompt": "My PR merged; remove the finished worktree and its branch safely.",

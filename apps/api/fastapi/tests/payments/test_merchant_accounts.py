@@ -59,7 +59,7 @@ async def test_credentials_are_stored_encrypted_and_never_returned(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     row = await _row(db_async, org.id)
 
     assert row.credentials_encrypted.startswith(secret_box.ENCRYPTED_PREFIX)
@@ -85,7 +85,7 @@ async def test_the_stored_secrets_decrypt_with_the_organisation_keys(
     async_client: httpx.AsyncClient,
     org_secret_keys: list[str],
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     row = await _row(db_async, org.id)
     plain = secret_box.decrypt(row.credentials_encrypted, org_secret_keys)
     assert WIPAY_API_KEY in plain
@@ -98,7 +98,7 @@ async def test_a_later_save_without_a_secret_keeps_the_stored_one(
     async_client: httpx.AsyncClient,
     org_secret_keys: list[str],
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     response = await async_client.put(
         f"{API}/org/merchant-accounts/wipay",
         headers=headers,
@@ -220,8 +220,8 @@ async def test_each_organisation_lists_only_its_own_accounts(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org_a, _, headers_a = await _org_with_wipay(db_async, async_client)
-    org_b, admin_b, headers_b = await _org_with_wipay(
+    _org_a, _, headers_a = await _org_with_wipay(db_async, async_client)
+    _org_b, _admin_b, headers_b = await _org_with_wipay(
         db_async, async_client, enabled=False
     )
     listing = await async_client.get(f"{API}/org/merchant-accounts", headers=headers_b)
@@ -238,7 +238,7 @@ async def test_the_owner_approves_live_only_after_a_verified_sandbox_payment(
     async_client: httpx.AsyncClient,
     mfa_admin,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     _, superuser_headers = await mfa_admin()
 
     too_early = await async_client.post(
@@ -302,7 +302,7 @@ async def test_only_the_owner_can_approve_live(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     response = await async_client.post(
         f"{ADMIN_PATH}/{org.id}/wipay/live-approval",
         headers=headers,
@@ -317,7 +317,7 @@ async def test_the_live_switch_needs_the_payments_live_approve_permission(
     async_client: httpx.AsyncClient,
     mfa_admin,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     intent_id, _ = await _checkout(db_async, org)
     row = await _intent_row(db_async, intent_id)
     await async_client.get(
@@ -366,7 +366,7 @@ async def test_live_readiness_follows_the_owner_switch(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
 ) -> None:
-    org, admin, headers = await _org_with_wipay(
+    org, _admin, _headers = await _org_with_wipay(
         db_async, async_client, environment="live"
     )
     assert not await payments_service.wipay_ready(db_async, org.id)
@@ -382,7 +382,7 @@ async def test_live_readiness_follows_the_owner_switch(
 
 def test_the_grenada_platform_fee_is_off_by_default_and_cannot_be_switched_on() -> None:
     assert PaymentsConfig().GRENADA_PLATFORM_FEE_ENABLED is False
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="The Grenada platform fee is not built"):
         PaymentsConfig(GRENADA_PLATFORM_FEE_ENABLED=True)
 
 
@@ -395,7 +395,7 @@ async def test_a_business_with_a_connect_account_is_not_wipay_ready(
     used for it even when its own account is enabled and approved."""
     from src.payments.connect.models import ConnectedAccount
 
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, _headers = await _org_with_wipay(db_async, async_client)
     assert await payments_service.wipay_ready(db_async, org.id)
     db_async.add(
         ConnectedAccount(
@@ -416,7 +416,7 @@ async def test_a_first_save_that_loses_a_race_applies_to_the_row_that_won(
 ) -> None:
     from src.payments import merchant_accounts
 
-    org, admin, headers = await _org_with_wipay(db_async, async_client)
+    org, _admin, headers = await _org_with_wipay(db_async, async_client)
     real_row = merchant_accounts._row
     calls = {"count": 0}
 

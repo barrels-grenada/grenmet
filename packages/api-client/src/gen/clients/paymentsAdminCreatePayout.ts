@@ -11,7 +11,7 @@ import type {
 } from "../models/PaymentsAdminCreatePayout.js";
 
 /**
- * @description Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.
+ * @description Needs `payments.payouts.create` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.
  * @summary Record a payout to an organisation
  * {@link /api/v1/payments/admin/payouts}
  */

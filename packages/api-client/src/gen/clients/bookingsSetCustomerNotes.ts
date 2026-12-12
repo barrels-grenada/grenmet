@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsSetCustomerNotes.js";
 
 /**
- * @description Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute.
+ * @description Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute. Needs `bookings.notes.write` (owners, admins and members given the Customer notes role).
  * @summary Replace the business's private notes about a customer
  * {@link /api/v1/bookings/org/customers/:customer_id/notes}
  */

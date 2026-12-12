@@ -5,7 +5,10 @@ Amended by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (Printix 
 ## Status
 
 Accepted 21 Nov 2026. The owner set the direction ("Printix will be used for all
-tickets backend") and delegated the design. Not built. This record amends:
+tickets backend") and delegated the design. Not built. Amended by
+[ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (names only): the
+module called `src/printix` below is `src/ticketing` since ADR-0076 slice 1.
+This record amends:
 
 - **ADR-0060:** the binding rule "no personal data exists on a ticket" now reads "no
   name, email or phone; an account id only where an account holds the ticket". The
@@ -432,7 +435,7 @@ other domains import. Events imports Printix, never the reverse.
 - Privacy: no token or barcode in Printix org and admin responses, the CSV, logs or
   audit history; `holder_user_id` not in history.
 - Scanner (`apps/pwa/printix`): new fields shown, `void_reason` words, online QR
-  scanned in the browser run. Rehearsal checklist (`docs/operations/
+  scanned in the browser run. Rehearsal checklist (`docs/archive/
   printix-rehearsal-checklist.md`) gains an online-ticket step for the pilot event.
 
 ## Blast radius

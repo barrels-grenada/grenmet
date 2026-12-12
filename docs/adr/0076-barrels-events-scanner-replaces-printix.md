@@ -2,8 +2,11 @@
 
 ## Status
 
-Accepted 6 Dec 2026 (owner decisions on issue #2851). Not built: this record is
-slice 0. It amends [ADR-0060](0060-printix-ticket-registry-and-pairing-auth.md),
+Accepted 6 Dec 2026 (owner decisions on issue #2851). This record is slice 0.
+Slice 1 is built (PR #2860: `src/ticketing`, `/ticketing/*` routes with hidden
+`/printix/*` aliases, keys and roles, migrations E1 and D1); the phone app folder
+(`apps/pwa/printix`), the schema move (C1) and the cleanup (C2) are not done
+(checked 11 Dec 2026). It amends [ADR-0060](0060-printix-ticket-registry-and-pairing-auth.md),
 [ADR-0061](0061-browser-only-app-sign-in.md) and
 [ADR-0064](0064-one-ticket-registry-for-all-tickets.md): their behaviour stands,
 only the names and the compatibility rules below change.

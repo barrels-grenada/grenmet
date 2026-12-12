@@ -6,7 +6,9 @@
 Separate PostgreSQL database with its own Alembic history (`alembic.ini`, `migrations/`); image objects in S3-compatible storage.
 
 ## Layout
-`router.py` (`/api/v1/wxwatch/*`: gallery, catalogue, metadata), `image_router.py` (`/wxwatch/images/…` signed redirects or local files, `/wxwatch/assets/{id}`; account-limited 600/minute; sends file bodies after `release_before_streaming` on the sign-in and archive sessions, #2599, tests `tests/test_stream_releases_session.py`), `ingestion.py` (worker-only archive writes), `catalogue.py`, `derivations.py`, `assets.py`, `service.py` (UTC gallery selection in three-hour floor buckets), `nhc_import.py`.
+`router.py` (`/api/v1/wxwatch/*`: gallery, catalogue, metadata), `image_router.py` (`/wxwatch/images/…` signed redirects or local files, `/wxwatch/assets/{id}`; account-limited 600/minute; sends file bodies after `release_before_streaming` on the sign-in and archive sessions, #2599, tests `tests/test_stream_releases_session.py`), `ingestion.py` (worker-only archive writes), `catalogue.py`, `derivations.py`, `assets.py`, `service.py` (UTC gallery selection in three-hour floor buckets).
+
+The NHC feed lives in `src/nhc/` (#2997); its tables stay in this archive database and migrations (`0005_nhc`, `0007_nhc_workspace`).
 
 ## Invariants
 - Ingestion is **worker-only**: bearer token `INGEST_TOKEN` (≥32 chars) compared with `hmac.compare_digest`, per-source expiring leases, idempotency keys. The Scrapy collector (`scripts/scrapy-wxwatch`) submits through this API; it has no database credentials.
@@ -15,13 +17,14 @@ Separate PostgreSQL database with its own Alembic history (`alembic.ini`, `migra
 - `assets.find` does all the database work of a delivery and `assets.deliver` takes no session, so the route releases its connections between the two (#2599); `public_router.image` releases after its lookup.
 - The only anonymous imagery is `public_router.py` (`GET /wxwatch/public/latest`, `/wxwatch/public/images/{id}`): GOES (`goes19`, NOAA/NESDIS public domain) rows only, by id, with CDN cache headers; bytes come from the local archive or a 60 s signed redirect. Never add another source there without an owner decision.
 
-- NHC reads and durable operator requests live in `nhc_router.py`/`nhc_service.py`; only the dedicated NHC worker collects/imports: `nhc_worker.py` (`arq src.wxwatch.nhc_worker.NhcWorkerSettings`, queue `grenmet:nhc`, compose service `nhc-worker`). Its dispatcher drains persisted WxWatch pull/point requests only; never install automatic NHC collection. Preserve archive locking, conditional requests, bounded downloads, coalescing and recoverable leases. Meteorological times remain separate from retrieval/check times. Source editions and assets are immutable; failed pulls retain previous successful data.
+- NHC reads, requests, import and the NHC worker moved to `src/nhc/` (see its `AGENTS.md`). Here, `gms_sweeps.py` and `alerts.py` only read its tables.
 
 - `alerts.py` only reads NHC job state to notify; it never writes the archive. Set `WXWATCH_ALERT_ORGANISATION_ID` (default `gaa`) and `nhc.pull_failed` goes to `cap-admin` and `management` by default; an admin can change the roles in notification settings (and with none chosen nobody is told).
 - `alerts.py` also watches the collectors (`notify_stale_feeds`, worker job `check_feed_freshness`): a source in `collection_runs` whose last `finished` run is older than `WXWATCH_FEED_STALE_MINUTES` (default 180) raises `wxwatch.feed_stale` to the same default roles, once a day per source. Failed, expired and running runs do not count as good. A source with no run at all for 14 days is treated as retired; list a source in `WXWATCH_FEED_IGNORED_SOURCES` to silence it sooner.
+- Audit: the archive is machine-ingested and has no human edits; image changes are not audited (#2906 non-goal).
 
 ## Tests
-`tests/wxwatch/` (public satellite, archive, assets, catalogue, gallery, ingestion, migration, NHC import).
+`tests/wxwatch/` (public satellite, archive, assets, catalogue, gallery, ingestion, migration, NHC alerts). NHC tests are in `tests/nhc/`.
 
 ## Related
 `docs/exec-plans/wxwatch-archive-model.md`, ADR-0003, `scripts/scrapy-wxwatch/README.md`.

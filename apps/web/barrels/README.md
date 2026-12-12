@@ -10,8 +10,9 @@ Test: `node --test apps/web/barrels/site.test.mjs`.
 
 Cloudflare Pages builds from `main` (production) and previews other branches.
 Root: `apps/web/barrels`; the build reads the shared CSS token source outside it.
-No install command, packages or backend. The old Vercel project `barrels-grenada`
-no longer serves the site and is kept only until the owner deletes it. Use Node 24 for the build. Build output: `dist/`.
+No install command, packages or backend. Use Node 24 for the build. Build output: `dist/`.
+`build.mjs` writes `dist/_headers` from the headers in `vercel.json`, so that file
+stays and is still the one place to change the Content Security Policy.
 
 The small browser analytics module reuses the shared consent policy and Google
 transport; no framework is installed. Assign Barrels its own production GA4

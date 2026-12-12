@@ -67,7 +67,7 @@ def test_move_from_every_state(move: str, state: InvoiceStatus) -> None:
 
 def test_stamped_move_without_a_timestamp_is_refused() -> None:
     invoice: Any = SimpleNamespace(status=_D.value, issued_at=None)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="The issue move needs its timestamp"):
         bt.move_invoice(invoice, "issue")
 
 

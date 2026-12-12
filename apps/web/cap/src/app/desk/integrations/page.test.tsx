@@ -30,9 +30,9 @@ describe("/desk/integrations", () => {
     );
   });
 
-  it("shows no access without cap.integrations.manage and does not read", async () => {
+  it("shows no access without cap.integrations.read and does not read", async () => {
     gate.requireDeskGate.mockResolvedValue(
-      staffGate({ integrationsManage: false })
+      staffGate({ integrationsRead: false })
     );
     render(await IntegrationsPage());
     expect(

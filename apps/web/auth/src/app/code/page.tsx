@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
+import { PasskeySignIn } from "@/components/passkey-sign-in";
 import { MoreWaysToSignIn } from "@/components/sign-in-options";
 import {
   getRequestedAppName,
@@ -25,6 +26,7 @@ export default async function EmailCodePage({
         No password needed. We’ll email you a one-time code.
       </AuthHeading>
       <EmailCodeForm returnTo={returnTo} />
+      <PasskeySignIn returnTo={returnTo} />
       <MoreWaysToSignIn
         passwordHref={signInPath("/", {
           app: getRequestedAppName(readQueryParam(params.app), returnTo),

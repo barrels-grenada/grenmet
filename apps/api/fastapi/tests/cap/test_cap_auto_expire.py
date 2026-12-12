@@ -292,7 +292,7 @@ async def test_a_cache_failure_after_the_commit_still_counts_as_expired(
 ) -> None:
     alert = await seed(db_async, expires=[-PAST])
 
-    async def broken(*keys: str) -> None:
+    async def broken(*_keys: str) -> None:
         raise RedisError("connection refused")
 
     monkeypatch.setattr(cache, "invalidate", broken)
@@ -308,7 +308,7 @@ async def test_a_run_where_every_attempt_fails_raises(
 ) -> None:
     alert_ids = [(await seed(db_async, expires=[-PAST])).id for _ in range(2)]
 
-    async def always_fails(*, session, alert_id, now):
+    async def always_fails(**_kwargs):
         raise SQLAlchemyError("database unavailable")
 
     monkeypatch.setattr(expiry, "_expire_one", always_fails)

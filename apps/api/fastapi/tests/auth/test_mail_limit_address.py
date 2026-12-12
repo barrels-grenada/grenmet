@@ -32,7 +32,7 @@ def _limit(max_attempts: int) -> LoginLockout:
 def issued(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(rate_limit.settings, "TRUSTED_WEB_SECRET", SECRET)
     monkeypatch.setattr(app_service, "email_code_ip_limit", _limit(2))
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     seen: list[str] = []
     real = app_service._issue_code
 

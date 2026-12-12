@@ -28,6 +28,7 @@ from src.cap.models import (
 from src.cap.schemas import CapNameValue
 from src.utils.timezones import GRENADA
 from tests.factories import make_user
+from tests.naive_time import naive_utc
 
 pytestmark = pytest.mark.asyncio
 
@@ -393,7 +394,7 @@ async def test_csv_export_defuses_spreadsheet_formulas(
         db_async,
         creator_id=creator.id,
         identifier="formula",
-        published_at=datetime(2026, 5, 5, 12, 0),
+        published_at=naive_utc(2026, 5, 5, 12, 0),
         event='=HYPERLINK("http://example.com")',
     )
     response = await async_client.get(
@@ -563,10 +564,10 @@ async def test_grenada_day_boundaries(
     """A Grenada day runs from 04:00 UTC to 04:00 UTC the next day (UTC-4)."""
     creator = await make_user(db_async, superuser=True)
     cases = {
-        "before-start": datetime(2026, 3, 1, 3, 59),
-        "at-start": datetime(2026, 3, 1, 4, 0),
-        "last-minute-of-end": datetime(2026, 4, 1, 3, 59),
-        "after-end": datetime(2026, 4, 1, 4, 0),
+        "before-start": naive_utc(2026, 3, 1, 3, 59),
+        "at-start": naive_utc(2026, 3, 1, 4, 0),
+        "last-minute-of-end": naive_utc(2026, 4, 1, 3, 59),
+        "after-end": naive_utc(2026, 4, 1, 4, 0),
     }
     for identifier, published in cases.items():
         await _add_alert(
@@ -591,7 +592,7 @@ async def test_cancel_test_and_draft_are_not_counted(
     superuser_token_headers_async: dict[str, str],
 ) -> None:
     creator = await make_user(db_async, superuser=True)
-    published = datetime(2026, 5, 5, 12, 0)
+    published = naive_utc(2026, 5, 5, 12, 0)
     await _add_alert(
         db_async,
         creator_id=creator.id,
@@ -637,7 +638,7 @@ async def test_one_alert_with_two_hazards_counts_in_each(
         db_async,
         creator_id=creator.id,
         identifier="two-hazards",
-        published_at=datetime(2026, 6, 1, 12, 0),
+        published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[
             ("Heavy Rainfall Warning", _awareness_parameters(levels.GmsColour.ORANGE)),
             ("High Wind Warning", _awareness_parameters(levels.GmsColour.ORANGE)),
@@ -666,7 +667,7 @@ async def test_colour_counts_each_alert_once_at_its_highest_colour(
         db_async,
         creator_id=creator.id,
         identifier="yellow-then-orange",
-        published_at=datetime(2026, 6, 1, 12, 0),
+        published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[
             ("Heavy Rainfall Warning", _awareness_parameters(levels.GmsColour.YELLOW)),
             ("High Wind Warning", _awareness_parameters(levels.GmsColour.ORANGE)),
@@ -676,7 +677,7 @@ async def test_colour_counts_each_alert_once_at_its_highest_colour(
         db_async,
         creator_id=creator.id,
         identifier="green-and-unassigned",
-        published_at=datetime(2026, 6, 2, 12, 0),
+        published_at=naive_utc(2026, 6, 2, 12, 0),
         blocks=[
             ("Heavy Rainfall Warning", _awareness_parameters(levels.GmsColour.GREEN)),
             ("Heavy Rainfall Warning", []),
@@ -686,7 +687,7 @@ async def test_colour_counts_each_alert_once_at_its_highest_colour(
         db_async,
         creator_id=creator.id,
         identifier="unassigned-only",
-        published_at=datetime(2026, 6, 3, 12, 0),
+        published_at=naive_utc(2026, 6, 3, 12, 0),
         blocks=[("Heavy Rainfall Warning", [])],
     )
     response = await async_client.get(
@@ -750,7 +751,7 @@ async def test_colour_spelling_matches_parse_awareness(
             db_async,
             creator_id=creator.id,
             identifier=f"spelling-{index}",
-            published_at=datetime(2026, 6, 1, 12, 0),
+            published_at=naive_utc(2026, 6, 1, 12, 0),
             blocks=[
                 (
                     "Heavy Rainfall Warning",
@@ -789,14 +790,14 @@ async def test_non_array_parameters_do_not_break_the_counts(
         db_async,
         creator_id=creator.id,
         identifier="odd-parameters",
-        published_at=datetime(2026, 6, 1, 12, 0),
+        published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[("Heavy Rainfall Warning", parameters)],
     )
     await _add_alert(
         db_async,
         creator_id=creator.id,
         identifier="orange-warning",
-        published_at=datetime(2026, 6, 2, 12, 0),
+        published_at=naive_utc(2026, 6, 2, 12, 0),
         colour=levels.GmsColour.ORANGE,
     )
     stored = await db_async.scalar(
@@ -835,7 +836,7 @@ async def test_outlook_block_is_not_counted_as_a_colour(
         db_async,
         creator_id=creator.id,
         identifier="legacy-outlook-with-colour",
-        published_at=datetime(2026, 6, 1, 12, 0),
+        published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[
             (
                 "Heavy Rainfall Warning",
@@ -847,7 +848,7 @@ async def test_outlook_block_is_not_counted_as_a_colour(
         db_async,
         creator_id=creator.id,
         identifier="outlook-then-warning",
-        published_at=datetime(2026, 6, 2, 12, 0),
+        published_at=naive_utc(2026, 6, 2, 12, 0),
         blocks=[
             (
                 "Heavy Rainfall Warning",
@@ -911,7 +912,7 @@ async def test_block_colour_follows_the_product_rules_of_read_level(
         db_async,
         creator_id=creator.id,
         identifier="block-product-rules",
-        published_at=datetime(2026, 6, 1, 12, 0),
+        published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[("Heavy Rainfall Warning", parameters)],
     )
     # The same rule the public feed applies to one block.
@@ -951,7 +952,7 @@ async def test_malformed_parameter_elements_are_not_read(
         db_async,
         creator_id=creator.id,
         identifier="malformed-elements",
-        published_at=datetime(2026, 6, 1, 12, 0),
+        published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[("Heavy Rainfall Warning", malformed)],
     )
     response = await async_client.get(
@@ -980,14 +981,14 @@ async def test_highest_awareness_value_in_one_block_wins(
         db_async,
         creator_id=creator.id,
         identifier="orange-then-yellow",
-        published_at=datetime(2026, 6, 1, 12, 0),
+        published_at=naive_utc(2026, 6, 1, 12, 0),
         blocks=[("Heavy Rainfall Warning", [*_ORANGE, *_YELLOW])],
     )
     await _add_alert(
         db_async,
         creator_id=creator.id,
         identifier="yellow-then-orange",
-        published_at=datetime(2026, 6, 2, 12, 0),
+        published_at=naive_utc(2026, 6, 2, 12, 0),
         blocks=[("Heavy Rainfall Warning", [*_YELLOW, *_ORANGE])],
     )
     orange_then_yellow = [
@@ -1017,7 +1018,7 @@ async def test_csv_label_column_is_defused(
         db_async,
         creator_id=creator.id,
         identifier=f"label-{event}",
-        published_at=datetime(2026, 5, 5, 12, 0),
+        published_at=naive_utc(2026, 5, 5, 12, 0),
         event=event,
     )
     response = await async_client.get(

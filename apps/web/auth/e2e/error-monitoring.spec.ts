@@ -126,6 +126,9 @@ test.describe("Browser error monitoring", () => {
     });
     await page.goto("/");
     await page.waitForLoadState("load");
+    // The sign-in page loads its passkey code on demand once it hydrates; let
+    // that settle so only scripts caused by the click are counted below.
+    await page.waitForLoadState("networkidle");
     const before = scripts.length;
     await page.getByRole("heading").first().click();
     await throwUncaught(page, "e2e error with monitoring off");

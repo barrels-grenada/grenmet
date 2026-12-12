@@ -5,8 +5,12 @@
 Accepted 21 Nov 2026. The owner made the product decisions that day (including
 the `salesbus.barrels.gd` host and that each business controls its own data,
 decision 2.9) and delegated the remaining design choices to the agents, which
-are recorded under "Delegated decisions" at the end. Nothing is built. This
-record amends:
+are recorded under "Delegated decisions" at the end. Partly built (checked
+11 Dec 2026): the Commerce core (`src/commerce`: products, prices, units,
+barcodes, favourites, VAT settings and online sales, slices 0 and 1), the Salesbus
+MVP API (`src/salesbus`, #2669) and the two phone apps (`apps/pwa/shopkeeper`,
+`apps/pwa/salesbus`). Stock movements and offline tills are not built (see
+`src/commerce/AGENTS.md`). This record amends:
 
 - ADR-0043: adds the `shopkeeper` host, and brings back the retired `salesbus`
   host for this product. This is the owner's exception to the rule that retired

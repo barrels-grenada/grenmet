@@ -31,9 +31,10 @@ const DOLLAR = "$";
 /** `${name}` without a template placeholder in a plain string (the linter flags those). */
 const variable = (name) => [DOLLAR, "{", name, "}"].join("");
 const INVALID_OWNER = /Invalid registry owner/u;
-const USE_MIRROR = /use ghcr\.io\/marcus100\/base\/node:24@sha256:a+/u;
+const USE_MIRROR = /use ghcr\.io\/barrels-grenada\/base\/node:24@sha256:a+/u;
 const UNEXPECTED_DIGEST = /Unexpected digest/u;
-const MIRROR_TARGET = /^ghcr\.io\/marcus100\/base\/[a-z0-9._/-]+:[\w.-]+$/u;
+const MIRROR_TARGET =
+  /^ghcr\.io\/barrels-grenada\/base\/[a-z0-9._/-]+:[\w.-]+$/u;
 const HUB_SOURCE =
   /^docker\.io\/[a-z0-9._/-]+(?::[\w.-]+|@sha256:[0-9a-f]{64})$/u;
 
@@ -72,26 +73,37 @@ test("parseReference rejects malformed references", () => {
 
 test("describe maps Docker Hub to the mirror with the same digest", () => {
   const library = describe(`docker.io/library/node:24-alpine@${A}`);
-  assert.equal(library.mirror, "ghcr.io/marcus100/base/node");
+  assert.equal(library.mirror, "ghcr.io/barrels-grenada/base/node");
   assert.equal(
     mirrorReference(library),
-    `ghcr.io/marcus100/base/node:24-alpine@${A}`
+    `ghcr.io/barrels-grenada/base/node:24-alpine@${A}`
   );
   assert.equal(library.onMirror, false);
 
   const namespaced = describe(`postgis/postgis:17-3.5@${B}`);
-  assert.equal(namespaced.mirror, "ghcr.io/marcus100/base/postgis/postgis");
+  assert.equal(
+    namespaced.mirror,
+    "ghcr.io/barrels-grenada/base/postgis/postgis"
+  );
   assert.equal(namespaced.upstream, "docker.io/postgis/postgis");
 });
 
 test("describe maps the mirror back to Docker Hub", () => {
-  const library = describe(`ghcr.io/marcus100/base/node:24-alpine@${A}`);
+  const library = describe(`ghcr.io/barrels-grenada/base/node:24-alpine@${A}`);
   assert.equal(library.upstream, "docker.io/library/node");
   assert.equal(library.onMirror, true);
   assert.equal(
-    describe("ghcr.io/marcus100/base/moby/buildkit:buildx-stable-1").upstream,
+    describe("ghcr.io/barrels-grenada/base/moby/buildkit:buildx-stable-1")
+      .upstream,
     "docker.io/moby/buildkit"
   );
+});
+
+test("describe plans a legacy marcus100 mirror reference for the current owner", () => {
+  const legacy = describe(`ghcr.io/marcus100/base/python:3.14-slim@${A}`);
+  assert.equal(legacy.upstream, "docker.io/library/python");
+  assert.equal(legacy.mirror, "ghcr.io/barrels-grenada/base/python");
+  assert.equal(legacy.onMirror, true);
 });
 
 test("describe lower-cases nothing silently and ignores other registries", () => {
@@ -148,7 +160,7 @@ test("scanFile reads workflow service containers, container jobs and buildkit im
     "          image: test-image:latest",
     "      - uses: docker/setup-buildx-action@v4",
     "        with:",
-    "          driver-opts: image=ghcr.io/marcus100/base/moby/buildkit:buildx-stable-1",
+    "          driver-opts: image=ghcr.io/barrels-grenada/base/moby/buildkit:buildx-stable-1",
     "  other:",
     "    container: node:24",
     "  dynamic:",
@@ -162,7 +174,7 @@ test("scanFile reads workflow service containers, container jobs and buildkit im
     [
       [`postgres:17@${A}`, "service"],
       ["redis:7-alpine", "service"],
-      ["ghcr.io/marcus100/base/moby/buildkit:buildx-stable-1", "driver"],
+      ["ghcr.io/barrels-grenada/base/moby/buildkit:buildx-stable-1", "driver"],
       ["node:24", "service"],
     ]
   );
@@ -180,12 +192,12 @@ test("scanFile keeps only pinned or mirrored compose images", () => {
     "  tool:",
     `    image: ${variable("REGISTRY")}/${variable("IMAGE_NAME")}:${variable("TAG")}`,
     "  mirrored:",
-    "    image: ghcr.io/marcus100/base/traefik:v3.7",
+    "    image: ghcr.io/barrels-grenada/base/traefik:v3.7",
   ].join("\n");
   const items = scanFile("infra/docker/docker-compose.deploy.yml", text);
   assert.deepEqual(
     items.map((item) => item.reference),
-    [`adminer:6.1.2@${A}`, "ghcr.io/marcus100/base/traefik:v3.7"]
+    [`adminer:6.1.2@${A}`, "ghcr.io/barrels-grenada/base/traefik:v3.7"]
   );
 });
 
@@ -203,7 +215,7 @@ test("inventory merges before and after the switch into distinct entries", () =>
     ...scanFile("b/Dockerfile", `FROM node:24-alpine@${A}`),
     ...scanFile(
       "c/Dockerfile",
-      `FROM ghcr.io/marcus100/base/node:24-alpine@${A}`
+      `FROM ghcr.io/barrels-grenada/base/node:24-alpine@${A}`
     ),
     ...scanFile("d/Dockerfile", `FROM node:24-alpine@${B}`),
   ];
@@ -221,12 +233,12 @@ test("plan copies each pinned digest once and tracks each tag", () => {
     ...scanFile("a/Dockerfile", `FROM node:24-alpine@${A}`),
     ...scanFile(
       "b/Dockerfile",
-      `FROM ghcr.io/marcus100/base/node:24-alpine@${A}`
+      `FROM ghcr.io/barrels-grenada/base/node:24-alpine@${A}`
     ),
     ...scanFile("c/Dockerfile", `FROM node:24-alpine@${B}`),
     ...scanFile(
       ".github/workflows/ci.yml",
-      "x:\n  driver-opts: image=ghcr.io/marcus100/base/moby/buildkit:buildx-stable-1\n"
+      "x:\n  driver-opts: image=ghcr.io/barrels-grenada/base/moby/buildkit:buildx-stable-1\n"
     ),
   ];
   const operations = plan(inventory(items));
@@ -240,22 +252,22 @@ test("plan copies each pinned digest once and tracks each tag", () => {
       [
         "track",
         "docker.io/moby/buildkit:buildx-stable-1",
-        "ghcr.io/marcus100/base/moby/buildkit:buildx-stable-1",
+        "ghcr.io/barrels-grenada/base/moby/buildkit:buildx-stable-1",
       ],
       [
         "track",
         "docker.io/library/node:24-alpine",
-        "ghcr.io/marcus100/base/node:24-alpine",
+        "ghcr.io/barrels-grenada/base/node:24-alpine",
       ],
       [
         "pinned",
         `docker.io/library/node@${A}`,
-        `ghcr.io/marcus100/base/node:sha256-${"a".repeat(64)}`,
+        `ghcr.io/barrels-grenada/base/node:sha256-${"a".repeat(64)}`,
       ],
       [
         "pinned",
         `docker.io/library/node@${B}`,
-        `ghcr.io/marcus100/base/node:sha256-${"b".repeat(64)}`,
+        `ghcr.io/barrels-grenada/base/node:sha256-${"b".repeat(64)}`,
       ],
     ]
   );
@@ -273,7 +285,7 @@ test("plan always carries the implicit BuildKit builder image", () => {
       [
         "track",
         "docker.io/moby/buildkit:buildx-stable-1",
-        "ghcr.io/marcus100/base/moby/buildkit:buildx-stable-1",
+        "ghcr.io/barrels-grenada/base/moby/buildkit:buildx-stable-1",
       ],
     ]
   );
@@ -294,7 +306,7 @@ test("plan leaves unpinned vendored Docker Hub images alone", () => {
 test("plan never tracks a mirror digest tag", () => {
   const items = scanFile(
     "a/Dockerfile",
-    `FROM ghcr.io/marcus100/base/node:sha256-${"a".repeat(64)}@${A}`
+    `FROM ghcr.io/barrels-grenada/base/node:sha256-${"a".repeat(64)}@${A}`
   );
   assert.deepEqual(
     plan(inventory(items)).map((operation) => operation.kind),
@@ -305,7 +317,10 @@ test("plan never tracks a mirror digest tag", () => {
 test("check flags unpinned Dockerfile and service images", () => {
   const items = [
     ...scanFile("a/Dockerfile", "FROM node:24-alpine"),
-    ...scanFile("b/Dockerfile", "FROM ghcr.io/marcus100/base/node:24-alpine"),
+    ...scanFile(
+      "b/Dockerfile",
+      "FROM ghcr.io/barrels-grenada/base/node:24-alpine"
+    ),
     ...scanFile(
       ".github/workflows/ci.yml",
       "s:\n services:\n  p:\n   image: postgres:17\n"
@@ -326,7 +341,10 @@ test("check --require-mirror rejects Docker Hub except where allowed", () => {
       "surface/Dockerfile.deploy",
       `FROM nmsbdocker/surface-base:v1@${B}`
     ),
-    ...scanFile("b/Dockerfile", `FROM ghcr.io/marcus100/base/node:24@${A}`),
+    ...scanFile(
+      "b/Dockerfile",
+      `FROM ghcr.io/barrels-grenada/base/node:24@${A}`
+    ),
     ...scanFile(
       ".github/workflows/ci.yml",
       "x:\n  driver-opts: image=moby/buildkit:buildx-stable-1\n"
@@ -347,7 +365,7 @@ test("bump moves a pinned digest to the mirror's current tag", () => {
     mkdirSync(join(root, "apps"), { recursive: true });
     writeFileSync(
       join(root, "apps", "Dockerfile"),
-      `FROM ghcr.io/marcus100/base/node:24-alpine@${A} AS base\nRUN true\n`
+      `FROM ghcr.io/barrels-grenada/base/node:24-alpine@${A} AS base\nRUN true\n`
     );
     const looked = [];
     const resolve = (reference) => {
@@ -355,7 +373,7 @@ test("bump moves a pinned digest to the mirror's current tag", () => {
       return B;
     };
     const changes = bump(scanRoot(root), resolve);
-    assert.deepEqual(looked, ["ghcr.io/marcus100/base/node:24-alpine"]);
+    assert.deepEqual(looked, ["ghcr.io/barrels-grenada/base/node:24-alpine"]);
     assert.deepEqual(
       changes.map((change) => [
         change.file,
@@ -368,7 +386,7 @@ test("bump moves a pinned digest to the mirror's current tag", () => {
     applyBump(root, changes);
     assert.equal(
       readFileSync(join(root, "apps", "Dockerfile"), "utf8"),
-      `FROM ghcr.io/marcus100/base/node:24-alpine@${B} AS base\nRUN true\n`
+      `FROM ghcr.io/barrels-grenada/base/node:24-alpine@${B} AS base\nRUN true\n`
     );
     assert.deepEqual(
       bump(scanRoot(root), () => B),

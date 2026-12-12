@@ -13,6 +13,7 @@ export type ContractorUpdate = {
   active: boolean;
   /**
    * @minimum 1
+   * @maximum 2147483647
    * @type integer
    */
   expectedRevision: number;

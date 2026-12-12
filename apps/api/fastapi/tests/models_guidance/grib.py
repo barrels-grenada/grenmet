@@ -1,5 +1,6 @@
 """Tiny synthetic GRIB2 files written with ecCodes (no network, no binary fixtures)."""
 
+import contextlib
 import importlib
 from pathlib import Path
 
@@ -7,10 +8,8 @@ import numpy as np
 
 # Bind pyproj's PROJ before ecCodes loads eckitlib's copy, as gms_ingest and
 # src.models_guidance.extract do; the reverse order aborts at shutdown.
-try:
+with contextlib.suppress(ImportError):
     importlib.import_module("pyproj")
-except ImportError:
-    pass
 eccodes = importlib.import_module("eccodes")
 
 LATS = np.arange(13.0, 11.49, -0.25)  # 13.0 .. 11.5

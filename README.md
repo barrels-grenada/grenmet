@@ -15,47 +15,62 @@ inventory, backend boundaries, and a source-linked HR dashboard walkthrough.
 barrelsgd/
 ├── apps/                       # Application code
 │   ├── api/
-│   │   └── fastapi/            # FastAPI backend — auth, HR, CAP, weather, events, audit, notifications
-│   └── web/
-│       ├── gaa-admin/          # Current GAA staff portal; GMS pilot plus GAA-wide modules
-│       ├── auth/               # Shared staff sign-in/sign-up interface
-│       ├── babydoll/           # Babydoll Beauty Bar client website (Next.js, Cloudflare Pages)
-│       ├── account/            # Barrels account: a person's profile and photo (account.barrels.gd)
-│       ├── bookings/           # Barrels Bookings: public booking pages and studio (skeleton)
-│       ├── barrels/            # Static Barrels Grenada company homepage
-│       ├── cms/                # GMS editorial content service (Payload CMS)
-│       ├── elections/          # Elections Grenada coverage and civic education
-│       ├── events/             # Events discovery/community + organiser UI; API wiring pending
-│       ├── docs/               # Public hurricane preparedness content site (MDX)
-│       ├── mbia/               # Maurice Bishop International Airport public site
-│       ├── signal/             # Grenada Signal news and entertainment (MDX)
-│       └── gms/                # Public GMS weather website (design system reference app)
+│   │   └── fastapi/            # FastAPI modular monolith (domains listed in src/domains.py)
+│   ├── web/
+│   │   ├── account/            # Barrels account: profile, security, sessions, apps (account.barrels.gd)
+│   │   ├── admin/              # Barrels control plane (superuser console)
+│   │   ├── auth/               # Shared sign-in/sign-up hub for every app
+│   │   ├── babydoll/           # Babydoll Beauty Bar client website (static, Cloudflare Pages)
+│   │   ├── barrels/            # Static Barrels Grenada hub for barrels.gd (Cloudflare Pages)
+│   │   ├── bookings/           # Barrels Bookings: public booking flow and staff studio
+│   │   ├── cap/                # GMS public CAP alert hub and CAP desk
+│   │   ├── cms/                # GMS editorial content service (Payload CMS)
+│   │   ├── commit/             # Commit, the Barrels engineering blog (static)
+│   │   ├── docs/               # Hurricane preparedness plan site (static MDX)
+│   │   ├── elections/          # Elections Grenada coverage and civic education (static)
+│   │   ├── events/             # Barrels Events: discovery, community and organiser console
+│   │   ├── gaa-admin/          # GMS/GAA staff portal
+│   │   ├── gms/                # Public GMS weather website (design system reference app)
+│   │   ├── gmsdash/            # GMS Dashboard client service
+│   │   ├── hr/                 # Barrels HR (multi-organisation; scaffold)
+│   │   ├── mbia/               # Maurice Bishop International Airport public site
+│   │   └── signal/             # Grenada Signal news and entertainment (MDX)
+│   └── pwa/                    # Installable phone apps on packages/pwa-kit
+│       ├── janitor/            # Janitor
+│       ├── printix/            # Ticket scanner (becoming the Barrels Events Scanner)
+│       ├── salesbus/           # Salesbus point of sale
+│       └── shopkeeper/         # Shop Keeper
 ├── packages/
+│   ├── admin-kit/              # Shared admin dashboard shell and page blocks (ADR-0068)
 │   ├── api-client/             # TypeScript API client (Kubb-generated from OpenAPI)
 │   ├── auth/                   # Shared auth/session package (@barrelsgd/auth)
+│   ├── bookings-web/           # Public booking flow used by the bookings app
 │   ├── cms-migrations/         # Runtime dependencies for CMS migrations
 │   ├── email-templates/        # Shared React Email templates
-│   ├── gms/                    # GMS-owned assets and presentation components
+│   ├── gms/                    # GMS-owned assets, product definitions and components
+│   ├── mutation-testing/       # StrykerJS tooling for the weekly mutation run
+│   ├── pwa-kit/                # Shared phone-app kit for apps/pwa
 │   ├── theme/                  # Shared theme and preference utilities
 │   ├── tsconfig/               # Shared TypeScript config
 │   └── ui/                     # Brand-neutral shared UI component library
-├── docs/
-│   ├── api/                    # API development, testing, and deployment guides
-│   ├── portfolio/              # Portfolio, client-programme, and repository plans
-│   ├── architecture.md         # GMS service architecture and strategic product catalogue
-│   ├── design-system.md        # Barrels design system v1 — tokens, governance, compliance
-│   ├── deployment.md           # Deployment entry points summary
-│   └── env.md                  # Environment variable reference for all apps
+├── docs/                       # Engineering documentation (start with technical-overview.md)
 ├── infra/
-│   └── docker/                 # Shared infrastructure (Postgres, Adminer, Mailcatcher)
-├── scripts/
+│   ├── docker/                 # Compose files for local, staging and production stacks
+│   ├── postgres/               # Database init and grant scripts
+│   ├── weather/                # SURFACE, wis2box and collector host deployment
+│   ├── workers/                # Cloudflare Workers that are not apps
+│   ├── cloudflare/             # Cloudflare IP ranges
+│   └── github/                 # Repository ruleset snapshot
+├── scripts/                    # Tooling, CI, guardrails and Python collectors
+│   ├── gms-ingest/             # GMS source-data ingest (NHC archive)
+│   ├── gnc-collector/          # GeoNetCast receiver → WxWatch satellite images
 │   ├── scrapy-wxwatch/         # Weather images downloader (Scrapy, Python/uv)
-│   ├── sutron-collector/       # Sutron weather-station edge collector
-│   └── gnc-collector/          # GeoNetCast receiver → WxWatch satellite images
-├── geonetcast/                 # GNC-A satellite and NWP training resources
+│   └── sutron-collector/       # Sutron weather-station edge collector
+├── tests/                      # Cross-app Playwright kit and staging journeys
+├── geonetcast/                 # GNC-A satellite and NWP training resources (vendored)
 ├── notebooks/                  # Data / exploration
-├── surface/                    # Independent GMS CDMS stack (vendored)
-├── wis2box/                    # Independent GMS WIS2 deployment stack
+├── surface/                    # GMS SURFACE CDMS stack (vendored)
+├── wis2box/                    # GMS WIS2 deployment stack (vendored)
 ├── pyproject.toml              # Root uv workspace definition
 ├── uv.lock                     # Shared Python dependency lock
 └── README.md                   # This file
@@ -92,7 +107,7 @@ pnpm dev
 - **OpenAPI JSON**: <http://localhost:8000/api/v1/openapi.json>
 - **Health Check**: <http://localhost:8000/api/v1/utils/health-check/>
 - **Adminer**: <http://localhost:8080>
-- **MailCatcher**: <http://localhost:1080>
+- **Mail (Mailpit, the `mailcatcher` service)**: <http://localhost:1080>
 
 For all available scripts, see [Scripts](#scripts) below.
 
@@ -116,21 +131,15 @@ See [docs/api/development.md](docs/api/development.md) for details.
 
 ### Web apps
 
-From repo root:
+From repo root, `pnpm dev:web:<app>` starts one web app and
+`pnpm dev:pwa:<app>` one phone app: `account`, `admin`, `auth`, `babydoll`,
+`bookings`, `cap`, `cms`, `commit`, `docs`, `elections`, `events`, `gaa-admin`,
+`gms`, `gmsdash`, `mbia`, `signal`; phone apps `janitor`, `printix`,
+`salesbus`, `shopkeeper`. Each app's rules and commands are in its
+`AGENTS.md` (for example [apps/web/gms/AGENTS.md](apps/web/gms/AGENTS.md)).
+`apps/web/hr` has no root script yet; run `pnpm --filter @barrelsgd/web-hr dev`.
 
-- [gaa-admin](apps/web/gaa-admin/README.md) – `pnpm dev:web:gaa-admin`
-- [auth](apps/web/auth/README.md) – `pnpm dev:web:auth`
-- [events](apps/web/events) – `pnpm dev:web:events`
-- [bookings](apps/web/bookings/AGENTS.md) – `pnpm dev:web:bookings`
-- [account](apps/web/account/AGENTS.md) – `pnpm dev:web:account`
-- [elections](apps/web/elections) – `pnpm dev:web:elections`
-- [cms](apps/web/cms/README.md) – `pnpm dev:web:cms`
-- [docs](apps/web/docs/README.md) – `pnpm dev:web:docs`
-- [mbia](apps/web/mbia) – `pnpm dev:web:mbia`
-- [signal](apps/web/signal/README.md) – `pnpm dev:web:signal`
-- [gms](apps/web/gms/README.md) – `pnpm dev:web:gms`
-
-The [Barrels homepage](apps/web/barrels/README.md) is a separate static site:
+The [Barrels hub](apps/web/barrels/README.md) is a separate static site:
 `node apps/web/barrels/build.mjs`. It has no `pnpm dev:web:barrels` command.
 Ports are listed in [docs/ports.md](docs/ports.md).
 
@@ -168,27 +177,18 @@ All commands are run from the monorepo root.
 
 | Script        | Description                                                       |
 | ------------- | ----------------------------------------------------------------- |
-| `pnpm start`  | Start shared infra (Postgres, Adminer, Mailcatcher) + FastAPI app |
+| `pnpm start`  | Start shared infra (Postgres, Adminer, Mailpit) + FastAPI stack (API, Redis, worker) |
 | `pnpm stop`   | Stop FastAPI stack and shared infra                               |
 | `pnpm status` | Show status of infra and FastAPI containers                       |
 | `pnpm reset`  | Wipe infra volumes and start Postgres only (fresh DB)             |
 
 ### Development – run one or all apps
 
-| Script                         | App / scope                                 |
-| ------------------------------ | ------------------------------------------- |
-| `pnpm dev`                | All apps (Turbo dev in parallel)        |
-| `pnpm dev:web:gaa-admin`      | [gaa-admin](apps/web/gaa-admin)         |
-| `pnpm dev:web:auth`       | [auth](apps/web/auth)                   |
-| `pnpm dev:web:docs`  | [docs](apps/web/docs) |
-| `pnpm dev:web:mbia`       | [mbia](apps/web/mbia)                   |
-| `pnpm dev:web:signal`     | [signal](apps/web/signal)               |
-| `pnpm dev:web:gms`    | [gms](apps/web/gms)             |
-| `pnpm dev:web:cms` | [cms](apps/web/cms/README.md) |
-| `pnpm dev:web:elections` | [elections](apps/web/elections) |
-| `pnpm dev:web:events` | [events](apps/web/events) |
-| `pnpm dev:web:bookings` | [bookings](apps/web/bookings/AGENTS.md) |
-| `pnpm dev:web:account` | [account](apps/web/account/AGENTS.md) |
+| Script | App / scope |
+| --- | --- |
+| `pnpm dev` | All apps (Turbo dev in parallel) |
+| `pnpm dev:web:<app>` | One web app (list under [Web apps](#web-apps)) |
+| `pnpm dev:pwa:<app>` | One phone app under `apps/pwa` |
 
 API (FastAPI): use `pnpm start` for infra + API, or follow the fully qualified
 Compose commands in [docs/api/development.md](docs/api/development.md) for an
@@ -208,7 +208,7 @@ API-only workflow.
 | `pnpm check:drift`                      | Verify generated API client is not older than `openapi.json`       |
 | `pnpm clean`                            | Remove node_modules (git clean)                                    |
 
-Tests: run per app (API: see [docs/api/testing.md](docs/api/testing.md); web: see each app's README).
+Tests: `pnpm test` runs every package; run one with `turbo run test --filter=<package>` (API: see [docs/api/testing.md](docs/api/testing.md); web: [docs/web/testing.md](docs/web/testing.md) and each app's `AGENTS.md`).
 
 ### Scripts / tools (not in package.json)
 
@@ -240,26 +240,13 @@ Tests: run per app (API: see [docs/api/testing.md](docs/api/testing.md); web: se
 | [API Development](docs/api/development.md) | FastAPI local development guide |
 | [API Testing](docs/api/testing.md) | FastAPI test and validation commands |
 | [API Deployment](docs/api/deployment.md) | FastAPI deployment steps |
-| [Programme docs](docs/internal/) | Roadmap, DTO Terms of Reference, end-of-period report template |
+| [Programme docs](docs/internal/) | GMS planning and governance references (service catalogue, roadmap snapshot, warning operations, compliance traceability) |
 
 ### App guides
 
-| App | Guide |
-| --- | --- |
-| gaa-admin | [apps/web/gaa-admin/README.md](apps/web/gaa-admin/README.md) |
-| auth | [apps/web/auth/README.md](apps/web/auth/README.md) |
-| babydoll | [apps/web/babydoll/README.md](apps/web/babydoll/README.md) |
-| barrels | [apps/web/barrels/README.md](apps/web/barrels/README.md) |
-| cms | [apps/web/cms/README.md](apps/web/cms/README.md) |
-| elections | [apps/web/elections/AGENTS.md](apps/web/elections/AGENTS.md) |
-| events | [apps/web/events/AGENTS.md](apps/web/events/AGENTS.md) |
-| bookings | [apps/web/bookings/AGENTS.md](apps/web/bookings/AGENTS.md) |
-| account | [apps/web/account/AGENTS.md](apps/web/account/AGENTS.md) |
-| docs | [apps/web/docs/README.md](apps/web/docs/README.md) |
-| mbia | [apps/web/mbia](apps/web/mbia) |
-| signal | [apps/web/signal/README.md](apps/web/signal/README.md) |
-| gms | [apps/web/gms/README.md](apps/web/gms/README.md) |
-| FastAPI | [apps/api/fastapi/README.md](apps/api/fastapi/README.md) |
+Every app and most packages have an `AGENTS.md` with their rules, commands and links (config-only packages such as `packages/tsconfig` do not)
+(the instruction map is in the root [AGENTS.md](AGENTS.md)). FastAPI:
+[apps/api/fastapi/README.md](apps/api/fastapi/README.md).
 
 ## Development
 
@@ -272,14 +259,18 @@ Tests: run per app (API: see [docs/api/testing.md](docs/api/testing.md); web: se
 
 ### Packages
 
+- **@barrelsgd/admin-kit** - Shared admin dashboard shell and page blocks (ADR-0068).
 - **@barrelsgd/api-client** - Shared API client; generate with `pnpm generate:api-client`.
 - **@barrelsgd/auth** - Shared auth/session package for web apps.
+- **@barrelsgd/bookings-web** - Public booking flow used by the bookings app.
 - **@barrelsgd/email-templates** - Shared React Email templates.
 - **@barrelsgd/theme** - Shared theme, layout, and preference utilities.
 - **@barrelsgd/tsconfig** - Shared TypeScript config.
 - **@barrelsgd/ui** - Brand-neutral shared UI primitives.
 - **@barrelsgd/gms** - GMS logo, styles, and service presentation.
 - **@barrelsgd/cms-migrations** - Runtime dependencies for CMS migrations.
+- **@barrelsgd/mutation-testing** - StrykerJS tooling for the weekly mutation run.
+- **@barrelsgd/pwa-kit** - Shared kit for the phone apps in `apps/pwa`.
 
 ### Code quality
 
@@ -295,7 +286,8 @@ cd apps/api/fastapi
 
 **Web (TypeScript)**
 
-See each app's README (e.g. `apps/web/gaa-admin`, `apps/web/gms`).
+`pnpm fix:changed` formats and lints the files you changed (Biome through
+Ultracite); `pnpm type-check` checks every package.
 
 ### Dependencies
 
@@ -304,7 +296,7 @@ See each app's README (e.g. `apps/web/gaa-admin`, `apps/web/gms`).
 
 ## Infrastructure
 
-- `pnpm start` starts shared services from [infra/docker/docker-compose.yml](infra/docker/docker-compose.yml) (Postgres, Adminer, Mailcatcher) and the FastAPI app from `apps/api/fastapi`.
+- `pnpm start` starts shared services from [infra/docker/docker-compose.yml](infra/docker/docker-compose.yml) (Postgres, Adminer, Mailpit) and the FastAPI stack (API, Redis, worker) from `apps/api/fastapi/docker-compose.yml`.
 - Use `pnpm stop`, `pnpm status`, and `pnpm reset` from root to control services (see [Scripts](#scripts)).
 - For API-only development, start shared infrastructure first and use the
   commands in [docs/api/development.md](docs/api/development.md).

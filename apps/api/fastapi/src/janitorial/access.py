@@ -73,6 +73,16 @@ def require_scope_admin(user: User) -> None:
     require_permission(current_user=user, permission_key="janitorial.scope.manage")
 
 
+def require_scope_admin_for(user: User, message: str) -> None:
+    """Superusers and scope managers pass; a denial is logged and carries ``message``."""
+    if all_buildings(user):
+        return
+    try:
+        require_scope_admin(user)  # logs the denial like every other permission check
+    except AuthorizationError as error:
+        raise AuthorizationError(message) from error
+
+
 async def require_building(session: AsyncSession, user: User, building_id: int) -> None:
     scope = await building_scope(session, user)
     if scope is not None and building_id not in scope:

@@ -22,13 +22,13 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ColumnElement, false, func, not_, or_, select
+from sqlalchemy import ColumnElement, and_, false, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
-from src.auth.permissions import ORGANISATION_BOUND_KEYS
+from src.auth.permissions import ALL_PERMISSION_KEYS, ORGANISATION_BOUND_KEYS
 from src.exceptions import AppException
 from src.organisations import api_key_scopes, product_hooks, role_bundles
 from src.organisations.exceptions import (
@@ -137,6 +137,9 @@ async def effective_keys(
             )
             continue
         keys |= bundle
+    # Fail closed (ADR-0080, S1): only keys of the active catalogue resolve, so a key
+    # left in a bundle by a module that is switched off in DOMAINS grants nothing.
+    keys &= ALL_PERMISSION_KEYS
     if not keys:
         return frozenset()
     entitled = await entitled_products(session, membership.organisation_id)
@@ -277,6 +280,75 @@ async def lock_affected_rosters(session: AsyncSession, user_id: uuid.UUID) -> li
     for organisation_id in organisation_ids:
         await lock_roster(session, organisation_id)
     return organisation_ids
+
+
+async def ensure_default_grants(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    membership_id: str | None = None,
+) -> int:
+    """Grant each product's default bundle (``role_bundles.DEFAULT_BUNDLES``) to the
+    active members of ``organisation_id`` (or just ``membership_id``) when the
+    organisation holds that product. Returns the number of grants written.
+
+    Idempotent and system-made (``granted_by`` is empty, so no member's departure ends
+    it). Written through the ORM, so each grant is audited like any other. A member who
+    still has a row for the bundle is skipped, and the only row that survives is one an
+    admin revoked (``revoke_all_for_membership`` deletes the live default rows when a
+    member leaves), so an admin's removal sticks and a member who leaves and rejoins
+    gets the bundle back. Flushes; the caller commits. The Bookings migration
+    ``bookingsmembergrants20261211`` writes the same rows for existing members."""
+    written = 0
+    now = utc_now()
+    for app_key, role_key in role_bundles.DEFAULT_BUNDLES.items():
+        has_row = (
+            select(MembershipGrant.id)
+            .where(
+                MembershipGrant.membership_id == Membership.id,
+                MembershipGrant.role_key == role_key,
+            )
+            .exists()
+        )
+        query = (
+            select(Membership.id)
+            .join(
+                OrganisationApp,
+                and_(
+                    OrganisationApp.organisation_id == Membership.organisation_id,
+                    OrganisationApp.app_key == app_key,
+                    OrganisationApp.enabled.is_(True),
+                ),
+            )
+            .where(
+                Membership.organisation_id == organisation_id,
+                Membership.status == MembershipStatus.ACTIVE.value,
+                ~has_row,
+            )
+            .order_by(Membership.id)
+        )
+        if membership_id is not None:
+            query = query.where(Membership.id == membership_id)
+        for target in (await session.scalars(query)).all():
+            # A savepoint per row: a join racing the app being switched on can write
+            # the same grant first, and the unique index then refuses this one. That
+            # is already the wanted state, so skip it instead of failing the request.
+            try:
+                async with session.begin_nested():
+                    session.add(
+                        MembershipGrant(
+                            id=new_grant_id(),
+                            membership_id=target,
+                            organisation_id=organisation_id,
+                            role_key=role_key,
+                            granted_at=now,
+                        )
+                    )
+                    await session.flush()
+            except IntegrityError:
+                continue
+            written += 1
+    return written
 
 
 async def grant_role(
@@ -755,8 +827,14 @@ async def revoke_all_for_membership(
         )
     )
     now = utc_now()
+    defaults = set(role_bundles.DEFAULT_BUNDLES.values())
     for grant in live.all():
-        grant.revoked_at = now
+        if grant.role_key in defaults and grant.granted_by is None:
+            # The system-made default bundle is deleted, not ended: it comes back when
+            # the member rejoins, while a row an admin revoked stays and keeps it off.
+            await session.delete(grant)
+        else:
+            grant.revoked_at = now
     await session.flush()
 
 

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import ForeignKey, Index, String, UniqueConstraint, text
+from sqlalchemy import Float, ForeignKey, Index, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
@@ -107,6 +107,13 @@ class ClockPunch(Base):
             unique=True,
             postgresql_where=text("status <> 'REJECTED'"),
         ),
+        Index(
+            "uq_hr_clock_punch_user_idempotency_key",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
         {"schema": "hr"},
     )
 
@@ -126,6 +133,12 @@ class ClockPunch(Base):
     reviewed_at: Mapped[datetime | None]
     review_note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    # Phone replay protection (#3309). The key is scoped to the user and cleared
+    # after a bounded window. ``device_time`` is the phone's own clock, kept as
+    # evidence only: ``punched_at`` is always the server's receipt time.
+    idempotency_key: Mapped[str | None] = mapped_column(String(100))
+    device_time: Mapped[datetime | None]
+    location_accuracy_m: Mapped[float | None] = mapped_column(Float)
 
 
 class TerminalPunchOutcome(str, Enum):
@@ -152,6 +165,30 @@ class TerminalAttentionOutcome(str, Enum):
     UNMAPPED = "UNMAPPED"
     NO_SHIFT = "NO_SHIFT"
     REFUSED = "REFUSED"
+
+
+class ClockPunchKey(Base):
+    """An idempotency key that received a punch result (#3351).
+
+    One punch can answer several keys (a second key inside the double-scan window
+    answers the existing punch), so keys live here, unique per user, and a retry of
+    any of them replays the punch. Rows older than the retention window are deleted.
+    """
+
+    __tablename__ = "clock_punch_key"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key", name="uq_hr_clock_punch_key_user_key"),
+        Index("ix_hr_clock_punch_key_created_at", "created_at"),
+        {"schema": "hr"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    punch_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("hr.clock_punch.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
+    key: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class TerminalUser(Base):

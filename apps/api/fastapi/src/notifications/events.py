@@ -108,6 +108,6 @@ def validate_template(template: str, variables: tuple[str, ...]) -> str | None:
         render(template, {name: f"<{name}>" for name in variables})
     except TemplateSyntaxError as exc:
         return f"Template error on line {exc.lineno}: {exc.message}"
-    except Exception as exc:  # noqa: BLE001 - sandbox raises SecurityError and others
+    except Exception as exc:
         return f"Template error: {exc}"
     return None

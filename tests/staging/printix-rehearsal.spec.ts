@@ -8,6 +8,7 @@ import {
   type Page,
   webkit,
 } from "@playwright/test";
+import { fillSecret } from "./secret-fill";
 import { expect, freshTotp, host, test } from "./staging";
 
 /**
@@ -238,7 +239,11 @@ test("Printix printed-ticket flow on staging", async ({
 
   await test.step("sign in as the organiser", async () => {
     await page.goto(`${scanUrl}/organiser`);
-    await page.getByLabel("Email address").fill(account.email);
+    await fillSecret(
+      page.getByLabel("Email address"),
+      account.email,
+      "the email field"
+    );
     // A code left from an earlier, interrupted run must not be read as this one.
     await rm(emailCodeFile, { force: true });
     await page
@@ -249,8 +254,16 @@ test("Printix printed-ticket flow on staging", async ({
     const authenticator = await freshTotp(
       (await readFile(totpFile, "utf8")).trim()
     );
-    await page.getByLabel(CODE_FIELD).fill(emailed);
-    await page.getByLabel(TOTP_FIELD).fill(authenticator);
+    await fillSecret(
+      page.getByLabel(CODE_FIELD),
+      emailed,
+      "the emailed code field"
+    );
+    await fillSecret(
+      page.getByLabel(TOTP_FIELD),
+      authenticator,
+      "the authenticator code field"
+    );
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByText("Printix organiser").first()).toBeVisible();
     await expect(

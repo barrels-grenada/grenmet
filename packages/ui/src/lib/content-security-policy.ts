@@ -3,7 +3,8 @@
  * Report-Only header; the apps in `ENFORCED_APPS` also enforce it.
  *
  * Traefik already sends HSTS, nosniff, X-Frame-Options and Referrer-Policy on
- * every host, so this module only produces the CSP headers (and the
+ * every Docker-hosted host; Worker-hosted apps send them from `security-headers.ts`
+ * (#3366). This module only produces the CSP headers (and the
  * Reporting-Endpoints header when a report URL exists). Apps in
  * `ENFORCED_APPS` also send an enforcing Content-Security-Policy.
  *
@@ -104,9 +105,15 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: GA_IMG,
     frame: [TURNSTILE],
   },
+  // The static signal site posts its newsletter sign-up from the browser to the API.
   signal: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE, ...POSTHOG_INGEST_HOSTS],
+    connect: [
+      ...GA_CONNECT,
+      TURNSTILE,
+      ...API_ORIGINS,
+      ...POSTHOG_INGEST_HOSTS,
+    ],
     img: GA_IMG,
     frame: [TURNSTILE],
   },
@@ -135,10 +142,11 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     frame: [],
   },
   // GA4 in production (service-catalogue `mbia`); no PostHog project. The
-  // contact form's Turnstile widget is the only third party besides GA.
+  // static site calls the API from the browser (flight board, contact form);
+  // the contact form's Turnstile widget is the only third party besides GA.
   mbia: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE],
+    connect: [...GA_CONNECT, TURNSTILE, ...API_ORIGINS],
     img: GA_IMG,
     frame: [TURNSTILE],
   },
@@ -309,15 +317,34 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  * `'strict-dynamic'` and no `'unsafe-inline'`. `contentSecurityPolicyHeaders`
  * sends no CSP header for them, because a static header could not carry the
  * nonce. Nonces make every page of the app dynamically rendered (#2348):
- * admin from slice 2, account and auth from slice 3. An inline `<script>` the
- * app renders itself (next-themes' theme script) must carry the nonce, read
- * with `scriptNonceFromHeaders`.
+ * admin from slice 2, account and auth from slice 3, bookings from slice 4,
+ * gmsdash from slice 5, gaa-admin and hr from slice 6 (Report-Only first: they
+ * are not yet in `ENFORCED_APPS`). An inline `<script>` the app renders itself
+ * (next-themes' or the theme boot script) must carry the nonce, read with
+ * `scriptNonceFromHeaders`.
  */
 export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "admin",
   "account",
   "auth",
+  "bookings",
+  "gaa-admin",
+  "gmsdash",
+  "hr",
 ]);
+
+/**
+ * Same-origin address the nonce apps send violation reports to. The app's
+ * route handler (`createCspReportHandler`, csp-report.ts) strips the
+ * addresses down to origin and a path template and forwards to Sentry, so a
+ * manage-link token or a query string never leaves (ADR-0037, #3462).
+ */
+export const CSP_REPORT_PATH = "/csp-report";
+
+/** Where an app's browser sends violation reports. */
+function reportTarget(app: CspApp, sentry: SentryReporting): string {
+  return NONCE_APPS.has(app) ? CSP_REPORT_PATH : sentry.reportUrl;
+}
 
 export interface CspOptions {
   app: CspApp;
@@ -382,7 +409,7 @@ export function buildContentSecurityPolicy({
     "worker-src": ["'self'"],
     ...(sentry && reporting
       ? {
-          "report-uri": [sentry.reportUrl],
+          "report-uri": [reportTarget(app, sentry)],
           "report-to": ["csp-endpoint"],
         }
       : {}),
@@ -426,7 +453,7 @@ export function contentSecurityPolicyHeaders(
   if (sentry) {
     headers.push({
       key: "Reporting-Endpoints",
-      value: `csp-endpoint="${sentry.reportUrl}"`,
+      value: `csp-endpoint="${reportTarget(options.app, sentry)}"`,
     });
   }
   return headers;

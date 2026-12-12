@@ -1,7 +1,5 @@
 """Phone punches and attendance review after a department transfer (issue 618)."""
 
-from datetime import datetime
-
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,6 +56,7 @@ from tests.hr.test_phone_punch_approval import (
     _transfer,
     _world,
 )
+from tests.naive_time import naive_utc
 
 # Fixture rosters are not under test for the roster rules (#380).
 FIXTURE_REASON = "Fixture roster; roster rules are not under test"
@@ -99,8 +98,8 @@ async def _two_department_world(
             current_user=manager,
             period_in=RosterPeriodCreate(
                 department_id=dept,
-                period_start=datetime(2026, 7, 1).date(),
-                period_end=datetime(2026, 7, 31).date(),
+                period_start=naive_utc(2026, 7, 1).date(),
+                period_end=naive_utc(2026, 7, 31).date(),
             ),
         )
         await bulk_upsert_roster_assignments(
@@ -111,7 +110,7 @@ async def _two_department_world(
                 assignments=[
                     RosterAssignmentInput(
                         user_id=employee.id,
-                        assignment_date=datetime(2026, 7, day).date(),
+                        assignment_date=naive_utc(2026, 7, day).date(),
                         shift_code=code,
                     )
                 ],

@@ -5,10 +5,11 @@ import base64
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
-from src.wxwatch import database, nhc_service
+from src.nhc import service as nhc_service
+from src.nhc.schemas import ProductGuidance
+from src.wxwatch import database
 from src.wxwatch.assets import snapshot
 from src.wxwatch.config import wxwatch_settings
-from src.wxwatch.nhc_schemas import ProductGuidance
 
 from .exceptions import ProductValidationError, WeatherUnavailable
 

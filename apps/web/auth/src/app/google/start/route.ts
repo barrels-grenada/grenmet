@@ -4,12 +4,16 @@ import { type NextRequest, NextResponse } from "next/server";
 import { googleStart, modernCookieOptions } from "@/lib/modern-auth";
 import { reportError } from "@/lib/report-error";
 import { getSafeReturnTo } from "@/lib/return-to";
+import { currentTermsVersions } from "@/lib/terms-versions";
 
 export async function GET(request: NextRequest) {
   const binding = randomBytes(32).toString("hex");
   try {
+    const versions = await currentTermsVersions();
     const result = await googleStart({
       browser_binding: createHash("sha256").update(binding).digest("hex"),
+      // Continuing with Google is the agreement (#3419); a new account needs these versions.
+      ...versions,
     });
     const jar = await cookies();
     jar.set("google_binding", binding, modernCookieOptions);

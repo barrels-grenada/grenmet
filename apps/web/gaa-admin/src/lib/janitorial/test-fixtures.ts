@@ -162,6 +162,9 @@ export const staffList: JanitorialStaffList = {
       name: "CleanCo Ltd",
       active: true,
       revision: 1,
+      organisationId: null,
+      organisationSlug: null,
+      organisationLocked: false,
     },
   ],
   staff: [

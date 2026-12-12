@@ -32,9 +32,5 @@ export type RewardsTrailCreate = {
    * @type string | undefined
    */
   status?: TrailStatus;
-  /**
-   * @default []
-   * @type array | undefined
-   */
   stops?: RewardsTrailStopCreate[];
 };

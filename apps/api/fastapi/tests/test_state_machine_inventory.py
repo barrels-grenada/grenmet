@@ -94,6 +94,9 @@ INVENTORY: dict[str, Decision] = {
     "src/almanac/models.py:TidePrediction.status": _attribute(
         "the source agency's label for a tide prediction"
     ),
+    "src/aviationmet/models.py:AviationWarning.status": _table(
+        "src/aviationmet/transitions.py"
+    ),
     "src/billing/models.py:Invoice.status": _table("src/billing/transitions.py"),
     "src/billing/models.py:AppSubscription.status": _table(
         "src/billing/app_subscription_transitions.py"
@@ -179,6 +182,10 @@ INVENTORY: dict[str, Decision] = {
     "src/janitorial/models.py:ShiftAssignment.status": _switch(
         "a shift is scheduled or cancelled by the supervisor, either way round"
     ),
+    "src/janitorial/models.py:Problem.status": _in_place(
+        "open to resolved by a supervisor, once; a second resolve is a 409 "
+        "(janitorial/work/problems.py)"
+    ),
     "src/models_guidance/models.py:GuidanceAccessRequest.status": _table(
         "src/models_guidance/transitions.py"
     ),
@@ -215,7 +222,7 @@ INVENTORY: dict[str, Decision] = {
         "a programme is active or paused by the organisation, either way round"
     ),
     "src/rewards/models.py:Entry.status": _table("src/rewards/transitions.py"),
-    "src/rewards/models_gamification.py:Trail.status": _attribute(
+    "src/rewards_gamification/models.py:Trail.status": _attribute(
         "set from the trail form with the rest of its fields"
     ),
     "src/rewards_social/models.py:Challenge.status": _switch(
@@ -256,6 +263,7 @@ UNSTORED: dict[str, str] = {
 #: Files that may assign a status attribute, besides the TABLE modules above.
 #: Each is either the guard a table names, or the writer of a non-lifecycle status.
 STATUS_WRITERS: dict[str, str] = {
+    "src/janitorial/work/problems.py": "problem resolution (IN_PLACE)",
     "src/bookings/public.py": "the booking guard: checks bookings/transitions.py first",
     "src/cap/service.py": "_set_lifecycle, the alert guard: checks cap/transitions.py",
     "src/content_distribution/service.py": "delivery lifecycle (IN_PLACE)",
@@ -274,6 +282,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/organisations/service.py": "organisation status (SWITCH)",
     "src/rewards/service.py": "programme status (SWITCH)",
     "src/rewards_social/service.py": "challenge status (SWITCH)",
+    "src/ticketing/e2e_seed.py": "journey test seed: resets one fixture row, not a lifecycle",
     "src/transport/timetable/service.py": "trip confirmation (ATTRIBUTE)",
     "src/webhooks_out/service.py": "endpoint status (SWITCH)",
     "src/wxproducts/aviation_rules.py": "a parser's position in a message, not stored",

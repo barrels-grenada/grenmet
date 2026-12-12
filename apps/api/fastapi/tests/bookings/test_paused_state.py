@@ -6,7 +6,7 @@ daily job and the subscription webhook) and the public effects of a pause.
 
 import uuid
 from collections.abc import AsyncGenerator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -35,7 +35,7 @@ from tests.bookings.test_public_listing import LISTING as LISTING_URL
 from tests.bookings.test_public_listing import _business
 
 PLAN = "bookings-monthly"
-NOW = datetime(2026, 12, 1, 12, 0)
+NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 DAY_ = timedelta(days=1)
 MESSAGE = "This business is not taking online bookings right now"
 
@@ -106,7 +106,7 @@ async def plan_seed(db_async: AsyncSession) -> AsyncGenerator[None]:
         )
     )
     await db_async.commit()
-    yield
+    return
 
 
 @pytest.fixture
@@ -146,12 +146,11 @@ async def _lapsed(
 
 
 async def _paused_at(db: AsyncSession, org_id: str) -> datetime | None:
-    value = await db.scalar(
+    return await db.scalar(
         select(BookingProfile.paused_at)
         .where(BookingProfile.organisation_id == org_id)
         .execution_options(populate_existing=True)
     )
-    return value
 
 
 async def _subscribe(

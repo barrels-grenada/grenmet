@@ -8,7 +8,10 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialShiftPatternSchema } from "./janitorialShiftPatternSchema.js";
 import { shiftPatternUpdateSchema } from "./shiftPatternUpdateSchema.js";
 
-export const janitorialUpdateShiftPatternPathPatternIdSchema = z.int();
+export const janitorialUpdateShiftPatternPathPatternIdSchema = z
+  .int()
+  .min(1)
+  .max(2147483647);
 
 export const janitorialUpdateShiftPatternStatus200Schema =
   janitorialShiftPatternSchema;
@@ -46,5 +49,5 @@ export const janitorialUpdateShiftPatternErrorSchema = z.union([
 export const janitorialUpdateShiftPatternBodySchema = shiftPatternUpdateSchema;
 
 export const janitorialUpdateShiftPatternPathSchema = z.object({
-  pattern_id: z.int(),
+  pattern_id: z.int().min(1).max(2147483647),
 });

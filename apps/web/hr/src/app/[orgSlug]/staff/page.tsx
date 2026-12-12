@@ -1,5 +1,6 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { AddStaff } from "@/components/add-staff";
 import { NoAccess } from "@/components/no-access";
 import {
   AllOrganisationsLink,
@@ -7,7 +8,7 @@ import {
   OrganisationPage,
 } from "@/components/organisation-page";
 import { StaffList } from "@/components/staff-list";
-import { loadOrganisationStaff } from "@/lib/hr-staff";
+import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requireSession } from "@/lib/session";
 
@@ -66,6 +67,11 @@ export default async function OrganisationStaffPage({
     organisation.id
   );
 
+  // Add staff needs the grades; without them the list still shows.
+  const grades = load.ok
+    ? await loadOrganisationGrades(session.accessToken, organisation.id)
+    : null;
+
   if (!load.ok && load.reason === "not-found") {
     return (
       <OrganisationPage>
@@ -88,6 +94,9 @@ export default async function OrganisationStaffPage({
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">Staff</h1>
       </header>
+      {grades?.ok ? (
+        <AddStaff grades={grades.grades} orgSlug={organisation.slug} />
+      ) : null}
       <section aria-labelledby="staff-heading" className="space-y-3">
         <h2 className="text-lg font-semibold" id="staff-heading">
           Staff list
@@ -95,8 +104,8 @@ export default async function OrganisationStaffPage({
         <StaffListBody load={load} orgSlug={organisation.slug} />
       </section>
       <p className="text-muted-foreground text-sm">
-        Staff onboarding and changes are still made in the GAA staff portal
-        until HR screens move into Barrels HR.
+        Changes to an existing staff record are still made in the GAA staff
+        portal until HR screens move into Barrels HR.
       </p>
     </OrganisationPage>
   );

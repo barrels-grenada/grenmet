@@ -8,16 +8,23 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { type ReactNode, useState } from "react";
 import { CodeField } from "@/components/code-field";
-import { errorBoxClass, primaryButtonClass } from "@/components/form-styles";
-import { PasswordField } from "@/components/password-field";
+import { useConfirmGate } from "@/components/confirm-gate";
+import {
+  errorBoxClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+} from "@/components/form-styles";
 import { SettingsRow, StatusBadge } from "@/components/settings-rows";
 import { reportError } from "@/lib/report-error";
+import type { GuardedResult } from "@/lib/security-types";
 import {
   activateMfa,
   beginMfa,
   disableMfa,
+  disableMfaWithRecoveryCode,
   replaceRecoveryCodes,
-  sendTwoStepCode,
+  sendDisableCodeAction,
 } from "./actions";
 import { QrCode } from "./qr-code";
 import { RecoveryCodes } from "./recovery-codes";
@@ -29,86 +36,6 @@ const dangerButton =
 
 function readForm(form: HTMLFormElement, key: string): string {
   return String(new FormData(form).get(key) ?? "").trim();
-}
-
-/**
- * A current factor, plus the password when the account has one. Email-code
- * accounts have no password to type, so only the code is asked for.
- */
-function ConfirmIdentityFields({
-  withPassword = true,
-  emailCodeProof = false,
-  onError,
-}: {
-  withPassword?: boolean;
-  /** An email-code account proves it is them with a code we email. */
-  emailCodeProof?: boolean;
-  onError: (message: string) => void;
-}) {
-  return (
-    <>
-      {withPassword && (
-        <PasswordField
-          autoComplete="current-password"
-          id="confirm_password"
-          label="Account password"
-          name="password"
-        />
-      )}
-      {emailCodeProof && <EmailCodeProof onError={onError} />}
-      <CodeField
-        allowRecovery
-        id="confirm_code"
-        label="Authenticator code"
-        name="code"
-      />
-    </>
-  );
-}
-
-/** Email a 6-digit code, then ask for it. Used where there is no password to type. */
-function EmailCodeProof({ onError }: { onError: (message: string) => void }) {
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  async function send() {
-    setSending(true);
-    onError("");
-    try {
-      await sendTwoStepCode();
-      setSent(true);
-    } catch (error) {
-      reportError(error, "auth-two-step-code");
-      onError("We could not send a code. Wait a minute and try again.");
-    } finally {
-      setSending(false);
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      {sent && (
-        <p className="text-muted-foreground text-sm" role="status">
-          We sent a 6-digit code to your email address. Enter it below.
-        </p>
-      )}
-      <button
-        className={outlineButton}
-        disabled={sending}
-        onClick={send}
-        type="button"
-      >
-        {sent ? "Send a new code" : "Email me a code"}
-      </button>
-      {sent && (
-        <CodeField
-          id="confirm_email_code"
-          label="Code we emailed you"
-          name="email_code"
-        />
-      )}
-    </div>
-  );
 }
 
 type SetupStep =
@@ -257,35 +184,39 @@ function SetupDialog({
   );
 }
 
+/**
+ * A confirmation dialog for a change that needs "Confirm it's you" (#3083). It asks
+ * nothing itself: when the API wants proof, `gate` (the inline confirm box) shows
+ * inside the dialog and the change goes on once it is accepted.
+ */
 function ConfirmDialog({
   children,
   description,
+  error,
+  footer,
+  gate,
   onConfirm,
   onOpenChange,
   open,
   submitLabel,
   title,
   destructive = false,
-  withPassword = true,
-  emailCodeProof = false,
 }: {
   children?: ReactNode;
   description: string;
   destructive?: boolean;
-  emailCodeProof?: boolean;
-  onConfirm: (
-    password: string,
-    code: string,
-    emailCode: string
-  ) => Promise<void>;
+  /** The sentence for a failed change; the parent sets it, also after a confirm. */
+  error: string;
+  /** Shown under the button, e.g. a way out when the usual proof is lost. */
+  footer?: ReactNode;
+  gate: ReactNode;
+  onConfirm: () => Promise<void>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   submitLabel: string;
   title: string;
-  withPassword?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
@@ -295,21 +226,9 @@ function ConfirmDialog({
             className="space-y-5"
             onSubmit={async (event) => {
               event.preventDefault();
-              const form = event.currentTarget;
               setBusy(true);
-              setError("");
               try {
-                await onConfirm(
-                  readForm(form, "password"),
-                  readForm(form, "code"),
-                  readForm(form, "email_code")
-                );
-              } catch {
-                setError(
-                  emailCodeProof
-                    ? "Check the emailed code and your authenticator or recovery code."
-                    : "Check your password and your authenticator or recovery code."
-                );
+                await onConfirm();
               } finally {
                 setBusy(false);
               }
@@ -319,16 +238,12 @@ function ConfirmDialog({
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
+            {gate}
             {error && (
               <div className={errorBoxClass} role="alert">
                 {error}
               </div>
             )}
-            <ConfirmIdentityFields
-              emailCodeProof={emailCodeProof}
-              onError={setError}
-              withPassword={withPassword}
-            />
             <button
               className={
                 destructive
@@ -338,12 +253,138 @@ function ConfirmDialog({
               disabled={busy}
               type="submit"
             >
-              {busy ? "Confirming…" : submitLabel}
+              {busy ? "Working…" : submitLabel}
             </button>
+            {footer}
           </form>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The way out for a lost authenticator: "Confirm it's you" cannot take a recovery
+ * code, so this sends the password (or an emailed code, for an account with none)
+ * together with a recovery code, which the API checks with its lockouts (#1533).
+ */
+function LostAuthenticatorForm({
+  hasPassword,
+  onBack,
+  onDone,
+}: {
+  hasPassword: boolean;
+  onBack: () => void;
+  onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+
+  async function sendCode() {
+    setError("");
+    const result = await sendDisableCodeAction();
+    setCodeSent(result.codeSent);
+    if (result.error) setError(result.error);
+  }
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        setBusy(true);
+        setError("");
+        try {
+          const result = await disableMfaWithRecoveryCode({
+            password: hasPassword ? readForm(form, "password") : undefined,
+            emailCode: hasPassword ? undefined : readForm(form, "email_code"),
+            recoveryCode: readForm(form, "recovery_code"),
+          });
+          if (result.status === "ok") onDone();
+          else setError(result.message);
+        } catch (error) {
+          reportError(error, "auth-two-step");
+          setError("That did not work. Try again in a moment.");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Lost your authenticator?</DialogTitle>
+        <DialogDescription>
+          {hasPassword
+            ? "Enter your password and one of your recovery codes to turn two-step verification off."
+            : "We email you a code. Enter it with one of your recovery codes to turn two-step verification off."}
+        </DialogDescription>
+      </DialogHeader>
+      {hasPassword ? (
+        <div className="space-y-2">
+          <label className={labelClass} htmlFor="lost_password">
+            Account password
+          </label>
+          <input
+            autoComplete="current-password"
+            className={inputClass}
+            id="lost_password"
+            maxLength={128}
+            name="password"
+            required
+            type="password"
+          />
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <label className={labelClass} htmlFor="lost_email_code">
+            Emailed code
+          </label>
+          <input
+            autoComplete="one-time-code"
+            className={inputClass}
+            id="lost_email_code"
+            maxLength={16}
+            name="email_code"
+            required
+            type="text"
+          />
+          <button className={outlineButton} onClick={sendCode} type="button">
+            {codeSent ? "Send a new code" : "Email me a code"}
+          </button>
+        </div>
+      )}
+      <div className="space-y-2">
+        <label className={labelClass} htmlFor="lost_recovery_code">
+          Recovery code
+        </label>
+        <input
+          autoComplete="off"
+          className={inputClass}
+          id="lost_recovery_code"
+          maxLength={64}
+          minLength={6}
+          name="recovery_code"
+          required
+          type="text"
+        />
+      </div>
+      {error && (
+        <div className={errorBoxClass} role="alert">
+          {error}
+        </div>
+      )}
+      <button
+        className="bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-white transition disabled:opacity-60"
+        disabled={busy}
+        type="submit"
+      >
+        {busy ? "Working…" : "Turn off two-step verification"}
+      </button>
+      <button className={outlineButton} onClick={onBack} type="button">
+        Back
+      </button>
+    </form>
   );
 }
 
@@ -368,6 +409,27 @@ export function TwoStepSettings({
   const [startError, setStartError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"replace" | "disable" | null>(null);
   const [newCodes, setNewCodes] = useState<string[]>([]);
+  const [changeError, setChangeError] = useState("");
+  const [lostApp, setLostApp] = useState(false);
+  // Two-step is on once it is enabled: "Confirm it's you" then also asks for the app's code.
+  const { gate, run } = useConfirmGate({ hasPassword, twoStep: enabled });
+
+  /** Run a guarded change; `onOk` runs on success, a failure shows its sentence. */
+  async function change<T>(
+    task: () => Promise<GuardedResult<T>>,
+    onOk: (value: T) => void
+  ) {
+    setChangeError("");
+    try {
+      await run(task, (result) => {
+        if (result.status === "ok") onOk(result.value);
+        else setChangeError(result.message);
+      });
+    } catch (error) {
+      reportError(error, "auth-two-step");
+      setChangeError("That did not work. Try again in a moment.");
+    }
+  }
 
   const setupDialog = (
     <SetupDialog
@@ -397,12 +459,18 @@ export function TwoStepSettings({
                 setStarting(true);
                 setStartError(null);
                 try {
-                  const result = await beginMfa();
-                  setSetup({
-                    kind: "scan",
-                    secret: result.secret,
-                    uri: result.provisioning_uri,
-                    emailCodeRequired: result.email_code_required === true,
+                  await run(beginMfa, (result) => {
+                    if (result.status === "ok") {
+                      setSetup({
+                        kind: "scan",
+                        secret: result.value.secret,
+                        uri: result.value.provisioning_uri,
+                        emailCodeRequired:
+                          result.value.email_code_required === true,
+                      });
+                    } else {
+                      setStartError(result.message);
+                    }
                   });
                 } catch {
                   setStartError(
@@ -421,6 +489,7 @@ export function TwoStepSettings({
           title="Authenticator app"
         >
           <StatusBadge tone="off">Off</StatusBadge>
+          {gate}
           {startError ? (
             <p className="text-destructive text-sm" role="alert">
               {startError}
@@ -460,6 +529,7 @@ export function TwoStepSettings({
             className={outlineButton}
             onClick={() => {
               setNewCodes([]);
+              setChangeError("");
               setDialog("replace");
             }}
             type="button"
@@ -476,24 +546,24 @@ export function TwoStepSettings({
       />
 
       <ConfirmDialog
-        description="Confirm it's you. Your old recovery codes stop working."
-        onConfirm={async (password, code) => {
-          const result = await replaceRecoveryCodes(
-            hasPassword ? password : undefined,
-            code
-          );
-          setNewCodes(result.codes);
-          setRemaining(result.codes.length);
-        }}
+        description="Your old recovery codes stop working."
+        error={changeError}
+        gate={gate}
+        onConfirm={() =>
+          change(replaceRecoveryCodes, (result) => {
+            setNewCodes(result.codes);
+            setRemaining(result.codes.length);
+          })
+        }
         onOpenChange={(open) => {
           // Shown once: the codes stay until "I've saved my codes".
           if (!open && newCodes.length > 0) return;
+          setChangeError("");
           setDialog(open ? "replace" : null);
         }}
         open={dialog === "replace"}
         submitLabel="Create new codes"
         title="New recovery codes"
-        withPassword={hasPassword}
       >
         {newCodes.length > 0 ? (
           <div className="space-y-5">
@@ -524,23 +594,46 @@ export function TwoStepSettings({
             : "Your account will be protected by your email codes only, and your recovery codes stop working."
         }
         destructive
-        emailCodeProof={!hasPassword}
-        onConfirm={async (password, code, emailCode) => {
-          await disableMfa(
-            hasPassword ? password : undefined,
-            code,
-            hasPassword ? undefined : emailCode
-          );
-          setEnabled(false);
-          setRemaining(0);
-          setDialog(null);
+        error={changeError}
+        footer={
+          <button
+            className="text-muted-foreground w-full text-center text-sm underline"
+            onClick={() => setLostApp(true)}
+            type="button"
+          >
+            Lost your authenticator?
+          </button>
+        }
+        gate={gate}
+        onConfirm={() =>
+          change(disableMfa, () => {
+            setEnabled(false);
+            setRemaining(0);
+            setDialog(null);
+          })
+        }
+        onOpenChange={(open) => {
+          setChangeError("");
+          setLostApp(false);
+          setDialog(open ? "disable" : null);
         }}
-        onOpenChange={(open) => setDialog(open ? "disable" : null)}
         open={dialog === "disable"}
         submitLabel="Turn off two-step verification"
         title="Turn off two-step verification?"
-        withPassword={hasPassword}
-      />
+      >
+        {lostApp ? (
+          <LostAuthenticatorForm
+            hasPassword={hasPassword}
+            onBack={() => setLostApp(false)}
+            onDone={() => {
+              setEnabled(false);
+              setRemaining(0);
+              setLostApp(false);
+              setDialog(null);
+            }}
+          />
+        ) : undefined}
+      </ConfirmDialog>
     </>
   );
 }

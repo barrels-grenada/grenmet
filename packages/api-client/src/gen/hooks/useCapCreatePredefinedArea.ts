@@ -52,7 +52,7 @@ export function capCreatePredefinedAreaMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409).
+ * @description Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409). Needs `cap.areas.manage`.
  * @summary Create a predefined CAP area
  * {@link /api/v1/cap/areas/predefined}
  */

@@ -11,7 +11,7 @@ import type {
 } from "../models/HrApproveStaffRegistration.js";
 
 /**
- * @description Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
+ * @description Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.staff.approve_registration for the organisation; superusers may act for any organisation.
  * @summary Approve a verified staff registration
  * {@link /api/v1/hr/setup/staff/:user_id/approve-registration}
  */

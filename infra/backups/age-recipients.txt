@@ -1,0 +1,6 @@
+# age public recipient for off-site database backups (#2356).
+# Public by design: it can encrypt but never decrypt. The matching private key is
+# held offline by the owner and is never stored in this repository or in GitHub.
+# To rotate, add the new recipient line (keep the old one only while old backups
+# must stay readable by the old key) and see docs/operations/restore-drill.md.
+age1n4776t4jwg0qwlmur0yywsu0g6qe59scrrhtdzkrmn65snz43vdsh7m995

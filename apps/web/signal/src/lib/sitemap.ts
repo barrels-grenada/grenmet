@@ -13,13 +13,8 @@ export const STATIC_PUBLIC_PATHS = [
   "/topics",
 ] as const;
 
-/** Newsletter status pages, sign-in and machine endpoints: never indexed. */
-export const PRIVATE_DISALLOW = [
-  "/api/",
-  "/auth/",
-  "/runtime-env.js",
-  "/subscribe/status",
-] as const;
+/** The newsletter status page (a person's email link) is never indexed. */
+export const PRIVATE_DISALLOW = ["/subscribe/status"] as const;
 
 export interface SitemapArticle {
   readonly publishedAt: string;

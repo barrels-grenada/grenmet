@@ -103,6 +103,9 @@ class AuthConfig(BaseSettings):
     SHOPKEEPER_APP_URL: str = "https://shopkeeper.barrels.gd"
     # Salesbus van-sales app (ADR-0063, #2670): the same kind of app as Shop Keeper.
     SALESBUS_APP_URL: str = "https://salesbus.barrels.gd"
+    # Janitor app for cleaners (ADR-0079, #2891): the same kind of app as Salesbus.
+    # The organisation is a path on this host (janitor.barrels.gd/<org>).
+    JANITOR_APP_URL: str = "https://janitor.barrels.gd"
     # One-time codes by SMS/WhatsApp. "disabled" until a provider is chosen
     # (every message costs money); "console" logs codes for local development.
     PHONE_OTP_PROVIDER: Literal["disabled", "console"] = "disabled"
@@ -153,6 +156,12 @@ class AuthConfig(BaseSettings):
     LOGIN_LOCKOUT_SECONDS: int = 900
     LOGIN_FAILURE_WINDOW_SECONDS: int = 900
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
+    # Passkeys (ADR-0082). The relying party ID is permanent: changing it makes every
+    # passkey useless. Left blank, it follows ENVIRONMENT (see ``_passkey_defaults``).
+    # The one allowed origin is the auth site, matched exactly and never widened.
+    PASSKEY_RP_ID: str = ""
+    PASSKEY_ORIGIN: str = ""
+    PASSKEY_RP_NAME: str = "Barrels"
     # bcrypt cost factor. 12 is the modern recommended minimum and is
     # enforced as a floor outside local; test runs lower it (BCRYPT_ROUNDS=4)
     # because each hash+verify at cost 12 costs ~440ms, which dominated CI.
@@ -205,6 +214,16 @@ class AuthConfig(BaseSettings):
     def _ticketing_app_url_fallback(self) -> Self:
         if not self.TICKETING_APP_URL:
             self.TICKETING_APP_URL = self.PRINTIX_APP_URL or "https://scan.barrels.gd"
+        return self
+
+    @model_validator(mode="after")
+    def _passkey_defaults(self) -> Self:
+        rp_id, origin = {
+            "production": ("barrels.gd", "https://auth.barrels.gd"),
+            "staging": ("staging.barrels.gd", "https://auth.staging.barrels.gd"),
+        }.get(self.ENVIRONMENT, ("localhost", self.AUTH_FRONTEND_URL.rstrip("/")))
+        self.PASSKEY_RP_ID = self.PASSKEY_RP_ID or rp_id
+        self.PASSKEY_ORIGIN = self.PASSKEY_ORIGIN or origin
         return self
 
     @model_validator(mode="after")

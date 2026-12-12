@@ -2,7 +2,7 @@
 
 **Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs monthly (see Schedule below); the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-11  
 
 Proves that the latest off-host backups rebuild every core database and match the
 code, and once a month that the oldest backup set still kept restores too, so the whole
@@ -14,7 +14,8 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 
 1. Downloads one backup set from Spaces with a read-only credential: the newest
    (default) or the oldest still kept (`--pick oldest`, see below). It reads the
-   scheduled backup's `production/YYYY/MM/DD/<database>_<timestamp>.dump` objects, or
+   scheduled backup's `production/YYYY/MM/DD/<database>_<timestamp>.dump.age` objects (plain
+   `.dump` ones from before encryption are still read), or
    the `backup-core.py` sets under `<environment>/core/` if
    `<environment>/core/latest-success.json` exists. For the newest set, every
    required database (`app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport`,
@@ -32,6 +33,68 @@ workflow is `.github/workflows/restore-drill.yml`; the logic is
 4. Records time per phase and fails if the total exceeds 2 hours.
 5. Always removes the container and the downloaded dumps. The log and the result file
    hold table names, row counts and timings only, never row contents.
+
+## Encrypted backups
+
+Since [#2356](https://github.com/barrels-grenada/grenmet/issues/2356) every off-site
+dump is encrypted with age to the public recipient in `infra/backups/age-recipients.txt`
+(objects `<database>_<timestamp>.dump.age`, `<database>.dump.age` in core batches). The
+private key is held offline by the owner and is never in CI, so the drill cannot decrypt.
+
+What the scheduled drill now verifies, per database: the newest or oldest object exists and
+is fresh, was downloaded, and begins with the age header addressed to an X25519 key (a
+real age file, not a plaintext dump). It then reports "Encrypted, not restored" and starts
+no database. It does **not** prove the data restores or that the key opens it.
+
+To restore for real, or to run the full drill (owner, on a machine that holds the key):
+
+```bash
+# Decrypt one object (never leave the plaintext on a shared disk)
+age -d -i ~/path/to/age-key.txt -o app_prod.dump app_prod_20261210_020000.dump.age
+# Then restore as before (isolated host only)
+RESTORE_CONTAINER=grenmet-restore-1 scripts/production/restore-core.sh app_prod.dump
+# Or run the whole drill: it decrypts with the key file and restores in the throwaway database
+python3 scripts/production/restore-drill.py production --heads heads.json --age-identity ~/path/to/age-key.txt
+```
+
+**Monthly manual decrypt test (owner):** after the scheduled drill on the 1st, download
+the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
+`pg_restore --list` on the result (or the full drill command above). Delete the plaintext
+afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
+Losing the private key loses every encrypted backup, so keep two offline copies.
+
+### File, Sutron and weather archives (#3486)
+
+The same recipients file and helper (`scripts/production/age_backup.py`) now cover the
+non-database archives; no new key, secret or variable name is introduced. Encrypted before
+upload, with no plaintext fallback: object snapshots (`objects/<n>.age`), the Sutron SQLite
+copy and handoff archive (`archive.sqlite.age`, `handoff.tar.gz.age`), and all seven weather
+state archives (`<name>.tar.gz.age`, including `wis2box-auth`, `mosquitto-config` and
+`grafana`). `backup-files.py` and `weather-backup.py` stop before reading sources or
+stopping services when `age` is missing. The manifest checksums are of the encrypted
+objects, so `restore-files.py` still verifies the download; it does not decrypt. Decrypt
+afterwards, on the key holder's machine:
+
+```bash
+python3 scripts/production/restore-files.py success.json ./restored-batch   # verifies size and SHA-256
+age -d -i ~/path/to/age-key.txt -o handoff.tar.gz restored-batch/handoff.tar.gz.age
+```
+
+The freshness check (`check-backup-age.py`) now fails a marker that lists any plaintext
+`.tar.gz`, `.sqlite` or `.dump` artifact or lacks an expected `.age` archive. Objects and
+Sutron and weather markers from before this change fail it until the next encrypted backup runs.
+
+Old plaintext archives (`wis2box-auth`, `mosquitto-config`, `grafana` and the rest, under
+`production/weather/`, `production/objects/` and `production/sutron/` batches written before
+2026-12-11) stay in the bucket for up to 30 days. They may hold credentials: the owner should
+delete those batches or let the 30-day rule rotate them out.
+
+Known gap: Elasticsearch snapshots and MinIO object copies in the weather batch are still
+uploaded unencrypted (weather data, not credentials). A follow-up issue covers them.
+
+Rotating the key: add the new recipient line to `infra/backups/age-recipients.txt`
+(age encrypts to every line), keep the old key until the last backup made only for it has
+expired (30 days), then remove the old line.
 
 ## Newest and oldest backup
 
@@ -114,7 +177,7 @@ and `wxwatch` (a database that is not restored is simply not configured). It con
 as the throwaway `postgres` user, so the production runtime role and its grants are not
 exercised.
 
-Still not built: nothing opens an issue when the drill fails repeatedly.
+A failed scheduled run opens or updates an issue (see "Schedule" below).
 
 ## One-time setup
 

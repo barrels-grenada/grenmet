@@ -23,7 +23,7 @@ def test_local_environment_with_a_remote_host_is_refused(
 ) -> None:
     """A shell left on the default ENVIRONMENT=local but pointed at production."""
     monkeypatch.setattr(settings, "ENVIRONMENT", "local")
-    with pytest.raises(TargetNotConfirmedError, match="--confirm-host db.prod"):
+    with pytest.raises(TargetNotConfirmedError, match=r"--confirm-host db\.prod"):
         require_confirmed("db.prod", None)
     require_confirmed("db.prod", "db.prod")
 
@@ -39,7 +39,7 @@ def test_production_on_the_compose_host_db_is_refused(
 
 def test_remote_host_needs_its_name_repeated(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
-    with pytest.raises(TargetNotConfirmedError, match="--confirm-host db.prod"):
+    with pytest.raises(TargetNotConfirmedError, match=r"--confirm-host db\.prod"):
         require_confirmed("db.prod", None)
     with pytest.raises(TargetNotConfirmedError):
         require_confirmed("db.prod", "db.staging")

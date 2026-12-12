@@ -4,16 +4,11 @@
  */
 
 import type { ApiError } from "./ApiError.js";
+import type { EmailChangeCodeRequest } from "./EmailChangeCodeRequest.js";
 import type { Message } from "./Message.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type AuthSendEmailChangeCodeStatus200 = Message;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
-export type AuthSendEmailChangeCodeStatus400 = ApiError;
 
 /**
  * @description Stable error envelope for documented API failures.
@@ -39,8 +34,14 @@ export type AuthSendEmailChangeCodeStatus422 = ValidationErrorResponse;
  */
 export type AuthSendEmailChangeCodeStatus429 = ApiError;
 
+/**
+ * @description The new address a code is sent to (#3083).
+ * @type object
+ */
+export type AuthSendEmailChangeCodeBody = EmailChangeCodeRequest;
+
 export type AuthSendEmailChangeCodeOptions = {
-  body?: never;
+  body: AuthSendEmailChangeCodeBody;
   path?: never;
   query?: never;
   headers?: never;
@@ -48,7 +49,6 @@ export type AuthSendEmailChangeCodeOptions = {
 
 export type AuthSendEmailChangeCodeResponses = {
   "200": AuthSendEmailChangeCodeStatus200;
-  "400": AuthSendEmailChangeCodeStatus400;
   "401": AuthSendEmailChangeCodeStatus401;
   "403": AuthSendEmailChangeCodeStatus403;
   "422": AuthSendEmailChangeCodeStatus422;

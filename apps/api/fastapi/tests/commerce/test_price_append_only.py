@@ -39,7 +39,7 @@ async def _priced_product(
 async def test_update_of_a_price_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    _, org, price = await _priced_product(async_client, db_async, "Upd Co")
+    _, _org, price = await _priced_product(async_client, db_async, "Upd Co")
     with pytest.raises(DBAPIError, match="append-only"):
         async with db_async.begin_nested():
             await db_async.execute(
@@ -55,7 +55,7 @@ async def test_update_of_a_price_is_refused(
 async def test_direct_delete_of_a_price_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    _, org, price = await _priced_product(async_client, db_async, "Del Co")
+    _, _org, price = await _priced_product(async_client, db_async, "Del Co")
     with pytest.raises(DBAPIError, match="append-only"):
         async with db_async.begin_nested():
             await db_async.execute(
@@ -67,7 +67,7 @@ async def test_direct_delete_of_a_price_is_refused(
 async def test_deleting_a_product_with_prices_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    _, org, price = await _priced_product(async_client, db_async, "Prod Co")
+    _, _org, price = await _priced_product(async_client, db_async, "Prod Co")
     product_id = price["product_id"]
     with pytest.raises(DBAPIError, match="append-only"):
         async with db_async.begin_nested():

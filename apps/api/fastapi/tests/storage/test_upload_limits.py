@@ -39,7 +39,7 @@ IMAGES = "/api/v1/wxwatch/images"
 def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStore]:
     fake = FakeStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 @pytest.fixture
@@ -178,7 +178,7 @@ async def test_weather_image_links_are_counted_per_account(
     monkeypatch.setattr(
         storage.storage_service,
         "presigned_download_url",
-        lambda key, *, expires_in: "https://objects.example.test/signed",
+        lambda _key, **_kwargs: "https://objects.example.test/signed",
     )
     alice = await make_user(db_async)
     keys: list[str] = []
@@ -228,7 +228,7 @@ async def test_a_refused_reservation_never_writes_the_count() -> None:
     leftover count to undo (and none left behind when an undo would fail)."""
 
     class NoUndoRedis(FakeAsyncRedis):
-        async def decrby(self, *args: Any, **kwargs: Any) -> Any:
+        async def decrby(self, *_args: Any, **_kwargs: Any) -> Any:
             raise ConnectionError("store down")
 
     client = NoUndoRedis(decode_responses=True)
@@ -333,7 +333,7 @@ async def test_budget_is_per_account_and_per_day() -> None:
 
 async def test_budget_fails_open_when_the_store_fails() -> None:
     class BrokenRedis(FakeAsyncRedis):
-        def pipeline(self, *args: Any, **kwargs: Any) -> Any:
+        def pipeline(self, *_args: Any, **_kwargs: Any) -> Any:
             raise ConnectionError("store down")
 
     allowance = DailyByteBudget(

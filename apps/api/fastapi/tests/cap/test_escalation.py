@@ -238,7 +238,7 @@ async def test_concurrent_first_raises_make_one_draft(
     assert len({r.json()["alert_id"] for r in replies}) == 1
 
 
-async def test_needs_cap_create_permission(
+async def test_needs_cap_escalate_permission(
     async_client: httpx.AsyncClient,
     weather_sessions,
     actor,

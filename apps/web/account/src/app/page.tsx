@@ -4,7 +4,9 @@ import type {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { ShieldCheck } from "@barrelsgd/ui/lib/icons";
+import { cookies } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AccountHero } from "@/components/account-hero";
 import { AccountCards } from "@/components/account-home-cards";
 import { AccountSearch } from "@/components/account-search";
@@ -20,6 +22,11 @@ import {
 } from "@/lib/account-sections";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
 import { authPageUrl } from "@/lib/auth-links";
+import {
+  ONBOARDING_COOKIE,
+  ONBOARDING_PATH,
+  shouldStartOnboarding,
+} from "@/lib/onboarding";
 import { fullName, type UsernameState } from "@/lib/profile-checklist";
 import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
 import { profilePhotoSrc } from "@/lib/profile-photo-src";
@@ -105,6 +112,13 @@ export default async function AccountHomePage() {
   const reads = await readHome(session.accessToken);
   const { profile, photo, photoUnavailable } = reads;
 
+  // A new account lands on the first onboarding step once per device (#3427);
+  // skipping sets a cookie and the flow never blocks sign-in or home.
+  const dismissed = (await cookies()).get(ONBOARDING_COOKIE) !== undefined;
+  if (profile && shouldStartOnboarding(profile, dismissed)) {
+    redirect(ONBOARDING_PATH);
+  }
+
   // A name the sign-up made up is not shown as the person's name.
   let name = session.name;
   if (profile) name = profile.name_is_placeholder ? null : fullName(profile);
@@ -123,7 +137,11 @@ export default async function AccountHomePage() {
         id="main-content"
       >
         <LegacyHomeAnchor />
-        <AccountHero email={session.email} name={name} photoSrc={photoSrc} />
+        <AccountHero
+          email={session.email}
+          name={profile?.preferred_name || name}
+          photoSrc={photoSrc}
+        />
 
         <div className="hidden flex-col items-center gap-5 lg:flex">
           <AccountSearch className="max-w-xl" />

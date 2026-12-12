@@ -7,7 +7,7 @@ page asks for a 6-digit code emailed to the account.
 
 Fresh proof reuses the step-up window (``step_up.is_fresh``, ``AUTH_STEP_UP_MAX_AGE_MINUTES``,
 default 10): the session was opened by an emailed code (``email_code_verified_at``, copied to
-the account app's session at handoff; a rotated session drops it) or stepped up (``step_up_verified_at``) within it. Anything older, such
+the account app's session at handoff; a rotated session drops it) or confirmed it's you (``identity_confirmed_at``, not an admin step-up) within it. Anything older, such
 as a stolen session, needs the code, so a password never appears silently. An account
 with an authenticator also needs a session that passed it (``mfa_verified_at``), so a
 superuser keeps its second factor.
@@ -77,8 +77,9 @@ async def _login_session(session: AsyncSession, token: str) -> LoginSession | No
 def _is_fresh(login_session: LoginSession | None, user: User) -> bool:
     if login_session is None or login_session.user_id != user.id:
         return False
+    # "Confirm it's you" counts; an admin authenticator step-up stamp does not (#3083).
     return step_up.is_fresh(login_session.email_code_verified_at) or step_up.is_fresh(
-        login_session.step_up_verified_at
+        login_session.identity_confirmed_at
     )
 
 

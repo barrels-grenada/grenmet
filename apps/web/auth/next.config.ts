@@ -34,6 +34,11 @@ const nextConfig: NextConfig = {
         source: "/superuser-invite",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
+      // The passkey step-up page (#3095) holds a request id in its #fragment.
+      {
+        source: "/step-up",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
       ...(csp.length > 0 ? [{ source: "/:path*", headers: csp }] : []),
     ];
   },

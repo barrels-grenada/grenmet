@@ -10,7 +10,7 @@ booking ended more than ``GRACE`` ago. Every refusal is the same 404.
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -19,10 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import manage_link, manage_secret, reminders
 from src.bookings.models import Booking
+from src.utils import signed_token
 from tests.bookings.test_deposits import _paid_booking
 from tests.bookings.test_manage_links import (
-    _manage_token,
     _mail_html,
+    _manage_token,
     _open,
 )
 from tests.bookings.test_public_bookings import (
@@ -34,11 +35,14 @@ from tests.bookings.test_public_bookings import (
     _studio,
 )
 from tests.bookings.test_readable_manage_link import _other_secret, _split
+from tests.naive_time import naive_utc
 
-NAIVE = datetime(2026, 12, 1, 10, 0)
+NAIVE = naive_utc(2026, 12, 1, 10, 0)
 
 
-async def _later_token(db: AsyncSession, org_id: str, prefix: str, reference: str) -> str:
+async def _later_token(
+    db: AsyncSession, org_id: str, prefix: str, reference: str
+) -> str:
     """The manage link of the mail with this dedupe prefix: readable, not signed."""
     token = _manage_token(await _mail_html(db, org_id, prefix))
     assert not manage_link.is_signed(token), token
@@ -67,9 +71,7 @@ async def _minted(db: AsyncSession, booking_id: str) -> str:
 
 
 def test_a_later_token_is_the_reference_and_22_url_safe_characters() -> None:
-    token = manage_link.mint_readable(
-        "BBB-1001", uuid.uuid4(), "org-one", "a" * 64
-    )
+    token = manage_link.mint_readable("BBB-1001", uuid.uuid4(), "org-one", "a" * 64)
     assert manage_secret.parse(token) == ("BBB-1001", _tag_of(token, "BBB-1001"))
     assert not manage_link.is_signed(token)
     assert manage_secret.SECRET_LENGTH == len(_tag_of(token, "BBB-1001")) == 22
@@ -122,13 +124,13 @@ def test_the_tag_is_compared_in_constant_time(monkeypatch: pytest.MonkeyPatch) -
         manage_link.mint_readable("BBB-1001", booking, "org-one", "a" * 64), "BBB-1001"
     )
     calls: list[tuple[bytes, bytes]] = []
-    real = manage_link.compare_digest
+    real = signed_token.hmac.compare_digest
 
     def spy(a: bytes, b: bytes) -> bool:
         calls.append((a, b))
         return real(a, b)
 
-    monkeypatch.setattr(manage_link, "compare_digest", spy)
+    monkeypatch.setattr(signed_token.hmac, "compare_digest", spy)
     args = {
         "booking_id": booking,
         "reference": "BBB-1001",
@@ -157,8 +159,7 @@ async def test_every_later_mail_carries_a_readable_link(
 
     queued = await reminders.enqueue_due_reminders(
         db_async,
-        now=(await _booking_for(db_async, booking_id)).starts_at
-        - timedelta(hours=20),
+        now=(await _booking_for(db_async, booking_id)).starts_at - timedelta(hours=20),
         organisation_id=studio.org_id,
     )
     assert queued == 1
@@ -337,7 +338,8 @@ async def test_another_business_with_the_same_reference_gets_no_access(
         two_booking.organisation_id,
         two_booking.manage_secret_hash,
     )
-    assert one_hash is not None and two_hash is not None
+    assert one_hash is not None
+    assert two_hash is not None
     assert one_org != two_org
     # A tag minted for one business's booking does not open the other's, whichever
     # side's organisation or hash is swapped in.

@@ -17,5 +17,4 @@ async def send_opslog_daily_summaries(_ctx: dict[str, Any]) -> int:
     from src.utils.datetime import utc_now
 
     async with async_session_factory() as session:
-        told = await summary.send_daily_summaries(session, now=utc_now())
-    return told
+        return await summary.send_daily_summaries(session, now=utc_now())

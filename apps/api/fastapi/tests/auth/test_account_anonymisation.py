@@ -60,6 +60,7 @@ from src.rewards.models import Entry, EntryStatus
 from src.rewards.schemas import ProgramCreate
 from src.staff.models import StaffCredential
 from src.utils.datetime import utc_now
+from tests.email_change_proof import code_for
 from tests.factories import (
     make_department,
     make_employee,
@@ -796,7 +797,7 @@ async def test_a_legitimate_address_and_username_are_not_refused(
         user_in=UserUpdateMe(
             email="ada.new@example.org",
             username=user.username,
-            current_password="password123",
+            email_code=await code_for(db_async, user.id, "ada.new@example.org"),
         ),
     )
 

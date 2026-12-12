@@ -2,7 +2,7 @@
 // subscription's status. Pure data and functions: no server or client imports, so
 // the page, the action and the tests share one reading of the API's fields.
 //
-// Owner decisions (22 November 2026): the plan is XCD 30 a month; XCD only, with
+// Owner decisions (22 November, 10 December 2026): XCD only, with
 // USD as a converted note, never a charge; Stripe test mode only for now. A free
 // trial is per organisation (`trial_end` on the row, set by the server). This file
 // only reads that field: it never assumes a trial exists for any business.
@@ -21,28 +21,77 @@ export const BOOKINGS_APP_KEY = "bookings";
 /** The only currency the plan is sold in (owner decision above). */
 export const PLAN_CURRENCY = "XCD";
 
-/** The plan price in XCD minor units (cents): XCD 30.00 a month. */
-// The price is set in three places, change all of them together: this constant
-// (the label), `billing.plan_price` (the row the API reads for the amount), and the
-// Stripe price id under the key `bookings-monthly:XCD` in the API's
-// `BILLING_STRIPE_PRICES` setting (the price Checkout charges). The label is not
-// read from Stripe, so a mismatch would show the wrong amount.
-export const PLAN_PRICE_MINOR = 3000;
 /** XCD is pegged to USD at 2.70 per USD; the USD figure is a note, not a charge. */
 const XCD_PER_USD = 2.7;
 
+// The amounts are never held here: the price list is read from the API
+// (`GET /billing/public/plans/bookings`, #2898), the one source of truth. These
+// helpers only word the minor units the API returns.
+
 /** "XCD 30 a month". Whole dollars drop the cents. */
-export function planPriceLabel(amountMinor: number = PLAN_PRICE_MINOR): string {
+export function planPriceLabel(amountMinor: number): string {
   const major = amountMinor / 100;
   const amount = Number.isInteger(major) ? String(major) : major.toFixed(2);
   return `XCD ${amount} a month`;
 }
 
 /** "about USD 11.11 a month", converted at the fixed peg. Shown for reference only. */
-export function planUsdNote(amountMinor: number = PLAN_PRICE_MINOR): string {
+export function planUsdNote(amountMinor: number): string {
   const usd = amountMinor / 100 / XCD_PER_USD;
   return `about USD ${usd.toFixed(2)} a month, for reference. You pay in XCD.`;
 }
+
+/** The most staff logins the quote and checkout take; the API refuses more. */
+export const MAX_STAFF_LOGINS = 100;
+
+const LOGIN_COUNT = /^\d{1,3}$/u;
+
+export interface QuoteChoice {
+  premium: boolean;
+  staffLogins: number;
+}
+
+function firstValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * The staff-login count and Premium choice from the page's query (`?logins=3&premium=1`)
+ * or a form. Anything that is not a whole number from 1 to 100 reads as 1, so a
+ * bad link never reaches the API as a 422.
+ */
+export function quoteChoice(
+  logins: string | string[] | undefined,
+  premium: string | string[] | undefined
+): QuoteChoice {
+  const raw = firstValue(logins) ?? "";
+  const count = LOGIN_COUNT.test(raw) ? Number(raw) : 1;
+  return {
+    staffLogins: count >= 1 && count <= MAX_STAFF_LOGINS ? count : 1,
+    premium: ["1", "on", "true"].includes(firstValue(premium) ?? ""),
+  };
+}
+
+/** What Premium adds, by the API's stable feature keys. New features only. */
+export const PREMIUM_FEATURE_LABELS: Record<string, string> = {
+  text_whatsapp_reminders: "Text and WhatsApp reminders",
+  full_branding: "Full branding: your logo and your own domain",
+  locations: "More than one location",
+  marketing: "Marketing: rebooking nudges and text campaigns",
+};
+
+/** A feature key the page has no words for yet reads as plain words, never blank. */
+export function premiumFeatureLabel(key: string): string {
+  return PREMIUM_FEATURE_LABELS[key] ?? key.replaceAll("_", " ");
+}
+
+/** What the base plan keeps for everyone: nothing that exists today is gated. */
+export const BASE_PLAN_FEATURES: readonly string[] = [
+  "Email reminders",
+  "Brand colour",
+  "Waitlist",
+  "Everything else Bookings does today",
+];
 
 /** The subscription that matters for this app: the newest one for Bookings. */
 export function bookingsSubscription(
@@ -133,7 +182,7 @@ export function planCopy(state: PlanState): PlanCopy {
     case "trial":
       return {
         heading: "Free trial",
-        detail: `Your free trial ends on ${formatPlanDay(state.endsOn)}. Then the plan costs ${planPriceLabel()}.`,
+        detail: `Your free trial ends on ${formatPlanDay(state.endsOn)}. Then the price shown on this page applies.`,
       };
     case "active":
       return {

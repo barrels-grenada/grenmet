@@ -26,13 +26,17 @@
 //   HOME an empty directory, and its environment an allow-list (no GH_*, token
 //   or key variables). Without a working bwrap it refuses unless --unconfined.
 // - `codex exec --skip-git-repo-check --sandbox read-only`, stdin closed, model
-//   gpt-6-sol (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
+//   gpt-6-luna (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
 // - The temp directory is deleted at the end unless --keep is given.
 // - It prints a header naming the model and effort, the final message, and the
 //   verdict. The verdict is the LAST non-empty line of the final message and
 //   must read exactly "Verdict: no blocking findings (<sha>)" or
 //   "Verdict: blocking findings (<sha>)". The output can still quote secrets
 //   the PR contains: the author scans it before quoting any of it.
+//
+// Setup: codex and node may come from PATH, nvm or mise. A mise shim (a link to
+// the mise executable) is resolved with `mise which`, and the directories of the
+// real codex and node lead the sandbox PATH so `#!/usr/bin/env node` works.
 //
 // Exit codes: 0 no blocking findings, 1 blocking findings, 3 no valid verdict,
 // 2 usage error, refusal or failure. Exit 0 is advisory evidence for the
@@ -75,11 +79,9 @@ export const EXIT_ERROR = 2;
 export const EXIT_NO_VERDICT = 3;
 export const VERDICT_CLEAN = "no blocking findings";
 export const VERDICT_BLOCKING = "blocking findings";
-// Owner decision, 1 Dec 2026: Codex reviews use gpt-6-sol at high effort
-// (gpt-6-astra hit the plan's usage limit). Override with --model or
-// CODEX_REVIEW_MODEL, e.g. fall back to gpt-6-luna when the usage limit is hit
-// (and say so in the review comment).
-export const DEFAULT_MODEL = "gpt-6-sol";
+// Owner decision, 9 Dec 2026: Codex is a second-opinion reviewer only, on
+// gpt-6-luna at high effort. Override with --model or CODEX_REVIEW_MODEL.
+export const DEFAULT_MODEL = "gpt-6-luna";
 export const REASONING_EFFORT = "high";
 // The only caller variables codex gets. HOME and CODEX_HOME are set by
 // minimalEnv itself.
@@ -101,6 +103,7 @@ export const SANDBOX_ETC = [
 ];
 const ROOT_LINKS = ["/bin", "/sbin", "/lib", "/lib64", "/lib32"];
 
+const MISE_SHIMS_DIR = /[\\/]mise[\\/]shims[\\/]/u;
 const MODEL_NAME = /^[\w.:-]+$/u;
 const SECRET_NAME = /TOKEN|KEY|SECRET|PASSWORD|^GH_|^GITHUB_/iu;
 // Agent instructions and config an agent CLI may load from its working
@@ -276,12 +279,15 @@ export function buildCodexArgs({ dir, prompt, lastMessageFile, model }) {
 
 // The environment codex runs with: the allow-list only, never a secret name,
 // HOME at `home` and CODEX_HOME at `codexHome`.
-export function minimalEnv(env, { home, codexHome } = {}) {
+export function minimalEnv(env, { home, codexHome, pathDirs = [] } = {}) {
   const out = {};
   for (const name of ENV_ALLOW) {
     if (env[name] && !SECRET_NAME.test(name)) {
       out[name] = env[name];
     }
+  }
+  if (pathDirs.length > 0) {
+    out.PATH = [...pathDirs, ...(out.PATH ? [out.PATH] : [])].join(delimiter);
   }
   if (codexHome) {
     out.CODEX_HOME = codexHome;
@@ -499,12 +505,40 @@ export function toolchainRoot(realBinary) {
   return dirname(realBinary);
 }
 
-export function resolveCodex(env) {
-  const codex = findOnPath("codex", env.PATH);
+// A mise shim: the PATH entry is a link to the mise executable itself (or
+// lives under mise/shims), so its real path is not the tool's install.
+export function isMiseShim(path) {
+  return basename(realOrSelf(path)) === "mise" || MISE_SHIMS_DIR.test(path);
+}
+
+function miseWhich(tool, env, spawn) {
+  const result = spawn("mise", ["which", tool], {
+    encoding: "utf8",
+    env,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const found = result.error || result.status !== 0 ? "" : result.stdout.trim();
+  return found && isAbsolute(found) ? found : null;
+}
+
+// codex and node as found on PATH; a mise shim is replaced by the real install
+// (`mise which`), because the shim directory is not bound into the sandbox and
+// the shim itself is just the mise executable. Null when a shim cannot be
+// resolved.
+function unshim(name, env, spawn) {
+  const found = findOnPath(name, env.PATH);
+  if (!(found && isMiseShim(found))) {
+    return found;
+  }
+  return miseWhich(name, env, spawn);
+}
+
+export function resolveCodex(env, { spawn = spawnSync } = {}) {
+  const codex = unshim("codex", env, spawn);
   if (!codex) {
     return null;
   }
-  const node = findOnPath("node", env.PATH);
+  const node = unshim("node", env, spawn);
   const roots = [realOrSelf(codex), node && realOrSelf(node)]
     .filter(Boolean)
     .map(toolchainRoot)
@@ -512,7 +546,17 @@ export function resolveCodex(env) {
   for (const root of roots) {
     checkToolchainRoot(root, env.HOME);
   }
-  return { bin: realOrSelf(codex), roots: [...new Set(roots)] };
+  // `#!/usr/bin/env node` scripts (codex is one) look node up on the sandbox
+  // PATH, which would otherwise hold only the host's unbound directories.
+  const pathDirs = [codex, node]
+    .filter(Boolean)
+    .map((path) => realOrSelf(dirname(path)))
+    .filter((dir) => !isWithin("/usr", dir));
+  return {
+    bin: realOrSelf(codex),
+    pathDirs: [...new Set(pathDirs)],
+    roots: [...new Set(roots)],
+  };
 }
 
 // A toolchain root is bound into the sandbox, so it must never be /, the home
@@ -847,6 +891,7 @@ function runCodex(ctx, { options, outDir, dir, prompt, codex, system }) {
   const env = minimalEnv(ctx.env, {
     codexHome: prepareCodexHome(ctx.env, outDir),
     home,
+    pathDirs: codex.pathDirs,
   });
   const codexArgs = buildCodexArgs({
     dir,

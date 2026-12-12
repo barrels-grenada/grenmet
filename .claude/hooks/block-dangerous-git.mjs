@@ -106,9 +106,11 @@ const OWNER_ONLY_PATHS = [
   /^\.agents\/(?:.*\/)?[^/]*settings[^/]*$/,
   // Factory, CI, production and operations scripts.
   /^scripts\/(?:agents|ci|production|ops|monitoring)\//,
+  /^infra\/backups\//,
   // Developer environment, MCP servers, secret scanning and vendored skills.
   /^\.devcontainer\//,
   /^\.vscode\//,
+  /^\.zed\//,
   /^\.mcp\.json$/,
   /^\.gitleaks\.toml$/,
   /^skills-lock\.json$/,
@@ -122,7 +124,7 @@ const OWNER_ONLY_PATHS = [
   /^package\.json$/,
   // Guardrail scripts that enforce (their tests are in the review lane).
   /^scripts\/guardrails\/(?!.*\.test\.mjs$)/,
-  /^scripts\/verification\//,
+  /^scripts\/verification\/(?!e2e-api\.sh$)/,
 ];
 // Agent rules: skills, role briefs, agent docs, the root AGENTS.md and the
 // guardrail tests. An agent may merge a PR that changes them into dev only

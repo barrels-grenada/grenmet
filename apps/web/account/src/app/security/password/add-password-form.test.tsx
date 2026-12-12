@@ -7,6 +7,8 @@ import { AddPasswordForm } from "./add-password-form";
 const CODE_BUTTON = /Email me a code/u;
 const SENT_NOTICE = /We sent a 6-digit code to me@example.test/u;
 
+const CONFIRM_LABEL = /Confirm/u;
+
 vi.mock("../actions", () => ({
   addAccountPassword: vi.fn(),
   sendAddPasswordCodeAction: vi.fn(),
@@ -27,7 +29,6 @@ function fill(label: string, value: string) {
 
 function fillPasswords(value = "a-brand-new-passphrase-01") {
   fill("New password", value);
-  fill("Confirm password", value);
 }
 
 beforeEach(() => {
@@ -56,16 +57,10 @@ describe("AddPasswordForm", () => {
     expect(sendAddPasswordCodeAction).not.toHaveBeenCalled();
   });
 
-  it("asks the two passwords to match before calling the server", async () => {
+  it("asks for one password field and no confirmation", () => {
     render(<AddPasswordForm email="me@example.test" proofFresh />);
-    fill("New password", "a-brand-new-passphrase-01");
-    fill("Confirm password", "something-else-entirely");
-    fireEvent.click(screen.getByRole("button", { name: "Add password" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Passwords must match."
-    );
-    expect(addAccountPassword).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("New password")).toBeVisible();
+    expect(screen.queryByLabelText(CONFIRM_LABEL)).not.toBeInTheDocument();
   });
 
   it("for an older sign-in, emails a code inline and sends it with the password", async () => {

@@ -1,4 +1,3 @@
-# ruff: noqa: ARG001  (pytest fixtures requested for their side effects)
 """Payments core (PF4): manual flow, ledger, refunds, callbacks, isolation, admin."""
 
 import uuid
@@ -430,8 +429,9 @@ async def test_stripe_is_unavailable_until_configured(
     ).scalar_one() == 0
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_webhook_credits_once_and_replay_is_a_noop(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, stripe_env: StripeStub
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org, admin = await _org(db_async)
     intent_id = await _stripe_intent(async_client, org, admin)
@@ -463,8 +463,9 @@ async def test_webhook_credits_once_and_replay_is_a_noop(
     assert [a["status"] for a in detail["attempts"]] == ["succeeded"]
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_webhook_rejects_bad_signatures(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, stripe_env: StripeStub
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org, admin = await _org(db_async)
     intent_id = await _stripe_intent(async_client, org, admin)
@@ -493,8 +494,10 @@ async def test_webhook_rejects_bad_signatures(
     assert await _ledger_count(db_async) == 0
 
 
+@pytest.mark.usefixtures("db_async")
+@pytest.mark.usefixtures("stripe_env")
 async def test_webhook_provider_and_configuration_errors(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, stripe_env: StripeStub
+    async_client: httpx.AsyncClient,
 ) -> None:
     body, headers = signed({"id": "evt_x", "type": "ping", "data": {"object": {}}})
     assert (
@@ -516,9 +519,9 @@ async def test_webhook_provider_and_configuration_errors(
     ).status_code == 200
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_webhook_refuses_a_misconfigured_secret(
     async_client: httpx.AsyncClient,
-    stripe_env: StripeStub,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from src.payments.config import payments_settings
@@ -534,8 +537,9 @@ async def test_webhook_refuses_a_misconfigured_secret(
         assert response.status_code == 503
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_webhook_does_not_credit_a_mismatched_amount(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, stripe_env: StripeStub
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org, admin = await _org(db_async)
     intent_id = await _stripe_intent(async_client, org, admin)
@@ -553,8 +557,9 @@ async def test_webhook_does_not_credit_a_mismatched_amount(
     assert status == "processing"
 
 
+@pytest.mark.usefixtures("stripe_env")
 async def test_webhook_failure_marks_the_attempt_and_replays_safely(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, stripe_env: StripeStub
+    async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org, admin = await _org(db_async)
     intent_id = await _stripe_intent(async_client, org, admin)

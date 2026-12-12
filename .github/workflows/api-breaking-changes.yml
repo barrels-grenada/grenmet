@@ -16,8 +16,10 @@ on:
       - dev
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
+# Label events get their own group, so a label edit never cancels the run for a
+# push (#3146). They stay: the breaking-change label changes what the job allows.
 concurrency:
-  group: api-breaking-${{ github.event.pull_request.number }}
+  group: api-breaking-${{ github.event.pull_request.number }}-${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && 'label' || 'code' }}
   cancel-in-progress: true
 
 permissions:
@@ -35,7 +37,7 @@ jobs:
     outputs:
       apiContract: ${{ steps.select.outputs.apiContract }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           filter: blob:none
@@ -53,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           filter: blob:none
@@ -88,7 +90,7 @@ jobs:
       - name: Check openapi.json with oasdiff
         if: ${{ !cancelled() }}
         continue-on-error: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-change') }}
-        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
         env:
           OASDIFF_CONFIG: scripts/api/oasdiff.yaml
         with:

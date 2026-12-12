@@ -1,15 +1,23 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { STEP_UP_NOTICE, STEP_UP_PROBLEM_TEXT } from "@/lib/step-up";
+import {
+  PASSKEY_PENDING_KEY,
+  STEP_UP_NOTICE,
+  STEP_UP_PROBLEM_TEXT,
+} from "@/lib/step-up";
 import { StepUpPrompt } from "./step-up-prompt";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("@/app/(console)/step-up-actions", () => ({
+const actions = vi.hoisted(() => ({
+  startPasskeyStepUpAction: vi.fn(),
   verifyStepUpAction: vi.fn(),
 }));
+vi.mock("@/app/(console)/step-up-actions", () => actions);
+
+const NOT_AVAILABLE = /A passkey step-up is not available/u;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -35,9 +43,31 @@ describe("StepUpPrompt", () => {
       screen.getByText(`Problem: ${STEP_UP_PROBLEM_TEXT}`)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Confirm with your authenticator" })
+      screen.getByRole("heading", { name: "Confirm it's you" })
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Authenticator code")).toHaveFocus();
+  });
+
+  it("offers the passkey beside the code and starts the passkey step-up", async () => {
+    actions.startPasskeyStepUpAction.mockResolvedValue({ outcome: "idle" });
+    render(<StepUpPrompt code={STEP_UP_NOTICE} />);
+    expect(screen.getByLabelText("Authenticator code")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
+
+    await waitFor(() =>
+      expect(actions.startPasskeyStepUpAction).toHaveBeenCalledOnce()
+    );
+    expect(window.sessionStorage.getItem(PASSKEY_PENDING_KEY)).toBe("1");
+  });
+
+  it("says in words when the account has no passkey step-up", async () => {
+    actions.startPasskeyStepUpAction.mockResolvedValue({
+      outcome: "passkey-unavailable",
+    });
+    render(<StepUpPrompt code={STEP_UP_NOTICE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }));
+    expect(await screen.findByText(NOT_AVAILABLE)).toBeInTheDocument();
   });
 
   it("Cancel drops only the notice from the address", () => {

@@ -15,6 +15,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function errorStatus(error: unknown): number | undefined {
   if (isRecord(error) && typeof error.status === "number") return error.status;
+  return undefined;
 }
 
 const VALUE_ERROR_PREFIX = /^Value error, /u;
@@ -28,7 +29,7 @@ function clean(text: string): string {
 
 /** The API's own words for a 4xx: `detail`, else the validation messages. */
 export function errorDetail(error: unknown): string | undefined {
-  if (!(isRecord(error) && isRecord(error.data))) return;
+  if (!(isRecord(error) && isRecord(error.data))) return undefined;
   const { detail, errors } = error.data;
   const messages = Array.isArray(errors)
     ? errors
@@ -38,10 +39,11 @@ export function errorDetail(error: unknown): string | undefined {
   // The documented validation 422 carries a fixed detail; its messages say why.
   if (detail === VALIDATION_FALLBACK) {
     if (messages.length > 0) return clean(messages.map(clean).join(" "));
-    return;
+    return undefined;
   }
   if (typeof detail === "string" && detail.length > 0) return clean(detail);
   if (messages.length > 0) return clean(messages.map(clean).join(" "));
+  return undefined;
 }
 
 export function classifyFailure(error: unknown): FailureKind {

@@ -2,7 +2,9 @@
  * The pages that may ask for a fresh sign-in through `/auth/reauth`. A fixed
  * list: the form sends one of these, anything else falls back to the first.
  *
- * - `/delete-account`: deletion needs a sign-in from the last 10 minutes.
+ * - `/delete-account`: only the fallback now; deleting the account, changing the
+ *   email or password and the two-step changes use the inline "Confirm it's you"
+ *   (#3083) and never sign anyone out.
  * - `/notifications`, `/security`: staff whose session lacks the authenticator
  *   check (#2366). Ending every session makes the next sign-in ask for it.
  */

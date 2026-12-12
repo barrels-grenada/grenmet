@@ -589,7 +589,8 @@ async def receivables(
     ).all()
     data = []
     for invoice, name in rows:
-        assert invoice.due_date is not None and invoice.number is not None
+        assert invoice.due_date is not None
+        assert invoice.number is not None
         days = (today - invoice.due_date).days
         data.append(
             ReceivableRowPublic(

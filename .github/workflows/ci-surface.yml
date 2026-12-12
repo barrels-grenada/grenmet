@@ -55,7 +55,7 @@ jobs:
 
     steps:
       - name: Check out SURFACE
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           # The image needs surface/ only; skip the rest of the monorepo.
           sparse-checkout: surface

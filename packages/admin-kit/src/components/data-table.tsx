@@ -119,6 +119,344 @@ const SKELETON_CARDS = ["a", "b", "c"] as const;
 
 const ACTIONS_ID = "__actions";
 
+type TableOf<TData extends RowData> = ReturnType<typeof useLegacyTable<TData>>;
+type RowOf<TData extends RowData> = ReturnType<
+  TableOf<TData>["getRowModel"]
+>["rows"][number];
+type ColumnOf<TData extends RowData> = ReturnType<
+  TableOf<TData>["getAllLeafColumns"]
+>[number];
+
+function SortSelect<TData extends RowData>({
+  columns,
+  id,
+  onSort,
+  value,
+}: {
+  columns: ColumnOf<TData>[];
+  id: string;
+  onSort: (sorting: SortingState) => void;
+  value: string;
+}) {
+  return (
+    <div className="mb-3 flex items-center gap-2 text-sm">
+      <label className="text-muted-foreground" htmlFor={id}>
+        Sort by
+      </label>
+      <NativeSelect
+        className="min-w-0 flex-1"
+        id={id}
+        onChange={(event) => {
+          const [id, direction] = event.target.value.split(":");
+          onSort(id ? [{ id, desc: direction === "desc" }] : []);
+        }}
+        value={value}
+      >
+        <NativeSelectOption value="">Default order</NativeSelectOption>
+        {columns.flatMap((column) => {
+          const header = column.columnDef.header;
+          const name = typeof header === "string" ? header : column.id;
+          return [
+            <NativeSelectOption
+              key={`${column.id}:asc`}
+              value={`${column.id}:asc`}
+            >
+              {`${name} (A to Z)`}
+            </NativeSelectOption>,
+            <NativeSelectOption
+              key={`${column.id}:desc`}
+              value={`${column.id}:desc`}
+            >
+              {`${name} (Z to A)`}
+            </NativeSelectOption>,
+          ];
+        })}
+      </NativeSelect>
+    </div>
+  );
+}
+
+function CardList<TData extends RowData>({
+  cardColumns,
+  cardTitle,
+  label,
+  rowActions,
+  rows,
+}: {
+  cardColumns: ColumnOf<TData>[];
+  cardTitle: ((row: TData) => ReactNode) | undefined;
+  label: string;
+  rowActions: ((row: TData) => ReactNode) | undefined;
+  rows: RowOf<TData>[];
+}) {
+  return (
+    <ul aria-label={`${label} list`} className="grid gap-3">
+      {rows.map((row) => (
+        <li className="bg-card rounded-xl border p-4" key={row.id}>
+          {cardTitle ? (
+            <p className="mb-3 font-medium">{cardTitle(row.original)}</p>
+          ) : null}
+          <dl className="grid gap-3 text-sm">
+            {cardColumns.map((column) => {
+              const cell = row
+                .getVisibleCells()
+                .find((candidate) => candidate.column.id === column.id);
+              const header = column.columnDef.header;
+              return (
+                <div className="grid min-w-0 gap-0.5" key={column.id}>
+                  {typeof header === "string" ? (
+                    <dt className="text-muted-foreground text-xs">{header}</dt>
+                  ) : null}
+                  <dd className="min-w-0 break-words">
+                    {cell
+                      ? flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext()
+                        )
+                      : null}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+          {rowActions ? (
+            <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
+              {rowActions(row.original)}
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function HeaderRows<TData extends RowData>({
+  table,
+}: {
+  table: TableOf<TData>;
+}) {
+  return (
+    <>
+      {table.getHeaderGroups().map((headerGroup) => (
+        <TableRow key={headerGroup.id}>
+          {headerGroup.headers.map((header) => {
+            const sortable = header.column.getCanSort();
+            const direction = header.column.getIsSorted();
+            const content = header.isPlaceholder
+              ? null
+              : flexRender(header.column.columnDef.header, header.getContext());
+            return (
+              <TableHead
+                aria-sort={ARIA_SORT[direction === false ? "none" : direction]}
+                key={header.id}
+              >
+                {sortable ? (
+                  <button
+                    className="hover:text-foreground focus-visible:outline-ring -mx-1 inline-flex min-h-8 items-center gap-1 rounded px-1 focus-visible:outline-2"
+                    onClick={header.column.getToggleSortingHandler()}
+                    type="button"
+                  >
+                    {content}
+                    <SortIcon direction={direction} />
+                  </button>
+                ) : (
+                  content
+                )}
+              </TableHead>
+            );
+          })}
+        </TableRow>
+      ))}
+    </>
+  );
+}
+
+function BodyRows<TData extends RowData>({
+  loading,
+  rows,
+  skeletonCount,
+  visibleColumns,
+}: {
+  loading: boolean;
+  rows: RowOf<TData>[];
+  skeletonCount: number;
+  visibleColumns: ColumnOf<TData>[];
+}) {
+  return (
+    <>
+      {loading
+        ? SKELETON_ROWS.slice(0, skeletonCount).map((key) => (
+            <TableRow key={`loading-${key}`}>
+              {visibleColumns.map((column) => (
+                <TableCell key={column.id}>
+                  <Skeleton className="h-4 w-full max-w-40" />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))
+        : rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+    </>
+  );
+}
+
+function PageNav<TData extends RowData>({
+  first,
+  label,
+  last,
+  pageCount,
+  pageIndex,
+  searching,
+  table,
+  total,
+}: {
+  first: number;
+  label: string;
+  last: number;
+  pageCount: number;
+  pageIndex: number;
+  searching: boolean;
+  table: TableOf<TData>;
+  total: number;
+}) {
+  return (
+    <nav
+      aria-label={`${label} pages`}
+      className="flex flex-wrap items-center justify-between gap-2 text-sm"
+    >
+      <p aria-live="polite" className="text-muted-foreground">
+        {searching
+          ? `Showing ${first}–${last} of ${total} matching rows`
+          : `Showing ${first}–${last} of ${total} rows`}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button
+          className="min-h-11 sm:min-h-0"
+          disabled={!table.getCanPreviousPage()}
+          onClick={() => table.previousPage()}
+          type="button"
+          variant="outline"
+        >
+          <ChevronLeft aria-hidden="true" />
+          Previous
+        </Button>
+        <span className="text-muted-foreground tabular-nums">
+          Page {pageIndex + 1} of {pageCount}
+        </span>
+        <Button
+          className="min-h-11 sm:min-h-0"
+          disabled={!table.getCanNextPage()}
+          onClick={() => table.nextPage()}
+          type="button"
+          variant="outline"
+        >
+          Next
+          <ChevronRight aria-hidden="true" />
+        </Button>
+      </div>
+    </nav>
+  );
+}
+
+function SearchBox({
+  id,
+  label,
+  onSearch,
+  placeholder,
+  value,
+}: {
+  id: string;
+  label: string;
+  onSearch: (value: string) => void;
+  placeholder: string;
+  value: string;
+}) {
+  return (
+    <div className="relative min-w-0 flex-1 sm:max-w-xs">
+      <label className="sr-only" htmlFor={id}>
+        {`Search ${label}`}
+      </label>
+      <Search
+        aria-hidden="true"
+        className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+      />
+      <Input
+        className="min-h-11 pl-8 sm:min-h-0"
+        id={id}
+        onChange={(event) => onSearch(event.target.value)}
+        placeholder={placeholder}
+        type="search"
+        value={value}
+      />
+    </div>
+  );
+}
+
+function Cards<TData extends RowData>({
+  cardColumns,
+  cardTitle,
+  label,
+  loading,
+  onSort,
+  rowActions,
+  rows,
+  sortId,
+  sortValue,
+  sortableColumns,
+}: {
+  cardColumns: ColumnOf<TData>[];
+  cardTitle: ((row: TData) => ReactNode) | undefined;
+  label: string;
+  loading: boolean;
+  onSort: (sorting: SortingState) => void;
+  rowActions: ((row: TData) => ReactNode) | undefined;
+  rows: RowOf<TData>[];
+  sortId: string;
+  sortValue: string;
+  sortableColumns: ColumnOf<TData>[];
+}) {
+  return (
+    <div data-slot="data-table-cards">
+      {sortableColumns.length > 0 && !loading ? (
+        <SortSelect
+          columns={sortableColumns}
+          id={sortId}
+          onSort={onSort}
+          value={sortValue}
+        />
+      ) : null}
+      {loading ? (
+        <ul aria-hidden="true" className="grid gap-3">
+          {SKELETON_CARDS.map((key) => (
+            <li
+              className="bg-card rounded-xl border p-4"
+              key={`loading-card-${key}`}
+            >
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="mt-3 h-4 w-1/2" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <CardList
+          cardColumns={cardColumns}
+          cardTitle={cardTitle}
+          label={label}
+          rowActions={rowActions}
+          rows={rows}
+        />
+      )}
+    </div>
+  );
+}
+
 /**
  * A table the whole admin shares: sortable columns, a search box, pagination,
  * row actions, a card list under the `sm` breakpoint, and written loading and
@@ -236,23 +574,13 @@ export function DataTable<TData extends RowData>({
       {searchable || toolbar ? (
         <div className="flex flex-wrap items-center gap-2">
           {searchable ? (
-            <div className="relative min-w-0 flex-1 sm:max-w-xs">
-              <label className="sr-only" htmlFor={searchId}>
-                {`Search ${label}`}
-              </label>
-              <Search
-                aria-hidden="true"
-                className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-              />
-              <Input
-                className="min-h-11 pl-8 sm:min-h-0"
-                id={searchId}
-                onChange={(event) => updateSearch(event.target.value)}
-                placeholder={searchPlaceholder}
-                type="search"
-                value={globalFilter}
-              />
-            </div>
+            <SearchBox
+              id={searchId}
+              label={label}
+              onSearch={updateSearch}
+              placeholder={searchPlaceholder}
+              value={globalFilter}
+            />
           ) : null}
           {toolbar}
         </div>
@@ -267,181 +595,33 @@ export function DataTable<TData extends RowData>({
             <div aria-busy={loading} data-slot="data-table-table">
               <Table aria-label={label}>
                 <TableHeader>
-                  {table.getHeaderGroups().map((headerGroup) => (
-                    <TableRow key={headerGroup.id}>
-                      {headerGroup.headers.map((header) => {
-                        const sortable = header.column.getCanSort();
-                        const direction = header.column.getIsSorted();
-                        const content = header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            );
-                        return (
-                          <TableHead
-                            aria-sort={
-                              ARIA_SORT[
-                                direction === false ? "none" : direction
-                              ]
-                            }
-                            key={header.id}
-                          >
-                            {sortable ? (
-                              <button
-                                className="hover:text-foreground focus-visible:outline-ring -mx-1 inline-flex min-h-8 items-center gap-1 rounded px-1 focus-visible:outline-2"
-                                onClick={header.column.getToggleSortingHandler()}
-                                type="button"
-                              >
-                                {content}
-                                <SortIcon direction={direction} />
-                              </button>
-                            ) : (
-                              content
-                            )}
-                          </TableHead>
-                        );
-                      })}
-                    </TableRow>
-                  ))}
+                  <HeaderRows table={table} />
                 </TableHeader>
                 <TableBody>
-                  {loading
-                    ? SKELETON_ROWS.slice(0, Math.min(pageSize, 5)).map(
-                        (key) => (
-                          <TableRow key={`loading-${key}`}>
-                            {visibleColumns.map((column) => (
-                              <TableCell key={column.id}>
-                                <Skeleton className="h-4 w-full max-w-40" />
-                              </TableCell>
-                            ))}
-                          </TableRow>
-                        )
-                      )
-                    : rows.map((row) => (
-                        <TableRow key={row.id}>
-                          {row.getVisibleCells().map((cell) => (
-                            <TableCell key={cell.id}>
-                              {flexRender(
-                                cell.column.columnDef.cell,
-                                cell.getContext()
-                              )}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
+                  <BodyRows
+                    loading={loading}
+                    rows={rows}
+                    skeletonCount={Math.min(pageSize, 5)}
+                    visibleColumns={visibleColumns}
+                  />
                 </TableBody>
               </Table>
             </div>
           )}
 
           {phone ? (
-            <div data-slot="data-table-cards">
-              {sortableColumns.length > 0 && !loading ? (
-                <div className="mb-3 flex items-center gap-2 text-sm">
-                  <label
-                    className="text-muted-foreground"
-                    htmlFor={`${searchId}-sort`}
-                  >
-                    Sort by
-                  </label>
-                  <NativeSelect
-                    className="min-w-0 flex-1"
-                    id={`${searchId}-sort`}
-                    onChange={(event) => {
-                      const [id, direction] = event.target.value.split(":");
-                      setSorting(
-                        id ? [{ id, desc: direction === "desc" }] : []
-                      );
-                    }}
-                    value={sortValue}
-                  >
-                    <NativeSelectOption value="">
-                      Default order
-                    </NativeSelectOption>
-                    {sortableColumns.flatMap((column) => {
-                      const header = column.columnDef.header;
-                      const name =
-                        typeof header === "string" ? header : column.id;
-                      return [
-                        <NativeSelectOption
-                          key={`${column.id}:asc`}
-                          value={`${column.id}:asc`}
-                        >
-                          {`${name} (A to Z)`}
-                        </NativeSelectOption>,
-                        <NativeSelectOption
-                          key={`${column.id}:desc`}
-                          value={`${column.id}:desc`}
-                        >
-                          {`${name} (Z to A)`}
-                        </NativeSelectOption>,
-                      ];
-                    })}
-                  </NativeSelect>
-                </div>
-              ) : null}
-              {loading ? (
-                <ul aria-hidden="true" className="grid gap-3">
-                  {SKELETON_CARDS.map((key) => (
-                    <li
-                      className="bg-card rounded-xl border p-4"
-                      key={`loading-card-${key}`}
-                    >
-                      <Skeleton className="h-4 w-2/3" />
-                      <Skeleton className="mt-3 h-4 w-1/2" />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <ul aria-label={`${label} list`} className="grid gap-3">
-                  {rows.map((row) => (
-                    <li className="bg-card rounded-xl border p-4" key={row.id}>
-                      {cardTitle ? (
-                        <p className="mb-3 font-medium">
-                          {cardTitle(row.original)}
-                        </p>
-                      ) : null}
-                      <dl className="grid gap-3 text-sm">
-                        {cardColumns.map((column) => {
-                          const cell = row
-                            .getVisibleCells()
-                            .find(
-                              (candidate) => candidate.column.id === column.id
-                            );
-                          const header = column.columnDef.header;
-                          return (
-                            <div
-                              className="grid min-w-0 gap-0.5"
-                              key={column.id}
-                            >
-                              {typeof header === "string" ? (
-                                <dt className="text-muted-foreground text-xs">
-                                  {header}
-                                </dt>
-                              ) : null}
-                              <dd className="min-w-0 break-words">
-                                {cell
-                                  ? flexRender(
-                                      cell.column.columnDef.cell,
-                                      cell.getContext()
-                                    )
-                                  : null}
-                              </dd>
-                            </div>
-                          );
-                        })}
-                      </dl>
-                      {rowActions ? (
-                        <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
-                          {rowActions(row.original)}
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            <Cards
+              cardColumns={cardColumns}
+              cardTitle={cardTitle}
+              label={label}
+              loading={loading}
+              onSort={setSorting}
+              rowActions={rowActions}
+              rows={rows}
+              sortableColumns={sortableColumns}
+              sortId={`${searchId}-sort`}
+              sortValue={sortValue}
+            />
           ) : null}
 
           {loading ? (
@@ -449,41 +629,16 @@ export function DataTable<TData extends RowData>({
               Loading {label}
             </p>
           ) : (
-            <nav
-              aria-label={`${label} pages`}
-              className="flex flex-wrap items-center justify-between gap-2 text-sm"
-            >
-              <p aria-live="polite" className="text-muted-foreground">
-                {searching
-                  ? `Showing ${first}–${last} of ${total} matching rows`
-                  : `Showing ${first}–${last} of ${total} rows`}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  className="min-h-11 sm:min-h-0"
-                  disabled={!table.getCanPreviousPage()}
-                  onClick={() => table.previousPage()}
-                  type="button"
-                  variant="outline"
-                >
-                  <ChevronLeft aria-hidden="true" />
-                  Previous
-                </Button>
-                <span className="text-muted-foreground tabular-nums">
-                  Page {pageIndex + 1} of {pageCount}
-                </span>
-                <Button
-                  className="min-h-11 sm:min-h-0"
-                  disabled={!table.getCanNextPage()}
-                  onClick={() => table.nextPage()}
-                  type="button"
-                  variant="outline"
-                >
-                  Next
-                  <ChevronRight aria-hidden="true" />
-                </Button>
-              </div>
-            </nav>
+            <PageNav
+              first={first}
+              label={label}
+              last={last}
+              pageCount={pageCount}
+              pageIndex={pageIndex}
+              searching={searching}
+              table={table}
+              total={total}
+            />
           )}
         </>
       )}

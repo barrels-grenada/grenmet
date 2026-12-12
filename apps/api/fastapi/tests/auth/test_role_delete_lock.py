@@ -143,7 +143,8 @@ async def test_delete_records_the_stored_values_not_a_copy_read_earlier(
         actor = await deleter.get(User, admin_id)
         assert actor is not None
         early = await deleter.get(Role, role_id)
-        assert early is not None and early.name == name
+        assert early is not None
+        assert early.name == name
         other = await updater.get(User, admin_id)
         assert other is not None
         await admin_service.update_role(

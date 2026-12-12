@@ -13,7 +13,14 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const WEB = join(root, "apps", "web");
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/u;
-const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "build", "out"]);
+const SKIP_DIRS = new Set([
+  "node_modules",
+  ".next",
+  ".open-next",
+  "dist",
+  "build",
+  "out",
+]);
 const SHARED_LIFECYCLE =
   /traceLifecycle:\s*(?:privacy\.)?sentryTraceLifecycle\b/u;
 const STREAM_LIFECYCLE = /traceLifecycle:\s*["'`]stream["'`]/u;
@@ -33,13 +40,15 @@ const sources = walk(WEB).map((path) => ({
   file: relative(root, path),
   text: readFileSync(path, "utf8"),
 }));
+// signal and mbia are static exports (ADR-0073): they keep only the browser
+// hook, so the count is 39 rather than 43.
 const hookFiles = sources.filter(({ text }) =>
   text.includes("beforeSendTransaction")
 );
 
 test("the scrubbing hook is found in the instrumented apps", () => {
   assert.ok(
-    hookFiles.length >= 40,
+    hookFiles.length >= 39,
     `expected the Sentry configs to set beforeSendTransaction, found ${hookFiles.length}`
   );
 });

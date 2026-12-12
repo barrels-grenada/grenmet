@@ -48,7 +48,7 @@ UPLOADS = "/api/v1/storage/uploads"
 def byte_store(monkeypatch: pytest.MonkeyPatch) -> Iterator[ByteStore]:
     fake = ByteStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 async def _file(
@@ -135,7 +135,7 @@ async def test_completing_a_cover_strips_its_metadata(
     )
     headers = headers_for(owner, org.id)
     raw = _jpeg_with_location()
-    upload_id, key = await _upload(
+    upload_id, _key = await _upload(
         async_client, byte_store, headers, raw, purpose="booking-cover"
     )
 

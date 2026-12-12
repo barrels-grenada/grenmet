@@ -9,11 +9,17 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.events.models import Activity, Organiser
+from src.events.models import Organiser
 from src.organisations.models import MembershipRole, PlatformOrganisation
 from src.utils.datetime import utc_now
 from tests.events.roles import user_with_role
-from tests.events.support import BASE, SessionFactory, client_with_real_roles
+from tests.events.support import (
+    BASE,
+    ActivityRow,
+    SessionFactory,
+    activity_rows,
+    client_with_real_roles,
+)
 from tests.organisations.support import make_org
 
 PROFILE = f"{BASE}/manage/organiser"
@@ -58,19 +64,9 @@ async def _organiser(events_db: SessionFactory, slug: str = "crew") -> Organiser
         return row
 
 
-async def _profile_activity(events_db: SessionFactory) -> list[Activity]:
-    async with events_db() as db:
-        rows = (
-            await db.scalars(
-                select(Activity)
-                .where(Activity.action == ACTION)
-                # Oldest first; the id is a random uuid so it only breaks ties.
-                .order_by(Activity.created_at, Activity.id)
-            )
-        ).all()
-        for row in rows:
-            db.expunge(row)
-        return list(rows)
+async def _profile_activity(events_db: SessionFactory) -> list[ActivityRow]:
+    # Oldest first; the id is a random uuid so it only breaks ties.
+    return await activity_rows(events_db, action=ACTION)
 
 
 async def _verified_at(db_async: AsyncSession, organisation_id: str | None):
@@ -108,7 +104,7 @@ async def test_owner_edits_name_and_bio_and_keeps_slug_and_approval(
     rows = await _profile_activity(events_db)
     assert len(rows) == 1
     assert rows[0].actor_id == owner.id
-    assert rows[0].organiser_id == stored.id
+    assert rows[0].organiser_id == str(stored.id)
     assert rows[0].summary == {"changed": ["bio", "name"]}
 
 

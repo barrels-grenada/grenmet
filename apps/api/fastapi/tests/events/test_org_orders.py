@@ -10,12 +10,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.events.models import Activity, Listing, Order, Ticket
+from src.events.models import Listing, Order, Ticket
 from src.main import app
 from src.organisations.models import MembershipRole
 from src.payments.models import LedgerEntry
 from src.utils.datetime import utc_now
-from tests.events.support import SessionFactory
+from tests.events.support import ActivityRow, SessionFactory, activity_rows
 from tests.events.test_paid_orders import (
     PRICE,
     Shop,
@@ -82,11 +82,8 @@ async def _listing_row(events_db: SessionFactory, shop: Shop) -> Listing:
         return listing
 
 
-async def _activity(events_db: SessionFactory, action: str) -> list[Activity]:
-    async with events_db() as events:
-        return list(
-            await events.scalars(select(Activity).where(Activity.action == action))
-        )
+async def _activity(events_db: SessionFactory, action: str) -> list[ActivityRow]:
+    return await activity_rows(events_db, action=action)
 
 
 # --- reads ---------------------------------------------------------------------------

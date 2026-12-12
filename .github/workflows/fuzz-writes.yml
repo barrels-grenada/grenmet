@@ -1,0 +1,179 @@
+name: API write fuzz
+
+# Nightly Schemathesis on POST, PUT, PATCH and DELETE (#3074, ADR-0081 step 6).
+# Runs only against a Postgres service container created for this run: the test
+# bootstrap makes a per-run database on it and tests/database_target.py
+# (require_throwaway_target) refuses to start on any other host, environment or
+# database name. Email goes to the test stub and the network guard blocks every
+# other outside host; routes with outside effects are also on a deny list in
+# tests/test_api_fuzz.py. Each distinct failing operation files one issue.
+on:
+  schedule:
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fuzz-writes
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.14.7"
+
+jobs:
+  fuzz-writes:
+    name: Write fuzz (throwaway database)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      POSTGRES_SERVER: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: changethis
+      POSTGRES_DB: app
+      FIRST_SUPERUSER: admin@example.com
+      FIRST_SUPERUSER_PASSWORD: changethis
+      SECRET_KEY: test-secret-key-min-32-characters-long
+      ENVIRONMENT: local
+      PROJECT_NAME: FastAPI Backend (Test)
+      EMAILS_FROM_EMAIL: test@example.com
+      SMTP_HOST: smtp.example.invalid
+      FUZZ_WRITES: "1"
+    defaults:
+      run:
+        working-directory: apps/api/fastapi
+    services:
+      postgres:
+        image: ghcr.io/marcus100/base/postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: changethis
+          POSTGRES_DB: app
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-local-path: ~/.cache/uv
+
+      - name: Install dependencies
+        run: uv sync --frozen --package fast-back
+
+      - name: Fetch the pinned IWXXM schemas
+        run: uv run --frozen --package fast-back python -m scripts.fetch_iwxxm_schemas
+
+      - name: Refusal contract
+        run: uv run --frozen --package fast-back python -m unittest tests.test_database_target
+
+      - name: Write fuzz
+        run: bash ../../../scripts/verification/backend.sh -m fuzz -k write_operations --no-cov
+
+      - name: Upload failing cases
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-writes-results
+          path: apps/api/fastapi/reports/pytest.xml
+          if-no-files-found: ignore
+
+  # Only this job may write issues, and it never runs repository code: it reads
+  # the junit artifact. Failures (a 5xx) get one issue per operation, at most
+  # MAX_ISSUES a run; errors (fixture, migration, the refusal guard) and any
+  # overflow go into ONE summary issue. Text from the junit file is neutralised
+  # (backticks, at-signs) before it reaches an issue.
+  report:
+    name: Report failures
+    needs: [fuzz-writes]
+    if: ${{ always() && needs.fuzz-writes.result != 'success' && needs.fuzz-writes.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Download results
+        # A missing artifact must still reach the summary issue below.
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fuzz-writes-results
+          path: results
+
+      - name: File issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MAX_ISSUES: "5"
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, xml.etree.ElementTree as ET
+
+          def clean(text, limit):
+              text = text.replace("`", "'").replace("@", "(at)")
+              text = re.sub(r"[\r\n]+", " ", text)
+              return text[:limit]
+
+          def issue(title, body):
+              existing = subprocess.run(
+                  ["gh", "issue", "list", "--state", "open", "--search", f"{title} in:title",
+                   "--json", "title", "--jq", ".[].title"],
+                  capture_output=True, text=True, check=True).stdout.split("\n")
+              if title in existing:
+                  return False
+              subprocess.run(["gh", "issue", "create", "--title", title, "--body", body,
+                              "--label", "testing"], check=True)
+              return True
+
+          run_url = os.environ["RUN_URL"]
+          cap = int(os.environ["MAX_ISSUES"])
+          failures, errors = [], []
+          try:
+              root = ET.parse("results/pytest.xml").getroot()
+          except (OSError, ET.ParseError):
+              root = None
+          for case in (root.iter("testcase") if root is not None else []):
+              name = case.get("name", "")
+              operation = clean(name[name.find("[") + 1 : name.rfind("]")] or name, 120)
+              failure = case.find("failure")
+              if failure is not None:
+                  failures.append((operation, clean(failure.get("message") or "", 600)))
+              elif case.find("error") is not None:
+                  errors.append(operation)
+
+          filed, rest = 0, []
+          for operation, detail in failures:
+              if filed >= cap:
+                  rest.append(operation)
+                  continue
+              body = ("The nightly write fuzz found a server error.\n\n"
+                      f"Run: {run_url}\n\nDetail: {detail}\n")
+              filed += issue(f"fuzz(api): write fuzz 5xx on {operation}", body)
+          if errors or rest or root is None:
+              lines = [f"- {o}" for o in (errors + rest)[:50]]
+              body = ("The nightly write fuzz did not finish cleanly.\n\n"
+                      f"Run: {run_url}\n\nErrors (setup or guard, not a 5xx): {len(errors)}. "
+                      f"Failures over the cap of {cap}: {len(rest)}. "
+                      f"Results file missing: {root is None}.\n\n" + "\n".join(lines) + "\n")
+              issue("fuzz(api): nightly write fuzz did not finish cleanly", body)
+          PY

@@ -154,9 +154,8 @@ async def test_public_endpoint_privacy_withdrawal_and_outage(
         assert "PRIVATE" not in result.text
         await weather_db.execute(text("UPDATE authored_products SET published=NULL"))
         result = await async_client.get(url)
-        assert (
-            result.status_code == 200 and result.json()["periods"][0]["source"] is None
-        )
+        assert result.status_code == 200
+        assert result.json()["periods"][0]["source"] is None
 
         async def unavailable():
             yield None
@@ -248,7 +247,8 @@ def test_conditions_carry_the_numbers_for_a_unit_switch():
     assert (tiles["Gusts"].quantity, tiles["Gusts"].low) == ("speed", 28.0)
     waves = tiles["Wave height"]
     assert (waves.quantity, waves.low, waves.high) == ("height", 1.2, 1.8)
-    assert tiles["Swell · NE"].quantity == "height" and tiles["Swell · NE"].low == 1.5
+    assert tiles["Swell · NE"].quantity == "height"
+    assert tiles["Swell · NE"].low == 1.5
     high_tide = tiles["High tide"]
     assert (high_tide.quantity, high_tide.low) == ("height", 0.5)
     # The unit-free label is for the public feed; the PDF label keeps its feet.

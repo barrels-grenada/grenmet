@@ -7,6 +7,7 @@
 //   selfcheck <id>                       apply the known solution and grade it
 //
 // Options: --model <name> | --tier cheap|balanced  --root <dir>  --max-retries <0-2>  --agent-cmd <exe>  --keep
+//   --tasks <file>  grade another task file, e.g. docs/agents/benchmarks/replay.json
 //   --base <commit>  start from another commit (for A/B runs)  --label <text>  tag the saved details
 // Clones with dependencies installed are about 2 GB, so they are deleted after
 // grading unless --keep is given. Keep --root off tmpfs (/tmp may be in memory).
@@ -22,8 +23,10 @@
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -83,12 +86,12 @@ const SCRUBBED_KEYS = [
   "TMPDIR",
 ];
 
-export function loadTasks() {
-  return JSON.parse(readFileSync(TASKS_FILE, "utf8")).tasks;
+export function loadTasks(file = TASKS_FILE) {
+  return JSON.parse(readFileSync(file, "utf8")).tasks;
 }
 
-export function findTask(id) {
-  const task = loadTasks().find((candidate) => candidate.id === id);
+export function findTask(id, file = TASKS_FILE) {
+  const task = loadTasks(file).find((candidate) => candidate.id === id);
   if (!task) throw new Error(`Unknown benchmark task: ${id}`);
   return task;
 }
@@ -323,8 +326,59 @@ function scrubbedEnvWithPath() {
   };
 }
 
-export function gradeTask({ task, dir, log = "" }) {
+// A replay task (docs/agents/benchmarks/replay.json) keeps the merged pull
+// request's tests out of the clone: the agent never sees them, and they are
+// written in only when grading, read from the solution commit in this checkout.
+// The clone belongs to the agent, which may have planted a symlink where a test
+// is to be written. Walk from the clone root, refuse any link, create folders
+// one by one, and check the real folder is inside the real clone.
+function lstatOrNull(path) {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function prepareTarget(dir, path) {
+  const parts = path.split("/");
+  let current = dir;
+  for (const [index, part] of parts.entries()) {
+    current = join(current, part);
+    const found = lstatOrNull(current);
+    if (found?.isSymbolicLink())
+      throw new Error(`Refusing a symlink at ${path} in the clone`);
+    const last = index === parts.length - 1;
+    if (!last && found === null) mkdirSync(current);
+    else if (!(last || found.isDirectory()))
+      throw new Error(`${path}: a parent is not a folder`);
+    else if (last && found && !found.isFile())
+      throw new Error(`${path}: the target is not a plain file`);
+  }
+}
+
+export function restoreHiddenTests({ dir, repo = repoRoot, task }) {
+  const realDir = realpathSync(dir);
+  for (const path of task.hidden_tests ?? []) {
+    if (path.startsWith("/") || path.split("/").includes(".."))
+      throw new Error(`Unsafe hidden test path: ${path}`);
+    const content = must(
+      run("git", ["show", `${task.solution}:${path}`], { cwd: repo }),
+      `reading ${path} from the solution`
+    );
+    prepareTarget(dir, path);
+    const folder = realpathSync(dirname(join(dir, path)));
+    if (folder !== realDir && !folder.startsWith(`${realDir}/`))
+      throw new Error(`Hidden test path escapes the clone: ${path}`);
+    writeFileSync(join(dir, path), `${content}\n`);
+  }
+}
+
+export function gradeTask({ task, dir, log = "", repo = repoRoot }) {
   const files = changedFiles(dir, task.base);
+  if (task.grading?.restore_hidden_tests)
+    restoreHiddenTests({ dir, repo, task });
   const violations = [
     ...pathViolations(files),
     ...baselineViolations(dir, task.base),
@@ -636,7 +690,7 @@ export function selfCheck({ keep = false, repo = repoRoot, root, task }) {
 // measured (Codex defaulted to gpt-6-astra in the first pilot, Claude to Opus).
 // Tiers pair comparable models so agents are compared like for like.
 export const MODEL_TIERS = {
-  balanced: { claude: "claude-sonnet-5-5", codex: "gpt-6.1-sol" },
+  balanced: { claude: "claude-sonnet-5-5", codex: "gpt-6-luna" },
   cheap: { claude: "claude-haiku-5-5", codex: "gpt-6-luna" },
 };
 
@@ -665,6 +719,7 @@ export function parseArgs(argv) {
     "--dir": "dir",
     "--label": "label",
     "--model": "model",
+    "--tasks": "tasks",
     "--tier": "tier",
     "--root": "root",
   };
@@ -681,11 +736,11 @@ export function parseArgs(argv) {
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.command === "list") {
-    for (const task of loadTasks().filter(isGradable))
+    for (const task of loadTasks(options.tasks).filter(isGradable))
       console.log(`${task.id}  ${task.kind.padEnd(11)}  ${task.title}`);
     return;
   }
-  const found = findTask(options.id);
+  const found = findTask(options.id, options.tasks);
   const task = options.base ? { ...found, base: options.base } : found;
   if (!isGradable(task))
     throw new Error(`${task.id} has no automated grading yet`);

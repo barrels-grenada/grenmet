@@ -108,6 +108,7 @@ describe("API proxy route: forwarded request headers", () => {
           "accept-language": "en",
           authorization: "Bearer caller-supplied",
           "x-forwarded-for": "203.0.113.9",
+          "x-barrels-organisation": "org-1",
           "x-forwarded-host": "evil.example",
           "x-request-id": "req-1",
           "x-steer": "elsewhere",
@@ -124,6 +125,47 @@ describe("API proxy route: forwarded request headers", () => {
       "x-request-id": "req-1",
     });
     expect(sent.get("cookie")).toBeNull();
+  });
+
+  it("forwards the organisation header for aviation warnings only", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    await GET(
+      request("/api/v1/aviationmet/org/warnings", {
+        headers: { "x-barrels-organisation": "org-1" },
+      })
+    );
+    await GET(
+      request("/api/v1/hr/roster", {
+        headers: { "x-barrels-organisation": "org-1" },
+      })
+    );
+
+    const first = new Headers(fetcher.mock.calls[0]?.[1].headers);
+    const second = new Headers(fetcher.mock.calls[1]?.[1].headers);
+    expect(first.get("x-barrels-organisation")).toBe("org-1");
+    expect(second.get("x-barrels-organisation")).toBeNull();
+  });
+
+  it.each([
+    "/api/v1/aviationmet/../hr/roster",
+    "/api/v1/aviationmet/%2e%2e/hr/roster",
+    "/api/v1/aviationmetx/org/warnings",
+    "/api/v1/aviationmet%2Forg/warnings",
+  ])("never sends the organisation header on %s", async (path) => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    await GET(
+      request(path, { headers: { "x-barrels-organisation": "org-1" } })
+    );
+
+    for (const call of fetcher.mock.calls) {
+      expect(
+        new Headers(call[1].headers).get("x-barrels-organisation")
+      ).toBeNull();
+    }
   });
 
   it("keeps the content type on a write", async () => {

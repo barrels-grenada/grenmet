@@ -1,7 +1,7 @@
 """Leave ledger: ordering, idempotent approval debits, and one balance for every reader."""
 
 import asyncio
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -31,6 +31,7 @@ from tests.factories import (
     make_supervised_pair,
     make_user,
 )
+from tests.naive_time import naive_utc
 
 
 async def _events(session: AsyncSession, user_id, leave_type="VACATION"):
@@ -124,7 +125,7 @@ async def test_postings_keep_sequence_and_running_balance(db_async: AsyncSession
     await db_async.execute(
         update(LeaveBalanceEvent)
         .where(LeaveBalanceEvent.user_id == user.id)
-        .values(created_at=datetime(2026, 1, 1))
+        .values(created_at=naive_utc(2026, 1, 1))
     )
     assert await ledger.balance(db_async, user.id, "VACATION") == Decimal("7")
     assert await ledger.balances(db_async, user.id) == {"VACATION": Decimal("7")}

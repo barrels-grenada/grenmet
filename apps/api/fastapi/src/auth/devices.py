@@ -114,7 +114,7 @@ async def _new_sign_in_email(
                     "linkUrl": sessions_url,
                 },
             )
-        except Exception:  # noqa: BLE001 - any render failure falls back to Jinja
+        except Exception:
             logger.warning("React Email render failed; using Jinja fallback")
     html = _render_jinja2(
         template_name="notification.html",
@@ -149,7 +149,7 @@ async def _deliver_alert(
             subject=message.subject,
             html_content=message.html_content,
         )
-    except Exception as exc:  # noqa: BLE001 - an alert must never break the action it reports
+    except Exception as exc:
         extra = {
             "error_type": type(exc).__name__,
             "user_id": str(user_id) if user_id else None,

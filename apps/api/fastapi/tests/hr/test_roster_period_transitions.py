@@ -49,7 +49,7 @@ def test_every_refused_pair_has_its_message() -> None:
 
 
 def test_named_groups() -> None:
-    assert rt.EDITABLE == frozenset({_D, _P})
+    assert frozenset({_D, _P}) == rt.EDITABLE
     # Staff see a period from the moment it is published, and still after it closes.
     assert set(ROSTER_VISIBLE_PERIOD_STATUSES) == {_P, _C}
 

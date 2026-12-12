@@ -6,6 +6,7 @@ apps/web/commit/node_modules
 apps/pwa/printix/node_modules
 apps/pwa/shopkeeper/node_modules
 apps/pwa/salesbus/node_modules
+apps/pwa/janitor/node_modules
 apps/web/bookings/node_modules
 apps/web/account/node_modules
 apps/web/cap/node_modules
@@ -26,6 +27,7 @@ packages/auth/node_modules
 packages/bookings-web/node_modules
 packages/email-templates/node_modules
 packages/gms/node_modules
+packages/mutation-testing/node_modules
 packages/pwa-kit/node_modules
 packages/theme/node_modules
 packages/tsconfig/node_modules
@@ -38,6 +40,7 @@ apps/web/commit/.next
 apps/pwa/printix/.next
 apps/pwa/shopkeeper/.next
 apps/pwa/salesbus/.next
+apps/pwa/janitor/.next
 apps/web/bookings/.next
 apps/web/account/.next
 apps/web/cap/.next

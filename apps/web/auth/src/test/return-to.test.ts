@@ -242,7 +242,7 @@ const STAGING = {
     events: "https://events.staging.barrels.gd",
   },
   hosts:
-    "https://account.staging.barrels.gd,https://admin.staging.barrels.gd,https://bookings.staging.barrels.gd,https://cap.staging.barrels.gd,https://cms.staging.barrels.gd,https://gmsdash.staging.barrels.gd,https://scan.staging.barrels.gd,https://shopkeeper.staging.barrels.gd,https://salesbus.staging.barrels.gd",
+    "https://account.staging.barrels.gd,https://admin.staging.barrels.gd,https://bookings.staging.barrels.gd,https://cap.staging.barrels.gd,https://cms.staging.barrels.gd,https://gmsdash.staging.barrels.gd,https://scan.staging.barrels.gd,https://shopkeeper.staging.barrels.gd,https://salesbus.staging.barrels.gd,https://janitor.staging.barrels.gd",
 };
 
 describe("getSafeReturnTo: the staging compose configuration", () => {
@@ -252,11 +252,12 @@ describe("getSafeReturnTo: the staging compose configuration", () => {
       ...Object.values(STAGING.apps),
       ...STAGING.hosts.split(","),
     ];
-    expect(origins).toHaveLength(16);
+    expect(origins).toHaveLength(17);
     // The browser-only till app (ADR-0063) signs in here too; name it so the
     // list cannot lose it without this test noticing.
     expect(origins).toContain("https://shopkeeper.staging.barrels.gd");
     expect(origins).toContain("https://salesbus.staging.barrels.gd");
+    expect(origins).toContain("https://janitor.staging.barrels.gd");
     for (const origin of origins) {
       expect(getSafeReturnTo(`${origin}/start?x=1`)).toBe(
         `${origin}/start?x=1`

@@ -243,7 +243,7 @@ async def escalate(
     body: CapEscalationCreate,
 ) -> CapEscalationPublic:
     """Create (or return) the CAP draft for a saved GMS alert revision."""
-    require_permission(current_user=current_user, permission_key="cap.alert.create")
+    require_permission(current_user=current_user, permission_key="cap.alert.escalate")
     allowed = await product_access.allowed_kinds(cap_session, current_user)
     source = await wxproducts_service.pdf_source(
         weather_session, body.product_id, body.revision, None
@@ -284,5 +284,6 @@ async def escalate(
         payload=draft_from_revision(
             source, requested, kind=kind, extra_parameters=parameters
         ),
+        permission_key="cap.alert.escalate",
     )
     return CapEscalationPublic(alert_id=created.id, created=True, source=public_source)

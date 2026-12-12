@@ -193,12 +193,12 @@ class FakeRedis:
     async def eval(self, *_args: Any) -> None:
         if self._eval_fails:
             raise TimeoutError
-        return None
+        return
 
     async def hset(self, key: str, field: str, value: str) -> None:
         self.hashes.setdefault(key, {})[field.encode()] = value.encode()
 
-    async def expire(self, key: str, ttl: int) -> bool:
+    async def expire(self, _key: str, ttl: int) -> bool:
         return ttl > 0
 
     async def hgetall(self, key: str) -> dict[bytes, bytes]:

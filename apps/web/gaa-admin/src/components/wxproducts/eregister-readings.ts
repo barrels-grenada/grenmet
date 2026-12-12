@@ -87,6 +87,7 @@ function temperature(key: string): Reading {
 function computedHpa(result: Computed): string | undefined {
   if (result.state === "pending") return PENDING_DASH;
   if (result.state === "value") return result.hpa.toFixed(ONE_DECIMAL);
+  return undefined;
 }
 
 // QFE over the station pressure group: station pressure plus the QFE offset.

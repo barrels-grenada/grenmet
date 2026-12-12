@@ -55,7 +55,7 @@ export function hrUpdateDepartmentMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Update a department's name. Requires user.manage permission.
+ * @description Update a department's name. Requires hr.departments.manage permission.
  * @summary Rename department
  * {@link /api/v1/hr/departments/:department_id}
  */

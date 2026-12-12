@@ -46,6 +46,9 @@ const nextConfig: NextConfig = {
       : []),
   ],
   images: {
+    // The Workers build has no image transformation (no Images binding, no
+    // cost); thumbnails load at their stored size. Docker keeps the optimiser.
+    unoptimized: process.env.BARRELS_WORKERS_BUILD === "1",
     remotePatterns: [
       { hostname: "images.unsplash.com" },
       // Production CMS media; matches src/lib/cms-images.ts. The staging CMS

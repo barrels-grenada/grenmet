@@ -60,6 +60,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
+import { AddStaffDialog } from "./add-staff-dialog";
 import { CreateAccountDialog } from "./create-account-dialog";
 import { CreateUserDialog } from "./create-user-dialog";
 import { usersColumns } from "./users-columns";
@@ -261,6 +262,7 @@ export function UsersManager() {
           <Button size="sm" variant="outline">
             <Download /> Export
           </Button>
+          <AddStaffDialog />
           {actor?.is_superuser && (
             <>
               <CreateAccountDialog />

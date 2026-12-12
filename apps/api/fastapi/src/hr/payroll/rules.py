@@ -180,9 +180,11 @@ def validate_params(method: str, params: dict[str, Any]) -> None:
         _decimal(params, "shift_worker_beyond_hours")
         _clock(params, "non_shift_departs_after")
         _basis(params)
-    elif method == PayItemMethod.OVERTIME_BAND:
-        if not str(params.get("band", "")).strip():
-            raise PayRuleError("band is required")
+    elif (
+        method == PayItemMethod.OVERTIME_BAND
+        and not str(params.get("band", "")).strip()
+    ):
+        raise PayRuleError("band is required")
 
 
 def quantity_for(

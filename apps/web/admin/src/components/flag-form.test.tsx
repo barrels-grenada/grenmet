@@ -10,10 +10,11 @@ const actions = vi.hoisted(() => ({
 
 vi.mock("@/app/(console)/flags/actions", () => actions);
 vi.mock("@/app/(console)/step-up-actions", () => ({
+  startPasskeyStepUpAction: vi.fn(),
   verifyStepUpAction: vi.fn(),
 }));
 
-const HEADING = "Confirm with your authenticator";
+const HEADING = "Confirm it's you";
 
 function save() {
   fireEvent.change(screen.getByLabelText("Key"), {

@@ -1,9 +1,10 @@
 # GAA HR end-to-end alignment
 
-**Status:** Active implementation and verification plan, 2026-09-28. GAA is the  
+**Status:** Active implementation and verification plan, 2026-09-28  
 **Owner:** Barrels Grenada engineering, for GAA/GMS  
-**Last updated:** 2026-11-18
-client organisation; GMS is its meteorological department. This plan records
+**Last updated:** 2026-12-11
+
+GAA is the client organisation; GMS is its meteorological department. This plan records
 user instructions and verified code gaps, not institutional policy approval or
 deployed behaviour. It supplements [ADR-0009](../adr/0009-gaa-staff-platform.md)
 and the [platform plan](../exec-plans/gaa-modular-monolith-implementation.md).
@@ -74,7 +75,7 @@ hours or an absence label: unresolved rules remain in [the policy register](poli
 | Leave | Python preview and signed renderer preserve resolved identity, dates and original fields. Draft validation, re-signing, immutable revisions and exact cancellation ledger reversal are implemented and tested. | Host browser acceptance and GAA policy-dependent balance evidence remain outstanding. |
 | Absentee | Reporter/subject drafts, roster prefill, paired local times, scoped submission and Python PDFs are implemented. Approved exceptions project into roster, calendar, timesheet and daily status without inventing actual attendance. | Host browser acceptance remains outstanding. |
 | Shift exchange | Counterpart agreement precedes approval; dated roster effects, conflict checks, reversal and history are implemented and tested. Python preview shares the signed renderer. | Host browser acceptance remains outstanding. |
-| Attendance and timesheet | Per-shift arrival/departure, break duration, supervisor review, reasoned corrections, retained history and Sunday–Saturday output are implemented. D attendance is shared across M/E coverage and counted once. Legacy manual rows enforce scope, hours and roster-link validation. | Host browser acceptance remains outstanding; clock hardware and payroll are future work. After a department transfer the employee still records, submits and corrects their own old-department attendance (same organisation); it routes to the old department's approvers. Leave and other forms remain bound to the current department. |
+| Attendance and timesheet | Per-shift arrival/departure, break duration, supervisor review, reasoned corrections, retained history and Sunday–Saturday output are implemented. D attendance is shared across M/E coverage and counted once. Legacy manual rows enforce scope, hours and roster-link validation. | Host browser acceptance remains outstanding. Terminal punches are imported from a file export (ADR-0040, `attendance/terminal_service.py`), and payroll is built separately in `src/hr/payroll`. After a department transfer the employee still records, submits and corrects their own old-department attendance (same organisation); it routes to the old department's approvers. Leave and other forms remain bound to the current department. |
 | Daily status | Structured M/E/N reports preserve original operational fields, roster prefill, confirmed attendance and approved absence. Scheduled staff remain unconfirmed until actual attendance is recorded. Python preview and signed output share a renderer. | Host browser acceptance remains outstanding. |
 | Parking | Original vehicle-pass fields and eight conditions, persisted drafts, renewal, signed submission, scoped approval/issuance and Python PDF are implemented and tested. | Host browser acceptance remains outstanding. |
 | Profile, setup, roster, workflow, documents, training | Verified service/probation facts, supervisor validation, scoped writes/imports, retained approval cycles and immutable signed document access after employee transfers are implemented. Document/training lifecycle tests cover existing scoped routes. | Complete authenticated browser journeys remain outstanding. No entitlement or employment policy is inferred from recorded facts. |

@@ -47,7 +47,7 @@ async def update_suggestion(
     suggestion = await db.get(Suggestion, suggestion_id)
     if suggestion is None:
         raise EventsNotFound("Suggestion not found")
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action=f"suggestion.{body.status}",
@@ -80,7 +80,7 @@ async def update_report(
     report = await db.get(Report, report_id)
     if report is None:
         raise EventsNotFound("Report not found")
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action=f"report.{body.status}",

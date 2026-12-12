@@ -12,7 +12,7 @@
 //   ci      wait for CI on the head in bounded foreground polls (never a
 //           background watch); on failure print the failing job and its
 //           failing lines only, and count the repair round
-//   bots    CodeRabbit inline comments and open CodeQL alerts for the head
+//   bots    inline review comments and open CodeQL alerts for the head
 //   ui      a PR that changes a covered web app (scripts/ci/ui-smoke/plan.mjs)
 //           needs the UI smoke comment from github-actions[bot] with a pass
 //           verdict, every changed covered app listed as passed, and a run

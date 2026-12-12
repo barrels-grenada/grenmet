@@ -1,8 +1,22 @@
 # GAA modular platform: product roadmap and implementation guide
 
-**Status:** Working plan  
+**Status:** Working plan; the September 2026 baseline, partly overtaken (see the note below)  
 **Owner:** GAA (institutional content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-17
+**Last updated:** 2026-12-11 (reconciliation note and four corrected statements; the plan text is from 2026-09-17)
+
+> **Reconciled with `dev` on 11 Dec 2026.** Where this guide and
+> [ADR-0079](../adr/0079-airport-and-met-ecosystem.md) differ, ADR-0079 governs: Janitor
+> and Bus are Barrels crew apps whose first customers are contractors, the
+> Operations Center is the duty managers' front door, and the build order is in
+> that record. [gaa-next-wave.md](gaa-next-wave.md) (27 Oct 2026) is the newer
+> slice plan for mbia, gaa.gd, Janitor, Bus, parking and rewards. Since September:
+> cross-domain sign-in is built (ADR-0016, ADR-0017); ADR-0003 now records one main
+> database with a schema per module; the Hono API is retired (ADR-0015); the
+> eRegister observation store and publish gate are built (ADR-0032); newsletters
+> are no longer deferred (ADR-0052); the janitorial and transport APIs exist
+> (`src/janitorial`, `src/transport`); a Janitor app scaffold exists
+> (`apps/pwa/janitor`); there is no Bus app yet. The amendment sections at the
+> end are a September change log, not current instructions.
 
 **Recorded:** 2026-09-16. **Status:** User-directed planning baseline; application implementation and operational rollout are not authorised by this document.
 
@@ -18,7 +32,7 @@ This guide implements the [client programme](../portfolio/gaa-gms-client-program
 - Pilot each workflow with its relevant MBIA team, then expand to Lauriston. Do not require cleaners or drivers to pilot through Meteorology; existing HR/GMS pilots remain valid.
 - Use linked departmental workflows: departments own their records and actions; authorised users see progress across linked work. Avoid one generic form record for every domain.
 - Begin broader airport management with operational records and coordination; introduce live/specialist integrations only after confirming owners, interfaces and need.
-- FastAPI owns custom business rules, permissions and operational records. FastAPI is also the target for browser-facing authentication and API operations; Hono is deferred. Web apps/PWAs own presentation and interaction. Payload retains its existing CMS responsibilities.
+- FastAPI owns custom business rules, permissions and operational records. FastAPI is also the target for browser-facing authentication and API operations; Hono was retired on 2026-09-23 (ADR-0015). Web apps/PWAs own presentation and interaction. Payload retains its existing CMS responsibilities.
 - Keep personal and work accounts separate, with no initial account linking. Each account can use shared sign-in across permitted applications. Public registration grants no staff access.
 - An administrator confirms staff status. Role-based defaults produce explicit application grants, with individual exceptions. Department scope never automatically grants sensitive case access.
 - Sensitive HR cases are restricted to designated handlers and explicitly authorised participants.
@@ -104,7 +118,7 @@ FastAPI owns browser session validation, business authorisation and response com
 | Payload | Preserve database, content and editorial roles; narrowly adapt login eligibility to explicit CMS grants |
 | SURFACE, WIS2 and collectors | Preserve independent lifecycles; use owned integration contracts instead of blanket conversion |
 
-Retain current database separation during initial migration. Database consolidation requires an explicit amendment to ADR-0003 and migration/recovery evidence. One module has one authoritative writer and migration owner at a time. Cross-database workflows need explicit consistency/retry handling; do not assume an atomic transaction across them. Development data may be disposable, but that is not authorisation to delete source documents or institutional history.
+Retain current database separation during initial migration. (Since 2026-10-20, ADR-0003 records one main database with a schema per module, and separate databases only where owner, retention or risk differ.) One module has one authoritative writer and migration owner at a time. Cross-database workflows need explicit consistency/retry handling; do not assume an atomic transaction across them. Development data may be disposable, but that is not authorisation to delete source documents or institutional history.
 
 ## Delivery milestones
 
@@ -175,7 +189,7 @@ The next implementation proposal is M0/M1: inventory one existing private journe
 
 ## FastAPI-only migration amendment — September 2026
 
-The user selected FastAPI as the sole target for custom backend migration for now. Hono is deferred, and Payload retains its current backend and database ownership. Preserve separate domain databases; move custom Drizzle queries, writers and migrations into their FastAPI domain modules. Kubb remains the TypeScript contract generator.
+The user selected FastAPI as the sole target for custom backend migration for now. Hono is deferred (retired since, by ADR-0015), and Payload retains its current backend and database ownership. Preserve separate domain databases; move custom Drizzle queries, writers and migrations into their FastAPI domain modules. Kubb remains the TypeScript contract generator.
 
 Execution order for existing functionality is weather handover verification and deployment configuration reconciliation, a framework-independent FastAPI browser-authentication journey, WxWatch reads and ingestion, then the existing Janitor catalogue and Bus timetable. New assignment/booking workflows and PWA rollout remain distinct delivery work with their own policy and acceptance gates. This amends migration sequencing without claiming those features or cross-domain SSO are implemented.
 
@@ -188,7 +202,7 @@ Observation/issue/validity metadata is staff-supplied UTC and remains separate
 from save timestamps. Deploy the wxproducts_0002 migration before switching to
 the new draft UI. Full coded-report validation and operational transmission are
 still unimplemented; SURFACE/WIS2 ownership is unchanged. The hourly eRegister
-remains a static prototype and is a separate future slice.
+remained a static prototype at the time (since built: ADR-0032).
 
 ### Saved weather revision PDFs (2026-09-17)
 

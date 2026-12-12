@@ -156,7 +156,7 @@ async def test_an_account_erase_reaches_a_contact_unlinked_by_an_email_change(
     _, buyer, contact = await _linked(db_async)
     await contacts_service.unlink_account(db_async, buyer.id)
     await db_async.commit()
-    other_org, _, other = await _linked(db_async)
+    _other_org, _, other = await _linked(db_async)
     await contacts_service.unlink_account(
         db_async, (await make_user(db_async)).id
     )  # a different account: touches nothing here

@@ -26,6 +26,8 @@ export const APP_STATUS = {
   automotive: "soon",
   "shop-keeper": "soon",
   salesbus: "soon",
+  // ADR-0079 (7 Dec 2026): a Barrels product any cleaning organisation can use.
+  janitor: "soon",
   "barrels-shop": "soon",
   homegrown: "soon",
   delivery: "soon",
@@ -88,6 +90,7 @@ export const APP_AUTH_KEYS: Readonly<Partial<Record<PublicAppId, string>>> = {
   bookings: "bookings",
   "shop-keeper": "shopkeeper",
   salesbus: "salesbus",
+  janitor: "janitor",
   weather: "weather",
   hr: "hr",
   account: "account",

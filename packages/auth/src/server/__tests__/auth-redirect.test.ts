@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildSharedSignInUrl,
   getRequestOrigin,
@@ -115,5 +115,21 @@ describe("buildSharedSignInUrl", () => {
     expect(url.searchParams.get("returnTo")).toBe(
       "https://wxwatch.weather.gd/"
     );
+  });
+});
+
+describe("getRequestOrigin on Cloudflare Workers", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("ignores forwarded host and proto, which the visitor controls", () => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const h = new Headers({
+      "x-forwarded-host": "evil.example.net",
+      "x-forwarded-proto": "http",
+      host: "account.example.com",
+    });
+    expect(getRequestOrigin(h)).toBe("https://account.example.com");
   });
 });

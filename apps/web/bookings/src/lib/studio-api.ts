@@ -9,6 +9,9 @@ import "server-only";
 import {
   type AppSubscriptionCheckoutPublic,
   type AppSubscriptionListPublic,
+  authConfirmIdentityMe,
+  authGetAccountSecurity,
+  authSendConfirmIdentityCode,
   type BillingPortalSessionPublic,
   type BookingAgenda,
   type BookingAgendaItem,
@@ -43,12 +46,14 @@ import {
   type BookingStudioCreate,
   type BookingStudioDetail,
   type BookingsCreateExternalCalendarBody,
+  type BookingsPricing,
   type BookingWaitlistEntry,
   type BookingWaitlistSettings,
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
   billingCreateOrgPortalSession,
+  billingGetBookingsPricing,
   billingListAppSubscriptions,
   bookingsAddGalleryPhoto,
   bookingsCancelStudioBooking,
@@ -233,14 +238,46 @@ export function listAppSubscriptions(
 export function startAppSubscriptionCheckout(
   accessToken: string,
   organisationId: string,
-  planKey: string
+  planKey: string,
+  choice: { premium: boolean; staffLogins: number }
 ): Promise<AppSubscriptionCheckoutPublic> {
   return billingCreateAppSubscriptionCheckout({
-    body: { plan_key: planKey, currency: "XCD" },
+    body: {
+      plan_key: planKey,
+      currency: "XCD",
+      staff_logins: choice.staffLogins,
+      premium: choice.premium,
+    },
     client: studioClient(accessToken, organisationId),
   })
     .unwrap()
     .catch(redactRequest);
+}
+
+/**
+ * The Bookings price list with a worked monthly quote for the chosen staff logins
+ * and Premium (#2898). Public and the one source of the amounts; no token is sent.
+ */
+export function getBookingsPricing(choice: {
+  premium: boolean;
+  staffLogins: number;
+}): Promise<BookingsPricing> {
+  const config = getAuthConfig();
+  const client = createClient({
+    baseURL: config.authApiBaseUrl,
+    options: { cache: "no-store" },
+  });
+  client.interceptors.request.use((request) => ({
+    ...request,
+    url: request.url.replace(API_PREFIX, config.authApiPrefix),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }));
+  return billingGetBookingsPricing({
+    client,
+    query: { staff_logins: choice.staffLogins, premium: choice.premium },
+  })
+    .unwrap()
+    .catch(redactRequestAndQuery);
 }
 
 /**
@@ -703,6 +740,36 @@ export function saveProfile(
     client: studioClient(accessToken, organisationId),
     body,
   })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** What "Confirm it's you" asks this account for (#3618): a password and/or a code. */
+export function getConfirmNeeds(
+  accessToken: string
+): Promise<{ hasPassword: boolean; twoStep: boolean }> {
+  return authGetAccountSecurity({ client: studioClient(accessToken) })
+    .unwrap()
+    .then((security) => ({
+      hasPassword: security.has_password,
+      twoStep: security.totp_enabled,
+    }))
+    .catch(redactRequest);
+}
+
+/** Emails the 6-digit code an account with no password confirms with. */
+export function sendConfirmCode(accessToken: string): Promise<unknown> {
+  return authSendConfirmIdentityCode({ client: studioClient(accessToken) })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** "Confirm it's you": stamps this session for AUTH_STEP_UP_MAX_AGE_MINUTES. */
+export function confirmIdentity(
+  accessToken: string,
+  body: { password?: string; email_code?: string; code?: string }
+): Promise<unknown> {
+  return authConfirmIdentityMe({ client: studioClient(accessToken), body })
     .unwrap()
     .catch(redactRequest);
 }

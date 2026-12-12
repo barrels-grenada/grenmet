@@ -11,13 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.events import outbox, schemas, service
-from src.events.models import Activity, Listing, Refund, Ticket
+from src.events.models import Listing, Refund, Ticket
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 from tests.events.roles import user_with_role
 from tests.events.support import (
     BASE,
     SessionFactory,
+    activity_rows,
     as_row,
     client_as,
     client_with_real_roles,
@@ -62,13 +63,7 @@ async def refund(
 
 
 async def activity_actions(factory: SessionFactory) -> list[str]:
-    async with factory() as db:
-        return [
-            row.action
-            for row in (
-                await db.scalars(select(Activity).order_by(Activity.created_at))
-            ).all()
-        ]
+    return [row.action for row in await activity_rows(factory)]
 
 
 @pytest.mark.asyncio
@@ -118,10 +113,7 @@ async def test_cancelling_an_event_cancels_every_ticket_and_tells_holders(
     assert refused.status_code == 409
     assert (await cancel(staff, event)).status_code == 409
     assert "listing.cancelled" in await activity_actions(events_db)
-    async with events_db() as db:
-        row = await db.scalar(
-            select(Activity).where(Activity.action == "listing.cancelled")
-        )
+    row = next(iter(await activity_rows(events_db, action="listing.cancelled")), None)
     assert row is not None
     assert row.summary["tickets_cancelled"] == 4
     assert ana_tickets
@@ -285,12 +277,8 @@ async def test_a_cash_refund_comes_off_the_till_and_blocks_admission(
     assert [row["amount_minor"] for row in report["refunds"]] == [2500]
     assert [i["kind"] for i in report["discrepancies"]] == ["till_short"]
 
+    rows = await activity_rows(events_db, action="ticket.refunded")
     async with events_db() as db:
-        rows = (
-            await db.scalars(
-                select(Activity).where(Activity.action == "ticket.refunded")
-            )
-        ).all()
         stored = (await db.scalars(select(Refund))).all()
     assert len(rows) == 1
     assert rows[0].actor_id == staff.id

@@ -101,6 +101,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
         "mcp",
         "ai",
         "api",
+        "csp-report",
         "developers",
         # Product and client hosts
         "bookings",

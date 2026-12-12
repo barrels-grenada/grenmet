@@ -5,8 +5,13 @@ import { SubscribeForm } from "@/components/subscribe-form";
 
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({
-  env: { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0xSITEKEY" },
+  env: {
+    NEXT_PUBLIC_API_URL: "https://api.example.test",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0xSITEKEY",
+  },
 }));
+const submitSubscription = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/subscribe-api", () => ({ submitSubscription }));
 vi.mock("@barrelsgd/ui/components/ui/turnstile", () => ({
   Turnstile: ({
     onToken,
@@ -23,24 +28,21 @@ vi.mock("@barrelsgd/ui/components/ui/turnstile", () => ({
 }));
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  submitSubscription.mockReset();
 });
 
 describe("SubscribeForm Turnstile", () => {
   it("shows the widget when a site key is configured and sends its token", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response("{}", { status: 202 }));
-    vi.stubGlobal("fetch", fetchMock);
+    submitSubscription.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
     render(<SubscribeForm />);
     await user.type(screen.getByLabelText("Email address"), "a@example.test");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Solve check" }));
     await user.click(screen.getByRole("button", { name: "Subscribe" }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({
+    await waitFor(() => expect(submitSubscription).toHaveBeenCalledOnce());
+    expect(submitSubscription).toHaveBeenCalledWith({
+      apiUrl: "https://api.example.test",
       email: "a@example.test",
       turnstileToken: "tok-1",
     });

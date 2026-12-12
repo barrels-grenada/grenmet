@@ -84,7 +84,7 @@ const test = base.extend<object, { mailbox: ReturnType<typeof createMailbox> }>(
 );
 
 test("a guest books and the confirmation email carries a working manage link", {
-  tag: "@journey-booking-email",
+  tag: ["@journey-booking-email", "@smoke"],
 }, async ({ page, mailbox }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));

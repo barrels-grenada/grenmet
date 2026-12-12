@@ -8,6 +8,7 @@ from src.auth import service as auth_service
 from src.auth.models import Role
 from src.auth.onboarding_schemas import ActivationConfirm
 from src.baseline import service
+from src.baseline.console_guard import TRUSTED
 from src.baseline.schemas import StaffInput
 from src.exceptions import AppException
 from src.hr.models import Grade
@@ -51,6 +52,7 @@ async def test_mailbox_updates_never_change_account_security(db_async, active):
             StaffInput(
                 department_id=department.id, grade_id=grade.id, mailbox_ready=mailbox
             ),
+            console_guard=TRUSTED,
         )
         await db_async.refresh(person)
         assert person.is_active is active
@@ -73,6 +75,7 @@ async def test_mailbox_updates_never_change_account_security(db_async, active):
         actor,
         person.id,
         StaffInput(department_id=department.id, grade_id=grade.id),
+        console_guard=TRUSTED,
     )
     assert (await db_async.get(StaffCredential, person.id)).mailbox_ready is True
 
@@ -93,6 +96,7 @@ async def test_staff_approval_after_audited_activation_without_email(db_async):
         actor,
         person.id,
         StaffInput(department_id=department.id, grade_id=grade.id, mailbox_ready=False),
+        console_guard=TRUSTED,
     )
     # Approval never waits for email verification.
     assert service.identity_ready_for_approval(person)
@@ -112,7 +116,8 @@ async def test_staff_approval_after_audited_activation_without_email(db_async):
     state = next(
         row for row in await service.list_staff(db_async) if row.user_id == person.id
     )
-    assert state.staff_approval_ready and not state.mailbox_ready
+    assert state.staff_approval_ready
+    assert not state.mailbox_ready
 
 
 @pytest.mark.asyncio
@@ -131,11 +136,13 @@ async def test_unverified_public_account_can_be_approved(db_async):
         actor,
         person.id,
         StaffInput(department_id=department.id, grade_id=grade.id, mailbox_ready=True),
+        console_guard=TRUSTED,
     )
     # Staff setup shows "Email verification pending"; the administrator decides.
     assert service.identity_ready_for_approval(person)
     await service.approve_registration(db_async, actor, person.id)
-    assert not person.registration_pending and person.email_verified_at is None
+    assert not person.registration_pending
+    assert person.email_verified_at is None
 
 
 async def test_inactive_account_cannot_be_approved(db_async):
@@ -148,6 +155,7 @@ async def test_inactive_account_cannot_be_approved(db_async):
         actor,
         person.id,
         StaffInput(department_id=department.id, grade_id=grade.id, mailbox_ready=True),
+        console_guard=TRUSTED,
     )
     assert not service.identity_ready_for_approval(person)
     with pytest.raises(AppException, match="must be active"):

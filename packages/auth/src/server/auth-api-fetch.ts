@@ -6,7 +6,7 @@ import type { NextResponse } from "next/server";
 import type { AuthConfig } from "../types";
 import { AuthApiError, type ValidationErrorItem } from "../types";
 import { isProductionRuntime } from "./env";
-import { visitorAddressFromForwardedFor } from "./visitor-forward";
+import { visitorAddressFromHeaders } from "./visitor-forward";
 
 interface AuthApiErrorPayload {
   detail?: unknown;
@@ -136,8 +136,8 @@ async function getForwardHeaders(config: AuthConfig): Promise<Headers> {
   // The API rate-limits mail-sending routes on the visitor, not on this host,
   // but only when the shared secret is presented alongside the address.
   if (config.trustedWebSecret) {
-    const visitor = visitorAddressFromForwardedFor(
-      incomingHeaders.get("x-forwarded-for"),
+    const visitor = visitorAddressFromHeaders(
+      incomingHeaders,
       config.visitorProxyHops ?? 1
     );
     if (visitor) {

@@ -14,6 +14,7 @@ from src.wxproducts.observations import (
     ObservationProvenance,
     ObservationRecord,
 )
+from tests.naive_time import naive_utc
 
 pytestmark = pytest.mark.asyncio
 
@@ -26,22 +27,22 @@ async def test_wxproducts_is_the_registered_source() -> None:
 async def test_no_source_means_no_report(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(aerodrome_reports, "_source", None)
     assert (
-        await aerodrome_reports.nearest("TGPY", datetime(2026, 11, 26, 14, 10)) is None
+        await aerodrome_reports.nearest("TGPY", naive_utc(2026, 11, 26, 14, 10)) is None
     )
 
 
 async def test_the_registered_source_answers(monkeypatch: pytest.MonkeyPatch) -> None:
-    report = AerodromeReport("TGPY", datetime(2026, 11, 26, 14, 0), "METAR 1400")
+    report = AerodromeReport("TGPY", naive_utc(2026, 11, 26, 14, 0), "METAR 1400")
 
     async def fake(station: str, at: datetime) -> AerodromeReport | None:
-        assert (station, at) == ("TGPY", datetime(2026, 11, 26, 14, 10))
+        assert (station, at) == ("TGPY", naive_utc(2026, 11, 26, 14, 10))
         return report
 
     monkeypatch.setattr(aerodrome_reports, "_source", None)
     aerodrome_reports.register(fake)
     aerodrome_reports.register(fake)  # the same source again is fine
     assert (
-        await aerodrome_reports.nearest("TGPY", datetime(2026, 11, 26, 14, 10))
+        await aerodrome_reports.nearest("TGPY", naive_utc(2026, 11, 26, 14, 10))
         == report
     )
 
@@ -56,7 +57,7 @@ async def test_nearest_report_without_an_observation_store(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(wx_database, "create_session", lambda: None)
-    assert await source.nearest_report("TGPY", datetime(2026, 11, 26, 14, 10)) is None
+    assert await source.nearest_report("TGPY", naive_utc(2026, 11, 26, 14, 10)) is None
 
 
 class _FakeSession:
@@ -85,7 +86,7 @@ def _row(
 async def test_nearest_report_picks_the_closest_across_metar_and_speci(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    at = datetime(2026, 11, 26, 14, 10)
+    at = naive_utc(2026, 11, 26, 14, 10)
     windows: list[tuple[object, object]] = []
 
     async def fake_list(_session: object, **kwargs: object) -> list[ObservationRecord]:
@@ -104,7 +105,7 @@ async def test_nearest_report_picks_the_closest_across_metar_and_speci(
     monkeypatch.setattr(source, "list_observations", fake_list)
     report = await source.nearest_report("TGPY", at)
     assert report == AerodromeReport(
-        station="TGPY", observed_at=datetime(2026, 11, 26, 14, 12), text="SPECI 1412"
+        station="TGPY", observed_at=naive_utc(2026, 11, 26, 14, 12), text="SPECI 1412"
     )
     assert windows[0] == (
         datetime(2026, 11, 26, 12, 40, tzinfo=UTC),
@@ -120,4 +121,4 @@ async def test_nearest_report_survives_a_weather_database_failure(
 
     monkeypatch.setattr(wx_database, "create_session", _FakeSession)
     monkeypatch.setattr(source, "list_observations", broken)
-    assert await source.nearest_report("TGPY", datetime(2026, 11, 26, 14, 10)) is None
+    assert await source.nearest_report("TGPY", naive_utc(2026, 11, 26, 14, 10)) is None

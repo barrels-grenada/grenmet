@@ -2,7 +2,7 @@
 
 **Status:** Draft — planning reference  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11
 
 | Field | Detail |
 |---|---|
@@ -103,6 +103,10 @@ Products marked `Partial` exist in the codebase but are not fully operational. P
 | `GMS-WARN-FFW` | Flash Flood Advisory/Watch/Warning | Planned | Website, CAP feed, social | Yes |
 | `GMS-WARN-HIGHWIND` | High Wind Advisory/Warning | Planned | Website, CAP feed, social | Yes |
 | `GMS-WARN-IBF` | Impact Matrix / IBF Bulletin | Partial | Internal dashboard, agency email | Partial |
+
+As built ([ADR-0051](../adr/0051-gms-product-model.md)), the advisory level of
+these products is a green GMS alert; watch and warning levels (yellow, orange,
+red) are CAP alerts, so only those levels reach the CAP feed.
 
 ### Tropical Cyclone
 

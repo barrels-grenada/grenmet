@@ -25,10 +25,6 @@ export type RewardsAchievementCreate = {
    */
   description?: string;
   rule_type: AchievementRule;
-  /**
-   * @default {}
-   * @type object | undefined
-   */
   parameters?: {
     [key: string]: unknown;
   };

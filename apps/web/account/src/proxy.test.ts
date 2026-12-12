@@ -54,6 +54,41 @@ describe("proxy", () => {
     expect(proxy(request("/", "account_session=abc")).status).toBe(200);
   });
 
+  it("marks the onboarding flow as seen on its first visit (#3427)", () => {
+    mode.nodeEnv = "production";
+    try {
+      const response = proxy(
+        request("/welcome?step=name", "account_session=abc")
+      );
+      const cookie = response.cookies.get("account_onboarding_done");
+      expect(cookie?.value).toBe("1");
+      expect(cookie?.secure).toBe(true);
+      expect(cookie?.httpOnly).toBe(true);
+      expect(cookie?.maxAge).toBe(60 * 60 * 24 * 365);
+      expect(cookie?.path).toBe("/");
+    } finally {
+      mode.nodeEnv = "test";
+    }
+  });
+
+  it("leaves the cookie alone elsewhere, when already set, and over http in dev", () => {
+    expect(
+      proxy(request("/", "account_session=abc")).cookies.get(
+        "account_onboarding_done"
+      )
+    ).toBeUndefined();
+    expect(
+      proxy(
+        request("/welcome", "account_session=abc; account_onboarding_done=1")
+      ).cookies.get("account_onboarding_done")
+    ).toBeUndefined();
+    expect(
+      proxy(request("/welcome", "account_session=abc")).cookies.get(
+        "account_onboarding_done"
+      )?.secure
+    ).toBeFalsy();
+  });
+
   it("treats a path that only starts with a public word as private", () => {
     expect(isPublicPath("/signinx")).toBe(false);
     expect(isPublicPath("/authority")).toBe(false);

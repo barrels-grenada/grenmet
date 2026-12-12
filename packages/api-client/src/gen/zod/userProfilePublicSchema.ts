@@ -26,6 +26,8 @@ export const userProfilePublicSchema = z.object({
   permissions: z.array(z.string()).optional(),
   roster_preferences: rosterPreferencesPublicSchema,
   leave: leavePublicSchema,
-  approval_authority: approvalAuthorityPublicSchema,
+  approval_authority: approvalAuthorityPublicSchema.describe(
+    "Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed."
+  ),
   audit: profileAuditPublicSchema,
 });

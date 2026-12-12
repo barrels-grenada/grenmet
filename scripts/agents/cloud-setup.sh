@@ -18,7 +18,7 @@
 set -uo pipefail
 export GIT_TERMINAL_PROMPT=0
 
-REPO_URL="${GRENMET_REPO_URL:-https://github.com/Marcus100/grenmet.git}"
+REPO_URL="${GRENMET_REPO_URL:-https://github.com/barrels-grenada/grenmet.git}"
 BRANCH="${GRENMET_BRANCH:-dev}"
 CACHE="${BOOTSTRAP_CACHE_DIR:-$HOME/.cache/barrels-bootstrap}"
 # Total budget, kept under the platform's roughly five-minute snapshot limit.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hmac
 import logging
 import re
@@ -24,6 +25,15 @@ logger = logging.getLogger(__name__)
 ISSUER = "Barrels account"
 ENCRYPTED_PREFIX = secret_box.ENCRYPTED_PREFIX
 _SIX_DIGITS = re.compile(r"[0-9]{6}")
+MIN_SECRET_BYTES = 14  # 112 bits; enforced here, not left to pyotp's own minimum
+
+
+def _check_secret_length(secret: str) -> None:
+    """Refuse a stored secret under 112 bits, whatever pyotp itself would accept."""
+    cleaned = secret.replace(" ", "").upper()
+    padded = cleaned + "=" * (-len(cleaned) % 8)
+    if len(base64.b32decode(padded)) < MIN_SECRET_BYTES:
+        raise ValueError("TOTP secret is under 112 bits")
 
 
 def generate_secret() -> str:
@@ -79,13 +89,14 @@ def matching_step(*, secret: str, code: str, now: datetime | None = None) -> int
     if not secret or not _SIX_DIGITS.fullmatch(candidate):
         return None
     try:
+        _check_secret_length(secret)
         totp = pyotp.TOTP(secret)
         current = totp.timecode(now or datetime.now(UTC))
         for step in (current - 1, current, current + 1):
             if hmac.compare_digest(totp.generate_otp(step), candidate):
                 return step
     except ValueError, TypeError, Base32Error:
-        # A stored secret pyotp refuses (since 2.12, anything under 112 bits)
+        # A stored secret under 112 bits (or one pyotp refuses)
         # would fail every check: say so loudly, never silently lock someone out.
         # The secret itself is never logged.
         logger.error("Stored authenticator secret is unusable; re-enrolment needed")

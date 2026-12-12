@@ -19,6 +19,7 @@ from src.auth.user_queries import get_user_by_email
 from src.auth.utils import create_access_token, get_password_hash
 from src.organisations.config import organisations_settings
 from src.utils.datetime import utc_now
+from tests.email_change_proof import code_for
 
 BASE = "/api/v1/auth/account/apps"
 ME = "/api/v1/auth/users/me"
@@ -202,10 +203,13 @@ async def test_account_app_token_changes_its_own_email(async_client, db_async, s
     )
     assert joined.status_code == 200, joined.text
     headers = await _bearer(async_client, secret)
+    mover = await get_user_by_email(session=db_async, email="mover@example.com")
+    assert mover is not None
+    code = await code_for(db_async, mover.id, "moved@example.com")
     changed = await async_client.patch(
         ME,
         headers=headers,
-        json={"email": "moved@example.com", "current_password": PASSWORD},
+        json={"email": "moved@example.com", "email_code": code},
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["email"] == "moved@example.com"
@@ -219,7 +223,7 @@ async def test_bookings_token_cannot_change_an_email(async_client, db_async, see
     response = await async_client.patch(
         ME,
         headers=headers,
-        json={"email": "nope@example.com", "current_password": PASSWORD},
+        json={"email": "nope@example.com", "email_code": "123456"},
     )
     assert response.status_code == 401
 
@@ -280,8 +284,11 @@ ACCOUNT_APP_ROUTES = [
     ("GET", PROFILE, None),
     ("PATCH", PROFILE, {}),
     ("GET", PHOTO, None),
-    ("GET", "/api/v1/auth/users/me/security", None),
     ("PATCH", "/api/v1/auth/users/me/password", {}),
+    ("GET", "/api/v1/auth/users/me/terms", None),
+    ("GET", "/api/v1/auth/users/me/username", None),
+    ("POST", "/api/v1/auth/users/me/password/code", None),
+    ("POST", "/api/v1/auth/passkeys/register/options", {}),
     ("POST", "/api/v1/auth/users/me/security/recovery-codes", {}),
     ("DELETE", f"/api/v1/auth/users/me/security/sessions/{SOME_ID}", None),
     ("POST", "/api/v1/auth/users/me/security/2fa/setup", {}),
@@ -347,6 +354,52 @@ async def test_bookings_session_is_refused_on_every_account_route(
         kwargs.setdefault("json", {"session_token": secret})
     response = await async_client.request(method, path, **kwargs)
     assert response.status_code == 401, (method, path, response.text)
+
+
+# The only own-account routes the Bookings Studio may call (owner decision,
+# 11 Dec 2026, #3618): "Confirm it's you" and the read that tells the dialog which
+# proof to ask for. ``CONFIRM_IDENTITY_APPS`` is separate from ``OWN_ACCOUNT_APPS``.
+CONFIRM_ROUTES = [
+    ("GET", "/api/v1/auth/users/me/security", None),
+    ("POST", "/api/v1/auth/users/me/confirm/code", None),
+    ("POST", "/api/v1/auth/users/me/confirm", {}),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("method", "path", "body"), CONFIRM_ROUTES)
+async def test_account_session_reaches_the_confirm_routes(
+    async_client, db_async, seeded, method, path, body
+):
+    # The Bookings Studio's own session is proved end to end, with a real
+    # organisation, in tests/bookings/test_profile_payment_confirmation.py.
+    _ = seeded
+    secret = await _session(db_async, "account", email="confirm-account@example.com")
+    joined = await async_client.post(
+        f"{BASE}/account/join", json={"session_token": secret}
+    )
+    assert joined.status_code == 200, joined.text
+    headers = await _bearer(async_client, secret)
+    kwargs: dict = {"headers": headers}
+    if body is not None:
+        kwargs["json"] = body
+    response = await async_client.request(method, path, **kwargs)
+    assert response.status_code not in (401, 403), (path, response.text)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("method", "path", "body"), CONFIRM_ROUTES)
+async def test_other_apps_are_refused_on_the_confirm_routes(
+    async_client, db_async, seeded, method, path, body
+):
+    _ = seeded
+    secret = await _session(db_async, "events", email="confirm-events@example.com")
+    headers = await _direct_token(db_async, secret, "events")
+    kwargs: dict = {"headers": headers}
+    if body is not None:
+        kwargs["json"] = body
+    response = await async_client.request(method, path, **kwargs)
+    assert response.status_code == 401, (path, response.text)
 
 
 @pytest.mark.asyncio

@@ -10,6 +10,12 @@ const NAMELESS: AccountProfilePublic = {
   name_is_placeholder: true,
   phone: null,
 };
+const ADDRESS = {
+  line_1: "12 Grand Anse Road",
+  line_2: null,
+  parish: "SAINT_GEORGE",
+  town: "St. George's",
+} as const;
 const NAMED: AccountProfilePublic = {
   ...NAMELESS,
   first_name: "Kezia",
@@ -18,7 +24,7 @@ const NAMED: AccountProfilePublic = {
 };
 
 const VERIFY_WORD = /verif/iu;
-const ALL_DONE = /^4 of 4 done/u;
+const ALL_DONE = /^5 of 5 done/u;
 
 afterEach(cleanup);
 
@@ -39,8 +45,8 @@ describe("ProfileChecklist", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Finish your profile" })
     ).toBeInTheDocument();
-    expect(screen.getByText("1 of 4 done")).toBeInTheDocument();
-    expect(rows()).toHaveLength(4);
+    expect(screen.getByText("1 of 5 done")).toBeInTheDocument();
+    expect(rows()).toHaveLength(5);
 
     expect(row(0)).toHaveTextContent("Email (done)");
     expect(row(0)).toHaveTextContent("kezia@example.com");
@@ -55,9 +61,13 @@ describe("ProfileChecklist", () => {
     expect(
       within(row(2)).getByRole("link", { name: "Add a phone number" })
     ).toHaveAttribute("href", "/profile/phone");
-    expect(row(3)).toHaveTextContent("Photo (to do)");
+    expect(row(3)).toHaveTextContent("Address (to do)");
     expect(
-      within(row(3)).getByRole("link", { name: "Add a photo" })
+      within(row(3)).getByRole("link", { name: "Add your address" })
+    ).toHaveAttribute("href", "/profile/address");
+    expect(row(4)).toHaveTextContent("Photo (to do)");
+    expect(
+      within(row(4)).getByRole("link", { name: "Add a photo" })
     ).toHaveAttribute("href", "/profile#profile-photo");
   });
 
@@ -69,7 +79,7 @@ describe("ProfileChecklist", () => {
       />
     );
 
-    expect(screen.getByText("3 of 4 done")).toBeInTheDocument();
+    expect(screen.getByText("3 of 5 done")).toBeInTheDocument();
     expect(row(1)).toHaveTextContent("Your name (done)");
     expect(row(1)).toHaveTextContent("Kezia Mitchell");
     expect(
@@ -79,7 +89,7 @@ describe("ProfileChecklist", () => {
     expect(
       within(row(2)).getByRole("link", { name: "Change phone number" })
     ).toHaveAttribute("href", "/profile/phone");
-    expect(row(3)).toHaveTextContent("Photo (to do)");
+    expect(row(4)).toHaveTextContent("Photo (to do)");
     // Nothing is said about verifying the number.
     expect(screen.queryByText(VERIFY_WORD)).toBeNull();
   });
@@ -88,7 +98,7 @@ describe("ProfileChecklist", () => {
     const { container } = render(
       <ProfileChecklist
         hasPhoto
-        profile={{ ...NAMED, phone: "+14734401234" }}
+        profile={{ ...NAMED, address: ADDRESS, phone: "+14734401234" }}
       />
     );
 
@@ -100,17 +110,17 @@ describe("ProfileChecklist", () => {
   it("offers a photo change on the Personal info page while a step is left", () => {
     render(<ProfileChecklist hasPhoto profile={NAMED} />);
 
-    expect(screen.getByText("3 of 4 done")).toBeInTheDocument();
+    expect(screen.getByText("3 of 5 done")).toBeInTheDocument();
     expect(
-      within(row(3)).getByRole("link", { name: "Change photo" })
+      within(row(4)).getByRole("link", { name: "Change photo" })
     ).toHaveAttribute("href", "/profile#profile-photo");
   });
 
   it("does not count a photo that could not be checked", () => {
     render(<ProfileChecklist hasPhoto={null} profile={NAMED} />);
 
-    expect(screen.getByText("2 of 4 done")).toBeInTheDocument();
-    expect(row(3)).toHaveTextContent("We could not check your photo just now.");
+    expect(screen.getByText("2 of 5 done")).toBeInTheDocument();
+    expect(row(4)).toHaveTextContent("We could not check your photo just now.");
   });
 
   it("gives every action a 44 px target and a visible focus ring", () => {

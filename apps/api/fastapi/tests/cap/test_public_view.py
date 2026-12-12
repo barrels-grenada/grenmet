@@ -97,7 +97,7 @@ async def test_staff_routes_keep_the_full_model(
         f"/api/v1/cap/alerts/{alert_id}", headers=superuser_token_headers_async
     )
     assert detail.status_code == 200, detail.text
-    assert STAFF_ONLY <= set(detail.json())
+    assert set(detail.json()) >= STAFF_ONLY
 
 
 async def test_the_staff_detail_by_identifier_shows_a_draft_and_its_flags(
@@ -119,7 +119,7 @@ async def test_the_staff_detail_by_identifier_shows_a_draft_and_its_flags(
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["identifier"] == draft.identifier
-    assert STAFF_ONLY <= set(body)
+    assert set(body) >= STAFF_ONLY
     missing = await async_client.get(
         "/api/v1/cap/alerts/by-identifier/no-such-alert",
         headers=superuser_token_headers_async,

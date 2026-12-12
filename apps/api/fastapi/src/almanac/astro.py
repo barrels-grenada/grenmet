@@ -8,6 +8,7 @@ resolves phase to a whole date, so a phase date can be a day early or late. That
 inside the accepted +/-1 day tolerance; it is not an instant.
 """
 
+import itertools
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -89,10 +90,12 @@ def principal_phase_dates(first_year: int, last_year: int) -> list[tuple[str, da
 
     found: list[tuple[str, date]] = []
     for key, target in PRINCIPAL_PHASES:
-        for (_, before), (day_now, now) in zip(samples, samples[1:], strict=False):
-            if _offset(before, target) < 0 <= _offset(now, target):
-                if first_year <= day_now.year <= last_year:
-                    found.append((key, day_now))
+        for (_, before), (day_now, now) in itertools.pairwise(samples):
+            if (
+                _offset(before, target) < 0 <= _offset(now, target)
+                and first_year <= day_now.year <= last_year
+            ):
+                found.append((key, day_now))
     return sorted(found, key=lambda item: item[1])
 
 

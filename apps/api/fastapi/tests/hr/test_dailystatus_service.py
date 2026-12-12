@@ -288,7 +288,7 @@ async def test_preview_is_pdf_and_does_not_persist(db_async: AsyncSession):
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [("arrival_time", "24:01"), ("departure_time", "9:15"), ("notes", "x" * 501)],
 )
 def test_personnel_field_validation(field, value):
@@ -370,7 +370,7 @@ async def test_status_routes_real_jwt_signed_snapshot_and_department_scope(
     assert snapshot["form"]["department_name"] == dept.name
     assert snapshot["signer_name"] == user.full_name
     assert snapshot["signed_at"]
-    other, other_dept = await reporter(db_async)
+    other, _other_dept = await reporter(db_async)
     role, _ = await make_role_with_permission(db_async, "status.report.read")
     await assign_role(db_async, user=other, role=role)
     other_headers = await user_authentication_headers_async(
@@ -451,3 +451,39 @@ async def test_create_status_report_with_entries(db_async: AsyncSession) -> None
     # Python-side id/status are populated straight from the model construction.
     assert entries[0].id is not None
     assert entries[0].personnel_status == PersonnelStatus.PRESENT
+
+
+async def test_self_scoped_read_covers_own_reports_not_the_departments(
+    db_async: AsyncSession,
+):
+    from src.hr.exceptions import HRPermissionDeniedError
+
+    author, dept = await reporter(db_async)
+    report, _ = await service.create_status_report(
+        session=db_async,
+        current_user=author,
+        payload=StatusReportCreate(
+            department_id=dept.id,
+            report_date=date(2026, 9, 27),
+            shift_code="N",
+            as_draft=True,
+            entries=[
+                StatusReportEntryInput(
+                    user_id=author.id, personnel_status=PersonnelStatus.UNCONFIRMED
+                )
+            ],
+        ),
+    )
+    colleague = await make_user(db_async)
+    await make_employee(db_async, user=colleague, department_id=dept.id)
+    role, _ = await make_role_with_permission(db_async, "status.report.read")
+    await assign_role(db_async, user=colleague, role=role)
+
+    with pytest.raises(HRPermissionDeniedError):
+        await service.read_status_report_details(
+            session=db_async, current_user=colleague, report_id=report.id
+        )
+    rows, total = await service.list_status_reports(
+        session=db_async, current_user=colleague
+    )
+    assert (rows, total) == ([], 0)

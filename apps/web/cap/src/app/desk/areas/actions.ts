@@ -12,7 +12,7 @@ import {
 import { createPredefinedArea } from "@/lib/desk/admin-writes";
 import { describeDeskError } from "@/lib/desk/errors";
 
-/** Saves a reusable area. Needs cap.settings.manage, checked here and by FastAPI. */
+/** Saves a reusable area. Needs cap.areas.manage, checked here and by FastAPI. */
 export async function savePredefinedArea(
   input: unknown
 ): Promise<DeskActionResult<CapPredefinedAreaPublic>> {
@@ -30,7 +30,7 @@ export async function savePredefinedArea(
       })
     );
   }
-  const result = await runDeskAction("settingsManage", (token) =>
+  const result = await runDeskAction("areasManage", (token) =>
     createPredefinedArea(token, parsed.data)
   );
   return result;

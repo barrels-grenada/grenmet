@@ -1,6 +1,5 @@
 # Operations no test calls yet (issue #3062). This list may only shrink:
 # add a test and delete the line. Check with `python -m tests.endpoint_ledger check <dir>`.
-POST /api/v1/auth/account/apps
 POST /api/v1/auth/apps/{app}/google/complete
 POST /api/v1/auth/apps/{app}/google/start
 GET /api/v1/auth/users/me/security/2fa
@@ -68,9 +67,6 @@ GET /api/v1/hr/rosters/shifts
 POST /api/v1/hr/rosters/shifts
 PATCH /api/v1/hr/rosters/shifts/{code}
 POST /api/v1/hr/setup/organisation
-GET /api/v1/hr/setup/policies
-GET /api/v1/hr/setup/staff
-POST /api/v1/hr/setup/staff/{user_id}/balance
 PUT /api/v1/hr/setup/workflows/{template_id}
 POST /api/v1/hr/shift-swaps
 GET /api/v1/hr/shift-swaps/me
@@ -96,17 +92,9 @@ POST /api/v1/hr/training-records
 POST /api/v1/hr/training-records/{record_id}/archive
 POST /api/v1/hr/workflows/instances
 GET /api/v1/incidents/org/categories
-PATCH /api/v1/janitorial/buildings/{building_id}
-PATCH /api/v1/janitorial/contractors/{contractor_id}
 PATCH /api/v1/janitorial/sections/{section_id}
 PATCH /api/v1/janitorial/shift-patterns/{pattern_id}
-PATCH /api/v1/janitorial/staff/{staff_id}
-PATCH /api/v1/janitorial/tasks/{task_id}
-PATCH /api/v1/janitorial/zones/{zone_id}
 POST /api/v1/notifications/read-all
 PUT /api/v1/notifications/settings/{event_key}
-PATCH /api/v1/stores/locations/{location_id}
-PUT /api/v1/transport/routes/{route_id}
-PUT /api/v1/transport/timetable/versions/{version_id}
 POST /api/v1/wxwatch/nhc/points
 GET /api/v1/wxwatch/nhc/source-checks

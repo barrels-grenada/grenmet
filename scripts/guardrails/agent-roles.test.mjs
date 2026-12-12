@@ -12,7 +12,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const agentsDir = join(repoRoot, ".claude", "agents");
 // No "inherit": a role on inherit runs on whatever the orchestrator runs on,
 // usually the most expensive model (#2761).
-const MODELS = new Set(["opus", "sonnet", "haiku"]);
+const MODELS = new Set(["opus", "sonnet", "haiku", "fable"]);
 const EFFORTS = new Set(["low", "medium", "high"]);
 const HAND_BACK = /Hand back[^\n]*`docs\/agents\/roles\.md` \(Hand-back format\)/u;
 const rolesDoc = readFileSync(join(repoRoot, "docs", "agents", "roles.md"), "utf8");

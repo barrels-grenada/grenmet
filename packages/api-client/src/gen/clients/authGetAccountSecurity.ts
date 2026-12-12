@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthGetAccountSecurity.js";
 
 /**
- * @description Show verified sign-in methods and active sessions for the current account, without exposing session secrets.
+ * @description Show verified sign-in methods and active sessions for the current account, without exposing session secrets. A Bookings Studio session gets only whether the account has a password and two-step (the proof "Confirm it's you" asks for): no sessions, addresses or counts.
  * @summary Read account security
  * {@link /api/v1/auth/users/me/security}
  */

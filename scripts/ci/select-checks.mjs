@@ -21,11 +21,13 @@ export const MAX_PATHS = 2000;
 //   off    every check runs (selection disabled)
 //   shadow every check runs; what selection WOULD skip is recorded (default)
 //   on     pull requests into dev run only the selected checks
+//   enforce  the same as `on` (#3267); the name the owner flips to
 export const ROLLOUTS = ["off", "shadow", "on"];
 export const normalizeRollout = (value) => {
   const text = String(value ?? "")
     .trim()
     .toLowerCase();
+  if (text === "enforce") return "on";
   return ROLLOUTS.includes(text) ? text : "shadow";
 };
 
@@ -60,7 +62,7 @@ const apiReadsPath =
   /^(packages\/gms\/|apps\/web\/(bookings|hr)\/src\/app\/|apps\/web\/gms\/src\/lib\/metpy-heat-index\.fixture\.json$|apps\/web\/gaa-admin\/src\/components\/wxproducts\/metpy-humidity\.fixture\.json$|apps\/web\/gaa-admin\/drizzle\/|apps\/web\/cms\/src\/lib\/social-distribution\.ts$)/u;
 // Web tests read API sources and the committed contract (parity tests under
 // apps/web/**/*.parity.test.ts and the generated client).
-const webReadsPath =
+export const webReadsPath =
   /^(apps\/api\/fastapi\/src\/|apps\/api\/fastapi\/openapi\.json$|openapi\.json$)/u;
 
 // Only Markdown counts as documentation under the agent and editor folders:

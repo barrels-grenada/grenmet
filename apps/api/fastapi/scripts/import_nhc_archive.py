@@ -12,8 +12,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 
 from src import db_timeouts
+from src.nhc.importer import import_manifest
 from src.wxwatch.config import wxwatch_settings
-from src.wxwatch.nhc_import import import_manifest
 
 
 def main() -> None:

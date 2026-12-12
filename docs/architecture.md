@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-09-11
+**Last updated:** 2026-12-11
 
 > **This is a strategic planning document**, not a codebase architecture guide. It describes the GMS service strategy, product catalogue, and design system framing. For how the code fits together — monorepo structure, auth flow, shared packages, database architecture — see [Technical Overview](./technical-overview.md).
 
@@ -12,7 +12,7 @@ This document holds the strategic service-design framing for Grenada Meteorologi
 
 `GrenMet` now survives only in retired design artifact names; the repository side is brand-neutral after transition boundaries 3-5. `GMS` is the service and product strategy those implementation artifacts support.
 
-This document is not a runtime schema contract. The existing `wxproducts` schema (now part of `gaa-admin` after the 2026-06 consolidation) already provides product-metadata, impact-based forecasting, and CAP foundations. A later schema-design pass should reconcile those working foundations with this broader GMS service catalogue before runtime interfaces change.
+This document is not a runtime schema contract. The existing FastAPI `wxproducts` and `cap` domains (`apps/api/fastapi/src/wxproducts`, `src/cap`; product model in [ADR-0051](adr/0051-gms-product-model.md)) already provide product-metadata, impact-based forecasting, and CAP foundations. A later schema-design pass should reconcile those working foundations with this broader GMS service catalogue before runtime interfaces change.
 
 ## Service Framing
 

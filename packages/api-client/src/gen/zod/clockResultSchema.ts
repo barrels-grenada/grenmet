@@ -16,4 +16,5 @@ export const clockResultSchema = z.object({
   late_minutes: z.int().optional().default(0),
   early_departure_minutes: z.int().optional().default(0),
   overtime_minutes: z.int().optional().default(0),
+  duplicate: z.boolean().optional().default(false),
 });

@@ -58,24 +58,28 @@ def test_upgrade_creates_the_table_and_downgrade_drops_the_schema(before_migrati
             "false, false, '{}'::jsonb, now(), now())"
         )
     )
-    with pytest.raises(Exception, match="feature_flag_key_format_check"):
-        with connection.begin_nested():
-            connection.execute(
-                text(
-                    "INSERT INTO flags.feature_flag (id, key, description, enabled, "
-                    "exposed, audience, created_at, updated_at) VALUES ('flag_u', "
-                    "'Bad_Key', '', false, false, '{}'::jsonb, now(), now())"
-                )
+    with (
+        pytest.raises(Exception, match="feature_flag_key_format_check"),
+        connection.begin_nested(),
+    ):
+        connection.execute(
+            text(
+                "INSERT INTO flags.feature_flag (id, key, description, enabled, "
+                "exposed, audience, created_at, updated_at) VALUES ('flag_u', "
+                "'Bad_Key', '', false, false, '{}'::jsonb, now(), now())"
             )
-    with pytest.raises(Exception, match="feature_flag_key_key"):
-        with connection.begin_nested():
-            connection.execute(
-                text(
-                    "INSERT INTO flags.feature_flag (id, key, description, enabled, "
-                    "exposed, audience, created_at, updated_at) VALUES ('flag_v', "
-                    "'good-key', '', false, false, '{}'::jsonb, now(), now())"
-                )
+        )
+    with (
+        pytest.raises(Exception, match="feature_flag_key_key"),
+        connection.begin_nested(),
+    ):
+        connection.execute(
+            text(
+                "INSERT INTO flags.feature_flag (id, key, description, enabled, "
+                "exposed, audience, created_at, updated_at) VALUES ('flag_v', "
+                "'good-key', '', false, false, '{}'::jsonb, now(), now())"
             )
+        )
 
     migration.downgrade()
     assert not _table_exists(connection)

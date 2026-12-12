@@ -10,8 +10,14 @@ export type BookingServiceUpdate = {
   duration_min?: number | null;
   buffer_before_min?: number | null;
   buffer_after_min?: number | null;
+  /**
+   * @description Leave it out to keep it; null is refused (422).
+   */
   price_minor?: number | null;
   price_varies?: boolean | null;
+  /**
+   * @description Leave it out to keep it; null is refused (422).
+   */
   deposit_minor?: number | null;
   active?: boolean | null;
   sort_order?: number | null;

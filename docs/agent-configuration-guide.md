@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-09-24
+**Last updated:** 2026-12-11
 
 > This is a tutorial, not just a reference list. Read it in order, inspect the linked files in this repository, and complete the exercises before changing the configuration.
 
@@ -68,13 +68,7 @@ At the end, use the 30-day plan and frontier study path. Ask follow-up questions
 
 ---
 
-
-This note records the conversation about understanding and improving the repository's AI-agent configuration, especially `.agents/`, `.claude/`, `AGENTS.md`, skills, hooks, permissions, and MCP.
-
-## Core mental model
 ## Reference guide
-
-The following sections preserve the detailed concepts, resources, and repository-specific findings from the original conversation.
 
 | Surface | Purpose | Local example |
 | --- | --- | --- |
@@ -117,12 +111,11 @@ Isolated parallel work         -> subagent
 ├── docs/playbooks/      # end-to-end recipes linked from AGENTS.md
 ├── .agents/
 │   ├── skills/          # symlink -> ../.claude/skills (canonical)
-│   ├── rules/           # project.md (pointer) + ultracite.mdc (TS style)
-│   └── commands/
+│   └── rules/           # project.md (pointer) + ultracite.mdc (TS style)
 ├── .claude/
 │   ├── skills/          # canonical playbooks — edit here
+│   ├── agents/          # role briefs (planner, architect, builder, reviewers)
 │   ├── hooks/           # shared .mjs scripts, invoked by both tools
-│   ├── commands/
 │   └── settings.json    # Claude Code hooks + permissions
 └── .codex/
     └── config.toml      # project_doc_max_bytes + Codex hooks (same scripts)
@@ -148,10 +141,11 @@ head in the PR body; it then sends the owner a phone alert naming the PR and
 the files (`docs/agents/workflow.md` → Merging into dev). Since 3 Dec 2026 the hook asks
 an agent only for that security line (Codex review is advisory and no longer a
 gate), and the line is the agent's own statement, so that lane rests on the
-rule, not on a mechanism. Only the enforcement lane is unconditional. `protect-files.mjs` refuses agent edits to the hooks, settings and Codex
-rules. It refuses pushes to `dev`,
-`staging` and `main`, tag pushes and remote deletes. `protect-files.mjs` blocks edits to `.env*`
-and generated-client files. Claude Code's `PostToolUse` hook formats the
+rule, not on a mechanism. Only the enforcement lane is unconditional.
+`block-dangerous-git.mjs` also refuses pushes to `dev`, `staging` and `main`,
+tag pushes and remote deletes. `protect-files.mjs` refuses agent edits to the
+hooks, settings and Codex rules, and blocks edits to `.env*` and
+generated-client files. Claude Code's `PostToolUse` hook formats the
 touched file (`format-changed-file.mjs`); Codex has no auto-format (formatting
 is explicit or staged at commit time, so one client never rewrites another's
 dirty files), and both tools' `Stop` hook only asks once for
@@ -240,7 +234,7 @@ Skills are best for reasoning-heavy procedures and reference material. Scripts a
 
 ## Commands versus skills
 
-Claude Code treats `.claude/commands/` as the legacy format; a skill with the same name wins, and skills add supporting files, automatic invocation and `name`/`paths` frontmatter. This repository keeps every workflow as a skill under `.claude/skills/`, which Codex also reads through `.agents/skills`. The former commands (`ci-triage`, `commit`, `pre-merge`, `release`, `ui-check`) are ordinary skills now; edit their `SKILL.md` directly. Follow [the skill standard](agents/skill-standard.md) when writing or changing one.
+Claude Code treats `.claude/commands/` as the legacy format; a skill with the same name wins, and skills add supporting files, automatic invocation and `name`/`paths` frontmatter. This repository keeps every workflow as a skill under `.claude/skills/`, which Codex also reads through `.agents/skills`. The former commands (`ci-triage`, `commit`, `release`, `ui-check`; the old `pre-merge` is now part of `land`) are ordinary skills now; edit their `SKILL.md` directly. Follow [the skill standard](agents/skill-standard.md) when writing or changing one.
 
 ## Hooks and enforcement
 
@@ -380,7 +374,7 @@ Read:
 Inspect:
 
 - [`AGENTS.md`](../AGENTS.md)
-- [`AGENTS.md`](../AGENTS.md)
+- [`apps/web/gms/AGENTS.md`](../apps/web/gms/AGENTS.md)
 
 ### Stage 2: skills
 
@@ -407,7 +401,7 @@ Read:
 Inspect:
 
 - [`settings.json`](../.claude/settings.json)
-- [`hooks.json`](../.codex/config.toml)
+- [`config.toml`](../.codex/config.toml)
 
 ### Stage 4: hooks and MCP
 
@@ -432,7 +426,7 @@ Read:
 
 1. Read the root and nested instruction files for `apps/web/gms` and list which rules apply.
 2. Label each section of a skill as trigger, fact, procedure, safety rule, verification, or output requirement.
-3. Compare the same skill under `.agents/skills/` and `.claude/skills/` and record differences.
+3. Confirm that `.agents/skills` is a symlink to `.claude/skills`, then list which skills set `disable-model-invocation: true`.
 4. Classify every permission in `settings.json` as read-only, local mutation, external mutation, or destructive.
 5. Design an `api-change` skill that explains OpenAPI regeneration, client regeneration, drift checks, and generated-file boundaries.
 6. Threat-model the formatting hook for network access, file mutation, recursion, failure behavior, and secret exposure.

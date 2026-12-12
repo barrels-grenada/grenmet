@@ -4,9 +4,9 @@
  */
 
 import * as z from "zod";
+import { accountGoogleStartSchema } from "./accountGoogleStartSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { googleStartPublicSchema } from "./googleStartPublicSchema.js";
-import { googleStartSchema } from "./googleStartSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const authGoogleStartStatus200Schema = googleStartPublicSchema;
@@ -32,4 +32,4 @@ export const authGoogleStartErrorSchema = z.union([
   authGoogleStartStatus422Schema,
 ]);
 
-export const authGoogleStartBodySchema = googleStartSchema;
+export const authGoogleStartBodySchema = accountGoogleStartSchema;

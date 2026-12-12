@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from src.audit.models import AuditEntry
 from src.auth import app_service, modern_service
-from src.auth.app_schemas import AppEmailCodeStart
+from src.auth.app_schemas import AccountEmailCodeStart
 from src.auth.lockout import LoginLockout, normalised_address
 from src.auth.modern_service import drain_setup_emails
 from tests.auth.test_account_lifecycle import make_self_signup_user
@@ -69,7 +69,7 @@ async def test_squatted_password_is_cleared_by_the_owners_first_code(
 
     # The owner signs in with the emailed code.
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     await async_client.post(f"{BASE}/email-code/start", json={"email": victim})
     owner = await async_client.post(
         f"{BASE}/email-code/verify", json={"email": victim, "code": "123456"}
@@ -110,7 +110,7 @@ def test_mailbox_keys_fold_aliases_and_keep_other_domains() -> None:
 async def test_aliases_share_one_send_cap(async_client, db_async, monkeypatch):
     _ = db_async
     monkeypatch.setattr(app_service, "email_code_send_limit", _limit(2, "codesend"))
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     issued = _spy_issue(monkeypatch)
     for address in ("a.b+1@gmail.com", "ab@gmail.com", "a.b+2@googlemail.com"):
         response = await async_client.post(
@@ -126,7 +126,7 @@ async def test_cooldown_ignores_a_second_request_for_the_same_mailbox(
 ):
     _ = db_async
     monkeypatch.setattr(app_service, "email_code_cooldown", _limit(1, "codecool"))
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     issued = _spy_issue(monkeypatch)
     first = await async_client.post(
         f"{BASE}/email-code/start", json={"email": "cool@example.com"}
@@ -141,12 +141,12 @@ async def test_cooldown_ignores_a_second_request_for_the_same_mailbox(
 @pytest.mark.asyncio
 async def test_per_address_ip_cap_stops_a_burst_from_one_client(db_async, monkeypatch):
     monkeypatch.setattr(app_service, "email_code_ip_limit", _limit(2, "codeip"))
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     issued = _spy_issue(monkeypatch)
     for index in range(4):
         await app_service.account_email_code_start(
             session=db_async,
-            body=AppEmailCodeStart(email=f"burst{index}@example.com"),
+            body=AccountEmailCodeStart(email=f"burst{index}@example.com"),
             client_ip="203.0.113.9",
         )
     assert len(issued) == 2
@@ -169,7 +169,7 @@ async def test_password_setup_reply_is_the_same_known_unknown_and_failed(
     monkeypatch.setattr(
         modern_service,
         "send_email",
-        lambda **kwargs: (_ for _ in ()).throw(RuntimeError("smtp down")),
+        lambda **_kwargs: (_ for _ in ()).throw(RuntimeError("smtp down")),
     )
     replies = []
     for address in ("known.setup@example.com", "nobody.setup@example.com"):
@@ -197,7 +197,7 @@ async def test_password_setup_reply_does_not_wait_for_the_mail_provider(
     monkeypatch.setattr(
         modern_service,
         "send_email",
-        lambda **kwargs: time.sleep(1.5),
+        lambda **_kwargs: time.sleep(1.5),
     )
     started = time.perf_counter()
     response = await async_client.post(
@@ -269,7 +269,7 @@ async def test_squatter_authenticator_and_links_are_cleared_before_the_owner_sig
     await db_async.commit()
 
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     await async_client.post(f"{BASE}/email-code/start", json={"email": victim})
     owner = await async_client.post(
         f"{BASE}/email-code/verify", json={"email": victim, "code": "123456"}
@@ -314,7 +314,7 @@ async def test_administrator_created_password_survives_the_owners_code(
         ),
     )
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     await async_client.post(f"{BASE}/email-code/start", json={"email": admin_made})
     await async_client.post(
         f"{BASE}/email-code/verify", json={"email": admin_made, "code": "123456"}
@@ -503,7 +503,8 @@ async def test_google_finish_retires_everything_a_squatter_held(
     db_async.expire_all()
     user = await db_async.get(User, user_id)
     assert user.email_verified_at is not None
-    assert user.totp_enabled is False and user.totp_secret is None
+    assert user.totp_enabled is False
+    assert user.totp_secret is None
     assert user.mfa_recovery_hashes == []
     assert user.known_device_keys == []
     assert user.password_setup_pending is True

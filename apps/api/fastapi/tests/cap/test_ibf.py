@@ -176,7 +176,8 @@ async def test_without_a_library_the_colour_is_still_suggested(
     assert result.percent == 80
     assert result.awareness_level == "4; red; Extreme"
     assert result.available is False
-    assert result.impacts == [] and result.response == ""
+    assert result.impacts == []
+    assert result.response == ""
     assert result.library_key is None
 
 
@@ -234,7 +235,8 @@ async def test_a_draft_library_is_ignored(profile_session: AsyncSession) -> None
     result = await ibf_suggest.suggest(
         profile_session, user, kind="flood", likelihood="Low", impact="Minor"
     )
-    assert result.available is False and result.library_key is None
+    assert result.available is False
+    assert result.library_key is None
 
 
 async def test_the_matrix_is_closed_to_users_without_a_reason_to_read_it(
@@ -352,7 +354,8 @@ async def test_an_alert_without_a_valid_likelihood_and_impact_needs_no_reason(
         )
     ).json()
     values = parameters(alert)
-    assert SUGGESTED_COLOUR not in values and OVERRIDE_REASON not in values
+    assert SUGGESTED_COLOUR not in values
+    assert OVERRIDE_REASON not in values
 
 
 async def test_the_approved_library_and_its_grid_decide_the_suggestion(

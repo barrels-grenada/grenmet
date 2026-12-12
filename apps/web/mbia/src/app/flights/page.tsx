@@ -1,8 +1,6 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import { FlightsPageBoard } from "@/components/flights-page-board";
-import { SectionHero } from "@/components/section-hero";
-import { loadFlightData } from "@/lib/live-flights";
+import { FlightsPageContent } from "@/components/flights-page-content";
 
 export const metadata: Metadata = {
   title: "Flight Information",
@@ -17,28 +15,14 @@ const HELP_LINKS = [
   { label: "Getting to the airport", href: "/travel/ground-transportation" },
 ];
 
-// Re-rendered at most every 30 minutes; the page stays statically cached.
-export const revalidate = 1800;
-
-export default async function FlightsPage() {
-  const data = await loadFlightData();
-  const isSample = data.source === "sample";
+export default function FlightsPage() {
   return (
     <>
-      <SectionHero
-        dek={
-          isSample
-            ? "Sample schedule, not live flights: example arrivals and departures for Maurice Bishop International Airport (GND) and Lauriston Airport, Carriacou (CRU)."
-            : "Recent aircraft movements at Maurice Bishop International Airport (GND), from OpenSky Network research data."
-        }
-        eyebrow="Flight Information"
-        title="Arrivals & departures"
-      />
-      <div className="mx-auto max-w-5xl px-4 py-12 lg:px-8">
-        <FlightsPageBoard data={data} />
+      <FlightsPageContent />
+      <div className="mx-auto max-w-5xl px-4 pt-10 pb-12 lg:px-8">
         <nav
           aria-label="Related travel information"
-          className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
         >
           {HELP_LINKS.map((link) => (
             <Link

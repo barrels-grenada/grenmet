@@ -187,7 +187,7 @@ export default async function GmsAlertsPage() {
   const gate = await requireDeskGate("/desk/escalations");
   if (gate.status === "refused") return <DeskRefused email={gate.email} />;
   if (!gate.permissions.read) return <NeedsReadAccess />;
-  if (!gate.permissions.create) {
+  if (!gate.permissions.escalate) {
     return <DeskRefused email={gate.email} />;
   }
   let products: PublicPublishedProduct[];

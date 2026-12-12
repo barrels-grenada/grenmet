@@ -1,18 +1,25 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { AGE_STUB } from "./age-stub.mjs";
 
 const WARNING_ANNOTATION = /::warning::/u;
 
+const ENCRYPTED_UPLOAD = /\.dump\.age s3:\/\/\S+\.dump\.age$/u;
+const INSTALL_HINT = /apt-get install -y age/u;
+const UNENCRYPTED = /unencrypted/u;
 const EREGISTER_UPLOAD = /aws s3 cp .*eregister_/u;
 const HEARTBEAT =
   "https://uptime.betterstack.com/api/v1/heartbeat/DoNotEcho123";
@@ -24,6 +31,7 @@ const workflow = readFileSync(
 const steps = workflow
   .split("      - name: ")
   .slice(1)
+  .filter((block) => block.includes("        run: |\n"))
   .map((block) => {
     const [name] = block.split("\n");
     const script = block
@@ -68,6 +76,7 @@ if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
         '#!/bin/bash\nprintf "aws %s\\n" "$*" >> "$TEST_LOG"\n',
         { mode: 0o700 }
       );
+      writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o700 });
       // Records that a heartbeat was sent, never the credential-bearing address.
       writeFileSync(
         join(bin, "curl"),
@@ -78,6 +87,12 @@ if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         BACKUP_DIR: backup,
+        RUNNER_TEMP: root,
+        GITHUB_RUN_ID: "42",
+        AGE_RECIPIENTS: new URL(
+          "../../infra/backups/age-recipients.txt",
+          import.meta.url
+        ).pathname,
         BACKUP_RETENTION_DAYS: "30",
         POSTGRES_USER: "test",
         AWS_ACCESS_KEY_ID: "test",
@@ -124,6 +139,21 @@ if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
         assert.equal((calls.match(/pg_restore/gu) || []).length, databaseCount);
         assert.ok(calls.includes("s3://existing-backups/production/"));
         assert.ok(calls.lastIndexOf("pg_restore") < calls.indexOf("aws s3 cp"));
+        // Only encrypted objects leave the host, and no plaintext dump stays behind.
+        const uploads = calls.match(/aws s3 cp \S+ \S+/gu) || [];
+        assert.equal(uploads.length, databaseCount);
+        for (const upload of uploads) {
+          assert.match(upload, ENCRYPTED_UPLOAD);
+        }
+        assert.deepEqual(
+          readdirSync(backup).filter((name) => name.endsWith(".dump")),
+          []
+        );
+        assert.equal(
+          readdirSync(backup).filter((name) => name.endsWith(".dump.age"))
+            .length,
+          databaseCount
+        );
       }
       // The heartbeat means "all seven databases are safe off the host": it is
       // sent once, last, and never for a failed or CMS-less backup.
@@ -213,4 +243,91 @@ test("backup heartbeat: a failed delivery warns but does not fail the finished b
   assert.equal(result.sent, true);
   assert.match(result.output, WARNING_ANNOTATION);
   assert.ok(!result.output.includes("DoNotEcho123"));
+});
+
+test("backup encryption: the first job step refuses to run without age and says how to install it", () => {
+  const step = steps.find((item) => item.name.startsWith("Require age"));
+  assert.ok(step, "an age preflight step is required");
+  assert.ok(
+    workflow.indexOf(step.name) < workflow.indexOf("- name: Backup app_prod")
+  );
+  const root = mkdtempSync(join(tmpdir(), "production-backup-"));
+  try {
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    // Only grep is reachable, so `age` is genuinely absent.
+    symlinkSync("/usr/bin/grep", join(bin, "grep"));
+    const result = spawnSync("/bin/bash", ["-c", step.script], {
+      env: {
+        PATH: bin,
+        AGE_RECIPIENTS: new URL(
+          "../../infra/backups/age-recipients.txt",
+          import.meta.url
+        ).pathname,
+      },
+      encoding: "utf8",
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, INSTALL_HINT);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("backup encryption: an empty recipients file stops the backup", () => {
+  const step = steps.find((item) => item.name.startsWith("Require age"));
+  const root = mkdtempSync(join(tmpdir(), "production-backup-"));
+  try {
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "age"), "#!/bin/bash\nexit 0\n", { mode: 0o700 });
+    symlinkSync("/usr/bin/grep", join(bin, "grep"));
+    const recipients = join(root, "recipients.txt");
+    writeFileSync(recipients, "# nothing here\n");
+    const result = spawnSync("/bin/bash", ["-c", step.script], {
+      env: { PATH: bin, AGE_RECIPIENTS: recipients },
+      encoding: "utf8",
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, UNENCRYPTED);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("backup encryption: cleanup removes only this run's plaintext, never retained dumps", () => {
+  const step = steps.find((item) => item.name === "Remove plaintext dumps");
+  assert.ok(step);
+  const root = mkdtempSync(join(tmpdir(), "production-backup-"));
+  try {
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "docker"), "#!/bin/bash\nexit 0\n", {
+      mode: 0o700,
+    });
+    const backups = join(root, "backups");
+    mkdirSync(backups);
+    const retained = join(backups, "app_prod_20260101_020000.dump");
+    const mine = join(backups, "app_prod_20261210_020000.dump");
+    const keptEncrypted = join(backups, "app_prod_20261210_020000.dump.age");
+    for (const file of [retained, mine, keptEncrypted])
+      writeFileSync(file, "x");
+    writeFileSync(join(root, "backup-plaintext-42.list"), `${mine}\n`);
+    const result = spawnSync("bash", ["-c", step.script], {
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        BACKUP_DIR: backups,
+        RUNNER_TEMP: root,
+        GITHUB_RUN_ID: "42",
+      },
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!existsSync(mine));
+    assert.ok(existsSync(retained), "retained dumps must survive the cleanup");
+    assert.ok(existsSync(keptEncrypted));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

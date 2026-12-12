@@ -1,6 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import Page from "./page";
+
+vi.mock("@/components/wxproducts/data-export", () => ({
+  DataExport: () => null,
+}));
 
 const LIVE_REGISTER = /live hourly observation register for station 78958/u;
 const DRAFT_ONLY = /Operational transmission is not available/u;

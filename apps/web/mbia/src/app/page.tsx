@@ -12,11 +12,10 @@ import {
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { FlightBoard } from "@/components/flight-board";
+import { HomeFlightBoard } from "@/components/home-flight-board";
 import { getNews } from "@/lib/content";
 import { formatDate } from "@/lib/content-utils";
 import { env } from "@/lib/env";
-import { loadFlightData } from "@/lib/live-flights";
 import { QUICK_TASKS } from "@/lib/nav";
 
 const QUICK_TASK_ICONS = [PlaneLanding, PlaneTakeoff, CarFront, Armchair];
@@ -405,21 +404,12 @@ function BusinessBand() {
   );
 }
 
-// Re-rendered at most every 30 minutes; the page stays statically cached.
-export const revalidate = 1800;
-
-export default async function HomePage() {
-  const data = await loadFlightData();
+export default function HomePage() {
   return (
     <>
       <Hero />
       <div className="relative z-10 mx-auto -mt-24 max-w-5xl px-4 lg:px-8">
-        <FlightBoard
-          compact
-          fetchedAt={data.fetchedAt}
-          flights={data.flights}
-          source={data.source}
-        />
+        <HomeFlightBoard />
       </div>
       <div className="py-16">
         <QuickTasks />

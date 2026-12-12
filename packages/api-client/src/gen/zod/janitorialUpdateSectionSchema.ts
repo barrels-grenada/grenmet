@@ -8,7 +8,10 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialSectionSchema } from "./janitorialSectionSchema.js";
 import { sectionUpdateSchema } from "./sectionUpdateSchema.js";
 
-export const janitorialUpdateSectionPathSectionIdSchema = z.int();
+export const janitorialUpdateSectionPathSectionIdSchema = z
+  .int()
+  .min(1)
+  .max(2147483647);
 
 export const janitorialUpdateSectionStatus200Schema = janitorialSectionSchema;
 
@@ -51,5 +54,5 @@ export const janitorialUpdateSectionErrorSchema = z.union([
 export const janitorialUpdateSectionBodySchema = sectionUpdateSchema;
 
 export const janitorialUpdateSectionPathSchema = z.object({
-  section_id: z.int(),
+  section_id: z.int().min(1).max(2147483647),
 });

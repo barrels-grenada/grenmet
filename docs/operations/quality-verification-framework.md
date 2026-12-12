@@ -1,8 +1,8 @@
 # Quality Management and Verification Framework
 
-**Status:** Draft  
+**Status:** Draft framework (targets not yet adopted by the client)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-12
+**Last updated:** 2026-12-11  
 
 The targets below are proposed operational goals, not WMO-mandated thresholds
 or evidence that collection and scoring are implemented. The
@@ -155,7 +155,7 @@ These metrics are required for ICAO quality management system compliance.
 
 | Metric | Target | Collection method |
 |---|---|---|
-| Public website uptime | ≥ 99.5% | Uptime monitoring (e.g. UptimeRobot) |
+| Public website uptime | ≥ 99.5% | Better Stack uptime monitors ([analytics and monitoring](analytics-monitoring.md)) |
 | CAP feed uptime | ≥ 99.9% | Endpoint monitoring |
 | API uptime | ≥ 99.5% | Endpoint monitoring |
 | Admin dashboard uptime | ≥ 99% | Internal monitoring |

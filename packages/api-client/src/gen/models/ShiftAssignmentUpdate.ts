@@ -6,12 +6,23 @@
 import type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./JanitorialShiftAssignmentPropertiesStatusEnum.js";
 
 export type ShiftAssignmentUpdate = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   shiftPatternId: number;
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   zoneId: number;
   status: JanitorialShiftAssignmentPropertiesStatusEnum;
   note?: string | null;
   /**
    * @minimum 1
+   * @maximum 2147483647
    * @type integer
    */
   expectedRevision: number;

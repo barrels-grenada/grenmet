@@ -1,7 +1,7 @@
 /** The word the person types to confirm. Shown on the page, checked on the server too. */
 export const DELETE_CONFIRMATION = "DELETE";
 
-/** The API's stable code for "sign in again first" (a sign-in older than 10 minutes). */
+/** The API's stable code for "confirm it's you first" (a sign-in and confirmation older than 10 minutes). */
 export const RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required";
 
 /** Form field names, shared by the form and the server action. */
@@ -15,7 +15,19 @@ export const ERASE_FIELD = "erase_business_contacts";
 export type DeleteAccountState =
   | { readonly status: "idle" }
   | { readonly status: "error"; readonly message: string }
-  | { readonly status: "reauth"; readonly message: string };
+  | {
+      /** The sign-in is too old: show "Confirm it's you" on the page (#3083). */
+      readonly status: "reauth";
+      readonly message: string;
+      /** The proof this account needs: a password or an emailed code, and a code from the app. */
+      readonly hasPassword: boolean;
+      readonly twoStep: boolean;
+    };
+
+/** What "Confirm it's you" came to. Never carries anything but a sentence. */
+export type ConfirmResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly message: string };
 
 export const DELETE_IDLE: DeleteAccountState = { status: "idle" };
 
@@ -37,5 +49,6 @@ export const REMOVED = [
 export const KEPT = [
   "An anonymous record that the account existed, so bookings, tickets, rewards and the audit trail stay consistent. It carries no name, email or phone number.",
   "Each business you booked or bought from keeps its own record of you, no longer linked to your account, unless you ask below for those records to be erased too.",
+  "A record that you agreed to our Terms and Privacy Notice: which version, and when. It is linked only to the anonymous account record, carries no name, email or phone number, and is our proof of the agreement.",
   "If you worked for an organisation on Barrels: employment, pay, leave and attendance records, which the law requires. Your date of birth and address are kept with them for six years after the employment ended; other contact details are removed.",
 ] as const;

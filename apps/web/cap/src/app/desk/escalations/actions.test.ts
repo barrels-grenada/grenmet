@@ -38,7 +38,7 @@ const STAFF = {
   accessToken: "token-abc",
   email: "forecaster@example.org",
   name: "Forecaster",
-  permissions: { create: true, read: true } as never,
+  permissions: { escalate: true, read: true } as never,
   status: "staff",
   userId: "u1",
 };
@@ -70,7 +70,7 @@ describe("raiseToWarningAction", () => {
   it("refuses an account that cannot create warnings", async () => {
     mocks.getDeskGate.mockResolvedValue({
       ...STAFF,
-      permissions: { create: false, read: true },
+      permissions: { escalate: false, read: true },
     });
     const outcome = await raiseToWarningAction(VALID);
     expect(outcome).toMatchObject({ ok: false, error: { status: 403 } });

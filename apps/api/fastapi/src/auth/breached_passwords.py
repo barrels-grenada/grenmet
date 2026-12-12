@@ -75,27 +75,29 @@ def _appears(range_body: str, suffix: str) -> bool:
 async def _range_answer(prefix: str) -> tuple[int, str]:
     """The status and the body of the range answer, read at most ``MAX_BODY_BYTES``."""
     async with asyncio.timeout(TIMEOUT_SECONDS):
-        async with httpx.AsyncClient(
-            timeout=TIMEOUT_SECONDS,
-            transport=_transport,
-            follow_redirects=False,
-            trust_env=False,
-        ) as client:
-            async with client.stream(
+        async with (
+            httpx.AsyncClient(
+                timeout=TIMEOUT_SECONDS,
+                transport=_transport,
+                follow_redirects=False,
+                trust_env=False,
+            ) as client,
+            client.stream(
                 "GET",
                 RANGE_URL.format(prefix=prefix),
                 headers={"Add-Padding": "true"},
-            ) as response:
-                chunks: list[bytes] = []
-                size = 0
-                async for chunk in response.aiter_bytes():
-                    size += len(chunk)
-                    if size > MAX_BODY_BYTES:
-                        raise _BodyTooLargeError
-                    chunks.append(chunk)
-                return response.status_code, b"".join(chunks).decode(
-                    "ascii", errors="replace"
-                )
+            ) as response,
+        ):
+            chunks: list[bytes] = []
+            size = 0
+            async for chunk in response.aiter_bytes():
+                size += len(chunk)
+                if size > MAX_BODY_BYTES:
+                    raise _BodyTooLargeError
+                chunks.append(chunk)
+            return response.status_code, b"".join(chunks).decode(
+                "ascii", errors="replace"
+            )
 
 
 async def refuse_if_breached(password: str) -> None:

@@ -6,7 +6,7 @@
 import * as z from "zod";
 
 export const twoFactorDisableRequestSchema = z.object({
-  code: z.string().min(6).max(64),
+  code: z.union([z.string().min(6).max(64), z.null()]).optional(),
   password: z.union([z.string().min(8).max(128), z.null()]).optional(),
   email_code: z.union([z.string().max(16), z.null()]).optional(),
 });

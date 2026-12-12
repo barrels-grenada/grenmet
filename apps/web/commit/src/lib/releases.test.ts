@@ -93,6 +93,7 @@ describe("sitemapEntries", () => {
     ]);
     expect(entries).toEqual([
       { url: "https://commit.barrels.gd", lastModified: "2026-11-02" },
+      { url: "https://commit.barrels.gd/changes", lastModified: "2026-11-02" },
       {
         url: "https://commit.barrels.gd/releases/v1-1-0",
         lastModified: "2026-11-02",
@@ -102,5 +103,16 @@ describe("sitemapEntries", () => {
         lastModified: "2026-10-27",
       },
     ]);
+  });
+
+  it("adds a page for each app that has entries", () => {
+    const entries = sitemapEntries(
+      "https://commit.barrels.gd",
+      [post("v1-1-0", "2026-11-02")],
+      ["bookings"]
+    );
+    expect(entries.map((entry) => entry.url)).toContain(
+      "https://commit.barrels.gd/apps/bookings"
+    );
   });
 });

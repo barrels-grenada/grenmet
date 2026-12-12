@@ -21,6 +21,11 @@ const WXWATCH_STALE = /wxwatch: .*limit/u;
 const NO_DUMP = /app_prod: no backup found/u;
 const NO_CREDS = /not available to the deploy runner \(missing: bucket name/u;
 const LIST_FAILED = /listing the backup bucket failed \(aws exit 255\)/u;
+const ALERT_LIMIT = /DEPLOY_BACKUP_MAX_AGE_HOURS: "20"/u;
+const ALERT_UNEXPECTED_CODE =
+  /steps\.gate\.outputs\.code != '0' && steps\.gate\.outputs\.code != '10' && steps\.gate\.outputs\.code != '11'/u;
+const ALERT_DISPATCH = /gh workflow run backup-database\.yml --ref main/u;
+const BACKUP_FALLBACK_CRON = /cron: "0 14 \* \* \*"/u;
 const STAGING_NOTE = /staging: not checked/u;
 const SECRET = "gate-secret-marker-must-not-leak";
 
@@ -29,10 +34,12 @@ function stamp(date) {
   return `${date.getUTCFullYear()}${p(date.getUTCMonth() + 1)}${p(date.getUTCDate())}_${p(date.getUTCHours())}${p(date.getUTCMinutes())}${p(date.getUTCSeconds())}`;
 }
 
-function keysFor(ageHours, names = DATABASES) {
+function keysFor(ageHours, names = DATABASES, suffix = ".dump") {
   const when = new Date(Date.now() - ageHours * 3_600_000);
   const day = `${when.getUTCFullYear()}/${String(when.getUTCMonth() + 1).padStart(2, "0")}/${String(when.getUTCDate()).padStart(2, "0")}`;
-  return names.map((name) => `production/${day}/${name}_${stamp(when)}.dump`);
+  return names.map(
+    (name) => `production/${day}/${name}_${stamp(when)}${suffix}`
+  );
 }
 
 /** Runs backup-gate.py with a fake `aws` that lists the given keys (or fails). */
@@ -74,6 +81,14 @@ test("fresh backups of every required database pass", () => {
   const result = runGate({ keys: keysFor(3) });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, FRESH_LINE);
+});
+
+test("encrypted .dump.age backups count as fresh (#2356)", () => {
+  const result = runGate({ keys: keysFor(3, DATABASES, ".dump.age") });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, FRESH_LINE);
+  const stale = runGate({ keys: keysFor(40, DATABASES, ".dump.age") });
+  assert.equal(stale.status, 10);
 });
 
 test("a backup older than the limit is stale (exit 10) and names the database", () => {
@@ -148,12 +163,12 @@ test("the stale alert workflow runs the gate at 20 hours and the backup has a fa
     new URL("../../.github/workflows/backup-stale-alert.yml", import.meta.url),
     "utf8"
   );
-  assert.match(alert, /DEPLOY_BACKUP_MAX_AGE_HOURS: "20"/u);
-  assert.match(alert, /steps\.gate\.outputs\.code != '0' && steps\.gate\.outputs\.code != '10' && steps\.gate\.outputs\.code != '11'/u);
-  assert.match(alert, /gh workflow run backup-database\.yml --ref main/u);
+  assert.match(alert, ALERT_LIMIT);
+  assert.match(alert, ALERT_UNEXPECTED_CODE);
+  assert.match(alert, ALERT_DISPATCH);
   const backup = readFileSync(
     new URL("../../.github/workflows/backup-database.yml", import.meta.url),
     "utf8"
   );
-  assert.match(backup, /cron: "0 14 \* \* \*"/u);
+  assert.match(backup, BACKUP_FALLBACK_CRON);
 });

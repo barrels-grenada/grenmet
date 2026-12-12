@@ -31,8 +31,30 @@ jobs:
     env:
       BACKUP_RETENTION_DAYS: 30
       BACKUP_DIR: /var/backups/grenmet
+      # Public age recipient (#2356). The private key is held offline by the owner.
+      AGE_RECIPIENTS: ${{ github.workspace }}/infra/backups/age-recipients.txt
 
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: infra/backups
+
+      # Off-site dumps are encrypted with age before upload (#2356). Never fall back
+      # to a plaintext upload: without age the job stops here, before any dump.
+      - name: Require age and the backup recipient
+        run: |
+          set -euo pipefail
+          if ! command -v age >/dev/null; then
+            echo "::error::age is not installed on this runner, so no backup can be encrypted and none is uploaded. One-time owner step on the runner host: sudo apt-get install -y age" >&2
+            exit 1
+          fi
+          if ! grep -Eq '^age1[0-9a-z]+$' "$AGE_RECIPIENTS"; then
+            echo "::error::No age recipient found in infra/backups/age-recipients.txt; refusing to upload an unencrypted backup" >&2
+            exit 1
+          fi
+          age --version
+
       # scripts/production/postgres-major-upgrade.sh keeps this marker until its data
       # checks, restart and smoke checks pass: never back up an unchecked database.
       - name: Refuse during an unfinished PostgreSQL major upgrade
@@ -66,6 +88,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="app_prod_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d app_prod \
@@ -107,6 +131,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="wxwatch_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d wxwatch \
@@ -148,6 +174,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="wxproducts_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d wxproducts \
@@ -189,6 +217,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="janitorial_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d janitorial \
@@ -230,6 +260,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="transport_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d transport \
@@ -270,6 +302,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="eregister_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d eregister \
@@ -311,6 +345,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="gms_cms_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d gms_cms \
@@ -370,11 +406,19 @@ jobs:
             local object_key
 
             filename=$(basename "$backup_path")
-            object_key="production/$UPLOAD_DATE/$filename"
+            encrypted_path="$backup_path.age"
+            object_key="production/$UPLOAD_DATE/$filename.age"
 
             [ -f "$backup_path" ] && [ -s "$backup_path" ] || { echo "$filename missing or empty" && exit 1; }
 
-            aws s3 cp "$backup_path" "s3://$DO_SPACES_BUCKET/$object_key" \
+            # Encrypt to the public recipient; only the .age file is ever uploaded.
+            rm -f "$encrypted_path" "$encrypted_path.partial"
+            age -R "$AGE_RECIPIENTS" -o "$encrypted_path.partial" "$backup_path"
+            [ -s "$encrypted_path.partial" ] && [ "$(head -n 1 "$encrypted_path.partial")" = "age-encryption.org/v1" ] || { echo "age did not produce an encrypted $filename" && exit 1; }
+            chmod 640 "$encrypted_path.partial"
+            mv "$encrypted_path.partial" "$encrypted_path"
+
+            aws s3 cp "$encrypted_path" "s3://$DO_SPACES_BUCKET/$object_key" \
               --endpoint-url "$DO_SPACES_ENDPOINT" \
               --only-show-errors
 
@@ -383,7 +427,8 @@ jobs:
               --key "$object_key" \
               --endpoint-url "$DO_SPACES_ENDPOINT" >/dev/null
 
-            echo "Uploaded $filename to s3://$DO_SPACES_BUCKET/$object_key"
+            rm -f "$backup_path"
+            echo "Uploaded $filename.age to s3://$DO_SPACES_BUCKET/$object_key"
           }
 
           upload_backup "$APP_BACKUP_PATH"
@@ -396,28 +441,50 @@ jobs:
             upload_backup "$CMS_BACKUP_PATH"
           fi
 
+      # A failed dump, check or upload must not leave a plaintext dump on the host,
+      # nor one inside the database container.
+      - name: Remove plaintext dumps
+        if: always()
+        run: |
+          # Only the files this run wrote: never the dumps retained from earlier days.
+          list="${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
+          if [ -f "$list" ]; then
+            while IFS= read -r plaintext; do
+              rm -f -- "$plaintext"
+            done < "$list"
+            rm -f "$list"
+          fi
+          docker exec -i grenmet-db-1 rm -f /tmp/backup.dump /tmp/verify.dump || true
+
       # ── Retention & summary ──────────────────────────────────────────────────────
 
       - name: Remove old backups
         run: |
           find "$BACKUP_DIR" -name "app_prod_*.dump" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
+          find "$BACKUP_DIR" -name "app_prod_*.dump.age" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
           find "$BACKUP_DIR" -name "wxwatch_*.dump" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
+          find "$BACKUP_DIR" -name "wxwatch_*.dump.age" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
           find "$BACKUP_DIR" -name "wxproducts_*.dump" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
+          find "$BACKUP_DIR" -name "wxproducts_*.dump.age" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
           find "$BACKUP_DIR" -name "janitorial_*.dump" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
+          find "$BACKUP_DIR" -name "janitorial_*.dump.age" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
           find "$BACKUP_DIR" -name "transport_*.dump" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
+          find "$BACKUP_DIR" -name "transport_*.dump.age" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
           find "$BACKUP_DIR" -name "eregister_*.dump" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
+          find "$BACKUP_DIR" -name "eregister_*.dump.age" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
           find "$BACKUP_DIR" -name "gms_cms_*.dump" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
+          find "$BACKUP_DIR" -name "gms_cms_*.dump.age" -type f -mtime +$BACKUP_RETENTION_DAYS -delete
           echo "Remaining backups:"
-          ls -lah "$BACKUP_DIR"/*.dump 2>/dev/null || echo "(none)"
+          ls -lah "$BACKUP_DIR"/*.dump.age 2>/dev/null || echo "(none)"
 
       - name: Summary
         run: |
-          echo "app_prod:   $(du -h "$APP_BACKUP_PATH" | cut -f1)"
-          echo "wxwatch:    $(du -h "$WXWATCH_BACKUP_PATH" | cut -f1)"
-          echo "wxproducts: $(du -h "$WXPRODUCTS_BACKUP_PATH" | cut -f1)"
-          echo "janitorial: $(du -h "$JANITORIAL_BACKUP_PATH" | cut -f1)"
-          echo "transport:  $(du -h "$TRANSPORT_BACKUP_PATH" | cut -f1)"
-          echo "eregister:  $(du -h "$EREGISTER_BACKUP_PATH" | cut -f1)"
+          echo "app_prod:   $(du -h "$APP_BACKUP_PATH.age" | cut -f1)"
+          echo "wxwatch:    $(du -h "$WXWATCH_BACKUP_PATH.age" | cut -f1)"
+          echo "wxproducts: $(du -h "$WXPRODUCTS_BACKUP_PATH.age" | cut -f1)"
+          echo "janitorial: $(du -h "$JANITORIAL_BACKUP_PATH.age" | cut -f1)"
+          echo "transport:  $(du -h "$TRANSPORT_BACKUP_PATH.age" | cut -f1)"
+          echo "eregister:  $(du -h "$EREGISTER_BACKUP_PATH.age" | cut -f1)"
           echo "Retention: $BACKUP_RETENTION_DAYS days"
 
       # ── Monitoring ───────────────────────────────────────────────────────────────

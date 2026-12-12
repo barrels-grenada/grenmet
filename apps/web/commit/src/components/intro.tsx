@@ -62,6 +62,9 @@ export function Intro() {
         <IconLink className="flex-none" href={RELEASES_URL} icon={GitHubIcon}>
           Releases
         </IconLink>
+        <IconLink className="flex-none" href="/changes">
+          All changes
+        </IconLink>
         <IconLink className="flex-none" href="/feed.xml" icon={FeedIcon}>
           RSS
         </IconLink>

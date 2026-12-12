@@ -1,5 +1,6 @@
 """Exercise fresh installation and non-destructive Drizzle adoption on real DBs."""
 
+import itertools
 import json
 import os
 import subprocess
@@ -10,7 +11,8 @@ from uuid import uuid4
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import text
+from sqlalchemy import DDL, column, delete, func, select, text, update
+from sqlalchemy import table as sql_table
 from sqlalchemy.engine import Engine
 
 from alembic import command
@@ -158,7 +160,7 @@ def test_wxproducts_migrations_form_one_chain_with_a_single_head() -> None:
     assert len(heads) == 1, heads
     # Ancestry, not the head's name: a new migration must not break this test.
     revisions = list(script.walk_revisions())
-    for newer, older in zip(revisions, revisions[1:], strict=False):
+    for newer, older in itertools.pairwise(revisions):
         assert newer.down_revision == older.revision, newer.revision
     assert revisions[-1].down_revision is None
     chain = {rev.revision for rev in revisions}
@@ -299,9 +301,11 @@ def test_tropical_system_changes_refuse_update_delete_and_truncate(
         "DELETE FROM tropical_system_changes",
         "TRUNCATE tropical_system_changes",
     ):
-        with pytest.raises(DBAPIError, match="append-only"):
-            with fresh_weather_engine.begin() as connection:
-                connection.execute(text(statement))
+        with (
+            pytest.raises(DBAPIError, match="append-only"),
+            fresh_weather_engine.begin() as connection,
+        ):
+            connection.execute(text(statement))
     with fresh_weather_engine.connect() as connection:
         assert (
             connection.execute(
@@ -354,3 +358,95 @@ def test_0006_downgrade_removes_the_trail_guard(fresh_weather_engine: Engine) ->
             text("UPDATE tropical_system_changes SET reason = 'ok'")
         )
         assert updated.rowcount == 1
+
+
+@pytest.mark.parametrize(
+    "table", ["authored_product_revisions", "aviation_draft_revisions"]
+)
+def test_revision_trails_refuse_update_delete_and_truncate(
+    fresh_weather_engine: Engine, table: str
+) -> None:
+    """The weather revision trails are append-only in the database (#2906)."""
+    from sqlalchemy.exc import DBAPIError
+
+    migrate(fresh_weather_engine)
+    product, draft = uuid4(), uuid4()
+    with fresh_weather_engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO authored_products(id,kind,draft,revision) "
+                "VALUES (:id,'morning','{}',1)"
+            ),
+            {"id": product},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO authored_product_revisions (product_id, revision, "
+                "action, content, actor_id, actor_name, change_summary) "
+                "VALUES (:id, 1, 'draft', '{}', 'a', 'A', 's')"
+            ),
+            {"id": product},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO aviation_drafts(id,kind,station,content,revision,"
+                "actor_id,actor_name,updated_at) "
+                "VALUES (:id,'METAR','TGPY','{}',1,'a','A',now())"
+            ),
+            {"id": draft},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO aviation_draft_revisions(draft_id,revision,content,"
+                "actor_id,actor_name,recorded_at) "
+                "VALUES (:id,1,'{}','a','A',now())"
+            ),
+            {"id": draft},
+        )
+    trail = sql_table(table, column("actor_name"))
+    for statement in (
+        update(trail).values(actor_name="edited"),
+        delete(trail),
+        DDL("TRUNCATE %(table)s CASCADE", context={"table": table}),
+    ):
+        with (
+            pytest.raises(DBAPIError, match="append-only"),
+            fresh_weather_engine.begin() as connection,
+        ):
+            connection.execute(statement)
+    with fresh_weather_engine.connect() as connection:
+        assert (
+            connection.execute(select(func.count()).select_from(trail)).scalar_one()
+            == 1
+        )
+
+
+def test_0007_downgrade_removes_the_revision_guards(
+    fresh_weather_engine: Engine,
+) -> None:
+    migrate(fresh_weather_engine)
+    config = Config(str(ROOT / "src/wxproducts/alembic.ini"))
+    config.attributes["expected_database"] = fresh_weather_engine.url.database
+    with fresh_weather_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "wxproducts_0006")
+    with fresh_weather_engine.connect() as connection:
+        assert (
+            connection.execute(
+                text(
+                    "SELECT count(*) FROM pg_trigger WHERE tgname LIKE "
+                    "'authored_product_revisions_append_only%' OR tgname LIKE "
+                    "'aviation_draft_revisions_append_only%'"
+                )
+            ).scalar_one()
+            == 0
+        )
+        assert (
+            connection.execute(
+                text(
+                    "SELECT count(*) FROM pg_proc WHERE proname LIKE "
+                    "'%revisions_append_only'"
+                )
+            ).scalar_one()
+            == 0
+        )

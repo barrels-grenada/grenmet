@@ -1,0 +1,180 @@
+# ADR-0086: One front door: every app signs in at auth.barrels.gd
+
+## Status
+
+Accepted 11 Dec 2026 (owner decision, #3611). Step 1 built: public clients and
+PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. Step 2
+built for Salesbus (#3611): it is the first public client and keeps everyday
+session lengths; Shop Keeper, Janitor and the Events Scanner have not switched. Amends
+[ADR-0016](0016-app-scoped-accounts-and-sessions.md) (an app can be a public
+client), [ADR-0017](0017-single-sign-on-handoff.md) (decision 3: "Apps without a
+secret don't take part") and
+[ADR-0061](0061-browser-only-app-sign-in.md) (decision 1: browser-only apps sign
+in from their own pages; its option 2 is now chosen). Everything in those records
+that is not named here still holds. Related: ADR-0063 (registered tills keep
+device sign-in), ADR-0082 (passkeys), #3608, #3609.
+
+## Context
+
+Web apps with a server sign in at `auth.barrels.gd` and receive a one-use code
+that their server redeems with a client secret (ADR-0017). The phone apps
+(Salesbus, Shop Keeper, Janitor, Events Scanner) have no server, so ADR-0061
+gave each its own sign-in screens on the existing `/auth/apps/{app}/*` routes.
+That means four copies of the sign-in screen, session handling and second-step
+screen, a different look and method order from the web apps, no passkey,
+Google sign-in or "Continue as" in the phone apps, and the account's sign-in
+page never learns which app the person is opening. ADR-0061 rejected option 2
+(a handoff that needs no secret) as more moving parts; the owner has now
+decided that one front door is worth it.
+
+## Decision
+
+1. **Every app signs in at `auth.barrels.gd`, phone apps included.** A phone app
+   starts the ADR-0017 handoff and returns with a code. Its own sign-in screens
+   are removed as each app switches (step 2). Supersedes the own-pages sign-in in
+   ADR-0061 decision 1.
+2. **Phone apps are public clients using PKCE.** They hold no client secret. An
+   `AppDefinition` may be `public_client` with exact registered `redirect_uris`.
+   For these apps the handoff start needs a `code_challenge` (method `S256`
+   only) and a registered `redirect_uri`, and the redeem needs the matching
+   `code_verifier` and the same `redirect_uri`, with no `client_secret`.
+   Confidential clients (web apps with a server) are unchanged.
+3. **Session length and "Continue as"** (built in later steps, not here): phone
+   apps keep people signed in like everyday apps (30 days absolute, 14 days idle)
+   instead of ending with the tab; the Events Scanner stays at 12 hours
+   (privileged); registered tills keep device sign-in (ADR-0063);
+   `auth.barrels.gd` offers "Continue as <name>" for everyday apps, while staff
+   tools still ask for a fresh code.
+
+## Security design
+
+- **Same code as today.** One-use, 60 seconds, hashed, stored as an
+  `AuthChallenge` bound to the app, the `state` (digest), the source account
+  session, and now the PKCE challenge and the redirect URI.
+- **PKCE, S256 only.** The challenge is base64url(SHA-256(verifier)), 43
+  characters. `plain` and a missing challenge are refused at the start; a missing
+  verifier is refused at redeem before the code is touched (as a wrong secret
+  is today); a wrong verifier, state, redirect URI or app spends the code, so it
+  cannot be retried. Comparisons are constant time.
+- **Exact redirect URIs.** The registry holds them (https, no query or fragment;
+  `http` only for localhost). The request value must equal one entry, with no
+  prefix, wildcard, trailing slash or case folding. The redirect goes to the
+  value the API returns, never to one `auth` computes. A redirect URI is never
+  taken from the request for a confidential client.
+- **No new reach.** Public clients are scope `app` only (never staff). The same
+  eligibility, join-on-redeem, authenticator, privileged-MFA and absolute-lifetime
+  rules apply, because the redeem shares the confidential path after the proof.
+  Only an account session (not an app session) can start a handoff.
+- **Interception.** The code travels in the browser's address. A stolen code is
+  useless without the verifier, which stays in the app's per-tab storage and goes
+  only to the API over TLS. State ties the return to the tab that started it and
+  is checked and cleared once.
+- **The return address is scrubbed (requirement for every app that signs in this
+  way).** Until it is redeemed the code in the address is a bearer secret: anyone
+  who can send a signed-in person a `/continue` link with their own challenge and
+  the registered redirect URI gets a code issued silently, and whoever reads the
+  address on the return page (error reporting, analytics, an extension) could
+  redeem it. So on every return that carries `code` or `error`, valid or not, the
+  app replaces the address in the history with a cleaned one (`code`, `state`,
+  `error` and `error_description` removed) before any request, error report or
+  analytics event, and never logs or reports the address. `readCallback` in
+  `packages/pwa-kit` enforces this by requiring a `replaceUrl` callback it calls
+  before returning, and each app's tests assert it.
+- **Rate limits and CORS.** The redeem keeps `60/minute` keyed by
+  `handoff_redeem_address`; the start keeps `60/minute`. No CORS origin is added:
+  a phone app's origin is already allowed for its own sign-in routes (ADR-0061).
+- **Registration.** `AppDefinition` refuses, at construction, a public client
+  with a secret, with no redirect URIs, in staff scope, or with a redirect URI
+  that carries credentials (`user:pass@`), a query or a fragment, is not https on
+  the app's own origin (`url`), or is `http` loopback outside the `local`
+  environment. A code issued to a public client is refused by a confidential
+  redeem of the same app, so a registry change cannot downgrade a live code.
+- **Redeem reply.** The same `SessionLoginResponse` the email-code verify
+  returns, so each app's session handling (ADR-0061 decision 2) stays as it is
+  until a later step changes lifetimes.
+
+## Session token storage in the phone apps (step 2, Salesbus)
+
+Decision 3 asks for 30 days absolute and 14 idle. ADR-0061 kept the session
+token in `sessionStorage` so closing the tab ended it, and the longer lifetime
+means nothing if a phone that kills the home-screen app each day loses the
+token, so a switched app keeps the **session token in `localStorage`**. The
+**access token stays in memory** (15 minutes) and nothing goes in a URL,
+IndexedDB or a cache. The reasoning:
+
+- The server owns the lifetime: absolute 30 days, idle 14 days, ended on
+  revocation or sign-out everywhere, and carried through every refresh.
+- The token rotates on every refresh and a replay of an old one ends the session
+  (#3047), so a copy taken from storage stops working the first time the real app
+  refreshes, and the thief is not silently kept.
+- The exposure is script reading `localStorage`: the app is static with no
+  third-party scripts and a strict CSP without `unsafe-inline`
+  (`pwa-kit-pages-headers`), and the return address is cleaned so no code is
+  left to read.
+- A person who loses a phone ends the session from `account.barrels.gd`
+  ("Sign out everywhere"), as for any other app.
+
+The sign-in attempt (verifier, state) stays in `sessionStorage` for the round
+trip and is removed on the first read of any return. Shop Keeper, Janitor and
+the Events Scanner follow the same rule when they switch, except the Events
+Scanner, which stays at 12 hours (privileged) and keeps `sessionStorage`.
+
+## Sign-out on a shared phone: `prompt=login`
+
+Sign out in a phone app ends only that app's session, but `auth.barrels.gd`
+keeps its own account session (30 days, 14 idle). Without more, the next person
+holding a shared van phone would tap "Sign in with Barrels" and the handoff would
+issue a code silently, so they would become the previous driver with no
+credential (before this ADR a fresh emailed code was needed). So:
+
+- **The app asks for a fresh credential.** Sign out sets a not-secret flag in the
+  app; while it is set the sign-in address carries `prompt=login`, and the flag
+  is cleared when the next sign-in is adopted. The `pwa-kit` client takes
+  `freshCredential` for this.
+- **auth honours it.** `/continue` with `prompt=login` never issues a code on the
+  live account session. It shows "Sign in again to continue" with one button;
+  that ends this browser's account session only (other devices keep theirs) and
+  returns through the sign-in page to `/continue` **without** the prompt, so the
+  code is issued after a fresh credential and the loop ends. With no account
+  session, `/continue` goes to sign-in and drops the prompt. Any other value of
+  `prompt` is ignored.
+- **Sign out also reaches the account session (round 2).** Ending only the app
+  session leaves the previous person's account session on the phone, usable
+  from auth.barrels.gd or any other Barrels app there, and removing `prompt=login`
+  from an address would sign in silently. So when the phone is online the app's
+  Sign out continues to `auth.barrels.gd/signed-out?app=<key>&device=1`
+  (ADR-0017's page for an app's Log out). It says in plain words that the phone is
+  still signed in to the Barrels account and offers a button, "Sign out of
+  Barrels on this phone", a server action that ends this browser's account
+  session only (never a bare GET); "Stay signed in" leaves it. The `prompt=login`
+  flag stays as the fallback for an offline sign-out or a person who skips the
+  button. The page only looks up the label of a registry-shaped app key.
+- **Everyday sign-ins are unchanged.** Without the flag, a signed-in person is
+  handed straight back; the owner's "Continue as <name>" (build step 3) belongs
+  to that path and does not apply after a sign-out.
+- The flag is a hint from the app, not an enforcement: a person can drop it from
+  the address, which only matters to someone who already holds the phone and its
+  live account session. Ending the account session on sign-out for every app is
+  a later decision.
+
+Two instances of an app (a second tab, or the installed app beside the browser)
+share the `localStorage` session token. Each refresh replaces it, so an instance
+re-reads the stored token under a Web Lock before it refreshes and follows
+`storage` events; otherwise a stale copy would be replayed and the server would
+end the session as a reuse. A pasted `?code=` or `?error=` while signed in is
+ignored: the session stays and the address is cleaned.
+
+## Consequences
+
+- One sign-in look, method order and second step for every app; a passkey added
+  to `auth.barrels.gd` (ADR-0082) works in every phone app.
+- A phone app leaves its page for `auth.barrels.gd` and returns. Each app must be
+  tested on an iPhone and an Android home-screen install: a home-screen app can
+  open the sign-in in another browsing context, where per-tab storage of the
+  verifier is not shared. Step 2 settles the storage choice per platform.
+- `AppDefinition.sso` is true for a public client; the account's "your apps"
+  list includes them.
+- Own-pages sign-in routes (`/auth/apps/{app}/email-code/*`) stay until each app
+  has switched and are then removed (step 5).
+- Later steps: switch Salesbus, then Shop Keeper, Janitor and the Events Scanner;
+  app name and icon on the sign-in page; session lifetimes; "Continue as".

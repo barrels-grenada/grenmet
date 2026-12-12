@@ -1,8 +1,8 @@
 # Barrels Foundations Plan
 
-**Status:** Active plan — owner decisions recorded 2026-10-18, 2026-10-19 and 2026-10-20  
+**Status:** Mostly built; kept as the record of the slices and owner decisions of 2026-10-18 to 2026-10-20. New work is ordered in [backlog-queue.md](backlog-queue.md)  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-10-31 (platform foundations, PF-series; PF1-PF10 built, PF11 API built)
+**Last updated:** 2026-12-12 (rows 12 and 26 updated; 2026-12-11: slice status reconciled with `dev`, "pending merge" rows are merged; earlier: 2026-10-31, PF-series)
 
 ## Ecosystem follow-on planning — 31 October 2026
 
@@ -116,7 +116,7 @@ section decides.
 | Topic | Decision |
 | --- | --- |
 | Acceptance of GMS public pages | Owner approves; GMS informed |
-| Release cadence | Changed since 18 Oct 2026: agents opened the `dev` → `staging` PR only when the owner asked, and the owner merges `staging` and `main` (`AGENTS.md`). Automatic staging deploys on a green `dev` are being built; after that the owner's only release action is approving production (21 Nov 2026). Changed again 29 Nov 2026: the Scrum Master opens the `dev` → `staging` PR at the Tuesday 09:00 cut, or when the owner asks (`docs/scrum.md`). Changed again 2-3 Dec 2026: `promote-staging.yml` cuts staging daily at 09:00 and 17:00, production ships nightly with the owner's approval, and automatic rollback is on |
+| Release cadence | Changed since 18 Oct 2026: agents opened the `dev` → `staging` PR only when the owner asked, and the owner merges `staging` and `main` (`AGENTS.md`). Automatic staging deploys on a green `dev` are being built; after that the owner's only release action is approving production (21 Nov 2026). Changed again 29 Nov 2026: the Scrum Master opens the `dev` → `staging` PR at the Tuesday 09:00 cut, or when the owner asks (`docs/scrum.md`). Changed again 2-3 Dec 2026: `promote-staging.yml` cuts staging daily at 09:17 and 17:17, production ships nightly with the owner's approval, and automatic rollback is on |
 | Staging breakage | Agent fixes forward on `dev` with tests; read-only checks on VMs only |
 | Order inside GMS | CAP first (weeks 1–2: hub, authoring move, signing seam, channels, Alert Hub paperwork; week 3: drill), pages in parallel weeks 2–4 |
 
@@ -161,7 +161,7 @@ backup. GMS real data sources are ready; the work is integration.
 | 9 | Staleness 90 min / 12 h / 30 min and a shared provenance chip (source, time, status, "not a GMS product") | GMS | M | — | Done, on staging |
 | 10 | Public latest-satellite endpoint (wxwatch) and the satellite page | GMS | M | — | Done, on staging |
 | 11 | Storm mode: cache headers on alert pages and feeds; last-known-good alerts page written to object storage on publish | GMS | M | — | Done, on staging |
-| 12 | Uptime monitors for the alert hub, feeds and production API | Platform | S | Monitor account | Open |
+| 12 | Uptime monitors for the alert hub, feeds and production API | Platform | S | Monitor account | Partly done: Better Stack monitors the production API readiness, the CAP alert hub and data freshness (`scripts/monitoring/betterstack.json`); the feeds have no monitor of their own |
 | 13 | Copernicus Marine (waves, swell, SST) and CAMS (UV, dust) ingestion and pages | GMS | L | Copernicus credentials | Done, on staging (needs credentials) |
 | 14 | Climate importer for GMS spreadsheets with QC flags; normals, monthly, records, rainfall pages | GMS | L | Spreadsheets in `/private/` | Open (request form only) |
 | 15 | ECMWF open data / AIFS / GFS point meteograms in the worker; `apps/web/gmsdash` (3013) scaffold with org access requests | GMS | L | — | Done, on staging (sign-in needs `GMSDASH_SSO_CLIENT_SECRET`) |
@@ -207,7 +207,7 @@ Owner decisions (2026-10-18):
 | 23 | `__Host-` prefix on every app session cookie when `secure` is true (localhost keeps plain names); one forced sign-out per app; check the Payload CMS and FastAPI cookies separately | Platform | M | — | Open |
 | 24 | DMARC: add a `rua=` reporting address (Cloudflare DMARC Management) and `sp=`; review 2–4 weeks, then `quarantine`, then `reject` | Platform | S | Go for quarantine | Approved (reporting) |
 | 25 | CAA records: `issue "letsencrypt.org"` plus the CAs Vercel and Cloudflare need (verify first), and an `iodef` contact | Platform | S | — | Approved |
-| 26 | Security headers: nonce-based CSP in report-only, then enforced; Permissions-Policy; HSTS from 30 days to 1 year after a clean week; preload later | Platform | M | Go to enforce; go to preload | Open |
+| 26 | Security headers: nonce-based CSP in report-only, then enforced; Permissions-Policy; HSTS from 30 days to 1 year after a clean week; preload later | Platform | M | Go to enforce; go to preload | In progress (#2348): per-request nonce CSP in Report-Only on bookings, gmsdash, hr and gaa-admin; nonce `script-src` on auth, account and admin; enforcing, Permissions-Policy and longer HSTS open |
 | 27 | Health checks: every web app serves `/api/health` (cap and gmsdash already do) and Traefik and compose use it; document the API's liveness and readiness probes | Platform | S | — | Partly: catalogue origin and examples updated 2026-10-21 |
 | 28 | `/.well-known/security.txt` (RFC 9116: `Contact`, `Expires` under a year) on barrels.gd and the public apps | Platform | S | Security contact | Open |
 | 29 | Explicit DNS records for every host, then remove the wildcard | Platform | S | — | Open |
@@ -239,7 +239,7 @@ Three staging failures tonight passed every local gate:
 | Rewards | Generic earn sources, Passport and trails, achievements, check-in streaks, organisation rewards admin. Guardrails relaxed for opt-in leaderboards, community challenges and stamp gifting, under constraints ([ADR-0030](../adr/0030-rewards-earn-sources-and-gamification.md)) |
 | Public site owners | `barrels` and `signal` belong to the `barrels` organisation; `mbia` and `gms-alerts` belong to `gaa` |
 
-## What exists today
+## What existed on 2026-10-18 (baseline for the slices)
 
 | Capability | Evidence | Gap |
 | --- | --- | --- |
@@ -262,26 +262,26 @@ Alembic head.
 | # | Slice | Size | Mode |
 | --- | --- | --- | --- |
 | F0 | ADR-0022 and this plan | S | Done |
-| F1 | `organisations` domain: `org.organisation`, `org.membership`, `org.organisation_app`; backfill from `hr.organisation`; `GET /api/v1/organisations/mine` | M | U — built, pending merge |
-| F2 | HR dual-write in `src/hr/organisations.py` and baseline seeds; reconciliation test | S | U — built, pending merge |
-| F3 | `OrgContext` (`X-Barrels-Organisation`), `org.*` permission keys, `organisation_id` in log context, cross-organisation denial tests | M | U — built, pending merge (no `org.*` permission keys needed: access is by membership role) |
-| F4 | Membership invites (hashed, expiring, single use), accept, role change, removal, last-owner protection, audit | M | U — built, pending merge |
-| A1 | Account "Organisations" tab in `apps/web/auth` | S | U — built, pending merge |
-| F5 | Events organiser to organisation bridge (`organisers.organisation_id`), `require_organiser` accepts platform membership or legacy rows | M | U — built, pending merge |
-| F6 | Events outbox drained by the worker into `notifications.notify` with a dedupe key | M | U — built, pending merge |
-| F7 | Events append-only activity log | S–M | U — built, pending merge |
-| F8 | Organisation-scoped uploads (presigned, size and type limits) | M | U — built, pending merge (`org.upload`, `/storage/uploads`; Events organiser logo and listing image; bucket CORS for browser PUT is an ops step) |
-| E1 | Orders and tickets for free and registration tiers; inventory guard; QR ticket page | L | U — built, pending merge (`events_0005`; per-account limit default 4 per tier; paid tiers refused until E6; verified-publish gate added with it) |
-| E2 | Idempotent admission scans, duplicate rejection, printable manifest | M | U — built, pending merge (`events_0006`; `/dash/events/[id]/door`, keyboard-scanner input, no camera) |
-| E3 | Outlet cash sales by the organiser's own staff, sharing inventory with online and door | M | U — built, pending merge (`events_0008`; admin/owner staff only, per-staff-per-day till with float and count; `/dash/events/[id]/outlet`) |
-| E4 | Settlement report replacing `/dash` demo fixtures | M | U — built, pending merge (`/dash/events/[id]/settlement`, CSV export, `/dash` panel) |
-| E5 | Cancel, postpone and manual refund | M | U — built, pending merge (`events_0009`; cancel cascades to tickets and notifies holders; refunds are manual cash/bank records for outlet cash tickets) |
-| C1 | `apps/web/admin` shell at `admin.barrels.gd` (port 3012), superuser via auth handoff, status cards (**built, pending merge**; deploy wiring and the `admin.*` host cutover deliberately not done, see "Host move") | L | U |
-| C2 | Control-plane organisations: list, detail, verify, app entitlements, members (**built, pending merge**) | M | U |
-| P1 | Invoice core: customer, invoice, lines, numbering, totals in minor units; entity, VAT and prefix are provisional settings | M | U — built, pending merge |
-| P2 | Issue and email invoice PDF (stored through F8) | M | U — built, pending merge (PDF stored when object storage is configured, else rendered on demand; the email carries a 7-day link, not an attachment) |
-| P3 | Manual payments, receivables and ageing in the control plane | M | U — built, pending merge |
-| H1 | `barrels.gd` services page with contact and newsletter forms posting to FastAPI; drafted copy | S–M | U — built, pending merge; production CORS origins and copy review open |
+| F1 | `organisations` domain: `org.organisation`, `org.membership`, `org.organisation_app`; backfill from `hr.organisation`; `GET /api/v1/organisations/mine` | M | U — built |
+| F2 | HR dual-write in `src/hr/organisations.py` and baseline seeds; reconciliation test | S | U — built |
+| F3 | `OrgContext` (`X-Barrels-Organisation`), `org.*` permission keys, `organisation_id` in log context, cross-organisation denial tests | M | U — built (no `org.*` permission keys needed: access is by membership role) |
+| F4 | Membership invites (hashed, expiring, single use), accept, role change, removal, last-owner protection, audit | M | U — built |
+| A1 | Account "Organisations" tab in `apps/web/auth` | S | U — built; now in the account app (`apps/web/account`, ADR-0057) |
+| F5 | Events organiser to organisation bridge (`organisers.organisation_id`), `require_organiser` accepts platform membership or legacy rows | M | U — built |
+| F6 | Events outbox drained by the worker into `notifications.notify` with a dedupe key | M | U — built |
+| F7 | Events append-only activity log | S–M | U — built |
+| F8 | Organisation-scoped uploads (presigned, size and type limits) | M | U — built (`org.upload`, `/storage/uploads`; Events organiser logo and listing image; bucket CORS for browser PUT is an ops step) |
+| E1 | Orders and tickets for free and registration tiers; inventory guard; QR ticket page | L | U — built (`events_0005`; per-account limit default 4 per tier; paid tiers refused until E6; verified-publish gate added with it) |
+| E2 | Idempotent admission scans, duplicate rejection, printable manifest | M | U — built (`events_0006`; `/dash/events/[id]/door`, keyboard-scanner input, no camera) |
+| E3 | Outlet cash sales by the organiser's own staff, sharing inventory with online and door | M | U — built (`events_0008`; admin/owner staff only, per-staff-per-day till with float and count; `/dash/events/[id]/outlet`) |
+| E4 | Settlement report replacing `/dash` demo fixtures | M | U — built (`/dash/events/[id]/settlement`, CSV export, `/dash` panel) |
+| E5 | Cancel, postpone and manual refund | M | U — built (`events_0009`; cancel cascades to tickets and notifies holders; refunds are manual cash/bank records for outlet cash tickets) |
+| C1 | `apps/web/admin` shell at `admin.barrels.gd` (port 3012), superuser via auth handoff, status cards (**built**; deployed on `admin.barrels.gd` since the host move, see "Host move" and `docs/ports.md`) | L | U |
+| C2 | Control-plane organisations: list, detail, verify, app entitlements, members (**built**) | M | U |
+| P1 | Invoice core: customer, invoice, lines, numbering, totals in minor units; entity, VAT and prefix are provisional settings | M | U — built |
+| P2 | Issue and email invoice PDF (stored through F8) | M | U — built (PDF stored when object storage is configured, else rendered on demand; the email carries a 7-day link, not an attachment) |
+| P3 | Manual payments, receivables and ageing in the control plane | M | U — built |
+| H1 | `barrels.gd` services page with contact and newsletter forms posting to FastAPI; drafted copy | S–M | U — built; production CORS origins and copy review open |
 | E6 | Provider-neutral online payment adapter | L | Partly built on dev (checked 2026-10-21: provider registry in `src/payments/providers` with `manual` and `stripe` only; Events ticket payments use it through `src/events/order_payments.py`; Bookings deposits use it through `src/bookings/deposit_payments.py`, B6 partly built). No Republic Bank ePay adapter yet: whichever of Stripe or ePay onboards first (owner approaching Republic Bank) |
 | R1 | Phase 2 HR foreign key, then HR reads through `OrgContext` | L | O |
 
@@ -312,11 +312,11 @@ Babydoll first. Main-database slices, one at a time.
 | # | Slice | Size | Mode |
 | --- | --- | --- | --- |
 | B0 | ADR-0024, this section, portfolio and strategy updates | S | Done |
-| B1 | `bookings` schema and models; migration with the `btree_gist` exclusion constraint; studio CRUD for profile, services, providers, working plans and exceptions; `src/utils/timezones.py`; domain `AGENTS.md`; contracts and regenerated client | L | U — built on branch `claude/bookings-b1-b2`, pending CI (database tests) and merge |
-| B2 | Pure availability engine with property-style tests; public services and availability endpoints | M | U — built with B1, pending CI and merge |
+| B1 | `bookings` schema and models; migration with the `btree_gist` exclusion constraint; studio CRUD for profile, services, providers, working plans and exceptions; `src/utils/timezones.py`; domain `AGENTS.md`; contracts and regenerated client | L | Done: on dev (`src/bookings`) |
+| B2 | Pure availability engine with property-style tests; public services and availability endpoints | M | Done: on dev with B1 |
 | B3 | Public create, manage, cancel and reschedule (Turnstile, honeypot, idempotency, hashed manage token); ICS; confirmation, studio and 24-hour reminder emails; retention | L | Done: on dev (checked 2026-10-20: `src/bookings/public.py`, `ics.py`, `reminders.py`, `emails.py`, `tests/bookings/test_public_bookings.py`); CI not re-run |
-| B4 | Babydoll organisation and service seed (`src/bookings/seed.py`). The first plan also had `/book` and `/booking/[token]` pages on the Babydoll site behind a switch flag; those pages and the `BABYDOLL_ONLINE_BOOKING` switch were removed on 13 Nov 2026 when the site became static | M | O: seed built on dev. Babydoll is seeded on staging and, since 15 Nov 2026, on production (14 services; the studio owner's account and the test booking are still to do). Booking happens on the bookings app at `bookings.barrels.gd/babydoll-beauty-bar`; the site's Book buttons still open Acuity until the cutover. Owner: studio access and one test booking, then switch the buttons. See `docs/operations/babydoll-cutover.md` |
-| B5 | Babydoll Barrels ID sign-on and `/studio` (agenda, actions, services, hours, time off) | L | O (SSO secret and app URL) |
+| B4 | Babydoll organisation and service seed (`src/bookings/seed.py`). The first plan also had `/book` and `/booking/[token]` pages on the Babydoll site behind a switch flag; those pages and the `BABYDOLL_ONLINE_BOOKING` switch were removed on 13 Nov 2026 when the site became static | M | O: seed built on dev. Babydoll is seeded on staging and, since 15 Nov 2026, on production (14 services; the studio owner's account and the test booking are still to do). Booking happens on the bookings app at `bookings.barrels.gd/babydoll-beauty-bar`. Since 4 Dec 2026 (owner) the site's Book buttons open the studio's Acuity page again until the January 2027 relaunch on the bookings site (`apps/web/babydoll/src/data/site.ts`). Owner: studio access and one test booking, then switch the buttons. See `docs/operations/babydoll-cutover.md` |
+| B5 | Babydoll Barrels ID sign-on and `/studio` (agenda, actions, services, hours, time off) | L | Done: the studio is built (`apps/web/bookings/src/app/studio`) |
 | B6 | Provider-neutral payments (E6) on Barrels' merchant account: Stripe and Republic Bank ePay; deposits held as `pending_payment`; callback; refunds; settlement and payouts | L | Partly built on dev (checked 2026-10-20: `src/bookings/deposit_payments.py`, `deposits.py`, `outbox_handlers.py`, `expire_unpaid_bookings` job; `src/payments/providers` has `manual` and `stripe` only, no ePay adapter; `/admin/payouts` records payouts by hand, no automated settlement). O: a provider approved in writing (handoff A2). Deposits stay at 0 until then |
 | B7 | Switch Babydoll off Acuity; second tenant | S | O |
 
@@ -329,7 +329,7 @@ Each primitive ships with one pilot consumer. Other domains move onto it one per
 
 | # | Slice | Pilot consumer | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| PF1 | **Org config and access.** N1 `org.public_site` (recipient, origin, Turnstile per site; the secret is Fernet-encrypted via `src/utils/secret_box.py` and `ORG_SECRET_ENCRYPTION_KEYS`). N2 site-keyed public routes. Request-time entitlements (`require_org_app`; products `bookings`, `rewards` in `src/organisations/entitlements.py`) | contact, subscriptions, bookings and rewards organisation routes | — | Built on `ccr-1892d1ff-r3cjk9`; control-plane "Sites" UI is C3 |
+| PF1 | **Org config and access.** N1 `org.public_site` (recipient, origin, Turnstile per site; the secret is Fernet-encrypted via `src/utils/secret_box.py` and `ORG_SECRET_ENCRYPTION_KEYS`). N2 site-keyed public routes. Request-time entitlements (`require_org_app`; products `bookings`, `rewards` in `src/organisations/entitlements.py`) | contact, subscriptions, bookings and rewards organisation routes | — | Built; control-plane "Sites" UI is C3 |
 | PF2 | **Reliability.** Shared `Idempotency-Key` with stored-response replay; one outbox table and runner with a single retry policy ([ADR-0026](../adr/0026-platform-reliability-primitives.md)) | Bookings B3 create | PF1 | Built (`reliability20261020`): idempotency, outbox, Bookings B3. Events, notifications and CAP loops are not moved onto it yet (one domain per PR; Events needs a separate-database design check) |
 | PF3 | **Org contacts.** `org.contact` with hashed email, consent and source; lookup, upsert and audited merge ([ADR-0028](../adr/0028-organisation-contacts.md)) | `bookings.customer`, then `billing.customer` | PF1 | Built (`src/contacts`, `orgcontacts20261020`). Bookings links customers to contacts when the organisation has the `contacts` entitlement; `billing.customer` is not wired yet |
 | PF4 | **Payments core.** Intents, attempts, append-only ledger, refunds; `PaymentProvider` with `manual` and Stripe test-mode adapters; reconciliation report ([ADR-0027](../adr/0027-payments-core-and-providers.md)) | Events paid tier or Bookings deposit (sandbox) | PF2, PF3 | Built, **test mode only** (`payments20261020`; `manual` and Stripe test adapters, live keys refused, payouts idempotent). Events ticket payments (`src/events/order_payments.py`) and Bookings deposits (`src/bookings/deposit_payments.py`, B6) are wired to it in test mode; the live rail stays gated |
@@ -339,7 +339,7 @@ Each primitive ships with one pilot consumer. Other domains move onto it one per
 | PF8 | **Rewards earn sources:** `rewards.qualifying_action` on the outbox replaces the removed `sync_event_rewards` ([ADR-0030](../adr/0030-rewards-earn-sources-and-gamification.md)) | Events admission, then bookings | PF2 | Built: catalogue, `record_qualifying_action`, outbox handler, `bookings.completed`. Events admissions credit stamps inline in the admission transaction (`events/rewards_hook.py`; `sync_event_rewards` is gone) |
 | PF9 | **Gamification core:** Passport and trails (U5), achievements, check-in streaks (signed venue QR) | Events, venue check-in | PF8 | Built (`rewardsgame20261020`); account Rewards tab shows passport, achievements, streak and check-in |
 | PF10 | **Social layer**, each behind a PF7 flag: opt-in leaderboards, community challenges, stamp gifting. Gifting is off in production until an accountant and legal sign-off | Account Rewards tab | PF7, PF9 | Built (API, `rewardssocial20261020`), every mechanic off by default behind flags; gifting is hard-off in production. No UI yet |
-| PF11 | **Org rewards admin:** stamp cards, trails, challenges, redemptions | admin, Babydoll studio | PF8 | API half built (programme pause/resume, entries, redemptions, venues, trails, achievements). The organisation-facing UI is not built: it needs a decision on which app organisation admins use |
+| PF11 | **Org rewards admin:** stamp cards, trails, challenges, redemptions | admin, Babydoll studio | PF8 | API half built (programme pause/resume, entries, redemptions, venues, trails, achievements). The organisation-facing page is built in the account app (`apps/web/account/src/app/organisations/[organisationId]/rewards`) |
 
 Order: PF1 → PF2 → (PF3, PF5, PF7, PF8) → PF4 → (PF6, PF9) → PF10, PF11. Main-database slices land one at a time to keep a single Alembic head.
 
@@ -347,15 +347,14 @@ Order: PF1 → PF2 → (PF3, PF5, PF7, PF8) → PF4 → (PF6, PF9) → PF10, PF1
 
 One Barrels ID across every product, with rewards that follow completed
 real-world actions. This follows the
-[product strategy](../strategy/barrels-product-strategy.md#loyalty-and-responsible-gamification)
-and the [loyalty reference study](../strategy/loyalty-reference-study.md).
+[product strategy](../strategy/barrels-product-strategy.md#loyalty-and-responsible-gamification).
 
 | # | Slice | Depends on | Mode |
 | --- | --- | --- | --- |
-| U1 | Barrels ID profile: one account page showing apps, organisations, tickets and rewards (extends A1) | A1, E1 | U — built, pending merge |
-| U2 | Rewards ledger: append-only entries with pending and confirmed states, unique transaction references, automatic refund reversal, audited manual adjustment | F3, E1, E5 | U — built, pending merge |
-| U3 | Merchant rewards: organisation-funded stamp cards and ticket credits, configured per organisation; redemption limits; duplicate check-in prevention | U2, C2 | U (generic templates) — core built, pending merge; admin read-only UI open |
-| U4 | Trust signals: verified organiser, verified attendee, verified purchaser badges derived from records, never purchasable | C2, E2 | U — built, pending merge |
+| U1 | Barrels ID profile: one account page showing apps, organisations, tickets and rewards (extends A1) | A1, E1 | U — built |
+| U2 | Rewards ledger: append-only entries with pending and confirmed states, unique transaction references, automatic refund reversal, audited manual adjustment | F3, E1, E5 | U — built |
+| U3 | Merchant rewards: organisation-funded stamp cards and ticket credits, configured per organisation; redemption limits; duplicate check-in prevention | U2, C2 | U (generic templates) — core built; admin read-only UI open |
+| U4 | Trust signals: verified organiser, verified attendee, verified purchaser badges derived from records, never purchasable | C2, E2 | U — built |
 | U5 | Barrels Passport: non-monetary stamps and collections for real attendance (parishes, Carriacou, Petite Martinique, festival trails) | E2, U2 | U (sample trail) |
 | U6 | Universal Barrels Points | Evidence from U3 and the Events pilot | Explore only |
 
@@ -395,13 +394,11 @@ promoted to `main`. Runbook, DNS and rollback: `docs/deployment.md`,
    `admin.staging.barrels.gd`; `web-gmsadmin` is the portal on
    `gms.staging.barrels.gd`; `GAA_ADMIN_APP_URL`, email links and the
    catalogue point at `gms.*`; hard switch, no redirect from the old host.
-3. **Production:** follows when this change is promoted to `main`; set the
-   production secret first.
+3. **Production:** done; `docs/ports.md` lists the portal on `gms.barrels.gd`
+   and the console on `admin.barrels.gd`.
 
-## Known documentation conflicts to fix
+## Documentation conflicts (resolved)
 
-- `barrelsgd-transition.md` names the `admin.barrels.gd` package differently in
-  two places (`@barrelsgd/web-gaa-admin` on port 3001 versus `apps/web/admin`).
-  This plan uses `apps/web/admin` on port 3012.
-- The planned hub port 3006 collides with CMS, and Salesbus 3010 collides with the
-  planned CAP app (`docs/ports.md`). Resolve these in C1.
+Resolved by ADR-0043 and `docs/ports.md` (checked 11 Dec 2026): `apps/web/admin`
+is the console on port 3012 (the transition plan's other names are historical),
+CMS keeps 3006, CAP has 3010 and Salesbus moved to 3030.

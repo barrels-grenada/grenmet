@@ -73,6 +73,10 @@ import {
 
 interface Props {
   approval?: ApprovalController;
+  /** Holds `eregister.observations.email` (#3424); the button is hidden otherwise. */
+  canEmail?: boolean;
+  /** Holds `eregister.observations.publish` (#3424); the button is hidden otherwise. */
+  canPublish?: boolean;
   /** Why emailing is not possible now (the observation is not accepted); null when it is. */
   emailBlocked?: string | null;
   expectedMetar?: string | null;
@@ -239,6 +243,8 @@ export function ERegisterWorkbook({
   values,
   observedAt,
   approval,
+  canEmail = true,
+  canPublish = true,
   emailBlocked = null,
   issues,
   validationStatus,
@@ -505,27 +511,31 @@ export function ERegisterWorkbook({
                   ? "Checking…"
                   : "Validate observation"}
               </Button>
-              <Button
-                disabled={send.pending !== null}
-                onClick={() => send.request("wis2")}
-                type="button"
-                variant="ghost"
-              >
-                <Send />
-                Send last obs
-              </Button>
-              <Button
-                aria-describedby={
-                  emailBlocked ? "eregister-email-reason" : undefined
-                }
-                disabled={send.pending !== null || emailBlocked !== null}
-                onClick={() => send.request("email")}
-                type="button"
-                variant="ghost"
-              >
-                <Mail />
-                Email observation
-              </Button>
+              {canPublish ? (
+                <Button
+                  disabled={send.pending !== null}
+                  onClick={() => send.request("wis2")}
+                  type="button"
+                  variant="ghost"
+                >
+                  <Send />
+                  Send last obs
+                </Button>
+              ) : null}
+              {canEmail ? (
+                <Button
+                  aria-describedby={
+                    emailBlocked ? "eregister-email-reason" : undefined
+                  }
+                  disabled={send.pending !== null || emailBlocked !== null}
+                  onClick={() => send.request("email")}
+                  type="button"
+                  variant="ghost"
+                >
+                  <Mail />
+                  Email observation
+                </Button>
+              ) : null}
               <Button
                 disabled={saveStatus === "saving" || approval?.busy}
                 type="submit"
@@ -568,7 +578,7 @@ export function ERegisterWorkbook({
               {approval.message ?? "The observation could not be approved."}
             </p>
           )}
-          {emailBlocked ? (
+          {canEmail && emailBlocked ? (
             <p
               className="text-muted-foreground text-xs"
               id="eregister-email-reason"

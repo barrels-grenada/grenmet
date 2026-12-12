@@ -11,7 +11,7 @@ import type {
 } from "../models/EregisterReopenRegisterObservation.js";
 
 /**
- * @description Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires register staff access. Audited.
+ * @description Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires `eregister.observations.reopen`. Audited.
  * @summary Reopen an accepted or rejected observation
  * {@link /api/v1/eregister/observations/:observation_id/reopen}
  */

@@ -43,6 +43,7 @@ from src.eregister.models import ERegisterSend
 from src.eregister.schemas import EregisterValidationError, SynopWorkbook
 from src.main import app
 from src.notifications.models import OutboundEmail
+from tests.eregister_split_keys import keys_after_split
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.iwxxm_support import require_schemas
 
@@ -350,7 +351,7 @@ async def test_repeat_email_needs_resend(
 
 
 @pytest.mark.usefixtures("recipients")
-async def test_send_requires_the_send_permission(
+async def test_send_requires_the_email_permission(
     send_client: tuple[httpx.AsyncClient, User],
     db_async: AsyncSession,
 ) -> None:
@@ -363,7 +364,9 @@ async def test_send_requires_the_send_permission(
     assert (
         await client.post(f"/api/v1/eregister/observations/{observation}/publish")
     ).status_code == 403
-    role, _perms = await make_role_with_permission(db_async, "eregister.send")
+    role, _perms = await make_role_with_permission(
+        db_async, "eregister.observations.email"
+    )
     allowed = await assign_role(db_async, user=plain, role=role) and plain
     app.dependency_overrides[get_browser_or_token_user] = lambda: allowed
     assert (await client.post(url)).status_code == 202
@@ -406,7 +409,9 @@ async def test_register_needs_a_register_permission(
 def test_observer_role_carries_the_observe_permission() -> None:
     from src.auth.permissions import DEFAULT_ROLES
 
-    assert DEFAULT_ROLES["eregister-observer"][1] == ("eregister.observe",)
+    keys = DEFAULT_ROLES["eregister-observer"][1]
+    assert keys[0] == "eregister.observe"
+    assert set(keys) == set(keys_after_split("eregister.observe"))
 
 
 async def set_state(observation: str, state: str) -> None:
@@ -759,9 +764,13 @@ async def test_email_history_reports_a_refused_address_at_once(
 
 
 async def as_staff(db_async: AsyncSession, key: str = "eregister.qc") -> User:
-    """Switch the request user to someone holding only one register permission."""
+    """Switch the request user to someone holding one register permission.
+
+    The role also holds the action keys split from it (#3424), as every role
+    holding it does once migration ``eregistersplits20261212`` ran.
+    """
     person = await make_user(db_async)
-    role, _perms = await make_role_with_permission(db_async, key)
+    role, _perms = await make_role_with_permission(db_async, *keys_after_split(key))
     await assign_role(db_async, user=person, role=role)
     app.dependency_overrides[get_browser_or_token_user] = lambda: person
     return person
@@ -2484,7 +2493,7 @@ async def as_reviewer(db_async: AsyncSession) -> User:
     """A register reviewer who may also send (the eregister-qc role)."""
     person = await make_user(db_async)
     for key in ("eregister.qc", "eregister.send"):
-        role, _perms = await make_role_with_permission(db_async, key)
+        role, _perms = await make_role_with_permission(db_async, *keys_after_split(key))
         await assign_role(db_async, user=person, role=role)
     app.dependency_overrides[get_browser_or_token_user] = lambda: person
     return person

@@ -28,7 +28,7 @@ import argparse
 import asyncio
 import sys
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -58,7 +58,7 @@ PREVIOUS_FLAT_MONTHLY_MINOR = 3000
 #: created from then on may carry the new items or Premium without ``bought_logins``
 #: (it was only recorded from df716195f, 2026-12-11), so it is never mailed a figure.
 #: Naive UTC, like ``created_at``.
-NEW_PRICES_LAUNCHED = datetime(2026, 12, 10)
+NEW_PRICES_LAUNCHED = datetime(2026, 12, 10, tzinfo=UTC).replace(tzinfo=None)
 NOTICE_DAYS = 14
 COMPANY_NAME = "Barrels Grenada"
 _NOTIFIED_STATUSES = (

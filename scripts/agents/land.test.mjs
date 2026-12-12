@@ -342,6 +342,12 @@ test("READY: a non-required check queued for over 45 minutes is STALE, not WAIT 
     now: NOW,
   });
   assert.deepEqual(fresh.pending, ["Trivy"]);
+  // GitHub's zero start date (a queued run) is never stale.
+  const zero = summariseChecks([...GREEN, queued("0001-01-01T00:00:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(zero.pending, ["Trivy"]);
+  assert.deepEqual(zero.stale, []);
   // A required check never goes stale, however long it has run.
   const required = summariseChecks(
     [

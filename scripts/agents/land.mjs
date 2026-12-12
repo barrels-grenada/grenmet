@@ -41,7 +41,7 @@ import {
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import { baseChangeProblem } from "../lib/base-change.mjs";
-import { newestChecks } from "../lib/newest-checks.mjs";
+import { newestChecks, startOf } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import { requiredContexts } from "./pr-queue.mjs";
@@ -288,8 +288,8 @@ export function summariseChecks(
   // required list nothing does, so an unreadable file keeps the old behaviour.
   const isStale = (check) => {
     if (required === null || required.has(check.name)) return false;
-    const started = Date.parse(check.startedAt ?? "");
-    return Number.isFinite(started) && now - started > STALE_MINUTES * 60_000;
+    const started = startOf(check, now);
+    return started !== null && now - started > STALE_MINUTES * 60_000;
   };
   const checks = newestChecks(
     rawChecks,

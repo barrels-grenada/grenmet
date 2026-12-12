@@ -95,7 +95,7 @@ with the commit trailer `API-Contract: unchanged` (CI still regenerates).
 | A FastAPI route or schema | `api-change` skill: regen `openapi.json` → `pnpm generate:api-client` → `pnpm check:drift` → `pnpm generate:api-routes`; `docs/api/contracts.md` only when the check names a reason; every web consumer |
 | A SQLAlchemy model | Alembic revision for the right database (main or `src/<domain>/alembic.ini`); seeds; `openapi.json` if it surfaces in a schema |
 | A permission key | `src/auth/permissions.py` catalogue; UI gating in gaa-admin |
-| Auth behaviour (`packages/auth`) | every app using it plus delegating apps (docs, gms via `AUTH_API_URL`) |
+| Auth behaviour (`packages/auth`) | every app that depends on `@barrelsgd/auth` (`grep -l '"@barrelsgd/auth"' apps/*/*/package.json`) |
 | `src/<domain>/migrations/drizzle-history.json` | never edit it; new schema work is a new Alembic revision |
 | A consolidated admin route | the other folded modules in gaa-admin |
 | A `@barrelsgd/ui` primitive | every app importing it |
@@ -195,7 +195,16 @@ Unattended routines do the same from their own `agent/<n>-<slug>` branch
 
 ### Staging and production
 
-`promote-staging.yml` cuts `dev → staging` hourly at :17, 08:17 to 17:17 Grenada, Monday to Friday
+`promote-staging.yml` cuts `dev → staging` on a schedule. This section is the
+one home for that schedule. Scheduled workflows run from the default branch,
+`main`, so the times that run are those in `main`'s copy of the file:
+
+| Copy | Schedule (Grenada, UTC-4) | Runs today? |
+| --- | --- | --- |
+| `main` | 09:17 cut, 09:47 and 10:17 backups, 17:17 cut; every day | Yes |
+| `dev` | Hourly at :17, 08:17 to 17:17, Monday to Friday | From the next production release |
+
+Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
 auto-merge; only when the owner has turned it off or held it and asks for a
@@ -236,7 +245,8 @@ proof; the backstop is the rulesets, which agents cannot edit.
 
 **Rulesets.** `infra/github/rulesets.json` is the committed copy of the branch
 rulesets (`dev`, `staging`, `main` each require a PR and the same required
-checks). `pnpm guardrails:rulesets` and `rulesets-drift.yml` compare it with
+checks, and `dev` also requires `Apply risk tier`; the file is the list).
+`pnpm guardrails:rulesets` and `rulesets-drift.yml` compare it with
 GitHub; after a ruleset change run `node scripts/guardrails/github-rulesets.mjs
 --snapshot` and commit. The review worker's statuses are advisory
 ([review-worker.md](review-worker.md)).

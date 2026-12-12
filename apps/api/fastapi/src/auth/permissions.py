@@ -381,6 +381,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             *EREGISTER_SEND_KEYS,
             "eregister.bufr.override",
             "eregister.stations.manage",
+            "eregister.days.review",
         ),
     ),
     "weather-member": (

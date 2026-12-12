@@ -59,6 +59,10 @@ DOMAIN = Domain(
             "Add and edit register stations and change their pressure settings",
         ),
         PermissionDef(
+            "eregister.days.review",
+            "Mark every observation of a station day as reviewed at once",
+        ),
+        PermissionDef(
             "eregister.observations.export",
             "Download register observations as CSV or JSON for a date range (no observer initials)",
         ),

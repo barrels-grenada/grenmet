@@ -13,7 +13,10 @@ import {
 // Walks up from this file to the FastAPI source, wherever vitest is started.
 function backendSource(): string {
   return readFileSync(
-    resolve(import.meta.dirname, "../../../../api/fastapi/src/utils/risk_matrix.py"),
+    resolve(
+      import.meta.dirname,
+      "../../../../api/fastapi/src/utils/risk_matrix.py"
+    ),
     "utf8"
   );
 }

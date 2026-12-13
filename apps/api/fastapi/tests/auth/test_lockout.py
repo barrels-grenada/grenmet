@@ -1,5 +1,7 @@
 """Login lockout tests (fakeredis — no live Redis, no DB)."""
 
+from typing import cast
+
 import pytest
 from fakeredis import FakeAsyncRedis
 
@@ -77,7 +79,7 @@ async def test_store_failures_never_log_the_address(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     address = "log.victim@example.test"
-    lo = _lockout(_BrokenRedis(), max_attempts=3)  # type: ignore[arg-type]
+    lo = _lockout(cast(FakeAsyncRedis, _BrokenRedis()), max_attempts=3)
 
     with caplog.at_level("WARNING"):
         assert await lo.is_locked(address) is False

@@ -8,9 +8,11 @@ has its own route and the preferred name is optional.
 
 The payload holds the account id and nothing else: no name, phone, address, date or
 which fields were filled. The occurrence key is the account id, so the event is
-published once for an account however often the profile is edited, emptied and
-filled again. A request that skips the flow never publishes it. Nothing consumes the
-event yet; a module that does declares ``consumes`` in its own manifest.
+published once per account while the outbox keeps the row (dedupe key); consumers
+must be idempotent. It means the profile actually became complete: a skip alone never
+does, but a completion in a request that also skips, or after an earlier skip, does
+publish. Nothing consumes the event yet; a module that does declares ``consumes`` in
+its own manifest.
 """
 
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -675,14 +675,10 @@ async def update_account_profile(
         after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
     )
     await _audit_address_change(session, user, before=address_before)
-    if (
-        not was_complete
-        and profile_in.onboarding_skipped is not True
-        and profile_completed.is_complete(
-            user, name_given=not name_is_placeholder(user)
-        )
+    if not was_complete and profile_completed.is_complete(
+        user, name_given=not name_is_placeholder(user)
     ):
-        # Once per account, no values (#3796); commits with this edit.
+        # Once per account while the outbox keeps the row, no values (#3796).
         await profile_completed.publish(session, user)
     session.add(user)
     await session.commit()

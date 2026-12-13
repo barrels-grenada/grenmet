@@ -110,23 +110,33 @@ async def test_a_removed_date_of_birth_still_counts_as_done(
     assert len(await _own_rows(db_async, user)) == 1
 
 
-async def test_a_skip_never_publishes_even_with_every_step_filled(
+async def test_a_skip_alone_never_publishes(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user = await make_user(db_async)
     await _patch(async_client, user, {"onboarding_skipped": True})
     await _patch(async_client, user, {"phone": PHONE})
     assert await _own_rows(db_async, user) == []
-    await _patch(
-        async_client,
-        user,
-        {
-            "address": ADDRESS,
-            "date_of_birth": DOB,
-            "onboarding_skipped": True,
-        },
-    )
+
+
+async def test_completing_in_a_request_that_also_skips_publishes(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    await _patch(async_client, user, {"phone": PHONE, "address": ADDRESS})
+    await _patch(async_client, user, {"date_of_birth": DOB, "onboarding_skipped": True})
+    assert len(await _own_rows(db_async, user)) == 1
+
+
+async def test_completing_after_an_earlier_skip_publishes(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    await _patch(async_client, user, {"onboarding_skipped": True})
+    await _patch(async_client, user, {"phone": PHONE, "address": ADDRESS})
     assert await _own_rows(db_async, user) == []
+    await _patch(async_client, user, {"date_of_birth": DOB})
+    assert len(await _own_rows(db_async, user)) == 1
 
 
 async def test_a_placeholder_name_keeps_the_profile_open(

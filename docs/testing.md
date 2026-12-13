@@ -209,8 +209,8 @@ pushes and deployment runs always run every suite. The gate jobs (`CI Success`,
 `Run Tests`, `Build Web Apps`) accept a skip only when the selection says the
 suite was not needed.
 
-- **API (`ci-api.yml`).** `test-shard` is a matrix of five jobs, each with its own
-  Postgres service: `shard 1/4` to `4/4` and `fuzz`. Shards use
+- **API (`ci-api.yml`).** `test-shard` is a matrix of nine jobs, each with its own
+  Postgres service: `shard 1/8` to `8/8` and `fuzz`. Shards use
   `pytest --shard i/n` (`tests/conftest.py`, `tests/sharding.py`), which keeps
   whole files together and balances by measured seconds per file
   (`tests/shard_durations.json`; refresh it from a green dev run's JUnit reports
@@ -219,19 +219,27 @@ suite was not needed.
   `addopts = "-m 'not fuzz'"` in `pyproject.toml`; the fuzz job passes `-m fuzz`
   and the shards pass `-m 'not fuzz'`. The migration smoke steps (database
   isolation contract, `alembic upgrade head`, CMS rollback) run in the fuzz job only, the lightest, so no slice waits on them.
+  A pull request into dev that touches only API domain sources and tests runs just
+  the affected tests (`scripts/ci/select-api-tests.mjs`: the changed domains, every
+  domain that imports them, and the tests that import those, plus the flat guard
+  tests) in `shard 1/8`, and the fuzz entry only when routes, schemas or migrations
+  changed. The coverage floor and endpoint ledger need the whole suite, so they run
+  in the merge queue, which always runs everything; `Run Tests` accepts their skip
+  only when the selection narrowed. Shared modules, `conftest`, migrations, non-API
+  code or a `ci:full` label run the whole suite on the pull request too.
 - **gaa-admin (`ci-web.yml`).** `gaa-admin-tests` runs
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other
   package (`--filter='!@barrelsgd/web-gaa-admin'`).
 - **Required checks.** The names `Run Tests` (an aggregate job with id `test`),
   `TypeScript Tests`, `Build Web Apps` and `CI Success` are unchanged. `Run Tests`
-  now only passes when all five `test-shard` jobs and `coverage` pass, so
+  now only passes when all nine `test-shard` jobs and `coverage` pass, so
   `ci-success` and any branch-protection rule that names `Run Tests` keep
-  resolving. The new per-shard names (`API Tests (shard 1/4)` ..., `API Tests (fuzz)`,
+  resolving. The new per-shard names (`API Tests (shard 1/8)` ..., `API Tests (fuzz)`,
   `API Coverage Floor`, `gaa-admin Tests (shard i/3)`) are aggregated by those jobs and
   need not be added to branch protection; `build` lists `gaa-admin-tests` in its
   `needs`.
-- **Locally.** `pytest --shard 2/4` reproduces a CI slice. The fuzz suite is skipped
+- **Locally.** `pytest --shard 2/8` reproduces a CI slice. The fuzz suite is skipped
   by default: run it with `pytest -m fuzz`, or run everything with
   `pnpm verify:changed --full`. `pnpm verify:backend -m fuzz` runs only fuzz.
 

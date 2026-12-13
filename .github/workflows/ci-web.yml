@@ -610,7 +610,9 @@ jobs:
           tags: weather-${{ matrix.name }}:ci
           platforms: linux/amd64
           cache-from: type=gha,scope=weather-${{ matrix.name }}
-          cache-to: type=gha,scope=weather-${{ matrix.name }},mode=max,ignore-error=true
+          # Read on every event; written only by a push to dev (a pull request or
+          # merge group never writes the shared cache).
+          cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && format('type=gha,scope=weather-{0},mode=max,ignore-error=true', matrix.name) || '' }}
       - name: Enforce weather image vulnerability policy
         uses: ./.github/actions/scan-image
         with:

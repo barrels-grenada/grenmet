@@ -11,6 +11,7 @@ from sqlalchemy import select
 from src.auth import app_service, apps
 from src.auth.config import auth_settings
 from src.auth.modern_models import AuthChallenge
+from tests.factories import make_user
 
 PHONE_APPS = ("salesbus", "shopkeeper", "janitor", "ticketing")
 CODE = "424242"
@@ -60,20 +61,39 @@ async def test_off_a_phone_app_gets_410_on_both_routes(
 
 
 async def test_off_a_valid_code_cannot_be_redeemed_through_the_old_route(
-    async_client, monkeypatch
+    async_client, db_async, monkeypatch
 ):
     """A code issued while the routes were on is useless once they are off."""
-    email = "someone@example.com"
+    user = await make_user(db_async)
     await async_client.post(
-        f"{base('salesbus')}/email-code/start", json={"email": email}
+        f"{base('salesbus')}/email-code/start", json={"email": user.email}
     )
+    # The person exists, so a real code was issued.
+    assert await db_async.scalar(select(AuthChallenge.token_hash)) is not None
     monkeypatch.setattr(auth_settings, "PUBLIC_CLIENT_EMAIL_CODE_ENABLED", False)
 
     response = await async_client.post(
-        f"{base('salesbus')}/email-code/verify", json={"email": email, "code": CODE}
+        f"{base('salesbus')}/email-code/verify",
+        json={"email": user.email, "code": CODE},
     )
 
     assert response.status_code == 410
+    assert "session" not in response.json()
+
+
+@pytest.mark.parametrize("app", PHONE_APPS)
+async def test_off_a_known_person_gets_no_code_issued(
+    async_client, db_async, monkeypatch, app
+):
+    user = await make_user(db_async)
+    monkeypatch.setattr(auth_settings, "PUBLIC_CLIENT_EMAIL_CODE_ENABLED", False)
+
+    response = await async_client.post(
+        f"{base(app)}/email-code/start", json={"email": user.email}
+    )
+
+    assert response.status_code == 410
+    assert await db_async.scalar(select(AuthChallenge.token_hash)) is None
 
 
 async def test_off_a_web_app_with_a_server_keeps_its_routes(async_client, monkeypatch):

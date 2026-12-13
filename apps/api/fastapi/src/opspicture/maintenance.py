@@ -34,6 +34,12 @@ logger = logging.getLogger(__name__)
 #: How far back a replay reaches and how long an ended item is kept.
 WINDOW = timedelta(hours=48)
 PRUNE_BATCH = 1000
+#: A pending row is brought forward only when it waits longer than the outbox's
+#: longest back-off (one hour), so a normal retry delay is respected.
+ADVANCE_AFTER = timedelta(hours=1)
+#: ``last_error`` of a row the outbox dead-lettered at once (``TerminalFailure``):
+#: no retry can fix it, so a replay would only fire the dead-letter signal again.
+_TERMINAL = "TerminalFailure"
 #: This module's consumer name in the outbox topic (``event:<consumer>:<event>``).
 _TOPIC = "event:opspicture:"
 OPSLOG = "opslog"
@@ -64,8 +70,8 @@ async def catch_up(
     now: datetime | None = None,
 ) -> CatchUp:
     """Re-arm the dead event rows of the last ``WINDOW`` and bring forward the
-    pending ones, for one organisation and/or section or for all. Does not commit.
-    A row with no payload left (erased) is not touched; one that has used its
+    pending ones that wait over an hour, for one organisation and/or section or for all. Does not commit.
+    A row with no payload left (erased) or dead-lettered at once (terminal) is not touched; one that has used its
     re-arms stays dead and is counted in ``refused``."""
     moment = now or utc_now()
     scope: list[ColumnElement[bool]] = [
@@ -80,6 +86,7 @@ async def catch_up(
             *scope,
             outbox.Outbox.status == outbox.OutboxStatus.DEAD.value,
             outbox.Outbox.payload != {},
+            outbox.Outbox.last_error.is_distinct_from(_TERMINAL),
         )
         .order_by(outbox.Outbox.created_at)
         .with_for_update(skip_locked=True)
@@ -97,7 +104,7 @@ async def catch_up(
         .where(
             *scope,
             outbox.Outbox.status == outbox.OutboxStatus.PENDING.value,
-            outbox.Outbox.next_attempt_at > moment,
+            outbox.Outbox.next_attempt_at > moment + ADVANCE_AFTER,
         )
         .values(next_attempt_at=moment)
     )

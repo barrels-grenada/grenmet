@@ -94,12 +94,12 @@ async def test_catch_up_is_safe_to_run_again(db_async: AsyncSession) -> None:
     assert (row.status, row.rearms) == ("done", 1)
 
 
-async def test_a_pending_event_waiting_out_a_backoff_is_brought_forward(
+async def test_a_pending_event_delayed_over_an_hour_is_brought_forward(
     db_async: AsyncSession,
 ) -> None:
     org = (await _org(db_async, "opspicture", "aviationmet"))[0]
     row = await _publish(db_async, org, "w-wait")
-    await _set(db_async, row, next_attempt_at=utc_now() + timedelta(hours=1))
+    await _set(db_async, row, next_attempt_at=utc_now() + timedelta(hours=2))
     assert await _drain(db_async) == 0
     result = await maintenance.catch_up(db_async, organisation_id=org)
     await db_async.commit()
@@ -278,12 +278,53 @@ async def test_prune_is_safe_to_run_again_and_works_in_batches(
     assert count == 0
 
 
-@pytest.mark.usefixtures("db_async")
-async def test_the_job_is_in_the_manifest_and_runs() -> None:
+async def test_a_normal_backoff_is_respected_and_a_terminal_failure_stays_dead(
+    db_async: AsyncSession,
+) -> None:
+    org = (await _org(db_async, "opspicture", "aviationmet"))[0]
+    waiting = await _publish(db_async, org, "w-backoff")
+    terminal = await _publish(db_async, org, "w-terminal")
+    later = utc_now() + timedelta(minutes=30)
+    await _set(db_async, waiting, next_attempt_at=later)
+    await _set(db_async, terminal, status="dead", last_error="TerminalFailure")
+    result = await maintenance.catch_up(db_async, organisation_id=org)
+    await db_async.commit()
+    assert (result.rearmed, result.advanced, result.refused) == (0, 0, 0)
+    assert (await _row(db_async, org, "w-terminal")).status == "dead"
+    assert (await _row(db_async, org, "w-backoff")).next_attempt_at == later
+
+
+async def test_the_job_is_in_the_manifest_and_prunes(db_async: AsyncSession) -> None:
     from src.opspicture.jobs import maintain_opspicture
     from src.opspicture.register import DOMAIN
 
     assert [job.function for job in DOMAIN.jobs] == [
         "src.opspicture.jobs:maintain_opspicture"
     ]
-    assert await maintain_opspicture({}) >= 0
+    org = (await _org(db_async, "opspicture"))[0]
+    db_async.add(_item(org, "incidents", "old", active=False, updated_hours=60))
+    await db_async.commit()
+    assert await maintain_opspicture({}) >= 1
+    assert await _survivors(db_async, org) == set()
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_the_job_records_a_failure_and_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src import operational_metrics
+    from src.opspicture import jobs
+
+    recorded: list[bool] = []
+
+    async def record(*args: object) -> None:
+        recorded.append(bool(args[3]))
+
+    async def boom(*_args: object) -> None:
+        raise RuntimeError("catch-up failed")
+
+    monkeypatch.setattr(operational_metrics, "record_job", record)
+    monkeypatch.setattr(maintenance, "catch_up", boom)
+    with pytest.raises(RuntimeError, match="catch-up failed"):
+        await jobs.maintain_opspicture({"job_id": "j1"})
+    assert recorded == [False]

@@ -276,6 +276,7 @@ jobs:
         run: uv run --frozen --package fast-back python -m scripts.fetch_iwxxm_schemas
 
       - name: Test database isolation contract
+        # The fuzz leg (`-m fuzz`, from apiMatrix) owns the migration smoke steps.
         if: matrix.id == 'fuzz'
         run: uv run --frozen --package fast-back python -m unittest tests.test_database_target
 

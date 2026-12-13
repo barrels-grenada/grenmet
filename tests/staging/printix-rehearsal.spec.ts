@@ -186,7 +186,7 @@ test("Printix printed-ticket flow on staging", async ({
 }) => {
   test.skip(
     !printixRehearsal,
-    "PRINTIX_REHEARSAL is not 1, or a file is unset"
+    "PRINTIX_REHEARSAL is not 1, or PRINTIX_TOTP_FILE is unset"
   );
   if (!printixRehearsal) {
     return;

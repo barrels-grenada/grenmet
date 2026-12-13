@@ -232,6 +232,23 @@ def _is_attendance_review(entity_type: str, workflow_type: WorkflowType) -> bool
     }
 
 
+# Entity types whose own form route owns creating and submitting their
+# workflow; the generic routes may not create or submit them for a user.
+FORM_BACKED_ENTITY_TYPES = frozenset(
+    {
+        "leave_request",
+        "shift_swap",
+        "absentee_report",
+        "status_report",
+        "parking_permit",
+        "timesheet",
+        "attendance",
+        "attendance_correction",
+        "pay_period",
+    }
+)
+
+
 async def create_workflow_instance(
     *,
     session: AsyncSession,
@@ -250,17 +267,7 @@ async def create_workflow_instance(
         require_permission(
             current_user=current_user, permission_key="workflow.instance.action"
         )
-    if require_actor_permission and instance_in.entity_type in {
-        "leave_request",
-        "shift_swap",
-        "absentee_report",
-        "status_report",
-        "parking_permit",
-        "timesheet",
-        "attendance",
-        "attendance_correction",
-        "pay_period",
-    }:
+    if require_actor_permission and instance_in.entity_type in FORM_BACKED_ENTITY_TYPES:
         raise HRValidationError(
             "Submit the HR form to create its authoritative approval workflow"
         )
@@ -647,29 +654,13 @@ async def apply_workflow_action(
             raise HRValidationError(ERROR_WORKFLOW_CANNOT_BE_SUBMITTED)
         if (
             require_actor_permission
-            and workflow_instance.status == WorkflowStatus.DRAFT
-            and workflow_instance.entity_type == "leave_request"
+            and workflow_instance.status
+            in {WorkflowStatus.DRAFT, WorkflowStatus.RETURNED}
+            and workflow_instance.entity_type in FORM_BACKED_ENTITY_TYPES
         ):
-            # A draft leave request is submitted through its form (#3866), which
-            # checks the days cap and date overlap and captures the signature.
-            raise HRValidationError(
-                "Submit through the form so its validation and signature are checked"
-            )
-        if (
-            require_actor_permission
-            and workflow_instance.status == WorkflowStatus.RETURNED
-            and workflow_instance.entity_type
-            in {
-                "leave_request",
-                "shift_swap",
-                "absentee_report",
-                "status_report",
-                "parking_permit",
-                "attendance",
-                "attendance_correction",
-                "timesheet",
-            }
-        ):
+            # A draft or returned form is submitted through its own route, which
+            # runs its checks (days cap, overlap, signature, departure, entries)
+            # and captures the signature (#3866, #3878).
             raise HRValidationError(
                 "Submit through the form so its validation and signature are checked"
             )

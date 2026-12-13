@@ -2,6 +2,7 @@
 # review on matching pull requests; it blocks merging only when a branch ruleset
 # requires code owner review (an owner setting). Last matching pattern wins.
 /.github/                        @Marcus100
+/.github/workflows/              @Marcus100
 /infra/                          @Marcus100
 /scripts/production/             @Marcus100
 /apps/api/fastapi/src/auth/      @Marcus100

@@ -1,0 +1,167 @@
+// Least-privilege workflow tokens (#3630 decision b). Pinning a required check
+// to the GitHub Actions app does not stop forgery: a workflow on any pushed
+// branch that can ask for `checks: write` or `statuses: write` can create a
+// check or status named like a required one, and the app is "GitHub Actions".
+// So no workflow may request either permission, every workflow declares its
+// token permissions explicitly, and the workflow files need an owner review.
+//
+// Owner step (cannot be done from a branch): in the "Protect dev" ruleset add
+// the rule "Require workflows to pass before merging" (repository rulesets,
+// Organization/Team plan) for the CI workflows, so the result comes from the
+// workflow file on the base branch, not from a name a branch could claim.
+// docs/operations/workflow-permissions.md has the click path.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import test from "node:test";
+
+const ROOT = new URL("../../", import.meta.url);
+const WORKFLOWS = new URL(".github/workflows/", ROOT);
+const FILES = readdirSync(WORKFLOWS).filter((name) => /\.ya?ml$/u.test(name));
+
+const FORBIDDEN = new Set(["checks", "statuses"]);
+const KEY = /^(\s*)(permission-)?([\w-]+):\s*(\S.*?)?\s*(?:#.*)?$/u;
+
+// File, job-level scope, and why. Smokeshow posts its coverage link as a commit
+// status named "smokeshow", which is not a required context of any ruleset
+// (asserted below). The workflow runs only for pushes to main, from a
+// branch-locked environment.
+export const ALLOWED_FORBIDDEN = new Map([
+  ["smokeshow.yml", new Set(["statuses"])],
+]);
+
+// Top-level (workflow-wide) scopes above read access that exist today. A new
+// workflow-wide write is a regression: put it on the job that needs it.
+export const TOP_LEVEL_WRITE = new Map([
+  ["draft-release.yml", new Set(["contents"])],
+  ["promote-staging.yml", new Set(["pull-requests"])],
+  ["staging-smoke.yml", new Set(["pull-requests", "issues"])],
+]);
+
+/** Every `permissions:` block of a workflow: [{ level, scopes: Map }]. */
+export function permissionBlocks(text) {
+  const lines = text.split("\n");
+  const blocks = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = /^(\s*)permissions:\s*(\S.*?)?\s*(?:#.*)?$/u.exec(
+      lines[index]
+    );
+    if (!match) continue;
+    const indent = match[1].length;
+    const scopes = new Map();
+    if (match[2]) {
+      scopes.set("*", match[2].replace(/^["']|["']$/gu, ""));
+    }
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const line = lines[next];
+      if (!line.trim() || line.trim().startsWith("#")) continue;
+      const child = KEY.exec(line);
+      if (!child || child[1].length <= indent) break;
+      scopes.set(child[3], child[4] ?? "");
+    }
+    blocks.push({ level: indent === 0 ? "workflow" : "job", scopes });
+  }
+  return blocks;
+}
+
+/** App-token inputs such as `permission-checks: write` request a scope too. */
+export function appTokenScopes(text) {
+  const found = [];
+  for (const line of text.split("\n")) {
+    const match = /^\s*permission-([\w-]+):\s*(\w+)/u.exec(line);
+    if (match) found.push([match[1], match[2]]);
+  }
+  return found;
+}
+
+test("every workflow declares workflow-level permissions explicitly", () => {
+  for (const name of FILES) {
+    const blocks = permissionBlocks(readFileSync(new URL(name, WORKFLOWS), "utf8"));
+    assert.ok(
+      blocks.some((block) => block.level === "workflow"),
+      `${name} has no top-level permissions: block (the default token may be read-write)`
+    );
+  }
+});
+
+test("no workflow uses write-all or leaves a permissions block empty", () => {
+  for (const name of FILES) {
+    for (const block of permissionBlocks(
+      readFileSync(new URL(name, WORKFLOWS), "utf8")
+    )) {
+      assert.notEqual(block.scopes.get("*"), "write-all", `${name}: write-all`);
+      assert.ok(
+        block.scopes.size > 0 || block.scopes.get("*") === "{}",
+        `${name}: an empty permissions: block`
+      );
+    }
+  }
+});
+
+test("no workflow requests checks: write or statuses: write", () => {
+  for (const name of FILES) {
+    const text = readFileSync(new URL(name, WORKFLOWS), "utf8");
+    const allowed = ALLOWED_FORBIDDEN.get(name) ?? new Set();
+    for (const block of permissionBlocks(text)) {
+      for (const [scope, level] of block.scopes) {
+        if (!FORBIDDEN.has(scope) || level === "read" || level === "none") continue;
+        assert.ok(
+          allowed.has(scope),
+          `${name} requests ${scope}: ${level}; it could forge a required check or status (#3630)`
+        );
+      }
+    }
+    for (const [scope, level] of appTokenScopes(text)) {
+      if (!FORBIDDEN.has(scope) || level === "read") continue;
+      assert.fail(`${name} asks an app token for ${scope}: ${level} (#3630)`);
+    }
+  }
+});
+
+test("a workflow-wide token never gains write scopes beyond the recorded ones", () => {
+  for (const name of FILES) {
+    const allowed = TOP_LEVEL_WRITE.get(name) ?? new Set();
+    const top = permissionBlocks(
+      readFileSync(new URL(name, WORKFLOWS), "utf8")
+    ).find((block) => block.level === "workflow");
+    for (const [scope, level] of top?.scopes ?? []) {
+      if (level !== "write") continue;
+      assert.ok(
+        allowed.has(scope),
+        `${name} grants ${scope}: write to every job; put it on the job that needs it`
+      );
+    }
+  }
+});
+
+test("the allow-listed status is not a required context of any ruleset", () => {
+  const rulesets = JSON.parse(
+    readFileSync(new URL("infra/github/rulesets.json", ROOT), "utf8")
+  );
+  const required = new Set();
+  const visit = (value) => {
+    if (Array.isArray(value)) value.forEach(visit);
+    else if (value && typeof value === "object") {
+      if (typeof value.context === "string") required.add(value.context);
+      Object.values(value).forEach(visit);
+    }
+  };
+  visit(rulesets);
+  assert.ok(!required.has("smokeshow"), "smokeshow became a required context");
+  assert.ok(required.size > 0, "no required contexts read from the snapshot");
+});
+
+test("CODEOWNERS routes workflow files to the owner", () => {
+  const codeowners = readFileSync(new URL(".github/CODEOWNERS", ROOT), "utf8");
+  const owned = (path) => {
+    let owner = null;
+    for (const raw of codeowners.split("\n")) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) continue;
+      const [pattern, ...owners] = line.split(/\s+/u);
+      if (path.startsWith(pattern.replace(/^\//u, ""))) owner = owners;
+    }
+    return owner;
+  };
+  assert.deepEqual(owned(".github/workflows/ci-web.yml"), ["@Marcus100"]);
+  assert.match(codeowners, /^\/\.github\/workflows\/\s+@Marcus100$/mu);
+});

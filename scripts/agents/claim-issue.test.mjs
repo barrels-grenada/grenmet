@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   claimLock,
   listLocks,
+  prsMentionIssue,
   releaseLock,
   sweepLocks,
 } from "./claim-issue.mjs";
@@ -298,4 +299,47 @@ test("sweep reports locks it could not delete", (t) => {
   const result = sweepLocks({ cwd, isClosed: () => true });
   assert.deepEqual(result.failed, [21]);
   assert.deepEqual(result.swept, []);
+});
+
+test("prsMentionIssue matches branch, closing reference or whole #N token only", () => {
+  const pr = (extra) => ({ body: "", headRefName: "x", title: "t", ...extra });
+  assert.equal(prsMentionIssue([pr({ headRefName: "agent/5-fix" })], 5), true);
+  assert.equal(
+    prsMentionIssue([pr({ closingIssuesReferences: [{ number: 5 }] })], 5),
+    true
+  );
+  assert.equal(prsMentionIssue([pr({ body: "Fixes #5." })], 5), true);
+  assert.equal(prsMentionIssue([pr({ body: "Fixes #55" })], 5), false);
+  assert.equal(prsMentionIssue([pr({ headRefName: "agent/55-x" })], 5), false);
+  assert.equal(prsMentionIssue([], 5), false);
+});
+
+test("claimLock without a PR check keeps a stale lock (fails closed)", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const now = Date.now();
+  claimLock({
+    claimant: "old",
+    cwd: workdirs[0],
+    issue: 35,
+    now: now - 48 * HOUR_MS,
+  });
+  const result = claimLock({
+    claimant: "next",
+    cwd: workdirs[1],
+    issue: 35,
+    now,
+  });
+  assert.equal(result.claimed, false);
+});
+
+test("a NaN or negative --stale-hours is rejected with exit code 2", async (t) => {
+  const { workdirs } = createRemote(t);
+  assert.equal(
+    (await run(workdirs[0], ["claim", "6", "--stale-hours", "abc"])).status,
+    2
+  );
+  assert.equal(
+    (await run(workdirs[0], ["claim", "6", "--stale-hours", "-1"])).status,
+    2
+  );
 });

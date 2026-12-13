@@ -73,7 +73,7 @@ Owner decisions, 21 Nov 2026:
   carry on. The lock then stays until the issue is closed and a maintainer runs
   `pnpm agents:sweep` (it deletes the locks of closed issues), or it passes 24 hours
   with no open PR for the issue and `claim` takes it over (it logs that it did). A lock
-  under 24 hours, or one whose issue has an open PR (title or body naming `#<n>`, or an
+  under 24 hours, or one whose issue has an open PR (a closing reference, `#<n>` as a whole token in title or body, or an
   `agent/<n>-*` branch), is never taken over, and neither is one when `gh` cannot
   answer.
 - **Cloud sandbox limits.** `gh pr` and `gh issue` are blocked (they use

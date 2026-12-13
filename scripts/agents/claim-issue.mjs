@@ -105,7 +105,7 @@ export function claimLock({
   claimant,
   staleHours = DEFAULT_STALE_HOURS,
   now = Date.now(),
-  hasOpenPr = () => false,
+  hasOpenPr = () => true,
 }) {
   assertIssue(issue);
   const ref = lockRef(issue);
@@ -202,9 +202,11 @@ function parseArgs(argv) {
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--remote") options.remote = rest[++i];
     else if (rest[i] === "--as") options.claimant = rest[++i];
-    else if (rest[i] === "--stale-hours")
+    else if (rest[i] === "--stale-hours") {
       options.staleHours = Number(rest[++i]);
-    else if (rest[i] === "--no-label") options.label = false;
+      if (!(options.staleHours >= 0))
+        throw new Error("--stale-hours must be a number of hours, 0 or more");
+    } else if (rest[i] === "--no-label") options.label = false;
     else if (rest[i] === "--dry-run") options.dryRun = true;
     else throw new Error(`Unknown argument: ${rest[i]}`);
   }
@@ -241,8 +243,21 @@ function issueIsClosed(issue) {
   return result.stdout.trim() === "CLOSED";
 }
 
-// Open PR that references the issue (Fixes/Refs/Closes #N in title or body, or an
-// agent/<n>-* branch). Throws when gh fails so the caller keeps the lock.
+// True when any open PR refers to the issue: an agent/<n>-* branch, a closing
+// reference, or #<n> as a whole token in the title or body.
+export function prsMentionIssue(prs, issue) {
+  const mention = new RegExp(`#${issue}(?!\\d)`, "u");
+  const branch = new RegExp(`^agent/${issue}-`, "u");
+  return prs.some(
+    (pr) =>
+      branch.test(pr.headRefName ?? "") ||
+      (pr.closingIssuesReferences ?? []).some((ref) => ref.number === issue) ||
+      mention.test(`${pr.title ?? ""}\n${pr.body ?? ""}`)
+  );
+}
+
+// Lists all open PRs (no free-text search, which misses branch-only matches).
+// Throws when gh fails so the caller keeps the lock.
 function issueHasOpenPr(issue) {
   const result = spawnSync(
     "gh",
@@ -251,23 +266,15 @@ function issueHasOpenPr(issue) {
       "list",
       "--state",
       "open",
-      "--search",
-      `#${issue}`,
-      "--json",
-      "title,body,headRefName",
       "--limit",
-      "50",
+      "500",
+      "--json",
+      "headRefName,title,body,closingIssuesReferences",
     ],
-    { encoding: "utf8" }
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
   );
   if (result.status !== 0) throw new Error("could not list PRs with gh");
-  const mention = new RegExp(`#${issue}(?!\\d)`, "u");
-  const branch = new RegExp(`^agent/${issue}-`, "u");
-  return JSON.parse(result.stdout).some(
-    (pr) =>
-      mention.test(`${pr.title}\n${pr.body ?? ""}`) ||
-      branch.test(pr.headRefName)
-  );
+  return prsMentionIssue(JSON.parse(result.stdout), issue);
 }
 
 function describeRelease(issue, result) {

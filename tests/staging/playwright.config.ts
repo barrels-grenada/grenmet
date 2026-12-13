@@ -24,16 +24,10 @@ function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
 }
 
-/**
- * The Access service token for the GMS Dashboard (#3638): its own secrets, or the
- * Events token when that token also has a Service Auth policy on the dashboard app.
- */
+/** The Access service token for the GMS Dashboard (#3638): its own secrets only. */
 function gmsdashCloudflareAccess(): StagingOptions["gmsdashCloudflareAccess"] {
-  const clientId =
-    process.env.CF_ACCESS_GMSDASH_CLIENT_ID || process.env.CF_ACCESS_CLIENT_ID;
-  const clientSecret =
-    process.env.CF_ACCESS_GMSDASH_CLIENT_SECRET ||
-    process.env.CF_ACCESS_CLIENT_SECRET;
+  const clientId = process.env.CF_ACCESS_GMSDASH_CLIENT_ID;
+  const clientSecret = process.env.CF_ACCESS_GMSDASH_CLIENT_SECRET;
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
 }
 

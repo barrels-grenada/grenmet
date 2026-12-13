@@ -161,8 +161,7 @@ jobs:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           # gmsdash.staging sits behind its own Access application (#3638); its
-          # journeys send this token to that host only. Unset falls back to the
-          # Events token above (playwright.config.ts).
+          # journeys send this token to that host only.
           CF_ACCESS_GMSDASH_CLIENT_ID: ${{ secrets.CF_ACCESS_GMSDASH_CLIENT_ID }}
           CF_ACCESS_GMSDASH_CLIENT_SECRET: ${{ secrets.CF_ACCESS_GMSDASH_CLIENT_SECRET }}
           # The commit under test: the run aborts untested if the API ready

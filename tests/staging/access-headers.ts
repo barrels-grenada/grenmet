@@ -249,6 +249,14 @@ export function parseSetCookie(
       }
     }
   }
+  // A Domain must be the request host or a parent of it, as a browser requires.
+  if (domain) {
+    const host = new URL(requestUrl).hostname;
+    const bare = domain.replace(/^\./u, "").toLowerCase();
+    if (!((host === bare || host.endsWith(".")) && bare.includes("."))) {
+      return null;
+    }
+  }
   // No Domain attribute means host-only: a domain without a leading dot.
   return {
     ...cookie,

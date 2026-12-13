@@ -20,7 +20,7 @@ services:
   db:
     # Same major as docker-compose.deploy.yml. A 17 data volume will not start on 18:
     # the image refuses rather than starting an empty database.
-    image: postgres:19
+    image: postgres:18
     restart: always
     volumes:
       - pgdata-staging:/var/lib/postgresql

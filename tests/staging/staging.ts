@@ -375,3 +375,26 @@ async function enterAuthenticatorCode(
 const AUTHENTICATOR_CODE = /^authenticator code$/iu;
 const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
 const STEP_TIMEOUT_MS = 15_000;
+
+const AUTH_HOST_URL = /^https:\/\/auth\./u;
+
+/**
+ * Opens an app's own sign-in entry (a page that sends a signed-out visitor to
+ * the auth host), signs in by password, and waits until the browser is back on
+ * the app's host. The caller then opens the page it wants, so each journey's
+ * assertions start from a known URL.
+ */
+export async function signInThroughApp(
+  page: Page,
+  account: StagingAccount,
+  stagingDomain: string,
+  app: string,
+  entryPath: string
+): Promise<void> {
+  await page.goto(host(stagingDomain, app, entryPath));
+  await expect(page).toHaveURL(AUTH_HOST_URL);
+  await signInWithPassword(page, account);
+  await page.waitForURL((url) => url.hostname === `${app}.${stagingDomain}`, {
+    timeout: 30_000,
+  });
+}

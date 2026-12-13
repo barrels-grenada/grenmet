@@ -128,6 +128,8 @@ describe("ShopSession refresh", () => {
     expect(session.hasSession()).toBe(false);
     expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
     expect(reasons).toEqual(["expired"]);
+    // A server-ended session asks for a fresh sign-in next time (#3630).
+    expect(storage.map.get(FRESH_SIGN_IN_KEY)).toBe("1");
   });
 
   it("keeps the session when there is no signal, then ends it as dropped", async () => {
@@ -144,6 +146,8 @@ describe("ShopSession refresh", () => {
     routeFetch({ [REFRESH]: () => json(401, {}) });
     await expect(session.refresh(null)).rejects.toThrow();
     expect(reasons).toEqual(["dropped"]);
+    // Dropped sessions also force a fresh sign-in (#3630).
+    expect(storage.map.get(FRESH_SIGN_IN_KEY)).toBe("1");
   });
 });
 

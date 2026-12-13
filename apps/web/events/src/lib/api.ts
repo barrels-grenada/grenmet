@@ -9,8 +9,7 @@ import { visitorHeaders } from "@/lib/visitor-headers";
  * Options for a generated API call, bound to this request's own client so a
  * member's token is never shared across concurrent requests. Next calls the API
  * from one address, so the visitor's own address travels in headers the API
- * trusts only with the shared secret (src/rate_limit.py). Never used for the
- * /auth email-code routes: the API ignores the headers there by design.
+ * trusts only with the shared secret (src/rate_limit.py).
  */
 export async function apiOptions(accessToken?: string) {
   const visitor = visitorHeaders(

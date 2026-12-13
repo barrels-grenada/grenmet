@@ -32,9 +32,9 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     `auth.barrels.gd/signed-out?app=janitor&device=1` so the person can end this phone's
     Barrels account session; `janitor.fresh-sign-in` (a not-secret flag in `localStorage`)
     makes the next sign-in send `prompt=login` until a sign-in lands (the offline fallback).
-  - **Session length:** the API still caps Janitor at 12 hours (`max_session_hours` in
-    `src/auth/apps.py`); lifting it for the everyday 30 days / 14 idle is a one-line owner
-    decision, as for Shop Keeper (#3750).
+  - **Session length:** the API ends a Janitor session 24 hours after sign-in at the
+    latest and after 4 hours unused (`max_session_hours`, `max_idle_minutes` in
+    `src/auth/apps.py`; owner decision on #3630, as for Shop Keeper).
 - **Session** (`src/lib/session.ts`, `JanitorSession`): the Salesbus and Shop Keeper rules
   (ADR-0061, ADR-0086). Access token in memory and renewed before it ends; session token in
   `localStorage` under `janitor.session`; each refresh replaces it, one refresh at a time

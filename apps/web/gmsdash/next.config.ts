@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
@@ -12,7 +13,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   // The CSP is set per request by src/proxy.ts (nonce, Report-Only until a
-  // clean report window, docs/security.md). This rule keeps only the
+  // clean report window, docs/security.md). The second rule keeps only the
   // Reporting-Endpoints header; outside production the helper returns none,
   // and Next rejects an empty rule.
   headers() {
@@ -22,9 +23,12 @@ const nextConfig: NextConfig = {
       environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
       isProduction: process.env.NODE_ENV === "production",
     });
-    return Promise.resolve(
-      headers.length > 0 ? [{ source: "/:path*", headers }] : []
-    );
+    return Promise.resolve([
+      // Traefik adds these four on Docker; a Worker has no Traefik (#3366).
+      // Static assets get them from public/_headers instead.
+      { source: "/:path*", headers: baselineSecurityHeaders() },
+      ...(headers.length > 0 ? [{ source: "/:path*", headers }] : []),
+    ]);
   },
 };
 

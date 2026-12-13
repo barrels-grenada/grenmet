@@ -46,6 +46,10 @@ Remove the Custom Domain from the Worker and re-create the DNS record for the ho
 
 Workers observability stays **on** here (unlike account, whose `/signin?returnTo=` can carry a full return address). The URLs it logs are `/auth/callback?code=`, a one-use code that is only good with this app's client secret and expires within minutes, and `/signin?returnTo=`, which for gmsdash is an in-app path and query. Neither is personal data or a usable credential after the redirect. Revisit if `returnTo` ever carries more than an in-app path and query.
 
+## Staging journeys behind Access (#3638)
+
+The Staging Smoke journeys reach `gmsdash.staging.barrels.gd` with a Cloudflare Access service token, not the owner's email policy. `tests/staging/access-headers.ts` adds `CF-Access-Client-Id` and `CF-Access-Client-Secret` to requests for that exact origin only (never the API or the Barrels sign-in host), through Node's fetch so no Playwright log holds them; the four `gmsdash-*` journeys record no trace, screenshot or video. The signed-out journeys still assert the hand-off to the Barrels sign-in behind the gate. One-time owner setup: Zero Trust, Access controls, Service credentials, create a service token; add a Service Auth policy for it on the gmsdash.staging application; store `CF_ACCESS_GMSDASH_CLIENT_ID` and `CF_ACCESS_GMSDASH_CLIENT_SECRET` as secrets of the GitHub `staging-e2e` environment.
+
 ## Not verified
 
 A production deploy, the staging Worker behind its domain, R2 cache population, the origin gate for Worker calls to the API (see the Events runbook), signed-in meteogram rendering on workerd (needs a member session), and HSTS on the Worker host.

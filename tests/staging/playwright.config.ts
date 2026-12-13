@@ -24,6 +24,19 @@ function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
 }
 
+/**
+ * The Access service token for the GMS Dashboard (#3638): its own secrets, or the
+ * Events token when that token also has a Service Auth policy on the dashboard app.
+ */
+function gmsdashCloudflareAccess(): StagingOptions["gmsdashCloudflareAccess"] {
+  const clientId =
+    process.env.CF_ACCESS_GMSDASH_CLIENT_ID || process.env.CF_ACCESS_CLIENT_ID;
+  const clientSecret =
+    process.env.CF_ACCESS_GMSDASH_CLIENT_SECRET ||
+    process.env.CF_ACCESS_CLIENT_SECRET;
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
 function account(): StagingOptions["account"] {
   const email = process.env.STAGING_E2E_EMAIL;
   const password = process.env.STAGING_E2E_PASSWORD;
@@ -135,6 +148,7 @@ export default defineConfig<StagingOptions>({
     stagingDomain,
     basicAuth: basicAuth(),
     cloudflareAccess: cloudflareAccess(),
+    gmsdashCloudflareAccess: gmsdashCloudflareAccess(),
     printixRehearsal: printixRehearsal(),
     // The privacy prompt (#2703) has its own tests. These journeys start with
     // the choice already made for every staging site (the staging cookie of

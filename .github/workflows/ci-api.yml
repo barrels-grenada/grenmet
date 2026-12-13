@@ -74,6 +74,13 @@ jobs:
       surface: ${{ steps.select.outputs.surface }}
       python: ${{ steps.select.outputs.python }}
       collectors: ${{ steps.select.outputs.collectors }}
+      # Pull requests into dev that touch only some API domains run just their
+      # tests (scripts/ci/select-api-tests.mjs); empty means the whole suite,
+      # which the merge queue and every other event always run.
+      # Only a pull request narrows; every other event (merge queue, push) gets
+      # the full suite here, whatever the script printed.
+      api_targets: ${{ github.event_name == 'pull_request' && steps.select.outputs.api_targets || '[]' }}
+      api_matrix: ${{ github.event_name == 'pull_request' && steps.select.outputs.api_matrix || steps.select.outputs.api_full_matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -167,12 +174,18 @@ jobs:
         with:
           sarif_file: "trivy-results.sarif"
 
-  # Job 3: Tests, sharded across parallel jobs. Four file-aligned slices of the
+  # Job 3: Tests, sharded across parallel jobs. Eight file-aligned slices of the
   # suite, balanced by measured seconds (tests/sharding.py), and the Schemathesis fuzz suite (-m fuzz, deselected
   # by default in pyproject) each run on their own runner with their own Postgres
   # service. Every test runs whenever the diff touches Python or an unknown path
   # (scripts/ci/select-images.mjs selectJobs); sharding only shrinks wall time.
   # Each entry writes a coverage data file; `coverage` below combines them.
+  # Setup is about 1.2 minutes of a 9 to 12 minute shard (measured on a merge
+  # queue run, 13 Dec 2026), so eight slices cut each to about 6 minutes.
+  # A targeted pull request run (api_targets set) gets a matrix of shard-1 with
+  # the selected paths only, plus the fuzz entry when the diff can change routes
+  # or schema (select-images.mjs apiMatrix. The coverage floor and endpoint
+  # ledger (whole-suite gates) wait for the merge queue.
   test-shard:
     needs: [image-selection]
     if: needs.image-selection.outputs.python == 'true'
@@ -184,12 +197,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { id: shard-1, name: "shard 1/4", pytest: "-m 'not fuzz' --shard 1/4" }
-          - { id: shard-2, name: "shard 2/4", pytest: "-m 'not fuzz' --shard 2/4" }
-          - { id: shard-3, name: "shard 3/4", pytest: "-m 'not fuzz' --shard 3/4" }
-          - { id: shard-4, name: "shard 4/4", pytest: "-m 'not fuzz' --shard 4/4" }
-          - { id: fuzz, name: "fuzz", pytest: "-m fuzz" }
+        include: ${{ fromJSON(needs.image-selection.outputs.api_matrix) }}
     env:
       POSTGRES_SERVER: localhost
       POSTGRES_PORT: 5432
@@ -294,7 +302,15 @@ jobs:
           # routes its tests call; the `endpoint-ledger` job combines the shards.
           # The fuzz entry is a whole-app sweep that the recorder ignores.
           API_COVERAGE_LEDGER_DIR: ${{ github.workspace }}/endpoint-ledger
-        run: bash ../../../scripts/verification/backend.sh ${{ matrix.pytest }}
+          API_TARGETS: ${{ needs.image-selection.outputs.api_targets }}
+          MATRIX_ID: ${{ matrix.id }}
+        run: |
+          if [ "$API_TARGETS" != "[]" ] && [ "$MATRIX_ID" = "shard-1" ]; then
+            mapfile -t targets < <(jq -r '.[]' <<< "$API_TARGETS")
+            bash ../../../scripts/verification/backend.sh -m 'not fuzz' "${targets[@]}"
+          else
+            bash ../../../scripts/verification/backend.sh ${{ matrix.pytest }}
+          fi
 
       - name: Upload test results
         if: ${{ !cancelled() }}
@@ -304,7 +320,7 @@ jobs:
           path: apps/api/fastapi/reports/pytest.xml
 
       - name: Upload endpoint ledger
-        if: matrix.id != 'fuzz'
+        if: matrix.id != 'fuzz' && needs.image-selection.outputs.api_targets == '[]'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-endpoint-ledger-${{ matrix.id }}
@@ -324,7 +340,8 @@ jobs:
   # route without a test and on a stale allowlist entry.
   endpoint-ledger:
     name: API Endpoint Ledger
-    needs: [test-shard]
+    needs: [image-selection, test-shard]
+    if: needs.image-selection.outputs.api_targets == '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -359,7 +376,7 @@ jobs:
           merge-multiple: true
 
       - name: Check the endpoint ledger
-        # Four shards (the fuzz entry records nothing). app.openapi() needs the
+        # Eight shards (the fuzz entry records nothing). app.openapi() needs the
         # settings the tests use, so the check gets them too.
         env:
           POSTGRES_SERVER: localhost
@@ -375,14 +392,15 @@ jobs:
           EMAILS_FROM_EMAIL: test@example.com
         run: |
           set -euo pipefail
-          test "$(ls reports/endpoint-ledger/*.json | wc -l)" -ge 4
+          test "$(ls reports/endpoint-ledger/*.json | wc -l)" -ge 8
           uv run --frozen --package fast-back python -m tests.endpoint_ledger check reports/endpoint-ledger
 
   # Combines the shards' coverage data into one report and enforces the floor,
   # which therefore measures the same whole-suite coverage as the unsharded job did.
   coverage:
     name: API Coverage Floor
-    needs: [test-shard]
+    needs: [image-selection, test-shard]
+    if: needs.image-selection.outputs.api_targets == '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -421,7 +439,7 @@ jobs:
         # without path remapping. The HTML report keeps per-test contexts.
         run: |
           set -euo pipefail
-          test "$(ls reports/shards/*.data | wc -l)" -eq 5
+          test "$(ls reports/shards/*.data | wc -l)" -eq 9
           export COVERAGE_FILE=reports/coverage.combined
           uv run --frozen --package fast-back coverage combine reports/shards/*.data
           uv run --frozen --package fast-back coverage report --skip-covered
@@ -471,6 +489,17 @@ jobs:
              [ "${{ needs.coverage.result }}" = "skipped" ] &&
              [ "${{ needs.endpoint-ledger.result }}" = "skipped" ]; then
             echo "SKIPPED No API or Python change in this diff"
+            exit 0
+          fi
+          # A targeted pull request run (selected domains only) skips the
+          # whole-suite coverage floor and endpoint ledger; the merge queue
+          # runs them on the merged result.
+          if [ "${{ github.event_name }}" = "pull_request" ] &&
+             [ "${{ needs.image-selection.outputs.api_targets }}" != "[]" ] &&
+             [ "${{ needs.test-shard.result }}" = "success" ] &&
+             [ "${{ needs.coverage.result }}" = "skipped" ] &&
+             [ "${{ needs.endpoint-ledger.result }}" = "skipped" ]; then
+            echo "TARGETED Selected API domains passed; the merge queue runs the full suite"
             exit 0
           fi
           if [ "${{ needs.test-shard.result }}" != "success" ] ||

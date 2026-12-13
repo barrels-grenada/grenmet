@@ -18,6 +18,7 @@ import { changedPaths } from "./changed-paths.mjs";
 import { promotionVerified } from "./promotion-verified.mjs";
 import { queueVerified } from "./queue-verified.mjs";
 import { releaseScope, weatherImages, webImages } from "./release-scope.mjs";
+import { selectApiTests } from "./select-api-tests.mjs";
 import {
   narrowJobs,
   runWebChecks,
@@ -25,6 +26,23 @@ import {
   webReadsPath,
   writeShadowRecord,
 } from "./select-checks.mjs";
+
+// Matrix legs of the API test job: eight file slices plus the fuzz entry, or
+// (a narrowed pull request) shard 1 running the selected paths and, when the
+// diff can change routes or schema, the fuzz entry.
+export function apiMatrix(targets, fuzz) {
+  const slices = Array.from({ length: 8 }, (_, i) => ({
+    id: `shard-${i + 1}`,
+    name: `shard ${i + 1}/8`,
+    pytest: `-m 'not fuzz' --shard ${i + 1}/8`,
+  }));
+  const fuzzLeg = { id: "fuzz", name: "fuzz", pytest: "-m fuzz" };
+  if (!targets) return [...slices, fuzzLeg];
+  return [
+    { id: "shard-1", name: "shard 1/8 (selected)", pytest: "-m 'not fuzz'" },
+    ...(fuzz ? [fuzzLeg] : []),
+  ];
+}
 
 export { changedPaths } from "./changed-paths.mjs";
 export { weatherImages, webImages } from "./release-scope.mjs";
@@ -348,6 +366,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const key of Object.keys(selectJobs([], "full")))
       appendFileSync(output, `${key}=false\n`);
     appendFileSync(output, "coverage=[]\nwebchecks=true\n");
+    appendFileSync(
+      output,
+      `api_targets=[]\napi_matrix=${JSON.stringify(apiMatrix("", true))}\napi_full_matrix=${JSON.stringify(apiMatrix("", true))}\n`
+    );
     process.exit(0);
   }
   let selection;
@@ -355,6 +377,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let surface;
   let jobs;
   let webchecks = true;
+  // Pytest targets for a pull request into dev that touches only some API
+  // domains; empty means the whole suite (the merge queue always does).
+  let apiTargets = "";
+  let apiFuzz = true;
   try {
     // Deployment builds own their checks; every other mode needs the diff,
     // at least for the SURFACE selection.
@@ -377,6 +403,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       paths,
       Boolean(event.pull_request?.base?.ref === "dev")
     );
+    if (jobs.python && event.pull_request) {
+      const checks = selectChecks(paths, {
+        mode,
+        baseRef: event.pull_request.base?.ref,
+        labels: (event.pull_request.labels ?? []).map((l) => l.name),
+        rollout,
+      });
+      if (!checks.full) {
+        const api = selectApiTests(paths);
+        console.log(
+          `API tests: ${api.targets ? api.reason : `all (${api.reason})`}`
+        );
+        if (api.targets) {
+          apiTargets = api.targets.join(" ");
+          apiFuzz = api.fuzz;
+        }
+      }
+    }
     webchecks = runWebChecks(paths, {
       mode,
       baseRef: event.pull_request?.base?.ref,
@@ -399,7 +443,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     surface = true;
     jobs = selectJobs([], "full");
     webchecks = true;
+    apiTargets = "";
+    apiFuzz = true;
   }
+  appendFileSync(
+    output,
+    `api_targets=${JSON.stringify(apiTargets ? apiTargets.split(" ") : [])}\napi_matrix=${JSON.stringify(apiMatrix(apiTargets, apiFuzz))}\napi_full_matrix=${JSON.stringify(apiMatrix("", true))}\n`
+  );
   appendFileSync(output, `webchecks=${JSON.stringify(webchecks)}\n`);
   for (const [key, value] of Object.entries(selection))
     appendFileSync(output, `${key}=${JSON.stringify(value)}\n`);

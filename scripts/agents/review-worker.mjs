@@ -48,7 +48,7 @@ const FACTORY_PATH =
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const COMMAND_TIMEOUT_MS = 60_000;
 // land.mjs waits up to 9 minutes for the merge queue.
-const LAND_TIMEOUT_MS = 11 * 60_000;
+const LAND_TIMEOUT_MS = 20 * 60_000; // gate + settle polls + queue wait
 const LAND_QUEUED = 4;
 const MERGE_CONFLICT = /conflict|not mergeable/iu;
 const MAX_TRUSTED_INSTRUCTIONS = 128 * 1024;

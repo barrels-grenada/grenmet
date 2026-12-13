@@ -92,7 +92,10 @@ export function RosterGrid({
                 {dates.map((date) => (
                   <td className="px-2 py-2 text-center" key={date}>
                     {(person.days.get(date) ?? []).map((entry) => (
-                      <RosterCell entry={entry} key={entry.shift_code} />
+                      <RosterCell
+                        entry={entry}
+                        key={`${entry.shift_code}-${entry.starts_at_local ?? "all-day"}-${entry.availability}`}
+                      />
                     ))}
                   </td>
                 ))}
@@ -136,7 +139,9 @@ function Legend({ entries }: { entries: RosterCalendarEntry[] }) {
       className="text-muted-foreground grid gap-1 text-sm sm:grid-cols-2"
     >
       {[...codes.values()].map((entry) => (
-        <li key={entry.shift_code}>
+        <li
+          key={`${entry.shift_code}-${entry.starts_at_local ?? "all-day"}-${entry.availability}`}
+        >
           <span className="text-foreground font-medium">
             {entry.shift_code}
           </span>{" "}

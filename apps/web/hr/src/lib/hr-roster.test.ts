@@ -124,6 +124,15 @@ describe("loadRosterDepartments", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it("maps 404 to not-granted without reporting", async () => {
+    reply = problem(404);
+    expect(await loadRosterDepartments("tok-1", ORG_ID)).toEqual({
+      ok: false,
+      reason: "not-granted",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("reports a server failure and never presents it as an empty list", async () => {
     reply = problem(500);
     expect(await loadRosterDepartments("tok-1", ORG_ID)).toEqual({

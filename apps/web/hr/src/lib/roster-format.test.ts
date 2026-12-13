@@ -7,6 +7,7 @@ import {
   MAX_WINDOW_DAYS,
   pickPeriod,
   shiftTimes,
+  todayInGrenada,
 } from "./roster-format";
 
 describe("addDays and eachDate", () => {
@@ -85,5 +86,15 @@ describe("pickPeriod", () => {
 
   it("returns undefined for no periods", () => {
     expect(pickPeriod([], undefined, "2026-12-05")).toBeUndefined();
+  });
+});
+
+describe("todayInGrenada", () => {
+  it("is still the previous day at 02:00 UTC", () => {
+    expect(todayInGrenada(new Date("2026-12-06T02:00:00Z"))).toBe("2026-12-05");
+  });
+
+  it("matches UTC by midday", () => {
+    expect(todayInGrenada(new Date("2026-12-05T16:00:00Z"))).toBe("2026-12-05");
   });
 });

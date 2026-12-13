@@ -84,3 +84,13 @@ export function pickPeriod<
     ) ?? periods[0]
   );
 }
+
+/** Today's date in Grenada (America/Grenada, UTC-4), not the server's UTC day. */
+export function todayInGrenada(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Grenada",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}

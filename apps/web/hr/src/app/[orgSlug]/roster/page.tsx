@@ -21,6 +21,7 @@ import {
   dayHeading,
   pickPeriod,
   shiftTimes,
+  todayInGrenada,
 } from "@/lib/roster-format";
 
 export const metadata: Metadata = {
@@ -66,7 +67,7 @@ export default async function RosterPage({
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInGrenada();
 
   const header = (
     <MyScreenHeader

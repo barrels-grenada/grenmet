@@ -61,7 +61,8 @@ export function loadRosterDepartments(
     accessToken,
     `/hr/departments?${query}`,
     (payload) => hrListDepartmentsStatus200Schema.parse(payload).data,
-    "hr-roster-departments"
+    "hr-roster-departments",
+    [403, 404]
   );
 }
 

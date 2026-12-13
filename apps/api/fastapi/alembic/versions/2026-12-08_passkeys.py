@@ -11,8 +11,9 @@ Additive: one new table and four nullable columns on ``session``.
 
 Re-runnable: the table, its index and the columns commit before the concurrent index
 builds, and a failed build (its lock timeout) leaves the revision unstamped, so each
-step skips what exists and an invalid index is rebuilt with REINDEX CONCURRENTLY, as
-in ``2026-11-30_auth_session_replaced_by.py``.
+step skips what exists and an invalid index is rebuilt with REINDEX CONCURRENTLY after
+failed rebuilds' ``*_ccnew`` leftovers are dropped (``src/migration_indexes.py``, #3162), as in
+``2026-11-30_auth_session_replaced_by.py``.
 
 The downgrade drops the columns and the table and nothing else.
 
@@ -23,12 +24,7 @@ Revises: authsessionprivileged20261209
 import sqlalchemy as sa
 
 from alembic import op
-
-_VALID_CHECK = sa.text(
-    "SELECT i.indisvalid FROM pg_index i "
-    "JOIN pg_class c ON c.oid = i.indexrelid "
-    "WHERE c.relname = :name"
-)
+from src.migration_indexes import repair_invalid_index
 
 revision = "passkeys20261208"
 down_revision = "authsessionprivileged20261209"
@@ -67,8 +63,7 @@ def upgrade() -> None:
     with op.get_context().autocommit_block():
         bind = op.get_bind()
         for index, column in _SESSION_INDEXES:
-            if bind.scalar(_VALID_CHECK, {"name": index}) is False:
-                op.execute(f"REINDEX INDEX CONCURRENTLY {index}")
+            repair_invalid_index(bind, "session", index)
             op.create_index(
                 index,
                 "session",

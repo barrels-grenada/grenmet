@@ -381,4 +381,37 @@ describe("VanSession sign-out racing a refresh in another instance (#3780)", () 
     expect(second.hasSession()).toBe(false);
     expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
   });
+
+  it("revokes the new token when the refresh answers while the sign-out is still waiting on its logout", async () => {
+    const storage = fakeStorage();
+    const first = sessionWith(storage);
+    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const second = sessionWith(storage);
+    const refreshing = gate();
+    const loggingOut = gate();
+    const revoked: string[] = [];
+    routeFetch({
+      [REFRESH]: async () => {
+        await refreshing.opened;
+        return json(200, loginBody({ sessionToken: "s-2" }));
+      },
+      [LOGOUT]: async (request) => {
+        revoked.push(
+          ((await request.json()) as { session_token: string }).session_token
+        );
+        await loggingOut.opened;
+        return json(200, {});
+      },
+    });
+
+    const refresh = first.refresh(null);
+    const signedOut = second.signOut();
+    refreshing.open();
+    await expect(refresh).rejects.toThrow();
+    loggingOut.open();
+    await signedOut;
+
+    await vi.waitFor(() => expect(revoked).toEqual(["s-1", "s-2"]));
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
 });

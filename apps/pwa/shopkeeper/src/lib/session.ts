@@ -176,6 +176,7 @@ export class ShopSession {
         return;
       }
       this.token = stored;
+      this.persisted = true;
     };
     target.addEventListener("storage", onStorage);
     return () => target.removeEventListener("storage", onStorage);
@@ -272,6 +273,10 @@ export class ShopSession {
     try {
       await withRefreshLock(async () => {
         const token = this.readStoredToken() ?? this.token;
+        // Out of storage first: a refresh in another instance that was waiting
+        // for the lock then finds it empty and ends, and one that answers later
+        // is revoked (it only adopts a token that is still stored).
+        this.removeStoredToken();
         if (token !== null) {
           await requestLogout(token);
         }
@@ -357,12 +362,15 @@ export class ShopSession {
       revokeIssued(login.session_token);
       throw sessionEnded();
     }
-    if (this.persisted && this.readStoredToken() === null) {
-      // Another instance signed out while this request was in flight (#3780): its
-      // sign-out revoked only the token this refresh replaced. Revoke the new one
-      // and end, rather than writing it back and reviving the session.
+    const now = this.readStoredToken();
+    if ((this.persisted || now !== null) && now !== sessionToken) {
+      // Another instance signed out (or signed someone else in) while this request
+      // was in flight (#3780): the storage no longer holds the token this refresh
+      // replaced. Revoke the new one rather than write it back over theirs.
       revokeIssued(login.session_token);
-      this.end(epoch);
+      if (now === null) {
+        this.end(epoch);
+      }
       throw sessionEnded();
     }
     this.adopt(login);
@@ -395,6 +403,14 @@ export class ShopSession {
     try {
       this.storage?.removeItem(SESSION_STORAGE_KEY);
       this.storage?.removeItem(BUSINESS_STORAGE_KEY);
+    } catch (error) {
+      reportError(error, "shopkeeper-storage");
+    }
+  }
+
+  private removeStoredToken(): void {
+    try {
+      this.storage?.removeItem(SESSION_STORAGE_KEY);
     } catch (error) {
       reportError(error, "shopkeeper-storage");
     }

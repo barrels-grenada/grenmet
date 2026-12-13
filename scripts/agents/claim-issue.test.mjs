@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   claimLock,
   listLocks,
+  prsMentionIssue,
   releaseLock,
   sweepLocks,
 } from "./claim-issue.mjs";
@@ -16,6 +17,7 @@ const SCRIPT = fileURLToPath(new URL("./claim-issue.mjs", import.meta.url));
 const HOUR_MS = 3_600_000;
 const HELD_BY_ALPHA = /already claimed \(agent lock for #7 by alpha/u;
 const HELD_BY_NEXT = /by next/u;
+const BY_SLOW = /by slow/u;
 const NO_LOCK = /no lock to release/u;
 const REFUSED = /remote refused.*pnpm agents:sweep/u;
 
@@ -123,6 +125,7 @@ test("a stale lock is taken over, a fresh one is not", (t) => {
     issue: 11,
     now,
     staleHours: 12,
+    hasOpenPr: () => false,
   });
   assert.deepEqual(takeover, { claimed: true, stolen: true });
 
@@ -132,9 +135,89 @@ test("a stale lock is taken over, a fresh one is not", (t) => {
     issue: 11,
     now,
     staleHours: 12,
+    hasOpenPr: () => false,
   });
   assert.equal(blocked.claimed, false);
   assert.match(blocked.heldBy, HELD_BY_NEXT);
+});
+
+test("a lock under 24 hours old is kept, even with no open PR", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const now = Date.now();
+  claimLock({
+    claimant: "live",
+    cwd: workdirs[0],
+    issue: 31,
+    now: now - 23 * HOUR_MS,
+  });
+  const result = claimLock({
+    claimant: "next",
+    cwd: workdirs[1],
+    hasOpenPr: () => false,
+    issue: 31,
+    now,
+  });
+  assert.equal(result.claimed, false);
+});
+
+test("a lock over 24 hours old with no open PR is taken over by default", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const now = Date.now();
+  claimLock({
+    claimant: "crashed",
+    cwd: workdirs[0],
+    issue: 32,
+    now: now - 25 * HOUR_MS,
+  });
+  const result = claimLock({
+    claimant: "next",
+    cwd: workdirs[1],
+    hasOpenPr: () => false,
+    issue: 32,
+    now,
+  });
+  assert.deepEqual(result, { claimed: true, stolen: true });
+});
+
+test("a lock over 24 hours old with an open PR is kept", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const now = Date.now();
+  claimLock({
+    claimant: "slow",
+    cwd: workdirs[0],
+    issue: 33,
+    now: now - 30 * HOUR_MS,
+  });
+  const result = claimLock({
+    claimant: "next",
+    cwd: workdirs[1],
+    hasOpenPr: () => true,
+    issue: 33,
+    now,
+  });
+  assert.equal(result.claimed, false);
+  assert.match(result.heldBy, BY_SLOW);
+});
+
+test("a failing PR check keeps the lock (fail safe)", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const now = Date.now();
+  claimLock({
+    claimant: "old",
+    cwd: workdirs[0],
+    issue: 34,
+    now: now - 30 * HOUR_MS,
+  });
+  const result = claimLock({
+    claimant: "next",
+    cwd: workdirs[1],
+    hasOpenPr: () => {
+      throw new Error("gh down");
+    },
+    issue: 34,
+    now,
+  });
+  assert.equal(result.claimed, false);
 });
 
 test("the library API claims and releases", (t) => {
@@ -216,4 +299,47 @@ test("sweep reports locks it could not delete", (t) => {
   const result = sweepLocks({ cwd, isClosed: () => true });
   assert.deepEqual(result.failed, [21]);
   assert.deepEqual(result.swept, []);
+});
+
+test("prsMentionIssue matches branch, closing reference or whole #N token only", () => {
+  const pr = (extra) => ({ body: "", headRefName: "x", title: "t", ...extra });
+  assert.equal(prsMentionIssue([pr({ headRefName: "agent/5-fix" })], 5), true);
+  assert.equal(
+    prsMentionIssue([pr({ closingIssuesReferences: [{ number: 5 }] })], 5),
+    true
+  );
+  assert.equal(prsMentionIssue([pr({ body: "Fixes #5." })], 5), true);
+  assert.equal(prsMentionIssue([pr({ body: "Fixes #55" })], 5), false);
+  assert.equal(prsMentionIssue([pr({ headRefName: "agent/55-x" })], 5), false);
+  assert.equal(prsMentionIssue([], 5), false);
+});
+
+test("claimLock without a PR check keeps a stale lock (fails closed)", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const now = Date.now();
+  claimLock({
+    claimant: "old",
+    cwd: workdirs[0],
+    issue: 35,
+    now: now - 48 * HOUR_MS,
+  });
+  const result = claimLock({
+    claimant: "next",
+    cwd: workdirs[1],
+    issue: 35,
+    now,
+  });
+  assert.equal(result.claimed, false);
+});
+
+test("a NaN or negative --stale-hours is rejected with exit code 2", async (t) => {
+  const { workdirs } = createRemote(t);
+  assert.equal(
+    (await run(workdirs[0], ["claim", "6", "--stale-hours", "abc"])).status,
+    2
+  );
+  assert.equal(
+    (await run(workdirs[0], ["claim", "6", "--stale-hours", "-1"])).status,
+    2
+  );
 });

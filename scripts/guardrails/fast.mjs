@@ -42,6 +42,25 @@ const ENV_SOURCE =
 const APP_DIRECTORY = /^(apps\/(?:web|pwa)\/[^/]+)\//u;
 const IMPORT_SPECIFIER = /\bfrom\s*["']([^"']+)["']/gu;
 
+/** Adds one app's env modules and the local modules they import to `inputs`. */
+function addAppInputs(root, appDirectory, inputs) {
+  const queue = envModules(root, appDirectory);
+  while (queue.length) {
+    const path = queue.pop();
+    if (inputs.has(path)) continue;
+    inputs.add(path);
+    const source = readFileSync(join(root, path), "utf8");
+    for (const [, specifier] of source.matchAll(IMPORT_SPECIFIER)) {
+      const target = resolveImport(
+        join(root, path),
+        join(root, appDirectory),
+        specifier
+      );
+      if (target) queue.push(target.slice(root.length + 1));
+    }
+  }
+}
+
 /**
  * Every file the env-reference generator can read on the web side: each app's
  * env module and, transitively, the local modules it imports (resolved by the
@@ -52,24 +71,8 @@ export function envInputs(root = REPO_ROOT) {
   for (const group of ["apps/web", "apps/pwa"]) {
     const base = join(root, group);
     if (!existsSync(base)) continue;
-    for (const app of readdirSync(base)) {
-      const appDirectory = `${group}/${app}`;
-      const queue = envModules(root, appDirectory);
-      while (queue.length) {
-        const path = queue.pop();
-        if (inputs.has(path)) continue;
-        inputs.add(path);
-        const source = readFileSync(join(root, path), "utf8");
-        for (const [, specifier] of source.matchAll(IMPORT_SPECIFIER)) {
-          const target = resolveImport(
-            join(root, path),
-            join(root, appDirectory),
-            specifier
-          );
-          if (target) queue.push(target.slice(root.length + 1));
-        }
-      }
-    }
+    for (const app of readdirSync(base))
+      addAppInputs(root, `${group}/${app}`, inputs);
   }
   return inputs;
 }

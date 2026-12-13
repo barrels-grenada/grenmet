@@ -1479,6 +1479,24 @@ function parseWorkerOptions(argv) {
   return { values, number };
 }
 
+function readQueueCaches(root, options, number) {
+  const conflictPath =
+    options.dryRun || options.advisory
+      ? undefined
+      : branchSyncConflictsPath(root);
+  const advisoryCachePath = options.advisory
+    ? advisoryReviewCachePath(root)
+    : undefined;
+  const advisoryReviewCache = advisoryCachePath
+    ? readAdvisoryReviewCache(advisoryCachePath)
+    : new Map();
+  const settledFile =
+    options.dryRun || number !== undefined
+      ? undefined
+      : settledPath(root, options.advisory);
+  return { conflictPath, advisoryCachePath, advisoryReviewCache, settledFile };
+}
+
 export function run(argv, root = ROOT, api = services(root)) {
   const { values, number } = parseWorkerOptions(argv);
   const options = {
@@ -1512,23 +1530,15 @@ export function run(argv, root = ROOT, api = services(root)) {
     return 0;
   }
   try {
-    const conflictPath =
-      options.dryRun || options.advisory
-        ? undefined
-        : branchSyncConflictsPath(root);
-    const advisoryCachePath = options.advisory
-      ? advisoryReviewCachePath(root)
-      : undefined;
-    const advisoryReviewCache = advisoryCachePath
-      ? readAdvisoryReviewCache(advisoryCachePath)
-      : new Map();
+    const {
+      conflictPath,
+      advisoryCachePath,
+      advisoryReviewCache,
+      settledFile,
+    } = readQueueCaches(root, options, number);
     const branchSyncConflicts = conflictPath
       ? readBranchSyncConflicts(conflictPath)
       : new Map();
-    const settledFile =
-      options.dryRun || number !== undefined
-        ? undefined
-        : settledPath(root, options.advisory);
     const settled = settledFile ? readSettled(settledFile) : undefined;
     for (const key of settled?.keys() ?? [])
       if (!candidates.includes(key)) settled.delete(key);

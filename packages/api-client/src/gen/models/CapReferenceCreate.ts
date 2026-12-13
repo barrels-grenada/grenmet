@@ -7,19 +7,15 @@ export type CapReferenceCreate = {
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   sender: string;
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   identifier: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   sent: string;
 };

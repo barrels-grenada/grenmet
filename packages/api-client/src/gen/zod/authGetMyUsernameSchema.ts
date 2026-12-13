@@ -8,22 +8,30 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { usernameStatusSchema } from "./usernameStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authGetMyUsernameStatus200Schema = usernameStatusSchema.describe(
-  "Where the signed-in person stands with their username (#2680). The server\ndecides every field; the web app only mirrors it."
-);
+/**
+ * UsernameStatus
+ * Where the signed-in person stands with their username (#2680). The server
+ * decides every field; the web app only mirrors it.
+ */
+export const authGetMyUsernameStatus200Schema = usernameStatusSchema;
 
-export const authGetMyUsernameStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetMyUsernameStatus401Schema = apiErrorSchema;
 
-export const authGetMyUsernameStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetMyUsernameStatus403Schema = apiErrorSchema;
 
-export const authGetMyUsernameStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGetMyUsernameStatus422Schema = validationErrorResponseSchema;
 
 export const authGetMyUsernameResponseSchema = authGetMyUsernameStatus200Schema;
 

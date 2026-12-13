@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { userStatusSchema } from "./userStatusSchema.js";
 
+/**
+ * ProfileIdentityPublic
+ */
 export const profileIdentityPublicSchema = z.object({
+  /**
+   * Username
+   */
   username: z.string(),
+  /**
+   * Email
+   */
   email: z.string(),
-  phone: z.union([z.string(), z.null()]).optional(),
-  avatar_url: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Phone
+   */
+  phone: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Avatar Url
+   */
+  avatar_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * UserStatus
+   */
   status: userStatusSchema,
 });

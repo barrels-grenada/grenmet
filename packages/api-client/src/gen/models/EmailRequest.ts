@@ -5,9 +5,7 @@
 
 export type EmailRequest = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
 };

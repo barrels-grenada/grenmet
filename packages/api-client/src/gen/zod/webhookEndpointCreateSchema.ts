@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * WebhookEndpointCreate
+ */
 export const webhookEndpointCreateSchema = z.object({
+  /**
+   * Url
+   */
   url: z.string().min(8).max(2048),
-  description: z.union([z.string().max(255), z.null()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Event Types
+   */
   event_types: z.array(z.string().min(1).max(60)).min(1).max(20),
 });

@@ -9,24 +9,34 @@ import { departmentCreateSchema } from "./departmentCreateSchema.js";
 import { departmentPublicSchema } from "./departmentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * DepartmentPublic
+ */
 export const hrCreateDepartmentStatus201Schema = departmentPublicSchema;
 
-export const hrCreateDepartmentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateDepartmentStatus400Schema = apiErrorSchema;
 
-export const hrCreateDepartmentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateDepartmentStatus401Schema = apiErrorSchema;
 
-export const hrCreateDepartmentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateDepartmentStatus403Schema = apiErrorSchema;
 
-export const hrCreateDepartmentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreateDepartmentStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreateDepartmentResponseSchema =
   hrCreateDepartmentStatus201Schema;
@@ -38,4 +48,7 @@ export const hrCreateDepartmentErrorSchema = z.union([
   hrCreateDepartmentStatus422Schema,
 ]);
 
+/**
+ * DepartmentCreate
+ */
 export const hrCreateDepartmentBodySchema = departmentCreateSchema;

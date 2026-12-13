@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsUpdateService } from "../clients/bookingsUpdateService.js";
-import type {
-  BookingsUpdateServiceOptions,
-  BookingsUpdateServiceStatus200,
-  BookingsUpdateServiceStatus400,
-  BookingsUpdateServiceStatus401,
-  BookingsUpdateServiceStatus403,
-  BookingsUpdateServiceStatus404,
-  BookingsUpdateServiceStatus409,
-  BookingsUpdateServiceStatus422,
-} from "../models/BookingsUpdateService.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingServicePublic } from "../models/BookingServicePublic.js";
+import type { BookingServiceUpdate } from "../models/BookingServiceUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsUpdateServiceOptions = {
+  body: BookingServiceUpdate;
+  path: {
+    service_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsUpdateServiceMutationKey = () =>
   [{ url: "/api/v1/bookings/org/services/:service_id" }] as const;
 
 export function bookingsUpdateServiceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsUpdateServiceMutationKey();
   return mutationOptions<
-    BookingsUpdateServiceStatus200,
+    BookingServicePublic,
     ResponseErrorConfig<
-      | BookingsUpdateServiceStatus400
-      | BookingsUpdateServiceStatus401
-      | BookingsUpdateServiceStatus403
-      | BookingsUpdateServiceStatus404
-      | BookingsUpdateServiceStatus409
-      | BookingsUpdateServiceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpdateServiceOptions,
     TContext
@@ -58,27 +66,36 @@ export function bookingsUpdateServiceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/bookings/org/services/{service_id}`
  * @description Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor` or `new_clients_only`; the price (`price_minor`) stays with the services key. Such a change also needs a fresh "Confirm it's you" on the session (403 `recent_sign_in_required` otherwise).
  * @summary Update a service
- * {@link /api/v1/bookings/org/services/:service_id}
  */
 export function useBookingsUpdateService<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsUpdateServiceStatus200,
+      BookingServicePublic,
       ResponseErrorConfig<
-        | BookingsUpdateServiceStatus400
-        | BookingsUpdateServiceStatus401
-        | BookingsUpdateServiceStatus403
-        | BookingsUpdateServiceStatus404
-        | BookingsUpdateServiceStatus409
-        | BookingsUpdateServiceStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsUpdateServiceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useBookingsUpdateService<TContext>(
   const baseOptions = bookingsUpdateServiceMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsUpdateServiceStatus200,
+    BookingServicePublic,
     ResponseErrorConfig<
-      | BookingsUpdateServiceStatus400
-      | BookingsUpdateServiceStatus401
-      | BookingsUpdateServiceStatus403
-      | BookingsUpdateServiceStatus404
-      | BookingsUpdateServiceStatus409
-      | BookingsUpdateServiceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpdateServiceOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsUpdateServiceStatus200,
+    BookingServicePublic,
     ResponseErrorConfig<
-      | BookingsUpdateServiceStatus400
-      | BookingsUpdateServiceStatus401
-      | BookingsUpdateServiceStatus403
-      | BookingsUpdateServiceStatus404
-      | BookingsUpdateServiceStatus409
-      | BookingsUpdateServiceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpdateServiceOptions,
     TContext
@@ -123,14 +140,14 @@ export function useBookingsUpdateService<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsUpdateServiceStatus200,
+    BookingServicePublic,
     ResponseErrorConfig<
-      | BookingsUpdateServiceStatus400
-      | BookingsUpdateServiceStatus401
-      | BookingsUpdateServiceStatus403
-      | BookingsUpdateServiceStatus404
-      | BookingsUpdateServiceStatus409
-      | BookingsUpdateServiceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpdateServiceOptions,
     TContext

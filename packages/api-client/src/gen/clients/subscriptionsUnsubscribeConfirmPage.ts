@@ -4,35 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsUnsubscribeConfirmPageOptions,
-  SubscriptionsUnsubscribeConfirmPageResponses,
-} from "../models/SubscriptionsUnsubscribeConfirmPage.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+
+type SubscriptionsUnsubscribeConfirmPageResponses = {
+  "200": string;
+  "400": string;
+  "422": string;
+};
 
 /**
+ * `GET /api/v1/subscriptions/unsubscribe/confirm`
  * @description HTML page that names the mailing list behind an unsubscribe token and offers the button that unsubscribes. Changes nothing. An invalid token gets a 400 page.
  * @summary Confirm an unsubscribe
- * {@link /api/v1/subscriptions/unsubscribe/confirm}
  */
 export function subscriptionsUnsubscribeConfirmPage<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsUnsubscribeConfirmPageOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        token: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<SubscriptionsUnsubscribeConfirmPageResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsUnsubscribeConfirmPageResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsUnsubscribeConfirmPageResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/subscriptions/unsubscribe/confirm",
-      responseType: "text",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsUnsubscribeConfirmPageResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

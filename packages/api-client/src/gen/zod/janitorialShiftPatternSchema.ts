@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * JanitorialShiftPattern
+ */
 export const janitorialShiftPatternSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Siteid
+   */
   siteId: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Startsat
+   */
   startsAt: z.string(),
+  /**
+   * Endsat
+   */
   endsAt: z.string(),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Revision
+   */
   revision: z.int(),
 });

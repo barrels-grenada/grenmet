@@ -11,39 +11,49 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetThread } from "../clients/eventsGetThread.js";
-import type {
-  EventsGetThreadOptions,
-  EventsGetThreadStatus200,
-  EventsGetThreadStatus401,
-  EventsGetThreadStatus404,
-  EventsGetThreadStatus422,
-  EventsGetThreadStatus429,
-} from "../models/EventsGetThread.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ThreadDetail } from "../models/ThreadDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetThreadOptions = {
+  body?: never;
+  path: {
+    thread_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type EventsGetThreadStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetThreadQueryKey = ({
   path,
 }: Omit<EventsGetThreadOptions, "headers">) =>
   [{ url: "/api/v1/events/threads/:thread_id", params: path }] as const;
 
-type EventsGetThreadQueryKey = ReturnType<typeof eventsGetThreadQueryKey>;
+export type EventsGetThreadQueryKey = ReturnType<
+  typeof eventsGetThreadQueryKey
+>;
 
 export function eventsGetThreadQueryOptions(
   { path }: EventsGetThreadOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetThreadQueryKey({ path });
   return queryOptions<
-    EventsGetThreadStatus200,
+    ThreadDetail,
     ResponseErrorConfig<
-      | EventsGetThreadStatus401
-      | EventsGetThreadStatus404
-      | EventsGetThreadStatus422
-      | EventsGetThreadStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsGetThreadStatus429
     >,
-    EventsGetThreadStatus200,
+    ThreadDetail,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +69,13 @@ export function eventsGetThreadQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/threads/{thread_id}`
  * @description Messages in a conversation you take part in; blocked members are hidden.
  * @summary Get a conversation
- * {@link /api/v1/events/threads/:thread_id}
  */
 export function useEventsGetThread<
-  TData = EventsGetThreadStatus200,
-  TQueryData = EventsGetThreadStatus200,
+  TData = ThreadDetail,
+  TQueryData = ThreadDetail,
   TQueryKey extends QueryKey = EventsGetThreadQueryKey,
 >(
   {
@@ -78,11 +88,11 @@ export function useEventsGetThread<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetThreadStatus200,
+        ThreadDetail,
         ResponseErrorConfig<
-          | EventsGetThreadStatus401
-          | EventsGetThreadStatus404
-          | EventsGetThreadStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetThreadStatus429
         >,
         TData,
@@ -91,7 +101,16 @@ export function useEventsGetThread<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +130,9 @@ export function useEventsGetThread<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetThreadStatus401
-      | EventsGetThreadStatus404
-      | EventsGetThreadStatus422
-      | EventsGetThreadStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsGetThreadStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

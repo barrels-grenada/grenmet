@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCreateClosureOptions,
-  BookingsCreateClosureResponses,
-} from "../models/BookingsCreateClosure.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingClosureCreate } from "../models/BookingClosureCreate.js";
+import type { BookingClosureCreated } from "../models/BookingClosureCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateClosureResponses = {
+  "201": BookingClosureCreated;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/closures`
  * @description Closes local days for every provider (both ends inclusive, at most a year). The response lists the active bookings inside the closure, first name only, for the studio to follow up. Existing bookings are not cancelled. A member needs `bookings.closures.create` (owners and admins hold it).
  * @summary Close the business for whole days
- * {@link /api/v1/bookings/org/closures}
  */
 export function bookingsCreateClosure<ThrowOnError extends boolean = true>(
-  options: Options<BookingsCreateClosureOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingClosureCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsCreateClosureResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCreateClosureResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCreateClosureResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/closures",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsCreateClosureResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

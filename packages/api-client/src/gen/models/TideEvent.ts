@@ -8,19 +8,15 @@ import type { TideEventPropertiesEventTypeEnum } from "./TideEventPropertiesEven
 export type TideEvent = {
   event_type: TideEventPropertiesEventTypeEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   time_utc: string;
   /**
    * @description ISO 8601 in America/Grenada
-   * @type string
    */
   time_local: string;
   /**
    * @description Metres relative to provisional MLLW
-   * @type number
    */
   height_m_mllw: number;
   timing_quality: string;

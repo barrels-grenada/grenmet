@@ -11,16 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsLoadTropicalSystemHistory } from "../clients/wxproductsLoadTropicalSystemHistory.js";
-import type {
-  WxproductsLoadTropicalSystemHistoryOptions,
-  WxproductsLoadTropicalSystemHistoryStatus200,
-  WxproductsLoadTropicalSystemHistoryStatus401,
-  WxproductsLoadTropicalSystemHistoryStatus403,
-  WxproductsLoadTropicalSystemHistoryStatus404,
-  WxproductsLoadTropicalSystemHistoryStatus422,
-  WxproductsLoadTropicalSystemHistoryStatus503,
-} from "../models/WxproductsLoadTropicalSystemHistory.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemHistory } from "../models/TropicalSystemHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadTropicalSystemHistoryOptions = {
+  body?: never;
+  path: {
+    system_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsLoadTropicalSystemHistoryQueryKey = ({
   path,
@@ -32,27 +36,30 @@ export const wxproductsLoadTropicalSystemHistoryQueryKey = ({
     },
   ] as const;
 
-type WxproductsLoadTropicalSystemHistoryQueryKey = ReturnType<
+export type WxproductsLoadTropicalSystemHistoryQueryKey = ReturnType<
   typeof wxproductsLoadTropicalSystemHistoryQueryKey
 >;
 
 export function wxproductsLoadTropicalSystemHistoryQueryOptions(
   { path }: WxproductsLoadTropicalSystemHistoryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsLoadTropicalSystemHistoryQueryKey({ path });
   return queryOptions<
-    WxproductsLoadTropicalSystemHistoryStatus200,
+    TropicalSystemHistory,
     ResponseErrorConfig<
-      | WxproductsLoadTropicalSystemHistoryStatus401
-      | WxproductsLoadTropicalSystemHistoryStatus403
-      | WxproductsLoadTropicalSystemHistoryStatus404
-      | WxproductsLoadTropicalSystemHistoryStatus422
-      | WxproductsLoadTropicalSystemHistoryStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | ValidationErrorResponse
+      | AuthoringError
     >,
-    WxproductsLoadTropicalSystemHistoryStatus200,
+    TropicalSystemHistory,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +75,13 @@ export function wxproductsLoadTropicalSystemHistoryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/tropical-systems/{system_id}/history`
  * @description Every outlook entry for the system, oldest first, drafts included.
  * @summary Load a tracked system's history
- * {@link /api/v1/wxproducts/tropical-systems/:system_id/history}
  */
 export function useWxproductsLoadTropicalSystemHistory<
-  TData = WxproductsLoadTropicalSystemHistoryStatus200,
-  TQueryData = WxproductsLoadTropicalSystemHistoryStatus200,
+  TData = TropicalSystemHistory,
+  TQueryData = TropicalSystemHistory,
   TQueryKey extends QueryKey = WxproductsLoadTropicalSystemHistoryQueryKey,
 >(
   {
@@ -87,13 +94,13 @@ export function useWxproductsLoadTropicalSystemHistory<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsLoadTropicalSystemHistoryStatus200,
+        TropicalSystemHistory,
         ResponseErrorConfig<
-          | WxproductsLoadTropicalSystemHistoryStatus401
-          | WxproductsLoadTropicalSystemHistoryStatus403
-          | WxproductsLoadTropicalSystemHistoryStatus404
-          | WxproductsLoadTropicalSystemHistoryStatus422
-          | WxproductsLoadTropicalSystemHistoryStatus503
+          | AuthoringError
+          | AuthoringError
+          | AuthoringError
+          | ValidationErrorResponse
+          | AuthoringError
         >,
         TData,
         TQueryData,
@@ -101,7 +108,16 @@ export function useWxproductsLoadTropicalSystemHistory<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -125,15 +141,13 @@ export function useWxproductsLoadTropicalSystemHistory<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsLoadTropicalSystemHistoryStatus401
-      | WxproductsLoadTropicalSystemHistoryStatus403
-      | WxproductsLoadTropicalSystemHistoryStatus404
-      | WxproductsLoadTropicalSystemHistoryStatus422
-      | WxproductsLoadTropicalSystemHistoryStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | ValidationErrorResponse
+      | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

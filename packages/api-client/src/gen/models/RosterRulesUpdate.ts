@@ -5,7 +5,6 @@
 
 /**
  * @description Replace all limits for a department; null disables a rule.
- * @type object
  */
 export type RosterRulesUpdate = {
   min_rest_hours?: number | string | null;

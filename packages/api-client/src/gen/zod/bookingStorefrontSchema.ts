@@ -13,92 +13,115 @@ import { bookingPublicAddOnSchema } from "./bookingPublicAddOnSchema.js";
 import { bookingPublicProviderSchema } from "./bookingPublicProviderSchema.js";
 import { bookingPublicServiceSchema } from "./bookingPublicServiceSchema.js";
 
-export const bookingStorefrontSchema = z
-  .object({
-    waitlist_enabled: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "True while the business takes waitlist requests for a fully booked day (#2054). Offer 'join the waitlist' on an empty day only then; while false the page offers no waitlist at all."
-      ),
-    accepting_bookings: z
-      .boolean()
-      .optional()
-      .default(true)
-      .describe(
-        "False while the business is paused (ADR-0066): show its `contact` and no booking form; availability and booking answer 409 `BUSINESS_PAUSED`."
-      ),
-    slug: z.string(),
-    display_name: z.string(),
-    timezone: z.string(),
-    currency: z.string(),
-    cancel_cutoff_hours: z.int(),
-    deposit_non_refundable: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe("True when a paid deposit is never refunded on cancellation."),
-    booking_policy: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "The business's plain-text booking policy, or null when it has none."
-      ),
-    about: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "What the business says about itself, as plain text, or null when it has written nothing. Show it above the services, with its line breaks kept and escaped as text; it is never HTML."
-      ),
-    gallery: z
-      .array(bookingGalleryImageSchema)
-      .optional()
-      .describe(
-        "The business's photographs of its work, at most 12, in its own order. Empty when it has uploaded none: show no gallery at all then."
-      ),
-    deposit_collection: bookingDepositCollectionSchema
-      .optional()
-      .default("online")
-      .describe(
-        "`business`: the deposit is paid to the business by hand, outside Barrels; show each service's `deposit_to_business_minor` and `deposit_instructions`, and take no online payment for it."
-      ),
-    deposit_instructions: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe("Plain text: how to pay the deposit to the business, or null."),
-    late_fee: z
-      .union([bookingLateFeeSchema, z.null()])
-      .optional()
-      .describe("The late-arrival fee rule, or null when none."),
-    contact: bookingBusinessContactSchema.describe(
-      "How a customer reaches the business by hand. Each is null when the\nbusiness has not set it; show only the ones that are set."
-    ),
-    brand_color: z
-      .union([z.string(), z.null()])
-      .describe(
-        "The business's accent colour as `#rrggbb`, or null when it has not set one. Not checked for contrast: the page decides how to use it."
-      ),
-    logo_url: z
-      .union([z.string(), z.null()])
-      .describe(
-        "Public https address of the business logo, or null when there is no logo or no public API address is configured. Load it as an image."
-      ),
-    cover_url: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "Public https address of the cover photo, or null when there is no complete booking-cover upload or no public API address is configured."
-      ),
-    business_type: z
-      .union([bookingBusinessTypeSchema, z.null()])
-      .optional()
-      .describe("The business's type for the home page filter, or null."),
-    services: z.array(bookingPublicServiceSchema),
-    providers: z.array(bookingPublicProviderSchema),
-    add_ons: z
-      .array(bookingPublicAddOnSchema)
-      .optional()
-      .describe("Empty unless the business offers add-ons."),
-  })
-  .describe("What a client site needs to render its booking page.");
+/**
+ * BookingStorefront
+ * What a client site needs to render its booking page.
+ */
+export const bookingStorefrontSchema = z.object({
+  /**
+   * Waitlist Enabled
+   * True while the business takes waitlist requests for a fully booked day (#2054). Offer 'join the waitlist' on an empty day only then; while false the page offers no waitlist at all.
+   */
+  waitlist_enabled: z.boolean().optional().default(false),
+  /**
+   * Accepting Bookings
+   * False while the business is paused (ADR-0066): show its `contact` and no booking form; availability and booking answer 409 `BUSINESS_PAUSED`.
+   */
+  accepting_bookings: z.boolean().optional().default(true),
+  /**
+   * Slug
+   */
+  slug: z.string(),
+  /**
+   * Display Name
+   */
+  display_name: z.string(),
+  /**
+   * Timezone
+   */
+  timezone: z.string(),
+  /**
+   * Currency
+   */
+  currency: z.string(),
+  /**
+   * Cancel Cutoff Hours
+   */
+  cancel_cutoff_hours: z.int(),
+  /**
+   * Deposit Non Refundable
+   * True when a paid deposit is never refunded on cancellation.
+   */
+  deposit_non_refundable: z.boolean().optional().default(false),
+  /**
+   * Booking Policy
+   * The business's plain-text booking policy, or null when it has none.
+   */
+  booking_policy: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * About
+   * What the business says about itself, as plain text, or null when it has written nothing. Show it above the services, with its line breaks kept and escaped as text; it is never HTML.
+   */
+  about: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Gallery
+   * The business's photographs of its work, at most 12, in its own order. Empty when it has uploaded none: show no gallery at all then.
+   */
+  gallery: z.array(bookingGalleryImageSchema).optional(),
+  /**
+   * BookingDepositCollection
+   * `business`: the deposit is paid to the business by hand, outside Barrels; show each service's `deposit_to_business_minor` and `deposit_instructions`, and take no online payment for it.
+   */
+  deposit_collection: bookingDepositCollectionSchema
+    .optional()
+    .default("online"),
+  /**
+   * Deposit Instructions
+   * Plain text: how to pay the deposit to the business, or null.
+   */
+  deposit_instructions: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * The late-arrival fee rule, or null when none.
+   */
+  late_fee: z.union([bookingLateFeeSchema, z.null().nullable()]).optional(),
+  /**
+   * BookingBusinessContact
+   * How a customer reaches the business by hand. Each is null when the
+   * business has not set it; show only the ones that are set.
+   */
+  contact: bookingBusinessContactSchema,
+  /**
+   * Brand Color
+   * The business's accent colour as `#rrggbb`, or null when it has not set one. Not checked for contrast: the page decides how to use it.
+   */
+  brand_color: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Logo Url
+   * Public https address of the business logo, or null when there is no logo or no public API address is configured. Load it as an image.
+   */
+  logo_url: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Cover Url
+   * Public https address of the cover photo, or null when there is no complete booking-cover upload or no public API address is configured.
+   */
+  cover_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * The business's type for the home page filter, or null.
+   */
+  business_type: z
+    .union([bookingBusinessTypeSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Services
+   */
+  services: z.array(bookingPublicServiceSchema),
+  /**
+   * Providers
+   */
+  providers: z.array(bookingPublicProviderSchema),
+  /**
+   * Add Ons
+   * Empty unless the business offers add-ons.
+   */
+  add_ons: z.array(bookingPublicAddOnSchema).optional(),
+});

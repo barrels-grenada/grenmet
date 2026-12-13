@@ -7,30 +7,43 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Invoice Id
+ */
 export const billingDeleteInvoicePathInvoiceIdSchema = z.uuid();
 
 export const billingDeleteInvoiceStatus204Schema = z.unknown();
 
-export const billingDeleteInvoiceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingDeleteInvoiceStatus401Schema = apiErrorSchema;
 
-export const billingDeleteInvoiceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingDeleteInvoiceStatus403Schema = apiErrorSchema;
 
-export const billingDeleteInvoiceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingDeleteInvoiceStatus404Schema = apiErrorSchema;
 
-export const billingDeleteInvoiceStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingDeleteInvoiceStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingDeleteInvoiceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingDeleteInvoiceResponseSchema =
   billingDeleteInvoiceStatus204Schema;
@@ -44,5 +57,5 @@ export const billingDeleteInvoiceErrorSchema = z.union([
 ]);
 
 export const billingDeleteInvoicePathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingDeleteInvoicePathInvoiceIdSchema,
 });

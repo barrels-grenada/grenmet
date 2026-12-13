@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgGetSettingsOptions,
-  CommerceOrgGetSettingsResponses,
-} from "../models/CommerceOrgGetSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VatSettingsPublic } from "../models/VatSettingsPublic.js";
+
+type CommerceOrgGetSettingsResponses = {
+  "200": VatSettingsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/org/settings`
  * @description VAT registration and standard rate. Off by default at 15%.
  * @summary Get commerce settings
- * {@link /api/v1/commerce/org/settings}
  */
 export function commerceOrgGetSettings<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgGetSettingsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CommerceOrgGetSettingsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgGetSettingsResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgGetSettingsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/org/settings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgGetSettingsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

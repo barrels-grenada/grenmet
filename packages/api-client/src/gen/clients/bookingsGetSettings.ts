@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetSettingsOptions,
-  BookingsGetSettingsResponses,
-} from "../models/BookingsGetSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingSettings } from "../models/BookingSettings.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetSettingsResponses = {
+  "200": BookingSettings;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/settings`
  * @description The profile, services, providers (with the services they offer and weekly hours) and whether deposits can be collected, in one call.
  * @summary Get my booking settings
- * {@link /api/v1/bookings/org/settings}
  */
 export function bookingsGetSettings<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetSettingsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<BookingsGetSettingsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BookingsGetSettingsResponses, ThrowOnError>>(
+    apiClient<BookingsGetSettingsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/settings",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsGetSettingsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

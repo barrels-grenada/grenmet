@@ -9,26 +9,50 @@ import { observationSendSchema } from "./observationSendSchema.js";
 import { sendObservationBodySchema } from "./sendObservationBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Observation Id
+ */
 export const eregisterPublishRegisterObservationPathObservationIdSchema =
   z.uuid();
 
+/**
+ * ObservationSend
+ * One email or WIS2 hand-off of a register observation.
+ */
 export const eregisterPublishRegisterObservationStatus202Schema =
-  observationSendSchema.describe(
-    "One email or WIS2 hand-off of a register observation."
-  );
+  observationSendSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterPublishRegisterObservationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterPublishRegisterObservationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterPublishRegisterObservationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterPublishRegisterObservationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * Response 422 Eregisterpublishregisterobservation
+ */
 export const eregisterPublishRegisterObservationStatus422Schema = z.union([
   apiErrorSchema,
   validationErrorResponseSchema,
@@ -45,13 +69,13 @@ export const eregisterPublishRegisterObservationErrorSchema = z.union([
   eregisterPublishRegisterObservationStatus422Schema,
 ]);
 
+/**
+ * SendObservationBody
+ * Optional send options. An absent body and null are both accepted.
+ */
 export const eregisterPublishRegisterObservationBodySchema =
-  sendObservationBodySchema
-    .optional()
-    .describe(
-      "Optional send options. An absent body and null are both accepted."
-    );
+  sendObservationBodySchema.optional();
 
 export const eregisterPublishRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterPublishRegisterObservationPathObservationIdSchema,
 });

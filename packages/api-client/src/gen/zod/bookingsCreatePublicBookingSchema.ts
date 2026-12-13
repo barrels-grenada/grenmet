@@ -9,36 +9,56 @@ import { bookingPublicCreateSchema } from "./bookingPublicCreateSchema.js";
 import { bookingPublicReceiptSchema } from "./bookingPublicReceiptSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsCreatePublicBookingPathSlugSchema = z.string().max(60);
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const bookingsCreatePublicBookingHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingPublicReceipt
+ * The answer to a new booking. Only the token's hash is stored with the booking.
+ */
 export const bookingsCreatePublicBookingStatus201Schema =
-  bookingPublicReceiptSchema.describe(
-    "The answer to a new booking. Only the token's hash is stored with the booking."
-  );
+  bookingPublicReceiptSchema;
 
-export const bookingsCreatePublicBookingStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreatePublicBookingStatus400Schema = apiErrorSchema;
 
-export const bookingsCreatePublicBookingStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreatePublicBookingStatus403Schema = apiErrorSchema;
 
-export const bookingsCreatePublicBookingStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreatePublicBookingStatus404Schema = apiErrorSchema;
 
-export const bookingsCreatePublicBookingStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreatePublicBookingStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsCreatePublicBookingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsCreatePublicBookingStatus503Schema = z.unknown();
 
@@ -54,20 +74,16 @@ export const bookingsCreatePublicBookingErrorSchema = z.union([
   bookingsCreatePublicBookingStatus503Schema,
 ]);
 
-export const bookingsCreatePublicBookingBodySchema =
-  bookingPublicCreateSchema.describe(
-    "A customer's booking request. Sent with an `Idempotency-Key` header."
-  );
+/**
+ * BookingPublicCreate
+ * A customer's booking request. Sent with an `Idempotency-Key` header.
+ */
+export const bookingsCreatePublicBookingBodySchema = bookingPublicCreateSchema;
 
 export const bookingsCreatePublicBookingPathSchema = z.object({
-  slug: z.string().max(60),
+  slug: bookingsCreatePublicBookingPathSlugSchema,
 });
 
 export const bookingsCreatePublicBookingHeadersSchema = z.object({
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "Idempotency-Key": bookingsCreatePublicBookingHeaderIdempotencyKeySchema,
 });

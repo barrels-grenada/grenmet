@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactsGetOrgContactOptions,
-  ContactsGetOrgContactResponses,
-} from "../models/ContactsGetOrgContact.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsGetOrgContactResponses = {
+  "200": ContactDetailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/contacts/org/contacts/{contact_id}`
  * @description One contact with its current consent decisions.
  * @summary Get a contact
- * {@link /api/v1/contacts/org/contacts/:contact_id}
  */
 export function contactsGetOrgContact<ThrowOnError extends boolean = true>(
-  options: Options<ContactsGetOrgContactOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        contact_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ContactsGetOrgContactResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactsGetOrgContactResponses, ThrowOnError>
+  >(
+    apiClient<ContactsGetOrgContactResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/contacts/org/contacts/{contact_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ContactsGetOrgContactResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

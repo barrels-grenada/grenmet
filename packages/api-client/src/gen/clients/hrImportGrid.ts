@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrImportGridOptions,
-  HrImportGridResponses,
-} from "../models/HrImportGrid.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterGridImportRequest } from "../models/RosterGridImportRequest.js";
+import type { RosterGridImportResult } from "../models/RosterGridImportResult.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportGridResponses = {
+  "200": RosterGridImportResult;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/rosters/import-grid`
  * @description Import a name×day grid CSV into a draft roster period (created or reused for the month). Blocked if any name is unmatched or any code invalid. Requires roster.manage permission.
  * @summary Import a grid roster
- * {@link /api/v1/hr/rosters/import-grid}
  */
 export function hrImportGrid<ThrowOnError extends boolean = true>(
-  options: Options<HrImportGridOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterGridImportRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrImportGridResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrImportGridResponses, ThrowOnError>>(
+    apiClient<HrImportGridResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/rosters/import-grid",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrImportGridResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

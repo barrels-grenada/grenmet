@@ -10,42 +10,34 @@ export type AstronomyDay = {
    * @description Grenada local calendar date
    *
    * Format: `date`
-   * @type string
    */
   date: string;
   /**
    * @description One event: the UTC instant and the same instant in Grenada local time.
-   * @type object
    */
   sunrise: TimeOfDay;
   /**
    * @description One event: the UTC instant and the same instant in Grenada local time.
-   * @type object
    */
   sunset: TimeOfDay;
   /**
    * @description One event: the UTC instant and the same instant in Grenada local time.
-   * @type object
    */
   civil_dawn: TimeOfDay;
   /**
    * @description One event: the UTC instant and the same instant in Grenada local time.
-   * @type object
    */
   civil_dusk: TimeOfDay;
   /**
    * @description One event: the UTC instant and the same instant in Grenada local time.
-   * @type object
    */
   moonrise: TimeOfDay;
   /**
    * @description One event: the UTC instant and the same instant in Grenada local time.
-   * @type object
    */
   moonset: TimeOfDay;
   /**
    * @description Phase name, e.g. 'Waxing Gibbous'
-   * @type string
    */
   moon_phase: string;
 };

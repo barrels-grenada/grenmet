@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingListOrgEventsOptions,
-  TicketingListOrgEventsResponses,
-} from "../models/TicketingListOrgEvents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPage } from "../models/TicketingEventPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListOrgEventsResponses = {
+  "200": TicketingEventPage;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/org/events`
  * @description The events of the organisation named in X-Barrels-Organisation, newest date first. Needs ticketing.events.manage or ticketing.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.
  * @summary List my organisation's Printix events
- * {@link /api/v1/ticketing/org/events}
  */
 export function ticketingListOrgEvents<ThrowOnError extends boolean = true>(
-  options: Options<TicketingListOrgEventsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<TicketingListOrgEventsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingListOrgEventsResponses, ThrowOnError>
+  >(
+    apiClient<TicketingListOrgEventsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/org/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingListOrgEventsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

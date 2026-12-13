@@ -6,10 +6,25 @@
 import * as z from "zod";
 import { forecastSourcePropertiesKindEnumSchema } from "./forecastSourcePropertiesKindEnumSchema.js";
 
+/**
+ * ForecastSource
+ */
 export const forecastSourceSchema = z.object({
+  /**
+   * Product Id
+   */
   product_id: z.uuid(),
+  /**
+   * Revision
+   */
   revision: z.int(),
   kind: forecastSourcePropertiesKindEnumSchema,
+  /**
+   * Issued At
+   */
   issued_at: z.iso.datetime(),
+  /**
+   * Published At
+   */
   published_at: z.iso.datetime(),
 });

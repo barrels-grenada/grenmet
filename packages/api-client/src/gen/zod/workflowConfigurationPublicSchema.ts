@@ -7,9 +7,24 @@ import * as z from "zod";
 import { workflowStepTemplatePublicSchema } from "./workflowStepTemplatePublicSchema.js";
 import { workflowTemplatePublicSchema } from "./workflowTemplatePublicSchema.js";
 
+/**
+ * WorkflowConfigurationPublic
+ */
 export const workflowConfigurationPublicSchema = z.object({
+  /**
+   * WorkflowTemplatePublic
+   */
   template: workflowTemplatePublicSchema,
+  /**
+   * Allow Self Approval
+   */
   allow_self_approval: z.boolean(),
+  /**
+   * Require Distinct Approvers
+   */
   require_distinct_approvers: z.boolean(),
+  /**
+   * Steps
+   */
   steps: z.array(workflowStepTemplatePublicSchema),
 });

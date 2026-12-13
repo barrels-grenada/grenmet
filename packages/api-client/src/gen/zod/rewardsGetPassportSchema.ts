@@ -8,22 +8,30 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Rewardsgetpassport
+ */
 export const rewardsGetPassportStatus200Schema = z.array(
   passportTrailPublicSchema
 );
 
-export const rewardsGetPassportStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetPassportStatus401Schema = apiErrorSchema;
 
-export const rewardsGetPassportStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetPassportStatus403Schema = apiErrorSchema;
 
-export const rewardsGetPassportStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const rewardsGetPassportStatus422Schema = validationErrorResponseSchema;
 
 export const rewardsGetPassportResponseSchema =
   rewardsGetPassportStatus200Schema;

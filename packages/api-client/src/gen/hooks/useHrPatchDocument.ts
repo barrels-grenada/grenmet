@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPatchDocument } from "../clients/hrPatchDocument.js";
-import type {
-  HrPatchDocumentOptions,
-  HrPatchDocumentStatus200,
-  HrPatchDocumentStatus400,
-  HrPatchDocumentStatus401,
-  HrPatchDocumentStatus403,
-  HrPatchDocumentStatus404,
-  HrPatchDocumentStatus422,
-} from "../models/HrPatchDocument.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDocumentPublic } from "../models/EmployeeDocumentPublic.js";
+import type { EmployeeDocumentUpdate } from "../models/EmployeeDocumentUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPatchDocumentOptions = {
+  body: EmployeeDocumentUpdate;
+  path: {
+    document_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrPatchDocumentMutationKey = () =>
   [{ url: "/api/v1/hr/documents/:document_id" }] as const;
 
 export function hrPatchDocumentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrPatchDocumentMutationKey();
   return mutationOptions<
-    HrPatchDocumentStatus200,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrPatchDocumentStatus400
-      | HrPatchDocumentStatus401
-      | HrPatchDocumentStatus403
-      | HrPatchDocumentStatus404
-      | HrPatchDocumentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPatchDocumentOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrPatchDocumentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/documents/{document_id}`
  * @description Update correctable metadata. Requires hr.document.manage, or being the uploader of a document on their own record. Management is scoped. Category cannot be changed — re-file the document instead.
  * @summary Correct employee document metadata
- * {@link /api/v1/hr/documents/:document_id}
  */
 export function useHrPatchDocument<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrPatchDocumentStatus200,
+      EmployeeDocumentPublic,
       ResponseErrorConfig<
-        | HrPatchDocumentStatus400
-        | HrPatchDocumentStatus401
-        | HrPatchDocumentStatus403
-        | HrPatchDocumentStatus404
-        | HrPatchDocumentStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrPatchDocumentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrPatchDocument<TContext>(
   const baseOptions = hrPatchDocumentMutationOptions(
     config
   ) as UseMutationOptions<
-    HrPatchDocumentStatus200,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrPatchDocumentStatus400
-      | HrPatchDocumentStatus401
-      | HrPatchDocumentStatus403
-      | HrPatchDocumentStatus404
-      | HrPatchDocumentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPatchDocumentOptions,
     TContext
   >;
 
   return useMutation<
-    HrPatchDocumentStatus200,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrPatchDocumentStatus400
-      | HrPatchDocumentStatus401
-      | HrPatchDocumentStatus403
-      | HrPatchDocumentStatus404
-      | HrPatchDocumentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPatchDocumentOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrPatchDocument<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrPatchDocumentStatus200,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrPatchDocumentStatus400
-      | HrPatchDocumentStatus401
-      | HrPatchDocumentStatus403
-      | HrPatchDocumentStatus404
-      | HrPatchDocumentStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPatchDocumentOptions,
     TContext

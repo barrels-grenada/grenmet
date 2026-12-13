@@ -5,18 +5,45 @@
 
 import * as z from "zod";
 
+/**
+ * PasskeyPublic
+ */
 export const passkeyPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Nickname
+   */
   nickname: z.string(),
+  /**
+   * Authenticator Name
+   */
   authenticator_name: z.string(),
+  /**
+   * Transports
+   */
   transports: z.array(z.string()),
+  /**
+   * Backup Eligible
+   */
   backup_eligible: z.boolean(),
+  /**
+   * Backup State
+   */
   backup_state: z.boolean(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Last Used At
+   */
   last_used_at: z.iso.datetime(),
-  disabled: z
-    .boolean()
-    .describe(
-      "True after a refused copy: the passkey cannot sign in; remove it."
-    ),
+  /**
+   * Disabled
+   * True after a refused copy: the passkey cannot sign in; remove it.
+   */
+  disabled: z.boolean(),
 });

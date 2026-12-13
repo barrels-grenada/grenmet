@@ -11,27 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRecoverPassword } from "../clients/authRecoverPassword.js";
-import type {
-  AuthRecoverPasswordOptions,
-  AuthRecoverPasswordStatus200,
-  AuthRecoverPasswordStatus422,
-  AuthRecoverPasswordStatus429,
-} from "../models/AuthRecoverPassword.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmailRequest } from "../models/EmailRequest.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRecoverPasswordStatus429 = ApiError | ErrorMessage;
+
+type AuthRecoverPasswordOptions = {
+  body: EmailRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authRecoverPasswordMutationKey = () =>
   [{ url: "/api/v1/auth/password/recovery" }] as const;
 
 export function authRecoverPasswordMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRecoverPasswordMutationKey();
   return mutationOptions<
-    AuthRecoverPasswordStatus200,
-    ResponseErrorConfig<
-      AuthRecoverPasswordStatus422 | AuthRecoverPasswordStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse | AuthRecoverPasswordStatus429>,
     AuthRecoverPasswordOptions,
     TContext
   >({
@@ -47,22 +56,31 @@ export function authRecoverPasswordMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/password/recovery`
  * @description Password Recovery.
  * @summary Recover Password
- * {@link /api/v1/auth/password/recovery}
  */
 export function useAuthRecoverPassword<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRecoverPasswordStatus200,
+      Message,
       ResponseErrorConfig<
-        AuthRecoverPasswordStatus422 | AuthRecoverPasswordStatus429
+        ValidationErrorResponse | AuthRecoverPasswordStatus429
       >,
       AuthRecoverPasswordOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,19 +92,15 @@ export function useAuthRecoverPassword<TContext>(
   const baseOptions = authRecoverPasswordMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRecoverPasswordStatus200,
-    ResponseErrorConfig<
-      AuthRecoverPasswordStatus422 | AuthRecoverPasswordStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse | AuthRecoverPasswordStatus429>,
     AuthRecoverPasswordOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRecoverPasswordStatus200,
-    ResponseErrorConfig<
-      AuthRecoverPasswordStatus422 | AuthRecoverPasswordStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse | AuthRecoverPasswordStatus429>,
     AuthRecoverPasswordOptions,
     TContext
   >(
@@ -97,10 +111,8 @@ export function useAuthRecoverPassword<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRecoverPasswordStatus200,
-    ResponseErrorConfig<
-      AuthRecoverPasswordStatus422 | AuthRecoverPasswordStatus429
-    >,
+    Message,
+    ResponseErrorConfig<ValidationErrorResponse | AuthRecoverPasswordStatus429>,
     AuthRecoverPasswordOptions,
     TContext
   >;

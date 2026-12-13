@@ -6,15 +6,11 @@
 export type BookingWorkingPeriodPublic = {
   weekday: number;
   /**
-   * @description
    * Format: `time`
-   * @type string
    */
   start_time: string;
   /**
-   * @description
    * Format: `time`
-   * @type string
    */
   end_time: string;
 };

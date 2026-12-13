@@ -5,7 +5,6 @@
 
 /**
  * @description An add-on on a booking, as it was priced and timed when booked.
- * @type object
  */
 export type BookingAddOnLine = {
   name: string;

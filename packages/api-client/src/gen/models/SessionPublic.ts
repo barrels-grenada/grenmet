@@ -6,42 +6,30 @@
 export type SessionPublic = {
   mfa_verified_at?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
   client_type: string;
   app_name?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   last_used_at: string;
   revoked_at?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
 };

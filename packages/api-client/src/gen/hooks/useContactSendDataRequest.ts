@@ -11,27 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { contactSendDataRequest } from "../clients/contactSendDataRequest.js";
-import type {
-  ContactSendDataRequestOptions,
-  ContactSendDataRequestStatus202,
-  ContactSendDataRequestStatus400,
-  ContactSendDataRequestStatus422,
-} from "../models/ContactSendDataRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactMessageAccepted } from "../models/ContactMessageAccepted.js";
+import type { DataRequestCreate } from "../models/DataRequestCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactSendDataRequestOptions = {
+  body: DataRequestCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const contactSendDataRequestMutationKey = () =>
   [{ url: "/api/v1/contact/data-requests" }] as const;
 
 export function contactSendDataRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = contactSendDataRequestMutationKey();
   return mutationOptions<
-    ContactSendDataRequestStatus202,
-    ResponseErrorConfig<
-      ContactSendDataRequestStatus400 | ContactSendDataRequestStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     ContactSendDataRequestOptions,
     TContext
   >({
@@ -47,22 +53,29 @@ export function contactSendDataRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/contact/data-requests`
  * @description Public GMS climate data request form. Stores the request, emails it to the configured inbox and sends the requester a confirmation. Verifies the Turnstile token when enforcement is enabled.
  * @summary Send a climate data request
- * {@link /api/v1/contact/data-requests}
  */
 export function useContactSendDataRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ContactSendDataRequestStatus202,
-      ResponseErrorConfig<
-        ContactSendDataRequestStatus400 | ContactSendDataRequestStatus422
-      >,
+      ContactMessageAccepted,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       ContactSendDataRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -74,19 +87,15 @@ export function useContactSendDataRequest<TContext>(
   const baseOptions = contactSendDataRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    ContactSendDataRequestStatus202,
-    ResponseErrorConfig<
-      ContactSendDataRequestStatus400 | ContactSendDataRequestStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     ContactSendDataRequestOptions,
     TContext
   >;
 
   return useMutation<
-    ContactSendDataRequestStatus202,
-    ResponseErrorConfig<
-      ContactSendDataRequestStatus400 | ContactSendDataRequestStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     ContactSendDataRequestOptions,
     TContext
   >(
@@ -97,10 +106,8 @@ export function useContactSendDataRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ContactSendDataRequestStatus202,
-    ResponseErrorConfig<
-      ContactSendDataRequestStatus400 | ContactSendDataRequestStatus422
-    >,
+    ContactMessageAccepted,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     ContactSendDataRequestOptions,
     TContext
   >;

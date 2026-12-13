@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminChangeUsernameOptions,
-  AuthAdminChangeUsernameResponses,
-} from "../models/AuthAdminChangeUsername.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminUsernameChange } from "../models/AdminUsernameChange.js";
+import type { AdminUsernameResult } from "../models/AdminUsernameResult.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+
+type AuthAdminChangeUsernameResponses = {
+  "200": AdminUsernameResult;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PATCH /api/v1/auth/admin/people/{user_id}/username`
  * @description Barrels support changes a username once the person's own window has passed (or any time they need it). Needs the `user.username.change` permission and a fresh step-up sign-in. The new name follows the same rules as a self-serve choice and is unique ignoring case; the old name is held for 90 days. A reason (3 to 500 characters) is required and goes in the audit entry only.
  * @summary Change a person's username (support)
- * {@link /api/v1/auth/admin/people/:user_id/username}
  */
 export function authAdminChangeUsername<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminChangeUsernameOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AdminUsernameChange;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminChangeUsernameResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminChangeUsernameResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminChangeUsernameResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/auth/admin/people/{user_id}/username",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminChangeUsernameResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

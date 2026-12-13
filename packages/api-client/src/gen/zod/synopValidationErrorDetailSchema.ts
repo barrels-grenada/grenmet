@@ -6,15 +6,19 @@
 import * as z from "zod";
 import { synopValidationIssueSchema } from "./synopValidationIssueSchema.js";
 
-export const synopValidationErrorDetailSchema = z
-  .object({
-    message: z
-      .string()
-      .describe("Summary naming the first few errors, for a banner or toast."),
-    issues: z
-      .array(synopValidationIssueSchema)
-      .describe("Every issue found; at least one has severity `error`."),
-  })
-  .describe(
-    "Why a SYNOP was refused: a summary and every issue, warnings included."
-  );
+/**
+ * SynopValidationErrorDetail
+ * Why a SYNOP was refused: a summary and every issue, warnings included.
+ */
+export const synopValidationErrorDetailSchema = z.object({
+  /**
+   * Message
+   * Summary naming the first few errors, for a banner or toast.
+   */
+  message: z.string(),
+  /**
+   * Issues
+   * Every issue found; at least one has severity `error`.
+   */
+  issues: z.array(synopValidationIssueSchema),
+});

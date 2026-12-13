@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapDeleteFeedOptions,
-  CapDeleteFeedResponses,
-} from "../models/CapDeleteFeed.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDeleteFeedResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/cap/feeds/{feed_id}`
  * @description Deletes an external CAP feed source and stops its scheduled ingestion. Needs `cap.feed.delete`.
  * @summary Delete an external CAP feed source
- * {@link /api/v1/cap/feeds/:feed_id}
  */
 export function capDeleteFeed<ThrowOnError extends boolean = true>(
-  options: Options<CapDeleteFeedOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        feed_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapDeleteFeedResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapDeleteFeedResponses, ThrowOnError>>(
+    apiClient<CapDeleteFeedResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/cap/feeds/{feed_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapDeleteFeedResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

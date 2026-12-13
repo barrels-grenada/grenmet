@@ -4,30 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesChangeActionStatusOptions,
-  CasesChangeActionStatusResponses,
-} from "../models/CasesChangeActionStatus.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseActionPublic } from "../models/CaseActionPublic.js";
+import type { CaseActionStatusChange } from "../models/CaseActionStatusChange.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesChangeActionStatusResponses = {
+  "200": CaseActionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}/status`
  * @description Open, done, verified. Verifying needs the verify key and is done by someone other than the action's owner.
  * @summary Mark a corrective action done, verified or open again
- * {@link /api/v1/cases/org/:programme/cases/:case_id/actions/:action_id/status}
  */
 export function casesChangeActionStatus<ThrowOnError extends boolean = true>(
-  options: Options<CasesChangeActionStatusOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CaseActionStatusChange;
+      path: {
+        case_id: string;
+        action_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesChangeActionStatusResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CasesChangeActionStatusResponses, ThrowOnError>
+  >(
+    apiClient<CasesChangeActionStatusResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}/status",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CasesChangeActionStatusResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

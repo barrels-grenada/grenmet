@@ -7,14 +7,34 @@ import * as z from "zod";
 import { baseUnitSchema } from "./baseUnitSchema.js";
 import { pricePublicSchema } from "./pricePublicSchema.js";
 
+/**
+ * ProductPublic
+ */
 export const productPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
-  base_unit: baseUnitSchema.describe(
-    "The unit a product is counted in. Quantities arrive with the stock slice."
-  ),
-  current_price: z.union([pricePublicSchema, z.null()]),
+  /**
+   * BaseUnit
+   * The unit a product is counted in. Quantities arrive with the stock slice.
+   */
+  base_unit: baseUnitSchema,
+  current_price: z.union([pricePublicSchema, z.null().nullable()]),
+  /**
+   * Zero Rated
+   */
   zero_rated: z.boolean(),
-  favourite_position: z.union([z.int(), z.null()]),
+  /**
+   * Favourite Position
+   */
+  favourite_position: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

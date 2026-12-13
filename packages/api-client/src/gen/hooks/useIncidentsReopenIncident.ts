@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsReopenIncident } from "../clients/incidentsReopenIncident.js";
-import type {
-  IncidentsReopenIncidentOptions,
-  IncidentsReopenIncidentStatus200,
-  IncidentsReopenIncidentStatus400,
-  IncidentsReopenIncidentStatus401,
-  IncidentsReopenIncidentStatus403,
-  IncidentsReopenIncidentStatus404,
-  IncidentsReopenIncidentStatus409,
-  IncidentsReopenIncidentStatus422,
-} from "../models/IncidentsReopenIncident.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { IncidentReopen } from "../models/IncidentReopen.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsReopenIncidentOptions = {
+  body: IncidentReopen;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsReopenIncidentMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents/:incident_id/reopen" }] as const;
 
 export function incidentsReopenIncidentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsReopenIncidentMutationKey();
   return mutationOptions<
-    IncidentsReopenIncidentStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsReopenIncidentStatus400
-      | IncidentsReopenIncidentStatus401
-      | IncidentsReopenIncidentStatus403
-      | IncidentsReopenIncidentStatus404
-      | IncidentsReopenIncidentStatus409
-      | IncidentsReopenIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsReopenIncidentOptions,
     TContext
@@ -58,27 +66,36 @@ export function incidentsReopenIncidentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/reopen`
  * @description Needs `incidents.incidents.reopen` and a reason, which goes on the timeline and the operations log.
  * @summary Reopen a closed incident
- * {@link /api/v1/incidents/org/incidents/:incident_id/reopen}
  */
 export function useIncidentsReopenIncident<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsReopenIncidentStatus200,
+      IncidentDetail,
       ResponseErrorConfig<
-        | IncidentsReopenIncidentStatus400
-        | IncidentsReopenIncidentStatus401
-        | IncidentsReopenIncidentStatus403
-        | IncidentsReopenIncidentStatus404
-        | IncidentsReopenIncidentStatus409
-        | IncidentsReopenIncidentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsReopenIncidentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useIncidentsReopenIncident<TContext>(
   const baseOptions = incidentsReopenIncidentMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsReopenIncidentStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsReopenIncidentStatus400
-      | IncidentsReopenIncidentStatus401
-      | IncidentsReopenIncidentStatus403
-      | IncidentsReopenIncidentStatus404
-      | IncidentsReopenIncidentStatus409
-      | IncidentsReopenIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsReopenIncidentOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsReopenIncidentStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsReopenIncidentStatus400
-      | IncidentsReopenIncidentStatus401
-      | IncidentsReopenIncidentStatus403
-      | IncidentsReopenIncidentStatus404
-      | IncidentsReopenIncidentStatus409
-      | IncidentsReopenIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsReopenIncidentOptions,
     TContext
@@ -123,14 +140,14 @@ export function useIncidentsReopenIncident<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsReopenIncidentStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsReopenIncidentStatus400
-      | IncidentsReopenIncidentStatus401
-      | IncidentsReopenIncidentStatus403
-      | IncidentsReopenIncidentStatus404
-      | IncidentsReopenIncidentStatus409
-      | IncidentsReopenIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsReopenIncidentOptions,
     TContext

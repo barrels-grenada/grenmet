@@ -11,13 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAcceptSuperuserInvitation } from "../clients/authAcceptSuperuserInvitation.js";
-import type {
-  AuthAcceptSuperuserInvitationOptions,
-  AuthAcceptSuperuserInvitationStatus200,
-  AuthAcceptSuperuserInvitationStatus400,
-  AuthAcceptSuperuserInvitationStatus422,
-  AuthAcceptSuperuserInvitationStatus429,
-} from "../models/AuthAcceptSuperuserInvitation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { SuperuserInvitationCodeVerify } from "../models/SuperuserInvitationCodeVerify.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAcceptSuperuserInvitationStatus429 = ApiError | ErrorMessage;
+
+type AuthAcceptSuperuserInvitationOptions = {
+  body: SuperuserInvitationCodeVerify;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authAcceptSuperuserInvitationMutationKey = () =>
   [{ url: "/api/v1/auth/superuser-invitations/accept" }] as const;
@@ -26,15 +33,18 @@ export function authAcceptSuperuserInvitationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAcceptSuperuserInvitationMutationKey();
   return mutationOptions<
-    AuthAcceptSuperuserInvitationStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAcceptSuperuserInvitationStatus400
-      | AuthAcceptSuperuserInvitationStatus422
+      | ApiError
+      | ValidationErrorResponse
       | AuthAcceptSuperuserInvitationStatus429
     >,
     AuthAcceptSuperuserInvitationOptions,
@@ -52,24 +62,33 @@ export function authAcceptSuperuserInvitationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/auth/superuser-invitations/accept`
  * @description Intentionally public: the token and the code emailed to the invited address are the proof. Grants superuser, clears the pending approval, audits the grant once and opens an account session. Single use; a wrong, expired, replayed or revoked invitation is refused with the same message.
  * @summary Accept a superuser invitation
- * {@link /api/v1/auth/superuser-invitations/accept}
  */
 export function useAuthAcceptSuperuserInvitation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAcceptSuperuserInvitationStatus200,
+      SessionLoginResponse,
       ResponseErrorConfig<
-        | AuthAcceptSuperuserInvitationStatus400
-        | AuthAcceptSuperuserInvitationStatus422
+        | ApiError
+        | ValidationErrorResponse
         | AuthAcceptSuperuserInvitationStatus429
       >,
       AuthAcceptSuperuserInvitationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,10 +100,10 @@ export function useAuthAcceptSuperuserInvitation<TContext>(
   const baseOptions = authAcceptSuperuserInvitationMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAcceptSuperuserInvitationStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAcceptSuperuserInvitationStatus400
-      | AuthAcceptSuperuserInvitationStatus422
+      | ApiError
+      | ValidationErrorResponse
       | AuthAcceptSuperuserInvitationStatus429
     >,
     AuthAcceptSuperuserInvitationOptions,
@@ -92,10 +111,10 @@ export function useAuthAcceptSuperuserInvitation<TContext>(
   >;
 
   return useMutation<
-    AuthAcceptSuperuserInvitationStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAcceptSuperuserInvitationStatus400
-      | AuthAcceptSuperuserInvitationStatus422
+      | ApiError
+      | ValidationErrorResponse
       | AuthAcceptSuperuserInvitationStatus429
     >,
     AuthAcceptSuperuserInvitationOptions,
@@ -108,10 +127,10 @@ export function useAuthAcceptSuperuserInvitation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAcceptSuperuserInvitationStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAcceptSuperuserInvitationStatus400
-      | AuthAcceptSuperuserInvitationStatus422
+      | ApiError
+      | ValidationErrorResponse
       | AuthAcceptSuperuserInvitationStatus429
     >,
     AuthAcceptSuperuserInvitationOptions,

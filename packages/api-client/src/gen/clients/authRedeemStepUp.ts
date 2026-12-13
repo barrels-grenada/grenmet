@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRedeemStepUpOptions,
-  AuthRedeemStepUpResponses,
-} from "../models/AuthRedeemStepUp.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { StepUpPublic } from "../models/StepUpPublic.js";
+import type { StepUpRequestRef } from "../models/StepUpRequestRef.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRedeemStepUpResponses = {
+  "200": StepUpPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/redeem`
  * @description Called by the admin app on the session that made the request. Works once, within five minutes, only for the same session and person, and only while the passkey that verified it is still active. Stamps the session's step-up for AUTH_STEP_UP_MAX_AGE_MINUTES. Every refusal uses the request up.
  * @summary Redeem a verified step-up request
- * {@link /api/v1/auth/passkeys/step-up/redeem}
  */
 export function authRedeemStepUp<ThrowOnError extends boolean = true>(
-  options: Options<AuthRedeemStepUpOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StepUpRequestRef;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthRedeemStepUpResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthRedeemStepUpResponses, ThrowOnError>>(
+    apiClient<AuthRedeemStepUpResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/step-up/redeem",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthRedeemStepUpResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

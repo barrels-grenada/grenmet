@@ -4,29 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGoogleStartOptions,
-  AuthGoogleStartResponses,
-} from "../models/AuthGoogleStart.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AccountGoogleStart } from "../models/AccountGoogleStart.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GoogleStartPublic } from "../models/GoogleStartPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGoogleStartResponses = {
+  "200": GoogleStartPublic;
+  "400": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/google/start`
  * @description Start Google sign-in. Intentionally public; proof of account ownership is required to establish a session.
  * @summary Start Google sign-in
- * {@link /api/v1/auth/google/start}
  */
 export function authGoogleStart<ThrowOnError extends boolean = true>(
-  options: Options<AuthGoogleStartOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AccountGoogleStart;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGoogleStartResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGoogleStartResponses, ThrowOnError>>(
+    apiClient<AuthGoogleStartResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/google/start",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGoogleStartResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

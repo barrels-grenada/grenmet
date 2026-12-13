@@ -4,33 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthResetPasswordAndSignInOptions,
-  AuthResetPasswordAndSignInResponses,
-} from "../models/AuthResetPasswordAndSignIn.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasswordResetSignIn } from "../models/PasswordResetSignIn.js";
+import type { PasswordResetSignInResponse } from "../models/PasswordResetSignInResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthResetPasswordAndSignInResponses = {
+  "200": PasswordResetSignInResponse;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/password/reset/sign-in`
  * @description Same link and password rules as /auth/password/reset, then opens a session so the person is signed in. Every other session ends. An account with two-step verification must send totp_code: without a right one nothing changes and the link stays usable (400, 'Two-factor authentication code required or invalid'). An account still waiting to set a password gets session null.
  * @summary Reset the password and sign in
- * {@link /api/v1/auth/password/reset/sign-in}
  */
 export function authResetPasswordAndSignIn<ThrowOnError extends boolean = true>(
-  options: Options<AuthResetPasswordAndSignInOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PasswordResetSignIn;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthResetPasswordAndSignInResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthResetPasswordAndSignInResponses, ThrowOnError>
+  >(
+    apiClient<AuthResetPasswordAndSignInResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/password/reset/sign-in",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthResetPasswordAndSignInResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

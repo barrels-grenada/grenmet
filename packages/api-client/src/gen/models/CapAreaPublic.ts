@@ -9,13 +9,11 @@ import type { CapNameValue } from "./CapNameValue.js";
 export type CapAreaPublic = {
   /**
    * @default 'AREA'
-   * @type string | undefined
    */
   kind?: CapAreaKind;
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   area_desc: string;
   predefined_area_id?: string | null;
@@ -31,9 +29,7 @@ export type CapAreaPublic = {
   altitude?: number | null;
   ceiling?: number | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   sequence: number;

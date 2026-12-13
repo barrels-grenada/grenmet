@@ -6,13 +6,33 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
-export const invitationPublicSchema = z
-  .object({
-    id: z.string(),
-    email: z.string(),
-    role: membershipRoleSchema,
-    expires_at: z.iso.datetime(),
-    created_at: z.iso.datetime(),
-    invited_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  })
-  .describe("A pending offer. The token is only ever emailed, never returned.");
+/**
+ * InvitationPublic
+ * A pending offer. The token is only ever emailed, never returned.
+ */
+export const invitationPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Email
+   */
+  email: z.string(),
+  /**
+   * MembershipRole
+   */
+  role: membershipRoleSchema,
+  /**
+   * Expires At
+   */
+  expires_at: z.iso.datetime(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Invited By User Id
+   */
+  invited_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+});

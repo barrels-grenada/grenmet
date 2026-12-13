@@ -11,34 +11,40 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListReports } from "../clients/eventsListReports.js";
-import type {
-  EventsListReportsStatus200,
-  EventsListReportsStatus401,
-  EventsListReportsStatus403,
-  EventsListReportsStatus404,
-  EventsListReportsStatus422,
-  EventsListReportsStatus429,
-} from "../models/EventsListReports.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ReportPublic } from "../models/ReportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListReportsStatus200 = ReportPublic[];
+
+type EventsListReportsStatus429 = ApiError | ErrorMessage;
 
 export const eventsListReportsQueryKey = () =>
   [{ url: "/api/v1/events/moderation/reports" }] as const;
 
-type EventsListReportsQueryKey = ReturnType<typeof eventsListReportsQueryKey>;
+export type EventsListReportsQueryKey = ReturnType<
+  typeof eventsListReportsQueryKey
+>;
 
 export function eventsListReportsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListReportsQueryKey();
   return queryOptions<
     EventsListReportsStatus200,
     ResponseErrorConfig<
-      | EventsListReportsStatus401
-      | EventsListReportsStatus403
-      | EventsListReportsStatus404
-      | EventsListReportsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsListReportsStatus429
     >,
     EventsListReportsStatus200,
@@ -56,9 +62,9 @@ export function eventsListReportsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/moderation/reports`
  * @description Reports awaiting review.
  * @summary List open reports
- * {@link /api/v1/events/moderation/reports}
  */
 export function useEventsListReports<
   TData = EventsListReportsStatus200,
@@ -70,10 +76,10 @@ export function useEventsListReports<
       QueryObserverOptions<
         EventsListReportsStatus200,
         ResponseErrorConfig<
-          | EventsListReportsStatus401
-          | EventsListReportsStatus403
-          | EventsListReportsStatus404
-          | EventsListReportsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsListReportsStatus429
         >,
         TData,
@@ -82,7 +88,16 @@ export function useEventsListReports<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,15 +115,13 @@ export function useEventsListReports<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsListReportsStatus401
-      | EventsListReportsStatus403
-      | EventsListReportsStatus404
-      | EventsListReportsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsListReportsStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

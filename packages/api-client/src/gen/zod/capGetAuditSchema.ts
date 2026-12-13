@@ -8,40 +8,57 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capAuditEventListPublicSchema } from "./capAuditEventListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Alert Id
+ */
 export const capGetAuditQueryAlertIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const capGetAuditQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const capGetAuditQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * CapAuditEventListPublic
+ */
 export const capGetAuditStatus200Schema = capAuditEventListPublicSchema;
 
-export const capGetAuditStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetAuditStatus401Schema = apiErrorSchema;
 
-export const capGetAuditStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetAuditStatus403Schema = apiErrorSchema;
 
-export const capGetAuditStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetAuditStatus422Schema = validationErrorResponseSchema;
 
 export const capGetAuditResponseSchema = capGetAuditStatus200Schema;
 
@@ -52,19 +69,7 @@ export const capGetAuditErrorSchema = z.union([
 ]);
 
 export const capGetAuditQuerySchema = z.object({
-  alert_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  alert_id: capGetAuditQueryAlertIdSchema,
+  page: capGetAuditQueryPageSchema,
+  size: capGetAuditQuerySizeSchema,
 });

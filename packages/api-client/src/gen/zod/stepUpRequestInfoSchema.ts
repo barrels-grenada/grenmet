@@ -5,10 +5,21 @@
 
 import * as z from "zod";
 
-export const stepUpRequestInfoSchema = z
-  .object({
-    app_label: z.string(),
-    action: z.union([z.string(), z.null()]),
-    expires_in_seconds: z.int(),
-  })
-  .describe("What the auth page shows before the person approves.");
+/**
+ * StepUpRequestInfo
+ * What the auth page shows before the person approves.
+ */
+export const stepUpRequestInfoSchema = z.object({
+  /**
+   * App Label
+   */
+  app_label: z.string(),
+  /**
+   * Action
+   */
+  action: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Expires In Seconds
+   */
+  expires_in_seconds: z.int(),
+});

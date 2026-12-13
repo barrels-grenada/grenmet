@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { programAdminPublicSchema } from "./programAdminPublicSchema.js";
 
+/**
+ * ProgramAdminListPublic
+ */
 export const programAdminListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(programAdminPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

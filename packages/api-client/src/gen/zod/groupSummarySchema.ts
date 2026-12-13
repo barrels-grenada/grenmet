@@ -9,17 +9,46 @@ import { groupDetailPropertiesJoinPolicyEnumSchema } from "./groupDetailProperti
 import { groupDetailPropertiesParishEnumSchema } from "./groupDetailPropertiesParishEnumSchema.js";
 import { groupDetailPropertiesViewerStatusAnyOfEnumSchema } from "./groupDetailPropertiesViewerStatusAnyOfEnumSchema.js";
 
+/**
+ * GroupSummary
+ */
 export const groupSummarySchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Tagline
+   */
   tagline: z.string(),
   category: groupDetailPropertiesCategoryEnumSchema,
   parish: groupDetailPropertiesParishEnumSchema,
   join_policy: groupDetailPropertiesJoinPolicyEnumSchema,
+  /**
+   * Member Count
+   */
   member_count: z.int(),
-  next_listing_starts_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Next Listing Starts At
+   */
+  next_listing_starts_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Viewer Status
+   */
   viewer_status: z
-    .union([groupDetailPropertiesViewerStatusAnyOfEnumSchema, z.null()])
+    .union([
+      groupDetailPropertiesViewerStatusAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
 });

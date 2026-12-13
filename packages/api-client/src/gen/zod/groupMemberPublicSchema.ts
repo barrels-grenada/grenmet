@@ -6,9 +6,21 @@
 import * as z from "zod";
 import { groupMemberPublicPropertiesRoleEnumSchema } from "./groupMemberPublicPropertiesRoleEnumSchema.js";
 
+/**
+ * GroupMemberPublic
+ */
 export const groupMemberPublicSchema = z.object({
+  /**
+   * Handle
+   */
   handle: z.string(),
+  /**
+   * Display Name
+   */
   display_name: z.string(),
+  /**
+   * Headline
+   */
   headline: z.string(),
   role: groupMemberPublicPropertiesRoleEnumSchema,
 });

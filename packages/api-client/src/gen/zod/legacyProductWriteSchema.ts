@@ -7,13 +7,31 @@ import * as z from "zod";
 import { legacyProductWritePropertiesActionEnumSchema } from "./legacyProductWritePropertiesActionEnumSchema.js";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
+/**
+ * LegacyProductWrite
+ */
 export const legacyProductWriteSchema = z.strictObject({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(0),
+  /**
+   * Values
+   */
   values: z.record(z.string().max(80), z.string().max(12000)),
   action: legacyProductWritePropertiesActionEnumSchema,
+  /**
+   * Changesummary
+   */
   changeSummary: z.string().max(1000),
+  /**
+   * Reviewed
+   */
   reviewed: z.boolean(),
   kind: z.enum([
     "climate-bulletin",

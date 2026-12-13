@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { listingCardSchema } from "./listingCardSchema.js";
 
+/**
+ * ListingCardList
+ */
 export const listingCardListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(listingCardSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

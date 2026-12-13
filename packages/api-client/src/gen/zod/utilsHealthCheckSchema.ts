@@ -6,12 +6,16 @@
 import * as z from "zod";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Utilshealthcheck
+ */
 export const utilsHealthCheckStatus200Schema = z.boolean();
 
-export const utilsHealthCheckStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const utilsHealthCheckStatus422Schema = validationErrorResponseSchema;
 
 export const utilsHealthCheckResponseSchema = utilsHealthCheckStatus200Schema;
 

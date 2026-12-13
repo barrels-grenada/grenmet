@@ -10,32 +10,56 @@ import { attendanceCorrectionPublicSchema } from "./attendanceCorrectionPublicSc
 import { rosterRuleWarningsErrorPublicSchema } from "./rosterRuleWarningsErrorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Attendance Id
+ */
 export const hrProposeAttendanceCorrectionPathAttendanceIdSchema = z.uuid();
 
+/**
+ * AttendanceCorrectionPublic
+ */
 export const hrProposeAttendanceCorrectionStatus201Schema =
   attendanceCorrectionPublicSchema;
 
-export const hrProposeAttendanceCorrectionStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrProposeAttendanceCorrectionStatus400Schema = apiErrorSchema;
 
-export const hrProposeAttendanceCorrectionStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrProposeAttendanceCorrectionStatus401Schema = apiErrorSchema;
 
-export const hrProposeAttendanceCorrectionStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrProposeAttendanceCorrectionStatus403Schema = apiErrorSchema;
 
-export const hrProposeAttendanceCorrectionStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrProposeAttendanceCorrectionStatus404Schema = apiErrorSchema;
 
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
 export const hrProposeAttendanceCorrectionStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+  rosterRuleWarningsErrorPublicSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrProposeAttendanceCorrectionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrProposeAttendanceCorrectionResponseSchema =
   hrProposeAttendanceCorrectionStatus201Schema;
@@ -49,9 +73,12 @@ export const hrProposeAttendanceCorrectionErrorSchema = z.union([
   hrProposeAttendanceCorrectionStatus422Schema,
 ]);
 
+/**
+ * AttendanceCorrectionCreate
+ */
 export const hrProposeAttendanceCorrectionBodySchema =
   attendanceCorrectionCreateSchema;
 
 export const hrProposeAttendanceCorrectionPathSchema = z.object({
-  attendance_id: z.uuid(),
+  attendance_id: hrProposeAttendanceCorrectionPathAttendanceIdSchema,
 });

@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrApproveClockPunch } from "../clients/hrApproveClockPunch.js";
-import type {
-  HrApproveClockPunchOptions,
-  HrApproveClockPunchStatus200,
-  HrApproveClockPunchStatus401,
-  HrApproveClockPunchStatus403,
-  HrApproveClockPunchStatus404,
-  HrApproveClockPunchStatus409,
-  HrApproveClockPunchStatus422,
-} from "../models/HrApproveClockPunch.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockPunchApproveBody } from "../models/ClockPunchApproveBody.js";
+import type { ClockPunchPublic } from "../models/ClockPunchPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrApproveClockPunchOptions = {
+  body?: ClockPunchApproveBody;
+  path: {
+    punch_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrApproveClockPunchMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/clock-punches/:punch_id/approve" }] as const;
 
 export function hrApproveClockPunchMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrApproveClockPunchMutationKey();
   return mutationOptions<
-    HrApproveClockPunchStatus200,
+    ClockPunchPublic,
     ResponseErrorConfig<
-      | HrApproveClockPunchStatus401
-      | HrApproveClockPunchStatus403
-      | HrApproveClockPunchStatus404
-      | HrApproveClockPunchStatus409
-      | HrApproveClockPunchStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrApproveClockPunchOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrApproveClockPunchMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve`
  * @description Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Idempotent.
  * @summary Approve a phone clock punch
- * {@link /api/v1/hr/attendance/clock-punches/:punch_id/approve}
  */
 export function useHrApproveClockPunch<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrApproveClockPunchStatus200,
+      ClockPunchPublic,
       ResponseErrorConfig<
-        | HrApproveClockPunchStatus401
-        | HrApproveClockPunchStatus403
-        | HrApproveClockPunchStatus404
-        | HrApproveClockPunchStatus409
-        | HrApproveClockPunchStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrApproveClockPunchOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrApproveClockPunch<TContext>(
   const baseOptions = hrApproveClockPunchMutationOptions(
     config
   ) as UseMutationOptions<
-    HrApproveClockPunchStatus200,
+    ClockPunchPublic,
     ResponseErrorConfig<
-      | HrApproveClockPunchStatus401
-      | HrApproveClockPunchStatus403
-      | HrApproveClockPunchStatus404
-      | HrApproveClockPunchStatus409
-      | HrApproveClockPunchStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrApproveClockPunchOptions,
     TContext
   >;
 
   return useMutation<
-    HrApproveClockPunchStatus200,
+    ClockPunchPublic,
     ResponseErrorConfig<
-      | HrApproveClockPunchStatus401
-      | HrApproveClockPunchStatus403
-      | HrApproveClockPunchStatus404
-      | HrApproveClockPunchStatus409
-      | HrApproveClockPunchStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrApproveClockPunchOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrApproveClockPunch<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrApproveClockPunchStatus200,
+    ClockPunchPublic,
     ResponseErrorConfig<
-      | HrApproveClockPunchStatus401
-      | HrApproveClockPunchStatus403
-      | HrApproveClockPunchStatus404
-      | HrApproveClockPunchStatus409
-      | HrApproveClockPunchStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrApproveClockPunchOptions,
     TContext

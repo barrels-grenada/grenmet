@@ -11,26 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetActiveMap } from "../clients/capGetActiveMap.js";
-import type {
-  CapGetActiveMapStatus200,
-  CapGetActiveMapStatus422,
-} from "../models/CapGetActiveMap.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetActiveMapStatus200 = {
+  [key: string]: unknown;
+};
 
 export const capGetActiveMapQueryKey = () =>
   [{ url: "/api/cap/active-map" }] as const;
 
-type CapGetActiveMapQueryKey = ReturnType<typeof capGetActiveMapQueryKey>;
+export type CapGetActiveMapQueryKey = ReturnType<
+  typeof capGetActiveMapQueryKey
+>;
 
 export function capGetActiveMapQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetActiveMapQueryKey();
   return queryOptions<
     CapGetActiveMapStatus200,
-    ResponseErrorConfig<CapGetActiveMapStatus422>,
+    ResponseErrorConfig<ValidationErrorResponse>,
     CapGetActiveMapStatus200,
     typeof queryKey
   >({
@@ -46,9 +53,9 @@ export function capGetActiveMapQueryOptions(
 }
 
 /**
+ * `GET /api/cap/active-map`
  * @description Returns the cached GeoJSON feature collection of active Actual public CAP alerts.
  * @summary Get the active CAP map
- * {@link /api/cap/active-map}
  */
 export function useCapGetActiveMap<
   TData = CapGetActiveMapStatus200,
@@ -59,14 +66,23 @@ export function useCapGetActiveMap<
     query?: Partial<
       QueryObserverOptions<
         CapGetActiveMapStatus200,
-        ResponseErrorConfig<CapGetActiveMapStatus422>,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,11 +97,9 @@ export function useCapGetActiveMap<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<TData, ResponseErrorConfig<CapGetActiveMapStatus422>> & {
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
     queryKey: TQueryKey;
   };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

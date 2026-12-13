@@ -7,20 +7,17 @@ export type BookingProviderCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   user_id?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   active?: boolean;
   /**
    * @minimum 0
    * @maximum 10000
    * @default 0
-   * @type integer | undefined
    */
   sort_order?: number;
   service_ids?: string[];

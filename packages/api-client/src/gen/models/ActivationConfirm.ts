@@ -7,14 +7,12 @@ export type ActivationConfirm = {
   /**
    * @minLength 32
    * @maxLength 200
-   * @type string
    */
   token: string;
   /**
    * @description At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
    * @minLength 12
    * @maxLength 128
-   * @type string
    */
   new_password: string;
 };

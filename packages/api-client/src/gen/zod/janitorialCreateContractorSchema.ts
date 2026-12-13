@@ -8,26 +8,47 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { contractorCreateSchema } from "./contractorCreateSchema.js";
 import { janitorialContractorSchema } from "./janitorialContractorSchema.js";
 
+/**
+ * JanitorialContractor
+ */
 export const janitorialCreateContractorStatus201Schema =
   janitorialContractorSchema;
 
-export const janitorialCreateContractorStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateContractorStatus401Schema = apiErrorSchema;
 
-export const janitorialCreateContractorStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateContractorStatus403Schema = apiErrorSchema;
 
-export const janitorialCreateContractorStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateContractorStatus404Schema = apiErrorSchema;
 
-export const janitorialCreateContractorStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateContractorStatus409Schema = apiErrorSchema;
 
-export const janitorialCreateContractorStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateContractorStatus422Schema = apiErrorSchema;
 
-export const janitorialCreateContractorStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateContractorStatus503Schema = apiErrorSchema;
 
 export const janitorialCreateContractorResponseSchema =
   janitorialCreateContractorStatus201Schema;
@@ -41,4 +62,7 @@ export const janitorialCreateContractorErrorSchema = z.union([
   janitorialCreateContractorStatus503Schema,
 ]);
 
+/**
+ * ContractorCreate
+ */
 export const janitorialCreateContractorBodySchema = contractorCreateSchema;

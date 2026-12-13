@@ -6,17 +6,56 @@
 import * as z from "zod";
 import { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
 
+/**
+ * UserRoleAssignmentPublic
+ */
 export const userRoleAssignmentPublicSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Role Id
+   */
   role_id: z.uuid(),
+  /**
+   * RoleAssignmentScope
+   */
   scope: roleAssignmentScopeSchema.optional().default("SELF"),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  effective_to: z.union([z.iso.datetime(), z.null()]).optional(),
-  authority_assignment_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Department Id
+   */
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Authority Assignment Id
+   */
+  authority_assignment_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Is Effective
+   */
   is_effective: z.boolean().optional().default(true),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.datetime(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

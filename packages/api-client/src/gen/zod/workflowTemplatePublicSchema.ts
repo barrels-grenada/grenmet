@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { workflowTypeSchema } from "./workflowTypeSchema.js";
 
+/**
+ * WorkflowTemplatePublic
+ */
 export const workflowTemplatePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * WorkflowType
+   */
   workflow_type: workflowTypeSchema,
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

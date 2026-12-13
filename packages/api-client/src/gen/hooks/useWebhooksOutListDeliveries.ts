@@ -11,21 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { webhooksOutListDeliveries } from "../clients/webhooksOutListDeliveries.js";
-import type {
-  WebhooksOutListDeliveriesOptions,
-  WebhooksOutListDeliveriesStatus200,
-  WebhooksOutListDeliveriesStatus400,
-  WebhooksOutListDeliveriesStatus401,
-  WebhooksOutListDeliveriesStatus403,
-  WebhooksOutListDeliveriesStatus404,
-  WebhooksOutListDeliveriesStatus422,
-} from "../models/WebhooksOutListDeliveries.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WebhookDeliveryList } from "../models/WebhookDeliveryList.js";
+
+type WebhooksOutListDeliveriesOptions = {
+  body?: never;
+  path: {
+    endpoint_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const webhooksOutListDeliveriesQueryKey = ({
   path,
   query,
-}: Omit<WebhooksOutListDeliveriesOptions, "headers">) =>
+  headers,
+}: Omit<WebhooksOutListDeliveriesOptions, "headers"> & {
+  headers?: WebhooksOutListDeliveriesOptions["headers"];
+}) =>
   [
     {
       url: "/api/v1/webhooks-out/org/endpoints/:endpoint_id/deliveries",
@@ -34,27 +46,26 @@ export const webhooksOutListDeliveriesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WebhooksOutListDeliveriesQueryKey = ReturnType<
+export type WebhooksOutListDeliveriesQueryKey = ReturnType<
   typeof webhooksOutListDeliveriesQueryKey
 >;
 
 export function webhooksOutListDeliveriesQueryOptions(
   { path, query, headers }: WebhooksOutListDeliveriesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = webhooksOutListDeliveriesQueryKey({ path, query });
+  const queryKey = webhooksOutListDeliveriesQueryKey({ path, query, headers });
   return queryOptions<
-    WebhooksOutListDeliveriesStatus200,
+    WebhookDeliveryList,
     ResponseErrorConfig<
-      | WebhooksOutListDeliveriesStatus400
-      | WebhooksOutListDeliveriesStatus401
-      | WebhooksOutListDeliveriesStatus403
-      | WebhooksOutListDeliveriesStatus404
-      | WebhooksOutListDeliveriesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    WebhooksOutListDeliveriesStatus200,
+    WebhookDeliveryList,
     typeof queryKey
   >({
     queryKey,
@@ -72,13 +83,13 @@ export function webhooksOutListDeliveriesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/webhooks-out/org/endpoints/{endpoint_id}/deliveries`
  * @description Delivery history, newest first. Payloads are not kept.
  * @summary List an endpoint's deliveries
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id/deliveries}
  */
 export function useWebhooksOutListDeliveries<
-  TData = WebhooksOutListDeliveriesStatus200,
-  TQueryData = WebhooksOutListDeliveriesStatus200,
+  TData = WebhookDeliveryList,
+  TQueryData = WebhookDeliveryList,
   TQueryKey extends QueryKey = WebhooksOutListDeliveriesQueryKey,
 >(
   {
@@ -99,13 +110,9 @@ export function useWebhooksOutListDeliveries<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WebhooksOutListDeliveriesStatus200,
+        WebhookDeliveryList,
         ResponseErrorConfig<
-          | WebhooksOutListDeliveriesStatus400
-          | WebhooksOutListDeliveriesStatus401
-          | WebhooksOutListDeliveriesStatus403
-          | WebhooksOutListDeliveriesStatus404
-          | WebhooksOutListDeliveriesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -113,7 +120,16 @@ export function useWebhooksOutListDeliveries<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -138,15 +154,9 @@ export function useWebhooksOutListDeliveries<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WebhooksOutListDeliveriesStatus400
-      | WebhooksOutListDeliveriesStatus401
-      | WebhooksOutListDeliveriesStatus403
-      | WebhooksOutListDeliveriesStatus404
-      | WebhooksOutListDeliveriesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

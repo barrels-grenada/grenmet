@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { billingUpdateCustomer } from "../clients/billingUpdateCustomer.js";
-import type {
-  BillingUpdateCustomerOptions,
-  BillingUpdateCustomerStatus200,
-  BillingUpdateCustomerStatus401,
-  BillingUpdateCustomerStatus403,
-  BillingUpdateCustomerStatus404,
-  BillingUpdateCustomerStatus422,
-} from "../models/BillingUpdateCustomer.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CustomerPublic } from "../models/CustomerPublic.js";
+import type { CustomerUpdate } from "../models/CustomerUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingUpdateCustomerOptions = {
+  body: CustomerUpdate;
+  path: {
+    customer_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const billingUpdateCustomerMutationKey = () =>
   [{ url: "/api/v1/billing/customers/:customer_id" }] as const;
 
 export function billingUpdateCustomerMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = billingUpdateCustomerMutationKey();
   return mutationOptions<
-    BillingUpdateCustomerStatus200,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingUpdateCustomerStatus401
-      | BillingUpdateCustomerStatus403
-      | BillingUpdateCustomerStatus404
-      | BillingUpdateCustomerStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingUpdateCustomerOptions,
     TContext
@@ -53,25 +58,31 @@ export function billingUpdateCustomerMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/billing/customers/{customer_id}`
  * @description Change the billing email or address. Issued invoices keep their number and amounts.
  * @summary Update a billing customer
- * {@link /api/v1/billing/customers/:customer_id}
  */
 export function useBillingUpdateCustomer<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BillingUpdateCustomerStatus200,
+      CustomerPublic,
       ResponseErrorConfig<
-        | BillingUpdateCustomerStatus401
-        | BillingUpdateCustomerStatus403
-        | BillingUpdateCustomerStatus404
-        | BillingUpdateCustomerStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       BillingUpdateCustomerOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useBillingUpdateCustomer<TContext>(
   const baseOptions = billingUpdateCustomerMutationOptions(
     config
   ) as UseMutationOptions<
-    BillingUpdateCustomerStatus200,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingUpdateCustomerStatus401
-      | BillingUpdateCustomerStatus403
-      | BillingUpdateCustomerStatus404
-      | BillingUpdateCustomerStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingUpdateCustomerOptions,
     TContext
   >;
 
   return useMutation<
-    BillingUpdateCustomerStatus200,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingUpdateCustomerStatus401
-      | BillingUpdateCustomerStatus403
-      | BillingUpdateCustomerStatus404
-      | BillingUpdateCustomerStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingUpdateCustomerOptions,
     TContext
@@ -112,12 +117,9 @@ export function useBillingUpdateCustomer<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BillingUpdateCustomerStatus200,
+    CustomerPublic,
     ResponseErrorConfig<
-      | BillingUpdateCustomerStatus401
-      | BillingUpdateCustomerStatus403
-      | BillingUpdateCustomerStatus404
-      | BillingUpdateCustomerStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BillingUpdateCustomerOptions,
     TContext

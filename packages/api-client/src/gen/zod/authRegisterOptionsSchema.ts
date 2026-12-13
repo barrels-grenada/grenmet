@@ -9,32 +9,48 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authRegisterOptionsStatus200Schema =
-  passkeyOptionsPublicSchema.describe(
-    "The options for ``navigator.credentials.create`` or ``get`` and the ceremony token.\n\nThe auth site keeps ``ceremony_token`` in a ``__Host-`` cookie (Secure, HttpOnly,\nSameSite=Lax) for ``expires_in_seconds`` and sends it back with the browser's answer.\nA different browser has no such cookie, so its answer is refused."
-  );
+/**
+ * PasskeyOptionsPublic
+ * The options for ``navigator.credentials.create`` or ``get`` and the ceremony token.
+ * The auth site keeps ``ceremony_token`` in a ``__Host-`` cookie (Secure, HttpOnly,
+ * SameSite=Lax) for ``expires_in_seconds`` and sends it back with the browser's answer.
+ * A different browser has no such cookie, so its answer is refused.
+ */
+export const authRegisterOptionsStatus200Schema = passkeyOptionsPublicSchema;
 
-export const authRegisterOptionsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterOptionsStatus400Schema = apiErrorSchema;
 
-export const authRegisterOptionsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterOptionsStatus401Schema = apiErrorSchema;
 
-export const authRegisterOptionsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterOptionsStatus403Schema = apiErrorSchema;
 
-export const authRegisterOptionsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRegisterOptionsStatus404Schema = apiErrorSchema;
 
-export const authRegisterOptionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authRegisterOptionsStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authregisteroptions
+ */
 export const authRegisterOptionsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

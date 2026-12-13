@@ -7,12 +7,10 @@ export type AppPhoneCodeVerify = {
   totp_code?: string | null;
   /**
    * @pattern ^\+[1-9]\d{7,14}$
-   * @type string
    */
   phone: string;
   /**
    * @pattern ^\d{6}$
-   * @type string
    */
   code: string;
 };

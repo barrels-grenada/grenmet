@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * SessionLoginRequest
+ */
 export const sessionLoginRequestSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Password
+   */
   password: z.string().min(8).max(128),
+  /**
+   * Client Type
+   */
   client_type: z.string().min(1).max(50).optional().default("web"),
-  app_name: z.union([z.string().max(100), z.null()]).optional(),
-  totp_code: z.union([z.string().max(64), z.null()]).optional(),
+  /**
+   * App Name
+   */
+  app_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Totp Code
+   */
+  totp_code: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

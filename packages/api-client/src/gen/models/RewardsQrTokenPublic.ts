@@ -5,7 +5,6 @@
 
 /**
  * @description The current code for the venue's display screen; refetch before it expires.
- * @type object
  */
 export type RewardsQrTokenPublic = {
   token: string;

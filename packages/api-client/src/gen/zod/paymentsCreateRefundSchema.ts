@@ -9,48 +9,68 @@ import { paymentRefundCreateSchema } from "./paymentRefundCreateSchema.js";
 import { paymentRefundPublicSchema } from "./paymentRefundPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Intent Id
+ */
 export const paymentsCreateRefundPathIntentIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsCreateRefundHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const paymentsCreateRefundHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * PaymentRefundPublic
+ */
 export const paymentsCreateRefundStatus201Schema = paymentRefundPublicSchema;
 
-export const paymentsCreateRefundStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateRefundStatus400Schema = apiErrorSchema;
 
-export const paymentsCreateRefundStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateRefundStatus401Schema = apiErrorSchema;
 
-export const paymentsCreateRefundStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateRefundStatus403Schema = apiErrorSchema;
 
-export const paymentsCreateRefundStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateRefundStatus404Schema = apiErrorSchema;
 
-export const paymentsCreateRefundStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateRefundStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsCreateRefundStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsCreateRefundStatus502Schema = z.unknown();
 
@@ -70,23 +90,17 @@ export const paymentsCreateRefundErrorSchema = z.union([
   paymentsCreateRefundStatus503Schema,
 ]);
 
+/**
+ * PaymentRefundCreate
+ */
 export const paymentsCreateRefundBodySchema = paymentRefundCreateSchema;
 
 export const paymentsCreateRefundPathSchema = z.object({
-  intent_id: z.uuid(),
+  intent_id: paymentsCreateRefundPathIntentIdSchema,
 });
 
 export const paymentsCreateRefundHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    paymentsCreateRefundHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": paymentsCreateRefundHeaderIdempotencyKeySchema,
 });

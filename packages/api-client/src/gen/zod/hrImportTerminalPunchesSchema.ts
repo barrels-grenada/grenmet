@@ -9,29 +9,42 @@ import { bodyHrImportTerminalPunchesSchema } from "./bodyHrImportTerminalPunches
 import { terminalImportPublicSchema } from "./terminalImportPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TerminalImportPublic
+ */
 export const hrImportTerminalPunchesStatus201Schema =
   terminalImportPublicSchema;
 
-export const hrImportTerminalPunchesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportTerminalPunchesStatus400Schema = apiErrorSchema;
 
-export const hrImportTerminalPunchesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportTerminalPunchesStatus401Schema = apiErrorSchema;
 
-export const hrImportTerminalPunchesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportTerminalPunchesStatus403Schema = apiErrorSchema;
 
-export const hrImportTerminalPunchesStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportTerminalPunchesStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrImportTerminalPunchesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrImportTerminalPunchesResponseSchema =
   hrImportTerminalPunchesStatus201Schema;
@@ -44,5 +57,8 @@ export const hrImportTerminalPunchesErrorSchema = z.union([
   hrImportTerminalPunchesStatus422Schema,
 ]);
 
+/**
+ * Body_hrImportTerminalPunches
+ */
 export const hrImportTerminalPunchesBodySchema =
   bodyHrImportTerminalPunchesSchema;

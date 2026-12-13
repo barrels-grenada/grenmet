@@ -12,7 +12,6 @@ export type TimetableVersionSummary = {
   status: TimetableVersionStatus;
   /**
    * @description Lifecycle as seen today: published versions are scheduled, current or superseded.
-   * @type string
    */
   state: TimetableVersionState;
   effectiveDate: string | null;
@@ -20,22 +19,17 @@ export type TimetableVersionSummary = {
   notes: string | null;
   basedOnId: number | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   createdAt: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updatedAt: string;
   publishedAt: string | null;
   tripCount: number;
   /**
    * @description What this status allows: edit, publish, discard (all only while a draft). Computed from the status alone; permissions and timetable validation errors are still checked when the action is taken.
-   * @type array | undefined
    */
   allowedActions?: string[];
 };

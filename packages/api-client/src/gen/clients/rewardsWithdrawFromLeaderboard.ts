@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsWithdrawFromLeaderboardOptions,
-  RewardsWithdrawFromLeaderboardResponses,
-} from "../models/RewardsWithdrawFromLeaderboard.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ScopeKind } from "../models/ScopeKind.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsWithdrawFromLeaderboardResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}`
  * @description Removes me from the board immediately. Idempotent, and never behind a feature flag, so consent can always be withdrawn.
  * @summary Withdraw from a leaderboard
- * {@link /api/v1/rewards/me/leaderboard-opt-ins/:scope_kind/:scope_id}
  */
 export function rewardsWithdrawFromLeaderboard<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<RewardsWithdrawFromLeaderboardOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        scope_kind: ScopeKind;
+        scope_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<RewardsWithdrawFromLeaderboardResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsWithdrawFromLeaderboardResponses, ThrowOnError>
+  >(
+    apiClient<RewardsWithdrawFromLeaderboardResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsWithdrawFromLeaderboardResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

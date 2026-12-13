@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * MyDeductionPublic
+ */
 export const myDeductionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Deduction Code
+   */
   deduction_code: z.string(),
+  /**
+   * Deduction Name
+   */
   deduction_name: z.string(),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  authorisation_reference: z.union([z.string(), z.null()]),
-  employee_confirmed_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Authorisation Reference
+   */
+  authorisation_reference: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Employee Confirmed At
+   */
+  employee_confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

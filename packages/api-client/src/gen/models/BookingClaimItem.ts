@@ -7,14 +7,11 @@ import type { BookingClaimOutcome } from "./BookingClaimOutcome.js";
 
 export type BookingClaimItem = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   booking_id: string;
   /**
    * @description `claimed`: linked now. `already_claimed`: the account already held it, nothing changed. `not_claimable`: refused, with no reason given: not the caller's verified address, erased, or held by another account; an unknown id answers the same.
-   * @type string
    */
   outcome: BookingClaimOutcome;
 };

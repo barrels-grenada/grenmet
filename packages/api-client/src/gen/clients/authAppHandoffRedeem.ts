@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppHandoffRedeemOptions,
-  AuthAppHandoffRedeemResponses,
-} from "../models/AuthAppHandoffRedeem.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppHandoffRedeem } from "../models/AppHandoffRedeem.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppHandoffRedeemResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/handoff/redeem`
  * @description Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.
  * @summary Redeem a single sign-on code
- * {@link /api/v1/auth/apps/:app/handoff/redeem}
  */
 export function authAppHandoffRedeem<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppHandoffRedeemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppHandoffRedeem;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppHandoffRedeemResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAppHandoffRedeemResponses, ThrowOnError>>(
+    apiClient<AuthAppHandoffRedeemResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/handoff/redeem",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppHandoffRedeemResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

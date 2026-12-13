@@ -9,43 +9,59 @@ import { bookingListingQueueSchema } from "./bookingListingQueueSchema.js";
 import { bookingListingReviewListSchema } from "./bookingListingReviewListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Which listings to show.
+ */
 export const bookingsListListingReviewsQueryQueueSchema =
-  bookingListingQueueSchema
-    .optional()
-    .default("pending")
-    .describe("Which listings to show.");
+  bookingListingQueueSchema.optional().default("pending");
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const bookingsListListingReviewsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const bookingsListListingReviewsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * BookingListingReviewList
+ * One page of listings for staff review, oldest business first.
+ */
 export const bookingsListListingReviewsStatus200Schema =
-  bookingListingReviewListSchema.describe(
-    "One page of listings for staff review, oldest business first."
-  );
+  bookingListingReviewListSchema;
 
-export const bookingsListListingReviewsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListListingReviewsStatus401Schema = apiErrorSchema;
 
-export const bookingsListListingReviewsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListListingReviewsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsListListingReviewsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsListListingReviewsResponseSchema =
   bookingsListListingReviewsStatus200Schema;
@@ -57,22 +73,7 @@ export const bookingsListListingReviewsErrorSchema = z.union([
 ]);
 
 export const bookingsListListingReviewsQuerySchema = z.object({
-  queue: bookingListingQueueSchema
-    .optional()
-    .default("pending")
-    .describe("Which listings to show."),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  queue: bookingsListListingReviewsQueryQueueSchema,
+  page: bookingsListListingReviewsQueryPageSchema,
+  size: bookingsListListingReviewsQuerySizeSchema,
 });

@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * OpsLogEntrySource
+ */
 export const opsLogEntrySourceSchema = z.enum(["manual", "automatic"]);

@@ -7,31 +7,41 @@ import * as z from "zod";
 import { tidesResponseSchema } from "./tidesResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const almanacGetTidesQueryStationSchema = z
-  .enum(["pric"])
-  .describe("Station key");
+/**
+ * Station
+ * Station key
+ */
+export const almanacGetTidesQueryStationSchema = z.enum(["pric"]);
 
-export const almanacGetTidesQueryFromSchema = z.iso
-  .date()
-  .describe("First local date");
+/**
+ * From
+ * First local date
+ */
+export const almanacGetTidesQueryFromSchema = z.iso.date();
 
-export const almanacGetTidesQueryToSchema = z.iso
-  .date()
-  .describe("Last local date (inclusive)");
+/**
+ * To
+ * Last local date (inclusive)
+ */
+export const almanacGetTidesQueryToSchema = z.iso.date();
 
+/**
+ * TidesResponse
+ */
 export const almanacGetTidesStatus200Schema = tidesResponseSchema;
 
-export const almanacGetTidesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const almanacGetTidesStatus422Schema = validationErrorResponseSchema;
 
 export const almanacGetTidesResponseSchema = almanacGetTidesStatus200Schema;
 
 export const almanacGetTidesErrorSchema = almanacGetTidesStatus422Schema;
 
 export const almanacGetTidesQuerySchema = z.object({
-  station: z.enum(["pric"]).describe("Station key"),
-  from: z.iso.date().describe("First local date"),
-  to: z.iso.date().describe("Last local date (inclusive)"),
+  station: almanacGetTidesQueryStationSchema,
+  from: almanacGetTidesQueryFromSchema,
+  to: almanacGetTidesQueryToSchema,
 });

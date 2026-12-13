@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogUpdateEntryOptions,
-  OpslogUpdateEntryResponses,
-} from "../models/OpslogUpdateEntry.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogEntryPublic } from "../models/OpsLogEntryPublic.js";
+import type { OpsLogEntryUpdate } from "../models/OpsLogEntryUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogUpdateEntryResponses = {
+  "200": OpsLogEntryPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/opslog/org/entries/{entry_id}`
  * @description Only in an `open` log, only by the author, and only inside the log's edit window. Automatic entries cannot be edited. Every change is kept in the organisation's history with the earlier text.
  * @summary Edit your log entry
- * {@link /api/v1/opslog/org/entries/:entry_id}
  */
 export function opslogUpdateEntry<ThrowOnError extends boolean = true>(
-  options: Options<OpslogUpdateEntryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OpsLogEntryUpdate;
+      path: {
+        entry_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogUpdateEntryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogUpdateEntryResponses, ThrowOnError>>(
+    apiClient<OpslogUpdateEntryResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/opslog/org/entries/{entry_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogUpdateEntryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

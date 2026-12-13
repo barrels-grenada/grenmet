@@ -11,43 +11,49 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetPayPeriod } from "../clients/hrGetPayPeriod.js";
-import type {
-  HrGetPayPeriodOptions,
-  HrGetPayPeriodStatus200,
-  HrGetPayPeriodStatus400,
-  HrGetPayPeriodStatus401,
-  HrGetPayPeriodStatus403,
-  HrGetPayPeriodStatus404,
-  HrGetPayPeriodStatus409,
-  HrGetPayPeriodStatus422,
-} from "../models/HrGetPayPeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPayPeriodOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetPayPeriodQueryKey = ({
   path,
 }: Omit<HrGetPayPeriodOptions, "headers">) =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id", params: path }] as const;
 
-type HrGetPayPeriodQueryKey = ReturnType<typeof hrGetPayPeriodQueryKey>;
+export type HrGetPayPeriodQueryKey = ReturnType<typeof hrGetPayPeriodQueryKey>;
 
 export function hrGetPayPeriodQueryOptions(
   { path }: HrGetPayPeriodOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetPayPeriodQueryKey({ path });
   return queryOptions<
-    HrGetPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrGetPayPeriodStatus400
-      | HrGetPayPeriodStatus401
-      | HrGetPayPeriodStatus403
-      | HrGetPayPeriodStatus404
-      | HrGetPayPeriodStatus409
-      | HrGetPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrGetPayPeriodStatus200,
+    PayPeriodDetail,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +69,13 @@ export function hrGetPayPeriodQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/periods/{period_id}`
  * @description Status, totals per pay item (quantities only, never money) and the actions the caller may take. Totals cover only the departments the caller may read.
  * @summary Read a pay period
- * {@link /api/v1/hr/payroll/periods/:period_id}
  */
 export function useHrGetPayPeriod<
-  TData = HrGetPayPeriodStatus200,
-  TQueryData = HrGetPayPeriodStatus200,
+  TData = PayPeriodDetail,
+  TQueryData = PayPeriodDetail,
   TQueryKey extends QueryKey = HrGetPayPeriodQueryKey,
 >(
   {
@@ -80,14 +86,14 @@ export function useHrGetPayPeriod<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetPayPeriodStatus200,
+        PayPeriodDetail,
         ResponseErrorConfig<
-          | HrGetPayPeriodStatus400
-          | HrGetPayPeriodStatus401
-          | HrGetPayPeriodStatus403
-          | HrGetPayPeriodStatus404
-          | HrGetPayPeriodStatus409
-          | HrGetPayPeriodStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +101,16 @@ export function useHrGetPayPeriod<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,16 +130,14 @@ export function useHrGetPayPeriod<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetPayPeriodStatus400
-      | HrGetPayPeriodStatus401
-      | HrGetPayPeriodStatus403
-      | HrGetPayPeriodStatus404
-      | HrGetPayPeriodStatus409
-      | HrGetPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

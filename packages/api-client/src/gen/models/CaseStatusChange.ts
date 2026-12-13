@@ -8,13 +8,11 @@ import type { CaseStatus } from "./CaseStatus.js";
 /**
  * @description ``no_risk`` closes a case in which no hazard was found; it needs ``reason``.
  * Reopening a closed case (to ``assessing``) needs ``reason`` too.
- * @type object
  */
 export type CaseStatusChange = {
   status: CaseStatus;
   /**
    * @default false
-   * @type boolean | undefined
    */
   no_risk?: boolean;
   reason?: string | null;

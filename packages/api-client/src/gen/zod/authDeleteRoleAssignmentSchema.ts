@@ -7,26 +7,37 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Assignment Id
+ */
 export const authDeleteRoleAssignmentPathAssignmentIdSchema = z.uuid();
 
 export const authDeleteRoleAssignmentStatus204Schema = z.unknown();
 
-export const authDeleteRoleAssignmentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteRoleAssignmentStatus401Schema = apiErrorSchema;
 
-export const authDeleteRoleAssignmentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteRoleAssignmentStatus403Schema = apiErrorSchema;
 
-export const authDeleteRoleAssignmentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteRoleAssignmentStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authDeleteRoleAssignmentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authDeleteRoleAssignmentResponseSchema =
   authDeleteRoleAssignmentStatus204Schema;
@@ -39,5 +50,5 @@ export const authDeleteRoleAssignmentErrorSchema = z.union([
 ]);
 
 export const authDeleteRoleAssignmentPathSchema = z.object({
-  assignment_id: z.uuid(),
+  assignment_id: authDeleteRoleAssignmentPathAssignmentIdSchema,
 });

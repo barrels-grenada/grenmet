@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetProductAccessOptions,
-  HrGetProductAccessResponses,
-} from "../models/HrGetProductAccess.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductAccessCurrent } from "../models/ProductAccessCurrent.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetProductAccessResponses = {
+  "200": ProductAccessCurrent;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/product-access/me`
  * @description Evaluate current GMS employment grade and per-product policies. CAP permissions are independent.
  * @summary Read current authored product access
- * {@link /api/v1/hr/product-access/me}
  */
 export function hrGetProductAccess<ThrowOnError extends boolean = true>(
-  options: Options<HrGetProductAccessOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetProductAccessResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetProductAccessResponses, ThrowOnError>>(
+    apiClient<HrGetProductAccessResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/product-access/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetProductAccessResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

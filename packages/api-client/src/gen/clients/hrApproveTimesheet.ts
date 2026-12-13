@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrApproveTimesheetOptions,
-  HrApproveTimesheetResponses,
-} from "../models/HrApproveTimesheet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { TimesheetApproveRequest } from "../models/TimesheetApproveRequest.js";
+import type { TimesheetPublic } from "../models/TimesheetPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrApproveTimesheetResponses = {
+  "200": TimesheetPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/timesheets/{timesheet_id}/approve`
  * @description Approve a submitted timesheet. Requires timesheet.approve and scope over the filing department, or an explicitly named review stage. Workflow approval rules still apply.
  * @summary Approve timesheet
- * {@link /api/v1/hr/timesheets/:timesheet_id/approve}
  */
 export function hrApproveTimesheet<ThrowOnError extends boolean = true>(
-  options: Options<HrApproveTimesheetOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: TimesheetApproveRequest;
+      path: {
+        timesheet_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrApproveTimesheetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrApproveTimesheetResponses, ThrowOnError>>(
+    apiClient<HrApproveTimesheetResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/timesheets/{timesheet_id}/approve",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrApproveTimesheetResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

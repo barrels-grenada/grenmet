@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresGetRequisitionOptions,
-  StoresGetRequisitionResponses,
-} from "../models/StoresGetRequisition.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresGetRequisitionResponses = {
+  "200": RequisitionPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/stores/requisitions/{requisition_id}`
  * @description Visible to the requester and department approvers or managers; anyone else gets 404.
  * @summary Get a requisition
- * {@link /api/v1/stores/requisitions/:requisition_id}
  */
 export function storesGetRequisition<ThrowOnError extends boolean = true>(
-  options: Options<StoresGetRequisitionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        requisition_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresGetRequisitionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StoresGetRequisitionResponses, ThrowOnError>>(
+    apiClient<StoresGetRequisitionResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/stores/requisitions/{requisition_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresGetRequisitionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

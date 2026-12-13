@@ -10,29 +10,24 @@ export type FeatureFlagCreate = {
    * @minLength 1
    * @maxLength 80
    * @pattern ^[a-z0-9]+(-[a-z0-9]+)*$
-   * @type string
    */
   key: string;
   /**
    * @maxLength 2000
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   enabled?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   exposed?: boolean;
   /**
    * @description Who a flag is on for. Any matching rule includes the subject; the
    * environment allowlist (when not empty) gates all of them.
-   * @type object | undefined
    */
   audience?: FeatureFlagAudience;
   success_metric?: string | null;

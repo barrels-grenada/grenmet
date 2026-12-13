@@ -10,34 +10,52 @@ import { secondStepRecoverySchema } from "./secondStepRecoverySchema.js";
 import { twoStepPassedSchema } from "./twoStepPassedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authSecondStepRecoveryStatus200Schema =
-  twoStepPassedSchema.describe("The session now counts as two-step verified.");
+/**
+ * TwoStepPassed
+ * The session now counts as two-step verified.
+ */
+export const authSecondStepRecoveryStatus200Schema = twoStepPassedSchema;
 
-export const authSecondStepRecoveryStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepRecoveryStatus400Schema = apiErrorSchema;
 
-export const authSecondStepRecoveryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepRecoveryStatus401Schema = apiErrorSchema;
 
-export const authSecondStepRecoveryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepRecoveryStatus403Schema = apiErrorSchema;
 
-export const authSecondStepRecoveryStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepRecoveryStatus404Schema = apiErrorSchema;
 
-export const authSecondStepRecoveryStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSecondStepRecoveryStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authSecondStepRecoveryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authsecondsteprecovery
+ */
 export const authSecondStepRecoveryStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -56,4 +74,7 @@ export const authSecondStepRecoveryErrorSchema = z.union([
   authSecondStepRecoveryStatus429Schema,
 ]);
 
+/**
+ * SecondStepRecovery
+ */
 export const authSecondStepRecoveryBodySchema = secondStepRecoverySchema;

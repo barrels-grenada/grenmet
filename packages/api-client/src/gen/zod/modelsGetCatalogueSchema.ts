@@ -8,31 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { guidanceCatalogueSchema } from "./guidanceCatalogueSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff.
+ */
 export const modelsGetCatalogueHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * GuidanceCatalogue
+ */
 export const modelsGetCatalogueStatus200Schema = guidanceCatalogueSchema;
 
-export const modelsGetCatalogueStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetCatalogueStatus400Schema = apiErrorSchema;
 
-export const modelsGetCatalogueStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetCatalogueStatus401Schema = apiErrorSchema;
 
-export const modelsGetCatalogueStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetCatalogueStatus403Schema = apiErrorSchema;
 
-export const modelsGetCatalogueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const modelsGetCatalogueStatus422Schema = validationErrorResponseSchema;
 
 export const modelsGetCatalogueResponseSchema =
   modelsGetCatalogueStatus200Schema;
@@ -45,10 +56,5 @@ export const modelsGetCatalogueErrorSchema = z.union([
 ]);
 
 export const modelsGetCatalogueHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Organisation entitled to the GMS Dashboard. Omit only when reading as GMS staff."
-    ),
+  "X-Barrels-Organisation": modelsGetCatalogueHeaderXBarrelsOrganisationSchema,
 });

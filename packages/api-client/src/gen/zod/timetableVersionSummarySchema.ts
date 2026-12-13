@@ -7,25 +7,62 @@ import * as z from "zod";
 import { timetableVersionStateSchema } from "./timetableVersionStateSchema.js";
 import { timetableVersionStatusSchema } from "./timetableVersionStatusSchema.js";
 
+/**
+ * TimetableVersionSummary
+ */
 export const timetableVersionSummarySchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * TimetableVersionStatus
+   */
   status: timetableVersionStatusSchema,
-  state: timetableVersionStateSchema.describe(
-    "Lifecycle as seen today: published versions are scheduled, current or superseded."
-  ),
-  effectiveDate: z.union([z.iso.date(), z.null()]),
-  sourceRef: z.union([z.string(), z.null()]),
-  notes: z.union([z.string(), z.null()]),
-  basedOnId: z.union([z.int(), z.null()]),
+  /**
+   * TimetableVersionState
+   * Lifecycle as seen today: published versions are scheduled, current or superseded.
+   */
+  state: timetableVersionStateSchema,
+  /**
+   * Effectivedate
+   */
+  effectiveDate: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Sourceref
+   */
+  sourceRef: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Basedonid
+   */
+  basedOnId: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Createdat
+   */
   createdAt: z.iso.datetime(),
+  /**
+   * Updatedat
+   */
   updatedAt: z.iso.datetime(),
-  publishedAt: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Publishedat
+   */
+  publishedAt: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Tripcount
+   */
   tripCount: z.int(),
-  allowedActions: z
-    .array(z.string())
-    .optional()
-    .describe(
-      "What this status allows: edit, publish, discard (all only while a draft). Computed from the status alone; permissions and timetable validation errors are still checked when the action is taken."
-    ),
+  /**
+   * Allowedactions
+   * What this status allows: edit, publish, discard (all only while a draft). Computed from the status alone; permissions and timetable validation errors are still checked when the action is taken.
+   */
+  allowedActions: z.array(z.string()).optional(),
 });

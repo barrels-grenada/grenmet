@@ -8,26 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capAlertPublicSchema } from "./capAlertPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Identifier
+ */
 export const capGetAlertByIdentifierPathIdentifierSchema = z.string();
 
+/**
+ * CapAlertPublic
+ */
 export const capGetAlertByIdentifierStatus200Schema = capAlertPublicSchema;
 
-export const capGetAlertByIdentifierStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetAlertByIdentifierStatus401Schema = apiErrorSchema;
 
-export const capGetAlertByIdentifierStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetAlertByIdentifierStatus403Schema = apiErrorSchema;
 
-export const capGetAlertByIdentifierStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetAlertByIdentifierStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capGetAlertByIdentifierStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capGetAlertByIdentifierResponseSchema =
   capGetAlertByIdentifierStatus200Schema;
@@ -40,5 +54,5 @@ export const capGetAlertByIdentifierErrorSchema = z.union([
 ]);
 
 export const capGetAlertByIdentifierPathSchema = z.object({
-  identifier: z.string(),
+  identifier: capGetAlertByIdentifierPathIdentifierSchema,
 });

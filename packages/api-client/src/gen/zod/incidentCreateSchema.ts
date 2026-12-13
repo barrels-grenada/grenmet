@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentCreate
+ */
 export const incidentCreateSchema = z.object({
+  /**
+   * Title
+   */
   title: z.string().min(1).max(200),
-  occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  category_id: z.union([z.string().max(100), z.null()]).optional(),
-  summary: z.union([z.string().max(10000), z.null()]).optional(),
-  location: z.union([z.string().max(200), z.null()]).optional(),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Category Id
+   */
+  category_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Summary
+   */
+  summary: z.union([z.string().max(10000), z.null().nullable()]).optional(),
+  /**
+   * Location
+   */
+  location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Exercise
+   */
   exercise: z.boolean().optional().default(false),
 });

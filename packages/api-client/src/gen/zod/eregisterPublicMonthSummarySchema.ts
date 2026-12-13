@@ -9,19 +9,30 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { publicMonthSummaryResponseSchema } from "./publicMonthSummaryResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Month
+ * @example '2026-10'
+ */
 export const eregisterPublicMonthSummaryQueryMonthSchema = z
-  .union([z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), z.null()])
-  .optional()
-  .meta({ examples: ["2026-10"] });
+  .union([z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), z.null().nullable()])
+  .optional();
 
+/**
+ * PublicMonthSummaryResponse
+ */
 export const eregisterPublicMonthSummaryStatus200Schema =
   publicMonthSummaryResponseSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eregisterPublicMonthSummaryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eregisterpublicmonthsummary
+ */
 export const eregisterPublicMonthSummaryStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -39,8 +50,5 @@ export const eregisterPublicMonthSummaryErrorSchema = z.union([
 ]);
 
 export const eregisterPublicMonthSummaryQuerySchema = z.object({
-  month: z
-    .union([z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), z.null()])
-    .optional()
-    .meta({ examples: ["2026-10"] }),
+  month: eregisterPublicMonthSummaryQueryMonthSchema,
 });

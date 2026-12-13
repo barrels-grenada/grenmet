@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogUpdateCategoryOptions,
-  OpslogUpdateCategoryResponses,
-} from "../models/OpslogUpdateCategory.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCategoryPublic } from "../models/OpsLogCategoryPublic.js";
+import type { OpsLogCategoryUpdate } from "../models/OpsLogCategoryUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogUpdateCategoryResponses = {
+  "200": OpsLogCategoryPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/opslog/org/categories/{category_id}`
  * @description Archived categories stay on existing entries but take no new ones.
  * @summary Rename or archive a category
- * {@link /api/v1/opslog/org/categories/:category_id}
  */
 export function opslogUpdateCategory<ThrowOnError extends boolean = true>(
-  options: Options<OpslogUpdateCategoryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OpsLogCategoryUpdate;
+      path: {
+        category_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogUpdateCategoryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogUpdateCategoryResponses, ThrowOnError>>(
+    apiClient<OpslogUpdateCategoryResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/opslog/org/categories/{category_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogUpdateCategoryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

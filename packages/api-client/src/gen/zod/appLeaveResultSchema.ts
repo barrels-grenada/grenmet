@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * AppLeaveResult
+ */
 export const appLeaveResultSchema = z.object({
+  /**
+   * Left
+   */
   left: z.boolean(),
+  /**
+   * Still Has Access
+   */
   still_has_access: z.boolean(),
 });

@@ -4,36 +4,66 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsRescheduleStudioBookingOptions,
-  BookingsRescheduleStudioBookingResponses,
-} from "../models/BookingsRescheduleStudioBooking.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { BookingStudioReschedule } from "../models/BookingStudioReschedule.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRescheduleStudioBookingResponses = {
+  "200": BookingStudioDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/reschedule`
  * @description Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing. A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Move a booking to another time
- * {@link /api/v1/bookings/org/bookings/:booking_id/reschedule}
  */
 export function bookingsRescheduleStudioBooking<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsRescheduleStudioBookingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingStudioReschedule;
+      path: {
+        booking_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsRescheduleStudioBookingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsRescheduleStudioBookingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsRescheduleStudioBookingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/bookings/{booking_id}/reschedule",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsRescheduleStudioBookingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

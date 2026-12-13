@@ -8,36 +8,50 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingEventPageSchema } from "./ticketingEventPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const ticketingListEventsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const ticketingListEventsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * TicketingEventPage
+ */
 export const ticketingListEventsStatus200Schema = ticketingEventPageSchema;
 
-export const ticketingListEventsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListEventsStatus401Schema = apiErrorSchema;
 
-export const ticketingListEventsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingListEventsStatus403Schema = apiErrorSchema;
 
-export const ticketingListEventsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const ticketingListEventsStatus422Schema = validationErrorResponseSchema;
 
 export const ticketingListEventsResponseSchema =
   ticketingListEventsStatus200Schema;
@@ -49,18 +63,6 @@ export const ticketingListEventsErrorSchema = z.union([
 ]);
 
 export const ticketingListEventsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: ticketingListEventsQueryPageSchema,
+  size: ticketingListEventsQuerySizeSchema,
 });

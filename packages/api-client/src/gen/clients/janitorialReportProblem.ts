@@ -4,33 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialReportProblemOptions,
-  JanitorialReportProblemResponses,
-} from "../models/JanitorialReportProblem.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerProblem } from "../models/CleanerProblem.js";
+import type { ProblemCreate } from "../models/ProblemCreate.js";
+
+type JanitorialReportProblemResponses = {
+  "201": CleanerProblem;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/me/problems`
  * @description Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.
  * @summary Report a problem at an area
- * {@link /api/v1/janitorial/me/problems}
  */
 export function janitorialReportProblem<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialReportProblemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProblemCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialReportProblemResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialReportProblemResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialReportProblemResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/me/problems",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialReportProblemResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

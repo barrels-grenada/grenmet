@@ -8,36 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingListingReviewSchema } from "./bookingListingReviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const bookingsGetListingReviewPathOrganisationIdSchema = z
   .string()
   .min(1)
   .max(100);
 
+/**
+ * BookingListingReview
+ * Staff view of one business's home page listing and the flags staff review.
+ */
 export const bookingsGetListingReviewStatus200Schema =
-  bookingListingReviewSchema.describe(
-    "Staff view of one business's home page listing and the flags staff review."
-  );
+  bookingListingReviewSchema;
 
-export const bookingsGetListingReviewStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetListingReviewStatus401Schema = apiErrorSchema;
 
-export const bookingsGetListingReviewStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetListingReviewStatus403Schema = apiErrorSchema;
 
-export const bookingsGetListingReviewStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetListingReviewStatus404Schema = apiErrorSchema;
 
-export const bookingsGetListingReviewStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetListingReviewStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetListingReviewStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsGetListingReviewResponseSchema =
   bookingsGetListingReviewStatus200Schema;
@@ -51,5 +66,5 @@ export const bookingsGetListingReviewErrorSchema = z.union([
 ]);
 
 export const bookingsGetListingReviewPathSchema = z.object({
-  organisation_id: z.string().min(1).max(100),
+  organisation_id: bookingsGetListingReviewPathOrganisationIdSchema,
 });

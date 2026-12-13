@@ -5,8 +5,15 @@
 
 import * as z from "zod";
 
-export const bookingDepositRouteSchema = z
-  .enum(["wipay", "stripe_test", "payment_link", "none"])
-  .describe(
-    "Which rail takes a booking's deposit online (``deposit_payments`` module\nrules): the business's WiPay account, the Stripe test rail, the business's own\npayment link (staff record the payment), or none (paid at the business)."
-  );
+/**
+ * BookingDepositRoute
+ * Which rail takes a booking's deposit online (``deposit_payments`` module
+ * rules): the business's WiPay account, the Stripe test rail, the business's own
+ * payment link (staff record the payment), or none (paid at the business).
+ */
+export const bookingDepositRouteSchema = z.enum([
+  "wipay",
+  "stripe_test",
+  "payment_link",
+  "none",
+]);

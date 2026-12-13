@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrPutDepartmentRuleSetOptions,
-  HrPutDepartmentRuleSetResponses,
-} from "../models/HrPutDepartmentRuleSet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleSetPublic } from "../models/RosterRuleSetPublic.js";
+import type { RosterRuleSetUpdate } from "../models/RosterRuleSetUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPutDepartmentRuleSetResponses = {
+  "200": RosterRuleSetPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/rosters/departments/{department_id}/rule-set`
  * @description Give a department its own roster rules, replacing the organisation default for it. A null limit disables that rule. Requires roster.rules.manage within the department scope.
  * @summary Save a department's own roster rules
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-set}
  */
 export function hrPutDepartmentRuleSet<ThrowOnError extends boolean = true>(
-  options: Options<HrPutDepartmentRuleSetOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterRuleSetUpdate;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrPutDepartmentRuleSetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrPutDepartmentRuleSetResponses, ThrowOnError>
+  >(
+    apiClient<HrPutDepartmentRuleSetResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/rosters/departments/{department_id}/rule-set",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrPutDepartmentRuleSetResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

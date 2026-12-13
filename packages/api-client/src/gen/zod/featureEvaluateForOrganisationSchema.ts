@@ -8,34 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { featureFlagEvaluationSchema } from "./featureFlagEvaluationSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const featureEvaluateForOrganisationHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * FeatureFlagEvaluation
+ * Flag key to on/off for the caller. Only flags marked exposed appear.
+ */
 export const featureEvaluateForOrganisationStatus200Schema =
-  featureFlagEvaluationSchema.describe(
-    "Flag key to on/off for the caller. Only flags marked exposed appear."
-  );
+  featureFlagEvaluationSchema;
 
-export const featureEvaluateForOrganisationStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureEvaluateForOrganisationStatus400Schema = apiErrorSchema;
 
-export const featureEvaluateForOrganisationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureEvaluateForOrganisationStatus401Schema = apiErrorSchema;
 
-export const featureEvaluateForOrganisationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureEvaluateForOrganisationStatus403Schema = apiErrorSchema;
 
-export const featureEvaluateForOrganisationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureEvaluateForOrganisationStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const featureEvaluateForOrganisationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const featureEvaluateForOrganisationResponseSchema =
   featureEvaluateForOrganisationStatus200Schema;
@@ -49,10 +66,6 @@ export const featureEvaluateForOrganisationErrorSchema = z.union([
 ]);
 
 export const featureEvaluateForOrganisationHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    featureEvaluateForOrganisationHeaderXBarrelsOrganisationSchema,
 });

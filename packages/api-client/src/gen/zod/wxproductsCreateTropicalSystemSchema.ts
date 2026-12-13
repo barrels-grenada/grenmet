@@ -8,21 +8,39 @@ import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { tropicalSystemCreateSchema } from "./tropicalSystemCreateSchema.js";
 import { tropicalSystemReadSchema } from "./tropicalSystemReadSchema.js";
 
+/**
+ * TropicalSystemRead
+ */
 export const wxproductsCreateTropicalSystemStatus201Schema =
   tropicalSystemReadSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsCreateTropicalSystemStatus401Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsCreateTropicalSystemStatus403Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsCreateTropicalSystemStatus409Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsCreateTropicalSystemStatus422Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsCreateTropicalSystemStatus503Schema =
   authoringErrorSchema;
 
@@ -37,7 +55,9 @@ export const wxproductsCreateTropicalSystemErrorSchema = z.union([
   wxproductsCreateTropicalSystemStatus503Schema,
 ]);
 
+/**
+ * TropicalSystemCreate
+ * Start tracking a system by hand. The label (GMS season-sequence) is assigned.
+ */
 export const wxproductsCreateTropicalSystemBodySchema =
-  tropicalSystemCreateSchema.describe(
-    "Start tracking a system by hand. The label (GMS season-sequence) is assigned."
-  );
+  tropicalSystemCreateSchema;

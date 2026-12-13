@@ -4,35 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsUnsubscribeOneListOptions,
-  SubscriptionsUnsubscribeOneListResponses,
-} from "../models/SubscriptionsUnsubscribeOneList.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PreferencesUnsubscribeRequest } from "../models/PreferencesUnsubscribeRequest.js";
+import type { SubscriptionPreferences } from "../models/SubscriptionPreferences.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsUnsubscribeOneListResponses = {
+  "200": SubscriptionPreferences;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/subscriptions/preferences/unsubscribe`
  * @description Stops `list_key` for the address behind `token` and returns the lists it is still confirmed on. Other lists and other addresses are never changed. A list the address is not on changes nothing. An invalid token gets the same 400 as `GET /subscriptions/preferences`.
  * @summary Stop one mailing list from an emailed link
- * {@link /api/v1/subscriptions/preferences/unsubscribe}
  */
 export function subscriptionsUnsubscribeOneList<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsUnsubscribeOneListOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PreferencesUnsubscribeRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<SubscriptionsUnsubscribeOneListResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsUnsubscribeOneListResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsUnsubscribeOneListResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/subscriptions/preferences/unsubscribe",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsUnsubscribeOneListResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

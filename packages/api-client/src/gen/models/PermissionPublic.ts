@@ -10,25 +10,18 @@ export type PermissionPublic = {
   access: string;
   /**
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

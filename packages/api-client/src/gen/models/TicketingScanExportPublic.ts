@@ -8,24 +8,18 @@ import type { TicketingScanExportStatus } from "./TicketingScanExportStatus.js";
 
 /**
  * @description A scans export built in the background (#3061).
- * @type object
  */
 export type TicketingScanExportPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   event_id: string;
   /**
    * @description queued and building: wait and ask again. ready: download_url is set. failed: see failure, then ask for a new export. expired: the file is gone.
-   * @type string
    */
   status: TicketingScanExportStatus;
   /**
@@ -33,9 +27,7 @@ export type TicketingScanExportPublic = {
    */
   failure?: TicketingScanExportFailure | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   requested_at: string;
   /**

@@ -11,17 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgRecordSalesbusVisit } from "../clients/commerceOrgRecordSalesbusVisit.js";
-import type {
-  CommerceOrgRecordSalesbusVisitOptions,
-  CommerceOrgRecordSalesbusVisitStatus200,
-  CommerceOrgRecordSalesbusVisitStatus201,
-  CommerceOrgRecordSalesbusVisitStatus400,
-  CommerceOrgRecordSalesbusVisitStatus401,
-  CommerceOrgRecordSalesbusVisitStatus403,
-  CommerceOrgRecordSalesbusVisitStatus404,
-  CommerceOrgRecordSalesbusVisitStatus409,
-  CommerceOrgRecordSalesbusVisitStatus422,
-} from "../models/CommerceOrgRecordSalesbusVisit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusVisitCreate } from "../models/SalesbusVisitCreate.js";
+import type { SalesbusVisitPublic } from "../models/SalesbusVisitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgRecordSalesbusVisitOptions = {
+  body: SalesbusVisitCreate;
+  path: {
+    run_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgRecordSalesbusVisitMutationKey = () =>
   [{ url: "/api/v1/commerce/org/salesbus/runs/:run_id/visits" }] as const;
@@ -30,20 +34,22 @@ export function commerceOrgRecordSalesbusVisitMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgRecordSalesbusVisitMutationKey();
   return mutationOptions<
-    | CommerceOrgRecordSalesbusVisitStatus200
-    | CommerceOrgRecordSalesbusVisitStatus201,
+    unknown | SalesbusVisitPublic,
     ResponseErrorConfig<
-      | CommerceOrgRecordSalesbusVisitStatus400
-      | CommerceOrgRecordSalesbusVisitStatus401
-      | CommerceOrgRecordSalesbusVisitStatus403
-      | CommerceOrgRecordSalesbusVisitStatus404
-      | CommerceOrgRecordSalesbusVisitStatus409
-      | CommerceOrgRecordSalesbusVisitStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgRecordSalesbusVisitOptions,
     TContext
@@ -62,28 +68,36 @@ export function commerceOrgRecordSalesbusVisitMutationOptions<
 }
 
 /**
+ * `POST /api/v1/commerce/org/salesbus/runs/{run_id}/visits`
  * @description Records what was delivered or sold at a stop, the cash collected, or that the stop was skipped. The client ID makes a repeat safe: the same ID and body return the stored visit (200); a different body is 409 id_reused. A stop has one visit per run.
  * @summary Record stop visit
- * {@link /api/v1/commerce/org/salesbus/runs/:run_id/visits}
  */
 export function useCommerceOrgRecordSalesbusVisit<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      | CommerceOrgRecordSalesbusVisitStatus200
-      | CommerceOrgRecordSalesbusVisitStatus201,
+      unknown | SalesbusVisitPublic,
       ResponseErrorConfig<
-        | CommerceOrgRecordSalesbusVisitStatus400
-        | CommerceOrgRecordSalesbusVisitStatus401
-        | CommerceOrgRecordSalesbusVisitStatus403
-        | CommerceOrgRecordSalesbusVisitStatus404
-        | CommerceOrgRecordSalesbusVisitStatus409
-        | CommerceOrgRecordSalesbusVisitStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CommerceOrgRecordSalesbusVisitOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,30 +109,28 @@ export function useCommerceOrgRecordSalesbusVisit<TContext>(
   const baseOptions = commerceOrgRecordSalesbusVisitMutationOptions(
     config
   ) as UseMutationOptions<
-    | CommerceOrgRecordSalesbusVisitStatus200
-    | CommerceOrgRecordSalesbusVisitStatus201,
+    unknown | SalesbusVisitPublic,
     ResponseErrorConfig<
-      | CommerceOrgRecordSalesbusVisitStatus400
-      | CommerceOrgRecordSalesbusVisitStatus401
-      | CommerceOrgRecordSalesbusVisitStatus403
-      | CommerceOrgRecordSalesbusVisitStatus404
-      | CommerceOrgRecordSalesbusVisitStatus409
-      | CommerceOrgRecordSalesbusVisitStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgRecordSalesbusVisitOptions,
     TContext
   >;
 
   return useMutation<
-    | CommerceOrgRecordSalesbusVisitStatus200
-    | CommerceOrgRecordSalesbusVisitStatus201,
+    unknown | SalesbusVisitPublic,
     ResponseErrorConfig<
-      | CommerceOrgRecordSalesbusVisitStatus400
-      | CommerceOrgRecordSalesbusVisitStatus401
-      | CommerceOrgRecordSalesbusVisitStatus403
-      | CommerceOrgRecordSalesbusVisitStatus404
-      | CommerceOrgRecordSalesbusVisitStatus409
-      | CommerceOrgRecordSalesbusVisitStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgRecordSalesbusVisitOptions,
     TContext
@@ -130,15 +142,14 @@ export function useCommerceOrgRecordSalesbusVisit<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    | CommerceOrgRecordSalesbusVisitStatus200
-    | CommerceOrgRecordSalesbusVisitStatus201,
+    unknown | SalesbusVisitPublic,
     ResponseErrorConfig<
-      | CommerceOrgRecordSalesbusVisitStatus400
-      | CommerceOrgRecordSalesbusVisitStatus401
-      | CommerceOrgRecordSalesbusVisitStatus403
-      | CommerceOrgRecordSalesbusVisitStatus404
-      | CommerceOrgRecordSalesbusVisitStatus409
-      | CommerceOrgRecordSalesbusVisitStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgRecordSalesbusVisitOptions,
     TContext

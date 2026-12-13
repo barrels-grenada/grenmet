@@ -4,33 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgGetSalesbusRunOptions,
-  CommerceOrgGetSalesbusRunResponses,
-} from "../models/CommerceOrgGetSalesbusRun.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalesbusRunPublic } from "../models/SalesbusRunPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgGetSalesbusRunResponses = {
+  "200": SalesbusRunPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/org/salesbus/runs/{run_id}`
  * @description One run with its stops in order and which stops have a visit.
  * @summary Get van run
- * {@link /api/v1/commerce/org/salesbus/runs/:run_id}
  */
 export function commerceOrgGetSalesbusRun<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgGetSalesbusRunOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        run_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CommerceOrgGetSalesbusRunResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgGetSalesbusRunResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgGetSalesbusRunResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/org/salesbus/runs/{run_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgGetSalesbusRunResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,10 +5,21 @@
 
 import * as z from "zod";
 
-export const staffOrganiserRowSchema = z
-  .object({
-    organiser_id: z.uuid(),
-    name: z.string(),
-    organisation_id: z.string(),
-  })
-  .describe("One organiser that staff can act for. No personal data.");
+/**
+ * StaffOrganiserRow
+ * One organiser that staff can act for. No personal data.
+ */
+export const staffOrganiserRowSchema = z.object({
+  /**
+   * Organiser Id
+   */
+  organiser_id: z.uuid(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+});

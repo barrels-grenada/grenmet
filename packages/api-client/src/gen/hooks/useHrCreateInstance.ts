@@ -11,32 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateInstance } from "../clients/hrCreateInstance.js";
-import type {
-  HrCreateInstanceOptions,
-  HrCreateInstanceStatus200,
-  HrCreateInstanceStatus201,
-  HrCreateInstanceStatus401,
-  HrCreateInstanceStatus403,
-  HrCreateInstanceStatus404,
-  HrCreateInstanceStatus422,
-} from "../models/HrCreateInstance.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowInstanceCreate } from "../models/WorkflowInstanceCreate.js";
+import type { WorkflowInstancePublic } from "../models/WorkflowInstancePublic.js";
+
+type HrCreateInstanceOptions = {
+  body: WorkflowInstanceCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateInstanceMutationKey = () =>
   [{ url: "/api/v1/hr/workflows/instances" }] as const;
 
 export function hrCreateInstanceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateInstanceMutationKey();
   return mutationOptions<
-    HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
+    unknown | WorkflowInstancePublic,
     ResponseErrorConfig<
-      | HrCreateInstanceStatus401
-      | HrCreateInstanceStatus403
-      | HrCreateInstanceStatus404
-      | HrCreateInstanceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateInstanceOptions,
     TContext
@@ -49,25 +51,31 @@ export function hrCreateInstanceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/workflows/instances`
  * @description Create a new workflow instance from a template. Template must exist.
  * @summary Create workflow instance
- * {@link /api/v1/hr/workflows/instances}
  */
 export function useHrCreateInstance<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
+      unknown | WorkflowInstancePublic,
       ResponseErrorConfig<
-        | HrCreateInstanceStatus401
-        | HrCreateInstanceStatus403
-        | HrCreateInstanceStatus404
-        | HrCreateInstanceStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateInstanceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,24 +87,18 @@ export function useHrCreateInstance<TContext>(
   const baseOptions = hrCreateInstanceMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
+    unknown | WorkflowInstancePublic,
     ResponseErrorConfig<
-      | HrCreateInstanceStatus401
-      | HrCreateInstanceStatus403
-      | HrCreateInstanceStatus404
-      | HrCreateInstanceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateInstanceOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
+    unknown | WorkflowInstancePublic,
     ResponseErrorConfig<
-      | HrCreateInstanceStatus401
-      | HrCreateInstanceStatus403
-      | HrCreateInstanceStatus404
-      | HrCreateInstanceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateInstanceOptions,
     TContext
@@ -108,12 +110,9 @@ export function useHrCreateInstance<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
+    unknown | WorkflowInstancePublic,
     ResponseErrorConfig<
-      | HrCreateInstanceStatus401
-      | HrCreateInstanceStatus403
-      | HrCreateInstanceStatus404
-      | HrCreateInstanceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateInstanceOptions,
     TContext

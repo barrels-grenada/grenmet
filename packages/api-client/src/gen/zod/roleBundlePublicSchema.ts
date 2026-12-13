@@ -5,15 +5,33 @@
 
 import * as z from "zod";
 
-export const roleBundlePublicSchema = z
-  .object({
-    role_key: z.string(),
-    label: z.string(),
-    description: z.string(),
-    product: z.string(),
-    permissions: z.array(z.string()),
-    grantable: z.boolean(),
-  })
-  .describe(
-    "A role bundle an organisation may hand out (entitled products only)."
-  );
+/**
+ * RoleBundlePublic
+ * A role bundle an organisation may hand out (entitled products only).
+ */
+export const roleBundlePublicSchema = z.object({
+  /**
+   * Role Key
+   */
+  role_key: z.string(),
+  /**
+   * Label
+   */
+  label: z.string(),
+  /**
+   * Description
+   */
+  description: z.string(),
+  /**
+   * Product
+   */
+  product: z.string(),
+  /**
+   * Permissions
+   */
+  permissions: z.array(z.string()),
+  /**
+   * Grantable
+   */
+  grantable: z.boolean(),
+});

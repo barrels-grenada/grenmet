@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthDeleteUserMeOptions,
-  AuthDeleteUserMeResponses,
-} from "../models/AuthDeleteUserMe.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { UserDeleteMe } from "../models/UserDeleteMe.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthDeleteUserMeResponses = {
+  "200": Message;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/auth/users/me`
  * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.
  * @summary Delete current user
- * {@link /api/v1/auth/users/me}
  */
 export function authDeleteUserMe<ThrowOnError extends boolean = true>(
-  options: Options<AuthDeleteUserMeOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: UserDeleteMe;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthDeleteUserMeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthDeleteUserMeResponses, ThrowOnError>>(
+    apiClient<AuthDeleteUserMeResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/auth/users/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthDeleteUserMeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

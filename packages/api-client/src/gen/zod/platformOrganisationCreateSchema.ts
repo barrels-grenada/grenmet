@@ -6,19 +6,29 @@
 import * as z from "zod";
 import { organisationKindSchema } from "./organisationKindSchema.js";
 
+/**
+ * PlatformOrganisationCreate
+ */
 export const platformOrganisationCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(255),
+  /**
+   * OrganisationKind
+   */
   kind: organisationKindSchema,
+  /**
+   * Slug
+   * Defaults to the name. A platform reserved name is refused (422).
+   */
   slug: z
     .union([
       z
         .string()
         .max(100)
         .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-      z.null(),
+      z.null().nullable(),
     ])
-    .optional()
-    .describe(
-      "Defaults to the name. A platform reserved name is refused (422)."
-    ),
+    .optional(),
 });

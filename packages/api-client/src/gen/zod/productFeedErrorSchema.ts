@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ProductFeedError
+ */
 export const productFeedErrorSchema = z.object({
+  /**
+   * Error
+   */
   error: z.string(),
 });

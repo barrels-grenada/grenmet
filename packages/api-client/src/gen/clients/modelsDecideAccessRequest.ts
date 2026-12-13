@@ -4,34 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ModelsDecideAccessRequestOptions,
-  ModelsDecideAccessRequestResponses,
-} from "../models/ModelsDecideAccessRequest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AccessRequestDecide } from "../models/AccessRequestDecide.js";
+import type { AccessRequestPublic } from "../models/AccessRequestPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsDecideAccessRequestResponses = {
+  "200": AccessRequestPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/models/access-requests/{request_id}/decision`
  * @description Requires `gmsdash.access.review`. Approval enables the `gmsdash` app entitlement for the organisation.
  * @summary Approve or reject an organisation access request (staff)
- * {@link /api/v1/models/access-requests/:request_id/decision}
  */
 export function modelsDecideAccessRequest<ThrowOnError extends boolean = true>(
-  options: Options<ModelsDecideAccessRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AccessRequestDecide;
+      path: {
+        request_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<ModelsDecideAccessRequestResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ModelsDecideAccessRequestResponses, ThrowOnError>
+  >(
+    apiClient<ModelsDecideAccessRequestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/models/access-requests/{request_id}/decision",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ModelsDecideAccessRequestResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCreateExceptionOptions,
-  BookingsCreateExceptionResponses,
-} from "../models/BookingsCreateException.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingExceptionCreate } from "../models/BookingExceptionCreate.js";
+import type { BookingExceptionPublic } from "../models/BookingExceptionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateExceptionResponses = {
+  "201": BookingExceptionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/providers/{provider_id}/exceptions`
  * @description Block time (`time_off`) or open time outside the weekly plan (`extra_hours`). A member needs `bookings.exceptions.create` (owners and admins hold it).
  * @summary Add time off or extra hours
- * {@link /api/v1/bookings/org/providers/:provider_id/exceptions}
  */
 export function bookingsCreateException<ThrowOnError extends boolean = true>(
-  options: Options<BookingsCreateExceptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingExceptionCreate;
+      path: {
+        provider_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsCreateExceptionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCreateExceptionResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCreateExceptionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/providers/{provider_id}/exceptions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsCreateExceptionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

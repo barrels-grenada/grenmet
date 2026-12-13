@@ -9,34 +9,53 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { managedOrganiserSchema } from "./managedOrganiserSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsGetManagedOrganiserQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * ManagedOrganiser
+ */
 export const eventsGetManagedOrganiserStatus200Schema = managedOrganiserSchema;
 
-export const eventsGetManagedOrganiserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetManagedOrganiserStatus401Schema = apiErrorSchema;
 
-export const eventsGetManagedOrganiserStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetManagedOrganiserStatus403Schema = apiErrorSchema;
 
-export const eventsGetManagedOrganiserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetManagedOrganiserStatus404Schema = apiErrorSchema;
 
-export const eventsGetManagedOrganiserStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetManagedOrganiserStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsGetManagedOrganiserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetmanagedorganiser
+ */
 export const eventsGetManagedOrganiserStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -55,8 +74,5 @@ export const eventsGetManagedOrganiserErrorSchema = z.union([
 ]);
 
 export const eventsGetManagedOrganiserQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsGetManagedOrganiserQueryOrganiserSchema,
 });

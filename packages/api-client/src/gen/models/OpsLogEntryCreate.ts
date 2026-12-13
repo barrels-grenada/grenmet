@@ -7,7 +7,6 @@ export type OpsLogEntryCreate = {
   /**
    * @minLength 1
    * @maxLength 5000
-   * @type string
    */
   text: string;
   occurred_at?: string | null;
@@ -15,7 +14,6 @@ export type OpsLogEntryCreate = {
   location?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   private?: boolean;
 };

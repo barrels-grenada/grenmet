@@ -6,26 +6,64 @@
 import * as z from "zod";
 import { bookingWaitlistWindowSchema } from "./bookingWaitlistWindowSchema.js";
 
-export const bookingWaitlistEntrySchema = z
-  .object({
-    id: z.uuid(),
-    status: z.string().describe("active, booked, left, removed or expired."),
-    customer_name: z.union([z.string(), z.null()]),
-    customer_email: z.union([z.string(), z.null()]),
-    customer_phone: z.union([z.string(), z.null()]),
-    wanted_on: z.iso.date(),
-    window: bookingWaitlistWindowSchema.describe(
-      "The part of the day a waitlist customer will take (local time)."
-    ),
-    provider_id: z.union([z.uuid(), z.null()]),
-    notify_count: z
-      .int()
-      .describe(
-        "Notices queued for this entry: 'a time opened' mails (at most 3)."
-      ),
-    notified_at: z.union([z.iso.datetime(), z.null()]),
-    created_at: z.iso.datetime(),
-    expires_at: z.iso.datetime(),
-    closed_at: z.union([z.iso.datetime(), z.null()]),
-  })
-  .describe("One waitlist entry as staff see it (organisation zone).");
+/**
+ * BookingWaitlistEntry
+ * One waitlist entry as staff see it (organisation zone).
+ */
+export const bookingWaitlistEntrySchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Status
+   * active, booked, left, removed or expired.
+   */
+  status: z.string(),
+  /**
+   * Customer Name
+   */
+  customer_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Customer Email
+   */
+  customer_email: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Customer Phone
+   */
+  customer_phone: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Wanted On
+   */
+  wanted_on: z.iso.date(),
+  /**
+   * BookingWaitlistWindow
+   * The part of the day a waitlist customer will take (local time).
+   */
+  window: bookingWaitlistWindowSchema,
+  /**
+   * Provider Id
+   */
+  provider_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Notify Count
+   * Notices queued for this entry: 'a time opened' mails (at most 3).
+   */
+  notify_count: z.int(),
+  /**
+   * Notified At
+   */
+  notified_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
+  expires_at: z.iso.datetime(),
+  /**
+   * Closed At
+   */
+  closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+});

@@ -8,30 +8,45 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authDeleteUserPathUserIdSchema = z.uuid();
 
+/**
+ * Message
+ */
 export const authDeleteUserStatus200Schema = messageSchema;
 
-export const authDeleteUserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteUserStatus401Schema = apiErrorSchema;
 
-export const authDeleteUserStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteUserStatus403Schema = apiErrorSchema;
 
-export const authDeleteUserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteUserStatus404Schema = apiErrorSchema;
 
-export const authDeleteUserStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteUserStatus409Schema = apiErrorSchema;
 
-export const authDeleteUserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authDeleteUserStatus422Schema = validationErrorResponseSchema;
 
 export const authDeleteUserResponseSchema = authDeleteUserStatus200Schema;
 
@@ -44,5 +59,5 @@ export const authDeleteUserErrorSchema = z.union([
 ]);
 
 export const authDeleteUserPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authDeleteUserPathUserIdSchema,
 });

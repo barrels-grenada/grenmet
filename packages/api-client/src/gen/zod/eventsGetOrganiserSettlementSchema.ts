@@ -9,31 +9,54 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { settlementOverviewSchema } from "./settlementOverviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsGetOrganiserSettlementQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * SettlementOverview
+ */
 export const eventsGetOrganiserSettlementStatus200Schema =
   settlementOverviewSchema;
 
-export const eventsGetOrganiserSettlementStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetOrganiserSettlementStatus401Schema = apiErrorSchema;
 
-export const eventsGetOrganiserSettlementStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetOrganiserSettlementStatus403Schema = apiErrorSchema;
 
-export const eventsGetOrganiserSettlementStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetOrganiserSettlementStatus404Schema = apiErrorSchema;
 
-export const eventsGetOrganiserSettlementStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetOrganiserSettlementStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsGetOrganiserSettlementStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetorganisersettlement
+ */
 export const eventsGetOrganiserSettlementStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,8 +75,5 @@ export const eventsGetOrganiserSettlementErrorSchema = z.union([
 ]);
 
 export const eventsGetOrganiserSettlementQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsGetOrganiserSettlementQueryOrganiserSchema,
 });

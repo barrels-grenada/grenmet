@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capDeletePredefinedArea } from "../clients/capDeletePredefinedArea.js";
-import type {
-  CapDeletePredefinedAreaOptions,
-  CapDeletePredefinedAreaStatus204,
-  CapDeletePredefinedAreaStatus401,
-  CapDeletePredefinedAreaStatus403,
-  CapDeletePredefinedAreaStatus404,
-  CapDeletePredefinedAreaStatus409,
-  CapDeletePredefinedAreaStatus422,
-} from "../models/CapDeletePredefinedArea.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDeletePredefinedAreaOptions = {
+  body?: never;
+  path: {
+    area_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capDeletePredefinedAreaMutationKey = () =>
   [{ url: "/api/v1/cap/areas/predefined/:area_id" }] as const;
 
 export function capDeletePredefinedAreaMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capDeletePredefinedAreaMutationKey();
   return mutationOptions<
-    CapDeletePredefinedAreaStatus204,
+    unknown,
     ResponseErrorConfig<
-      | CapDeletePredefinedAreaStatus401
-      | CapDeletePredefinedAreaStatus403
-      | CapDeletePredefinedAreaStatus404
-      | CapDeletePredefinedAreaStatus409
-      | CapDeletePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDeletePredefinedAreaOptions,
     TContext
@@ -54,26 +55,31 @@ export function capDeletePredefinedAreaMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/cap/areas/predefined/{area_id}`
  * @description Deletes a saved geographic area. Refused (409) while a published alert uses it. Needs `cap.areas.manage`.
  * @summary Delete a predefined CAP area
- * {@link /api/v1/cap/areas/predefined/:area_id}
  */
 export function useCapDeletePredefinedArea<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapDeletePredefinedAreaStatus204,
+      unknown,
       ResponseErrorConfig<
-        | CapDeletePredefinedAreaStatus401
-        | CapDeletePredefinedAreaStatus403
-        | CapDeletePredefinedAreaStatus404
-        | CapDeletePredefinedAreaStatus409
-        | CapDeletePredefinedAreaStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapDeletePredefinedAreaOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useCapDeletePredefinedArea<TContext>(
   const baseOptions = capDeletePredefinedAreaMutationOptions(
     config
   ) as UseMutationOptions<
-    CapDeletePredefinedAreaStatus204,
+    unknown,
     ResponseErrorConfig<
-      | CapDeletePredefinedAreaStatus401
-      | CapDeletePredefinedAreaStatus403
-      | CapDeletePredefinedAreaStatus404
-      | CapDeletePredefinedAreaStatus409
-      | CapDeletePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDeletePredefinedAreaOptions,
     TContext
   >;
 
   return useMutation<
-    CapDeletePredefinedAreaStatus204,
+    unknown,
     ResponseErrorConfig<
-      | CapDeletePredefinedAreaStatus401
-      | CapDeletePredefinedAreaStatus403
-      | CapDeletePredefinedAreaStatus404
-      | CapDeletePredefinedAreaStatus409
-      | CapDeletePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDeletePredefinedAreaOptions,
     TContext
@@ -116,13 +114,9 @@ export function useCapDeletePredefinedArea<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapDeletePredefinedAreaStatus204,
+    unknown,
     ResponseErrorConfig<
-      | CapDeletePredefinedAreaStatus401
-      | CapDeletePredefinedAreaStatus403
-      | CapDeletePredefinedAreaStatus404
-      | CapDeletePredefinedAreaStatus409
-      | CapDeletePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDeletePredefinedAreaOptions,
     TContext

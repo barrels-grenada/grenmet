@@ -8,20 +8,28 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capFeedImportPublicSchema } from "./capFeedImportPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Capgetfeeds
+ */
 export const capGetFeedsStatus200Schema = z.array(capFeedImportPublicSchema);
 
-export const capGetFeedsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetFeedsStatus401Schema = apiErrorSchema;
 
-export const capGetFeedsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetFeedsStatus403Schema = apiErrorSchema;
 
-export const capGetFeedsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetFeedsStatus422Schema = validationErrorResponseSchema;
 
 export const capGetFeedsResponseSchema = capGetFeedsStatus200Schema;
 

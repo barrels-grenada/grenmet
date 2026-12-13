@@ -11,43 +11,51 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { contactsGetOrgContact } from "../clients/contactsGetOrgContact.js";
-import type {
-  ContactsGetOrgContactOptions,
-  ContactsGetOrgContactStatus200,
-  ContactsGetOrgContactStatus400,
-  ContactsGetOrgContactStatus401,
-  ContactsGetOrgContactStatus403,
-  ContactsGetOrgContactStatus404,
-  ContactsGetOrgContactStatus422,
-} from "../models/ContactsGetOrgContact.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsGetOrgContactOptions = {
+  body?: never;
+  path: {
+    contact_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const contactsGetOrgContactQueryKey = ({
   path,
-}: Omit<ContactsGetOrgContactOptions, "headers">) =>
+  headers,
+}: Omit<ContactsGetOrgContactOptions, "headers"> & {
+  headers?: ContactsGetOrgContactOptions["headers"];
+}) =>
   [{ url: "/api/v1/contacts/org/contacts/:contact_id", params: path }] as const;
 
-type ContactsGetOrgContactQueryKey = ReturnType<
+export type ContactsGetOrgContactQueryKey = ReturnType<
   typeof contactsGetOrgContactQueryKey
 >;
 
 export function contactsGetOrgContactQueryOptions(
   { path, headers }: ContactsGetOrgContactOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = contactsGetOrgContactQueryKey({ path });
+  const queryKey = contactsGetOrgContactQueryKey({ path, headers });
   return queryOptions<
-    ContactsGetOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsGetOrgContactStatus400
-      | ContactsGetOrgContactStatus401
-      | ContactsGetOrgContactStatus403
-      | ContactsGetOrgContactStatus404
-      | ContactsGetOrgContactStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    ContactsGetOrgContactStatus200,
+    ContactDetailPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +72,13 @@ export function contactsGetOrgContactQueryOptions(
 }
 
 /**
+ * `GET /api/v1/contacts/org/contacts/{contact_id}`
  * @description One contact with its current consent decisions.
  * @summary Get a contact
- * {@link /api/v1/contacts/org/contacts/:contact_id}
  */
 export function useContactsGetOrgContact<
-  TData = ContactsGetOrgContactStatus200,
-  TQueryData = ContactsGetOrgContactStatus200,
+  TData = ContactDetailPublic,
+  TQueryData = ContactDetailPublic,
   TQueryKey extends QueryKey = ContactsGetOrgContactQueryKey,
 >(
   {
@@ -87,13 +95,9 @@ export function useContactsGetOrgContact<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        ContactsGetOrgContactStatus200,
+        ContactDetailPublic,
         ResponseErrorConfig<
-          | ContactsGetOrgContactStatus400
-          | ContactsGetOrgContactStatus401
-          | ContactsGetOrgContactStatus403
-          | ContactsGetOrgContactStatus404
-          | ContactsGetOrgContactStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -101,7 +105,16 @@ export function useContactsGetOrgContact<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -124,15 +137,9 @@ export function useContactsGetOrgContact<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | ContactsGetOrgContactStatus400
-      | ContactsGetOrgContactStatus401
-      | ContactsGetOrgContactStatus403
-      | ContactsGetOrgContactStatus404
-      | ContactsGetOrgContactStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

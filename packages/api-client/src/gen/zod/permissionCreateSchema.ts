@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * PermissionCreate
+ */
 export const permissionCreateSchema = z.object({
-  key: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Key
+   */
+  key: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Action
+   */
   action: z.string(),
+  /**
+   * Entity
+   */
   entity: z.string(),
+  /**
+   * Access
+   */
   access: z.string(),
+  /**
+   * Description
+   */
   description: z.string().optional().default(""),
 });

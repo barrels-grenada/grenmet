@@ -5,18 +5,15 @@
 
 /**
  * @description The code request's answer. The same shape for every address.
- * @type object
  */
 export type BookingWaitlistCodeSent = {
   /**
    * @description False only when the signed-in account already vouches for the email (no code is sent); otherwise a code was emailed.
-   * @type boolean
    */
   required: boolean;
   /**
    * @description Code lifetime; 0 when `required` is false.
    * @default 0
-   * @type integer | undefined
    */
   expires_in_seconds?: number;
 };

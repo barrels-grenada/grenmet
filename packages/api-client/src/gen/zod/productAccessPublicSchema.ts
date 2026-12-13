@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ProductAccessPublic
+ */
 export const productAccessPublicSchema = z.object({
+  /**
+   * Grade Ids
+   */
   grade_ids: z.array(z.string()).max(50),
+  /**
+   * Kind
+   */
   kind: z.string(),
 });

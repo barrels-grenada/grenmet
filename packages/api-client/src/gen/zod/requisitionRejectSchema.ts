@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * RequisitionReject
+ */
 export const requisitionRejectSchema = z.object({
+  /**
+   * Note
+   */
   note: z.string().max(500),
 });

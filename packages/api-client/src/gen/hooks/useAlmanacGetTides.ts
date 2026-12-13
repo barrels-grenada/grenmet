@@ -11,31 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { almanacGetTides } from "../clients/almanacGetTides.js";
-import type {
-  AlmanacGetTidesOptions,
-  AlmanacGetTidesStatus200,
-  AlmanacGetTidesStatus422,
-} from "../models/AlmanacGetTides.js";
+import type { TidesResponse } from "../models/TidesResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AlmanacGetTidesOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    station: "pric";
+    from: string;
+    to: string;
+  };
+  headers?: never;
+};
 
 export const almanacGetTidesQueryKey = ({
   query,
 }: Omit<AlmanacGetTidesOptions, "headers">) =>
   [{ url: "/api/v1/almanac/public/tides" }, ...(query ? [query] : [])] as const;
 
-type AlmanacGetTidesQueryKey = ReturnType<typeof almanacGetTidesQueryKey>;
+export type AlmanacGetTidesQueryKey = ReturnType<
+  typeof almanacGetTidesQueryKey
+>;
 
 export function almanacGetTidesQueryOptions(
   { query }: AlmanacGetTidesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = almanacGetTidesQueryKey({ query });
   return queryOptions<
-    AlmanacGetTidesStatus200,
-    ResponseErrorConfig<AlmanacGetTidesStatus422>,
-    AlmanacGetTidesStatus200,
+    TidesResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    TidesResponse,
     typeof queryKey
   >({
     queryKey,
@@ -51,13 +65,13 @@ export function almanacGetTidesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/almanac/public/tides`
  * @description Public. Predicted high and low water times (UTC with Grenada local times) and heights in metres relative to provisional MLLW. PREDICTED, PROVISIONAL AND NOT FOR NAVIGATION: every response carries that note. Maximum range 366 days.
  * @summary Predicted high and low tides for a Grenada station
- * {@link /api/v1/almanac/public/tides}
  */
 export function useAlmanacGetTides<
-  TData = AlmanacGetTidesStatus200,
-  TQueryData = AlmanacGetTidesStatus200,
+  TData = TidesResponse,
+  TQueryData = TidesResponse,
   TQueryKey extends QueryKey = AlmanacGetTidesQueryKey,
 >(
   {
@@ -70,15 +84,24 @@ export function useAlmanacGetTides<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AlmanacGetTidesStatus200,
-        ResponseErrorConfig<AlmanacGetTidesStatus422>,
+        TidesResponse,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,11 +120,9 @@ export function useAlmanacGetTides<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<TData, ResponseErrorConfig<AlmanacGetTidesStatus422>> & {
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
     queryKey: TQueryKey;
   };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

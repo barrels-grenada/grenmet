@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCreateProviderOptions,
-  BookingsCreateProviderResponses,
-} from "../models/BookingsCreateProvider.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProviderCreate } from "../models/BookingProviderCreate.js";
+import type { BookingProviderPublic } from "../models/BookingProviderPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateProviderResponses = {
+  "201": BookingProviderPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/providers`
  * @description Add a provider and the services they perform. A member needs `bookings.providers.create` (owners and admins hold it).
  * @summary Add a provider
- * {@link /api/v1/bookings/org/providers}
  */
 export function bookingsCreateProvider<ThrowOnError extends boolean = true>(
-  options: Options<BookingsCreateProviderOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingProviderCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsCreateProviderResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCreateProviderResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCreateProviderResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/providers",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsCreateProviderResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

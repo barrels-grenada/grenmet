@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrOffboardStaff } from "../clients/hrOffboardStaff.js";
-import type {
-  HrOffboardStaffOptions,
-  HrOffboardStaffStatus200,
-  HrOffboardStaffStatus401,
-  HrOffboardStaffStatus403,
-  HrOffboardStaffStatus404,
-  HrOffboardStaffStatus409,
-  HrOffboardStaffStatus422,
-} from "../models/HrOffboardStaff.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrOffboardStaffOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrOffboardStaffMutationKey = () =>
   [{ url: "/api/v1/hr/setup/staff/:user_id/offboard" }] as const;
 
 export function hrOffboardStaffMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrOffboardStaffMutationKey();
   return mutationOptions<
-    HrOffboardStaffStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrOffboardStaffStatus401
-      | HrOffboardStaffStatus403
-      | HrOffboardStaffStatus404
-      | HrOffboardStaffStatus409
-      | HrOffboardStaffStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrOffboardStaffOptions,
     TContext
@@ -50,26 +52,31 @@ export function hrOffboardStaffMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/setup/staff/{user_id}/offboard`
  * @description Invalidate staff credential and revoke access. Needs hr.staff.offboard for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).
  * @summary Invalidate staff credential and revoke access
- * {@link /api/v1/hr/setup/staff/:user_id/offboard}
  */
 export function useHrOffboardStaff<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrOffboardStaffStatus200,
+      Message,
       ResponseErrorConfig<
-        | HrOffboardStaffStatus401
-        | HrOffboardStaffStatus403
-        | HrOffboardStaffStatus404
-        | HrOffboardStaffStatus409
-        | HrOffboardStaffStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrOffboardStaffOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,26 +88,18 @@ export function useHrOffboardStaff<TContext>(
   const baseOptions = hrOffboardStaffMutationOptions(
     config
   ) as UseMutationOptions<
-    HrOffboardStaffStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrOffboardStaffStatus401
-      | HrOffboardStaffStatus403
-      | HrOffboardStaffStatus404
-      | HrOffboardStaffStatus409
-      | HrOffboardStaffStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrOffboardStaffOptions,
     TContext
   >;
 
   return useMutation<
-    HrOffboardStaffStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrOffboardStaffStatus401
-      | HrOffboardStaffStatus403
-      | HrOffboardStaffStatus404
-      | HrOffboardStaffStatus409
-      | HrOffboardStaffStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrOffboardStaffOptions,
     TContext
@@ -112,13 +111,9 @@ export function useHrOffboardStaff<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrOffboardStaffStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrOffboardStaffStatus401
-      | HrOffboardStaffStatus403
-      | HrOffboardStaffStatus404
-      | HrOffboardStaffStatus409
-      | HrOffboardStaffStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrOffboardStaffOptions,
     TContext

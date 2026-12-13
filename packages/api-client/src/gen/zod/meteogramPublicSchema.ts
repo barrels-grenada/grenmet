@@ -9,15 +9,41 @@ import { guidancePointPublicSchema } from "./guidancePointPublicSchema.js";
 import { meteogramSeriesSchema } from "./meteogramSeriesSchema.js";
 import { meteogramUnitsSchema } from "./meteogramUnitsSchema.js";
 
+/**
+ * MeteogramPublic
+ */
 export const meteogramPublicSchema = z.object({
+  /**
+   * GuidancePointPublic
+   */
   point: guidancePointPublicSchema,
+  /**
+   * GuidanceModel
+   */
   model: guidanceModelSchema,
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Run Time
+   */
   run_time: z.iso.datetime(),
-  series: meteogramSeriesSchema.describe(
-    "Parallel arrays aligned with ``valid_times``; null where the model has no value."
-  ),
+  /**
+   * MeteogramSeries
+   * Parallel arrays aligned with ``valid_times``; null where the model has no value.
+   */
+  series: meteogramSeriesSchema,
+  /**
+   * MeteogramUnits
+   */
   units: meteogramUnitsSchema,
+  /**
+   * Attribution
+   */
   attribution: z.string(),
+  /**
+   * Disclaimer
+   */
   disclaimer: z.string(),
 });

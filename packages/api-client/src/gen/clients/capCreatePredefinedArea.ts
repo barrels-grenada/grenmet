@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapCreatePredefinedAreaOptions,
-  CapCreatePredefinedAreaResponses,
-} from "../models/CapCreatePredefinedArea.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapPredefinedAreaCreate } from "../models/CapPredefinedAreaCreate.js";
+import type { CapPredefinedAreaPublic } from "../models/CapPredefinedAreaPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCreatePredefinedAreaResponses = {
+  "201": CapPredefinedAreaPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/areas/predefined`
  * @description Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409). Needs `cap.areas.manage`.
  * @summary Create a predefined CAP area
- * {@link /api/v1/cap/areas/predefined}
  */
 export function capCreatePredefinedArea<ThrowOnError extends boolean = true>(
-  options: Options<CapCreatePredefinedAreaOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapPredefinedAreaCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapCreatePredefinedAreaResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapCreatePredefinedAreaResponses, ThrowOnError>
+  >(
+    apiClient<CapCreatePredefinedAreaResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/areas/predefined",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapCreatePredefinedAreaResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

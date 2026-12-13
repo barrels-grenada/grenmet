@@ -5,31 +5,23 @@
 
 /**
  * @description A role definition with what the roles screen shows beside it.
- * @type object
  */
 export type AdminRolePublic = {
   name: string;
   /**
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   permission_keys: string[];

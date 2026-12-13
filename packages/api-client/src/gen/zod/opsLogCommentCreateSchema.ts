@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * OpsLogCommentCreate
+ */
 export const opsLogCommentCreateSchema = z.object({
+  /**
+   * Text
+   */
   text: z.string().min(1).max(2000),
 });

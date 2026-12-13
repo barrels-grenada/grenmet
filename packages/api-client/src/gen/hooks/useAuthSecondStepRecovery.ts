@@ -11,36 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSecondStepRecovery } from "../clients/authSecondStepRecovery.js";
-import type {
-  AuthSecondStepRecoveryOptions,
-  AuthSecondStepRecoveryStatus200,
-  AuthSecondStepRecoveryStatus400,
-  AuthSecondStepRecoveryStatus401,
-  AuthSecondStepRecoveryStatus403,
-  AuthSecondStepRecoveryStatus404,
-  AuthSecondStepRecoveryStatus409,
-  AuthSecondStepRecoveryStatus422,
-  AuthSecondStepRecoveryStatus429,
-} from "../models/AuthSecondStepRecovery.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SecondStepRecovery } from "../models/SecondStepRecovery.js";
+import type { TwoStepPassed } from "../models/TwoStepPassed.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSecondStepRecoveryStatus429 = ApiError | ErrorMessage;
+
+type AuthSecondStepRecoveryOptions = {
+  body: SecondStepRecovery;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authSecondStepRecoveryMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/second-step/recovery" }] as const;
 
 export function authSecondStepRecoveryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSecondStepRecoveryMutationKey();
   return mutationOptions<
-    AuthSecondStepRecoveryStatus200,
+    TwoStepPassed,
     ResponseErrorConfig<
-      | AuthSecondStepRecoveryStatus400
-      | AuthSecondStepRecoveryStatus401
-      | AuthSecondStepRecoveryStatus403
-      | AuthSecondStepRecoveryStatus404
-      | AuthSecondStepRecoveryStatus409
-      | AuthSecondStepRecoveryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepRecoveryStatus429
     >,
     AuthSecondStepRecoveryOptions,
@@ -58,28 +64,37 @@ export function authSecondStepRecoveryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/second-step/recovery`
  * @description For a passkey account whose passkey is lost: one unused recovery code gives this session its two-step stamp. The code is used up. A wrong code counts on the factor lockout (429 when locked).
  * @summary Pass the second step with a recovery code
- * {@link /api/v1/auth/passkeys/second-step/recovery}
  */
 export function useAuthSecondStepRecovery<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSecondStepRecoveryStatus200,
+      TwoStepPassed,
       ResponseErrorConfig<
-        | AuthSecondStepRecoveryStatus400
-        | AuthSecondStepRecoveryStatus401
-        | AuthSecondStepRecoveryStatus403
-        | AuthSecondStepRecoveryStatus404
-        | AuthSecondStepRecoveryStatus409
-        | AuthSecondStepRecoveryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthSecondStepRecoveryStatus429
       >,
       AuthSecondStepRecoveryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,14 +106,14 @@ export function useAuthSecondStepRecovery<TContext>(
   const baseOptions = authSecondStepRecoveryMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSecondStepRecoveryStatus200,
+    TwoStepPassed,
     ResponseErrorConfig<
-      | AuthSecondStepRecoveryStatus400
-      | AuthSecondStepRecoveryStatus401
-      | AuthSecondStepRecoveryStatus403
-      | AuthSecondStepRecoveryStatus404
-      | AuthSecondStepRecoveryStatus409
-      | AuthSecondStepRecoveryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepRecoveryStatus429
     >,
     AuthSecondStepRecoveryOptions,
@@ -106,14 +121,14 @@ export function useAuthSecondStepRecovery<TContext>(
   >;
 
   return useMutation<
-    AuthSecondStepRecoveryStatus200,
+    TwoStepPassed,
     ResponseErrorConfig<
-      | AuthSecondStepRecoveryStatus400
-      | AuthSecondStepRecoveryStatus401
-      | AuthSecondStepRecoveryStatus403
-      | AuthSecondStepRecoveryStatus404
-      | AuthSecondStepRecoveryStatus409
-      | AuthSecondStepRecoveryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepRecoveryStatus429
     >,
     AuthSecondStepRecoveryOptions,
@@ -126,14 +141,14 @@ export function useAuthSecondStepRecovery<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSecondStepRecoveryStatus200,
+    TwoStepPassed,
     ResponseErrorConfig<
-      | AuthSecondStepRecoveryStatus400
-      | AuthSecondStepRecoveryStatus401
-      | AuthSecondStepRecoveryStatus403
-      | AuthSecondStepRecoveryStatus404
-      | AuthSecondStepRecoveryStatus409
-      | AuthSecondStepRecoveryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepRecoveryStatus429
     >,
     AuthSecondStepRecoveryOptions,

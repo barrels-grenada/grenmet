@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrImportTerminalPunches } from "../clients/hrImportTerminalPunches.js";
-import type {
-  HrImportTerminalPunchesOptions,
-  HrImportTerminalPunchesStatus201,
-  HrImportTerminalPunchesStatus400,
-  HrImportTerminalPunchesStatus401,
-  HrImportTerminalPunchesStatus403,
-  HrImportTerminalPunchesStatus409,
-  HrImportTerminalPunchesStatus422,
-} from "../models/HrImportTerminalPunches.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyHrImportTerminalPunches } from "../models/BodyHrImportTerminalPunches.js";
+import type { TerminalImportPublic } from "../models/TerminalImportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportTerminalPunchesOptions = {
+  body: BodyHrImportTerminalPunches;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrImportTerminalPunchesMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/terminal-imports" }] as const;
 
 export function hrImportTerminalPunchesMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrImportTerminalPunchesMutationKey();
   return mutationOptions<
-    HrImportTerminalPunchesStatus201,
+    TerminalImportPublic,
     ResponseErrorConfig<
-      | HrImportTerminalPunchesStatus400
-      | HrImportTerminalPunchesStatus401
-      | HrImportTerminalPunchesStatus403
-      | HrImportTerminalPunchesStatus409
-      | HrImportTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportTerminalPunchesOptions,
     TContext
@@ -54,26 +55,31 @@ export function hrImportTerminalPunchesMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/terminal-imports`
  * @description Upload a ZKTeco ATTLOG text export, or a CSV with a device_user_id,punched_at header. Times are Grenada local. Each new punch is decided in time order: an arrival or departure is recorded through the phone-punch attendance path; unmapped, repeat, unmatched and refused punches are kept with their outcome. Re-uploading the same file (same terminal label) imports nothing twice. Requires roster.manage in the department scope.
  * @summary Import a terminal punch export
- * {@link /api/v1/hr/attendance/terminal-imports}
  */
 export function useHrImportTerminalPunches<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrImportTerminalPunchesStatus201,
+      TerminalImportPublic,
       ResponseErrorConfig<
-        | HrImportTerminalPunchesStatus400
-        | HrImportTerminalPunchesStatus401
-        | HrImportTerminalPunchesStatus403
-        | HrImportTerminalPunchesStatus409
-        | HrImportTerminalPunchesStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrImportTerminalPunchesOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useHrImportTerminalPunches<TContext>(
   const baseOptions = hrImportTerminalPunchesMutationOptions(
     config
   ) as UseMutationOptions<
-    HrImportTerminalPunchesStatus201,
+    TerminalImportPublic,
     ResponseErrorConfig<
-      | HrImportTerminalPunchesStatus400
-      | HrImportTerminalPunchesStatus401
-      | HrImportTerminalPunchesStatus403
-      | HrImportTerminalPunchesStatus409
-      | HrImportTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportTerminalPunchesOptions,
     TContext
   >;
 
   return useMutation<
-    HrImportTerminalPunchesStatus201,
+    TerminalImportPublic,
     ResponseErrorConfig<
-      | HrImportTerminalPunchesStatus400
-      | HrImportTerminalPunchesStatus401
-      | HrImportTerminalPunchesStatus403
-      | HrImportTerminalPunchesStatus409
-      | HrImportTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportTerminalPunchesOptions,
     TContext
@@ -116,13 +114,9 @@ export function useHrImportTerminalPunches<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrImportTerminalPunchesStatus201,
+    TerminalImportPublic,
     ResponseErrorConfig<
-      | HrImportTerminalPunchesStatus400
-      | HrImportTerminalPunchesStatus401
-      | HrImportTerminalPunchesStatus403
-      | HrImportTerminalPunchesStatus409
-      | HrImportTerminalPunchesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrImportTerminalPunchesOptions,
     TContext

@@ -8,54 +8,76 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { saleDayPublicSchema } from "./saleDayPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Date
+ * Grenada calendar day; default today.
+ */
 export const commerceOrgListSalesQueryDateSchema = z
-  .union([z.iso.date(), z.null()])
-  .optional()
-  .describe("Grenada calendar day; default today.");
+  .union([z.iso.date(), z.null().nullable()])
+  .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const commerceOrgListSalesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const commerceOrgListSalesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgListSalesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const commerceOrgListSalesStatus200Schema = saleDayPublicSchema.describe(
-  "One Grenada calendar day of sales: a page of receipts and the day's totals.\n\n``total_minor`` is the net takings of the whole day (voids subtract), not of\nthe page."
-);
+/**
+ * SaleDayPublic
+ * One Grenada calendar day of sales: a page of receipts and the day's totals.
+ * ``total_minor`` is the net takings of the whole day (voids subtract), not of
+ * the page.
+ */
+export const commerceOrgListSalesStatus200Schema = saleDayPublicSchema;
 
-export const commerceOrgListSalesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesStatus400Schema = apiErrorSchema;
 
-export const commerceOrgListSalesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesStatus401Schema = apiErrorSchema;
 
-export const commerceOrgListSalesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgListSalesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgListSalesResponseSchema =
   commerceOrgListSalesStatus200Schema;
@@ -68,31 +90,12 @@ export const commerceOrgListSalesErrorSchema = z.union([
 ]);
 
 export const commerceOrgListSalesQuerySchema = z.object({
-  date: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("Grenada calendar day; default today."),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  date: commerceOrgListSalesQueryDateSchema,
+  page: commerceOrgListSalesQueryPageSchema,
+  size: commerceOrgListSalesQuerySizeSchema,
 });
 
 export const commerceOrgListSalesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgListSalesHeaderXBarrelsOrganisationSchema,
 });

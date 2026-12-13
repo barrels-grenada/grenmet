@@ -8,7 +8,6 @@ import type { OrganisationStatus } from "./OrganisationStatus.js";
 
 /**
  * @description Control-plane row (superuser only): the summary plus size and dates.
- * @type object
  */
 export type OrganisationAdminPublic = {
   id: string;
@@ -19,15 +18,11 @@ export type OrganisationAdminPublic = {
   verified_at?: string | null;
   active_member_count: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

@@ -5,7 +5,6 @@
 
 /**
  * @description Whether this account may add a passkey now (the check registration makes).
- * @type object
  */
 export type PasskeyEligibility = {
   can_register: boolean;

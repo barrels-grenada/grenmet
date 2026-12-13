@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogCreateComment } from "../clients/opslogCreateComment.js";
-import type {
-  OpslogCreateCommentOptions,
-  OpslogCreateCommentStatus201,
-  OpslogCreateCommentStatus400,
-  OpslogCreateCommentStatus401,
-  OpslogCreateCommentStatus403,
-  OpslogCreateCommentStatus404,
-  OpslogCreateCommentStatus409,
-  OpslogCreateCommentStatus422,
-} from "../models/OpslogCreateComment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCommentCreate } from "../models/OpsLogCommentCreate.js";
+import type { OpsLogCommentPublic } from "../models/OpsLogCommentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogCreateCommentOptions = {
+  body: OpsLogCommentCreate;
+  path: {
+    entry_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogCreateCommentMutationKey = () =>
   [{ url: "/api/v1/opslog/org/entries/:entry_id/comments" }] as const;
 
 export function opslogCreateCommentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = opslogCreateCommentMutationKey();
   return mutationOptions<
-    OpslogCreateCommentStatus201,
+    OpsLogCommentPublic,
     ResponseErrorConfig<
-      | OpslogCreateCommentStatus400
-      | OpslogCreateCommentStatus401
-      | OpslogCreateCommentStatus403
-      | OpslogCreateCommentStatus404
-      | OpslogCreateCommentStatus409
-      | OpslogCreateCommentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateCommentOptions,
     TContext
@@ -58,27 +66,36 @@ export function opslogCreateCommentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/opslog/org/entries/{entry_id}/comments`
  * @description Comments are never changed or removed. Locked logs refuse them.
  * @summary Add an update to a log entry
- * {@link /api/v1/opslog/org/entries/:entry_id/comments}
  */
 export function useOpslogCreateComment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OpslogCreateCommentStatus201,
+      OpsLogCommentPublic,
       ResponseErrorConfig<
-        | OpslogCreateCommentStatus400
-        | OpslogCreateCommentStatus401
-        | OpslogCreateCommentStatus403
-        | OpslogCreateCommentStatus404
-        | OpslogCreateCommentStatus409
-        | OpslogCreateCommentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OpslogCreateCommentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useOpslogCreateComment<TContext>(
   const baseOptions = opslogCreateCommentMutationOptions(
     config
   ) as UseMutationOptions<
-    OpslogCreateCommentStatus201,
+    OpsLogCommentPublic,
     ResponseErrorConfig<
-      | OpslogCreateCommentStatus400
-      | OpslogCreateCommentStatus401
-      | OpslogCreateCommentStatus403
-      | OpslogCreateCommentStatus404
-      | OpslogCreateCommentStatus409
-      | OpslogCreateCommentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateCommentOptions,
     TContext
   >;
 
   return useMutation<
-    OpslogCreateCommentStatus201,
+    OpsLogCommentPublic,
     ResponseErrorConfig<
-      | OpslogCreateCommentStatus400
-      | OpslogCreateCommentStatus401
-      | OpslogCreateCommentStatus403
-      | OpslogCreateCommentStatus404
-      | OpslogCreateCommentStatus409
-      | OpslogCreateCommentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateCommentOptions,
     TContext
@@ -123,14 +140,14 @@ export function useOpslogCreateComment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OpslogCreateCommentStatus201,
+    OpsLogCommentPublic,
     ResponseErrorConfig<
-      | OpslogCreateCommentStatus400
-      | OpslogCreateCommentStatus401
-      | OpslogCreateCommentStatus403
-      | OpslogCreateCommentStatus404
-      | OpslogCreateCommentStatus409
-      | OpslogCreateCommentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogCreateCommentOptions,
     TContext

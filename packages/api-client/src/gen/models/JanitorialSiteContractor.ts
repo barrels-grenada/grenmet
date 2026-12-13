@@ -5,16 +5,12 @@
 
 export type JanitorialSiteContractor = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   contractorId: string;
   contractorName: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   startsOn: string;
   endsOn: string | null;

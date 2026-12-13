@@ -7,24 +7,18 @@ import type { RefundStatus } from "./RefundStatus.js";
 
 export type PaymentRefundPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   intent_id: string;
   amount_minor: number;
   reason: string;
   status: RefundStatus;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**

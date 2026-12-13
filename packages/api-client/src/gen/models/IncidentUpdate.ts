@@ -5,7 +5,6 @@
 
 /**
  * @description Only the fields sent change. The category can change only on a draft.
- * @type object
  */
 export type IncidentUpdate = {
   title?: string | null;

@@ -4,34 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapDownloadPublicAttachmentOptions,
-  CapDownloadPublicAttachmentResponses,
-} from "../models/CapDownloadPublicAttachment.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapDownloadPublicAttachmentParametersSchemaEnum } from "../models/CapDownloadPublicAttachmentParametersSchemaEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDownloadPublicAttachmentResponses = {
+  "307": unknown;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/cap/alerts/{identifier}/attachments/{kind}`
  * @description Checks the public alert scope and publication lifecycle, then redirects to a private-storage URL valid for 60 seconds. Actual alerts only; PDF, social image and map only.
  * @summary Download a generated public CAP attachment
- * {@link /api/cap/alerts/:identifier/attachments/:kind}
  */
 export function capDownloadPublicAttachment<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<CapDownloadPublicAttachmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        identifier: string;
+        kind: CapDownloadPublicAttachmentParametersSchemaEnum;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<CapDownloadPublicAttachmentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapDownloadPublicAttachmentResponses, ThrowOnError>
+  >(
+    apiClient<CapDownloadPublicAttachmentResponses, ThrowOnError>({
       method: "GET",
       url: "/api/cap/alerts/{identifier}/attachments/{kind}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CapDownloadPublicAttachmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetMyLeaveRequestsOptions,
-  HrGetMyLeaveRequestsResponses,
-} from "../models/HrGetMyLeaveRequests.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestListPublic } from "../models/LeaveRequestListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMyLeaveRequestsResponses = {
+  "200": LeaveRequestListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/leave-requests/me`
  * @description Return the current user's own leave requests. Optional organisation_id limits them to one organisation; an organisation with no live employment for the caller is a 404.
  * @summary List my leave requests
- * {@link /api/v1/hr/leave-requests/me}
  */
 export function hrGetMyLeaveRequests<ThrowOnError extends boolean = true>(
-  options: Options<HrGetMyLeaveRequestsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetMyLeaveRequestsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetMyLeaveRequestsResponses, ThrowOnError>>(
+    apiClient<HrGetMyLeaveRequestsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/leave-requests/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetMyLeaveRequestsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

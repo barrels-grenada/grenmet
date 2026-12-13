@@ -8,9 +8,7 @@ import type { ProviderKey } from "./ProviderKey.js";
 
 export type PaymentIntentPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -25,24 +23,18 @@ export type PaymentIntentPublic = {
   };
   /**
    * @description Money collected so far.
-   * @type integer
    */
   captured_minor: number;
   /**
    * @description Money handed back or being handed back.
-   * @type integer
    */
   refunded_minor: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

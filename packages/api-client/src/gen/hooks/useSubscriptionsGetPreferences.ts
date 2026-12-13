@@ -11,13 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { subscriptionsGetPreferences } from "../clients/subscriptionsGetPreferences.js";
-import type {
-  SubscriptionsGetPreferencesOptions,
-  SubscriptionsGetPreferencesStatus200,
-  SubscriptionsGetPreferencesStatus400,
-  SubscriptionsGetPreferencesStatus422,
-} from "../models/SubscriptionsGetPreferences.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SubscriptionPreferences } from "../models/SubscriptionPreferences.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsGetPreferencesOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    token: string;
+  };
+  headers?: never;
+};
 
 export const subscriptionsGetPreferencesQueryKey = ({
   query,
@@ -27,24 +34,24 @@ export const subscriptionsGetPreferencesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type SubscriptionsGetPreferencesQueryKey = ReturnType<
+export type SubscriptionsGetPreferencesQueryKey = ReturnType<
   typeof subscriptionsGetPreferencesQueryKey
 >;
 
 export function subscriptionsGetPreferencesQueryOptions(
   { query }: SubscriptionsGetPreferencesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = subscriptionsGetPreferencesQueryKey({ query });
   return queryOptions<
-    SubscriptionsGetPreferencesStatus200,
-    ResponseErrorConfig<
-      | SubscriptionsGetPreferencesStatus400
-      | SubscriptionsGetPreferencesStatus422
-    >,
-    SubscriptionsGetPreferencesStatus200,
+    SubscriptionPreferences,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    SubscriptionPreferences,
     typeof queryKey
   >({
     queryKey,
@@ -60,13 +67,13 @@ export function subscriptionsGetPreferencesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/subscriptions/preferences`
  * @description For the signed token from a list email. Returns the lists the address is confirmed on, so the reader can stop each one. Read only. Any token that is missing, forged, expired or unknown gets the same 400.
  * @summary List the mailing lists behind an emailed link
- * {@link /api/v1/subscriptions/preferences}
  */
 export function useSubscriptionsGetPreferences<
-  TData = SubscriptionsGetPreferencesStatus200,
-  TQueryData = SubscriptionsGetPreferencesStatus200,
+  TData = SubscriptionPreferences,
+  TQueryData = SubscriptionPreferences,
   TQueryKey extends QueryKey = SubscriptionsGetPreferencesQueryKey,
 >(
   {
@@ -79,18 +86,24 @@ export function useSubscriptionsGetPreferences<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        SubscriptionsGetPreferencesStatus200,
-        ResponseErrorConfig<
-          | SubscriptionsGetPreferencesStatus400
-          | SubscriptionsGetPreferencesStatus422
-        >,
+        SubscriptionPreferences,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,13 +125,8 @@ export function useSubscriptionsGetPreferences<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | SubscriptionsGetPreferencesStatus400
-      | SubscriptionsGetPreferencesStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

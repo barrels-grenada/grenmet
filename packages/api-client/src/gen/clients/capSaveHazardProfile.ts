@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapSaveHazardProfileOptions,
-  CapSaveHazardProfileResponses,
-} from "../models/CapSaveHazardProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapProfilePublic } from "../models/CapProfilePublic.js";
+import type { CapProfileSave } from "../models/CapProfileSave.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapSaveHazardProfileResponses = {
+  "201": CapProfilePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/hazard-profiles/{key}/versions`
  * @description Creates a new version of a named CAP hazard profile for later alert drafting and review.
  * @summary Save a CAP hazard profile version
- * {@link /api/v1/cap/hazard-profiles/:key/versions}
  */
 export function capSaveHazardProfile<ThrowOnError extends boolean = true>(
-  options: Options<CapSaveHazardProfileOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapProfileSave;
+      path: {
+        key: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapSaveHazardProfileResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapSaveHazardProfileResponses, ThrowOnError>>(
+    apiClient<CapSaveHazardProfileResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/hazard-profiles/{key}/versions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapSaveHazardProfileResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

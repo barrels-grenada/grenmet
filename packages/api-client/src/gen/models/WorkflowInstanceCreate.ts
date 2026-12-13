@@ -5,21 +5,16 @@
 
 export type WorkflowInstanceCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   workflow_template_id: string;
   /**
    * @minLength 2
    * @maxLength 100
-   * @type string
    */
   entity_type: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   entity_id: string;
 };

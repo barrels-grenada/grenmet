@@ -11,35 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capSuggestIbf } from "../clients/capSuggestIbf.js";
-import type {
-  CapSuggestIbfOptions,
-  CapSuggestIbfStatus200,
-  CapSuggestIbfStatus401,
-  CapSuggestIbfStatus403,
-  CapSuggestIbfStatus422,
-} from "../models/CapSuggestIbf.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapProfileCellTextPropertiesImpactEnum } from "../models/CapProfileCellTextPropertiesImpactEnum.js";
+import type { CapProfileCellTextPropertiesLikelihoodEnum } from "../models/CapProfileCellTextPropertiesLikelihoodEnum.js";
+import type { IbfSuggestion } from "../models/IbfSuggestion.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapSuggestIbfOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    kind: string;
+    likelihood: CapProfileCellTextPropertiesLikelihoodEnum;
+    impact: CapProfileCellTextPropertiesImpactEnum;
+    subtype?: string | null;
+  };
+  headers?: never;
+};
 
 export const capSuggestIbfQueryKey = ({
   query,
 }: Omit<CapSuggestIbfOptions, "headers">) =>
   [{ url: "/api/v1/cap/ibf/suggest" }, ...(query ? [query] : [])] as const;
 
-type CapSuggestIbfQueryKey = ReturnType<typeof capSuggestIbfQueryKey>;
+export type CapSuggestIbfQueryKey = ReturnType<typeof capSuggestIbfQueryKey>;
 
 export function capSuggestIbfQueryOptions(
   { query }: CapSuggestIbfOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capSuggestIbfQueryKey({ query });
   return queryOptions<
-    CapSuggestIbfStatus200,
-    ResponseErrorConfig<
-      CapSuggestIbfStatus401 | CapSuggestIbfStatus403 | CapSuggestIbfStatus422
-    >,
-    CapSuggestIbfStatus200,
+    IbfSuggestion,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    IbfSuggestion,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +67,13 @@ export function capSuggestIbfQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/ibf/suggest`
  * @description The colour from the matrix, with the impacts and response of the approved library entry `ibf-<kind>` as editable starting text. `available` is false when no approved entry exists; the colour is still suggested. Needs cap.alert.read or authority to author the kind.
  * @summary The colour and starting wording for a likelihood and impact
- * {@link /api/v1/cap/ibf/suggest}
  */
 export function useCapSuggestIbf<
-  TData = CapSuggestIbfStatus200,
-  TQueryData = CapSuggestIbfStatus200,
+  TData = IbfSuggestion,
+  TQueryData = IbfSuggestion,
   TQueryKey extends QueryKey = CapSuggestIbfQueryKey,
 >(
   {
@@ -74,19 +86,24 @@ export function useCapSuggestIbf<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapSuggestIbfStatus200,
-        ResponseErrorConfig<
-          | CapSuggestIbfStatus401
-          | CapSuggestIbfStatus403
-          | CapSuggestIbfStatus422
-        >,
+        IbfSuggestion,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,12 +124,8 @@ export function useCapSuggestIbf<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      CapSuggestIbfStatus401 | CapSuggestIbfStatus403 | CapSuggestIbfStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

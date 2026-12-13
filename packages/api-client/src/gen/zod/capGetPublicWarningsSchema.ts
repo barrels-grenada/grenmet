@@ -7,12 +7,17 @@ import * as z from "zod";
 import { publicWarningsSchema } from "./publicWarningsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PublicWarnings
+ */
 export const capGetPublicWarningsStatus200Schema = publicWarningsSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capGetPublicWarningsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capGetPublicWarningsStatus503Schema = z.unknown();
 

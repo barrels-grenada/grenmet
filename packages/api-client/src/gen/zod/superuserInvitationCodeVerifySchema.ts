@@ -5,12 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * SuperuserInvitationCodeVerify
+ */
 export const superuserInvitationCodeVerifySchema = z.object({
+  /**
+   * Token
+   */
   token: z.string().min(32).max(256),
+  /**
+   * Code
+   */
   code: z
     .string()
     .min(6)
     .max(6)
     .regex(/^\d{6}$/),
-  totp_code: z.union([z.string().max(64), z.null()]).optional(),
+  /**
+   * Totp Code
+   */
+  totp_code: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

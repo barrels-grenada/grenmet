@@ -11,29 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListCategories } from "../clients/eventsListCategories.js";
-import type {
-  EventsListCategoriesStatus200,
-  EventsListCategoriesStatus422,
-} from "../models/EventsListCategories.js";
+import type { EventCategoryTree } from "../models/EventCategoryTree.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const eventsListCategoriesQueryKey = () =>
   [{ url: "/api/v1/events/public/categories" }] as const;
 
-type EventsListCategoriesQueryKey = ReturnType<
+export type EventsListCategoriesQueryKey = ReturnType<
   typeof eventsListCategoriesQueryKey
 >;
 
 export function eventsListCategoriesQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListCategoriesQueryKey();
   return queryOptions<
-    EventsListCategoriesStatus200,
-    ResponseErrorConfig<EventsListCategoriesStatus422>,
-    EventsListCategoriesStatus200,
+    EventCategoryTree,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    EventCategoryTree,
     typeof queryKey
   >({
     queryKey,
@@ -48,27 +50,36 @@ export function eventsListCategoriesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/public/categories`
  * @description Active categories with their subcategories and the number of upcoming published public listings in each (ADR-0046).
  * @summary List event categories
- * {@link /api/v1/events/public/categories}
  */
 export function useEventsListCategories<
-  TData = EventsListCategoriesStatus200,
-  TQueryData = EventsListCategoriesStatus200,
+  TData = EventCategoryTree,
+  TQueryData = EventCategoryTree,
   TQueryKey extends QueryKey = EventsListCategoriesQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsListCategoriesStatus200,
-        ResponseErrorConfig<EventsListCategoriesStatus422>,
+        EventCategoryTree,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,12 +94,9 @@ export function useEventsListCategories<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<EventsListCategoriesStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

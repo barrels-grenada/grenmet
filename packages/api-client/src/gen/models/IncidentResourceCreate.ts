@@ -7,14 +7,12 @@ export type IncidentResourceCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   /**
    * @minimum 1
    * @maximum 10000
    * @default 1
-   * @type integer | undefined
    */
   quantity?: number;
   started_at?: string | null;

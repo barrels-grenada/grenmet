@@ -11,14 +11,19 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsPublicProductPdf } from "../clients/wxproductsPublicProductPdf.js";
-import type {
-  WxproductsPublicProductPdfOptions,
-  WxproductsPublicProductPdfStatus200,
-  WxproductsPublicProductPdfStatus404,
-  WxproductsPublicProductPdfStatus422,
-  WxproductsPublicProductPdfStatus503,
-} from "../models/WxproductsPublicProductPdf.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsPublicProductPdfOptions = {
+  body?: never;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsPublicProductPdfQueryKey = ({
   path,
@@ -27,25 +32,26 @@ export const wxproductsPublicProductPdfQueryKey = ({
     { url: "/api/v1/wxproducts/public/products/:product_id/pdf", params: path },
   ] as const;
 
-type WxproductsPublicProductPdfQueryKey = ReturnType<
+export type WxproductsPublicProductPdfQueryKey = ReturnType<
   typeof wxproductsPublicProductPdfQueryKey
 >;
 
 export function wxproductsPublicProductPdfQueryOptions(
   { path }: WxproductsPublicProductPdfOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsPublicProductPdfQueryKey({ path });
   return queryOptions<
-    WxproductsPublicProductPdfStatus200,
+    Blob,
     ResponseErrorConfig<
-      | WxproductsPublicProductPdfStatus404
-      | WxproductsPublicProductPdfStatus422
-      | WxproductsPublicProductPdfStatus503
+      ProductFeedError | ValidationErrorResponse | ProductFeedError
     >,
-    WxproductsPublicProductPdfStatus200,
+    Blob,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function wxproductsPublicProductPdfQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/public/products/{product_id}/pdf`
  * @description Anonymous PDF of the product's published revision, the same sheet GMS issued, for its permanent page and feed entry. Stays available after the product expires; withdrawn or unknown products are 404. The rendered sheet is reused for repeat requests of the same published revision.
  * @summary Download a published weather product as PDF
- * {@link /api/v1/wxproducts/public/products/:product_id/pdf}
  */
 export function useWxproductsPublicProductPdf<
-  TData = WxproductsPublicProductPdfStatus200,
-  TQueryData = WxproductsPublicProductPdfStatus200,
+  TData = Blob,
+  TQueryData = Blob,
   TQueryKey extends QueryKey = WxproductsPublicProductPdfQueryKey,
 >(
   {
@@ -80,11 +86,9 @@ export function useWxproductsPublicProductPdf<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsPublicProductPdfStatus200,
+        Blob,
         ResponseErrorConfig<
-          | WxproductsPublicProductPdfStatus404
-          | WxproductsPublicProductPdfStatus422
-          | WxproductsPublicProductPdfStatus503
+          ProductFeedError | ValidationErrorResponse | ProductFeedError
         >,
         TData,
         TQueryData,
@@ -92,7 +96,16 @@ export function useWxproductsPublicProductPdf<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,13 +126,9 @@ export function useWxproductsPublicProductPdf<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsPublicProductPdfStatus404
-      | WxproductsPublicProductPdfStatus422
-      | WxproductsPublicProductPdfStatus503
+      ProductFeedError | ValidationErrorResponse | ProductFeedError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

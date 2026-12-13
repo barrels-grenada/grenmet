@@ -7,7 +7,6 @@ export type TimetableVersionCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   label: string;
   notes?: string | null;

@@ -8,27 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { passkeyEligibilitySchema } from "./passkeyEligibilitySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authPasskeyEligibilityStatus200Schema =
-  passkeyEligibilitySchema.describe(
-    "Whether this account may add a passkey now (the check registration makes)."
-  );
+/**
+ * PasskeyEligibility
+ * Whether this account may add a passkey now (the check registration makes).
+ */
+export const authPasskeyEligibilityStatus200Schema = passkeyEligibilitySchema;
 
-export const authPasskeyEligibilityStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authPasskeyEligibilityStatus401Schema = apiErrorSchema;
 
-export const authPasskeyEligibilityStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authPasskeyEligibilityStatus403Schema = apiErrorSchema;
 
-export const authPasskeyEligibilityStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authPasskeyEligibilityStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authPasskeyEligibilityStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authPasskeyEligibilityResponseSchema =
   authPasskeyEligibilityStatus200Schema;

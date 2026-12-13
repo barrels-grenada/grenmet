@@ -8,9 +8,7 @@ import type { RequisitionStatus } from "./RequisitionStatus.js";
 
 export type RequisitionPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   number: number;
@@ -20,9 +18,7 @@ export type RequisitionPublic = {
   department_id: string;
   department_name: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   requester_user_id: string;
   requester_name: string;
@@ -35,15 +31,11 @@ export type RequisitionPublic = {
   decision_note: string | null;
   delivered_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   can_edit: boolean;

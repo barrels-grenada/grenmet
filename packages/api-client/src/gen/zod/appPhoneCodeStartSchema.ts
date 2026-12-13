@@ -6,11 +6,15 @@
 import * as z from "zod";
 import { appPhoneCodeStartPropertiesChannelEnumSchema } from "./appPhoneCodeStartPropertiesChannelEnumSchema.js";
 
+/**
+ * AppPhoneCodeStart
+ */
 export const appPhoneCodeStartSchema = z.object({
-  phone: z
-    .string()
-    .regex(/^\+[1-9]\d{7,14}$/)
-    .describe("E.164, e.g. +14734401234"),
+  /**
+   * Phone
+   * E.164, e.g. +14734401234
+   */
+  phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
   channel: appPhoneCodeStartPropertiesChannelEnumSchema
     .optional()
     .default("sms"),

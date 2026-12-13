@@ -5,7 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * TaxBandCreate
+ */
 export const taxBandCreateSchema = z.object({
-  width_minor: z.union([z.int().min(0).max(10000000000), z.null()]).optional(),
+  /**
+   * Width Minor
+   */
+  width_minor: z
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Rate
+   */
   rate: z.union([z.number().min(0).max(1), z.string()]),
 });

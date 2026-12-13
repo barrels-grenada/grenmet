@@ -9,28 +9,41 @@ import { leaveRequestCreateSchema } from "./leaveRequestCreateSchema.js";
 import { leaveRequestPublicSchema } from "./leaveRequestPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * LeaveRequestPublic
+ */
 export const hrCreateLeaveRequestStatus201Schema = leaveRequestPublicSchema;
 
-export const hrCreateLeaveRequestStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateLeaveRequestStatus400Schema = apiErrorSchema;
 
-export const hrCreateLeaveRequestStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateLeaveRequestStatus401Schema = apiErrorSchema;
 
-export const hrCreateLeaveRequestStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateLeaveRequestStatus403Schema = apiErrorSchema;
 
-export const hrCreateLeaveRequestStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateLeaveRequestStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateLeaveRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateLeaveRequestResponseSchema =
   hrCreateLeaveRequestStatus201Schema;
@@ -43,4 +56,7 @@ export const hrCreateLeaveRequestErrorSchema = z.union([
   hrCreateLeaveRequestStatus422Schema,
 ]);
 
+/**
+ * LeaveRequestCreate
+ */
 export const hrCreateLeaveRequestBodySchema = leaveRequestCreateSchema;

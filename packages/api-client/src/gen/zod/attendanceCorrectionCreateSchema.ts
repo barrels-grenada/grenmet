@@ -5,18 +5,43 @@
 
 import * as z from "zod";
 
+/**
+ * AttendanceCorrectionCreate
+ */
 export const attendanceCorrectionCreateSchema = z.object({
+  /**
+   * Roster Assignment Id
+   */
   roster_assignment_id: z.uuid(),
+  /**
+   * Expected Revision
+   */
   expected_revision: z.int().min(0).optional().default(0),
+  /**
+   * Arrived At
+   */
   arrived_at: z.iso.datetime(),
+  /**
+   * Departed At
+   */
   departed_at: z.iso.datetime(),
+  /**
+   * Break Minutes
+   */
   break_minutes: z.int().min(0).max(1440).optional().default(0),
-  notes: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Reason
+   */
   reason: z.string().min(1).max(500),
+  /**
+   * Rule Override Reason
+   * Required to save a change that breaks a roster rule; recorded with the supervisor, the time and the rules overridden. At most 1,000 characters; NUL is refused, and control, bidi and zero-width characters are removed.
+   */
   rule_override_reason: z
-    .union([z.string().max(1000), z.null()])
-    .optional()
-    .describe(
-      "Required to save a change that breaks a roster rule; recorded with the supervisor, the time and the rules overridden. At most 1,000 characters; NUL is refused, and control, bidi and zero-width characters are removed."
-    ),
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
 });

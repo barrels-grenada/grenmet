@@ -9,30 +9,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { onboardingStatusSchema } from "./onboardingStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminActivateAccountPathUserIdSchema = z.uuid();
 
+/**
+ * OnboardingStatus
+ */
 export const authAdminActivateAccountStatus200Schema = onboardingStatusSchema;
 
-export const authAdminActivateAccountStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminActivateAccountStatus401Schema = apiErrorSchema;
 
-export const authAdminActivateAccountStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminActivateAccountStatus403Schema = apiErrorSchema;
 
-export const authAdminActivateAccountStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminActivateAccountStatus404Schema = apiErrorSchema;
 
-export const authAdminActivateAccountStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminActivateAccountStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAdminActivateAccountStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authAdminActivateAccountResponseSchema =
   authAdminActivateAccountStatus200Schema;
@@ -45,11 +61,12 @@ export const authAdminActivateAccountErrorSchema = z.union([
   authAdminActivateAccountStatus422Schema,
 ]);
 
-export const authAdminActivateAccountBodySchema =
-  adminActivationSchema.describe(
-    "The operator vouches for the exact address they saw on the account."
-  );
+/**
+ * AdminActivation
+ * The operator vouches for the exact address they saw on the account.
+ */
+export const authAdminActivateAccountBodySchema = adminActivationSchema;
 
 export const authAdminActivateAccountPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminActivateAccountPathUserIdSchema,
 });

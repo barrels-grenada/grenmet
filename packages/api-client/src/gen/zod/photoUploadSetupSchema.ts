@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * PhotoUploadSetup
+ */
 export const photoUploadSetupSchema = z.object({
+  /**
+   * Ready
+   */
   ready: z.boolean(),
-  organisationId: z.union([z.string(), z.null()]),
+  /**
+   * Organisationid
+   */
+  organisationId: z.union([z.string(), z.null().nullable()]),
 });

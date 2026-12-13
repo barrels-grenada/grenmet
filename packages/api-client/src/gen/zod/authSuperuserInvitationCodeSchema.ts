@@ -10,13 +10,21 @@ import { messageSchema } from "./messageSchema.js";
 import { superuserInvitationAcceptSchema } from "./superuserInvitationAcceptSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authSuperuserInvitationCodeStatus200Schema = messageSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authSuperuserInvitationCodeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authsuperuserinvitationcode
+ */
 export const authSuperuserInvitationCodeStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -30,5 +38,8 @@ export const authSuperuserInvitationCodeErrorSchema = z.union([
   authSuperuserInvitationCodeStatus429Schema,
 ]);
 
+/**
+ * SuperuserInvitationAccept
+ */
 export const authSuperuserInvitationCodeBodySchema =
   superuserInvitationAcceptSchema;

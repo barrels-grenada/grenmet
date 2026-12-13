@@ -5,8 +5,11 @@
 
 import * as z from "zod";
 
-export const stationRecordPropertiesScheduleEnumSchema = z
-  .enum(["automatic", "manual", "hybrid"])
-  .describe(
-    "Derived publish schedule: `manual` (all 24 hours), `hybrid` (some hours) or `automatic`."
-  );
+/**
+ * Derived publish schedule: `manual` (all 24 hours), `hybrid` (some hours) or `automatic`.
+ */
+export const stationRecordPropertiesScheduleEnumSchema = z.enum([
+  "automatic",
+  "manual",
+  "hybrid",
+]);

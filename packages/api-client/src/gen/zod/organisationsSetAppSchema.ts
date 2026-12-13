@@ -9,28 +9,44 @@ import { appEntitlementUpdateSchema } from "./appEntitlementUpdateSchema.js";
 import { organisationAdminDetailSchema } from "./organisationAdminDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsSetAppPathOrganisationIdSchema = z.string();
 
+/**
+ * App Key
+ */
 export const organisationsSetAppPathAppKeySchema = z.string();
 
+/**
+ * OrganisationAdminDetail
+ */
 export const organisationsSetAppStatus200Schema = organisationAdminDetailSchema;
 
-export const organisationsSetAppStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsSetAppStatus401Schema = apiErrorSchema;
 
-export const organisationsSetAppStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsSetAppStatus403Schema = apiErrorSchema;
 
-export const organisationsSetAppStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsSetAppStatus404Schema = apiErrorSchema;
 
-export const organisationsSetAppStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const organisationsSetAppStatus422Schema = validationErrorResponseSchema;
 
 export const organisationsSetAppResponseSchema =
   organisationsSetAppStatus200Schema;
@@ -42,9 +58,12 @@ export const organisationsSetAppErrorSchema = z.union([
   organisationsSetAppStatus422Schema,
 ]);
 
+/**
+ * AppEntitlementUpdate
+ */
 export const organisationsSetAppBodySchema = appEntitlementUpdateSchema;
 
 export const organisationsSetAppPathSchema = z.object({
-  organisation_id: z.string(),
-  app_key: z.string(),
+  organisation_id: organisationsSetAppPathOrganisationIdSchema,
+  app_key: organisationsSetAppPathAppKeySchema,
 });

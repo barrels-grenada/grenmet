@@ -4,34 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactSendContactMessageOptions,
-  ContactSendContactMessageResponses,
-} from "../models/ContactSendContactMessage.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactMessageAccepted } from "../models/ContactMessageAccepted.js";
+import type { ContactMessageCreate } from "../models/ContactMessageCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactSendContactMessageResponses = {
+  "202": ContactMessageAccepted;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/contact/messages`
  * @description Deprecated: use `POST /contact/public/{site_key}/messages`. Public contact form. Stores the message and emails it to the site's inbox. Verifies the Turnstile token when enforcement is enabled.
  * @summary Send a website contact message
- * {@link /api/v1/contact/messages}
  * @deprecated
  */
 export function contactSendContactMessage<ThrowOnError extends boolean = true>(
-  options: Options<ContactSendContactMessageOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContactMessageCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<ContactSendContactMessageResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactSendContactMessageResponses, ThrowOnError>
+  >(
+    apiClient<ContactSendContactMessageResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/contact/messages",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ContactSendContactMessageResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

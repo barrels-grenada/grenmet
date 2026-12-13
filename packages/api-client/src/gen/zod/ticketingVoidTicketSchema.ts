@@ -8,30 +8,45 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingTicketPublicSchema } from "./ticketingTicketPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Ticket Id
+ */
 export const ticketingVoidTicketPathTicketIdSchema = z.uuid();
 
+/**
+ * TicketingTicketPublic
+ */
 export const ticketingVoidTicketStatus200Schema = ticketingTicketPublicSchema;
 
-export const ticketingVoidTicketStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidTicketStatus401Schema = apiErrorSchema;
 
-export const ticketingVoidTicketStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidTicketStatus403Schema = apiErrorSchema;
 
-export const ticketingVoidTicketStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidTicketStatus404Schema = apiErrorSchema;
 
-export const ticketingVoidTicketStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingVoidTicketStatus409Schema = apiErrorSchema;
 
-export const ticketingVoidTicketStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const ticketingVoidTicketStatus422Schema = validationErrorResponseSchema;
 
 export const ticketingVoidTicketResponseSchema =
   ticketingVoidTicketStatus200Schema;
@@ -45,5 +60,5 @@ export const ticketingVoidTicketErrorSchema = z.union([
 ]);
 
 export const ticketingVoidTicketPathSchema = z.object({
-  ticket_id: z.uuid(),
+  ticket_id: ticketingVoidTicketPathTicketIdSchema,
 });

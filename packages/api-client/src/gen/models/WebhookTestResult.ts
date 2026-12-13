@@ -6,7 +6,6 @@
 /**
  * @description Outcome of a synchronous ping. A failed ping does not count towards
  * auto-disable.
- * @type object
  */
 export type WebhookTestResult = {
   delivered: boolean;

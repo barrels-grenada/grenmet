@@ -11,15 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsRejectOrganiser } from "../clients/eventsRejectOrganiser.js";
-import type {
-  EventsRejectOrganiserOptions,
-  EventsRejectOrganiserStatus200,
-  EventsRejectOrganiserStatus401,
-  EventsRejectOrganiserStatus403,
-  EventsRejectOrganiserStatus404,
-  EventsRejectOrganiserStatus409,
-  EventsRejectOrganiserStatus422,
-} from "../models/EventsRejectOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { VerificationCaseDetail } from "../models/VerificationCaseDetail.js";
+import type { VerificationRejection } from "../models/VerificationRejection.js";
+
+type EventsRejectOrganiserOptions = {
+  body: VerificationRejection;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsRejectOrganiserMutationKey = () =>
   [
@@ -28,19 +31,16 @@ export const eventsRejectOrganiserMutationKey = () =>
 
 export function eventsRejectOrganiserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsRejectOrganiserMutationKey();
   return mutationOptions<
-    EventsRejectOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsRejectOrganiserStatus401
-      | EventsRejectOrganiserStatus403
-      | EventsRejectOrganiserStatus404
-      | EventsRejectOrganiserStatus409
-      | EventsRejectOrganiserStatus422
-    >,
+    VerificationCaseDetail,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EventsRejectOrganiserOptions,
     TContext
   >({
@@ -57,26 +57,29 @@ export function eventsRejectOrganiserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/admin/moderation/organisers/{organisation_id}/reject`
  * @description MFA superuser only. Records the reason, leaves the organiser unverified and queues `organiser.rejected` with the reason. The organiser can resubmit. 409 when already rejected or verified.
  * @summary Reject an organiser
- * {@link /api/v1/admin/moderation/organisers/:organisation_id/reject}
  */
 export function useEventsRejectOrganiser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsRejectOrganiserStatus200,
-      ResponseErrorConfig<
-        | EventsRejectOrganiserStatus401
-        | EventsRejectOrganiserStatus403
-        | EventsRejectOrganiserStatus404
-        | EventsRejectOrganiserStatus409
-        | EventsRejectOrganiserStatus422
-      >,
+      VerificationCaseDetail,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
       EventsRejectOrganiserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,27 +91,15 @@ export function useEventsRejectOrganiser<TContext>(
   const baseOptions = eventsRejectOrganiserMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsRejectOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsRejectOrganiserStatus401
-      | EventsRejectOrganiserStatus403
-      | EventsRejectOrganiserStatus404
-      | EventsRejectOrganiserStatus409
-      | EventsRejectOrganiserStatus422
-    >,
+    VerificationCaseDetail,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EventsRejectOrganiserOptions,
     TContext
   >;
 
   return useMutation<
-    EventsRejectOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsRejectOrganiserStatus401
-      | EventsRejectOrganiserStatus403
-      | EventsRejectOrganiserStatus404
-      | EventsRejectOrganiserStatus409
-      | EventsRejectOrganiserStatus422
-    >,
+    VerificationCaseDetail,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EventsRejectOrganiserOptions,
     TContext
   >(
@@ -119,14 +110,8 @@ export function useEventsRejectOrganiser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsRejectOrganiserStatus200,
-    ResponseErrorConfig<
-      | EventsRejectOrganiserStatus401
-      | EventsRejectOrganiserStatus403
-      | EventsRejectOrganiserStatus404
-      | EventsRejectOrganiserStatus409
-      | EventsRejectOrganiserStatus422
-    >,
+    VerificationCaseDetail,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | unknown>,
     EventsRejectOrganiserOptions,
     TContext
   >;

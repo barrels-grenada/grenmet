@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsRequestOrganiser } from "../clients/eventsRequestOrganiser.js";
-import type {
-  EventsRequestOrganiserOptions,
-  EventsRequestOrganiserStatus201,
-  EventsRequestOrganiserStatus401,
-  EventsRequestOrganiserStatus404,
-  EventsRequestOrganiserStatus409,
-  EventsRequestOrganiserStatus422,
-  EventsRequestOrganiserStatus429,
-} from "../models/EventsRequestOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserCreate } from "../models/OrganiserCreate.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsRequestOrganiserStatus429 = ApiError | ErrorMessage;
+
+type EventsRequestOrganiserOptions = {
+  body: OrganiserCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eventsRequestOrganiserMutationKey = () =>
   [{ url: "/api/v1/events/manage/organiser" }] as const;
 
 export function eventsRequestOrganiserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsRequestOrganiserMutationKey();
   return mutationOptions<
-    EventsRequestOrganiserStatus201,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsRequestOrganiserStatus401
-      | EventsRequestOrganiserStatus404
-      | EventsRequestOrganiserStatus409
-      | EventsRequestOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRequestOrganiserStatus429
     >,
     EventsRequestOrganiserOptions,
@@ -54,26 +62,35 @@ export function eventsRequestOrganiserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/organiser`
  * @description Create an organiser backed by a new platform organisation with me as owner. It starts unverified (pending) until a moderator verifies it.
  * @summary Request an organiser account
- * {@link /api/v1/events/manage/organiser}
  */
 export function useEventsRequestOrganiser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsRequestOrganiserStatus201,
+      OrganiserPublic,
       ResponseErrorConfig<
-        | EventsRequestOrganiserStatus401
-        | EventsRequestOrganiserStatus404
-        | EventsRequestOrganiserStatus409
-        | EventsRequestOrganiserStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsRequestOrganiserStatus429
       >,
       EventsRequestOrganiserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useEventsRequestOrganiser<TContext>(
   const baseOptions = eventsRequestOrganiserMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsRequestOrganiserStatus201,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsRequestOrganiserStatus401
-      | EventsRequestOrganiserStatus404
-      | EventsRequestOrganiserStatus409
-      | EventsRequestOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRequestOrganiserStatus429
     >,
     EventsRequestOrganiserOptions,
@@ -98,12 +115,12 @@ export function useEventsRequestOrganiser<TContext>(
   >;
 
   return useMutation<
-    EventsRequestOrganiserStatus201,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsRequestOrganiserStatus401
-      | EventsRequestOrganiserStatus404
-      | EventsRequestOrganiserStatus409
-      | EventsRequestOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRequestOrganiserStatus429
     >,
     EventsRequestOrganiserOptions,
@@ -116,12 +133,12 @@ export function useEventsRequestOrganiser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsRequestOrganiserStatus201,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsRequestOrganiserStatus401
-      | EventsRequestOrganiserStatus404
-      | EventsRequestOrganiserStatus409
-      | EventsRequestOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRequestOrganiserStatus429
     >,
     EventsRequestOrganiserOptions,

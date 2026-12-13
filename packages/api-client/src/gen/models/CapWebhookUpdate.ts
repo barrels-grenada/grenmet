@@ -7,7 +7,6 @@ import type { CapIntegrationStatus } from "./CapIntegrationStatus.js";
 
 /**
  * @description Disable a webhook with ``status: INACTIVE``. The signing secret is never changed here.
- * @type object
  */
 export type CapWebhookUpdate = {
   name?: string | null;

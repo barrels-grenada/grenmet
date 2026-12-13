@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrArchiveTrainingRecord } from "../clients/hrArchiveTrainingRecord.js";
-import type {
-  HrArchiveTrainingRecordOptions,
-  HrArchiveTrainingRecordStatus200,
-  HrArchiveTrainingRecordStatus401,
-  HrArchiveTrainingRecordStatus403,
-  HrArchiveTrainingRecordStatus404,
-  HrArchiveTrainingRecordStatus422,
-} from "../models/HrArchiveTrainingRecord.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TrainingArchiveInput } from "../models/TrainingArchiveInput.js";
+import type { TrainingRecordPublic } from "../models/TrainingRecordPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrArchiveTrainingRecordOptions = {
+  body: TrainingArchiveInput;
+  path: {
+    record_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrArchiveTrainingRecordMutationKey = () =>
   [{ url: "/api/v1/hr/training-records/:record_id/archive" }] as const;
 
 export function hrArchiveTrainingRecordMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrArchiveTrainingRecordMutationKey();
   return mutationOptions<
-    HrArchiveTrainingRecordStatus200,
+    TrainingRecordPublic,
     ResponseErrorConfig<
-      | HrArchiveTrainingRecordStatus401
-      | HrArchiveTrainingRecordStatus403
-      | HrArchiveTrainingRecordStatus404
-      | HrArchiveTrainingRecordStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrArchiveTrainingRecordOptions,
     TContext
@@ -53,25 +58,31 @@ export function hrArchiveTrainingRecordMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/training-records/{record_id}/archive`
  * @description Retains history and records an archive reason. Corrections are entered as replacement records.
  * @summary Archive an incorrect training record
- * {@link /api/v1/hr/training-records/:record_id/archive}
  */
 export function useHrArchiveTrainingRecord<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrArchiveTrainingRecordStatus200,
+      TrainingRecordPublic,
       ResponseErrorConfig<
-        | HrArchiveTrainingRecordStatus401
-        | HrArchiveTrainingRecordStatus403
-        | HrArchiveTrainingRecordStatus404
-        | HrArchiveTrainingRecordStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrArchiveTrainingRecordOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useHrArchiveTrainingRecord<TContext>(
   const baseOptions = hrArchiveTrainingRecordMutationOptions(
     config
   ) as UseMutationOptions<
-    HrArchiveTrainingRecordStatus200,
+    TrainingRecordPublic,
     ResponseErrorConfig<
-      | HrArchiveTrainingRecordStatus401
-      | HrArchiveTrainingRecordStatus403
-      | HrArchiveTrainingRecordStatus404
-      | HrArchiveTrainingRecordStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrArchiveTrainingRecordOptions,
     TContext
   >;
 
   return useMutation<
-    HrArchiveTrainingRecordStatus200,
+    TrainingRecordPublic,
     ResponseErrorConfig<
-      | HrArchiveTrainingRecordStatus401
-      | HrArchiveTrainingRecordStatus403
-      | HrArchiveTrainingRecordStatus404
-      | HrArchiveTrainingRecordStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrArchiveTrainingRecordOptions,
     TContext
@@ -112,12 +117,9 @@ export function useHrArchiveTrainingRecord<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrArchiveTrainingRecordStatus200,
+    TrainingRecordPublic,
     ResponseErrorConfig<
-      | HrArchiveTrainingRecordStatus401
-      | HrArchiveTrainingRecordStatus403
-      | HrArchiveTrainingRecordStatus404
-      | HrArchiveTrainingRecordStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrArchiveTrainingRecordOptions,
     TContext

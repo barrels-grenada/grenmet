@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ExportFormat
+ */
 export const exportFormatSchema = z.enum(["csv", "json"]);

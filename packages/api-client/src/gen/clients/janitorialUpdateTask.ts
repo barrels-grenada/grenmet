@@ -4,33 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialUpdateTaskOptions,
-  JanitorialUpdateTaskResponses,
-} from "../models/JanitorialUpdateTask.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialTask } from "../models/JanitorialTask.js";
+import type { TaskUpdate } from "../models/TaskUpdate.js";
+
+type JanitorialUpdateTaskResponses = {
+  "200": JanitorialTask;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PATCH /api/v1/janitorial/tasks/{task_id}`
  * @description Changes a task's activity, frequency, mode or active state. Send the revision you last read.
  * @summary Update a task
- * {@link /api/v1/janitorial/tasks/:task_id}
  */
 export function janitorialUpdateTask<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialUpdateTaskOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TaskUpdate;
+      path: {
+        task_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialUpdateTaskResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialUpdateTaskResponses, ThrowOnError>>(
+    apiClient<JanitorialUpdateTaskResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/janitorial/tasks/{task_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialUpdateTaskResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

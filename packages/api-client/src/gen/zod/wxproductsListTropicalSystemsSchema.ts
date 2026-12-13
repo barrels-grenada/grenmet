@@ -9,14 +9,23 @@ import { tropicalSystemListSchema } from "./tropicalSystemListSchema.js";
 import { tropicalSystemPublicPropertiesStatusEnumSchema } from "./tropicalSystemPublicPropertiesStatusEnumSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Status
+ */
 export const wxproductsListTropicalSystemsQueryStatusSchema = z
-  .union([tropicalSystemPublicPropertiesStatusEnumSchema, z.null()])
+  .union([tropicalSystemPublicPropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Season
+ */
 export const wxproductsListTropicalSystemsQuerySeasonSchema = z
-  .union([z.int().min(2000).max(2100), z.null()])
+  .union([z.int().min(2000).max(2100), z.null().nullable()])
   .optional();
 
+/**
+ * Limit
+ */
 export const wxproductsListTropicalSystemsQueryLimitSchema = z
   .int()
   .min(1)
@@ -24,6 +33,9 @@ export const wxproductsListTropicalSystemsQueryLimitSchema = z
   .optional()
   .default(100);
 
+/**
+ * Offset
+ */
 export const wxproductsListTropicalSystemsQueryOffsetSchema = z
   .int()
   .min(0)
@@ -31,20 +43,34 @@ export const wxproductsListTropicalSystemsQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * TropicalSystemList
+ */
 export const wxproductsListTropicalSystemsStatus200Schema =
   tropicalSystemListSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsListTropicalSystemsStatus401Schema =
   authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsListTropicalSystemsStatus403Schema =
   authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsListTropicalSystemsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsListTropicalSystemsStatus503Schema =
   authoringErrorSchema;
 
@@ -59,10 +85,8 @@ export const wxproductsListTropicalSystemsErrorSchema = z.union([
 ]);
 
 export const wxproductsListTropicalSystemsQuerySchema = z.object({
-  status: z
-    .union([tropicalSystemPublicPropertiesStatusEnumSchema, z.null()])
-    .optional(),
-  season: z.union([z.int().min(2000).max(2100), z.null()]).optional(),
-  limit: z.int().min(1).max(200).optional().default(100),
-  offset: z.int().min(0).max(10000).optional().default(0),
+  status: wxproductsListTropicalSystemsQueryStatusSchema,
+  season: wxproductsListTropicalSystemsQuerySeasonSchema,
+  limit: wxproductsListTropicalSystemsQueryLimitSchema,
+  offset: wxproductsListTropicalSystemsQueryOffsetSchema,
 });

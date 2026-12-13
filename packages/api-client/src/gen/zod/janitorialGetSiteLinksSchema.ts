@@ -8,33 +8,49 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialSiteLinksSchema } from "./janitorialSiteLinksSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Site Id
+ */
 export const janitorialGetSiteLinksPathSiteIdSchema = z
   .int()
   .min(1)
   .max(2147483647);
 
+/**
+ * JanitorialSiteLinks
+ */
 export const janitorialGetSiteLinksStatus200Schema = janitorialSiteLinksSchema;
 
-export const janitorialGetSiteLinksStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetSiteLinksStatus401Schema = apiErrorSchema;
 
-export const janitorialGetSiteLinksStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetSiteLinksStatus403Schema = apiErrorSchema;
 
-export const janitorialGetSiteLinksStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetSiteLinksStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialGetSiteLinksStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialGetSiteLinksStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetSiteLinksStatus503Schema = apiErrorSchema;
 
 export const janitorialGetSiteLinksResponseSchema =
   janitorialGetSiteLinksStatus200Schema;
@@ -48,5 +64,5 @@ export const janitorialGetSiteLinksErrorSchema = z.union([
 ]);
 
 export const janitorialGetSiteLinksPathSchema = z.object({
-  site_id: z.int().min(1).max(2147483647),
+  site_id: janitorialGetSiteLinksPathSiteIdSchema,
 });

@@ -5,21 +5,27 @@
 
 import * as z from "zod";
 
-export const ticketingOrganiserOrganisationSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    can_manage_events: z
-      .boolean()
-      .describe(
-        "Holds ticketing.events.manage: may set up events and read them."
-      ),
-    can_manage_gates: z
-      .boolean()
-      .describe(
-        "Holds ticketing.gates.manage: may make gate codes and read the summary."
-      ),
-  })
-  .describe(
-    "An organisation the signed-in person may run Printix organiser routes for."
-  );
+/**
+ * TicketingOrganiserOrganisation
+ * An organisation the signed-in person may run Printix organiser routes for.
+ */
+export const ticketingOrganiserOrganisationSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Can Manage Events
+   * Holds ticketing.events.manage: may set up events and read them.
+   */
+  can_manage_events: z.boolean(),
+  /**
+   * Can Manage Gates
+   * Holds ticketing.gates.manage: may make gate codes and read the summary.
+   */
+  can_manage_gates: z.boolean(),
+});

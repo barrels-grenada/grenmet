@@ -9,9 +9,7 @@ import type { DashboardRequest } from "./DashboardRequest.js";
 
 export type HrDashboardPublic = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   date: string;
   scope: string;

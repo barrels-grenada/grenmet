@@ -4,33 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialCreateTaskOptions,
-  JanitorialCreateTaskResponses,
-} from "../models/JanitorialCreateTask.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialTask } from "../models/JanitorialTask.js";
+import type { TaskCreate } from "../models/TaskCreate.js";
+
+type JanitorialCreateTaskResponses = {
+  "201": JanitorialTask;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/areas/{area_id}/tasks`
  * @description Adds a cleaning activity and frequency to an area. Activity names are matched to existing activities.
  * @summary Add a task to an area
- * {@link /api/v1/janitorial/areas/:area_id/tasks}
  */
 export function janitorialCreateTask<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialCreateTaskOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TaskCreate;
+      path: {
+        area_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialCreateTaskResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialCreateTaskResponses, ThrowOnError>>(
+    apiClient<JanitorialCreateTaskResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/areas/{area_id}/tasks",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialCreateTaskResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

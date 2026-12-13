@@ -7,13 +7,11 @@ export type RewardsTrailStopCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   label: string;
   venue_id?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   required_check_in?: boolean;
 };

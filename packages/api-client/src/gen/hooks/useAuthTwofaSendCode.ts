@@ -11,31 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authTwofaSendCode } from "../clients/authTwofaSendCode.js";
-import type {
-  AuthTwofaSendCodeStatus200,
-  AuthTwofaSendCodeStatus400,
-  AuthTwofaSendCodeStatus401,
-  AuthTwofaSendCodeStatus403,
-  AuthTwofaSendCodeStatus422,
-  AuthTwofaSendCodeStatus429,
-} from "../models/AuthTwofaSendCode.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthTwofaSendCodeStatus429 = ApiError | ErrorMessage;
 
 export const authTwofaSendCodeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/security/2fa/code" }] as const;
 
 export function authTwofaSendCodeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authTwofaSendCodeMutationKey();
   return mutationOptions<
-    AuthTwofaSendCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthTwofaSendCodeStatus400
-      | AuthTwofaSendCodeStatus401
-      | AuthTwofaSendCodeStatus403
-      | AuthTwofaSendCodeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthTwofaSendCodeStatus429
     >,
     undefined,
@@ -49,26 +50,35 @@ export function authTwofaSendCodeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/security/2fa/code`
  * @description For an account with no password: email a six-digit code to the account address. Send it back as email_code with POST /auth/users/me/security/2fa/disable.
  * @summary Send a code to turn off 2FA
- * {@link /api/v1/auth/users/me/security/2fa/code}
  */
 export function useAuthTwofaSendCode<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthTwofaSendCodeStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthTwofaSendCodeStatus400
-        | AuthTwofaSendCodeStatus401
-        | AuthTwofaSendCodeStatus403
-        | AuthTwofaSendCodeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthTwofaSendCodeStatus429
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,12 +90,12 @@ export function useAuthTwofaSendCode<TContext>(
   const baseOptions = authTwofaSendCodeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthTwofaSendCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthTwofaSendCodeStatus400
-      | AuthTwofaSendCodeStatus401
-      | AuthTwofaSendCodeStatus403
-      | AuthTwofaSendCodeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthTwofaSendCodeStatus429
     >,
     undefined,
@@ -93,12 +103,12 @@ export function useAuthTwofaSendCode<TContext>(
   >;
 
   return useMutation<
-    AuthTwofaSendCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthTwofaSendCodeStatus400
-      | AuthTwofaSendCodeStatus401
-      | AuthTwofaSendCodeStatus403
-      | AuthTwofaSendCodeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthTwofaSendCodeStatus429
     >,
     undefined,
@@ -111,12 +121,12 @@ export function useAuthTwofaSendCode<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthTwofaSendCodeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthTwofaSendCodeStatus400
-      | AuthTwofaSendCodeStatus401
-      | AuthTwofaSendCodeStatus403
-      | AuthTwofaSendCodeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthTwofaSendCodeStatus429
     >,
     undefined,

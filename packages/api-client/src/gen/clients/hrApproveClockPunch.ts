@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrApproveClockPunchOptions,
-  HrApproveClockPunchResponses,
-} from "../models/HrApproveClockPunch.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockPunchApproveBody } from "../models/ClockPunchApproveBody.js";
+import type { ClockPunchPublic } from "../models/ClockPunchPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrApproveClockPunchResponses = {
+  "200": ClockPunchPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/attendance/clock-punches/{punch_id}/approve`
  * @description Approving counts the punch as attendance: an arrival creates the attendance record, a departure closes it. Allowed for: callers holding timesheet.approve with organisation-wide scope, with department scope for the punch's department or the employee's current department, or who are the employee's named supervisor and hold a live timesheet.approve assignment in the punch's organisation. Never the employee. Idempotent.
  * @summary Approve a phone clock punch
- * {@link /api/v1/hr/attendance/clock-punches/:punch_id/approve}
  */
 export function hrApproveClockPunch<ThrowOnError extends boolean = true>(
-  options: Options<HrApproveClockPunchOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: ClockPunchApproveBody;
+      path: {
+        punch_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrApproveClockPunchResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrApproveClockPunchResponses, ThrowOnError>>(
+    apiClient<HrApproveClockPunchResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/attendance/clock-punches/{punch_id}/approve",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrApproveClockPunchResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

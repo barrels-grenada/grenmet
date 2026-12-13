@@ -5,16 +5,13 @@
 
 /**
  * @description One recent qualifying action. No amounts and no other person's data.
- * @type object
  */
 export type RewardsSummaryActionPublic = {
   app: string;
   kind: string;
   label: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   occurred_at: string;
 };

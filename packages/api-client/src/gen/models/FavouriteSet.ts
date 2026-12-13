@@ -7,7 +7,6 @@ export type FavouriteSet = {
   /**
    * @minimum 1
    * @maximum 999
-   * @type integer
    */
   position: number;
 };

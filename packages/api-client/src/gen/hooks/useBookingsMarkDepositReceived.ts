@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsMarkDepositReceived } from "../clients/bookingsMarkDepositReceived.js";
-import type {
-  BookingsMarkDepositReceivedOptions,
-  BookingsMarkDepositReceivedStatus200,
-  BookingsMarkDepositReceivedStatus400,
-  BookingsMarkDepositReceivedStatus401,
-  BookingsMarkDepositReceivedStatus403,
-  BookingsMarkDepositReceivedStatus404,
-  BookingsMarkDepositReceivedStatus409,
-  BookingsMarkDepositReceivedStatus422,
-} from "../models/BookingsMarkDepositReceived.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingDepositReceivedCreate } from "../models/BookingDepositReceivedCreate.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+
+type BookingsMarkDepositReceivedOptions = {
+  body: BookingDepositReceivedCreate;
+  path: {
+    booking_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsMarkDepositReceivedMutationKey = () =>
   [
@@ -29,19 +33,17 @@ export const bookingsMarkDepositReceivedMutationKey = () =>
 
 export function bookingsMarkDepositReceivedMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsMarkDepositReceivedMutationKey();
   return mutationOptions<
-    BookingsMarkDepositReceivedStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsMarkDepositReceivedStatus400
-      | BookingsMarkDepositReceivedStatus401
-      | BookingsMarkDepositReceivedStatus403
-      | BookingsMarkDepositReceivedStatus404
-      | BookingsMarkDepositReceivedStatus409
-      | BookingsMarkDepositReceivedStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     BookingsMarkDepositReceivedOptions,
     TContext
@@ -60,27 +62,31 @@ export function bookingsMarkDepositReceivedMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/deposit-received`
  * @description For a booking whose deposit the customer pays the business by hand (`deposit_to_business_minor` above 0). Records the method (cash, bank transfer, PayPal or other), an optional reference and when it arrived (default now, never in the future). No money moves through Barrels. Audited, with a staff-only history note that sends no calendar update. Sends no mail; later mails say the deposit was received. 409 with a `code` when the booking has no such deposit, is cancelled, declined or no-show, or is already marked. Owners, admins and members granted `bookings.deposits.manage`; API keys are not accepted.
  * @summary Mark a deposit paid to the business as received
- * {@link /api/v1/bookings/org/bookings/:booking_id/deposit-received}
  */
 export function useBookingsMarkDepositReceived<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsMarkDepositReceivedStatus200,
+      BookingStudioDetail,
       ResponseErrorConfig<
-        | BookingsMarkDepositReceivedStatus400
-        | BookingsMarkDepositReceivedStatus401
-        | BookingsMarkDepositReceivedStatus403
-        | BookingsMarkDepositReceivedStatus404
-        | BookingsMarkDepositReceivedStatus409
-        | BookingsMarkDepositReceivedStatus422
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       BookingsMarkDepositReceivedOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +98,18 @@ export function useBookingsMarkDepositReceived<TContext>(
   const baseOptions = bookingsMarkDepositReceivedMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsMarkDepositReceivedStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsMarkDepositReceivedStatus400
-      | BookingsMarkDepositReceivedStatus401
-      | BookingsMarkDepositReceivedStatus403
-      | BookingsMarkDepositReceivedStatus404
-      | BookingsMarkDepositReceivedStatus409
-      | BookingsMarkDepositReceivedStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     BookingsMarkDepositReceivedOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsMarkDepositReceivedStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsMarkDepositReceivedStatus400
-      | BookingsMarkDepositReceivedStatus401
-      | BookingsMarkDepositReceivedStatus403
-      | BookingsMarkDepositReceivedStatus404
-      | BookingsMarkDepositReceivedStatus409
-      | BookingsMarkDepositReceivedStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     BookingsMarkDepositReceivedOptions,
     TContext
@@ -125,14 +121,9 @@ export function useBookingsMarkDepositReceived<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsMarkDepositReceivedStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsMarkDepositReceivedStatus400
-      | BookingsMarkDepositReceivedStatus401
-      | BookingsMarkDepositReceivedStatus403
-      | BookingsMarkDepositReceivedStatus404
-      | BookingsMarkDepositReceivedStatus409
-      | BookingsMarkDepositReceivedStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     BookingsMarkDepositReceivedOptions,
     TContext

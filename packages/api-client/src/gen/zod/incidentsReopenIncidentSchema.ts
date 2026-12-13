@@ -9,44 +9,62 @@ import { incidentDetailSchema } from "./incidentDetailSchema.js";
 import { incidentReopenSchema } from "./incidentReopenSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Incident Id
+ */
 export const incidentsReopenIncidentPathIncidentIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsReopenIncidentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const incidentsReopenIncidentStatus200Schema =
-  incidentDetailSchema.describe(
-    "Checks in order, the timeline oldest first, notes oldest first. Private\nnotes appear only for holders of ``incidents.incidents.private``."
-  );
+/**
+ * IncidentDetail
+ * Checks in order, the timeline oldest first, notes oldest first. Private
+ * notes appear only for holders of ``incidents.incidents.private``.
+ */
+export const incidentsReopenIncidentStatus200Schema = incidentDetailSchema;
 
-export const incidentsReopenIncidentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsReopenIncidentStatus400Schema = apiErrorSchema;
 
-export const incidentsReopenIncidentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsReopenIncidentStatus401Schema = apiErrorSchema;
 
-export const incidentsReopenIncidentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsReopenIncidentStatus403Schema = apiErrorSchema;
 
-export const incidentsReopenIncidentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsReopenIncidentStatus404Schema = apiErrorSchema;
 
-export const incidentsReopenIncidentStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsReopenIncidentStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const incidentsReopenIncidentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const incidentsReopenIncidentResponseSchema =
   incidentsReopenIncidentStatus200Schema;
@@ -60,17 +78,16 @@ export const incidentsReopenIncidentErrorSchema = z.union([
   incidentsReopenIncidentStatus422Schema,
 ]);
 
+/**
+ * IncidentReopen
+ */
 export const incidentsReopenIncidentBodySchema = incidentReopenSchema;
 
 export const incidentsReopenIncidentPathSchema = z.object({
-  incident_id: z.string(),
+  incident_id: incidentsReopenIncidentPathIncidentIdSchema,
 });
 
 export const incidentsReopenIncidentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsReopenIncidentHeaderXBarrelsOrganisationSchema,
 });

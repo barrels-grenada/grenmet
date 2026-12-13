@@ -6,6 +6,9 @@
 import * as z from "zod";
 import { runInputPropertiesSourceEnumSchema } from "./runInputPropertiesSourceEnumSchema.js";
 
+/**
+ * RunInput
+ */
 export const runInputSchema = z.object({
   source: runInputPropertiesSourceEnumSchema,
 });

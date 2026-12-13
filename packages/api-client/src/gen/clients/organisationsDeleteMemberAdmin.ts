@@ -4,36 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsDeleteMemberAdminOptions,
-  OrganisationsDeleteMemberAdminResponses,
-} from "../models/OrganisationsDeleteMemberAdmin.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PlatformMemberRemove } from "../models/PlatformMemberRemove.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsDeleteMemberAdminResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/organisations/{organisation_id}/admin/members/{membership_id}`
  * @description Superuser with an enrolled authenticator ends a membership. A reason is required in the body. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.
  * @summary Remove any member (audited)
- * {@link /api/v1/organisations/:organisation_id/admin/members/:membership_id}
  */
 export function organisationsDeleteMemberAdmin<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsDeleteMemberAdminOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PlatformMemberRemove;
+      path: {
+        organisation_id: string;
+        membership_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsDeleteMemberAdminResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsDeleteMemberAdminResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsDeleteMemberAdminResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/organisations/{organisation_id}/admin/members/{membership_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsDeleteMemberAdminResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

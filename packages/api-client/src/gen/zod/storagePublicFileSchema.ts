@@ -7,18 +7,24 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * File Id
+ */
 export const storagePublicFilePathFileIdSchema = z.uuid();
 
 export const storagePublicFileStatus307Schema = z.unknown();
 
-export const storagePublicFileStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storagePublicFileStatus404Schema = apiErrorSchema;
 
-export const storagePublicFileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const storagePublicFileStatus422Schema = validationErrorResponseSchema;
 
 export const storagePublicFileStatus503Schema = z.unknown();
 
@@ -32,5 +38,5 @@ export const storagePublicFileErrorSchema = z.union([
 ]);
 
 export const storagePublicFilePathSchema = z.object({
-  file_id: z.uuid(),
+  file_id: storagePublicFilePathFileIdSchema,
 });

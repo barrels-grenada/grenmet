@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capUpdatePredefinedArea } from "../clients/capUpdatePredefinedArea.js";
-import type {
-  CapUpdatePredefinedAreaOptions,
-  CapUpdatePredefinedAreaStatus200,
-  CapUpdatePredefinedAreaStatus401,
-  CapUpdatePredefinedAreaStatus403,
-  CapUpdatePredefinedAreaStatus404,
-  CapUpdatePredefinedAreaStatus409,
-  CapUpdatePredefinedAreaStatus422,
-} from "../models/CapUpdatePredefinedArea.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapPredefinedAreaPublic } from "../models/CapPredefinedAreaPublic.js";
+import type { CapPredefinedAreaUpdate } from "../models/CapPredefinedAreaUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapUpdatePredefinedAreaOptions = {
+  body: CapPredefinedAreaUpdate;
+  path: {
+    area_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capUpdatePredefinedAreaMutationKey = () =>
   [{ url: "/api/v1/cap/areas/predefined/:area_id" }] as const;
 
 export function capUpdatePredefinedAreaMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capUpdatePredefinedAreaMutationKey();
   return mutationOptions<
-    CapUpdatePredefinedAreaStatus200,
+    CapPredefinedAreaPublic,
     ResponseErrorConfig<
-      | CapUpdatePredefinedAreaStatus401
-      | CapUpdatePredefinedAreaStatus403
-      | CapUpdatePredefinedAreaStatus404
-      | CapUpdatePredefinedAreaStatus409
-      | CapUpdatePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdatePredefinedAreaOptions,
     TContext
@@ -55,26 +58,31 @@ export function capUpdatePredefinedAreaMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/cap/areas/predefined/{area_id}`
  * @description Edits a saved geographic area. Alerts that already copied it keep their geometry. Needs `cap.areas.manage`.
  * @summary Update a predefined CAP area
- * {@link /api/v1/cap/areas/predefined/:area_id}
  */
 export function useCapUpdatePredefinedArea<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapUpdatePredefinedAreaStatus200,
+      CapPredefinedAreaPublic,
       ResponseErrorConfig<
-        | CapUpdatePredefinedAreaStatus401
-        | CapUpdatePredefinedAreaStatus403
-        | CapUpdatePredefinedAreaStatus404
-        | CapUpdatePredefinedAreaStatus409
-        | CapUpdatePredefinedAreaStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapUpdatePredefinedAreaOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useCapUpdatePredefinedArea<TContext>(
   const baseOptions = capUpdatePredefinedAreaMutationOptions(
     config
   ) as UseMutationOptions<
-    CapUpdatePredefinedAreaStatus200,
+    CapPredefinedAreaPublic,
     ResponseErrorConfig<
-      | CapUpdatePredefinedAreaStatus401
-      | CapUpdatePredefinedAreaStatus403
-      | CapUpdatePredefinedAreaStatus404
-      | CapUpdatePredefinedAreaStatus409
-      | CapUpdatePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdatePredefinedAreaOptions,
     TContext
   >;
 
   return useMutation<
-    CapUpdatePredefinedAreaStatus200,
+    CapPredefinedAreaPublic,
     ResponseErrorConfig<
-      | CapUpdatePredefinedAreaStatus401
-      | CapUpdatePredefinedAreaStatus403
-      | CapUpdatePredefinedAreaStatus404
-      | CapUpdatePredefinedAreaStatus409
-      | CapUpdatePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdatePredefinedAreaOptions,
     TContext
@@ -117,13 +117,9 @@ export function useCapUpdatePredefinedArea<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapUpdatePredefinedAreaStatus200,
+    CapPredefinedAreaPublic,
     ResponseErrorConfig<
-      | CapUpdatePredefinedAreaStatus401
-      | CapUpdatePredefinedAreaStatus403
-      | CapUpdatePredefinedAreaStatus404
-      | CapUpdatePredefinedAreaStatus409
-      | CapUpdatePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdatePredefinedAreaOptions,
     TContext

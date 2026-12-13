@@ -8,43 +8,63 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timesheetListPublicSchema } from "./timesheetListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrGetDepartmentTimesheetsQueryDepartmentIdSchema = z.string();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetDepartmentTimesheetsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetDepartmentTimesheetsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * TimesheetListPublic
+ */
 export const hrGetDepartmentTimesheetsStatus200Schema =
   timesheetListPublicSchema;
 
-export const hrGetDepartmentTimesheetsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDepartmentTimesheetsStatus400Schema = apiErrorSchema;
 
-export const hrGetDepartmentTimesheetsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDepartmentTimesheetsStatus401Schema = apiErrorSchema;
 
-export const hrGetDepartmentTimesheetsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDepartmentTimesheetsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetDepartmentTimesheetsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetDepartmentTimesheetsResponseSchema =
   hrGetDepartmentTimesheetsStatus200Schema;
@@ -57,19 +77,7 @@ export const hrGetDepartmentTimesheetsErrorSchema = z.union([
 ]);
 
 export const hrGetDepartmentTimesheetsQuerySchema = z.object({
-  department_id: z.string(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  department_id: hrGetDepartmentTimesheetsQueryDepartmentIdSchema,
+  page: hrGetDepartmentTimesheetsQueryPageSchema,
+  size: hrGetDepartmentTimesheetsQuerySizeSchema,
 });

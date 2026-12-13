@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * RosterCsvRowValidation
+ */
 export const rosterCsvRowValidationSchema = z.object({
+  /**
+   * Row Number
+   */
   row_number: z.int(),
+  /**
+   * Is Valid
+   */
   is_valid: z.boolean(),
+  /**
+   * Errors
+   */
   errors: z.array(z.string()).optional(),
 });

@@ -5,19 +5,16 @@
 
 /**
  * @description An organisation the signed-in person may run Printix organiser routes for.
- * @type object
  */
 export type TicketingOrganiserOrganisation = {
   id: string;
   name: string;
   /**
    * @description Holds ticketing.events.manage: may set up events and read them.
-   * @type boolean
    */
   can_manage_events: boolean;
   /**
    * @description Holds ticketing.gates.manage: may make gate codes and read the summary.
-   * @type boolean
    */
   can_manage_gates: boolean;
 };

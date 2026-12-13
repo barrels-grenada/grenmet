@@ -4,33 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialCreateAreaOptions,
-  JanitorialCreateAreaResponses,
-} from "../models/JanitorialCreateArea.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AreaCreate } from "../models/AreaCreate.js";
+import type { JanitorialArea } from "../models/JanitorialArea.js";
+
+type JanitorialCreateAreaResponses = {
+  "201": JanitorialArea;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/areas`
  * @description Adds a cleanable area. The printable code is assigned automatically; an omitted space type and APPA level are inferred from the name.
  * @summary Add an area
- * {@link /api/v1/janitorial/areas}
  */
 export function janitorialCreateArea<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialCreateAreaOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AreaCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialCreateAreaResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialCreateAreaResponses, ThrowOnError>>(
+    apiClient<JanitorialCreateAreaResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/areas",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialCreateAreaResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

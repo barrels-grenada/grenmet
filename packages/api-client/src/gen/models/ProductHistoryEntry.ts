@@ -11,9 +11,7 @@ export type ProductHistoryEntry = {
   actorName: string;
   changeSummary: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   createdAt: string;
 };

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * SubscribeAccepted
+ */
 export const subscribeAcceptedSchema = z.object({
+  /**
+   * Message
+   */
   message: z.string(),
 });

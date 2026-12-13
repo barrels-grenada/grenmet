@@ -10,20 +10,16 @@ export type SuggestionCreate = {
   /**
    * @minLength 3
    * @maxLength 160
-   * @type string
    */
   title: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   event_date: string;
   start_time?: string | null;
   /**
    * @minLength 2
    * @maxLength 160
-   * @type string
    */
   venue: string;
   category: GroupDetailPropertiesCategoryEnum;
@@ -31,13 +27,11 @@ export type SuggestionCreate = {
   /**
    * @maxLength 300
    * @default ''
-   * @type string | undefined
    */
   source?: string;
   /**
    * @maxLength 1000
    * @default ''
-   * @type string | undefined
    */
   notes?: string;
 };

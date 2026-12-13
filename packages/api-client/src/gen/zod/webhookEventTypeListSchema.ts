@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { webhookEventTypePublicSchema } from "./webhookEventTypePublicSchema.js";
 
+/**
+ * WebhookEventTypeList
+ */
 export const webhookEventTypeListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(webhookEventTypePublicSchema),
 });

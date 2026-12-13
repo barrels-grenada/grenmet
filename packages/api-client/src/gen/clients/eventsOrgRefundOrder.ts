@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsOrgRefundOrderOptions,
-  EventsOrgRefundOrderResponses,
-} from "../models/EventsOrgRefundOrder.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgOrderDetail } from "../models/OrgOrderDetail.js";
+import type { OrgOrderRefundCreate } from "../models/OrgOrderRefundCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgRefundOrderResponses = {
+  "201": OrgOrderDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/events/org/orders/{order_id}/refunds`
  * @description Hands back money for a paid online order: all of it, or `amount_minor`. A full refund cancels the tickets and marks the order `refunded`. A card refund is queued for the payment provider (see `refund_status`); a second refund for the same order is 409 while one is waiting. Requires an `Idempotency-Key` header (replays the first answer with `Idempotency-Replayed: true`).
  * @summary Refund an order
- * {@link /api/v1/events/org/orders/:order_id/refunds}
  */
 export function eventsOrgRefundOrder<ThrowOnError extends boolean = true>(
-  options: Options<EventsOrgRefundOrderOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OrgOrderRefundCreate;
+      path: {
+        order_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsOrgRefundOrderResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsOrgRefundOrderResponses, ThrowOnError>>(
+    apiClient<EventsOrgRefundOrderResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/org/orders/{order_id}/refunds",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsOrgRefundOrderResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

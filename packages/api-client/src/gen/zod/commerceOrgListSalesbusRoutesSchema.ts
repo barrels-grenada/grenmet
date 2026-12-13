@@ -8,48 +8,72 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseSalesbusRoutePublicSchema } from "./paginatedResponseSalesbusRoutePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const commerceOrgListSalesbusRoutesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const commerceOrgListSalesbusRoutesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgListSalesbusRoutesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaginatedResponse[SalesbusRoutePublic]
+ */
 export const commerceOrgListSalesbusRoutesStatus200Schema =
   paginatedResponseSalesbusRoutePublicSchema;
 
-export const commerceOrgListSalesbusRoutesStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesbusRoutesStatus400Schema = apiErrorSchema;
 
-export const commerceOrgListSalesbusRoutesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesbusRoutesStatus401Schema = apiErrorSchema;
 
-export const commerceOrgListSalesbusRoutesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesbusRoutesStatus403Schema = apiErrorSchema;
 
-export const commerceOrgListSalesbusRoutesStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesbusRoutesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgListSalesbusRoutesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgListSalesbusRoutesResponseSchema =
   commerceOrgListSalesbusRoutesStatus200Schema;
@@ -63,27 +87,11 @@ export const commerceOrgListSalesbusRoutesErrorSchema = z.union([
 ]);
 
 export const commerceOrgListSalesbusRoutesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: commerceOrgListSalesbusRoutesQueryPageSchema,
+  size: commerceOrgListSalesbusRoutesQuerySizeSchema,
 });
 
 export const commerceOrgListSalesbusRoutesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgListSalesbusRoutesHeaderXBarrelsOrganisationSchema,
 });

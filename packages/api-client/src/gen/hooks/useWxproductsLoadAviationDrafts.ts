@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsLoadAviationDrafts } from "../clients/wxproductsLoadAviationDrafts.js";
-import type {
-  WxproductsLoadAviationDraftsOptions,
-  WxproductsLoadAviationDraftsStatus200,
-  WxproductsLoadAviationDraftsStatus401,
-  WxproductsLoadAviationDraftsStatus403,
-  WxproductsLoadAviationDraftsStatus422,
-  WxproductsLoadAviationDraftsStatus503,
-} from "../models/WxproductsLoadAviationDrafts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { AviationDraftList } from "../models/AviationDraftList.js";
+import type { AviationDraftReadPropertiesKindEnum } from "../models/AviationDraftReadPropertiesKindEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadAviationDraftsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    kind: AviationDraftReadPropertiesKindEnum;
+    station: string;
+  };
+  headers?: never;
+};
 
 export const wxproductsLoadAviationDraftsQueryKey = ({
   query,
@@ -29,26 +37,26 @@ export const wxproductsLoadAviationDraftsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxproductsLoadAviationDraftsQueryKey = ReturnType<
+export type WxproductsLoadAviationDraftsQueryKey = ReturnType<
   typeof wxproductsLoadAviationDraftsQueryKey
 >;
 
 export function wxproductsLoadAviationDraftsQueryOptions(
   { query }: WxproductsLoadAviationDraftsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsLoadAviationDraftsQueryKey({ query });
   return queryOptions<
-    WxproductsLoadAviationDraftsStatus200,
+    AviationDraftList,
     ResponseErrorConfig<
-      | WxproductsLoadAviationDraftsStatus401
-      | WxproductsLoadAviationDraftsStatus403
-      | WxproductsLoadAviationDraftsStatus422
-      | WxproductsLoadAviationDraftsStatus503
+      ApiError | AuthoringError | ValidationErrorResponse | AuthoringError
     >,
-    WxproductsLoadAviationDraftsStatus200,
+    AviationDraftList,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +72,13 @@ export function wxproductsLoadAviationDraftsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/aviation/drafts`
  * @description Returns aviation product drafts for the requested product kind and station. Authoring access is required.
  * @summary List aviation drafts
- * {@link /api/v1/wxproducts/aviation/drafts}
  */
 export function useWxproductsLoadAviationDrafts<
-  TData = WxproductsLoadAviationDraftsStatus200,
-  TQueryData = WxproductsLoadAviationDraftsStatus200,
+  TData = AviationDraftList,
+  TQueryData = AviationDraftList,
   TQueryKey extends QueryKey = WxproductsLoadAviationDraftsQueryKey,
 >(
   {
@@ -83,12 +91,9 @@ export function useWxproductsLoadAviationDrafts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsLoadAviationDraftsStatus200,
+        AviationDraftList,
         ResponseErrorConfig<
-          | WxproductsLoadAviationDraftsStatus401
-          | WxproductsLoadAviationDraftsStatus403
-          | WxproductsLoadAviationDraftsStatus422
-          | WxproductsLoadAviationDraftsStatus503
+          ApiError | AuthoringError | ValidationErrorResponse | AuthoringError
         >,
         TData,
         TQueryData,
@@ -96,7 +101,16 @@ export function useWxproductsLoadAviationDrafts<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,14 +133,9 @@ export function useWxproductsLoadAviationDrafts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsLoadAviationDraftsStatus401
-      | WxproductsLoadAviationDraftsStatus403
-      | WxproductsLoadAviationDraftsStatus422
-      | WxproductsLoadAviationDraftsStatus503
+      ApiError | AuthoringError | ValidationErrorResponse | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

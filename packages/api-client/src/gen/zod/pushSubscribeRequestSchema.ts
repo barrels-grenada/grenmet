@@ -6,16 +6,22 @@
 import * as z from "zod";
 import { pushKeysSchema } from "./pushKeysSchema.js";
 
+/**
+ * PushSubscribeRequest
+ */
 export const pushSubscribeRequestSchema = z.object({
-  list_key: z
-    .string()
-    .optional()
-    .default("gms-alerts")
-    .describe("Push list key, e.g. 'gms-alerts'."),
-  endpoint: z
-    .string()
-    .min(10)
-    .max(2048)
-    .describe("PushSubscription.endpoint from the browser."),
+  /**
+   * List Key
+   * Push list key, e.g. 'gms-alerts'.
+   */
+  list_key: z.string().optional().default("gms-alerts"),
+  /**
+   * Endpoint
+   * PushSubscription.endpoint from the browser.
+   */
+  endpoint: z.string().min(10).max(2048),
+  /**
+   * PushKeys
+   */
   keys: pushKeysSchema,
 });

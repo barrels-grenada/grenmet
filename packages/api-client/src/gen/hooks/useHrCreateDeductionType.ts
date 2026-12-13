@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateDeductionType } from "../clients/hrCreateDeductionType.js";
-import type {
-  HrCreateDeductionTypeOptions,
-  HrCreateDeductionTypeStatus201,
-  HrCreateDeductionTypeStatus400,
-  HrCreateDeductionTypeStatus401,
-  HrCreateDeductionTypeStatus403,
-  HrCreateDeductionTypeStatus404,
-  HrCreateDeductionTypeStatus409,
-  HrCreateDeductionTypeStatus422,
-} from "../models/HrCreateDeductionType.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DeductionTypeCreate } from "../models/DeductionTypeCreate.js";
+import type { DeductionTypePublic } from "../models/DeductionTypePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateDeductionTypeOptions = {
+  body: DeductionTypeCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateDeductionTypeMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/deduction-types" }] as const;
 
 export function hrCreateDeductionTypeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateDeductionTypeMutationKey();
   return mutationOptions<
-    HrCreateDeductionTypeStatus201,
+    DeductionTypePublic,
     ResponseErrorConfig<
-      | HrCreateDeductionTypeStatus400
-      | HrCreateDeductionTypeStatus401
-      | HrCreateDeductionTypeStatus403
-      | HrCreateDeductionTypeStatus404
-      | HrCreateDeductionTypeStatus409
-      | HrCreateDeductionTypeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateDeductionTypeOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrCreateDeductionTypeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/deduction-types`
  * @description Percentage of basic or gross, fixed, or a split premium; may require the employee's authorisation. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Add a dated deduction type
- * {@link /api/v1/hr/payroll/deduction-types}
  */
 export function useHrCreateDeductionType<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateDeductionTypeStatus201,
+      DeductionTypePublic,
       ResponseErrorConfig<
-        | HrCreateDeductionTypeStatus400
-        | HrCreateDeductionTypeStatus401
-        | HrCreateDeductionTypeStatus403
-        | HrCreateDeductionTypeStatus404
-        | HrCreateDeductionTypeStatus409
-        | HrCreateDeductionTypeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreateDeductionTypeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrCreateDeductionType<TContext>(
   const baseOptions = hrCreateDeductionTypeMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateDeductionTypeStatus201,
+    DeductionTypePublic,
     ResponseErrorConfig<
-      | HrCreateDeductionTypeStatus400
-      | HrCreateDeductionTypeStatus401
-      | HrCreateDeductionTypeStatus403
-      | HrCreateDeductionTypeStatus404
-      | HrCreateDeductionTypeStatus409
-      | HrCreateDeductionTypeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateDeductionTypeOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateDeductionTypeStatus201,
+    DeductionTypePublic,
     ResponseErrorConfig<
-      | HrCreateDeductionTypeStatus400
-      | HrCreateDeductionTypeStatus401
-      | HrCreateDeductionTypeStatus403
-      | HrCreateDeductionTypeStatus404
-      | HrCreateDeductionTypeStatus409
-      | HrCreateDeductionTypeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateDeductionTypeOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrCreateDeductionType<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateDeductionTypeStatus201,
+    DeductionTypePublic,
     ResponseErrorConfig<
-      | HrCreateDeductionTypeStatus400
-      | HrCreateDeductionTypeStatus401
-      | HrCreateDeductionTypeStatus403
-      | HrCreateDeductionTypeStatus404
-      | HrCreateDeductionTypeStatus409
-      | HrCreateDeductionTypeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateDeductionTypeOptions,
     TContext

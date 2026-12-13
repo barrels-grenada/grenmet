@@ -5,15 +5,48 @@
 
 import * as z from "zod";
 
+/**
+ * EmployeeDeductionPublic
+ */
 export const employeeDeductionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Deduction Type Id
+   */
   deduction_type_id: z.uuid(),
-  employee_amount_minor: z.union([z.int(), z.null()]),
+  /**
+   * Employee Amount Minor
+   */
+  employee_amount_minor: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  authorised_at: z.union([z.iso.datetime(), z.null()]),
-  authorisation_reference: z.union([z.string(), z.null()]),
-  employee_confirmed_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Authorised At
+   */
+  authorised_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Authorisation Reference
+   */
+  authorisation_reference: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Employee Confirmed At
+   */
+  employee_confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

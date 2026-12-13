@@ -12,48 +12,71 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const rewardsGetLeaderboardPathScopeKindSchema = scopeKindSchema;
 
+/**
+ * Scope Id
+ */
 export const rewardsGetLeaderboardPathScopeIdSchema = z.string();
 
+/**
+ * Real-world action to rank
+ */
 export const rewardsGetLeaderboardQueryMetricSchema = challengeMetricSchema
   .optional()
-  .default("venue_check_ins")
-  .describe("Real-world action to rank");
+  .default("venue_check_ins");
 
+/**
+ * Limit
+ * Rows to return (max 50)
+ */
 export const rewardsGetLeaderboardQueryLimitSchema = z
   .int()
   .min(1)
   .max(50)
   .optional()
-  .default(10)
-  .describe("Rows to return (max 50)");
+  .default(10);
 
+/**
+ * RewardsLeaderboardPublic
+ */
 export const rewardsGetLeaderboardStatus200Schema =
   rewardsLeaderboardPublicSchema;
 
-export const rewardsGetLeaderboardStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetLeaderboardStatus400Schema = apiErrorSchema;
 
-export const rewardsGetLeaderboardStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetLeaderboardStatus401Schema = apiErrorSchema;
 
-export const rewardsGetLeaderboardStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetLeaderboardStatus403Schema = apiErrorSchema;
 
-export const rewardsGetLeaderboardStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetLeaderboardStatus404Schema = apiErrorSchema;
 
-export const rewardsGetLeaderboardStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsGetLeaderboardStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsGetLeaderboardStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsGetLeaderboardResponseSchema =
   rewardsGetLeaderboardStatus200Schema;
@@ -68,20 +91,11 @@ export const rewardsGetLeaderboardErrorSchema = z.union([
 ]);
 
 export const rewardsGetLeaderboardPathSchema = z.object({
-  scope_kind: scopeKindSchema,
-  scope_id: z.string(),
+  scope_kind: rewardsGetLeaderboardPathScopeKindSchema,
+  scope_id: rewardsGetLeaderboardPathScopeIdSchema,
 });
 
 export const rewardsGetLeaderboardQuerySchema = z.object({
-  metric: challengeMetricSchema
-    .optional()
-    .default("venue_check_ins")
-    .describe("Real-world action to rank"),
-  limit: z
-    .int()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(10)
-    .describe("Rows to return (max 50)"),
+  metric: rewardsGetLeaderboardQueryMetricSchema,
+  limit: rewardsGetLeaderboardQueryLimitSchema,
 });

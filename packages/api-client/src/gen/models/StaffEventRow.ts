@@ -7,31 +7,23 @@ import type { ListingUpsertPropertiesStatusEnum } from "./ListingUpsertPropertie
 
 /**
  * @description One event in the Barrels staff picker. No personal data.
- * @type object
  */
 export type StaffEventRow = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   title: string;
   /**
    * @default 'draft'
-   * @type string
    */
   status: ListingUpsertPropertiesStatusEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   organiser_id: string;
   organiser_name: string;

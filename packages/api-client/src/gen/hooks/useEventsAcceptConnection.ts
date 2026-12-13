@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsAcceptConnection } from "../clients/eventsAcceptConnection.js";
-import type {
-  EventsAcceptConnectionOptions,
-  EventsAcceptConnectionStatus204,
-  EventsAcceptConnectionStatus401,
-  EventsAcceptConnectionStatus404,
-  EventsAcceptConnectionStatus422,
-  EventsAcceptConnectionStatus429,
-} from "../models/EventsAcceptConnection.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsAcceptConnectionStatus429 = ApiError | ErrorMessage;
+
+type EventsAcceptConnectionOptions = {
+  body?: never;
+  path: {
+    connection_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsAcceptConnectionMutationKey = () =>
   [{ url: "/api/v1/events/connections/:connection_id/accept" }] as const;
 
 export function eventsAcceptConnectionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsAcceptConnectionMutationKey();
   return mutationOptions<
-    EventsAcceptConnectionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsAcceptConnectionStatus401
-      | EventsAcceptConnectionStatus404
-      | EventsAcceptConnectionStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsAcceptConnectionStatus429
     >,
     EventsAcceptConnectionOptions,
@@ -52,25 +61,34 @@ export function eventsAcceptConnectionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/connections/{connection_id}/accept`
  * @description Accept a request addressed to you.
  * @summary Accept a connection request
- * {@link /api/v1/events/connections/:connection_id/accept}
  */
 export function useEventsAcceptConnection<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsAcceptConnectionStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsAcceptConnectionStatus401
-        | EventsAcceptConnectionStatus404
-        | EventsAcceptConnectionStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsAcceptConnectionStatus429
       >,
       EventsAcceptConnectionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useEventsAcceptConnection<TContext>(
   const baseOptions = eventsAcceptConnectionMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsAcceptConnectionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsAcceptConnectionStatus401
-      | EventsAcceptConnectionStatus404
-      | EventsAcceptConnectionStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsAcceptConnectionStatus429
     >,
     EventsAcceptConnectionOptions,
@@ -94,11 +112,11 @@ export function useEventsAcceptConnection<TContext>(
   >;
 
   return useMutation<
-    EventsAcceptConnectionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsAcceptConnectionStatus401
-      | EventsAcceptConnectionStatus404
-      | EventsAcceptConnectionStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsAcceptConnectionStatus429
     >,
     EventsAcceptConnectionOptions,
@@ -111,11 +129,11 @@ export function useEventsAcceptConnection<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsAcceptConnectionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsAcceptConnectionStatus401
-      | EventsAcceptConnectionStatus404
-      | EventsAcceptConnectionStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsAcceptConnectionStatus429
     >,
     EventsAcceptConnectionOptions,

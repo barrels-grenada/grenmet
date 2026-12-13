@@ -4,29 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsListIntentsOptions,
-  PaymentsListIntentsResponses,
-} from "../models/PaymentsListIntents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IntentStatus } from "../models/IntentStatus.js";
+import type { PaymentIntentListPublic } from "../models/PaymentIntentListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsListIntentsResponses = {
+  "200": PaymentIntentListPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/payments/org/intents`
  * @description Newest first, with optional status and source filters.
  * @summary List the organisation's payments
- * {@link /api/v1/payments/org/intents}
  */
 export function paymentsListIntents<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsListIntentsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        status?: IntentStatus | null;
+        source_type?: string | null;
+        source_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<PaymentsListIntentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PaymentsListIntentsResponses, ThrowOnError>>(
+    apiClient<PaymentsListIntentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/org/intents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PaymentsListIntentsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

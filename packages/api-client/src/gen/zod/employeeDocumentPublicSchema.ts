@@ -7,26 +7,96 @@ import * as z from "zod";
 import { documentCategorySchema } from "./documentCategorySchema.js";
 import { documentSensitivitySchema } from "./documentSensitivitySchema.js";
 
+/**
+ * EmployeeDocumentPublic
+ */
 export const employeeDocumentPublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Can Manage
+   */
   can_manage: z.boolean().optional().default(false),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * DocumentCategory
+   */
   category: documentCategorySchema,
+  /**
+   * DocumentSensitivity
+   */
   sensitivity: documentSensitivitySchema,
+  /**
+   * Title
+   */
   title: z.string().min(1).max(255),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Original Filename
+   */
   original_filename: z.string(),
+  /**
+   * Content Type
+   */
   content_type: z.string(),
+  /**
+   * Size Bytes
+   */
   size_bytes: z.int(),
-  issued_date: z.union([z.iso.date(), z.null()]).optional(),
-  expiry_date: z.union([z.iso.date(), z.null()]).optional(),
-  issuing_authority: z.union([z.string().max(255), z.null()]).optional(),
-  reference_number: z.union([z.string().max(120), z.null()]).optional(),
-  entity_type: z.union([z.string(), z.null()]).optional(),
-  entity_id: z.union([z.uuid(), z.null()]).optional(),
-  uploaded_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  archived_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Issued Date
+   */
+  issued_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Expiry Date
+   */
+  expiry_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Issuing Authority
+   */
+  issuing_authority: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  /**
+   * Reference Number
+   */
+  reference_number: z
+    .union([z.string().max(120), z.null().nullable()])
+    .optional(),
+  /**
+   * Entity Type
+   */
+  entity_type: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Entity Id
+   */
+  entity_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Uploaded By User Id
+   */
+  uploaded_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Archived At
+   */
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

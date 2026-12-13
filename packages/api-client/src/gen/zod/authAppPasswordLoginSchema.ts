@@ -10,29 +10,46 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppPasswordLoginPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * SessionLoginResponse
+ */
 export const authAppPasswordLoginStatus200Schema = sessionLoginResponseSchema;
 
-export const authAppPasswordLoginStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPasswordLoginStatus400Schema = apiErrorSchema;
 
-export const authAppPasswordLoginStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPasswordLoginStatus403Schema = apiErrorSchema;
 
-export const authAppPasswordLoginStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPasswordLoginStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAppPasswordLoginStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authapppasswordlogin
+ */
 export const authAppPasswordLoginStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,8 +69,11 @@ export const authAppPasswordLoginErrorSchema = z.union([
   authAppPasswordLoginStatus503Schema,
 ]);
 
+/**
+ * AppPasswordLogin
+ */
 export const authAppPasswordLoginBodySchema = appPasswordLoginSchema;
 
 export const authAppPasswordLoginPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppPasswordLoginPathAppSchema,
 });

@@ -5,7 +5,6 @@
 
 /**
  * @description Only the fields sent change.
- * @type object
  */
 export type IncidentCategoryUpdate = {
   name?: string | null;

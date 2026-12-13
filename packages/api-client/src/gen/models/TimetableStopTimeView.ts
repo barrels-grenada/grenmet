@@ -6,7 +6,6 @@
 export type TimetableStopTimeView = {
   /**
    * @description 1-based position of the stop on the trip
-   * @type integer
    */
   sequence: number;
   stopId: number;
@@ -14,7 +13,6 @@ export type TimetableStopTimeView = {
   time: string | null;
   /**
    * @description True when the time is stated for this stop; false when approximate
-   * @type boolean
    */
   timepoint: boolean;
 };

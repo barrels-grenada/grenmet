@@ -5,7 +5,6 @@
 
 /**
  * @description Tunable timings. Each event uses only the ones it lists as defaults.
- * @type object
  */
 export type NotificationParams = {
   remind_after_days?: number | null;

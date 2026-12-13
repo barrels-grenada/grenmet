@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListApiKeyScopesOptions,
-  OrganisationsListApiKeyScopesResponses,
-} from "../models/OrganisationsListApiKeyScopes.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyScopeCatalogue } from "../models/ApiKeyScopeCatalogue.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListApiKeyScopesResponses = {
+  "200": ApiKeyScopeCatalogue;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/org/api-key-scopes`
  * @description Every scope an API key can hold. Admins and owners only.
  * @summary List API key scopes
- * {@link /api/v1/organisations/org/api-key-scopes}
  */
 export function organisationsListApiKeyScopes<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsListApiKeyScopesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<OrganisationsListApiKeyScopesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsListApiKeyScopesResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsListApiKeyScopesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/org/api-key-scopes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsListApiKeyScopesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -3,34 +3,71 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  WxproductsPublicProductPdfOptions,
-  WxproductsPublicProductPdfResponses,
-} from "../models/WxproductsPublicProductPdf.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsPublicProductPdfResponses = {
+  "200": Blob;
+  "404": ProductFeedError;
+  "422": ValidationErrorResponse;
+  "503": ProductFeedError;
+};
+
+type WxproductsPublicProductPdfResponseHeaders = {
+  "200": {
+    "Content-Disposition"?: string;
+  };
+};
 
 /**
+ * `GET /api/v1/wxproducts/public/products/{product_id}/pdf`
  * @description Anonymous PDF of the product's published revision, the same sheet GMS issued, for its permanent page and feed entry. Stays available after the product expires; withdrawn or unknown products are 404. The rendered sheet is reused for repeat requests of the same published revision.
  * @summary Download a published weather product as PDF
- * {@link /api/v1/wxproducts/public/products/:product_id/pdf}
  */
 export function wxproductsPublicProductPdf<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsPublicProductPdfOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        product_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
-  RequestResult<WxproductsPublicProductPdfResponses, ThrowOnError>
+  RequestResultWithHeaders<
+    WxproductsPublicProductPdfResponses,
+    WxproductsPublicProductPdfResponseHeaders,
+    ThrowOnError
+  >
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      WxproductsPublicProductPdfResponses,
+      WxproductsPublicProductPdfResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      WxproductsPublicProductPdfResponses,
+      ThrowOnError,
+      WxproductsPublicProductPdfResponseHeaders
+    >({
       method: "GET",
       url: "/api/v1/wxproducts/public/products/{product_id}/pdf",
-      responseType: "blob",
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsPublicProductPdfResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

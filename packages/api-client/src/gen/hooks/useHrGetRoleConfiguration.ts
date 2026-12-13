@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetRoleConfiguration } from "../clients/hrGetRoleConfiguration.js";
-import type {
-  HrGetRoleConfigurationStatus200,
-  HrGetRoleConfigurationStatus401,
-  HrGetRoleConfigurationStatus403,
-  HrGetRoleConfigurationStatus404,
-  HrGetRoleConfigurationStatus409,
-  HrGetRoleConfigurationStatus422,
-} from "../models/HrGetRoleConfiguration.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleConfiguration } from "../models/RoleConfiguration.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetRoleConfigurationStatus200 = RoleConfiguration[];
 
 export const hrGetRoleConfigurationQueryKey = () =>
   [{ url: "/api/v1/hr/setup/roles" }] as const;
 
-type HrGetRoleConfigurationQueryKey = ReturnType<
+export type HrGetRoleConfigurationQueryKey = ReturnType<
   typeof hrGetRoleConfigurationQueryKey
 >;
 
 export function hrGetRoleConfigurationQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetRoleConfigurationQueryKey();
   return queryOptions<
     HrGetRoleConfigurationStatus200,
     ResponseErrorConfig<
-      | HrGetRoleConfigurationStatus401
-      | HrGetRoleConfigurationStatus403
-      | HrGetRoleConfigurationStatus404
-      | HrGetRoleConfigurationStatus409
-      | HrGetRoleConfigurationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrGetRoleConfigurationStatus200,
     typeof queryKey
@@ -58,9 +55,9 @@ export function hrGetRoleConfigurationQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/roles`
  * @description Review modular role permissions.
  * @summary Review modular role permissions
- * {@link /api/v1/hr/setup/roles}
  */
 export function useHrGetRoleConfiguration<
   TData = HrGetRoleConfigurationStatus200,
@@ -72,11 +69,7 @@ export function useHrGetRoleConfiguration<
       QueryObserverOptions<
         HrGetRoleConfigurationStatus200,
         ResponseErrorConfig<
-          | HrGetRoleConfigurationStatus401
-          | HrGetRoleConfigurationStatus403
-          | HrGetRoleConfigurationStatus404
-          | HrGetRoleConfigurationStatus409
-          | HrGetRoleConfigurationStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -84,7 +77,16 @@ export function useHrGetRoleConfiguration<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,15 +105,9 @@ export function useHrGetRoleConfiguration<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetRoleConfigurationStatus401
-      | HrGetRoleConfigurationStatus403
-      | HrGetRoleConfigurationStatus404
-      | HrGetRoleConfigurationStatus409
-      | HrGetRoleConfigurationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

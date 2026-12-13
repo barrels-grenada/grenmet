@@ -4,39 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsValidateAviationMessageOptions,
-  WxproductsValidateAviationMessageResponses,
-} from "../models/WxproductsValidateAviationMessage.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { AviationValidationRequest } from "../models/AviationValidationRequest.js";
+import type { AviationValidationResponse } from "../models/AviationValidationResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsValidateAviationMessageResponses = {
+  "200": AviationValidationResponse;
+  "401": ApiError;
+  "403": AuthoringError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/wxproducts/aviation/drafts/validate`
  * @description Checks the coded text against WMO-No. 306 FM 15/16/51 and ICAO Annex 3 coding rules. Findings are advisory: errors are code violations, warnings are reporting practice. Nothing is saved, issued or transmitted.
  * @summary Validate a coded METAR, SPECI or TAF
- * {@link /api/v1/wxproducts/aviation/drafts/validate}
  */
 export function wxproductsValidateAviationMessage<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsValidateAviationMessageOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AviationValidationRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsValidateAviationMessageResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsValidateAviationMessageResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsValidateAviationMessageResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxproducts/aviation/drafts/validate",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsValidateAviationMessageResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

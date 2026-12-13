@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * AppPublic
+ */
 export const appPublicSchema = z.object({
+  /**
+   * Key
+   */
   key: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Self Signup
+   */
   self_signup: z.boolean(),
+  /**
+   * Methods
+   */
   methods: z.array(z.string()),
 });

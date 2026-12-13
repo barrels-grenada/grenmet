@@ -11,16 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { webhooksOutRotateSecret } from "../clients/webhooksOutRotateSecret.js";
-import type {
-  WebhooksOutRotateSecretOptions,
-  WebhooksOutRotateSecretStatus200,
-  WebhooksOutRotateSecretStatus400,
-  WebhooksOutRotateSecretStatus401,
-  WebhooksOutRotateSecretStatus403,
-  WebhooksOutRotateSecretStatus404,
-  WebhooksOutRotateSecretStatus409,
-  WebhooksOutRotateSecretStatus422,
-} from "../models/WebhooksOutRotateSecret.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookEndpointCreated } from "../models/WebhookEndpointCreated.js";
+
+type WebhooksOutRotateSecretOptions = {
+  body?: never;
+  path: {
+    endpoint_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const webhooksOutRotateSecretMutationKey = () =>
   [
@@ -29,19 +32,17 @@ export const webhooksOutRotateSecretMutationKey = () =>
 
 export function webhooksOutRotateSecretMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = webhooksOutRotateSecretMutationKey();
   return mutationOptions<
-    WebhooksOutRotateSecretStatus200,
+    WebhookEndpointCreated,
     ResponseErrorConfig<
-      | WebhooksOutRotateSecretStatus400
-      | WebhooksOutRotateSecretStatus401
-      | WebhooksOutRotateSecretStatus403
-      | WebhooksOutRotateSecretStatus404
-      | WebhooksOutRotateSecretStatus409
-      | WebhooksOutRotateSecretStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutRotateSecretOptions,
     TContext
@@ -59,27 +60,31 @@ export function webhooksOutRotateSecretMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/webhooks-out/org/endpoints/{endpoint_id}/rotate-secret`
  * @description Issues a new secret, shown once. The old secret stops signing immediately.
  * @summary Rotate a webhook signing secret
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id/rotate-secret}
  */
 export function useWebhooksOutRotateSecret<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WebhooksOutRotateSecretStatus200,
+      WebhookEndpointCreated,
       ResponseErrorConfig<
-        | WebhooksOutRotateSecretStatus400
-        | WebhooksOutRotateSecretStatus401
-        | WebhooksOutRotateSecretStatus403
-        | WebhooksOutRotateSecretStatus404
-        | WebhooksOutRotateSecretStatus409
-        | WebhooksOutRotateSecretStatus422
+        ApiError | ApiError | ApiError | ApiError | ApiError | unknown
       >,
       WebhooksOutRotateSecretOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +96,18 @@ export function useWebhooksOutRotateSecret<TContext>(
   const baseOptions = webhooksOutRotateSecretMutationOptions(
     config
   ) as UseMutationOptions<
-    WebhooksOutRotateSecretStatus200,
+    WebhookEndpointCreated,
     ResponseErrorConfig<
-      | WebhooksOutRotateSecretStatus400
-      | WebhooksOutRotateSecretStatus401
-      | WebhooksOutRotateSecretStatus403
-      | WebhooksOutRotateSecretStatus404
-      | WebhooksOutRotateSecretStatus409
-      | WebhooksOutRotateSecretStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutRotateSecretOptions,
     TContext
   >;
 
   return useMutation<
-    WebhooksOutRotateSecretStatus200,
+    WebhookEndpointCreated,
     ResponseErrorConfig<
-      | WebhooksOutRotateSecretStatus400
-      | WebhooksOutRotateSecretStatus401
-      | WebhooksOutRotateSecretStatus403
-      | WebhooksOutRotateSecretStatus404
-      | WebhooksOutRotateSecretStatus409
-      | WebhooksOutRotateSecretStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutRotateSecretOptions,
     TContext
@@ -124,14 +119,9 @@ export function useWebhooksOutRotateSecret<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WebhooksOutRotateSecretStatus200,
+    WebhookEndpointCreated,
     ResponseErrorConfig<
-      | WebhooksOutRotateSecretStatus400
-      | WebhooksOutRotateSecretStatus401
-      | WebhooksOutRotateSecretStatus403
-      | WebhooksOutRotateSecretStatus404
-      | WebhooksOutRotateSecretStatus409
-      | WebhooksOutRotateSecretStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutRotateSecretOptions,
     TContext

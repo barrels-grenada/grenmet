@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const capPublishActionSchema = z
-  .object({
-    note: z.union([z.string().max(2000), z.null()]).optional(),
-    confirm_imported: z.boolean().optional().default(false),
-  })
-  .describe(
-    "Publish request. An imported alert needs ``confirm_imported`` (409 without it)."
-  );
+/**
+ * CapPublishAction
+ * Publish request. An imported alert needs ``confirm_imported`` (409 without it).
+ */
+export const capPublishActionSchema = z.object({
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Confirm Imported
+   */
+  confirm_imported: z.boolean().optional().default(false),
+});

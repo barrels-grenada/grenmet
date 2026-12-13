@@ -7,7 +7,6 @@ export type MembershipGrantCreate = {
   /**
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   role_key: string;
   expires_at?: string | null;

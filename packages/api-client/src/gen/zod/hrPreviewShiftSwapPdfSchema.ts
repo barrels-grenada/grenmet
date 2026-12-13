@@ -10,22 +10,45 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrPreviewShiftSwapPdfStatus200Schema = z.instanceof(Blob);
 
-export const hrPreviewShiftSwapPdfStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewShiftSwapPdfStatus400Schema = apiErrorSchema;
 
-export const hrPreviewShiftSwapPdfStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewShiftSwapPdfStatus401Schema = apiErrorSchema;
 
-export const hrPreviewShiftSwapPdfStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewShiftSwapPdfStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrPreviewShiftSwapPdfStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
+
+export const hrPreviewShiftSwapPdfStatus200HeadersSchema = z.object({
+  /**
+   * Always `private, no-store`.
+   */
+  "Cache-Control": z.string().optional(),
+  /**
+   * RFC 6266 `filename` and `filename*` for download and print.
+   */
+  "Content-Disposition": z.string().optional(),
+  /**
+   * Always `nosniff`.
+   */
+  "X-Content-Type-Options": z.string().optional(),
+});
 
 export const hrPreviewShiftSwapPdfResponseSchema =
   hrPreviewShiftSwapPdfStatus200Schema;
@@ -37,4 +60,7 @@ export const hrPreviewShiftSwapPdfErrorSchema = z.union([
   hrPreviewShiftSwapPdfStatus422Schema,
 ]);
 
+/**
+ * ShiftSwapRequestCreate
+ */
 export const hrPreviewShiftSwapPdfBodySchema = shiftSwapRequestCreateSchema;

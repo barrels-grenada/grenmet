@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * Message
+ */
 export const messageSchema = z.object({
+  /**
+   * Message
+   */
   message: z.string(),
 });

@@ -9,44 +9,62 @@ import { incidentPartyCreateSchema } from "./incidentPartyCreateSchema.js";
 import { incidentPartyPublicSchema } from "./incidentPartyPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Incident Id
+ */
 export const incidentsCreatePartyPathIncidentIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsCreatePartyHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const incidentsCreatePartyStatus201Schema =
-  incidentPartyPublicSchema.describe(
-    "``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer\nholds ``incidents.incidents.private``."
-  );
+/**
+ * IncidentPartyPublic
+ * ``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer
+ * holds ``incidents.incidents.private``.
+ */
+export const incidentsCreatePartyStatus201Schema = incidentPartyPublicSchema;
 
-export const incidentsCreatePartyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreatePartyStatus400Schema = apiErrorSchema;
 
-export const incidentsCreatePartyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreatePartyStatus401Schema = apiErrorSchema;
 
-export const incidentsCreatePartyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreatePartyStatus403Schema = apiErrorSchema;
 
-export const incidentsCreatePartyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreatePartyStatus404Schema = apiErrorSchema;
 
-export const incidentsCreatePartyStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreatePartyStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const incidentsCreatePartyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const incidentsCreatePartyResponseSchema =
   incidentsCreatePartyStatus201Schema;
@@ -60,17 +78,16 @@ export const incidentsCreatePartyErrorSchema = z.union([
   incidentsCreatePartyStatus422Schema,
 ]);
 
+/**
+ * IncidentPartyCreate
+ */
 export const incidentsCreatePartyBodySchema = incidentPartyCreateSchema;
 
 export const incidentsCreatePartyPathSchema = z.object({
-  incident_id: z.string(),
+  incident_id: incidentsCreatePartyPathIncidentIdSchema,
 });
 
 export const incidentsCreatePartyHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsCreatePartyHeaderXBarrelsOrganisationSchema,
 });

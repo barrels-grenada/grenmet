@@ -7,20 +7,15 @@ import type { RoleAssignmentScope } from "./RoleAssignmentScope.js";
 
 export type UserRoleAssignmentCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   role_id: string;
   /**
    * @default 'SELF'
-   * @type string | undefined
    */
   scope?: RoleAssignmentScope;
   department_id?: string | null;

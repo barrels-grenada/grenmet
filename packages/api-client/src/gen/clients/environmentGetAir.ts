@@ -4,28 +4,42 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EnvironmentGetAirOptions,
-  EnvironmentGetAirResponses,
-} from "../models/EnvironmentGetAir.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AirResponse } from "../models/AirResponse.js";
+import type { EnvironmentGetMarineParametersSchemaEnum } from "../models/EnvironmentGetMarineParametersSchemaEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EnvironmentGetAirResponses = {
+  "200": AirResponse;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/environment/air`
  * @description Public. UV index (step-mean) and dust aerosol optical depth at 550 nm from the Copernicus Atmosphere Monitoring Service global forecast. External data, not a GMS product. `available` is false when CAMS credentials are unset or nothing has been fetched.
  * @summary UV index and Saharan dust forecast for a Grenada point
- * {@link /api/v1/environment/air}
  */
 export function environmentGetAir<ThrowOnError extends boolean = true>(
-  options: Options<EnvironmentGetAirOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        point?: EnvironmentGetMarineParametersSchemaEnum;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EnvironmentGetAirResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EnvironmentGetAirResponses, ThrowOnError>>(
+    apiClient<EnvironmentGetAirResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/environment/air",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EnvironmentGetAirResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

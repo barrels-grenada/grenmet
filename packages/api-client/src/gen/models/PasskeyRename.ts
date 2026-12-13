@@ -7,7 +7,6 @@ export type PasskeyRename = {
   /**
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   nickname: string;
 };

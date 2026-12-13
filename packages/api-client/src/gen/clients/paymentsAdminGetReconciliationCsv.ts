@@ -4,36 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsAdminGetReconciliationCsvOptions,
-  PaymentsAdminGetReconciliationCsvResponses,
-} from "../models/PaymentsAdminGetReconciliationCsv.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminGetReconciliationCsvResponses = {
+  "200": string;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/payments/admin/reconciliation.csv`
  * @description Needs `payments.admin.read` (superusers hold it). The reconciliation report as a spreadsheet-ready CSV download.
  * @summary Export the reconciliation as CSV
- * {@link /api/v1/payments/admin/reconciliation.csv}
  */
 export function paymentsAdminGetReconciliationCsv<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<PaymentsAdminGetReconciliationCsvOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        start_date: string;
+        end_date: string;
+        organisation_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<PaymentsAdminGetReconciliationCsvResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsAdminGetReconciliationCsvResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsAdminGetReconciliationCsvResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/admin/reconciliation.csv",
-      security: [{ type: "oauth2" }],
-      responseType: "text",
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsAdminGetReconciliationCsvResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

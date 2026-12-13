@@ -11,33 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetStaffMe } from "../clients/authGetStaffMe.js";
-import type {
-  AuthGetStaffMeStatus200,
-  AuthGetStaffMeStatus401,
-  AuthGetStaffMeStatus403,
-  AuthGetStaffMeStatus422,
-} from "../models/AuthGetStaffMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StaffMePublic } from "../models/StaffMePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authGetStaffMeQueryKey = () =>
   [{ url: "/api/v1/auth/staff/me" }] as const;
 
-type AuthGetStaffMeQueryKey = ReturnType<typeof authGetStaffMeQueryKey>;
+export type AuthGetStaffMeQueryKey = ReturnType<typeof authGetStaffMeQueryKey>;
 
 export function authGetStaffMeQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetStaffMeQueryKey();
   return queryOptions<
-    AuthGetStaffMeStatus200,
-    ResponseErrorConfig<
-      | AuthGetStaffMeStatus401
-      | AuthGetStaffMeStatus403
-      | AuthGetStaffMeStatus422
-    >,
-    AuthGetStaffMeStatus200,
+    StaffMePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    StaffMePublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +49,36 @@ export function authGetStaffMeQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/staff/me`
  * @description Return the current user if the access token passes the staff gate (approval and privileged two-step verification), with the admin console permission keys they hold (`console_keys`; a superuser holds all of them). The admin app uses the keys to show each page only to the people whose key opens it; every console route still checks its own permission.
  * @summary Check the staff gate
- * {@link /api/v1/auth/staff/me}
  */
 export function useAuthGetStaffMe<
-  TData = AuthGetStaffMeStatus200,
-  TQueryData = AuthGetStaffMeStatus200,
+  TData = StaffMePublic,
+  TQueryData = StaffMePublic,
   TQueryKey extends QueryKey = AuthGetStaffMeQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetStaffMeStatus200,
-        ResponseErrorConfig<
-          | AuthGetStaffMeStatus401
-          | AuthGetStaffMeStatus403
-          | AuthGetStaffMeStatus422
-        >,
+        StaffMePublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +95,8 @@ export function useAuthGetStaffMe<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthGetStaffMeStatus401
-      | AuthGetStaffMeStatus403
-      | AuthGetStaffMeStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

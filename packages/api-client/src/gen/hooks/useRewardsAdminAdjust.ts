@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsAdminAdjust } from "../clients/rewardsAdminAdjust.js";
-import type {
-  RewardsAdminAdjustOptions,
-  RewardsAdminAdjustStatus201,
-  RewardsAdminAdjustStatus400,
-  RewardsAdminAdjustStatus401,
-  RewardsAdminAdjustStatus403,
-  RewardsAdminAdjustStatus404,
-  RewardsAdminAdjustStatus409,
-  RewardsAdminAdjustStatus422,
-} from "../models/RewardsAdminAdjust.js";
+import type { AdjustmentCreate } from "../models/AdjustmentCreate.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardEntryPublic } from "../models/RewardEntryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsAdminAdjustOptions = {
+  body: AdjustmentCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const rewardsAdminAdjustMutationKey = () =>
   [{ url: "/api/v1/rewards/admin/adjustments" }] as const;
 
 export function rewardsAdminAdjustMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsAdminAdjustMutationKey();
   return mutationOptions<
-    RewardsAdminAdjustStatus201,
+    RewardEntryPublic,
     ResponseErrorConfig<
-      | RewardsAdminAdjustStatus400
-      | RewardsAdminAdjustStatus401
-      | RewardsAdminAdjustStatus403
-      | RewardsAdminAdjustStatus404
-      | RewardsAdminAdjustStatus409
-      | RewardsAdminAdjustStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsAdminAdjustOptions,
     TContext
@@ -56,27 +60,36 @@ export function rewardsAdminAdjustMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/admin/adjustments`
  * @description Audited manual correction with a required reason. It cannot take a card below zero.
  * @summary Adjust an account's stamps
- * {@link /api/v1/rewards/admin/adjustments}
  */
 export function useRewardsAdminAdjust<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsAdminAdjustStatus201,
+      RewardEntryPublic,
       ResponseErrorConfig<
-        | RewardsAdminAdjustStatus400
-        | RewardsAdminAdjustStatus401
-        | RewardsAdminAdjustStatus403
-        | RewardsAdminAdjustStatus404
-        | RewardsAdminAdjustStatus409
-        | RewardsAdminAdjustStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsAdminAdjustOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useRewardsAdminAdjust<TContext>(
   const baseOptions = rewardsAdminAdjustMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsAdminAdjustStatus201,
+    RewardEntryPublic,
     ResponseErrorConfig<
-      | RewardsAdminAdjustStatus400
-      | RewardsAdminAdjustStatus401
-      | RewardsAdminAdjustStatus403
-      | RewardsAdminAdjustStatus404
-      | RewardsAdminAdjustStatus409
-      | RewardsAdminAdjustStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsAdminAdjustOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsAdminAdjustStatus201,
+    RewardEntryPublic,
     ResponseErrorConfig<
-      | RewardsAdminAdjustStatus400
-      | RewardsAdminAdjustStatus401
-      | RewardsAdminAdjustStatus403
-      | RewardsAdminAdjustStatus404
-      | RewardsAdminAdjustStatus409
-      | RewardsAdminAdjustStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsAdminAdjustOptions,
     TContext
@@ -121,14 +134,14 @@ export function useRewardsAdminAdjust<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsAdminAdjustStatus201,
+    RewardEntryPublic,
     ResponseErrorConfig<
-      | RewardsAdminAdjustStatus400
-      | RewardsAdminAdjustStatus401
-      | RewardsAdminAdjustStatus403
-      | RewardsAdminAdjustStatus404
-      | RewardsAdminAdjustStatus409
-      | RewardsAdminAdjustStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsAdminAdjustOptions,
     TContext

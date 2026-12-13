@@ -4,29 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthSignInVerifyOptions,
-  AuthSignInVerifyResponses,
-} from "../models/AuthSignInVerify.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeySignInVerify } from "../models/PasskeySignInVerify.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSignInVerifyResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/sign-in/verify`
  * @description Intentionally public: the signed assertion is the proof. Opens the same account session as an emailed-code sign-in. A wrong origin, wrong relying party, replayed or expired challenge, another browser's token, missing user verification, a passkey that is unknown, disabled or outside the pilot, and a sign count going backwards all give the same 400. An account with two-step verification on whose passkey does not stand in for it also sends totp_code.
  * @summary Sign in with a passkey
- * {@link /api/v1/auth/passkeys/sign-in/verify}
  */
 export function authSignInVerify<ThrowOnError extends boolean = true>(
-  options: Options<AuthSignInVerifyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PasskeySignInVerify;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthSignInVerifyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthSignInVerifyResponses, ThrowOnError>>(
+    apiClient<AuthSignInVerifyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/sign-in/verify",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthSignInVerifyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

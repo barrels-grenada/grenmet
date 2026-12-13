@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsClaimGuestBookings } from "../clients/bookingsClaimGuestBookings.js";
-import type {
-  BookingsClaimGuestBookingsOptions,
-  BookingsClaimGuestBookingsStatus200,
-  BookingsClaimGuestBookingsStatus401,
-  BookingsClaimGuestBookingsStatus403,
-  BookingsClaimGuestBookingsStatus422,
-  BookingsClaimGuestBookingsStatus429,
-} from "../models/BookingsClaimGuestBookings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingClaimCreate } from "../models/BookingClaimCreate.js";
+import type { BookingClaimResult } from "../models/BookingClaimResult.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsClaimGuestBookingsStatus429 = ApiError | ErrorMessage;
+
+type BookingsClaimGuestBookingsOptions = {
+  body: BookingClaimCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsClaimGuestBookingsMutationKey = () =>
   [{ url: "/api/v1/bookings/me/claim" }] as const;
 
 export function bookingsClaimGuestBookingsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsClaimGuestBookingsMutationKey();
   return mutationOptions<
-    BookingsClaimGuestBookingsStatus200,
+    BookingClaimResult,
     ResponseErrorConfig<
-      | BookingsClaimGuestBookingsStatus401
-      | BookingsClaimGuestBookingsStatus403
-      | BookingsClaimGuestBookingsStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsClaimGuestBookingsStatus429
     >,
     BookingsClaimGuestBookingsOptions,
@@ -52,25 +61,34 @@ export function bookingsClaimGuestBookingsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/me/claim`
  * @description Links the business contacts behind the chosen bookings to the signed-in account, so they appear in `GET /bookings/me/bookings`. Only a contact whose address is the account's verified email can be linked; a contact that is erased, unlinked by an email change, left by a deleted account or held by another account is refused, never merged or relinked. The answer has one outcome per distinct booking id, in first-occurrence order (a repeated id answers once: `[A, B, A]` returns two results), each `claimed`, `already_claimed` or `not_claimable`; a refusal gives no reason and an unknown id answers the same, so nothing about other people is revealed. Idempotent: claiming twice changes nothing the second time. Claiming one booking links the business's record, so its other bookings under the same address follow. Audited. 403 `email_verification_required` while the email is unverified.
  * @summary Claim guest bookings
- * {@link /api/v1/bookings/me/claim}
  */
 export function useBookingsClaimGuestBookings<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsClaimGuestBookingsStatus200,
+      BookingClaimResult,
       ResponseErrorConfig<
-        | BookingsClaimGuestBookingsStatus401
-        | BookingsClaimGuestBookingsStatus403
-        | BookingsClaimGuestBookingsStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | BookingsClaimGuestBookingsStatus429
       >,
       BookingsClaimGuestBookingsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useBookingsClaimGuestBookings<TContext>(
   const baseOptions = bookingsClaimGuestBookingsMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsClaimGuestBookingsStatus200,
+    BookingClaimResult,
     ResponseErrorConfig<
-      | BookingsClaimGuestBookingsStatus401
-      | BookingsClaimGuestBookingsStatus403
-      | BookingsClaimGuestBookingsStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsClaimGuestBookingsStatus429
     >,
     BookingsClaimGuestBookingsOptions,
@@ -94,11 +112,11 @@ export function useBookingsClaimGuestBookings<TContext>(
   >;
 
   return useMutation<
-    BookingsClaimGuestBookingsStatus200,
+    BookingClaimResult,
     ResponseErrorConfig<
-      | BookingsClaimGuestBookingsStatus401
-      | BookingsClaimGuestBookingsStatus403
-      | BookingsClaimGuestBookingsStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsClaimGuestBookingsStatus429
     >,
     BookingsClaimGuestBookingsOptions,
@@ -111,11 +129,11 @@ export function useBookingsClaimGuestBookings<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsClaimGuestBookingsStatus200,
+    BookingClaimResult,
     ResponseErrorConfig<
-      | BookingsClaimGuestBookingsStatus401
-      | BookingsClaimGuestBookingsStatus403
-      | BookingsClaimGuestBookingsStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsClaimGuestBookingsStatus429
     >,
     BookingsClaimGuestBookingsOptions,

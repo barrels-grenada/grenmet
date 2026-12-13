@@ -6,16 +6,46 @@
 import * as z from "zod";
 import { payBasisSchema } from "./payBasisSchema.js";
 
+/**
+ * EmployeeBasicPayCreate
+ */
 export const employeeBasicPayCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * PayBasis
+   */
   pay_basis: payBasisSchema,
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int().max(100000000).gt(0),
+  /**
+   * Standard Monthly Hours
+   */
   standard_monthly_hours: z.union([z.number().max(744).gt(0), z.string()]),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  reason: z.union([z.string().max(300), z.null()]).optional(),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string().max(300), z.null().nullable()]).optional(),
+  /**
+   * Calendar Override Reason
+   */
   calendar_override_reason: z
-    .union([z.string().min(3).max(300), z.null()])
+    .union([z.string().min(3).max(300), z.null().nullable()])
     .optional(),
 });

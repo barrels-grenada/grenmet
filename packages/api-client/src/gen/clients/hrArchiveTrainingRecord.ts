@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrArchiveTrainingRecordOptions,
-  HrArchiveTrainingRecordResponses,
-} from "../models/HrArchiveTrainingRecord.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TrainingArchiveInput } from "../models/TrainingArchiveInput.js";
+import type { TrainingRecordPublic } from "../models/TrainingRecordPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrArchiveTrainingRecordResponses = {
+  "200": TrainingRecordPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/training-records/{record_id}/archive`
  * @description Retains history and records an archive reason. Corrections are entered as replacement records.
  * @summary Archive an incorrect training record
- * {@link /api/v1/hr/training-records/:record_id/archive}
  */
 export function hrArchiveTrainingRecord<ThrowOnError extends boolean = true>(
-  options: Options<HrArchiveTrainingRecordOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TrainingArchiveInput;
+      path: {
+        record_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrArchiveTrainingRecordResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrArchiveTrainingRecordResponses, ThrowOnError>
+  >(
+    apiClient<HrArchiveTrainingRecordResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/training-records/{record_id}/archive",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrArchiveTrainingRecordResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

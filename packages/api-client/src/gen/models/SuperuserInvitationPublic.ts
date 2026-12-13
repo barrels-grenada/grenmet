@@ -5,24 +5,18 @@
 
 export type SuperuserInvitationPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   email: string;
   reason: string;
   invited_by_user_id: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
 };

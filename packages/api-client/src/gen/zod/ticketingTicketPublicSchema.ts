@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { ticketingTicketStatusSchema } from "./ticketingTicketStatusSchema.js";
 
+/**
+ * TicketingTicketPublic
+ */
 export const ticketingTicketPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Printed Number
+   */
   printed_number: z.string(),
+  /**
+   * TicketingTicketStatus
+   */
   status: ticketingTicketStatusSchema,
-  admitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  admitted_gate: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Admitted At
+   */
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Admitted Gate
+   */
+  admitted_gate: z.union([z.string(), z.null().nullable()]).optional(),
 });

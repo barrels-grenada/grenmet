@@ -10,35 +10,54 @@ import { timesheetApproveRequestSchema } from "./timesheetApproveRequestSchema.j
 import { timesheetPublicSchema } from "./timesheetPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Timesheet Id
+ */
 export const hrApproveTimesheetPathTimesheetIdSchema = z.uuid();
 
+/**
+ * TimesheetPublic
+ */
 export const hrApproveTimesheetStatus200Schema = timesheetPublicSchema;
 
-export const hrApproveTimesheetStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveTimesheetStatus400Schema = apiErrorSchema;
 
-export const hrApproveTimesheetStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveTimesheetStatus401Schema = apiErrorSchema;
 
-export const hrApproveTimesheetStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveTimesheetStatus403Schema = apiErrorSchema;
 
-export const hrApproveTimesheetStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrApproveTimesheetStatus404Schema = apiErrorSchema;
 
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
 export const hrApproveTimesheetStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+  rosterRuleWarningsErrorPublicSchema;
 
-export const hrApproveTimesheetStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrApproveTimesheetStatus422Schema = validationErrorResponseSchema;
 
 export const hrApproveTimesheetResponseSchema =
   hrApproveTimesheetStatus200Schema;
@@ -52,10 +71,13 @@ export const hrApproveTimesheetErrorSchema = z.union([
   hrApproveTimesheetStatus422Schema,
 ]);
 
+/**
+ * TimesheetApproveRequest
+ */
 export const hrApproveTimesheetBodySchema = timesheetApproveRequestSchema
   .optional()
   .default({});
 
 export const hrApproveTimesheetPathSchema = z.object({
-  timesheet_id: z.uuid(),
+  timesheet_id: hrApproveTimesheetPathTimesheetIdSchema,
 });

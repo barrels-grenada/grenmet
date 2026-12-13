@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListGallery } from "../clients/bookingsListGallery.js";
-import type {
-  BookingsListGalleryOptions,
-  BookingsListGalleryStatus200,
-  BookingsListGalleryStatus400,
-  BookingsListGalleryStatus401,
-  BookingsListGalleryStatus403,
-  BookingsListGalleryStatus404,
-  BookingsListGalleryStatus422,
-} from "../models/BookingsListGallery.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingGalleryPhotoPublic } from "../models/BookingGalleryPhotoPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const bookingsListGalleryQueryKey = () =>
-  [{ url: "/api/v1/bookings/org/gallery" }] as const;
+type BookingsListGalleryOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type BookingsListGalleryQueryKey = ReturnType<
+type BookingsListGalleryStatus200 = BookingGalleryPhotoPublic[];
+
+export const bookingsListGalleryQueryKey = ({
+  headers,
+}: Omit<BookingsListGalleryOptions, "headers"> & {
+  headers?: BookingsListGalleryOptions["headers"];
+} = {}) => [{ url: "/api/v1/bookings/org/gallery" }] as const;
+
+export type BookingsListGalleryQueryKey = ReturnType<
   typeof bookingsListGalleryQueryKey
 >;
 
 export function bookingsListGalleryQueryOptions(
   { headers }: BookingsListGalleryOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsListGalleryQueryKey();
+  const queryKey = bookingsListGalleryQueryKey({ headers });
   return queryOptions<
     BookingsListGalleryStatus200,
     ResponseErrorConfig<
-      | BookingsListGalleryStatus400
-      | BookingsListGalleryStatus401
-      | BookingsListGalleryStatus403
-      | BookingsListGalleryStatus404
-      | BookingsListGalleryStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BookingsListGalleryStatus200,
     typeof queryKey
@@ -61,9 +69,9 @@ export function bookingsListGalleryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/gallery`
  * @description The photographs of the business's work, in the order it arranged them.
  * @summary List my gallery photographs
- * {@link /api/v1/bookings/org/gallery}
  */
 export function useBookingsListGallery<
   TData = BookingsListGalleryStatus200,
@@ -82,11 +90,7 @@ export function useBookingsListGallery<
       QueryObserverOptions<
         BookingsListGalleryStatus200,
         ResponseErrorConfig<
-          | BookingsListGalleryStatus400
-          | BookingsListGalleryStatus401
-          | BookingsListGalleryStatus403
-          | BookingsListGalleryStatus404
-          | BookingsListGalleryStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useBookingsListGallery<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,7 +116,8 @@ export function useBookingsListGallery<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? bookingsListGalleryQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? bookingsListGalleryQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -115,15 +129,9 @@ export function useBookingsListGallery<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListGalleryStatus400
-      | BookingsListGalleryStatus401
-      | BookingsListGalleryStatus403
-      | BookingsListGalleryStatus404
-      | BookingsListGalleryStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

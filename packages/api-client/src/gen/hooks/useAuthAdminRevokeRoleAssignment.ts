@@ -11,14 +11,17 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminRevokeRoleAssignment } from "../clients/authAdminRevokeRoleAssignment.js";
-import type {
-  AuthAdminRevokeRoleAssignmentOptions,
-  AuthAdminRevokeRoleAssignmentStatus204,
-  AuthAdminRevokeRoleAssignmentStatus401,
-  AuthAdminRevokeRoleAssignmentStatus403,
-  AuthAdminRevokeRoleAssignmentStatus404,
-  AuthAdminRevokeRoleAssignmentStatus422,
-} from "../models/AuthAdminRevokeRoleAssignment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminRevokeRoleAssignmentOptions = {
+  body?: never;
+  path: {
+    assignment_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminRevokeRoleAssignmentMutationKey = () =>
   [{ url: "/api/v1/auth/admin/role-assignments/:assignment_id" }] as const;
@@ -27,17 +30,17 @@ export function authAdminRevokeRoleAssignmentMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminRevokeRoleAssignmentMutationKey();
   return mutationOptions<
-    AuthAdminRevokeRoleAssignmentStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthAdminRevokeRoleAssignmentStatus401
-      | AuthAdminRevokeRoleAssignmentStatus403
-      | AuthAdminRevokeRoleAssignmentStatus404
-      | AuthAdminRevokeRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminRevokeRoleAssignmentOptions,
     TContext
@@ -54,25 +57,31 @@ export function authAdminRevokeRoleAssignmentMutationOptions<
 }
 
 /**
+ * `DELETE /api/v1/auth/admin/role-assignments/{assignment_id}`
  * @description Revoke any assignment. Superuser with an authenticator only. Audited as role_revoke.
  * @summary Revoke an organisation role assignment
- * {@link /api/v1/auth/admin/role-assignments/:assignment_id}
  */
 export function useAuthAdminRevokeRoleAssignment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminRevokeRoleAssignmentStatus204,
+      unknown,
       ResponseErrorConfig<
-        | AuthAdminRevokeRoleAssignmentStatus401
-        | AuthAdminRevokeRoleAssignmentStatus403
-        | AuthAdminRevokeRoleAssignmentStatus404
-        | AuthAdminRevokeRoleAssignmentStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthAdminRevokeRoleAssignmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,24 +93,18 @@ export function useAuthAdminRevokeRoleAssignment<TContext>(
   const baseOptions = authAdminRevokeRoleAssignmentMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminRevokeRoleAssignmentStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthAdminRevokeRoleAssignmentStatus401
-      | AuthAdminRevokeRoleAssignmentStatus403
-      | AuthAdminRevokeRoleAssignmentStatus404
-      | AuthAdminRevokeRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminRevokeRoleAssignmentOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminRevokeRoleAssignmentStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthAdminRevokeRoleAssignmentStatus401
-      | AuthAdminRevokeRoleAssignmentStatus403
-      | AuthAdminRevokeRoleAssignmentStatus404
-      | AuthAdminRevokeRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminRevokeRoleAssignmentOptions,
     TContext
@@ -113,12 +116,9 @@ export function useAuthAdminRevokeRoleAssignment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminRevokeRoleAssignmentStatus204,
+    unknown,
     ResponseErrorConfig<
-      | AuthAdminRevokeRoleAssignmentStatus401
-      | AuthAdminRevokeRoleAssignmentStatus403
-      | AuthAdminRevokeRoleAssignmentStatus404
-      | AuthAdminRevokeRoleAssignmentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminRevokeRoleAssignmentOptions,
     TContext

@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { pictureSectionSchema } from "./pictureSectionSchema.js";
 
+/**
+ * OpsPicture
+ */
 export const opsPictureSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Generated At
+   */
   generated_at: z.iso.datetime(),
+  /**
+   * Sections
+   */
   sections: z.array(pictureSectionSchema),
 });

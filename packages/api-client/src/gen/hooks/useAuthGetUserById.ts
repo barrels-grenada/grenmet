@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetUserById } from "../clients/authGetUserById.js";
-import type {
-  AuthGetUserByIdOptions,
-  AuthGetUserByIdStatus200,
-  AuthGetUserByIdStatus401,
-  AuthGetUserByIdStatus403,
-  AuthGetUserByIdStatus422,
-} from "../models/AuthGetUserById.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetUserByIdOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authGetUserByIdQueryKey = ({
   path,
 }: Omit<AuthGetUserByIdOptions, "headers">) =>
   [{ url: "/api/v1/auth/users/:user_id", params: path }] as const;
 
-type AuthGetUserByIdQueryKey = ReturnType<typeof authGetUserByIdQueryKey>;
+export type AuthGetUserByIdQueryKey = ReturnType<
+  typeof authGetUserByIdQueryKey
+>;
 
 export function authGetUserByIdQueryOptions(
   { path }: AuthGetUserByIdOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetUserByIdQueryKey({ path });
   return queryOptions<
-    AuthGetUserByIdStatus200,
-    ResponseErrorConfig<
-      | AuthGetUserByIdStatus401
-      | AuthGetUserByIdStatus403
-      | AuthGetUserByIdStatus422
-    >,
-    AuthGetUserByIdStatus200,
+    UserPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    UserPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function authGetUserByIdQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/users/{user_id}`
  * @description Return yourself or a user within active management scope. Scoped managers cannot read platform administrator accounts.
  * @summary Get user by ID
- * {@link /api/v1/auth/users/:user_id}
  */
 export function useAuthGetUserById<
-  TData = AuthGetUserByIdStatus200,
-  TQueryData = AuthGetUserByIdStatus200,
+  TData = UserPublic,
+  TQueryData = UserPublic,
   TQueryKey extends QueryKey = AuthGetUserByIdQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useAuthGetUserById<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetUserByIdStatus200,
-        ResponseErrorConfig<
-          | AuthGetUserByIdStatus401
-          | AuthGetUserByIdStatus403
-          | AuthGetUserByIdStatus422
-        >,
+        UserPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,14 +119,8 @@ export function useAuthGetUserById<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthGetUserByIdStatus401
-      | AuthGetUserByIdStatus403
-      | AuthGetUserByIdStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

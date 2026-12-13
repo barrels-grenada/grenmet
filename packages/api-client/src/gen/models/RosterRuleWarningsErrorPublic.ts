@@ -10,7 +10,6 @@ import type { RuleViolationPublic } from "./RuleViolationPublic.js";
  * @description 409 body. An ordinary conflict carries only ``detail``. Roster rule
  * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
  * ``violations``; resend with ``rule_override_reason`` to save anyway.
- * @type object
  */
 export type RosterRuleWarningsErrorPublic = {
   detail: string;

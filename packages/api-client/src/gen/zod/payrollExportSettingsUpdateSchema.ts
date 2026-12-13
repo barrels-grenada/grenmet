@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * PayrollExportSettingsUpdate
+ */
 export const payrollExportSettingsUpdateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Bank Columns
+   */
   bank_columns: z.array(z.string()).min(1).max(20),
+  /**
+   * Gl Accounts
+   */
   gl_accounts: z.record(z.string(), z.string().max(60)),
 });

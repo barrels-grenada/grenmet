@@ -5,15 +5,48 @@
 
 import * as z from "zod";
 
+/**
+ * SaleLinePublic
+ */
 export const saleLinePublicSchema = z.object({
+  /**
+   * Line Number
+   */
   line_number: z.int(),
-  product_id: z.union([z.uuid(), z.null()]),
-  product_unit_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Product Id
+   */
+  product_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Product Unit Id
+   */
+  product_unit_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * Quantity
+   */
   quantity: z.int(),
+  /**
+   * Unit Price Minor
+   */
   unit_price_minor: z.int(),
-  catalogue_price_minor: z.union([z.int(), z.null()]),
+  /**
+   * Catalogue Price Minor
+   */
+  catalogue_price_minor: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Line Total Minor
+   */
   line_total_minor: z.int(),
+  /**
+   * Vat Rate Bp
+   */
   vat_rate_bp: z.int(),
+  /**
+   * Vat Minor
+   */
   vat_minor: z.int(),
 });

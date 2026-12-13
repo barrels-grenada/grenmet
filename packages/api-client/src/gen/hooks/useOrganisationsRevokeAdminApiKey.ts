@@ -11,14 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsRevokeAdminApiKey } from "../clients/organisationsRevokeAdminApiKey.js";
-import type {
-  OrganisationsRevokeAdminApiKeyOptions,
-  OrganisationsRevokeAdminApiKeyStatus200,
-  OrganisationsRevokeAdminApiKeyStatus401,
-  OrganisationsRevokeAdminApiKeyStatus403,
-  OrganisationsRevokeAdminApiKeyStatus404,
-  OrganisationsRevokeAdminApiKeyStatus422,
-} from "../models/OrganisationsRevokeAdminApiKey.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyPublic } from "../models/ApiKeyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsRevokeAdminApiKeyOptions = {
+  body?: never;
+  path: {
+    key_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsRevokeAdminApiKeyMutationKey = () =>
   [{ url: "/api/v1/organisations/admin/api-keys/:key_id/revoke" }] as const;
@@ -27,17 +31,17 @@ export function organisationsRevokeAdminApiKeyMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsRevokeAdminApiKeyMutationKey();
   return mutationOptions<
-    OrganisationsRevokeAdminApiKeyStatus200,
+    ApiKeyPublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeAdminApiKeyStatus401
-      | OrganisationsRevokeAdminApiKeyStatus403
-      | OrganisationsRevokeAdminApiKeyStatus404
-      | OrganisationsRevokeAdminApiKeyStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsRevokeAdminApiKeyOptions,
     TContext
@@ -54,25 +58,31 @@ export function organisationsRevokeAdminApiKeyMutationOptions<
 }
 
 /**
+ * `POST /api/v1/organisations/admin/api-keys/{key_id}/revoke`
  * @description Control plane, superuser only. Takes effect immediately; idempotent.
  * @summary Revoke any organisation's API key
- * {@link /api/v1/organisations/admin/api-keys/:key_id/revoke}
  */
 export function useOrganisationsRevokeAdminApiKey<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsRevokeAdminApiKeyStatus200,
+      ApiKeyPublic,
       ResponseErrorConfig<
-        | OrganisationsRevokeAdminApiKeyStatus401
-        | OrganisationsRevokeAdminApiKeyStatus403
-        | OrganisationsRevokeAdminApiKeyStatus404
-        | OrganisationsRevokeAdminApiKeyStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsRevokeAdminApiKeyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,24 +94,18 @@ export function useOrganisationsRevokeAdminApiKey<TContext>(
   const baseOptions = organisationsRevokeAdminApiKeyMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsRevokeAdminApiKeyStatus200,
+    ApiKeyPublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeAdminApiKeyStatus401
-      | OrganisationsRevokeAdminApiKeyStatus403
-      | OrganisationsRevokeAdminApiKeyStatus404
-      | OrganisationsRevokeAdminApiKeyStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsRevokeAdminApiKeyOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsRevokeAdminApiKeyStatus200,
+    ApiKeyPublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeAdminApiKeyStatus401
-      | OrganisationsRevokeAdminApiKeyStatus403
-      | OrganisationsRevokeAdminApiKeyStatus404
-      | OrganisationsRevokeAdminApiKeyStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsRevokeAdminApiKeyOptions,
     TContext
@@ -113,12 +117,9 @@ export function useOrganisationsRevokeAdminApiKey<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsRevokeAdminApiKeyStatus200,
+    ApiKeyPublic,
     ResponseErrorConfig<
-      | OrganisationsRevokeAdminApiKeyStatus401
-      | OrganisationsRevokeAdminApiKeyStatus403
-      | OrganisationsRevokeAdminApiKeyStatus404
-      | OrganisationsRevokeAdminApiKeyStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsRevokeAdminApiKeyOptions,
     TContext

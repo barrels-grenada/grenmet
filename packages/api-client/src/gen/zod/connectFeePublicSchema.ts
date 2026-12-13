@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ConnectFeePublic
+ */
 export const connectFeePublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Platform Fee Bps
+   */
   platform_fee_bps: z.int(),
 });

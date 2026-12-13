@@ -5,14 +5,29 @@
 
 import * as z from "zod";
 
-export const pictureItemPublicSchema = z
-  .object({
-    id: z.string(),
-    title: z.string(),
-    severity: z.string(),
-    occurred_at: z.iso.datetime(),
-    valid_until: z.union([z.iso.datetime(), z.null()]).optional(),
-  })
-  .describe(
-    "One thing in a section: a title and times only, never personal details."
-  );
+/**
+ * PictureItemPublic
+ * One thing in a section: a title and times only, never personal details.
+ */
+export const pictureItemPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Title
+   */
+  title: z.string(),
+  /**
+   * Severity
+   */
+  severity: z.string(),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.iso.datetime(),
+  /**
+   * Valid Until
+   */
+  valid_until: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

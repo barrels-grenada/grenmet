@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetRoleAssignmentsOptions,
-  AuthGetRoleAssignmentsResponses,
-} from "../models/AuthGetRoleAssignments.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentsPublic } from "../models/UserRoleAssignmentsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetRoleAssignmentsResponses = {
+  "200": UserRoleAssignmentsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/role-assignments`
  * @description Return role assignments, optionally filtered by user_id (within active user.roles.assign scope).
  * @summary List role assignments
- * {@link /api/v1/auth/role-assignments}
  */
 export function authGetRoleAssignments<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetRoleAssignmentsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        user_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthGetRoleAssignmentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthGetRoleAssignmentsResponses, ThrowOnError>
+  >(
+    apiClient<AuthGetRoleAssignmentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/role-assignments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetRoleAssignmentsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

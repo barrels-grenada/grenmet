@@ -4,31 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgGetLeaderboardOptions,
-  RewardsOrgGetLeaderboardResponses,
-} from "../models/RewardsOrgGetLeaderboard.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ChallengeMetric } from "../models/ChallengeMetric.js";
+import type { RewardsLeaderboardPublic } from "../models/RewardsLeaderboardPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgGetLeaderboardResponses = {
+  "200": RewardsLeaderboardPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/org/leaderboard`
  * @description The same opt-in, small-cohort-guarded board for my own organisation, aliases only. Answers 404 while its feature flag is off.
  * @summary My organisation's leaderboard
- * {@link /api/v1/rewards/org/leaderboard}
  */
 export function rewardsOrgGetLeaderboard<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgGetLeaderboardOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        metric?: ChallengeMetric;
+        limit?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsOrgGetLeaderboardResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgGetLeaderboardResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgGetLeaderboardResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/org/leaderboard",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOrgGetLeaderboardResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

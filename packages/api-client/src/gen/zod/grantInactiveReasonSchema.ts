@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 
-export const grantInactiveReasonSchema = z
-  .enum(["granter_inactive"])
-  .describe(
-    "Why a listed grant gives no access. Only set when the grant is not active (#1501)."
-  );
+/**
+ * GrantInactiveReason
+ * Why a listed grant gives no access. Only set when the grant is not active (#1501).
+ */
+export const grantInactiveReasonSchema = z.enum(["granter_inactive"]);

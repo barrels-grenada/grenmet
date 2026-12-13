@@ -8,12 +8,10 @@ import type { Environment } from "./Environment.js";
 /**
  * @description Who a flag is on for. Any matching rule includes the subject; the
  * environment allowlist (when not empty) gates all of them.
- * @type object
  */
 export type FeatureFlagAudience = {
   /**
    * @default false
-   * @type boolean | undefined
    */
   everyone?: boolean;
   organisation_ids?: string[];

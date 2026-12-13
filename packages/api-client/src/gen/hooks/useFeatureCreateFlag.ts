@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { featureCreateFlag } from "../clients/featureCreateFlag.js";
-import type {
-  FeatureCreateFlagOptions,
-  FeatureCreateFlagStatus201,
-  FeatureCreateFlagStatus401,
-  FeatureCreateFlagStatus403,
-  FeatureCreateFlagStatus409,
-  FeatureCreateFlagStatus422,
-} from "../models/FeatureCreateFlag.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagAdmin } from "../models/FeatureFlagAdmin.js";
+import type { FeatureFlagCreate } from "../models/FeatureFlagCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureCreateFlagOptions = {
+  body: FeatureFlagCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const featureCreateFlagMutationKey = () =>
   [{ url: "/api/v1/feature-flags/admin" }] as const;
 
 export function featureCreateFlagMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = featureCreateFlagMutationKey();
   return mutationOptions<
-    FeatureCreateFlagStatus201,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureCreateFlagStatus401
-      | FeatureCreateFlagStatus403
-      | FeatureCreateFlagStatus409
-      | FeatureCreateFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureCreateFlagOptions,
     TContext
@@ -52,25 +55,31 @@ export function featureCreateFlagMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/feature-flags/admin`
  * @description Creates a flag, off by default. Enabling outside the local environment needs a success metric. Superuser only.
  * @summary Create a feature flag
- * {@link /api/v1/feature-flags/admin}
  */
 export function useFeatureCreateFlag<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      FeatureCreateFlagStatus201,
+      FeatureFlagAdmin,
       ResponseErrorConfig<
-        | FeatureCreateFlagStatus401
-        | FeatureCreateFlagStatus403
-        | FeatureCreateFlagStatus409
-        | FeatureCreateFlagStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       FeatureCreateFlagOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useFeatureCreateFlag<TContext>(
   const baseOptions = featureCreateFlagMutationOptions(
     config
   ) as UseMutationOptions<
-    FeatureCreateFlagStatus201,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureCreateFlagStatus401
-      | FeatureCreateFlagStatus403
-      | FeatureCreateFlagStatus409
-      | FeatureCreateFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureCreateFlagOptions,
     TContext
   >;
 
   return useMutation<
-    FeatureCreateFlagStatus201,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureCreateFlagStatus401
-      | FeatureCreateFlagStatus403
-      | FeatureCreateFlagStatus409
-      | FeatureCreateFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureCreateFlagOptions,
     TContext
@@ -111,12 +114,9 @@ export function useFeatureCreateFlag<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    FeatureCreateFlagStatus201,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureCreateFlagStatus401
-      | FeatureCreateFlagStatus403
-      | FeatureCreateFlagStatus409
-      | FeatureCreateFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     FeatureCreateFlagOptions,
     TContext

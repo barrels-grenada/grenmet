@@ -8,7 +8,6 @@ export type TimetableStopTimeInput = {
   time?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   timepoint?: boolean;
 };

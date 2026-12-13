@@ -5,18 +5,53 @@
 
 import * as z from "zod";
 
+/**
+ * PaymentReconciliationRowPublic
+ */
 export const paymentReconciliationRowPublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Opening Minor
+   */
   opening_minor: z.int(),
+  /**
+   * Charges Minor
+   */
   charges_minor: z.int(),
+  /**
+   * Refunds Minor
+   */
   refunds_minor: z.int(),
+  /**
+   * Fees Minor
+   */
   fees_minor: z.int(),
+  /**
+   * Adjustments Minor
+   */
   adjustments_minor: z.int(),
+  /**
+   * Payouts Minor
+   */
   payouts_minor: z.int(),
+  /**
+   * Closing Minor
+   */
   closing_minor: z.int(),
+  /**
+   * Intents Succeeded
+   */
   intents_succeeded: z.int(),
-  unmatched_intents: z
-    .int()
-    .describe("Succeeded intents in the period with no charge in the ledger."),
+  /**
+   * Unmatched Intents
+   * Succeeded intents in the period with no charge in the ledger.
+   */
+  unmatched_intents: z.int(),
 });

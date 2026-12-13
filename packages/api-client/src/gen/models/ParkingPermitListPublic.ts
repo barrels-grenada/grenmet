@@ -10,12 +10,10 @@ export type ParkingPermitListPublic = {
   count: number;
   /**
    * @default 1
-   * @type integer | undefined
    */
   page?: number;
   /**
    * @default 100
-   * @type integer | undefined
    */
   size?: number;
 };

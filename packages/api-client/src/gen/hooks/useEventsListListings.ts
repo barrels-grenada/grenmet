@@ -11,34 +11,66 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsListListings } from "../clients/eventsListListings.js";
-import type {
-  EventsListListingsOptions,
-  EventsListListingsStatus200,
-  EventsListListingsStatus401,
-  EventsListListingsStatus422,
-} from "../models/EventsListListings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EventCategoryNodePropertiesAppliesToItemsEnum } from "../models/EventCategoryNodePropertiesAppliesToItemsEnum.js";
+import type { EventsListListingsParametersSchemaAnyOfEnum } from "../models/EventsListListingsParametersSchemaAnyOfEnum.js";
+import type { EventsListListingsParametersSchemaAnyOfEnum2 } from "../models/EventsListListingsParametersSchemaAnyOfEnum2.js";
+import type { GroupDetailPropertiesCategoryEnum } from "../models/GroupDetailPropertiesCategoryEnum.js";
+import type { GroupDetailPropertiesParishEnum } from "../models/GroupDetailPropertiesParishEnum.js";
+import type { ListingCardList } from "../models/ListingCardList.js";
+import type { ListingCardPropertiesBookingModeEnum } from "../models/ListingCardPropertiesBookingModeEnum.js";
+import type { ListingCardPropertiesPricingTypeEnum } from "../models/ListingCardPropertiesPricingTypeEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListListingsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    when?: EventsListListingsParametersSchemaAnyOfEnum | null;
+    category?: GroupDetailPropertiesCategoryEnum | null;
+    parish?: GroupDetailPropertiesParishEnum | null;
+    price?: EventsListListingsParametersSchemaAnyOfEnum2 | null;
+    type?: EventCategoryNodePropertiesAppliesToItemsEnum | null;
+    category_slug?: string | null;
+    subcategory_slug?: string | null;
+    pricing?: ListingCardPropertiesPricingTypeEnum | null;
+    access?: "public" | null;
+    booking_mode?: ListingCardPropertiesBookingModeEnum | null;
+    tag?: string | null;
+    q?: string | null;
+    organiser?: string | null;
+    include_past?: boolean;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: never;
+};
 
 export const eventsListListingsQueryKey = ({
   query,
 }: Omit<EventsListListingsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/events/listings" }, ...(query ? [query] : [])] as const;
 
-type EventsListListingsQueryKey = ReturnType<typeof eventsListListingsQueryKey>;
+export type EventsListListingsQueryKey = ReturnType<
+  typeof eventsListListingsQueryKey
+>;
 
 export function eventsListListingsQueryOptions(
   { query }: EventsListListingsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsListListingsQueryKey({ query });
   return queryOptions<
-    EventsListListingsStatus200,
-    ResponseErrorConfig<
-      EventsListListingsStatus401 | EventsListListingsStatus422
-    >,
-    EventsListListingsStatus200,
+    ListingCardList,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    ListingCardList,
     typeof queryKey
   >({
     queryKey,
@@ -54,13 +86,13 @@ export function eventsListListingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/listings`
  * @description Published public events, soonest first, filtered by Grenada-calendar window, category, parish, price, tag or text; and by catalogue type, category and subcategory slug, pricing type, access (public only: private listings are never listed) and booking mode.
  * @summary List upcoming events
- * {@link /api/v1/events/listings}
  */
 export function useEventsListListings<
-  TData = EventsListListingsStatus200,
-  TQueryData = EventsListListingsStatus200,
+  TData = ListingCardList,
+  TQueryData = ListingCardList,
   TQueryKey extends QueryKey = EventsListListingsQueryKey,
 >(
   {
@@ -73,17 +105,24 @@ export function useEventsListListings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsListListingsStatus200,
-        ResponseErrorConfig<
-          EventsListListingsStatus401 | EventsListListingsStatus422
-        >,
+        ListingCardList,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,12 +143,8 @@ export function useEventsListListings<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      EventsListListingsStatus401 | EventsListListingsStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,7 +5,6 @@
 
 /**
  * @description Structured FM-12 workbook values before TAC/BUFR encoding.
- * @type object
  */
 export type SynopWorkbook = {
   report_type?: string | null;

@@ -4,39 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TransportReplaceTimetableTripOptions,
-  TransportReplaceTimetableTripResponses,
-} from "../models/TransportReplaceTimetableTrip.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableTripInput } from "../models/TimetableTripInput.js";
+import type { TimetableTripView } from "../models/TimetableTripView.js";
+
+type TransportReplaceTimetableTripResponses = {
+  "200": TimetableTripView;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PUT /api/v1/transport/timetable/versions/{version_id}/trips/{trip_id}`
  * @description Replaces the trip's details and its full ordered stop list.
  * @summary Replace a trip in a draft
- * {@link /api/v1/transport/timetable/versions/:version_id/trips/:trip_id}
  */
 export function transportReplaceTimetableTrip<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<TransportReplaceTimetableTripOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TimetableTripInput;
+      path: {
+        version_id: number;
+        trip_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TransportReplaceTimetableTripResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TransportReplaceTimetableTripResponses, ThrowOnError>
+  >(
+    apiClient<TransportReplaceTimetableTripResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/transport/timetable/versions/{version_id}/trips/{trip_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TransportReplaceTimetableTripResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

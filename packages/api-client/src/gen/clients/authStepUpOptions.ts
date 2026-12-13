@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthStepUpOptionsOptions,
-  AuthStepUpOptionsResponses,
-} from "../models/AuthStepUpOptions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyOptionsPublic } from "../models/PasskeyOptionsPublic.js";
+import type { StepUpRequestRef } from "../models/StepUpRequestRef.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthStepUpOptionsResponses = {
+  "200": PasskeyOptionsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/options`
  * @description The signed-in auth-site account must be the request's person, else 400 and the request is used up. A signed-out browser is 401. Returns the options for navigator.credentials.get and a ceremony token bound to this request.
  * @summary Start the passkey ceremony for a step-up request
- * {@link /api/v1/auth/passkeys/step-up/options}
  */
 export function authStepUpOptions<ThrowOnError extends boolean = true>(
-  options: Options<AuthStepUpOptionsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StepUpRequestRef;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthStepUpOptionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthStepUpOptionsResponses, ThrowOnError>>(
+    apiClient<AuthStepUpOptionsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/step-up/options",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthStepUpOptionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

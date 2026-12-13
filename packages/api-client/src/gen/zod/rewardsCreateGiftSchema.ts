@@ -9,32 +9,46 @@ import { rewardsGiftCreateSchema } from "./rewardsGiftCreateSchema.js";
 import { rewardsGiftPublicSchema } from "./rewardsGiftPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RewardsGiftPublic
+ */
 export const rewardsCreateGiftStatus201Schema = rewardsGiftPublicSchema;
 
-export const rewardsCreateGiftStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateGiftStatus400Schema = apiErrorSchema;
 
-export const rewardsCreateGiftStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateGiftStatus401Schema = apiErrorSchema;
 
-export const rewardsCreateGiftStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateGiftStatus403Schema = apiErrorSchema;
 
-export const rewardsCreateGiftStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateGiftStatus404Schema = apiErrorSchema;
 
-export const rewardsCreateGiftStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCreateGiftStatus409Schema = apiErrorSchema;
 
-export const rewardsCreateGiftStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const rewardsCreateGiftStatus422Schema = validationErrorResponseSchema;
 
 export const rewardsCreateGiftResponseSchema = rewardsCreateGiftStatus201Schema;
 
@@ -47,6 +61,8 @@ export const rewardsCreateGiftErrorSchema = z.union([
   rewardsCreateGiftStatus422Schema,
 ]);
 
-export const rewardsCreateGiftBodySchema = rewardsGiftCreateSchema.describe(
-  "Gift a souvenir copy of a stamp you earned at a venue to another account."
-);
+/**
+ * RewardsGiftCreate
+ * Gift a souvenir copy of a stamp you earned at a venue to another account.
+ */
+export const rewardsCreateGiftBodySchema = rewardsGiftCreateSchema;

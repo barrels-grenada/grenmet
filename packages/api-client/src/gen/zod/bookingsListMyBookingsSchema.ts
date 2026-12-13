@@ -9,51 +9,71 @@ import { bookingMyBookingListSchema } from "./bookingMyBookingListSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Upcoming
+ * True: starting now or later, soonest first (starts_at, then id, ascending). False: earlier, newest first. Omit: all, newest first.
+ */
 export const bookingsListMyBookingsQueryUpcomingSchema = z
-  .union([z.boolean(), z.null()])
-  .optional()
-  .describe(
-    "True: starting now or later, soonest first (starts_at, then id, ascending). False: earlier, newest first. Omit: all, newest first."
-  );
+  .union([z.boolean(), z.null().nullable()])
+  .optional();
 
+/**
+ * Cancelled
+ * True: only cancelled bookings. False: every booking except the cancelled ones. Omit: all statuses. Combine with `upcoming` for the Upcoming list (upcoming=true, cancelled=false).
+ */
 export const bookingsListMyBookingsQueryCancelledSchema = z
-  .union([z.boolean(), z.null()])
-  .optional()
-  .describe(
-    "True: only cancelled bookings. False: every booking except the cancelled ones. Omit: all statuses. Combine with `upcoming` for the Upcoming list (upcoming=true, cancelled=false)."
-  );
+  .union([z.boolean(), z.null().nullable()])
+  .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const bookingsListMyBookingsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const bookingsListMyBookingsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * BookingMyBookingList
+ */
 export const bookingsListMyBookingsStatus200Schema = bookingMyBookingListSchema;
 
-export const bookingsListMyBookingsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListMyBookingsStatus401Schema = apiErrorSchema;
 
-export const bookingsListMyBookingsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListMyBookingsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsListMyBookingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingslistmybookings
+ */
 export const bookingsListMyBookingsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -70,30 +90,8 @@ export const bookingsListMyBookingsErrorSchema = z.union([
 ]);
 
 export const bookingsListMyBookingsQuerySchema = z.object({
-  upcoming: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe(
-      "True: starting now or later, soonest first (starts_at, then id, ascending). False: earlier, newest first. Omit: all, newest first."
-    ),
-  cancelled: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe(
-      "True: only cancelled bookings. False: every booking except the cancelled ones. Omit: all statuses. Combine with `upcoming` for the Upcoming list (upcoming=true, cancelled=false)."
-    ),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  upcoming: bookingsListMyBookingsQueryUpcomingSchema,
+  cancelled: bookingsListMyBookingsQueryCancelledSchema,
+  page: bookingsListMyBookingsQueryPageSchema,
+  size: bookingsListMyBookingsQuerySizeSchema,
 });

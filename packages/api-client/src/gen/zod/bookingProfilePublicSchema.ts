@@ -10,232 +10,276 @@ import { bookingDepositModeSchema } from "./bookingDepositModeSchema.js";
 import { bookingPaymentModeSchema } from "./bookingPaymentModeSchema.js";
 import { bookingProfilePublicPropertiesReminderLeadHoursEnumSchema } from "./bookingProfilePublicPropertiesReminderLeadHoursEnumSchema.js";
 
+/**
+ * BookingProfilePublic
+ */
 export const bookingProfilePublicSchema = z.object({
-  public_slug: z
-    .string()
-    .regex(/^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/)
-    .describe(
-      "Address under the bookings host. A new or changed address must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422. The address the profile already has is kept even if it was reserved later."
-    ),
+  /**
+   * Public Slug
+   * Address under the bookings host. A new or changed address must not be a platform reserved name such as studio, signin, auth or api (docs/ports.md); a reserved name is refused with 422. The address the profile already has is kept even if it was reserved later.
+   */
+  public_slug: z.string().regex(/^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/),
+  /**
+   * Display Name
+   */
   display_name: z.string().min(1).max(120),
+  /**
+   * Enabled
+   */
   enabled: z.boolean().optional().default(false),
+  /**
+   * Timezone
+   */
   timezone: z.string().optional().default("America/Grenada"),
+  /**
+   * Currency
+   */
   currency: z
     .string()
     .regex(/^[A-Z]{3}$/)
     .optional()
     .default("XCD"),
+  /**
+   * Slot Step Min
+   */
   slot_step_min: z.int().min(5).max(240).optional().default(30),
+  /**
+   * Lead Time Min
+   */
   lead_time_min: z.int().min(0).max(1440).optional().default(120),
+  /**
+   * Horizon Days
+   */
   horizon_days: z.int().min(1).max(365).optional().default(60),
+  /**
+   * Cancel Cutoff Hours
+   */
   cancel_cutoff_hours: z.int().min(0).max(720).optional().default(24),
+  /**
+   * Requires Confirmation
+   */
   requires_confirmation: z.boolean().optional().default(false),
+  /**
+   * Pending Expiry Hours
+   * Hours a booking request waits for the business to confirm it before it expires (the customer is told and the slot is released). Null means it expires only at its start time. A request whose start has passed always expires. Left out, the stored value is kept.
+   */
   pending_expiry_hours: z
-    .union([z.int().min(1).max(168), z.null()])
+    .union([z.int().min(1).max(168), z.null().nullable()])
     .optional()
-    .default(24)
-    .describe(
-      "Hours a booking request waits for the business to confirm it before it expires (the customer is told and the slot is released). Null means it expires only at its start time. A request whose start has passed always expires. Left out, the stored value is kept."
-    ),
-  max_open_per_customer: z
-    .int()
-    .min(1)
-    .max(20)
-    .optional()
-    .default(3)
-    .describe(
-      "How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept."
-    ),
+    .default(24),
+  /**
+   * Max Open Per Customer
+   * How many future bookings (requested, awaiting payment or confirmed) one customer may hold with this business. A public booking beyond it is refused with 409. Staff entries are not refused. Left out, the stored value is kept.
+   */
+  max_open_per_customer: z.int().min(1).max(20).optional().default(3),
+  /**
+   * Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept.
+   */
   reminder_lead_hours: bookingProfilePublicPropertiesReminderLeadHoursEnumSchema
     .optional()
-    .default(24)
-    .describe(
-      "Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept."
-    ),
-  notify_email: z.union([z.email(), z.null()]).optional(),
+    .default(24),
+  /**
+   * Notify Email
+   */
+  notify_email: z.union([z.email(), z.null().nullable()]).optional(),
+  /**
+   * Manage Url Template
+   */
   manage_url_template: z
     .union([
       z
         .string()
         .max(500)
         .regex(/^https:\/\/[^\s]+\{token\}[^\s]*$/),
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
-  contact_phone: z
-    .union([z.string().max(40), z.null()])
-    .optional()
-    .describe(
-      "Phone number customers can call, with its country code. Stored in E.164 form (+14734401234); blank clears it."
-    ),
+  /**
+   * Contact Phone
+   * Phone number customers can call, with its country code. Stored in E.164 form (+14734401234); blank clears it.
+   */
+  contact_phone: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  /**
+   * Contact Whatsapp
+   * WhatsApp number with its country code. Stored as digits only (14734401234) for wa.me links; blank clears it.
+   */
   contact_whatsapp: z
-    .union([z.string().max(40), z.null()])
-    .optional()
-    .describe(
-      "WhatsApp number with its country code. Stored as digits only (14734401234) for wa.me links; blank clears it."
-    ),
+    .union([z.string().max(40), z.null().nullable()])
+    .optional(),
+  /**
+   * Contact Instagram
+   * Instagram handle, with or without @, or an instagram.com profile address. Stored as the handle without @; blank clears it.
+   */
   contact_instagram: z
-    .union([z.string().max(200), z.null()])
-    .optional()
-    .describe(
-      "Instagram handle, with or without @, or an instagram.com profile address. Stored as the handle without @; blank clears it."
-    ),
-  contact_email: z
-    .union([z.email().max(254), z.null()])
-    .optional()
-    .describe("Email address customers can write to; blank clears it."),
-  add_ons_enabled: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Offer add-on services (for example a brow wax with a lash set) on the booking page. Off by default; while off, add-ons are neither shown nor accepted. Left out, the stored value is kept."
-    ),
-  payment_at_booking: bookingPaymentModeSchema
-    .optional()
-    .default("deposit")
-    .describe(
-      "What an online booking pays when it is made. `deposit`: each service's own deposit (none when it is 0). `full_price`: the service price by card, only while online card payments are available on the platform; otherwise it acts as `deposit`. Left out, the stored value is kept."
-    ),
-  deposit_mode: bookingDepositModeSchema
-    .optional()
-    .default("none")
-    .describe(
-      "Business-wide deposit rule, used for a service only when its own deposit is 0. `none`: no rule (the default). `percent`: `deposit_percent` of the price, rounded up to whole currency units. `fixed`: `deposit_fixed_minor` per booking. Never more than the price. Left out, the stored value is kept."
-    ),
+    .union([z.string().max(200), z.null().nullable()])
+    .optional(),
+  /**
+   * Contact Email
+   * Email address customers can write to; blank clears it.
+   */
+  contact_email: z.union([z.email().max(254), z.null().nullable()]).optional(),
+  /**
+   * Add Ons Enabled
+   * Offer add-on services (for example a brow wax with a lash set) on the booking page. Off by default; while off, add-ons are neither shown nor accepted. Left out, the stored value is kept.
+   */
+  add_ons_enabled: z.boolean().optional().default(false),
+  /**
+   * BookingPaymentMode
+   * What an online booking pays when it is made. `deposit`: each service's own deposit (none when it is 0). `full_price`: the service price by card, only while online card payments are available on the platform; otherwise it acts as `deposit`. Left out, the stored value is kept.
+   */
+  payment_at_booking: bookingPaymentModeSchema.optional().default("deposit"),
+  /**
+   * BookingDepositMode
+   * Business-wide deposit rule, used for a service only when its own deposit is 0. `none`: no rule (the default). `percent`: `deposit_percent` of the price, rounded up to whole currency units. `fixed`: `deposit_fixed_minor` per booking. Never more than the price. Left out, the stored value is kept.
+   */
+  deposit_mode: bookingDepositModeSchema.optional().default("none"),
+  /**
+   * Deposit Percent
+   * The percentage for `deposit_mode` `percent` (1 to 100).
+   */
   deposit_percent: z
-    .union([z.int().min(1).max(100), z.null()])
-    .optional()
-    .describe("The percentage for `deposit_mode` `percent` (1 to 100)."),
+    .union([z.int().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Deposit Fixed Minor
+   * The amount in minor units for `deposit_mode` `fixed`.
+   */
   deposit_fixed_minor: z
-    .union([z.int().min(1).max(100000000), z.null()])
-    .optional()
-    .describe("The amount in minor units for `deposit_mode` `fixed`."),
+    .union([z.int().min(1).max(100000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Deposit Min Price Minor
+   * The lowest service price (minor units) that takes the business-wide deposit rule. Cheaper services take no deposit from it. Null means no minimum. A service's own deposit is never affected. Left out, the stored value is kept.
+   */
   deposit_min_price_minor: z
-    .union([z.int().min(1).max(100000000), z.null()])
-    .optional()
-    .describe(
-      "The lowest service price (minor units) that takes the business-wide deposit rule. Cheaper services take no deposit from it. Null means no minimum. A service's own deposit is never affected. Left out, the stored value is kept."
-    ),
-  deposit_non_refundable: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "When true, a paid deposit is kept when the booking is cancelled, by the customer or by the business without a refund choice. A move keeps it with the booking. Declines still refund. Left out, the stored value is kept."
-    ),
+    .union([z.int().min(1).max(100000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Deposit Non Refundable
+   * When true, a paid deposit is kept when the booking is cancelled, by the customer or by the business without a refund choice. A move keeps it with the booking. Declines still refund. Left out, the stored value is kept.
+   */
+  deposit_non_refundable: z.boolean().optional().default(false),
+  /**
+   * Booking Policy
+   * Plain-text booking policy, such as a late fee, up to 1000 characters. Shown on the booking page before the customer confirms and in the confirmation. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept.
+   */
   booking_policy: z
-    .union([z.string().max(1000), z.null()])
-    .optional()
-    .describe(
-      "Plain-text booking policy, such as a late fee, up to 1000 characters. Shown on the booking page before the customer confirms and in the confirmation. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept."
-    ),
-  about: z
-    .union([z.string().max(1000), z.null()])
-    .optional()
-    .describe(
-      "What the business says about itself, up to 1000 characters of plain text. Shown above the services on its public booking page. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept."
-    ),
+    .union([z.string().max(1000), z.null().nullable()])
+    .optional(),
+  /**
+   * About
+   * What the business says about itself, up to 1000 characters of plain text. Shown above the services on its public booking page. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept.
+   */
+  about: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * BookingDepositCollection
+   * Who collects the deposit. `online` (the default): Barrels, through payments, as before. `business`: the customer pays the business by hand (PayPal, bank transfer, cash), outside Barrels. Booking then shows the amount and `deposit_instructions`, takes no online payment and needs no payments entitlement. The amount follows the usual deposit rules. Left out, the stored value is kept.
+   */
   deposit_collection: bookingDepositCollectionSchema
     .optional()
-    .default("online")
-    .describe(
-      "Who collects the deposit. `online` (the default): Barrels, through payments, as before. `business`: the customer pays the business by hand (PayPal, bank transfer, cash), outside Barrels. Booking then shows the amount and `deposit_instructions`, takes no online payment and needs no payments entitlement. The amount follows the usual deposit rules. Left out, the stored value is kept."
-    ),
+    .default("online"),
+  /**
+   * Deposit Hold Minutes
+   * How long an unpaid deposit holds the slot, in minutes (1 to 10080, seven days), for payment-link and manual deposits such as a bank transfer. An online card checkout is held at most 120 minutes whatever is set. Null means 30 minutes. Business-collected deposits are never held, so it has no effect there. Left out, the stored value is kept.
+   */
   deposit_hold_minutes: z
-    .union([z.int().min(1).max(10080), z.null()])
-    .optional()
-    .describe(
-      "How long an unpaid deposit holds the slot, in minutes (1 to 10080, seven days), for payment-link and manual deposits such as a bank transfer. An online card checkout is held at most 120 minutes whatever is set. Null means 30 minutes. Business-collected deposits are never held, so it has no effect there. Left out, the stored value is kept."
-    ),
+    .union([z.int().min(1).max(10080), z.null().nullable()])
+    .optional(),
+  /**
+   * Deposit Instructions
+   * Plain text, up to 500 characters: how the customer pays the deposit to the business (a payment link, bank details, cash). Shown on the booking page, the confirmation and the request and confirmation emails when a deposit is due to the business. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept.
+   */
   deposit_instructions: z
-    .union([z.string().max(500), z.null()])
-    .optional()
-    .describe(
-      "Plain text, up to 500 characters: how the customer pays the deposit to the business (a payment link, bank details, cash). Shown on the booking page, the confirmation and the request and confirmation emails when a deposit is due to the business. Never HTML; line breaks are kept. Blank clears it. Left out, the stored value is kept."
-    ),
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  /**
+   * Late Fee Minor
+   * The fee in minor units for arriving late, paid at the appointment. Null means no late fee. Left out, the stored value is kept.
+   */
   late_fee_minor: z
-    .union([z.int().min(1).max(100000000), z.null()])
-    .optional()
-    .describe(
-      "The fee in minor units for arriving late, paid at the appointment. Null means no late fee. Left out, the stored value is kept."
-    ),
+    .union([z.int().min(1).max(100000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Late Grace Min
+   * Minutes of lateness allowed before `late_fee_minor` applies (0 to 240). Null counts as 0. Left out, the stored value is kept.
+   */
   late_grace_min: z
-    .union([z.int().min(0).max(240), z.null()])
-    .optional()
-    .describe(
-      "Minutes of lateness allowed before `late_fee_minor` applies (0 to 240). Null counts as 0. Left out, the stored value is kept."
-    ),
-  brand_color: z
-    .union([z.string().max(7), z.null()])
-    .optional()
-    .describe(
-      "The business's accent colour in its emails, as `#rrggbb`. Blank clears it. Mail uses the Barrels navy instead when the colour is too pale for white text. Left out, the stored value is kept."
-    ),
-  logo_file_id: z
-    .union([z.uuid(), z.null()])
-    .optional()
-    .describe(
-      "A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it: the old file stops opening within about an hour and is permanently deleted within 25 hours. Left out, the stored logo is kept."
-    ),
-  cover_file_id: z
-    .union([z.uuid(), z.null()])
-    .optional()
-    .describe(
-      "A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it: the old file stops opening within about an hour and is permanently deleted within 25 hours. Left out, the stored photo is kept."
-    ),
+    .union([z.int().min(0).max(240), z.null().nullable()])
+    .optional(),
+  /**
+   * Brand Color
+   * The business's accent colour in its emails, as `#rrggbb`. Blank clears it. Mail uses the Barrels navy instead when the colour is too pale for white text. Left out, the stored value is kept.
+   */
+  brand_color: z.union([z.string().max(7), z.null().nullable()]).optional(),
+  /**
+   * Logo File Id
+   * A completed `booking-logo` upload of this business (see `POST /storage/uploads`), shown at the top of its emails. Null clears it: the old file stops opening within about an hour and is permanently deleted within 25 hours. Left out, the stored logo is kept.
+   */
+  logo_file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Cover File Id
+   * A completed `booking-cover` upload of this business (see `POST /storage/uploads`): the wide photo on its home page card and storefront. Null clears it: the old file stops opening within about an hour and is permanently deleted within 25 hours. Left out, the stored photo is kept.
+   */
+  cover_file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * The business's type for the home page filter: one of a fixed list (beauty, hair, health, fitness, auto, home_services, lessons, professional, tours, events, other). Null clears it. Left out, the stored value is kept.
+   */
   business_type: z
-    .union([bookingBusinessTypeSchema, z.null()])
-    .optional()
-    .describe(
-      "The business's type for the home page filter: one of a fixed list (beauty, hair, health, fitness, auto, home_services, lessons, professional, tours, events, other). Null clears it. Left out, the stored value is kept."
-    ),
-  listed: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Show this business on the Barrels Bookings home page. Off by default. Only an enabled business that is open for booking is listed. Left out, the stored value is kept."
-    ),
-  category: z
-    .union([z.string().max(80), z.null()])
-    .optional()
-    .describe(
-      "Short category for the home page, such as Hair or Nails; it is the filter chip a visitor taps. Blank clears it. Left out, the stored value is kept."
-    ),
+    .union([bookingBusinessTypeSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Listed
+   * Show this business on the Barrels Bookings home page. Off by default. Only an enabled business that is open for booking is listed. Left out, the stored value is kept.
+   */
+  listed: z.boolean().optional().default(false),
+  /**
+   * Category
+   * Short category for the home page, such as Hair or Nails; it is the filter chip a visitor taps. Blank clears it. Left out, the stored value is kept.
+   */
+  category: z.union([z.string().max(80), z.null().nullable()]).optional(),
+  /**
+   * Short Description
+   * One line for the home page card. Blank clears it. Left out, the stored value is kept.
+   */
   short_description: z
-    .union([z.string().max(160), z.null()])
-    .optional()
-    .describe(
-      "One line for the home page card. Blank clears it. Left out, the stored value is kept."
-    ),
-  city: z
-    .union([z.string().max(80), z.null()])
-    .optional()
-    .describe(
-      "Town or city for the home page card. Blank clears it. Left out, the stored value is kept."
-    ),
+    .union([z.string().max(160), z.null().nullable()])
+    .optional(),
+  /**
+   * City
+   * Town or city for the home page card. Blank clears it. Left out, the stored value is kept.
+   */
+  city: z.union([z.string().max(80), z.null().nullable()]).optional(),
+  /**
+   * Deposit Payment Link
+   * The business's own https payment link (for example a bank's e-commerce page or a PayPal.me address). Used as the deposit checkout while no online provider is ready; staff record the payment when it arrives. Blank clears it; left out, the stored link is kept.
+   */
   deposit_payment_link: z
-    .union([z.string().max(2000), z.null()])
-    .optional()
-    .describe(
-      "The business's own https payment link (for example a bank's e-commerce page or a PayPal.me address). Used as the deposit checkout while no online provider is ready; staff record the payment when it arrives. Blank clears it; left out, the stored link is kept."
-    ),
+    .union([z.string().max(2000), z.null().nullable()])
+    .optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
-  paused_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe(
-      "Set while the business is paused (ADR-0066): public booking is refused until its subscription is in order; Studio writes stay allowed in this slice."
-    ),
+  /**
+   * Paused At
+   * Set while the business is paused (ADR-0066): public booking is refused until its subscription is in order; Studio writes stay allowed in this slice.
+   */
+  paused_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
-  payment_link_host_allowed: z
-    .boolean()
-    .optional()
-    .default(true)
-    .describe(
-      "False when the stored payment link fails the accepted-provider check (it was saved before the allowlist, the list changed, or it is not https on the default port). The link is kept for Studio, but customers are never offered it: the deposit is taken another way until the business replaces it. True when there is no link or it passes the check."
-    ),
+  /**
+   * Payment Link Host Allowed
+   * False when the stored payment link fails the accepted-provider check (it was saved before the allowlist, the list changed, or it is not https on the default port). The link is kept for Studio, but customers are never offered it: the deposit is taken another way until the business replaces it. True when there is no link or it passes the check.
+   */
+  payment_link_host_allowed: z.boolean().optional().default(true),
 });

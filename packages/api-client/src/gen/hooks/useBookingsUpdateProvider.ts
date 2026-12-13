@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsUpdateProvider } from "../clients/bookingsUpdateProvider.js";
-import type {
-  BookingsUpdateProviderOptions,
-  BookingsUpdateProviderStatus200,
-  BookingsUpdateProviderStatus400,
-  BookingsUpdateProviderStatus401,
-  BookingsUpdateProviderStatus403,
-  BookingsUpdateProviderStatus404,
-  BookingsUpdateProviderStatus409,
-  BookingsUpdateProviderStatus422,
-} from "../models/BookingsUpdateProvider.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProviderPublic } from "../models/BookingProviderPublic.js";
+import type { BookingProviderUpdate } from "../models/BookingProviderUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsUpdateProviderOptions = {
+  body: BookingProviderUpdate;
+  path: {
+    provider_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsUpdateProviderMutationKey = () =>
   [{ url: "/api/v1/bookings/org/providers/:provider_id" }] as const;
 
 export function bookingsUpdateProviderMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsUpdateProviderMutationKey();
   return mutationOptions<
-    BookingsUpdateProviderStatus200,
+    BookingProviderPublic,
     ResponseErrorConfig<
-      | BookingsUpdateProviderStatus400
-      | BookingsUpdateProviderStatus401
-      | BookingsUpdateProviderStatus403
-      | BookingsUpdateProviderStatus404
-      | BookingsUpdateProviderStatus409
-      | BookingsUpdateProviderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpdateProviderOptions,
     TContext
@@ -58,27 +66,36 @@ export function bookingsUpdateProviderMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/bookings/org/providers/{provider_id}`
  * @description Rename, deactivate, or replace the services a provider performs. A member needs `bookings.providers.update` (owners and admins hold it).
  * @summary Update a provider
- * {@link /api/v1/bookings/org/providers/:provider_id}
  */
 export function useBookingsUpdateProvider<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsUpdateProviderStatus200,
+      BookingProviderPublic,
       ResponseErrorConfig<
-        | BookingsUpdateProviderStatus400
-        | BookingsUpdateProviderStatus401
-        | BookingsUpdateProviderStatus403
-        | BookingsUpdateProviderStatus404
-        | BookingsUpdateProviderStatus409
-        | BookingsUpdateProviderStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsUpdateProviderOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useBookingsUpdateProvider<TContext>(
   const baseOptions = bookingsUpdateProviderMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsUpdateProviderStatus200,
+    BookingProviderPublic,
     ResponseErrorConfig<
-      | BookingsUpdateProviderStatus400
-      | BookingsUpdateProviderStatus401
-      | BookingsUpdateProviderStatus403
-      | BookingsUpdateProviderStatus404
-      | BookingsUpdateProviderStatus409
-      | BookingsUpdateProviderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpdateProviderOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsUpdateProviderStatus200,
+    BookingProviderPublic,
     ResponseErrorConfig<
-      | BookingsUpdateProviderStatus400
-      | BookingsUpdateProviderStatus401
-      | BookingsUpdateProviderStatus403
-      | BookingsUpdateProviderStatus404
-      | BookingsUpdateProviderStatus409
-      | BookingsUpdateProviderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpdateProviderOptions,
     TContext
@@ -123,14 +140,14 @@ export function useBookingsUpdateProvider<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsUpdateProviderStatus200,
+    BookingProviderPublic,
     ResponseErrorConfig<
-      | BookingsUpdateProviderStatus400
-      | BookingsUpdateProviderStatus401
-      | BookingsUpdateProviderStatus403
-      | BookingsUpdateProviderStatus404
-      | BookingsUpdateProviderStatus409
-      | BookingsUpdateProviderStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsUpdateProviderOptions,
     TContext

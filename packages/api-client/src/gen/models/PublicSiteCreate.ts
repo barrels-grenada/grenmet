@@ -9,20 +9,17 @@ export type PublicSiteCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minLength 1
    * @maxLength 40
    * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
-   * @type string
    */
   key: string;
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   name: string;
   /**
@@ -32,12 +29,10 @@ export type PublicSiteCreate = {
   contact_recipient?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   accepts_contact?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   accepts_subscriptions?: boolean;
   /**
@@ -46,7 +41,6 @@ export type PublicSiteCreate = {
    * ``inherit`` uses the global ``TURNSTILE_*`` settings, ``off`` skips the check
    * and ``enforce`` requires the site's own secret (503 while it is unset).
    * @default 'inherit'
-   * @type string | undefined
    */
   turnstile_mode?: TurnstileMode;
   turnstile_site_key?: string | null;

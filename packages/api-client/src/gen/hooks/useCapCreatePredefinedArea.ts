@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capCreatePredefinedArea } from "../clients/capCreatePredefinedArea.js";
-import type {
-  CapCreatePredefinedAreaOptions,
-  CapCreatePredefinedAreaStatus201,
-  CapCreatePredefinedAreaStatus401,
-  CapCreatePredefinedAreaStatus403,
-  CapCreatePredefinedAreaStatus409,
-  CapCreatePredefinedAreaStatus422,
-} from "../models/CapCreatePredefinedArea.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapPredefinedAreaCreate } from "../models/CapPredefinedAreaCreate.js";
+import type { CapPredefinedAreaPublic } from "../models/CapPredefinedAreaPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCreatePredefinedAreaOptions = {
+  body: CapPredefinedAreaCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const capCreatePredefinedAreaMutationKey = () =>
   [{ url: "/api/v1/cap/areas/predefined" }] as const;
 
 export function capCreatePredefinedAreaMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capCreatePredefinedAreaMutationKey();
   return mutationOptions<
-    CapCreatePredefinedAreaStatus201,
+    CapPredefinedAreaPublic,
     ResponseErrorConfig<
-      | CapCreatePredefinedAreaStatus401
-      | CapCreatePredefinedAreaStatus403
-      | CapCreatePredefinedAreaStatus409
-      | CapCreatePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCreatePredefinedAreaOptions,
     TContext
@@ -52,25 +55,31 @@ export function capCreatePredefinedAreaMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/areas/predefined`
  * @description Creates a reusable geographic area for future CAP alerts. A name already in use is refused (409). Needs `cap.areas.manage`.
  * @summary Create a predefined CAP area
- * {@link /api/v1/cap/areas/predefined}
  */
 export function useCapCreatePredefinedArea<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapCreatePredefinedAreaStatus201,
+      CapPredefinedAreaPublic,
       ResponseErrorConfig<
-        | CapCreatePredefinedAreaStatus401
-        | CapCreatePredefinedAreaStatus403
-        | CapCreatePredefinedAreaStatus409
-        | CapCreatePredefinedAreaStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapCreatePredefinedAreaOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useCapCreatePredefinedArea<TContext>(
   const baseOptions = capCreatePredefinedAreaMutationOptions(
     config
   ) as UseMutationOptions<
-    CapCreatePredefinedAreaStatus201,
+    CapPredefinedAreaPublic,
     ResponseErrorConfig<
-      | CapCreatePredefinedAreaStatus401
-      | CapCreatePredefinedAreaStatus403
-      | CapCreatePredefinedAreaStatus409
-      | CapCreatePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCreatePredefinedAreaOptions,
     TContext
   >;
 
   return useMutation<
-    CapCreatePredefinedAreaStatus201,
+    CapPredefinedAreaPublic,
     ResponseErrorConfig<
-      | CapCreatePredefinedAreaStatus401
-      | CapCreatePredefinedAreaStatus403
-      | CapCreatePredefinedAreaStatus409
-      | CapCreatePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCreatePredefinedAreaOptions,
     TContext
@@ -111,12 +114,9 @@ export function useCapCreatePredefinedArea<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapCreatePredefinedAreaStatus201,
+    CapPredefinedAreaPublic,
     ResponseErrorConfig<
-      | CapCreatePredefinedAreaStatus401
-      | CapCreatePredefinedAreaStatus403
-      | CapCreatePredefinedAreaStatus409
-      | CapCreatePredefinedAreaStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCreatePredefinedAreaOptions,
     TContext

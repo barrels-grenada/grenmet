@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateAbsenteeReportOptions,
-  HrUpdateAbsenteeReportResponses,
-} from "../models/HrUpdateAbsenteeReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AbsenteeReportCreate } from "../models/AbsenteeReportCreate.js";
+import type { AbsenteeReportPublic } from "../models/AbsenteeReportPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateAbsenteeReportResponses = {
+  "200": AbsenteeReportPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/absentee-reports/{absentee_report_id}`
  * @description Update a still-DRAFT absentee report in place. Requires absentee.report.create permission and ownership.
  * @summary Edit a draft absentee report
- * {@link /api/v1/hr/absentee-reports/:absentee_report_id}
  */
 export function hrUpdateAbsenteeReport<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateAbsenteeReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AbsenteeReportCreate;
+      path: {
+        absentee_report_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateAbsenteeReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrUpdateAbsenteeReportResponses, ThrowOnError>
+  >(
+    apiClient<HrUpdateAbsenteeReportResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/absentee-reports/{absentee_report_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateAbsenteeReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

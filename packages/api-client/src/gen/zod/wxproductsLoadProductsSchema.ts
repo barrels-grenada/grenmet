@@ -9,14 +9,23 @@ import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { forecastSourcePropertiesKindEnumSchema } from "./forecastSourcePropertiesKindEnumSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Kind
+ */
 export const wxproductsLoadProductsQueryKindSchema = z
-  .union([forecastSourcePropertiesKindEnumSchema, z.null()])
+  .union([forecastSourcePropertiesKindEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Issue Date
+ */
 export const wxproductsLoadProductsQueryIssueDateSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * Limit
+ */
 export const wxproductsLoadProductsQueryLimitSchema = z
   .int()
   .min(1)
@@ -24,6 +33,9 @@ export const wxproductsLoadProductsQueryLimitSchema = z
   .optional()
   .default(100);
 
+/**
+ * Offset
+ */
 export const wxproductsLoadProductsQueryOffsetSchema = z
   .int()
   .min(0)
@@ -31,17 +43,31 @@ export const wxproductsLoadProductsQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * AuthoredProducts
+ */
 export const wxproductsLoadProductsStatus200Schema = authoredProductsSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadProductsStatus401Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadProductsStatus403Schema = authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsLoadProductsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadProductsStatus503Schema = authoringErrorSchema;
 
 export const wxproductsLoadProductsResponseSchema =
@@ -55,8 +81,8 @@ export const wxproductsLoadProductsErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadProductsQuerySchema = z.object({
-  kind: z.union([forecastSourcePropertiesKindEnumSchema, z.null()]).optional(),
-  issue_date: z.union([z.iso.date(), z.null()]).optional(),
-  limit: z.int().min(1).max(100).optional().default(100),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  kind: wxproductsLoadProductsQueryKindSchema,
+  issue_date: wxproductsLoadProductsQueryIssueDateSchema,
+  limit: wxproductsLoadProductsQueryLimitSchema,
+  offset: wxproductsLoadProductsQueryOffsetSchema,
 });

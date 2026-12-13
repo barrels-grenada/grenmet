@@ -4,35 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialReportPublicProblemOptions,
-  JanitorialReportPublicProblemResponses,
-} from "../models/JanitorialReportPublicProblem.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PublicProblemAccepted } from "../models/PublicProblemAccepted.js";
+import type { PublicProblemCreate } from "../models/PublicProblemCreate.js";
+
+type JanitorialReportPublicProblemResponses = {
+  "202": PublicProblemAccepted;
+  "400": ApiError;
+  "422": ApiError;
+  "429": ApiError | ErrorMessage;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/public/problems`
  * @description Public, anonymous: anyone who scans an area's printed QR label may report a problem. The signed label value identifies the area; no name or contact is asked for. Turnstile is checked, each address may send 5 a minute and 30 an hour, one address may send 2 an hour to one area, and one area takes at most 10 public reports an hour (429). A label that is not genuine, or for an area no longer in use, always answers the same 422.
  * @summary Report a problem through an area's QR label
- * {@link /api/v1/janitorial/public/problems}
  */
 export function janitorialReportPublicProblem<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<JanitorialReportPublicProblemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PublicProblemCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<JanitorialReportPublicProblemResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialReportPublicProblemResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialReportPublicProblemResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/public/problems",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialReportPublicProblemResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

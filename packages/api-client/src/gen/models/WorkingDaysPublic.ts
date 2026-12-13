@@ -8,15 +8,11 @@ import type { WorkingDaysPublicPropertiesMethodEnum } from "./WorkingDaysPublicP
 
 export type WorkingDaysPublic = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   start: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   end: string;
   calendar_days: number;
@@ -25,7 +21,6 @@ export type WorkingDaysPublic = {
   holidays: WorkingDayHoliday[];
   /**
    * @default 0
-   * @type integer | undefined
    */
   suggested_extra_days?: number;
   suggested_extra_days_note?: string | null;

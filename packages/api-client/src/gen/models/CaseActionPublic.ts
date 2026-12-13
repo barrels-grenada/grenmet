@@ -11,16 +11,12 @@ export type CaseActionPublic = {
   title: string;
   description: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   owner_user_id: string;
   owner_name: string | null;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   due_date: string;
   overdue: boolean;
@@ -30,15 +26,11 @@ export type CaseActionPublic = {
   verified_by: string | null;
   verified_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

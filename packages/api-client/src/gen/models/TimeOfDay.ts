@@ -5,7 +5,6 @@
 
 /**
  * @description One event: the UTC instant and the same instant in Grenada local time.
- * @type object
  */
 export type TimeOfDay = {
   utc?: string | null;

@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * CapNameValue
+ */
 export const capNameValueSchema = z.object({
+  /**
+   * Value Name
+   */
   value_name: z.string().min(1).max(255),
+  /**
+   * Value
+   */
   value: z.string().min(1).max(1000),
 });

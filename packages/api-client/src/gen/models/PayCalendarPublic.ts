@@ -8,9 +8,7 @@ import type { RuleState } from "./RuleState.js";
 
 export type PayCalendarPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -21,13 +19,10 @@ export type PayCalendarPublic = {
   anchor_date: string | null;
   /**
    * @description PROVISIONAL until the organisation confirms the rule in writing.
-   * @type string
    */
   rule_state: RuleState;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

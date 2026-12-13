@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapLifecycleState
+ */
 export const capLifecycleStateSchema = z.enum([
   "DRAFT",
   "SUBMITTED",

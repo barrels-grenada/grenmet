@@ -7,13 +7,11 @@ export type CapNameValue = {
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   value_name: string;
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   value: string;
 };

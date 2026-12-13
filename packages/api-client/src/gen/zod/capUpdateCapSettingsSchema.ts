@@ -9,20 +9,29 @@ import { capSettingsPublicSchema } from "./capSettingsPublicSchema.js";
 import { capSettingsUpdateSchema } from "./capSettingsUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CapSettingsPublic
+ */
 export const capUpdateCapSettingsStatus200Schema = capSettingsPublicSchema;
 
-export const capUpdateCapSettingsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdateCapSettingsStatus401Schema = apiErrorSchema;
 
-export const capUpdateCapSettingsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdateCapSettingsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capUpdateCapSettingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capUpdateCapSettingsResponseSchema =
   capUpdateCapSettingsStatus200Schema;
@@ -33,4 +42,7 @@ export const capUpdateCapSettingsErrorSchema = z.union([
   capUpdateCapSettingsStatus422Schema,
 ]);
 
+/**
+ * CapSettingsUpdate
+ */
 export const capUpdateCapSettingsBodySchema = capSettingsUpdateSchema;

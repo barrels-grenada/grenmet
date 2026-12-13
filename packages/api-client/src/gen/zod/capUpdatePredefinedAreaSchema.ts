@@ -9,31 +9,47 @@ import { capPredefinedAreaPublicSchema } from "./capPredefinedAreaPublicSchema.j
 import { capPredefinedAreaUpdateSchema } from "./capPredefinedAreaUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Area Id
+ */
 export const capUpdatePredefinedAreaPathAreaIdSchema = z.uuid();
 
+/**
+ * CapPredefinedAreaPublic
+ */
 export const capUpdatePredefinedAreaStatus200Schema =
   capPredefinedAreaPublicSchema;
 
-export const capUpdatePredefinedAreaStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdatePredefinedAreaStatus401Schema = apiErrorSchema;
 
-export const capUpdatePredefinedAreaStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdatePredefinedAreaStatus403Schema = apiErrorSchema;
 
-export const capUpdatePredefinedAreaStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdatePredefinedAreaStatus404Schema = apiErrorSchema;
 
-export const capUpdatePredefinedAreaStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capUpdatePredefinedAreaStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capUpdatePredefinedAreaStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capUpdatePredefinedAreaResponseSchema =
   capUpdatePredefinedAreaStatus200Schema;
@@ -46,11 +62,12 @@ export const capUpdatePredefinedAreaErrorSchema = z.union([
   capUpdatePredefinedAreaStatus422Schema,
 ]);
 
-export const capUpdatePredefinedAreaBodySchema =
-  capPredefinedAreaUpdateSchema.describe(
-    "Partial edit. Only the fields sent change; explicit nulls on the non-clearable fields are refused."
-  );
+/**
+ * CapPredefinedAreaUpdate
+ * Partial edit. Only the fields sent change; explicit nulls on the non-clearable fields are refused.
+ */
+export const capUpdatePredefinedAreaBodySchema = capPredefinedAreaUpdateSchema;
 
 export const capUpdatePredefinedAreaPathSchema = z.object({
-  area_id: z.uuid(),
+  area_id: capUpdatePredefinedAreaPathAreaIdSchema,
 });

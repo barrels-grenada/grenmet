@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { ticketingAccessSchema } from "./ticketingAccessSchema.js";
 
+/**
+ * TicketingMemberAccessUpdate
+ */
 export const ticketingMemberAccessUpdateSchema = z.object({
+  /**
+   * TicketingAccess
+   */
   access: ticketingAccessSchema,
+  /**
+   * Reason
+   */
   reason: z.string().min(10).max(500),
 });

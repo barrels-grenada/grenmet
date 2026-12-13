@@ -4,31 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetListingActivityOptions,
-  EventsGetListingActivityResponses,
-} from "../models/EventsGetListingActivity.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ActivityEntry } from "../models/ActivityEntry.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetListingActivityResponses = {
+  "200": ActivityEntry[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/activity`
  * @description Append-only record of who changed the listing and what, newest first.
  * @summary Get a listing's activity history
- * {@link /api/v1/events/manage/:listing_id/activity}
  */
 export function eventsGetListingActivity<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetListingActivityOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsGetListingActivityResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsGetListingActivityResponses, ThrowOnError>
+  >(
+    apiClient<EventsGetListingActivityResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/manage/{listing_id}/activity",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsGetListingActivityResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

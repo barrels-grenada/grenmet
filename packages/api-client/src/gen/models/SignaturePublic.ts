@@ -5,16 +5,12 @@
 
 export type SignaturePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   version: string;
   image_data_url: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

@@ -4,32 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialListProblemsOptions,
-  JanitorialListProblemsResponses,
-} from "../models/JanitorialListProblems.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerProblemPropertiesStatusEnum } from "../models/CleanerProblemPropertiesStatusEnum.js";
+import type { SupervisorProblem } from "../models/SupervisorProblem.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialListProblemsResponses = {
+  "200": SupervisorProblem[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/problems`
  * @description Returns problem reports for the buildings the caller holds grants for (every building for janitorial.scope.manage), newest first, from cleaners and from the public QR labels. Needs janitorial.shifts.manage.
  * @summary List problem reports for my buildings
- * {@link /api/v1/janitorial/problems}
  */
 export function janitorialListProblems<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialListProblemsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        status?: CleanerProblemPropertiesStatusEnum | null;
+        buildingId?: number | null;
+        limit?: number;
+        offset?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<JanitorialListProblemsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialListProblemsResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialListProblemsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/problems",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialListProblemsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

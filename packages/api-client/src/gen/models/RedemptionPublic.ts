@@ -7,15 +7,11 @@ import type { EntryStatus } from "./EntryStatus.js";
 
 export type RedemptionPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   program_id: string;
   program_name: string;
@@ -24,9 +20,7 @@ export type RedemptionPublic = {
   status: EntryStatus;
   code: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

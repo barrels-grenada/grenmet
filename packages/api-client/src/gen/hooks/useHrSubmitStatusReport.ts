@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSubmitStatusReport } from "../clients/hrSubmitStatusReport.js";
-import type {
-  HrSubmitStatusReportOptions,
-  HrSubmitStatusReportStatus200,
-  HrSubmitStatusReportStatus400,
-  HrSubmitStatusReportStatus401,
-  HrSubmitStatusReportStatus403,
-  HrSubmitStatusReportStatus404,
-  HrSubmitStatusReportStatus422,
-} from "../models/HrSubmitStatusReport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportPublic } from "../models/StatusReportPublic.js";
+import type { StatusReportSubmit } from "../models/StatusReportSubmit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitStatusReportOptions = {
+  body: StatusReportSubmit;
+  path: {
+    report_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSubmitStatusReportMutationKey = () =>
   [{ url: "/api/v1/hr/status-reports/:report_id/submit" }] as const;
 
 export function hrSubmitStatusReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSubmitStatusReportMutationKey();
   return mutationOptions<
-    HrSubmitStatusReportStatus200,
+    StatusReportPublic,
     ResponseErrorConfig<
-      | HrSubmitStatusReportStatus400
-      | HrSubmitStatusReportStatus401
-      | HrSubmitStatusReportStatus403
-      | HrSubmitStatusReportStatus404
-      | HrSubmitStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSubmitStatusReportOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrSubmitStatusReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/status-reports/{report_id}/submit`
  * @description Submit a previously-saved DRAFT status report, attaching named co-approvers. Requires status.report.create permission and ownership of the report.
  * @summary Submit a draft status report
- * {@link /api/v1/hr/status-reports/:report_id/submit}
  */
 export function useHrSubmitStatusReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSubmitStatusReportStatus200,
+      StatusReportPublic,
       ResponseErrorConfig<
-        | HrSubmitStatusReportStatus400
-        | HrSubmitStatusReportStatus401
-        | HrSubmitStatusReportStatus403
-        | HrSubmitStatusReportStatus404
-        | HrSubmitStatusReportStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrSubmitStatusReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrSubmitStatusReport<TContext>(
   const baseOptions = hrSubmitStatusReportMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSubmitStatusReportStatus200,
+    StatusReportPublic,
     ResponseErrorConfig<
-      | HrSubmitStatusReportStatus400
-      | HrSubmitStatusReportStatus401
-      | HrSubmitStatusReportStatus403
-      | HrSubmitStatusReportStatus404
-      | HrSubmitStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSubmitStatusReportOptions,
     TContext
   >;
 
   return useMutation<
-    HrSubmitStatusReportStatus200,
+    StatusReportPublic,
     ResponseErrorConfig<
-      | HrSubmitStatusReportStatus400
-      | HrSubmitStatusReportStatus401
-      | HrSubmitStatusReportStatus403
-      | HrSubmitStatusReportStatus404
-      | HrSubmitStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSubmitStatusReportOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrSubmitStatusReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSubmitStatusReportStatus200,
+    StatusReportPublic,
     ResponseErrorConfig<
-      | HrSubmitStatusReportStatus400
-      | HrSubmitStatusReportStatus401
-      | HrSubmitStatusReportStatus403
-      | HrSubmitStatusReportStatus404
-      | HrSubmitStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrSubmitStatusReportOptions,
     TContext

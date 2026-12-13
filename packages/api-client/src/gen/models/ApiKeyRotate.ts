@@ -9,7 +9,6 @@ export type ApiKeyRotate = {
    * @minimum 0
    * @maximum 720
    * @default 24
-   * @type integer | undefined
    */
   overlap_hours?: number;
   /**
@@ -17,7 +16,6 @@ export type ApiKeyRotate = {
    * @minimum 1
    * @maximum 365
    * @default 90
-   * @type integer | undefined
    */
   expires_in_days?: number;
 };

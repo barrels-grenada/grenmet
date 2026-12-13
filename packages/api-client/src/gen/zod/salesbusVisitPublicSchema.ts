@@ -7,16 +7,52 @@ import * as z from "zod";
 import { salesbusVisitLinePublicSchema } from "./salesbusVisitLinePublicSchema.js";
 import { visitOutcomeSchema } from "./visitOutcomeSchema.js";
 
+/**
+ * SalesbusVisitPublic
+ */
 export const salesbusVisitPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Run Id
+   */
   run_id: z.uuid(),
+  /**
+   * Stop Id
+   */
   stop_id: z.uuid(),
+  /**
+   * VisitOutcome
+   */
   outcome: visitOutcomeSchema,
+  /**
+   * Arrived At
+   */
   arrived_at: z.iso.datetime(),
+  /**
+   * Lines
+   */
   lines: z.array(salesbusVisitLinePublicSchema),
-  cash_collected_minor: z.union([z.int(), z.null()]),
-  note: z.union([z.string(), z.null()]),
-  skip_reason: z.union([z.string(), z.null()]),
-  recorded_by: z.union([z.uuid(), z.null()]),
+  /**
+   * Cash Collected Minor
+   */
+  cash_collected_minor: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Skip Reason
+   */
+  skip_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Recorded By
+   */
+  recorded_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

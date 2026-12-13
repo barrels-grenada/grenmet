@@ -5,10 +5,21 @@
 
 import * as z from "zod";
 
-export const bookingAddOnLineSchema = z
-  .object({
-    name: z.string(),
-    duration_min: z.int(),
-    price_minor: z.int(),
-  })
-  .describe("An add-on on a booking, as it was priced and timed when booked.");
+/**
+ * BookingAddOnLine
+ * An add-on on a booking, as it was priced and timed when booked.
+ */
+export const bookingAddOnLineSchema = z.object({
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Duration Min
+   */
+  duration_min: z.int(),
+  /**
+   * Price Minor
+   */
+  price_minor: z.int(),
+});

@@ -5,15 +5,12 @@
 
 export type SuperuserInvitationCreate = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

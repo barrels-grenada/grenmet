@@ -8,16 +8,24 @@ import { derivationInputSchema } from "./derivationInputSchema.js";
 import { derivationResultSchema } from "./derivationResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Authorization
+ */
 export const wxwatchRegisterDerivationHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * DerivationResult
+ */
 export const wxwatchRegisterDerivationStatus200Schema = derivationResultSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxwatchRegisterDerivationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const wxwatchRegisterDerivationResponseSchema =
   wxwatchRegisterDerivationStatus200Schema;
@@ -25,8 +33,11 @@ export const wxwatchRegisterDerivationResponseSchema =
 export const wxwatchRegisterDerivationErrorSchema =
   wxwatchRegisterDerivationStatus422Schema;
 
+/**
+ * DerivationInput
+ */
 export const wxwatchRegisterDerivationBodySchema = derivationInputSchema;
 
 export const wxwatchRegisterDerivationHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: wxwatchRegisterDerivationHeaderAuthorizationSchema,
 });

@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { bundleItemSchema } from "./bundleItemSchema.js";
 
+/**
+ * BundleView
+ */
 export const bundleViewSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Items
+   */
   items: z.array(bundleItemSchema),
+  /**
+   * Name
+   */
   name: z.string(),
 });

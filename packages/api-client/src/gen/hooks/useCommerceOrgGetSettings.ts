@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceOrgGetSettings } from "../clients/commerceOrgGetSettings.js";
-import type {
-  CommerceOrgGetSettingsOptions,
-  CommerceOrgGetSettingsStatus200,
-  CommerceOrgGetSettingsStatus400,
-  CommerceOrgGetSettingsStatus401,
-  CommerceOrgGetSettingsStatus403,
-  CommerceOrgGetSettingsStatus404,
-  CommerceOrgGetSettingsStatus422,
-} from "../models/CommerceOrgGetSettings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VatSettingsPublic } from "../models/VatSettingsPublic.js";
 
-export const commerceOrgGetSettingsQueryKey = () =>
-  [{ url: "/api/v1/commerce/org/settings" }] as const;
+type CommerceOrgGetSettingsOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type CommerceOrgGetSettingsQueryKey = ReturnType<
+export const commerceOrgGetSettingsQueryKey = ({
+  headers,
+}: Omit<CommerceOrgGetSettingsOptions, "headers"> & {
+  headers?: CommerceOrgGetSettingsOptions["headers"];
+} = {}) => [{ url: "/api/v1/commerce/org/settings" }] as const;
+
+export type CommerceOrgGetSettingsQueryKey = ReturnType<
   typeof commerceOrgGetSettingsQueryKey
 >;
 
 export function commerceOrgGetSettingsQueryOptions(
   { headers }: CommerceOrgGetSettingsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = commerceOrgGetSettingsQueryKey();
+  const queryKey = commerceOrgGetSettingsQueryKey({ headers });
   return queryOptions<
-    CommerceOrgGetSettingsStatus200,
+    VatSettingsPublic,
     ResponseErrorConfig<
-      | CommerceOrgGetSettingsStatus400
-      | CommerceOrgGetSettingsStatus401
-      | CommerceOrgGetSettingsStatus403
-      | CommerceOrgGetSettingsStatus404
-      | CommerceOrgGetSettingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CommerceOrgGetSettingsStatus200,
+    VatSettingsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function commerceOrgGetSettingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/org/settings`
  * @description VAT registration and standard rate. Off by default at 15%.
  * @summary Get commerce settings
- * {@link /api/v1/commerce/org/settings}
  */
 export function useCommerceOrgGetSettings<
-  TData = CommerceOrgGetSettingsStatus200,
-  TQueryData = CommerceOrgGetSettingsStatus200,
+  TData = VatSettingsPublic,
+  TQueryData = VatSettingsPublic,
   TQueryKey extends QueryKey = CommerceOrgGetSettingsQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useCommerceOrgGetSettings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CommerceOrgGetSettingsStatus200,
+        VatSettingsPublic,
         ResponseErrorConfig<
-          | CommerceOrgGetSettingsStatus400
-          | CommerceOrgGetSettingsStatus401
-          | CommerceOrgGetSettingsStatus403
-          | CommerceOrgGetSettingsStatus404
-          | CommerceOrgGetSettingsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useCommerceOrgGetSettings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,7 @@ export function useCommerceOrgGetSettings<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? commerceOrgGetSettingsQueryKey();
+    resolvedOptions?.queryKey ?? commerceOrgGetSettingsQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +127,9 @@ export function useCommerceOrgGetSettings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CommerceOrgGetSettingsStatus400
-      | CommerceOrgGetSettingsStatus401
-      | CommerceOrgGetSettingsStatus403
-      | CommerceOrgGetSettingsStatus404
-      | CommerceOrgGetSettingsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsGetPublicProduct } from "../clients/wxproductsGetPublicProduct.js";
-import type {
-  WxproductsGetPublicProductOptions,
-  WxproductsGetPublicProductStatus200,
-  WxproductsGetPublicProductStatus404,
-  WxproductsGetPublicProductStatus422,
-  WxproductsGetPublicProductStatus503,
-} from "../models/WxproductsGetPublicProduct.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { PublicProductDetail } from "../models/PublicProductDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsGetPublicProductOptions = {
+  body?: never;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsGetPublicProductQueryKey = ({
   path,
@@ -27,25 +33,26 @@ export const wxproductsGetPublicProductQueryKey = ({
     { url: "/api/v1/wxproducts/public/products/:product_id", params: path },
   ] as const;
 
-type WxproductsGetPublicProductQueryKey = ReturnType<
+export type WxproductsGetPublicProductQueryKey = ReturnType<
   typeof wxproductsGetPublicProductQueryKey
 >;
 
 export function wxproductsGetPublicProductQueryOptions(
   { path }: WxproductsGetPublicProductOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsGetPublicProductQueryKey({ path });
   return queryOptions<
-    WxproductsGetPublicProductStatus200,
+    PublicProductDetail,
     ResponseErrorConfig<
-      | WxproductsGetPublicProductStatus404
-      | WxproductsGetPublicProductStatus422
-      | WxproductsGetPublicProductStatus503
+      ProductFeedError | ValidationErrorResponse | ProductFeedError
     >,
-    WxproductsGetPublicProductStatus200,
+    PublicProductDetail,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +68,13 @@ export function wxproductsGetPublicProductQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/public/products/{product_id}`
  * @description Anonymous read of one published snapshot for editorial links. Stays readable after it expires (`current` is false); withdrawn or unknown products are 404.
  * @summary Get one published weather product
- * {@link /api/v1/wxproducts/public/products/:product_id}
  */
 export function useWxproductsGetPublicProduct<
-  TData = WxproductsGetPublicProductStatus200,
-  TQueryData = WxproductsGetPublicProductStatus200,
+  TData = PublicProductDetail,
+  TQueryData = PublicProductDetail,
   TQueryKey extends QueryKey = WxproductsGetPublicProductQueryKey,
 >(
   {
@@ -80,11 +87,9 @@ export function useWxproductsGetPublicProduct<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsGetPublicProductStatus200,
+        PublicProductDetail,
         ResponseErrorConfig<
-          | WxproductsGetPublicProductStatus404
-          | WxproductsGetPublicProductStatus422
-          | WxproductsGetPublicProductStatus503
+          ProductFeedError | ValidationErrorResponse | ProductFeedError
         >,
         TData,
         TQueryData,
@@ -92,7 +97,16 @@ export function useWxproductsGetPublicProduct<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,13 +127,9 @@ export function useWxproductsGetPublicProduct<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsGetPublicProductStatus404
-      | WxproductsGetPublicProductStatus422
-      | WxproductsGetPublicProductStatus503
+      ProductFeedError | ValidationErrorResponse | ProductFeedError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

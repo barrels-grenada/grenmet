@@ -6,24 +6,24 @@
 import * as z from "zod";
 import { bookingEventReasonSchema } from "./bookingEventReasonSchema.js";
 
+/**
+ * BookingStudioCancel
+ */
 export const bookingStudioCancelSchema = z.object({
-  reason: z
-    .string()
-    .min(1)
-    .max(300)
-    .describe(
-      "Why the booking is cancelled. Shown to the customer in the email."
-    ),
+  /**
+   * Reason
+   * Why the booking is cancelled. Shown to the customer in the email.
+   */
+  reason: z.string().min(1).max(300),
+  /**
+   * The reason for the business's history, from a fixed list. Staff only; the customer does not see it. Left out, the history has no reason.
+   */
   reason_code: z
-    .union([bookingEventReasonSchema, z.null()])
-    .optional()
-    .describe(
-      "The reason for the business's history, from a fixed list. Staff only; the customer does not see it. Left out, the history has no reason."
-    ),
-  refund_deposit: z
-    .union([z.boolean(), z.null()])
-    .optional()
-    .describe(
-      "Whether to refund a captured deposit. Left out, the business policy applies: refunded when the booking starts at least `cancel_cutoff_hours` from now, kept inside the cutoff."
-    ),
+    .union([bookingEventReasonSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Refund Deposit
+   * Whether to refund a captured deposit. Left out, the business policy applies: refunded when the booking starts at least `cancel_cutoff_hours` from now, kept inside the cutoff.
+   */
+  refund_deposit: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

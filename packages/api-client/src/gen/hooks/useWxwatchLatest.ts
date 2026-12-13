@@ -11,12 +11,19 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchLatest } from "../clients/wxwatchLatest.js";
-import type {
-  WxwatchLatestOptions,
-  WxwatchLatestStatus200,
-  WxwatchLatestStatus422,
-} from "../models/WxwatchLatest.js";
+import type { PublicSatelliteLatest } from "../models/PublicSatelliteLatest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchLatestOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    product?: string | null;
+  };
+  headers?: never;
+};
 
 export const wxwatchLatestQueryKey = ({
   query,
@@ -26,19 +33,22 @@ export const wxwatchLatestQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxwatchLatestQueryKey = ReturnType<typeof wxwatchLatestQueryKey>;
+export type WxwatchLatestQueryKey = ReturnType<typeof wxwatchLatestQueryKey>;
 
 export function wxwatchLatestQueryOptions(
   { query }: WxwatchLatestOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchLatestQueryKey({ query });
   return queryOptions<
-    WxwatchLatestStatus200,
-    ResponseErrorConfig<WxwatchLatestStatus422>,
-    WxwatchLatestStatus200,
+    PublicSatelliteLatest,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    PublicSatelliteLatest,
     typeof queryKey
   >({
     queryKey,
@@ -54,13 +64,13 @@ export function wxwatchLatestQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/public/latest`
  * @description The newest ingested GOES image for each product (or one product), with observation time and NOAA/NESDIS attribution. No authentication. An empty list means nothing has been ingested, never that the sky is clear.
  * @summary Latest public satellite images
- * {@link /api/v1/wxwatch/public/latest}
  */
 export function useWxwatchLatest<
-  TData = WxwatchLatestStatus200,
-  TQueryData = WxwatchLatestStatus200,
+  TData = PublicSatelliteLatest,
+  TQueryData = PublicSatelliteLatest,
   TQueryKey extends QueryKey = WxwatchLatestQueryKey,
 >(
   {
@@ -73,15 +83,24 @@ export function useWxwatchLatest<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchLatestStatus200,
-        ResponseErrorConfig<WxwatchLatestStatus422>,
+        PublicSatelliteLatest,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,11 +119,9 @@ export function useWxwatchLatest<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<TData, ResponseErrorConfig<WxwatchLatestStatus422>> & {
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
     queryKey: TQueryKey;
   };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

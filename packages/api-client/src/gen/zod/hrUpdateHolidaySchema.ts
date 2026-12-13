@@ -9,30 +9,45 @@ import { publicHolidayPublicSchema } from "./publicHolidayPublicSchema.js";
 import { publicHolidayUpdateSchema } from "./publicHolidayUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Holiday Id
+ */
 export const hrUpdateHolidayPathHolidayIdSchema = z.uuid();
 
+/**
+ * PublicHolidayPublic
+ */
 export const hrUpdateHolidayStatus200Schema = publicHolidayPublicSchema;
 
-export const hrUpdateHolidayStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateHolidayStatus400Schema = apiErrorSchema;
 
-export const hrUpdateHolidayStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateHolidayStatus401Schema = apiErrorSchema;
 
-export const hrUpdateHolidayStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateHolidayStatus403Schema = apiErrorSchema;
 
-export const hrUpdateHolidayStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateHolidayStatus404Schema = apiErrorSchema;
 
-export const hrUpdateHolidayStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrUpdateHolidayStatus422Schema = validationErrorResponseSchema;
 
 export const hrUpdateHolidayResponseSchema = hrUpdateHolidayStatus200Schema;
 
@@ -44,8 +59,11 @@ export const hrUpdateHolidayErrorSchema = z.union([
   hrUpdateHolidayStatus422Schema,
 ]);
 
+/**
+ * PublicHolidayUpdate
+ */
 export const hrUpdateHolidayBodySchema = publicHolidayUpdateSchema;
 
 export const hrUpdateHolidayPathSchema = z.object({
-  holiday_id: z.uuid(),
+  holiday_id: hrUpdateHolidayPathHolidayIdSchema,
 });

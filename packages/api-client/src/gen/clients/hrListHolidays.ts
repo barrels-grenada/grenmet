@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListHolidaysOptions,
-  HrListHolidaysResponses,
-} from "../models/HrListHolidays.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicHolidaysPublic } from "../models/PublicHolidaysPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListHolidaysResponses = {
+  "200": PublicHolidaysPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/public-holidays`
  * @description Return public holidays, optionally filtered by year. Requires roster.view permission.
  * @summary List public holidays
- * {@link /api/v1/hr/rosters/public-holidays}
  */
 export function hrListHolidays<ThrowOnError extends boolean = true>(
-  options: Options<HrListHolidaysOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        year?: number | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrListHolidaysResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListHolidaysResponses, ThrowOnError>>(
+    apiClient<HrListHolidaysResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/public-holidays",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListHolidaysResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

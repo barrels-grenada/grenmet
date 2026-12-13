@@ -4,35 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthSuperuserInvitationCodeOptions,
-  AuthSuperuserInvitationCodeResponses,
-} from "../models/AuthSuperuserInvitationCode.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { SuperuserInvitationAccept } from "../models/SuperuserInvitationAccept.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSuperuserInvitationCodeResponses = {
+  "200": Message;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/superuser-invitations/code`
  * @description Intentionally public: the token proves the invitation. Emails a six-digit code to the invited address, subject to the same limits as sign-in. The reply is the same whether or not the token is valid.
  * @summary Email the invitee a sign-in code
- * {@link /api/v1/auth/superuser-invitations/code}
  */
 export function authSuperuserInvitationCode<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthSuperuserInvitationCodeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SuperuserInvitationAccept;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthSuperuserInvitationCodeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthSuperuserInvitationCodeResponses, ThrowOnError>
+  >(
+    apiClient<AuthSuperuserInvitationCodeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/superuser-invitations/code",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthSuperuserInvitationCodeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateShiftOptions,
-  HrCreateShiftResponses,
-} from "../models/HrCreateShift.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftCatalogCreate } from "../models/ShiftCatalogCreate.js";
+import type { ShiftCatalogPublic } from "../models/ShiftCatalogPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateShiftResponses = {
+  "201": ShiftCatalogPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/rosters/shifts`
  * @description Create a shift catalog entry. Requires roster.manage permission.
  * @summary Create shift type
- * {@link /api/v1/hr/rosters/shifts}
  */
 export function hrCreateShift<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateShiftOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ShiftCatalogCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateShiftResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateShiftResponses, ThrowOnError>>(
+    apiClient<HrCreateShiftResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/rosters/shifts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateShiftResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

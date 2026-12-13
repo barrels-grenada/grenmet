@@ -4,35 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsListPendingOrganisersOptions,
-  EventsListPendingOrganisersResponses,
-} from "../models/EventsListPendingOrganisers.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListPendingOrganisersResponses = {
+  "200": OrganiserPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/moderation/organisers`
  * @description Organisers awaiting verification (pending; rejected ones are not listed).
  * @summary List organiser requests
- * {@link /api/v1/events/moderation/organisers}
  */
 export function eventsListPendingOrganisers<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EventsListPendingOrganisersOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EventsListPendingOrganisersResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsListPendingOrganisersResponses, ThrowOnError>
+  >(
+    apiClient<EventsListPendingOrganisersResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/moderation/organisers",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsListPendingOrganisersResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

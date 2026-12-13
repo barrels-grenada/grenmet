@@ -9,27 +9,44 @@ import { dateOfBirthStaffSetSchema } from "./dateOfBirthStaffSetSchema.js";
 import { dateOfBirthStaffViewSchema } from "./dateOfBirthStaffViewSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminSetDateOfBirthPathUserIdSchema = z.uuid();
 
+/**
+ * DateOfBirthStaffView
+ */
 export const authAdminSetDateOfBirthStatus200Schema =
   dateOfBirthStaffViewSchema;
 
-export const authAdminSetDateOfBirthStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminSetDateOfBirthStatus401Schema = apiErrorSchema;
 
-export const authAdminSetDateOfBirthStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminSetDateOfBirthStatus403Schema = apiErrorSchema;
 
-export const authAdminSetDateOfBirthStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminSetDateOfBirthStatus404Schema = apiErrorSchema;
 
-export const authAdminSetDateOfBirthStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminSetDateOfBirthStatus422Schema = apiErrorSchema;
 
+/**
+ * Response 429 Authadminsetdateofbirth
+ */
 export const authAdminSetDateOfBirthStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -46,11 +63,12 @@ export const authAdminSetDateOfBirthErrorSchema = z.union([
   authAdminSetDateOfBirthStatus429Schema,
 ]);
 
-export const authAdminSetDateOfBirthBodySchema =
-  dateOfBirthStaffSetSchema.describe(
-    "Staff set a date on someone's behalf (earlier date or re-add)."
-  );
+/**
+ * DateOfBirthStaffSet
+ * Staff set a date on someone's behalf (earlier date or re-add).
+ */
+export const authAdminSetDateOfBirthBodySchema = dateOfBirthStaffSetSchema;
 
 export const authAdminSetDateOfBirthPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminSetDateOfBirthPathUserIdSchema,
 });

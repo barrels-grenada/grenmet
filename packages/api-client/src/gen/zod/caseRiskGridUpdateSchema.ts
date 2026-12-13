@@ -8,8 +8,20 @@ import { caseRiskBandSchema } from "./caseRiskBandSchema.js";
 import { caseRiskLikelihoodSchema } from "./caseRiskLikelihoodSchema.js";
 import { caseRiskSeveritySchema } from "./caseRiskSeveritySchema.js";
 
+/**
+ * CaseRiskGridUpdate
+ */
 export const caseRiskGridUpdateSchema = z.object({
+  /**
+   * Likelihoods
+   */
   likelihoods: z.array(caseRiskLikelihoodSchema).min(2).max(7),
+  /**
+   * Severities
+   */
   severities: z.array(caseRiskSeveritySchema).min(2).max(7),
+  /**
+   * Cells
+   */
   cells: z.record(z.string(), caseRiskBandSchema),
 });

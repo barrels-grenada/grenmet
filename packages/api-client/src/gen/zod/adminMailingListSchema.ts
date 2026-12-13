@@ -5,14 +5,29 @@
 
 import * as z from "zod";
 
-export const adminMailingListSchema = z
-  .object({
-    list_key: z.string(),
-    name: z.string(),
-    pending: z.int(),
-    confirmed: z.int(),
-    unsubscribed: z.int(),
-  })
-  .describe(
-    "One mailing list with how many addresses are in each state (admin zone)."
-  );
+/**
+ * AdminMailingList
+ * One mailing list with how many addresses are in each state (admin zone).
+ */
+export const adminMailingListSchema = z.object({
+  /**
+   * List Key
+   */
+  list_key: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Pending
+   */
+  pending: z.int(),
+  /**
+   * Confirmed
+   */
+  confirmed: z.int(),
+  /**
+   * Unsubscribed
+   */
+  unsubscribed: z.int(),
+});

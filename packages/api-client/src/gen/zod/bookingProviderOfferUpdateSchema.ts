@@ -5,21 +5,24 @@
 
 import * as z from "zod";
 
-export const bookingProviderOfferUpdateSchema = z
-  .object({
-    price_minor: z
-      .union([z.int().min(0).max(100000000), z.null()])
-      .optional()
-      .describe(
-        "This provider's price in minor units, or null for the service's."
-      ),
-    duration_min: z
-      .union([z.int().min(5).max(720), z.null()])
-      .optional()
-      .describe(
-        "This provider's length in minutes, or null for the service's."
-      ),
-  })
-  .describe(
-    "A provider's own price and length for one service (#2054). A null field uses\nthe service's own value; both null clears the offer."
-  );
+/**
+ * BookingProviderOfferUpdate
+ * A provider's own price and length for one service (#2054). A null field uses
+ * the service's own value; both null clears the offer.
+ */
+export const bookingProviderOfferUpdateSchema = z.object({
+  /**
+   * Price Minor
+   * This provider's price in minor units, or null for the service's.
+   */
+  price_minor: z
+    .union([z.int().min(0).max(100000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Duration Min
+   * This provider's length in minutes, or null for the service's.
+   */
+  duration_min: z
+    .union([z.int().min(5).max(720), z.null().nullable()])
+    .optional(),
+});

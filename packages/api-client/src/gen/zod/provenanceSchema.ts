@@ -5,13 +5,25 @@
 
 import * as z from "zod";
 
-export const provenanceSchema = z
-  .object({
-    source: z.string(),
-    issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    fetched_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    status: z.enum(["external"]).optional().default("external"),
-  })
-  .describe(
-    "Where a value came from. Always external: these are not GMS products."
-  );
+/**
+ * Provenance
+ * Where a value came from. Always external: these are not GMS products.
+ */
+export const provenanceSchema = z.object({
+  /**
+   * Source
+   */
+  source: z.string(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Fetched At
+   */
+  fetched_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Status
+   */
+  status: z.enum(["external"]).optional().default("external"),
+});

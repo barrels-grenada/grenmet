@@ -9,46 +9,67 @@ import { bookingProviderOfferSchema } from "./bookingProviderOfferSchema.js";
 import { bookingProviderOfferUpdateSchema } from "./bookingProviderOfferUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Provider Id
+ */
 export const bookingsSetProviderOfferPathProviderIdSchema = z.uuid();
 
+/**
+ * Service Id
+ */
 export const bookingsSetProviderOfferPathServiceIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsSetProviderOfferHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingProviderOffer
+ * An override a provider has set for a service, with the values bookings use.
+ */
 export const bookingsSetProviderOfferStatus200Schema =
-  bookingProviderOfferSchema.describe(
-    "An override a provider has set for a service, with the values bookings use."
-  );
+  bookingProviderOfferSchema;
 
-export const bookingsSetProviderOfferStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetProviderOfferStatus400Schema = apiErrorSchema;
 
-export const bookingsSetProviderOfferStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetProviderOfferStatus401Schema = apiErrorSchema;
 
-export const bookingsSetProviderOfferStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetProviderOfferStatus403Schema = apiErrorSchema;
 
-export const bookingsSetProviderOfferStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetProviderOfferStatus404Schema = apiErrorSchema;
 
-export const bookingsSetProviderOfferStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsSetProviderOfferStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsSetProviderOfferStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsSetProviderOfferResponseSchema =
   bookingsSetProviderOfferStatus200Schema;
@@ -62,21 +83,20 @@ export const bookingsSetProviderOfferErrorSchema = z.union([
   bookingsSetProviderOfferStatus422Schema,
 ]);
 
+/**
+ * BookingProviderOfferUpdate
+ * A provider's own price and length for one service (#2054). A null field uses
+ * the service's own value; both null clears the offer.
+ */
 export const bookingsSetProviderOfferBodySchema =
-  bookingProviderOfferUpdateSchema.describe(
-    "A provider's own price and length for one service (#2054). A null field uses\nthe service's own value; both null clears the offer."
-  );
+  bookingProviderOfferUpdateSchema;
 
 export const bookingsSetProviderOfferPathSchema = z.object({
-  provider_id: z.uuid(),
-  service_id: z.uuid(),
+  provider_id: bookingsSetProviderOfferPathProviderIdSchema,
+  service_id: bookingsSetProviderOfferPathServiceIdSchema,
 });
 
 export const bookingsSetProviderOfferHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsSetProviderOfferHeaderXBarrelsOrganisationSchema,
 });

@@ -7,23 +7,19 @@ export type ShiftPatternCreate = {
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   siteId: number;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   name: string;
   /**
    * @pattern ^([01]\d|2[0-3]):[0-5]\d$
-   * @type string
    */
   startsAt: string;
   /**
    * @pattern ^([01]\d|2[0-3]):[0-5]\d$
-   * @type string
    */
   endsAt: string;
 };

@@ -5,20 +5,30 @@
 
 import * as z from "zod";
 
+/**
+ * EffectiveAccess
+ */
 export const effectiveAccessSchema = z.object({
+  /**
+   * Is Superuser
+   */
   is_superuser: z.boolean(),
+  /**
+   * Role Names
+   */
   role_names: z.array(z.string()),
+  /**
+   * Permission Keys
+   */
   permission_keys: z.array(z.string()),
-  global_permission_keys: z
-    .array(z.string())
-    .optional()
-    .describe(
-      "Preserved never-scoped legacy permissions for shared global definitions; organisation-scoped ALL grants are excluded."
-    ),
-  all_scope_permission_keys: z
-    .array(z.string())
-    .optional()
-    .describe(
-      "Permissions from live ALL assignments or preserved unscoped legacy roles; organisation boundaries still apply."
-    ),
+  /**
+   * Global Permission Keys
+   * Preserved never-scoped legacy permissions for shared global definitions; organisation-scoped ALL grants are excluded.
+   */
+  global_permission_keys: z.array(z.string()).optional(),
+  /**
+   * All Scope Permission Keys
+   * Permissions from live ALL assignments or preserved unscoped legacy roles; organisation boundaries still apply.
+   */
+  all_scope_permission_keys: z.array(z.string()).optional(),
 });

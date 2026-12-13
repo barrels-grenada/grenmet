@@ -7,21 +7,16 @@ import type { ListingUpsertPropertiesStatusEnum } from "./ListingUpsertPropertie
 
 export type SettlementSummary = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   listing_id: string;
   title: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @default 'draft'
-   * @type string
    */
   status: ListingUpsertPropertiesStatusEnum;
   issued: number;
@@ -34,7 +29,6 @@ export type SettlementSummary = {
   cash_counted_minor: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   online_collected_minor?: number;
   issues: number;

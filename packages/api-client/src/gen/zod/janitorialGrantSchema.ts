@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * JanitorialGrant
+ */
 export const janitorialGrantSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Userid
+   */
   userId: z.uuid(),
-  name: z.union([z.string(), z.null()]),
-  email: z.union([z.string(), z.null()]),
+  /**
+   * Name
+   */
+  name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Email
+   */
+  email: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Buildingid
+   */
   buildingId: z.int(),
+  /**
+   * Grantedby
+   */
   grantedBy: z.uuid(),
+  /**
+   * Grantedat
+   */
   grantedAt: z.iso.datetime(),
 });

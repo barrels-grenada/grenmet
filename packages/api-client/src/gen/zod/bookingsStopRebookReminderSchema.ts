@@ -7,23 +7,29 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Token
+ * The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.
+ */
 export const bookingsStopRebookReminderPathTokenSchema = z
   .string()
   .min(16)
-  .max(100)
-  .describe(
-    "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
-  );
+  .max(100);
 
 export const bookingsStopRebookReminderStatus204Schema = z.unknown();
 
-export const bookingsStopRebookReminderStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsStopRebookReminderStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsStopRebookReminderStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsStopRebookReminderResponseSchema =
   bookingsStopRebookReminderStatus204Schema;
@@ -34,11 +40,5 @@ export const bookingsStopRebookReminderErrorSchema = z.union([
 ]);
 
 export const bookingsStopRebookReminderPathSchema = z.object({
-  token: z
-    .string()
-    .min(16)
-    .max(100)
-    .describe(
-      "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
-    ),
+  token: bookingsStopRebookReminderPathTokenSchema,
 });

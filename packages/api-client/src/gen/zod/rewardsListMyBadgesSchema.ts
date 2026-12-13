@@ -8,20 +8,28 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { badgePublicSchema } from "./badgePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Rewardslistmybadges
+ */
 export const rewardsListMyBadgesStatus200Schema = z.array(badgePublicSchema);
 
-export const rewardsListMyBadgesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListMyBadgesStatus401Schema = apiErrorSchema;
 
-export const rewardsListMyBadgesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsListMyBadgesStatus403Schema = apiErrorSchema;
 
-export const rewardsListMyBadgesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const rewardsListMyBadgesStatus422Schema = validationErrorResponseSchema;
 
 export const rewardsListMyBadgesResponseSchema =
   rewardsListMyBadgesStatus200Schema;

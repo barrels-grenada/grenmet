@@ -7,7 +7,6 @@ import type { CapNameValue } from "./CapNameValue.js";
 
 /**
  * @description Partial edit. Only the fields sent change; explicit nulls on the non-clearable fields are refused.
- * @type object
  */
 export type CapPredefinedAreaUpdate = {
   name?: string | null;

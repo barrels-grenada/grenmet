@@ -9,35 +9,49 @@ import { connectStatusPublicSchema } from "./connectStatusPublicSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsGetConnectStatusHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ConnectStatusPublic
+ * Where the business's Stripe account stands.
+ */
 export const paymentsGetConnectStatusStatus200Schema =
-  connectStatusPublicSchema.describe(
-    "Where the business's Stripe account stands."
-  );
+  connectStatusPublicSchema;
 
-export const paymentsGetConnectStatusStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetConnectStatusStatus400Schema = apiErrorSchema;
 
-export const paymentsGetConnectStatusStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetConnectStatusStatus401Schema = apiErrorSchema;
 
-export const paymentsGetConnectStatusStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsGetConnectStatusStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsGetConnectStatusStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Paymentsgetconnectstatus
+ */
 export const paymentsGetConnectStatusStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -58,10 +72,6 @@ export const paymentsGetConnectStatusErrorSchema = z.union([
 ]);
 
 export const paymentsGetConnectStatusHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    paymentsGetConnectStatusHeaderXBarrelsOrganisationSchema,
 });

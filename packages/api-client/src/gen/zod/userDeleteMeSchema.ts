@@ -5,14 +5,14 @@
 
 import * as z from "zod";
 
-export const userDeleteMeSchema = z
-  .object({
-    erase_business_contacts: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "Also erase your details from the contact list of every business you booked or bought from on Barrels. Without it they keep their own record, unlinked from your account."
-      ),
-  })
-  .describe("Optional choices when deleting your own account (#2007).");
+/**
+ * UserDeleteMe
+ * Optional choices when deleting your own account (#2007).
+ */
+export const userDeleteMeSchema = z.object({
+  /**
+   * Erase Business Contacts
+   * Also erase your details from the contact list of every business you booked or bought from on Barrels. Without it they keep their own record, unlinked from your account.
+   */
+  erase_business_contacts: z.boolean().optional().default(false),
+});

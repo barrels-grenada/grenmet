@@ -5,16 +5,38 @@
 
 import * as z from "zod";
 
-export const adminRoleHolderSchema = z
-  .object({
-    user_id: z.uuid(),
-    full_name: z.string(),
-    email: z.string(),
-    organisation_id: z.union([z.string(), z.null()]).optional(),
-    organisation_name: z.union([z.string(), z.null()]).optional(),
-    assignment_id: z.union([z.uuid(), z.null()]).optional(),
-    since: z.union([z.iso.datetime(), z.null()]).optional(),
-  })
-  .describe(
-    "One holder of a role. ``assignment_id`` and the organisation are set for\norganisation assignments; a plain link has neither and no recorded date."
-  );
+/**
+ * AdminRoleHolder
+ * One holder of a role. ``assignment_id`` and the organisation are set for
+ * organisation assignments; a plain link has neither and no recorded date.
+ */
+export const adminRoleHolderSchema = z.object({
+  /**
+   * User Id
+   */
+  user_id: z.uuid(),
+  /**
+   * Full Name
+   */
+  full_name: z.string(),
+  /**
+   * Email
+   */
+  email: z.string(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Organisation Name
+   */
+  organisation_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Assignment Id
+   */
+  assignment_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Since
+   */
+  since: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

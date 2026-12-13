@@ -11,24 +11,34 @@ import { workflowInstancePublicSchema } from "./workflowInstancePublicSchema.js"
 
 export const hrCreateInstanceStatus200Schema = z.unknown();
 
+/**
+ * WorkflowInstancePublic
+ */
 export const hrCreateInstanceStatus201Schema = workflowInstancePublicSchema;
 
-export const hrCreateInstanceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateInstanceStatus401Schema = apiErrorSchema;
 
-export const hrCreateInstanceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateInstanceStatus403Schema = apiErrorSchema;
 
-export const hrCreateInstanceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateInstanceStatus404Schema = apiErrorSchema;
 
-export const hrCreateInstanceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreateInstanceStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreateInstanceResponseSchema = z.union([
   hrCreateInstanceStatus200Schema,
@@ -42,4 +52,7 @@ export const hrCreateInstanceErrorSchema = z.union([
   hrCreateInstanceStatus422Schema,
 ]);
 
+/**
+ * WorkflowInstanceCreate
+ */
 export const hrCreateInstanceBodySchema = workflowInstanceCreateSchema;

@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * SuperuserInvitationCreate
+ */
 export const superuserInvitationCreateSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Reason
+   */
   reason: z.string().min(1).max(500),
 });

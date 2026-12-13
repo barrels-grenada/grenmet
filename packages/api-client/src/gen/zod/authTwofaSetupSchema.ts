@@ -9,21 +9,32 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { twoFactorSetupResponseSchema } from "./twoFactorSetupResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TwoFactorSetupResponse
+ */
 export const authTwofaSetupStatus200Schema = twoFactorSetupResponseSchema;
 
-export const authTwofaSetupStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authTwofaSetupStatus401Schema = apiErrorSchema;
 
-export const authTwofaSetupStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authTwofaSetupStatus403Schema = apiErrorSchema;
 
-export const authTwofaSetupStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authTwofaSetupStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authtwofasetup
+ */
 export const authTwofaSetupStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

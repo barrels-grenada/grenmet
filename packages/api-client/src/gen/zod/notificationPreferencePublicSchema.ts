@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * NotificationPreferencePublic
+ */
 export const notificationPreferencePublicSchema = z.object({
+  /**
+   * Event Key
+   */
   event_key: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * Email Mutable
+   */
   email_mutable: z.boolean(),
+  /**
+   * Email Enabled
+   */
   email_enabled: z.boolean(),
+  /**
+   * Bell Mutable
+   */
   bell_mutable: z.boolean().optional().default(true),
+  /**
+   * Bell Enabled
+   */
   bell_enabled: z.boolean().optional().default(true),
+  /**
+   * Urgent
+   */
   urgent: z.boolean().optional().default(false),
 });

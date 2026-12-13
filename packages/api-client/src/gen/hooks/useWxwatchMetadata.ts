@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchMetadata } from "../clients/wxwatchMetadata.js";
-import type {
-  WxwatchMetadataOptions,
-  WxwatchMetadataStatus200,
-  WxwatchMetadataStatus401,
-  WxwatchMetadataStatus403,
-  WxwatchMetadataStatus422,
-} from "../models/WxwatchMetadata.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SynopticImageGroups } from "../models/SynopticImageGroups.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchMetadataOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    day: string;
+  };
+  headers?: never;
+};
 
 export const wxwatchMetadataQueryKey = ({
   query,
 }: Omit<WxwatchMetadataOptions, "headers">) =>
   [{ url: "/api/v1/wxwatch/metadata" }, ...(query ? [query] : [])] as const;
 
-type WxwatchMetadataQueryKey = ReturnType<typeof wxwatchMetadataQueryKey>;
+export type WxwatchMetadataQueryKey = ReturnType<
+  typeof wxwatchMetadataQueryKey
+>;
 
 export function wxwatchMetadataQueryOptions(
   { query }: WxwatchMetadataOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchMetadataQueryKey({ query });
   return queryOptions<
-    WxwatchMetadataStatus200,
-    ResponseErrorConfig<
-      | WxwatchMetadataStatus401
-      | WxwatchMetadataStatus403
-      | WxwatchMetadataStatus422
-    >,
-    WxwatchMetadataStatus200,
+    SynopticImageGroups,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    SynopticImageGroups,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function wxwatchMetadataQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/metadata`
  * @description Authenticated gallery metadata for one UTC date, grouped into eight synoptic slots.
  * @summary Metadata
- * {@link /api/v1/wxwatch/metadata}
  */
 export function useWxwatchMetadata<
-  TData = WxwatchMetadataStatus200,
-  TQueryData = WxwatchMetadataStatus200,
+  TData = SynopticImageGroups,
+  TQueryData = SynopticImageGroups,
   TQueryKey extends QueryKey = WxwatchMetadataQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useWxwatchMetadata<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchMetadataStatus200,
-        ResponseErrorConfig<
-          | WxwatchMetadataStatus401
-          | WxwatchMetadataStatus403
-          | WxwatchMetadataStatus422
-        >,
+        SynopticImageGroups,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +121,8 @@ export function useWxwatchMetadata<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | WxwatchMetadataStatus401
-      | WxwatchMetadataStatus403
-      | WxwatchMetadataStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

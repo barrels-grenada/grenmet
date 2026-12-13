@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentCheckPublic
+ */
 export const incidentCheckPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Required
+   */
   required: z.boolean(),
+  /**
+   * Position
+   */
   position: z.int(),
-  done_at: z.union([z.iso.datetime(), z.null()]),
-  done_by: z.union([z.uuid(), z.null()]),
+  /**
+   * Done At
+   */
+  done_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Done By
+   */
+  done_by: z.union([z.uuid(), z.null().nullable()]),
 });

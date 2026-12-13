@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { signedDocumentPublicSchema } from "./signedDocumentPublicSchema.js";
 
+/**
+ * SignedDocumentList
+ */
 export const signedDocumentListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(signedDocumentPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

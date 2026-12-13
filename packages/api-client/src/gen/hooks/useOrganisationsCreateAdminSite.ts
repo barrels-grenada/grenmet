@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsCreateAdminSite } from "../clients/organisationsCreateAdminSite.js";
-import type {
-  OrganisationsCreateAdminSiteOptions,
-  OrganisationsCreateAdminSiteStatus201,
-  OrganisationsCreateAdminSiteStatus401,
-  OrganisationsCreateAdminSiteStatus403,
-  OrganisationsCreateAdminSiteStatus404,
-  OrganisationsCreateAdminSiteStatus409,
-  OrganisationsCreateAdminSiteStatus422,
-} from "../models/OrganisationsCreateAdminSite.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicSiteAdmin } from "../models/PublicSiteAdmin.js";
+import type { PublicSiteCreate } from "../models/PublicSiteCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsCreateAdminSiteOptions = {
+  body: PublicSiteCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsCreateAdminSiteMutationKey = () =>
   [{ url: "/api/v1/organisations/admin/sites" }] as const;
 
 export function organisationsCreateAdminSiteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsCreateAdminSiteMutationKey();
   return mutationOptions<
-    OrganisationsCreateAdminSiteStatus201,
+    PublicSiteAdmin,
     ResponseErrorConfig<
-      | OrganisationsCreateAdminSiteStatus401
-      | OrganisationsCreateAdminSiteStatus403
-      | OrganisationsCreateAdminSiteStatus404
-      | OrganisationsCreateAdminSiteStatus409
-      | OrganisationsCreateAdminSiteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateAdminSiteOptions,
     TContext
@@ -54,26 +55,31 @@ export function organisationsCreateAdminSiteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/organisations/admin/sites`
  * @description Control plane, superuser only. The key is permanent. A Turnstile secret is stored encrypted and never returned; 503 when secret storage is not configured. 409 when the key is taken.
  * @summary Create a public site
- * {@link /api/v1/organisations/admin/sites}
  */
 export function useOrganisationsCreateAdminSite<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsCreateAdminSiteStatus201,
+      PublicSiteAdmin,
       ResponseErrorConfig<
-        | OrganisationsCreateAdminSiteStatus401
-        | OrganisationsCreateAdminSiteStatus403
-        | OrganisationsCreateAdminSiteStatus404
-        | OrganisationsCreateAdminSiteStatus409
-        | OrganisationsCreateAdminSiteStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsCreateAdminSiteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useOrganisationsCreateAdminSite<TContext>(
   const baseOptions = organisationsCreateAdminSiteMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsCreateAdminSiteStatus201,
+    PublicSiteAdmin,
     ResponseErrorConfig<
-      | OrganisationsCreateAdminSiteStatus401
-      | OrganisationsCreateAdminSiteStatus403
-      | OrganisationsCreateAdminSiteStatus404
-      | OrganisationsCreateAdminSiteStatus409
-      | OrganisationsCreateAdminSiteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateAdminSiteOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsCreateAdminSiteStatus201,
+    PublicSiteAdmin,
     ResponseErrorConfig<
-      | OrganisationsCreateAdminSiteStatus401
-      | OrganisationsCreateAdminSiteStatus403
-      | OrganisationsCreateAdminSiteStatus404
-      | OrganisationsCreateAdminSiteStatus409
-      | OrganisationsCreateAdminSiteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateAdminSiteOptions,
     TContext
@@ -116,13 +114,9 @@ export function useOrganisationsCreateAdminSite<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsCreateAdminSiteStatus201,
+    PublicSiteAdmin,
     ResponseErrorConfig<
-      | OrganisationsCreateAdminSiteStatus401
-      | OrganisationsCreateAdminSiteStatus403
-      | OrganisationsCreateAdminSiteStatus404
-      | OrganisationsCreateAdminSiteStatus409
-      | OrganisationsCreateAdminSiteStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateAdminSiteOptions,
     TContext

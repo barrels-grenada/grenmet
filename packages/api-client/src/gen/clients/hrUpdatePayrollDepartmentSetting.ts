@@ -4,36 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdatePayrollDepartmentSettingOptions,
-  HrUpdatePayrollDepartmentSettingResponses,
-} from "../models/HrUpdatePayrollDepartmentSetting.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayrollDepartmentSettingPublic } from "../models/PayrollDepartmentSettingPublic.js";
+import type { PayrollDepartmentSettingUpdate } from "../models/PayrollDepartmentSettingUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdatePayrollDepartmentSettingResponses = {
+  "200": PayrollDepartmentSettingPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/payroll/department-settings/{department_id}`
  * @description Needs organisation-wide hr.payroll.prepare.
  * @summary Set a department's shift-worker default
- * {@link /api/v1/hr/payroll/department-settings/:department_id}
  */
 export function hrUpdatePayrollDepartmentSetting<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<HrUpdatePayrollDepartmentSettingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PayrollDepartmentSettingUpdate;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrUpdatePayrollDepartmentSettingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrUpdatePayrollDepartmentSettingResponses, ThrowOnError>
+  >(
+    apiClient<HrUpdatePayrollDepartmentSettingResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/payroll/department-settings/{department_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrUpdatePayrollDepartmentSettingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

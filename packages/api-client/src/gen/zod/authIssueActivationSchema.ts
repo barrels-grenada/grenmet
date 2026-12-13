@@ -9,34 +9,51 @@ import { activationLinkSchema } from "./activationLinkSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authIssueActivationPathUserIdSchema = z.uuid();
 
+/**
+ * ActivationLink
+ */
 export const authIssueActivationStatus201Schema = activationLinkSchema;
 
-export const authIssueActivationStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueActivationStatus400Schema = apiErrorSchema;
 
-export const authIssueActivationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueActivationStatus401Schema = apiErrorSchema;
 
-export const authIssueActivationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueActivationStatus403Schema = apiErrorSchema;
 
-export const authIssueActivationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueActivationStatus404Schema = apiErrorSchema;
 
-export const authIssueActivationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authIssueActivationStatus409Schema = apiErrorSchema;
 
-export const authIssueActivationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authIssueActivationStatus422Schema = validationErrorResponseSchema;
 
 export const authIssueActivationResponseSchema =
   authIssueActivationStatus201Schema;
@@ -50,8 +67,11 @@ export const authIssueActivationErrorSchema = z.union([
   authIssueActivationStatus422Schema,
 ]);
 
+/**
+ * ActivationIssue
+ */
 export const authIssueActivationBodySchema = activationIssueSchema;
 
 export const authIssueActivationPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authIssueActivationPathUserIdSchema,
 });

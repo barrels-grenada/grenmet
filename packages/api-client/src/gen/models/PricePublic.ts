@@ -7,33 +7,24 @@ import type { Currency } from "./Currency.js";
 
 export type PricePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   amount_minor: number;
   /**
    * @description ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3).
-   * @type string
    */
   currency: Currency;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   effective_from: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

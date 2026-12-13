@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListClockSitesOptions,
-  HrListClockSitesResponses,
-} from "../models/HrListClockSites.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockSitesPublic } from "../models/ClockSitesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListClockSitesResponses = {
+  "200": ClockSitesPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/attendance/clock-sites`
  * @description Clock points for a department. Tokens are never returned. Requires roster.manage in the department scope.
  * @summary List clock sites for a department
- * {@link /api/v1/hr/attendance/clock-sites}
  */
 export function hrListClockSites<ThrowOnError extends boolean = true>(
-  options: Options<HrListClockSitesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        department_id: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListClockSitesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListClockSitesResponses, ThrowOnError>>(
+    apiClient<HrListClockSitesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/attendance/clock-sites",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListClockSitesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,17 +11,14 @@ export type NotificationPreferencePublic = {
   email_enabled: boolean;
   /**
    * @default true
-   * @type boolean | undefined
    */
   bell_mutable?: boolean;
   /**
    * @default true
-   * @type boolean | undefined
    */
   bell_enabled?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   urgent?: boolean;
 };

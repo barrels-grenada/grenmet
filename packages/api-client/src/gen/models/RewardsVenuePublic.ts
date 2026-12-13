@@ -5,21 +5,16 @@
 
 /**
  * @description A venue. The signing secret is never returned.
- * @type object
  */
 export type RewardsVenuePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   active: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

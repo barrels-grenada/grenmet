@@ -7,7 +7,6 @@ export type ContractorCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   organisationSlug?: string | null;

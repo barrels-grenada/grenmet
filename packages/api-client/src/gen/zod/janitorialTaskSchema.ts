@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { janitorialFrequencySchema } from "./janitorialFrequencySchema.js";
 
+/**
+ * JanitorialTask
+ */
 export const janitorialTaskSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Activity
+   */
   activity: z.string(),
+  /**
+   * JanitorialFrequency
+   */
   frequency: janitorialFrequencySchema,
-  mode: z.union([z.string(), z.null()]),
+  /**
+   * Mode
+   */
+  mode: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Revision
+   */
   revision: z.int(),
 });

@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * AppJoinResult
+ */
 export const appJoinResultSchema = z.object({
+  /**
+   * Joined
+   */
   joined: z.boolean(),
+  /**
+   * Pending
+   */
   pending: z.boolean().optional().default(false),
 });

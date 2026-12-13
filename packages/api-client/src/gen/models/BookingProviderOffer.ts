@@ -5,19 +5,14 @@
 
 /**
  * @description An override a provider has set for a service, with the values bookings use.
- * @type object
  */
 export type BookingProviderOffer = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**

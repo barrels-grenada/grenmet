@@ -8,21 +8,56 @@ import { timetableStopTimeInputSchema } from "./timetableStopTimeInputSchema.js"
 import { transportDirectionSchema } from "./transportDirectionSchema.js";
 import { transportTripStatusSchema } from "./transportTripStatusSchema.js";
 
+/**
+ * TimetableTripInput
+ */
 export const timetableTripInputSchema = z.object({
+  /**
+   * Routeid
+   */
   routeId: z.int(),
+  /**
+   * Shiftid
+   */
   shiftId: z.int(),
+  /**
+   * Calendarid
+   */
   calendarId: z.int(),
+  /**
+   * TransportDirection
+   */
   direction: transportDirectionSchema,
-  departTime: z
-    .string()
-    .regex(/^([0-3]\d|4[0-7]):[0-5]\d$/)
-    .describe("HH:MM after service-day midnight; may exceed 24:00")
-    .meta({ examples: ["05:30", "24:15"] }),
+  /**
+   * Departtime
+   * HH:MM after service-day midnight; may exceed 24:00
+   * @example '05:30'
+   * @example '24:15'
+   */
+  departTime: z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/),
+  /**
+   * Arrivetime
+   */
   arriveTime: z
-    .union([z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/), z.null()])
+    .union([
+      z.string().regex(/^([0-3]\d|4[0-7]):[0-5]\d$/),
+      z.null().nullable(),
+    ])
     .optional(),
+  /**
+   * TransportTripStatus
+   */
   status: transportTripStatusSchema.optional().default("confirmed"),
-  notes: z.union([z.string().max(2000), z.null()]).optional(),
-  sourceRef: z.union([z.string().max(200), z.null()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Sourceref
+   */
+  sourceRef: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Stops
+   */
   stops: z.array(timetableStopTimeInputSchema).max(80).optional().default([]),
 });

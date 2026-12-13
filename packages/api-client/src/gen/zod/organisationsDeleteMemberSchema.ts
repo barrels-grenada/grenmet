@@ -8,48 +8,71 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { memberEventsAccessRevokedPublicSchema } from "./memberEventsAccessRevokedPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsDeleteMemberPathOrganisationIdSchema = z.string();
 
+/**
+ * Membership Id
+ */
 export const organisationsDeleteMemberPathMembershipIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsDeleteMemberHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * MemberEventsAccessRevokedPublic
+ * Answer to an Events app session's removal: only Events access ended.
+ * The membership stays (``DELETE .../members/{membership_id}`` answers 204 for an
+ * account session, which removes it from the whole organisation).
+ */
 export const organisationsDeleteMemberStatus200Schema =
-  memberEventsAccessRevokedPublicSchema.describe(
-    "Answer to an Events app session's removal: only Events access ended.\n\nThe membership stays (``DELETE .../members/{membership_id}`` answers 204 for an\naccount session, which removes it from the whole organisation)."
-  );
+  memberEventsAccessRevokedPublicSchema;
 
 export const organisationsDeleteMemberStatus204Schema = z.unknown();
 
-export const organisationsDeleteMemberStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberStatus400Schema = apiErrorSchema;
 
-export const organisationsDeleteMemberStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberStatus401Schema = apiErrorSchema;
 
-export const organisationsDeleteMemberStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberStatus403Schema = apiErrorSchema;
 
-export const organisationsDeleteMemberStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberStatus404Schema = apiErrorSchema;
 
-export const organisationsDeleteMemberStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsDeleteMemberStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsDeleteMemberStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsDeleteMemberResponseSchema = z.union([
   organisationsDeleteMemberStatus200Schema,
@@ -66,15 +89,11 @@ export const organisationsDeleteMemberErrorSchema = z.union([
 ]);
 
 export const organisationsDeleteMemberPathSchema = z.object({
-  organisation_id: z.string(),
-  membership_id: z.string(),
+  organisation_id: organisationsDeleteMemberPathOrganisationIdSchema,
+  membership_id: organisationsDeleteMemberPathMembershipIdSchema,
 });
 
 export const organisationsDeleteMemberHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsDeleteMemberHeaderXBarrelsOrganisationSchema,
 });

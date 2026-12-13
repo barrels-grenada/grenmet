@@ -20,19 +20,16 @@ export type ListingUpsert = {
   /**
    * @minLength 3
    * @maxLength 160
-   * @type string
    */
   title: string;
   /**
    * @minLength 10
    * @maxLength 160
-   * @type string
    */
   summary: string;
   /**
    * @maxLength 8000
    * @default ''
-   * @type string | undefined
    */
   description?: string;
   /**
@@ -43,38 +40,30 @@ export type ListingUpsert = {
   /**
    * @minLength 2
    * @maxLength 160
-   * @type string
    */
   venue: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   admission: ListingCardPropertiesAdmissionEnum;
   /**
    * @minimum 0
    * @maximum 1000000
-   * @type integer
    */
   capacity: number;
   recurrence?: string | null;
   tags?: string[];
   /**
    * @default 'public'
-   * @type string | undefined
    */
   visibility?: ListingUpsertPropertiesVisibilityEnum;
   /**
    * @default 'draft'
-   * @type string | undefined
    */
   status?: ListingUpsertPropertiesStatusEnum;
   group_slug?: string | null;

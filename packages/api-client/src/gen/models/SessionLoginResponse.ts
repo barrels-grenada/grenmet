@@ -10,25 +10,19 @@ export type SessionLoginResponse = {
   access_token: string;
   /**
    * @default 'bearer'
-   * @type string | undefined
    */
   token_type?: "bearer";
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   access_token_expires_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   session_expires_at: string;
   session: SessionPublic;
   /**
    * @description Minimal user projection returned with browser session credentials.
-   * @type object
    */
   user: SessionUserPublic;
   session_token: string;

@@ -7,7 +7,6 @@ export type WebhookAdminDisable = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   reason: string;
 };

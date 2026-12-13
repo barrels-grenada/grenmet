@@ -9,13 +9,34 @@ import { groupDetailPropertiesParishEnumSchema } from "./groupDetailPropertiesPa
 import { myProfilePropertiesIntentsItemsEnumSchema } from "./myProfilePropertiesIntentsItemsEnumSchema.js";
 import { myProfilePropertiesVisibilityEnumSchema } from "./myProfilePropertiesVisibilityEnumSchema.js";
 
+/**
+ * MyProfile
+ */
 export const myProfileSchema = z.object({
+  /**
+   * Handle
+   */
   handle: z.string(),
+  /**
+   * Display Name
+   */
   display_name: z.string(),
+  /**
+   * Headline
+   */
   headline: z.string(),
+  /**
+   * Bio
+   */
   bio: z.string(),
   parish: groupDetailPropertiesParishEnumSchema,
+  /**
+   * Interests
+   */
   interests: z.array(groupDetailPropertiesCategoryEnumSchema),
+  /**
+   * Intents
+   */
   intents: z.array(myProfilePropertiesIntentsItemsEnumSchema),
   visibility: myProfilePropertiesVisibilityEnumSchema,
 });

@@ -7,7 +7,6 @@ export type TwoFactorCodeRequest = {
   /**
    * @minLength 6
    * @maxLength 10
-   * @type string
    */
   code: string;
   email_code?: string | null;

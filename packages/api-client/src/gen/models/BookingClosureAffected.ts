@@ -5,19 +5,14 @@
 
 /**
  * @description An existing booking inside a new closure: for the studio's follow-up only.
- * @type object
  */
 export type BookingClosureAffected = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**

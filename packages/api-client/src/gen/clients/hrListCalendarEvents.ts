@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListCalendarEventsOptions,
-  HrListCalendarEventsResponses,
-} from "../models/HrListCalendarEvents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CalendarEventsPublic } from "../models/CalendarEventsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListCalendarEventsResponses = {
+  "200": CalendarEventsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/calendar/events`
  * @description Return the department's calendar entries overlapping the date range — meetings, training, inspections, visits, maintenance and anything else staff have recorded. The duty roster is a separate layer, read from /hr/rosters/assignments. Requires calendar.view; the range is capped at 92 days. Cancelled entries are omitted unless include_cancelled is set.
  * @summary List department calendar events
- * {@link /api/v1/hr/calendar/events}
  */
 export function hrListCalendarEvents<ThrowOnError extends boolean = true>(
-  options: Options<HrListCalendarEventsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        start: string;
+        end: string;
+        department_id?: string | null;
+        include_cancelled?: boolean;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListCalendarEventsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListCalendarEventsResponses, ThrowOnError>>(
+    apiClient<HrListCalendarEventsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/calendar/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListCalendarEventsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

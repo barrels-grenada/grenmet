@@ -9,6 +9,9 @@ import { legacyStoredProductSchema } from "./legacyStoredProductSchema.js";
 import { outlookStoredProductSchema } from "./outlookStoredProductSchema.js";
 import { productWriteBodySchema } from "./productWriteBodySchema.js";
 
+/**
+ * Response Wxproductssaveproduct
+ */
 export const wxproductsSaveProductStatus200Schema = z.discriminatedUnion(
   "kind",
   [
@@ -36,14 +39,29 @@ export const wxproductsSaveProductStatus200Schema = z.discriminatedUnion(
   ]
 );
 
+/**
+ * AuthoringError
+ */
 export const wxproductsSaveProductStatus401Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsSaveProductStatus403Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsSaveProductStatus409Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsSaveProductStatus422Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsSaveProductStatus503Schema = authoringErrorSchema;
 
 export const wxproductsSaveProductResponseSchema =
@@ -57,6 +75,8 @@ export const wxproductsSaveProductErrorSchema = z.union([
   wxproductsSaveProductStatus503Schema,
 ]);
 
-export const wxproductsSaveProductBodySchema = productWriteBodySchema.describe(
-  "A product save: a forecast, bulletin or outlook, discriminated by kind."
-);
+/**
+ * ProductWriteBody
+ * A product save: a forecast, bulletin or outlook, discriminated by kind.
+ */
+export const wxproductsSaveProductBodySchema = productWriteBodySchema;

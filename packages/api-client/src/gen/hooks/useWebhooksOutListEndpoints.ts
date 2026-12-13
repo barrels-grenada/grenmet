@@ -11,46 +11,55 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { webhooksOutListEndpoints } from "../clients/webhooksOutListEndpoints.js";
-import type {
-  WebhooksOutListEndpointsOptions,
-  WebhooksOutListEndpointsStatus200,
-  WebhooksOutListEndpointsStatus400,
-  WebhooksOutListEndpointsStatus401,
-  WebhooksOutListEndpointsStatus403,
-  WebhooksOutListEndpointsStatus404,
-  WebhooksOutListEndpointsStatus422,
-} from "../models/WebhooksOutListEndpoints.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WebhookEndpointList } from "../models/WebhookEndpointList.js";
+
+type WebhooksOutListEndpointsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const webhooksOutListEndpointsQueryKey = ({
   query,
-}: Omit<WebhooksOutListEndpointsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<WebhooksOutListEndpointsOptions, "headers"> & {
+  headers?: WebhooksOutListEndpointsOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/webhooks-out/org/endpoints" },
     ...(query ? [query] : []),
   ] as const;
 
-type WebhooksOutListEndpointsQueryKey = ReturnType<
+export type WebhooksOutListEndpointsQueryKey = ReturnType<
   typeof webhooksOutListEndpointsQueryKey
 >;
 
 export function webhooksOutListEndpointsQueryOptions(
   { query, headers }: WebhooksOutListEndpointsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = webhooksOutListEndpointsQueryKey({ query });
+  const queryKey = webhooksOutListEndpointsQueryKey({ query, headers });
   return queryOptions<
-    WebhooksOutListEndpointsStatus200,
+    WebhookEndpointList,
     ResponseErrorConfig<
-      | WebhooksOutListEndpointsStatus400
-      | WebhooksOutListEndpointsStatus401
-      | WebhooksOutListEndpointsStatus403
-      | WebhooksOutListEndpointsStatus404
-      | WebhooksOutListEndpointsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    WebhooksOutListEndpointsStatus200,
+    WebhookEndpointList,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +76,13 @@ export function webhooksOutListEndpointsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/webhooks-out/org/endpoints`
  * @description Newest first. Never includes signing secrets.
  * @summary List my webhook endpoints
- * {@link /api/v1/webhooks-out/org/endpoints}
  */
 export function useWebhooksOutListEndpoints<
-  TData = WebhooksOutListEndpointsStatus200,
-  TQueryData = WebhooksOutListEndpointsStatus200,
+  TData = WebhookEndpointList,
+  TQueryData = WebhookEndpointList,
   TQueryKey extends QueryKey = WebhooksOutListEndpointsQueryKey,
 >(
   {
@@ -90,13 +99,9 @@ export function useWebhooksOutListEndpoints<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WebhooksOutListEndpointsStatus200,
+        WebhookEndpointList,
         ResponseErrorConfig<
-          | WebhooksOutListEndpointsStatus400
-          | WebhooksOutListEndpointsStatus401
-          | WebhooksOutListEndpointsStatus403
-          | WebhooksOutListEndpointsStatus404
-          | WebhooksOutListEndpointsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +109,16 @@ export function useWebhooksOutListEndpoints<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -128,15 +142,9 @@ export function useWebhooksOutListEndpoints<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WebhooksOutListEndpointsStatus400
-      | WebhooksOutListEndpointsStatus401
-      | WebhooksOutListEndpointsStatus403
-      | WebhooksOutListEndpointsStatus404
-      | WebhooksOutListEndpointsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

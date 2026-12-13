@@ -4,32 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsStopRebookReminderOptions,
-  BookingsStopRebookReminderResponses,
-} from "../models/BookingsStopRebookReminder.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsStopRebookReminderResponses = {
+  "204": unknown;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/public/rebook-reminders/{token}/stop`
  * @description Switches off the one reminder to book again that the customer asked for (`rebook_reminder`). `token` is the stop link from that reminder mail (also its one-click `List-Unsubscribe` target, RFC 8058, so any body is accepted) or the booking's manage token. Stopping twice is harmless. Unknown or expired tokens answer 404.
  * @summary Stop the reminder to book again
- * {@link /api/v1/bookings/public/rebook-reminders/:token/stop}
  */
 export function bookingsStopRebookReminder<ThrowOnError extends boolean = true>(
-  options: Options<BookingsStopRebookReminderOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        token: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsStopRebookReminderResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsStopRebookReminderResponses, ThrowOnError>
+  >(
+    apiClient<BookingsStopRebookReminderResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/rebook-reminders/{token}/stop",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsStopRebookReminderResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

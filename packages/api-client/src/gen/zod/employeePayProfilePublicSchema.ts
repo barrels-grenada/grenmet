@@ -5,14 +5,44 @@
 
 import * as z from "zod";
 
+/**
+ * EmployeePayProfilePublic
+ */
 export const employeePayProfilePublicSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
-  employee_number: z.union([z.string(), z.null()]),
+  /**
+   * Employee Number
+   */
+  employee_number: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
-  calendar_id: z.union([z.uuid(), z.null()]),
-  shift_worker: z.union([z.boolean(), z.null()]),
+  /**
+   * Calendar Id
+   */
+  calendar_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Shift Worker
+   */
+  shift_worker: z.union([z.boolean(), z.null().nullable()]),
+  /**
+   * Effective Shift Worker
+   */
   effective_shift_worker: z.boolean(),
-  payroll_reference: z.union([z.string(), z.null()]),
-  calendar_override_reason: z.union([z.string(), z.null()]),
+  /**
+   * Payroll Reference
+   */
+  payroll_reference: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Calendar Override Reason
+   */
+  calendar_override_reason: z.union([z.string(), z.null().nullable()]),
 });

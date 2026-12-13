@@ -5,9 +5,7 @@
 
 export type TimetablePublish = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effectiveDate: string;
 };

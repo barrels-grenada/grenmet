@@ -9,24 +9,34 @@ import { nhcPrefillRequestSchema } from "./nhcPrefillRequestSchema.js";
 import { nhcPrefillSchema } from "./nhcPrefillSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * NhcPrefill
+ */
 export const wxwatchProposeStatus200Schema = nhcPrefillSchema;
 
-export const wxwatchProposeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchProposeStatus401Schema = apiErrorSchema;
 
-export const wxwatchProposeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchProposeStatus403Schema = apiErrorSchema;
 
-export const wxwatchProposeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchProposeStatus404Schema = apiErrorSchema;
 
-export const wxwatchProposeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchProposeStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchProposeStatus503Schema = z.unknown();
 
@@ -40,4 +50,7 @@ export const wxwatchProposeErrorSchema = z.union([
   wxwatchProposeStatus503Schema,
 ]);
 
+/**
+ * NhcPrefillRequest
+ */
 export const wxwatchProposeBodySchema = nhcPrefillRequestSchema;

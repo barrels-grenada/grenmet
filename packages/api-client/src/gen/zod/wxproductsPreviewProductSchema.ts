@@ -9,6 +9,9 @@ import { legacyProductPreviewSchema } from "./legacyProductPreviewSchema.js";
 import { outlookProductPreviewSchema } from "./outlookProductPreviewSchema.js";
 import { productPreviewBodySchema } from "./productPreviewBodySchema.js";
 
+/**
+ * Response Wxproductspreviewproduct
+ */
 export const wxproductsPreviewProductStatus200Schema = z.discriminatedUnion(
   "kind",
   [
@@ -36,10 +39,19 @@ export const wxproductsPreviewProductStatus200Schema = z.discriminatedUnion(
   ]
 );
 
+/**
+ * AuthoringError
+ */
 export const wxproductsPreviewProductStatus401Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsPreviewProductStatus403Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsPreviewProductStatus422Schema = authoringErrorSchema;
 
 export const wxproductsPreviewProductResponseSchema =
@@ -51,7 +63,8 @@ export const wxproductsPreviewProductErrorSchema = z.union([
   wxproductsPreviewProductStatus422Schema,
 ]);
 
-export const wxproductsPreviewProductBodySchema =
-  productPreviewBodySchema.describe(
-    "A draft product to validate or render as a PDF preview, discriminated by kind."
-  );
+/**
+ * ProductPreviewBody
+ * A draft product to validate or render as a PDF preview, discriminated by kind.
+ */
+export const wxproductsPreviewProductBodySchema = productPreviewBodySchema;

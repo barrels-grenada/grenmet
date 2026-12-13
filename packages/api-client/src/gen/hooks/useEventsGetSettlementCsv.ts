@@ -11,17 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetSettlementCsv } from "../clients/eventsGetSettlementCsv.js";
-import type {
-  EventsGetSettlementCsvOptions,
-  EventsGetSettlementCsvStatus200,
-  EventsGetSettlementCsvStatus401,
-  EventsGetSettlementCsvStatus403,
-  EventsGetSettlementCsvStatus404,
-  EventsGetSettlementCsvStatus409,
-  EventsGetSettlementCsvStatus422,
-  EventsGetSettlementCsvStatus429,
-} from "../models/EventsGetSettlementCsv.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetSettlementCsvOptions = {
+  body?: never;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
+
+type EventsGetSettlementCsvStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetSettlementCsvQueryKey = ({
   path,
@@ -32,28 +39,31 @@ export const eventsGetSettlementCsvQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EventsGetSettlementCsvQueryKey = ReturnType<
+export type EventsGetSettlementCsvQueryKey = ReturnType<
   typeof eventsGetSettlementCsvQueryKey
 >;
 
 export function eventsGetSettlementCsvQueryOptions(
   { path, query }: EventsGetSettlementCsvOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetSettlementCsvQueryKey({ path, query });
   return queryOptions<
-    EventsGetSettlementCsvStatus200,
+    string,
     ResponseErrorConfig<
-      | EventsGetSettlementCsvStatus401
-      | EventsGetSettlementCsvStatus403
-      | EventsGetSettlementCsvStatus404
-      | EventsGetSettlementCsvStatus409
-      | EventsGetSettlementCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetSettlementCsvStatus429
     >,
-    EventsGetSettlementCsvStatus200,
+    string,
     typeof queryKey
   >({
     queryKey,
@@ -70,13 +80,13 @@ export function eventsGetSettlementCsvQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/settlement.csv`
  * @description The settlement report as a spreadsheet-ready CSV download.
  * @summary Export an event's settlement report as CSV
- * {@link /api/v1/events/manage/:listing_id/settlement.csv}
  */
 export function useEventsGetSettlementCsv<
-  TData = EventsGetSettlementCsvStatus200,
-  TQueryData = EventsGetSettlementCsvStatus200,
+  TData = string,
+  TQueryData = string,
   TQueryKey extends QueryKey = EventsGetSettlementCsvQueryKey,
 >(
   {
@@ -93,13 +103,13 @@ export function useEventsGetSettlementCsv<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetSettlementCsvStatus200,
+        string,
         ResponseErrorConfig<
-          | EventsGetSettlementCsvStatus401
-          | EventsGetSettlementCsvStatus403
-          | EventsGetSettlementCsvStatus404
-          | EventsGetSettlementCsvStatus409
-          | EventsGetSettlementCsvStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetSettlementCsvStatus429
         >,
         TData,
@@ -108,7 +118,16 @@ export function useEventsGetSettlementCsv<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -131,16 +150,14 @@ export function useEventsGetSettlementCsv<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetSettlementCsvStatus401
-      | EventsGetSettlementCsvStatus403
-      | EventsGetSettlementCsvStatus404
-      | EventsGetSettlementCsvStatus409
-      | EventsGetSettlementCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetSettlementCsvStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

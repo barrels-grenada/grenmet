@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPutRuleProfile } from "../clients/hrPutRuleProfile.js";
-import type {
-  HrPutRuleProfileOptions,
-  HrPutRuleProfileStatus200,
-  HrPutRuleProfileStatus401,
-  HrPutRuleProfileStatus403,
-  HrPutRuleProfileStatus404,
-  HrPutRuleProfileStatus422,
-} from "../models/HrPutRuleProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleProfilePublic } from "../models/RosterRuleProfilePublic.js";
+import type { RosterRuleProfileUpdate } from "../models/RosterRuleProfileUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPutRuleProfileOptions = {
+  body: RosterRuleProfileUpdate;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrPutRuleProfileMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/employees/:user_id/rule-profile" }] as const;
 
 export function hrPutRuleProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrPutRuleProfileMutationKey();
   return mutationOptions<
-    HrPutRuleProfileStatus200,
+    RosterRuleProfilePublic,
     ResponseErrorConfig<
-      | HrPutRuleProfileStatus401
-      | HrPutRuleProfileStatus403
-      | HrPutRuleProfileStatus404
-      | HrPutRuleProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPutRuleProfileOptions,
     TContext
@@ -53,25 +58,31 @@ export function hrPutRuleProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/rosters/employees/{user_id}/rule-profile`
  * @description Turn the union roster rules on or off for an employee (for example off for management) and optionally set their worker type. Uncovered staff are not checked. Audited. Requires roster.rules.manage within the employee's department scope; you cannot change your own.
  * @summary Set an employee's union coverage and worker type
- * {@link /api/v1/hr/rosters/employees/:user_id/rule-profile}
  */
 export function useHrPutRuleProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrPutRuleProfileStatus200,
+      RosterRuleProfilePublic,
       ResponseErrorConfig<
-        | HrPutRuleProfileStatus401
-        | HrPutRuleProfileStatus403
-        | HrPutRuleProfileStatus404
-        | HrPutRuleProfileStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrPutRuleProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useHrPutRuleProfile<TContext>(
   const baseOptions = hrPutRuleProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    HrPutRuleProfileStatus200,
+    RosterRuleProfilePublic,
     ResponseErrorConfig<
-      | HrPutRuleProfileStatus401
-      | HrPutRuleProfileStatus403
-      | HrPutRuleProfileStatus404
-      | HrPutRuleProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPutRuleProfileOptions,
     TContext
   >;
 
   return useMutation<
-    HrPutRuleProfileStatus200,
+    RosterRuleProfilePublic,
     ResponseErrorConfig<
-      | HrPutRuleProfileStatus401
-      | HrPutRuleProfileStatus403
-      | HrPutRuleProfileStatus404
-      | HrPutRuleProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPutRuleProfileOptions,
     TContext
@@ -112,12 +117,9 @@ export function useHrPutRuleProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrPutRuleProfileStatus200,
+    RosterRuleProfilePublic,
     ResponseErrorConfig<
-      | HrPutRuleProfileStatus401
-      | HrPutRuleProfileStatus403
-      | HrPutRuleProfileStatus404
-      | HrPutRuleProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrPutRuleProfileOptions,
     TContext

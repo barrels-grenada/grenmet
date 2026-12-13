@@ -5,13 +5,18 @@
 
 import * as z from "zod";
 
-export const ticketingOfflineUnavailableBodySchema = z
-  .object({
-    detail: z.string(),
-    code: z
-      .enum(["offline_not_available"])
-      .describe(
-        "Stable code. Offline mode is off for this event; use the live scanner."
-      ),
-  })
-  .describe("A 409 that refuses offline mode for an event with weak barcodes.");
+/**
+ * TicketingOfflineUnavailableBody
+ * A 409 that refuses offline mode for an event with weak barcodes.
+ */
+export const ticketingOfflineUnavailableBodySchema = z.object({
+  /**
+   * Detail
+   */
+  detail: z.string(),
+  /**
+   * Code
+   * Stable code. Offline mode is off for this event; use the live scanner.
+   */
+  code: z.enum(["offline_not_available"]),
+});

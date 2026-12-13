@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsJoinGroupOptions,
-  EventsJoinGroupResponses,
-} from "../models/EventsJoinGroup.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsJoinGroupResponses = {
+  "200": Message;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PUT /api/v1/events/groups/{slug}/membership`
  * @description Join an open group, or request to join an approval group.
  * @summary Join a group
- * {@link /api/v1/events/groups/:slug/membership}
  */
 export function eventsJoinGroup<ThrowOnError extends boolean = true>(
-  options: Options<EventsJoinGroupOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsJoinGroupResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsJoinGroupResponses, ThrowOnError>>(
+    apiClient<EventsJoinGroupResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/events/groups/{slug}/membership",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsJoinGroupResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

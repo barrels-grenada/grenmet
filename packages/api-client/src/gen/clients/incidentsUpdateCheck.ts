@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsUpdateCheckOptions,
-  IncidentsUpdateCheckResponses,
-} from "../models/IncidentsUpdateCheck.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCheckPublic } from "../models/IncidentCheckPublic.js";
+import type { IncidentCheckUpdate } from "../models/IncidentCheckUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsUpdateCheckResponses = {
+  "200": IncidentCheckPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/incidents/org/incidents/{incident_id}/checks/{check_id}`
  * @description Only while the incident is open.
  * @summary Tick or untick a checklist item
- * {@link /api/v1/incidents/org/incidents/:incident_id/checks/:check_id}
  */
 export function incidentsUpdateCheck<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsUpdateCheckOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentCheckUpdate;
+      path: {
+        incident_id: string;
+        check_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsUpdateCheckResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<IncidentsUpdateCheckResponses, ThrowOnError>>(
+    apiClient<IncidentsUpdateCheckResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/incidents/org/incidents/{incident_id}/checks/{check_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsUpdateCheckResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

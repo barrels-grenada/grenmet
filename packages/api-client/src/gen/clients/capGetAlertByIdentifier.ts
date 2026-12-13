@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetAlertByIdentifierOptions,
-  CapGetAlertByIdentifierResponses,
-} from "../models/CapGetAlertByIdentifier.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetAlertByIdentifierResponses = {
+  "200": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/alerts/by-identifier/{identifier}`
  * @description Returns one CAP alert by its CAP identifier, with every staff field (schema check, imported marker). Drafts and imports are visible here.
  * @summary Get a CAP alert by identifier
- * {@link /api/v1/cap/alerts/by-identifier/:identifier}
  */
 export function capGetAlertByIdentifier<ThrowOnError extends boolean = true>(
-  options: Options<CapGetAlertByIdentifierOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        identifier: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapGetAlertByIdentifierResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapGetAlertByIdentifierResponses, ThrowOnError>
+  >(
+    apiClient<CapGetAlertByIdentifierResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/alerts/by-identifier/{identifier}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetAlertByIdentifierResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

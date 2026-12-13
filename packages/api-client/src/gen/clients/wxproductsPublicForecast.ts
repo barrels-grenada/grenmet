@@ -4,30 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsPublicForecastOptions,
-  WxproductsPublicForecastResponses,
-} from "../models/WxproductsPublicForecast.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { PublicForecast } from "../models/PublicForecast.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsPublicForecastResponses = {
+  "200": PublicForecast;
+  "422": ValidationErrorResponse;
+  "503": ProductFeedError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/public/forecast`
  * @description Five forecast periods selected using the server clock, with source revisions and explicit UTC validity times.
  * @summary Select the public forecast periods
- * {@link /api/v1/wxproducts/public/forecast}
  */
 export function wxproductsPublicForecast<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsPublicForecastOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<WxproductsPublicForecastResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsPublicForecastResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsPublicForecastResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/public/forecast",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsPublicForecastResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

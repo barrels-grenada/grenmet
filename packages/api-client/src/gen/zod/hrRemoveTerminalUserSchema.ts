@@ -7,26 +7,37 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Terminal User Id
+ */
 export const hrRemoveTerminalUserPathTerminalUserIdSchema = z.uuid();
 
 export const hrRemoveTerminalUserStatus204Schema = z.unknown();
 
-export const hrRemoveTerminalUserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRemoveTerminalUserStatus401Schema = apiErrorSchema;
 
-export const hrRemoveTerminalUserStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRemoveTerminalUserStatus403Schema = apiErrorSchema;
 
-export const hrRemoveTerminalUserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRemoveTerminalUserStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrRemoveTerminalUserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrRemoveTerminalUserResponseSchema =
   hrRemoveTerminalUserStatus204Schema;
@@ -39,5 +50,5 @@ export const hrRemoveTerminalUserErrorSchema = z.union([
 ]);
 
 export const hrRemoveTerminalUserPathSchema = z.object({
-  terminal_user_id: z.uuid(),
+  terminal_user_id: hrRemoveTerminalUserPathTerminalUserIdSchema,
 });

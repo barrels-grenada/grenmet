@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * SubmissionMode
+ */
 export const submissionModeSchema = z.enum(["SELF", "PROXY"]);

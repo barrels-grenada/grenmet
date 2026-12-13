@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { consentPurposeSchema } from "./consentPurposeSchema.js";
 
+/**
+ * ContactConsentPublic
+ */
 export const contactConsentPublicSchema = z.object({
+  /**
+   * ConsentPurpose
+   */
   purpose: consentPurposeSchema,
+  /**
+   * Granted
+   */
   granted: z.boolean(),
+  /**
+   * Source
+   */
   source: z.string(),
-  granted_at: z.union([z.iso.datetime(), z.null()]),
-  revoked_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Granted At
+   */
+  granted_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Revoked At
+   */
+  revoked_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Recorded At
+   */
   recorded_at: z.iso.datetime(),
 });

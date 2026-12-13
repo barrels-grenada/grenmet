@@ -11,13 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPutOrganisationRuleSet } from "../clients/hrPutOrganisationRuleSet.js";
-import type {
-  HrPutOrganisationRuleSetOptions,
-  HrPutOrganisationRuleSetStatus200,
-  HrPutOrganisationRuleSetStatus401,
-  HrPutOrganisationRuleSetStatus403,
-  HrPutOrganisationRuleSetStatus422,
-} from "../models/HrPutOrganisationRuleSet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleSetPublic } from "../models/RosterRuleSetPublic.js";
+import type { RosterRuleSetUpdate } from "../models/RosterRuleSetUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPutOrganisationRuleSetOptions = {
+  body: RosterRuleSetUpdate;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrPutOrganisationRuleSetMutationKey = () =>
   [
@@ -26,17 +32,16 @@ export const hrPutOrganisationRuleSetMutationKey = () =>
 
 export function hrPutOrganisationRuleSetMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrPutOrganisationRuleSetMutationKey();
   return mutationOptions<
-    HrPutOrganisationRuleSetStatus200,
-    ResponseErrorConfig<
-      | HrPutOrganisationRuleSetStatus401
-      | HrPutOrganisationRuleSetStatus403
-      | HrPutOrganisationRuleSetStatus422
-    >,
+    RosterRuleSetPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPutOrganisationRuleSetOptions,
     TContext
   >({
@@ -53,24 +58,29 @@ export function hrPutOrganisationRuleSetMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/rosters/organisations/{organisation_id}/rule-set`
  * @description Replace the organisation's default roster rules, used by every department without its own rule set. A null limit disables that rule. Requires organisation-wide roster.rules.manage.
  * @summary Save the organisation's default roster rules
- * {@link /api/v1/hr/rosters/organisations/:organisation_id/rule-set}
  */
 export function useHrPutOrganisationRuleSet<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrPutOrganisationRuleSetStatus200,
-      ResponseErrorConfig<
-        | HrPutOrganisationRuleSetStatus401
-        | HrPutOrganisationRuleSetStatus403
-        | HrPutOrganisationRuleSetStatus422
-      >,
+      RosterRuleSetPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       HrPutOrganisationRuleSetOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,23 +92,15 @@ export function useHrPutOrganisationRuleSet<TContext>(
   const baseOptions = hrPutOrganisationRuleSetMutationOptions(
     config
   ) as UseMutationOptions<
-    HrPutOrganisationRuleSetStatus200,
-    ResponseErrorConfig<
-      | HrPutOrganisationRuleSetStatus401
-      | HrPutOrganisationRuleSetStatus403
-      | HrPutOrganisationRuleSetStatus422
-    >,
+    RosterRuleSetPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPutOrganisationRuleSetOptions,
     TContext
   >;
 
   return useMutation<
-    HrPutOrganisationRuleSetStatus200,
-    ResponseErrorConfig<
-      | HrPutOrganisationRuleSetStatus401
-      | HrPutOrganisationRuleSetStatus403
-      | HrPutOrganisationRuleSetStatus422
-    >,
+    RosterRuleSetPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPutOrganisationRuleSetOptions,
     TContext
   >(
@@ -109,12 +111,8 @@ export function useHrPutOrganisationRuleSet<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrPutOrganisationRuleSetStatus200,
-    ResponseErrorConfig<
-      | HrPutOrganisationRuleSetStatus401
-      | HrPutOrganisationRuleSetStatus403
-      | HrPutOrganisationRuleSetStatus422
-    >,
+    RosterRuleSetPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrPutOrganisationRuleSetOptions,
     TContext
   >;

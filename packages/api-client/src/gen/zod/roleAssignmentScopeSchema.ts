@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * RoleAssignmentScope
+ */
 export const roleAssignmentScopeSchema = z.enum(["SELF", "DEPARTMENT", "ALL"]);

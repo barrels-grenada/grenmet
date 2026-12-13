@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { shiftPatternSchema } from "./shiftPatternSchema.js";
 
+/**
+ * RosterPreferencesPublic
+ */
 export const rosterPreferencesPublicSchema = z.object({
+  /**
+   * ShiftPattern
+   */
   default_shift_pattern: shiftPatternSchema.optional().default("ROTATION"),
+  /**
+   * Preferred Shifts
+   */
   preferred_shifts: z.array(z.string()).optional(),
+  /**
+   * Restricted Shifts
+   */
   restricted_shifts: z.array(z.string()).optional(),
+  /**
+   * Max Night Shifts Per Month
+   */
   max_night_shifts_per_month: z.int().optional().default(6),
 });

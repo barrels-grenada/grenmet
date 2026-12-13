@@ -11,43 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialGetSiteLinks } from "../clients/janitorialGetSiteLinks.js";
-import type {
-  JanitorialGetSiteLinksOptions,
-  JanitorialGetSiteLinksStatus200,
-  JanitorialGetSiteLinksStatus401,
-  JanitorialGetSiteLinksStatus403,
-  JanitorialGetSiteLinksStatus404,
-  JanitorialGetSiteLinksStatus422,
-  JanitorialGetSiteLinksStatus503,
-} from "../models/JanitorialGetSiteLinks.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialGetSiteLinksOptions = {
+  body?: never;
+  path: {
+    site_id: number;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialGetSiteLinksQueryKey = ({
   path,
 }: Omit<JanitorialGetSiteLinksOptions, "headers">) =>
   [{ url: "/api/v1/janitorial/sites/:site_id/links", params: path }] as const;
 
-type JanitorialGetSiteLinksQueryKey = ReturnType<
+export type JanitorialGetSiteLinksQueryKey = ReturnType<
   typeof janitorialGetSiteLinksQueryKey
 >;
 
 export function janitorialGetSiteLinksQueryOptions(
   { path }: JanitorialGetSiteLinksOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialGetSiteLinksQueryKey({ path });
   return queryOptions<
-    JanitorialGetSiteLinksStatus200,
+    JanitorialSiteLinks,
     ResponseErrorConfig<
-      | JanitorialGetSiteLinksStatus401
-      | JanitorialGetSiteLinksStatus403
-      | JanitorialGetSiteLinksStatus404
-      | JanitorialGetSiteLinksStatus422
-      | JanitorialGetSiteLinksStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    JanitorialGetSiteLinksStatus200,
+    JanitorialSiteLinks,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +66,13 @@ export function janitorialGetSiteLinksQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/sites/{site_id}/links`
  * @description Returns the organisation that is the site's client and the contractors that serve it, with their dates. Superusers and janitorial.scope.manage holders only (403).
  * @summary Get a site's client and serving contractors
- * {@link /api/v1/janitorial/sites/:site_id/links}
  */
 export function useJanitorialGetSiteLinks<
-  TData = JanitorialGetSiteLinksStatus200,
-  TQueryData = JanitorialGetSiteLinksStatus200,
+  TData = JanitorialSiteLinks,
+  TQueryData = JanitorialSiteLinks,
   TQueryKey extends QueryKey = JanitorialGetSiteLinksQueryKey,
 >(
   {
@@ -82,13 +85,9 @@ export function useJanitorialGetSiteLinks<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        JanitorialGetSiteLinksStatus200,
+        JanitorialSiteLinks,
         ResponseErrorConfig<
-          | JanitorialGetSiteLinksStatus401
-          | JanitorialGetSiteLinksStatus403
-          | JanitorialGetSiteLinksStatus404
-          | JanitorialGetSiteLinksStatus422
-          | JanitorialGetSiteLinksStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -96,7 +95,16 @@ export function useJanitorialGetSiteLinks<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,15 +124,9 @@ export function useJanitorialGetSiteLinks<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialGetSiteLinksStatus401
-      | JanitorialGetSiteLinksStatus403
-      | JanitorialGetSiteLinksStatus404
-      | JanitorialGetSiteLinksStatus422
-      | JanitorialGetSiteLinksStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

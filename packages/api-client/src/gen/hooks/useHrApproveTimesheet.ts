@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrApproveTimesheet } from "../clients/hrApproveTimesheet.js";
-import type {
-  HrApproveTimesheetOptions,
-  HrApproveTimesheetStatus200,
-  HrApproveTimesheetStatus400,
-  HrApproveTimesheetStatus401,
-  HrApproveTimesheetStatus403,
-  HrApproveTimesheetStatus404,
-  HrApproveTimesheetStatus409,
-  HrApproveTimesheetStatus422,
-} from "../models/HrApproveTimesheet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { TimesheetApproveRequest } from "../models/TimesheetApproveRequest.js";
+import type { TimesheetPublic } from "../models/TimesheetPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrApproveTimesheetOptions = {
+  body?: TimesheetApproveRequest;
+  path: {
+    timesheet_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrApproveTimesheetMutationKey = () =>
   [{ url: "/api/v1/hr/timesheets/:timesheet_id/approve" }] as const;
 
 export function hrApproveTimesheetMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrApproveTimesheetMutationKey();
   return mutationOptions<
-    HrApproveTimesheetStatus200,
+    TimesheetPublic,
     ResponseErrorConfig<
-      | HrApproveTimesheetStatus400
-      | HrApproveTimesheetStatus401
-      | HrApproveTimesheetStatus403
-      | HrApproveTimesheetStatus404
-      | HrApproveTimesheetStatus409
-      | HrApproveTimesheetStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrApproveTimesheetOptions,
     TContext
@@ -57,27 +64,36 @@ export function hrApproveTimesheetMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/timesheets/{timesheet_id}/approve`
  * @description Approve a submitted timesheet. Requires timesheet.approve and scope over the filing department, or an explicitly named review stage. Workflow approval rules still apply.
  * @summary Approve timesheet
- * {@link /api/v1/hr/timesheets/:timesheet_id/approve}
  */
 export function useHrApproveTimesheet<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrApproveTimesheetStatus200,
+      TimesheetPublic,
       ResponseErrorConfig<
-        | HrApproveTimesheetStatus400
-        | HrApproveTimesheetStatus401
-        | HrApproveTimesheetStatus403
-        | HrApproveTimesheetStatus404
-        | HrApproveTimesheetStatus409
-        | HrApproveTimesheetStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrApproveTimesheetOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useHrApproveTimesheet<TContext>(
   const baseOptions = hrApproveTimesheetMutationOptions(
     config
   ) as UseMutationOptions<
-    HrApproveTimesheetStatus200,
+    TimesheetPublic,
     ResponseErrorConfig<
-      | HrApproveTimesheetStatus400
-      | HrApproveTimesheetStatus401
-      | HrApproveTimesheetStatus403
-      | HrApproveTimesheetStatus404
-      | HrApproveTimesheetStatus409
-      | HrApproveTimesheetStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrApproveTimesheetOptions,
     TContext
   >;
 
   return useMutation<
-    HrApproveTimesheetStatus200,
+    TimesheetPublic,
     ResponseErrorConfig<
-      | HrApproveTimesheetStatus400
-      | HrApproveTimesheetStatus401
-      | HrApproveTimesheetStatus403
-      | HrApproveTimesheetStatus404
-      | HrApproveTimesheetStatus409
-      | HrApproveTimesheetStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrApproveTimesheetOptions,
     TContext
@@ -122,14 +138,14 @@ export function useHrApproveTimesheet<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrApproveTimesheetStatus200,
+    TimesheetPublic,
     ResponseErrorConfig<
-      | HrApproveTimesheetStatus400
-      | HrApproveTimesheetStatus401
-      | HrApproveTimesheetStatus403
-      | HrApproveTimesheetStatus404
-      | HrApproveTimesheetStatus409
-      | HrApproveTimesheetStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrApproveTimesheetOptions,
     TContext

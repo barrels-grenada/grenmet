@@ -11,7 +11,6 @@ export type PrincipalPhase = {
    * @description Grenada local date of the phase, accurate to +/-1 day
    *
    * Format: `date`
-   * @type string
    */
   date: string;
 };

@@ -8,10 +8,19 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingWaitlistListSchema } from "./bookingWaitlistListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Service Id
+ */
 export const bookingsListWaitlistQueryServiceIdSchema = z.uuid();
 
+/**
+ * Wanted On
+ */
 export const bookingsListWaitlistQueryWantedOnSchema = z.iso.date();
 
+/**
+ * Limit
+ */
 export const bookingsListWaitlistQueryLimitSchema = z
   .int()
   .min(1)
@@ -19,6 +28,9 @@ export const bookingsListWaitlistQueryLimitSchema = z
   .optional()
   .default(100);
 
+/**
+ * Offset
+ */
 export const bookingsListWaitlistQueryOffsetSchema = z
   .int()
   .min(0)
@@ -26,35 +38,49 @@ export const bookingsListWaitlistQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsListWaitlistHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingWaitlistList
+ */
 export const bookingsListWaitlistStatus200Schema = bookingWaitlistListSchema;
 
-export const bookingsListWaitlistStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListWaitlistStatus400Schema = apiErrorSchema;
 
-export const bookingsListWaitlistStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListWaitlistStatus401Schema = apiErrorSchema;
 
-export const bookingsListWaitlistStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListWaitlistStatus403Schema = apiErrorSchema;
 
-export const bookingsListWaitlistStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListWaitlistStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsListWaitlistStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsListWaitlistResponseSchema =
   bookingsListWaitlistStatus200Schema;
@@ -68,17 +94,13 @@ export const bookingsListWaitlistErrorSchema = z.union([
 ]);
 
 export const bookingsListWaitlistQuerySchema = z.object({
-  service_id: z.uuid(),
-  wanted_on: z.iso.date(),
-  limit: z.int().min(1).max(500).optional().default(100),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  service_id: bookingsListWaitlistQueryServiceIdSchema,
+  wanted_on: bookingsListWaitlistQueryWantedOnSchema,
+  limit: bookingsListWaitlistQueryLimitSchema,
+  offset: bookingsListWaitlistQueryOffsetSchema,
 });
 
 export const bookingsListWaitlistHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsListWaitlistHeaderXBarrelsOrganisationSchema,
 });

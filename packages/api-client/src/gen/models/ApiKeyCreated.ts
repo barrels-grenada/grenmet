@@ -15,14 +15,11 @@ export type ApiKeyCreated = {
   revoked_at?: string | null;
   rotated_from_id?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description The full key. Shown once; only its hash is stored.
-   * @type string
    */
   secret: string;
 };

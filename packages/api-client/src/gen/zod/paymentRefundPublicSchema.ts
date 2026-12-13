@@ -6,17 +6,37 @@
 import * as z from "zod";
 import { refundStatusSchema } from "./refundStatusSchema.js";
 
+/**
+ * PaymentRefundPublic
+ */
 export const paymentRefundPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Intent Id
+   */
   intent_id: z.uuid(),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
+  /**
+   * Reason
+   */
   reason: z.string(),
+  /**
+   * RefundStatus
+   */
   status: refundStatusSchema,
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  refunded_on: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe(
-      "The day a refund made in the provider's dashboard was made (WiPay)."
-    ),
+  /**
+   * Refunded On
+   * The day a refund made in the provider's dashboard was made (WiPay).
+   */
+  refunded_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
 });

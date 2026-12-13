@@ -11,30 +11,32 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capCreateWebhook } from "../clients/capCreateWebhook.js";
-import type {
-  CapCreateWebhookOptions,
-  CapCreateWebhookStatus201,
-  CapCreateWebhookStatus401,
-  CapCreateWebhookStatus403,
-  CapCreateWebhookStatus422,
-} from "../models/CapCreateWebhook.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapWebhookCreate } from "../models/CapWebhookCreate.js";
+import type { CapWebhookCreated } from "../models/CapWebhookCreated.js";
+
+type CapCreateWebhookOptions = {
+  body: CapWebhookCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const capCreateWebhookMutationKey = () =>
   [{ url: "/api/v1/cap/webhooks" }] as const;
 
 export function capCreateWebhookMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capCreateWebhookMutationKey();
   return mutationOptions<
-    CapCreateWebhookStatus201,
-    ResponseErrorConfig<
-      | CapCreateWebhookStatus401
-      | CapCreateWebhookStatus403
-      | CapCreateWebhookStatus422
-    >,
+    CapWebhookCreated,
+    ResponseErrorConfig<ApiError | ApiError | unknown>,
     CapCreateWebhookOptions,
     TContext
   >({
@@ -46,24 +48,29 @@ export function capCreateWebhookMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/webhooks`
  * @description Registers a public https receiver for CAP events. The signing secret is returned once in this response and cannot be read again. Needs `cap.webhooks.manage`.
  * @summary Register a CAP webhook
- * {@link /api/v1/cap/webhooks}
  */
 export function useCapCreateWebhook<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapCreateWebhookStatus201,
-      ResponseErrorConfig<
-        | CapCreateWebhookStatus401
-        | CapCreateWebhookStatus403
-        | CapCreateWebhookStatus422
-      >,
+      CapWebhookCreated,
+      ResponseErrorConfig<ApiError | ApiError | unknown>,
       CapCreateWebhookOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,23 +82,15 @@ export function useCapCreateWebhook<TContext>(
   const baseOptions = capCreateWebhookMutationOptions(
     config
   ) as UseMutationOptions<
-    CapCreateWebhookStatus201,
-    ResponseErrorConfig<
-      | CapCreateWebhookStatus401
-      | CapCreateWebhookStatus403
-      | CapCreateWebhookStatus422
-    >,
+    CapWebhookCreated,
+    ResponseErrorConfig<ApiError | ApiError | unknown>,
     CapCreateWebhookOptions,
     TContext
   >;
 
   return useMutation<
-    CapCreateWebhookStatus201,
-    ResponseErrorConfig<
-      | CapCreateWebhookStatus401
-      | CapCreateWebhookStatus403
-      | CapCreateWebhookStatus422
-    >,
+    CapWebhookCreated,
+    ResponseErrorConfig<ApiError | ApiError | unknown>,
     CapCreateWebhookOptions,
     TContext
   >(
@@ -102,12 +101,8 @@ export function useCapCreateWebhook<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapCreateWebhookStatus201,
-    ResponseErrorConfig<
-      | CapCreateWebhookStatus401
-      | CapCreateWebhookStatus403
-      | CapCreateWebhookStatus422
-    >,
+    CapWebhookCreated,
+    ResponseErrorConfig<ApiError | ApiError | unknown>,
     CapCreateWebhookOptions,
     TContext
   >;

@@ -11,15 +11,26 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetAvailability } from "../clients/bookingsGetAvailability.js";
-import type {
-  BookingsGetAvailabilityOptions,
-  BookingsGetAvailabilityStatus200,
-  BookingsGetAvailabilityStatus400,
-  BookingsGetAvailabilityStatus404,
-  BookingsGetAvailabilityStatus409,
-  BookingsGetAvailabilityStatus422,
-} from "../models/BookingsGetAvailability.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingAvailability } from "../models/BookingAvailability.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetAvailabilityOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query: {
+    service_id: string;
+    first_day: string;
+    last_day: string;
+    provider_id?: string | null;
+    add_on_ids?: string[] | null;
+  };
+  headers?: never;
+};
 
 export const bookingsGetAvailabilityQueryKey = ({
   path,
@@ -30,26 +41,26 @@ export const bookingsGetAvailabilityQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsGetAvailabilityQueryKey = ReturnType<
+export type BookingsGetAvailabilityQueryKey = ReturnType<
   typeof bookingsGetAvailabilityQueryKey
 >;
 
 export function bookingsGetAvailabilityQueryOptions(
   { path, query }: BookingsGetAvailabilityOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsGetAvailabilityQueryKey({ path, query });
   return queryOptions<
-    BookingsGetAvailabilityStatus200,
+    BookingAvailability,
     ResponseErrorConfig<
-      | BookingsGetAvailabilityStatus400
-      | BookingsGetAvailabilityStatus404
-      | BookingsGetAvailabilityStatus409
-      | BookingsGetAvailabilityStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BookingsGetAvailabilityStatus200,
+    BookingAvailability,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +77,13 @@ export function bookingsGetAvailabilityQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/public/{slug}/availability`
  * @description Open start times for a service between two local dates (at most 14 days), optionally for one provider and with `add_on_ids`, which make the slot longer. Times are UTC; `timezone` is the business's local zone for display. `due_at_booking_minor` is what booking this service with those add-ons charges now, so the storefront can show the real amount.
  * @summary List open booking slots
- * {@link /api/v1/bookings/public/:slug/availability}
  */
 export function useBookingsGetAvailability<
-  TData = BookingsGetAvailabilityStatus200,
-  TQueryData = BookingsGetAvailabilityStatus200,
+  TData = BookingAvailability,
+  TQueryData = BookingAvailability,
   TQueryKey extends QueryKey = BookingsGetAvailabilityQueryKey,
 >(
   {
@@ -89,12 +100,9 @@ export function useBookingsGetAvailability<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetAvailabilityStatus200,
+        BookingAvailability,
         ResponseErrorConfig<
-          | BookingsGetAvailabilityStatus400
-          | BookingsGetAvailabilityStatus404
-          | BookingsGetAvailabilityStatus409
-          | BookingsGetAvailabilityStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -102,7 +110,16 @@ export function useBookingsGetAvailability<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -126,14 +143,9 @@ export function useBookingsGetAvailability<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetAvailabilityStatus400
-      | BookingsGetAvailabilityStatus404
-      | BookingsGetAvailabilityStatus409
-      | BookingsGetAvailabilityStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

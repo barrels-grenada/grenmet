@@ -7,7 +7,6 @@ import type { ContactConsentPublic } from "./ContactConsentPublic.js";
 
 /**
  * @description Current decision per purpose, then every decision oldest first.
- * @type object
  */
 export type ContactConsentHistoryPublic = {
   current: ContactConsentPublic[];

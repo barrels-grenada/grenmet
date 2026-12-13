@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * CheckInCreate
+ */
 export const checkInCreateSchema = z.object({
+  /**
+   * Token
+   */
   token: z.string().min(10).max(200),
 });

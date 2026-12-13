@@ -13,9 +13,7 @@ export type LegacyProductPreview = {
   };
   errors: string[];
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   checked_at: string;
   kind: LegacyProductPreviewPropertiesKindEnum;

@@ -7,13 +7,20 @@ import * as z from "zod";
 import { capProfileCellTextPropertiesImpactEnumSchema } from "./capProfileCellTextPropertiesImpactEnumSchema.js";
 import { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCellTextPropertiesLikelihoodEnumSchema.js";
 
-export const capProfileCellTextSchema = z
-  .object({
-    likelihood: capProfileCellTextPropertiesLikelihoodEnumSchema,
-    impact: capProfileCellTextPropertiesImpactEnumSchema,
-    impacts: z.array(z.string()).max(50).optional(),
-    response: z.string().max(10000).optional().default(""),
-  })
-  .describe(
-    "Wording for one cell of the matrix, replacing the defaults built from the\nimpact level and the colour."
-  );
+/**
+ * CapProfileCellText
+ * Wording for one cell of the matrix, replacing the defaults built from the
+ * impact level and the colour.
+ */
+export const capProfileCellTextSchema = z.object({
+  likelihood: capProfileCellTextPropertiesLikelihoodEnumSchema,
+  impact: capProfileCellTextPropertiesImpactEnumSchema,
+  /**
+   * Impacts
+   */
+  impacts: z.array(z.string()).max(50).optional(),
+  /**
+   * Response
+   */
+  response: z.string().max(10000).optional().default(""),
+});

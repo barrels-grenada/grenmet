@@ -4,35 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsAdminListMailingListsOptions,
-  SubscriptionsAdminListMailingListsResponses,
-} from "../models/SubscriptionsAdminListMailingLists.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminMailingLists } from "../models/AdminMailingLists.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsAdminListMailingListsResponses = {
+  "200": AdminMailingLists;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/subscriptions/admin/lists`
  * @description Every mailing list (newsletter, Notify me per app, GMS alerts, site lists), empty ones included, with how many addresses are pending, confirmed and unsubscribed. Counts only, no addresses. Needs `subscriptions.read`.
  * @summary List mailing lists with sign-up counts
- * {@link /api/v1/subscriptions/admin/lists}
  */
 export function subscriptionsAdminListMailingLists<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsAdminListMailingListsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<SubscriptionsAdminListMailingListsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsAdminListMailingListsResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsAdminListMailingListsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/subscriptions/admin/lists",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsAdminListMailingListsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,15 +5,17 @@
 
 import * as z from "zod";
 
-export const parishSchema = z
-  .enum([
-    "SAINT_GEORGE",
-    "SAINT_ANDREW",
-    "SAINT_DAVID",
-    "SAINT_JOHN",
-    "SAINT_MARK",
-    "SAINT_PATRICK",
-    "CARRIACOU",
-    "PETITE_MARTINIQUE",
-  ])
-  .describe("Grenada's six parishes plus its two island dependencies.");
+/**
+ * Parish
+ * Grenada's six parishes plus its two island dependencies.
+ */
+export const parishSchema = z.enum([
+  "SAINT_GEORGE",
+  "SAINT_ANDREW",
+  "SAINT_DAVID",
+  "SAINT_JOHN",
+  "SAINT_MARK",
+  "SAINT_PATRICK",
+  "CARRIACOU",
+  "PETITE_MARTINIQUE",
+]);

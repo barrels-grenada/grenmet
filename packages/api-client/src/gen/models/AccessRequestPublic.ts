@@ -5,9 +5,7 @@
 
 export type AccessRequestPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -16,9 +14,7 @@ export type AccessRequestPublic = {
   note: string | null;
   decision_note: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   decided_at: string | null;

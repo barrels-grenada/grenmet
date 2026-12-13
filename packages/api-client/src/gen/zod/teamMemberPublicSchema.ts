@@ -7,14 +7,29 @@ import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 import { teamMemberGrantPublicSchema } from "./teamMemberGrantPublicSchema.js";
 
-export const teamMemberPublicSchema = z
-  .object({
-    membership_id: z.string(),
-    name: z.string(),
-    role: membershipRoleSchema,
-    is_self: z.boolean(),
-    grants: z.array(teamMemberGrantPublicSchema),
-  })
-  .describe(
-    "A roster row for team managers. Display name only; never an email."
-  );
+/**
+ * TeamMemberPublic
+ * A roster row for team managers. Display name only; never an email.
+ */
+export const teamMemberPublicSchema = z.object({
+  /**
+   * Membership Id
+   */
+  membership_id: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * MembershipRole
+   */
+  role: membershipRoleSchema,
+  /**
+   * Is Self
+   */
+  is_self: z.boolean(),
+  /**
+   * Grants
+   */
+  grants: z.array(teamMemberGrantPublicSchema),
+});

@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgGetSaleOptions,
-  CommerceOrgGetSaleResponses,
-} from "../models/CommerceOrgGetSale.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SalePublic } from "../models/SalePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgGetSaleResponses = {
+  "200": SalePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/org/sales/{sale_id}`
  * @description One sale or void of the organisation, with its lines.
  * @summary Get receipt
- * {@link /api/v1/commerce/org/sales/:sale_id}
  */
 export function commerceOrgGetSale<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgGetSaleOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        sale_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgGetSaleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CommerceOrgGetSaleResponses, ThrowOnError>>(
+    apiClient<CommerceOrgGetSaleResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/org/sales/{sale_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgGetSaleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

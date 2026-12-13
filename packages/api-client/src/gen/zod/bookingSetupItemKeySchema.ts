@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * BookingSetupItemKey
+ */
 export const bookingSetupItemKeySchema = z.enum([
   "services",
   "hours",

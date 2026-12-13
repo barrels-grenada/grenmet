@@ -13,7 +13,6 @@ export type TransportStop = {
   active: boolean;
   /**
    * @description Routes serving this stop in the current timetable
-   * @type array
    */
   routeNumbers: number[];
 };

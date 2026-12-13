@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsListVerificationCasesOptions,
-  EventsListVerificationCasesResponses,
-} from "../models/EventsListVerificationCases.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VerificationCaseList } from "../models/VerificationCaseList.js";
+import type { VerificationStatus } from "../models/VerificationStatus.js";
+
+type EventsListVerificationCasesResponses = {
+  "200": VerificationCaseList;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/admin/moderation/organisers`
  * @description Organisers by verification status (default `pending`), oldest request first. Moderators and superusers.
  * @summary List organiser verification cases
- * {@link /api/v1/admin/moderation/organisers}
  */
 export function eventsListVerificationCases<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EventsListVerificationCasesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        status?: VerificationStatus;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EventsListVerificationCasesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsListVerificationCasesResponses, ThrowOnError>
+  >(
+    apiClient<EventsListVerificationCasesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/admin/moderation/organisers",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsListVerificationCasesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

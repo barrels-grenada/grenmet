@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrPutRuleProfileOptions,
-  HrPutRuleProfileResponses,
-} from "../models/HrPutRuleProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleProfilePublic } from "../models/RosterRuleProfilePublic.js";
+import type { RosterRuleProfileUpdate } from "../models/RosterRuleProfileUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPutRuleProfileResponses = {
+  "200": RosterRuleProfilePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/rosters/employees/{user_id}/rule-profile`
  * @description Turn the union roster rules on or off for an employee (for example off for management) and optionally set their worker type. Uncovered staff are not checked. Audited. Requires roster.rules.manage within the employee's department scope; you cannot change your own.
  * @summary Set an employee's union coverage and worker type
- * {@link /api/v1/hr/rosters/employees/:user_id/rule-profile}
  */
 export function hrPutRuleProfile<ThrowOnError extends boolean = true>(
-  options: Options<HrPutRuleProfileOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterRuleProfileUpdate;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrPutRuleProfileResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrPutRuleProfileResponses, ThrowOnError>>(
+    apiClient<HrPutRuleProfileResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/rosters/employees/{user_id}/rule-profile",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrPutRuleProfileResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

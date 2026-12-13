@@ -5,9 +5,19 @@
 
 import * as z from "zod";
 
-export const siteSubscribeRequestSchema = z
-  .object({
-    email: z.email().max(254),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
-  })
-  .describe("Subscribe to the list of the public site named in the path.");
+/**
+ * SiteSubscribeRequest
+ * Subscribe to the list of the public site named in the path.
+ */
+export const siteSubscribeRequestSchema = z.object({
+  /**
+   * Email
+   */
+  email: z.email().max(254),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
+});

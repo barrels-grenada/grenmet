@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * CaseActionCreate
+ */
 export const caseActionCreateSchema = z.object({
+  /**
+   * Title
+   */
   title: z.string().min(1).max(200),
-  description: z.union([z.string().max(10000), z.null()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(10000), z.null().nullable()]).optional(),
+  /**
+   * Owner User Id
+   */
   owner_user_id: z.uuid(),
+  /**
+   * Due Date
+   */
   due_date: z.iso.date(),
 });

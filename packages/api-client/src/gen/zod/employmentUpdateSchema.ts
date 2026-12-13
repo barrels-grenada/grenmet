@@ -7,23 +7,65 @@ import * as z from "zod";
 import { employmentStatusSchema } from "./employmentStatusSchema.js";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 
+/**
+ * EmploymentUpdate
+ */
 export const employmentUpdateSchema = z.object({
-  employee_number: z.union([z.string().max(50), z.null()]).optional(),
-  department_id: z.union([z.string().max(100), z.null()]).optional(),
-  position: z.union([z.string().max(150), z.null()]).optional(),
-  employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
-  end_date: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe(
-      "Last day of employment; roles work through that day and end at midnight Grenada time. Send null to clear it."
-    ),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
-  work_location: z.union([z.string().max(255), z.null()]).optional(),
-  status: z.union([employmentStatusSchema, z.null()]).optional(),
+  /**
+   * Employee Number
+   */
+  employee_number: z
+    .union([z.string().max(50), z.null().nullable()])
+    .optional(),
+  /**
+   * Department Id
+   */
+  department_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Position
+   */
+  position: z.union([z.string().max(150), z.null().nullable()]).optional(),
+  employment_type: z
+    .union([employmentTypeSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Start Date
+   */
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * End Date
+   * Last day of employment; roles work through that day and end at midnight Grenada time. Send null to clear it.
+   */
+  end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Continuous Service Date
+   */
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Probation End Date
+   */
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Probation Completed Date
+   */
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Service Details Source
+   */
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  /**
+   * Supervisor Id
+   */
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Work Location
+   */
+  work_location: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  status: z.union([employmentStatusSchema, z.null().nullable()]).optional(),
 });

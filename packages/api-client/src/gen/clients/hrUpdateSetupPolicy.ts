@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateSetupPolicyOptions,
-  HrUpdateSetupPolicyResponses,
-} from "../models/HrUpdateSetupPolicy.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PolicyInput } from "../models/PolicyInput.js";
+import type { PolicyPublic } from "../models/PolicyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateSetupPolicyResponses = {
+  "200": PolicyPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/setup/policies/{key}`
  * @description Configure approval policy for future submissions. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Configure approval policy for future submissions
- * {@link /api/v1/hr/setup/policies/:key}
  */
 export function hrUpdateSetupPolicy<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateSetupPolicyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PolicyInput;
+      path: {
+        key: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateSetupPolicyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateSetupPolicyResponses, ThrowOnError>>(
+    apiClient<HrUpdateSetupPolicyResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/setup/policies/{key}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateSetupPolicyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

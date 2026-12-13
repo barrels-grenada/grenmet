@@ -7,15 +7,44 @@ import * as z from "zod";
 import { salesbusVisitLineCreateSchema } from "./salesbusVisitLineCreateSchema.js";
 import { visitOutcomeSchema } from "./visitOutcomeSchema.js";
 
+/**
+ * SalesbusVisitCreate
+ */
 export const salesbusVisitCreateSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Stop Id
+   */
   stop_id: z.uuid(),
+  /**
+   * VisitOutcome
+   */
   outcome: visitOutcomeSchema,
+  /**
+   * Arrived At
+   */
   arrived_at: z.iso.datetime(),
+  /**
+   * Lines
+   */
   lines: z.array(salesbusVisitLineCreateSchema).max(200).optional().default([]),
+  /**
+   * Cash Collected Minor
+   */
   cash_collected_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
-  note: z.union([z.string().min(1).max(500), z.null()]).optional(),
-  skip_reason: z.union([z.string().min(1).max(200), z.null()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string().min(1).max(500), z.null().nullable()]).optional(),
+  /**
+   * Skip Reason
+   */
+  skip_reason: z
+    .union([z.string().min(1).max(200), z.null().nullable()])
+    .optional(),
 });

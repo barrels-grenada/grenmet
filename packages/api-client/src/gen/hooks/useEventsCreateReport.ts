@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsCreateReport } from "../clients/eventsCreateReport.js";
-import type {
-  EventsCreateReportOptions,
-  EventsCreateReportStatus201,
-  EventsCreateReportStatus401,
-  EventsCreateReportStatus404,
-  EventsCreateReportStatus422,
-  EventsCreateReportStatus429,
-} from "../models/EventsCreateReport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ReportCreate } from "../models/ReportCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCreateReportStatus429 = ApiError | ErrorMessage;
+
+type EventsCreateReportOptions = {
+  body: ReportCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eventsCreateReportMutationKey = () =>
   [{ url: "/api/v1/events/reports" }] as const;
 
 export function eventsCreateReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsCreateReportMutationKey();
   return mutationOptions<
-    EventsCreateReportStatus201,
+    Message,
     ResponseErrorConfig<
-      | EventsCreateReportStatus401
-      | EventsCreateReportStatus404
-      | EventsCreateReportStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCreateReportStatus429
     >,
     EventsCreateReportOptions,
@@ -52,25 +61,34 @@ export function eventsCreateReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/reports`
  * @description Report a profile, message, group or event to the moderators.
  * @summary Report something
- * {@link /api/v1/events/reports}
  */
 export function useEventsCreateReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsCreateReportStatus201,
+      Message,
       ResponseErrorConfig<
-        | EventsCreateReportStatus401
-        | EventsCreateReportStatus404
-        | EventsCreateReportStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsCreateReportStatus429
       >,
       EventsCreateReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useEventsCreateReport<TContext>(
   const baseOptions = eventsCreateReportMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsCreateReportStatus201,
+    Message,
     ResponseErrorConfig<
-      | EventsCreateReportStatus401
-      | EventsCreateReportStatus404
-      | EventsCreateReportStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCreateReportStatus429
     >,
     EventsCreateReportOptions,
@@ -94,11 +112,11 @@ export function useEventsCreateReport<TContext>(
   >;
 
   return useMutation<
-    EventsCreateReportStatus201,
+    Message,
     ResponseErrorConfig<
-      | EventsCreateReportStatus401
-      | EventsCreateReportStatus404
-      | EventsCreateReportStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCreateReportStatus429
     >,
     EventsCreateReportOptions,
@@ -111,11 +129,11 @@ export function useEventsCreateReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsCreateReportStatus201,
+    Message,
     ResponseErrorConfig<
-      | EventsCreateReportStatus401
-      | EventsCreateReportStatus404
-      | EventsCreateReportStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCreateReportStatus429
     >,
     EventsCreateReportOptions,

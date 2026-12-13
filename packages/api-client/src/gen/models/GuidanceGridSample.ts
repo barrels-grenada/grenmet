@@ -5,43 +5,35 @@
 
 export type GuidanceGridSample = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   job_id: string;
   /**
    * @minimum 0
-   * @type integer
    */
   record_index: number;
   /**
    * @minimum -90
    * @maximum 90
-   * @type number
    */
   requested_latitude: number;
   /**
    * @minimum -180
    * @maximum 180
-   * @type number
    */
   requested_longitude: number;
   /**
    * @minimum -90
    * @maximum 90
-   * @type number
    */
   cell_latitude: number;
   /**
    * @minimum -180
    * @maximum 180
-   * @type number
    */
   cell_longitude: number;
   /**
    * @minimum 0
-   * @type number
    */
   distance_km: number;
   source_value: number;

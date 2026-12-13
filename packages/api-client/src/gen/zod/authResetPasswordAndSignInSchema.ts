@@ -10,17 +10,28 @@ import { passwordResetSignInResponseSchema } from "./passwordResetSignInResponse
 import { passwordResetSignInSchema } from "./passwordResetSignInSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PasswordResetSignInResponse
+ */
 export const authResetPasswordAndSignInStatus200Schema =
   passwordResetSignInResponseSchema;
 
-export const authResetPasswordAndSignInStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authResetPasswordAndSignInStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authResetPasswordAndSignInStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authresetpasswordandsignin
+ */
 export const authResetPasswordAndSignInStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -35,7 +46,8 @@ export const authResetPasswordAndSignInErrorSchema = z.union([
   authResetPasswordAndSignInStatus429Schema,
 ]);
 
-export const authResetPasswordAndSignInBodySchema =
-  passwordResetSignInSchema.describe(
-    "A reset that also signs the person in (#3085)."
-  );
+/**
+ * PasswordResetSignIn
+ * A reset that also signs the person in (#3085).
+ */
+export const authResetPasswordAndSignInBodySchema = passwordResetSignInSchema;

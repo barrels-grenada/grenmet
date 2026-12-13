@@ -12,7 +12,6 @@ export type AppAccessStatus = {
   blockers: AccessBlocker[];
   /**
    * @default false
-   * @type boolean | undefined
    */
   requires_mfa_sign_in?: boolean;
 };

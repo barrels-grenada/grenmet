@@ -8,7 +8,6 @@ import type { UsernameStatusPropertiesStateEnum } from "./UsernameStatusProperti
 /**
  * @description Where the signed-in person stands with their username (#2680). The server
  * decides every field; the web app only mirrors it.
- * @type object
  */
 export type UsernameStatus = {
   username: string;

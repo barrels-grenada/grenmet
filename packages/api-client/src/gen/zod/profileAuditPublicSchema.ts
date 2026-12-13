@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * ProfileAuditPublic
+ */
 export const profileAuditPublicSchema = z.object({
-  created_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  created_by: z.union([z.uuid(), z.null()]).optional(),
-  updated_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Created At
+   */
+  created_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created By
+   */
+  created_by: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Updated At
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

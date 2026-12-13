@@ -4,32 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSetStatutoryTableStateOptions,
-  HrSetStatutoryTableStateResponses,
-} from "../models/HrSetStatutoryTableState.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TableStatePublic } from "../models/TableStatePublic.js";
+import type { TableStateUpdate } from "../models/TableStateUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSetStatutoryTableStateResponses = {
+  "200": TableStatePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/payroll/statutory-tables/{kind}/{table_id}/state`
  * @description Sets PROVISIONAL, OWNER_CONFIRMED or CONFIRMED with a note, recorded in the change history. Needs organisation-wide hr.payroll.tables.confirm and two-step verification; never the table's creator.
  * @summary Confirm or reopen a table
- * {@link /api/v1/hr/payroll/statutory-tables/:kind/:table_id/state}
  */
 export function hrSetStatutoryTableState<ThrowOnError extends boolean = true>(
-  options: Options<HrSetStatutoryTableStateOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TableStateUpdate;
+      path: {
+        kind: string;
+        table_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSetStatutoryTableStateResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrSetStatutoryTableStateResponses, ThrowOnError>
+  >(
+    apiClient<HrSetStatutoryTableStateResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/payroll/statutory-tables/{kind}/{table_id}/state",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrSetStatutoryTableStateResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

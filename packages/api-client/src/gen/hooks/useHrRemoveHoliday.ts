@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrRemoveHoliday } from "../clients/hrRemoveHoliday.js";
-import type {
-  HrRemoveHolidayOptions,
-  HrRemoveHolidayStatus204,
-  HrRemoveHolidayStatus401,
-  HrRemoveHolidayStatus403,
-  HrRemoveHolidayStatus404,
-  HrRemoveHolidayStatus422,
-} from "../models/HrRemoveHoliday.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRemoveHolidayOptions = {
+  body?: never;
+  path: {
+    holiday_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrRemoveHolidayMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/public-holidays/:holiday_id" }] as const;
 
 export function hrRemoveHolidayMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrRemoveHolidayMutationKey();
   return mutationOptions<
-    HrRemoveHolidayStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrRemoveHolidayStatus401
-      | HrRemoveHolidayStatus403
-      | HrRemoveHolidayStatus404
-      | HrRemoveHolidayStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRemoveHolidayOptions,
     TContext
@@ -48,25 +51,31 @@ export function hrRemoveHolidayMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/rosters/public-holidays/{holiday_id}`
  * @description Remove a public holiday. Requires roster.manage permission.
  * @summary Delete public holiday
- * {@link /api/v1/hr/rosters/public-holidays/:holiday_id}
  */
 export function useHrRemoveHoliday<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrRemoveHolidayStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrRemoveHolidayStatus401
-        | HrRemoveHolidayStatus403
-        | HrRemoveHolidayStatus404
-        | HrRemoveHolidayStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrRemoveHolidayOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,24 +87,18 @@ export function useHrRemoveHoliday<TContext>(
   const baseOptions = hrRemoveHolidayMutationOptions(
     config
   ) as UseMutationOptions<
-    HrRemoveHolidayStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrRemoveHolidayStatus401
-      | HrRemoveHolidayStatus403
-      | HrRemoveHolidayStatus404
-      | HrRemoveHolidayStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRemoveHolidayOptions,
     TContext
   >;
 
   return useMutation<
-    HrRemoveHolidayStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrRemoveHolidayStatus401
-      | HrRemoveHolidayStatus403
-      | HrRemoveHolidayStatus404
-      | HrRemoveHolidayStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRemoveHolidayOptions,
     TContext
@@ -107,12 +110,9 @@ export function useHrRemoveHoliday<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrRemoveHolidayStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrRemoveHolidayStatus401
-      | HrRemoveHolidayStatus403
-      | HrRemoveHolidayStatus404
-      | HrRemoveHolidayStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRemoveHolidayOptions,
     TContext

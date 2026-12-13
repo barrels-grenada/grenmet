@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetAbsenteeReportsOptions,
-  HrGetAbsenteeReportsResponses,
-} from "../models/HrGetAbsenteeReports.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AbsenteeReportListPublic } from "../models/AbsenteeReportListPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetAbsenteeReportsResponses = {
+  "200": AbsenteeReportListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/absentee-reports`
  * @description List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access.
  * @summary List absentee reports
- * {@link /api/v1/hr/absentee-reports}
  */
 export function hrGetAbsenteeReports<ThrowOnError extends boolean = true>(
-  options: Options<HrGetAbsenteeReportsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        department_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetAbsenteeReportsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetAbsenteeReportsResponses, ThrowOnError>>(
+    apiClient<HrGetAbsenteeReportsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/absentee-reports",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetAbsenteeReportsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

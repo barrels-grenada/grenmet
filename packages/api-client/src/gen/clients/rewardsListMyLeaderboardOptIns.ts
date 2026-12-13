@@ -4,35 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsListMyLeaderboardOptInsOptions,
-  RewardsListMyLeaderboardOptInsResponses,
-} from "../models/RewardsListMyLeaderboardOptIns.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsLeaderboardOptInPublic } from "../models/RewardsLeaderboardOptInPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListMyLeaderboardOptInsResponses = {
+  "200": RewardsLeaderboardOptInPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/leaderboard-opt-ins`
  * @description Boards I have joined or left. Always available, so I can withdraw.
  * @summary My leaderboard opt-ins
- * {@link /api/v1/rewards/me/leaderboard-opt-ins}
  */
 export function rewardsListMyLeaderboardOptIns<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<RewardsListMyLeaderboardOptInsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<RewardsListMyLeaderboardOptInsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsListMyLeaderboardOptInsResponses, ThrowOnError>
+  >(
+    apiClient<RewardsListMyLeaderboardOptInsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/leaderboard-opt-ins",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsListMyLeaderboardOptInsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

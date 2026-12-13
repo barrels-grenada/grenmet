@@ -7,18 +7,15 @@ export type ZoneCreate = {
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   siteId: number;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   name: string;
   /**
    * @default []
-   * @type array | undefined
    */
   areaIds?: number[];
 };

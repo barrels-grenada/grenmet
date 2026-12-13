@@ -5,13 +5,33 @@
 
 import * as z from "zod";
 
+/**
+ * PageFeedbackCreate
+ */
 export const pageFeedbackCreateSchema = z.object({
+  /**
+   * Site
+   */
   site: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+  /**
+   * Page Path
+   */
   page_path: z
     .string()
     .max(300)
     .regex(/^\/[^?#\s]{0,298}$/),
+  /**
+   * Helpful
+   */
   helpful: z.boolean(),
-  comment: z.union([z.string().max(1000), z.null()]).optional(),
-  turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
+  /**
+   * Comment
+   */
+  comment: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
 });

@@ -6,18 +6,60 @@
 import * as z from "zod";
 import { timesheetStatusSchema } from "./timesheetStatusSchema.js";
 
+/**
+ * TimesheetPublic
+ */
 export const timesheetPublicSchema = z.object({
-  signed_document_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Signed Document Id
+   */
+  signed_document_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
+  /**
+   * TimesheetStatus
+   */
   status: timesheetStatusSchema,
-  submitted_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  approved_by_user_id: z.union([z.uuid(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  approved_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Submitted By User Id
+   */
+  submitted_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Approved By User Id
+   */
+  approved_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Approved At
+   */
+  approved_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

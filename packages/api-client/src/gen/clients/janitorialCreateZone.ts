@@ -4,33 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialCreateZoneOptions,
-  JanitorialCreateZoneResponses,
-} from "../models/JanitorialCreateZone.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialZone } from "../models/JanitorialZone.js";
+import type { ZoneCreate } from "../models/ZoneCreate.js";
+
+type JanitorialCreateZoneResponses = {
+  "201": JanitorialZone;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/zones`
  * @description Groups areas at one site into a zone that staff are assigned to.
  * @summary Add a zone
- * {@link /api/v1/janitorial/zones}
  */
 export function janitorialCreateZone<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialCreateZoneOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ZoneCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialCreateZoneResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialCreateZoneResponses, ThrowOnError>>(
+    apiClient<JanitorialCreateZoneResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/zones",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialCreateZoneResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

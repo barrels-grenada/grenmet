@@ -6,7 +6,15 @@
 import * as z from "zod";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 
+/**
+ * PasswordResetSignInResponse
+ */
 export const passwordResetSignInResponseSchema = z.object({
+  /**
+   * Message
+   */
   message: z.string(),
-  session: z.union([sessionLoginResponseSchema, z.null()]).optional(),
+  session: z
+    .union([sessionLoginResponseSchema, z.null().nullable()])
+    .optional(),
 });

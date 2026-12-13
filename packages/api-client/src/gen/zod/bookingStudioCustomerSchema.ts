@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * BookingStudioCustomer
+ */
 export const bookingStudioCustomerSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
-  email: z.union([z.string(), z.null()]),
-  phone: z.union([z.string(), z.null()]),
+  /**
+   * Email
+   */
+  email: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Phone
+   */
+  phone: z.union([z.string(), z.null().nullable()]),
 });

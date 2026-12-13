@@ -11,45 +11,65 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { opslogListEntries } from "../clients/opslogListEntries.js";
-import type {
-  OpslogListEntriesOptions,
-  OpslogListEntriesStatus200,
-  OpslogListEntriesStatus400,
-  OpslogListEntriesStatus401,
-  OpslogListEntriesStatus403,
-  OpslogListEntriesStatus404,
-  OpslogListEntriesStatus422,
-} from "../models/OpslogListEntries.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogEntryPage } from "../models/OpsLogEntryPage.js";
+import type { OpsLogEntrySource } from "../models/OpsLogEntrySource.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogListEntriesOptions = {
+  body?: never;
+  path: {
+    log_id: string;
+  };
+  query?: {
+    occurred_from?: string | null;
+    occurred_to?: string | null;
+    category_id?: string | null;
+    author_id?: string | null;
+    source?: OpsLogEntrySource | null;
+    q?: string | null;
+    limit?: number;
+    cursor?: string | null;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogListEntriesQueryKey = ({
   path,
   query,
-}: Omit<OpslogListEntriesOptions, "headers">) =>
+  headers,
+}: Omit<OpslogListEntriesOptions, "headers"> & {
+  headers?: OpslogListEntriesOptions["headers"];
+}) =>
   [
     { url: "/api/v1/opslog/org/logs/:log_id/entries", params: path },
     ...(query ? [query] : []),
   ] as const;
 
-type OpslogListEntriesQueryKey = ReturnType<typeof opslogListEntriesQueryKey>;
+export type OpslogListEntriesQueryKey = ReturnType<
+  typeof opslogListEntriesQueryKey
+>;
 
 export function opslogListEntriesQueryOptions(
   { path, query, headers }: OpslogListEntriesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = opslogListEntriesQueryKey({ path, query });
+  const queryKey = opslogListEntriesQueryKey({ path, query, headers });
   return queryOptions<
-    OpslogListEntriesStatus200,
+    OpsLogEntryPage,
     ResponseErrorConfig<
-      | OpslogListEntriesStatus400
-      | OpslogListEntriesStatus401
-      | OpslogListEntriesStatus403
-      | OpslogListEntriesStatus404
-      | OpslogListEntriesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OpslogListEntriesStatus200,
+    OpsLogEntryPage,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +87,13 @@ export function opslogListEntriesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/opslog/org/logs/{log_id}/entries`
  * @description Newest first by `occurred_at`; keyset: pass `next_cursor` back as `cursor`. `occurred_from` is inclusive and `occurred_to` exclusive. `category_id` includes the categories under it. `q` searches the text. Private entries appear only for holders of `opslog.entries.private`.
  * @summary List a log's entries
- * {@link /api/v1/opslog/org/logs/:log_id/entries}
  */
 export function useOpslogListEntries<
-  TData = OpslogListEntriesStatus200,
-  TQueryData = OpslogListEntriesStatus200,
+  TData = OpsLogEntryPage,
+  TQueryData = OpsLogEntryPage,
   TQueryKey extends QueryKey = OpslogListEntriesQueryKey,
 >(
   {
@@ -94,13 +114,9 @@ export function useOpslogListEntries<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OpslogListEntriesStatus200,
+        OpsLogEntryPage,
         ResponseErrorConfig<
-          | OpslogListEntriesStatus400
-          | OpslogListEntriesStatus401
-          | OpslogListEntriesStatus403
-          | OpslogListEntriesStatus404
-          | OpslogListEntriesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -108,7 +124,16 @@ export function useOpslogListEntries<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -132,15 +157,9 @@ export function useOpslogListEntries<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OpslogListEntriesStatus400
-      | OpslogListEntriesStatus401
-      | OpslogListEntriesStatus403
-      | OpslogListEntriesStatus404
-      | OpslogListEntriesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

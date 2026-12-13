@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsSetWeather } from "../clients/incidentsSetWeather.js";
-import type {
-  IncidentsSetWeatherOptions,
-  IncidentsSetWeatherStatus200,
-  IncidentsSetWeatherStatus400,
-  IncidentsSetWeatherStatus401,
-  IncidentsSetWeatherStatus403,
-  IncidentsSetWeatherStatus404,
-  IncidentsSetWeatherStatus409,
-  IncidentsSetWeatherStatus422,
-} from "../models/IncidentsSetWeather.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { IncidentWeatherSet } from "../models/IncidentWeatherSet.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsSetWeatherOptions = {
+  body: IncidentWeatherSet;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsSetWeatherMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents/:incident_id/weather" }] as const;
 
 export function incidentsSetWeatherMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsSetWeatherMutationKey();
   return mutationOptions<
-    IncidentsSetWeatherStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsSetWeatherStatus400
-      | IncidentsSetWeatherStatus401
-      | IncidentsSetWeatherStatus403
-      | IncidentsSetWeatherStatus404
-      | IncidentsSetWeatherStatus409
-      | IncidentsSetWeatherStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsSetWeatherOptions,
     TContext
@@ -58,27 +66,36 @@ export function incidentsSetWeatherMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/incidents/org/incidents/{incident_id}/weather`
  * @description Without `report`, takes the METAR or SPECI of `station` nearest the incident's time from Met Service observations (from 90 minutes before to 30 minutes after); 404 when there is none. With `report`, stores the text as typed and marks it `manual`. Stored as raw text on the incident; replacing it is audited. A closed incident refuses (409).
  * @summary Attach the weather report at the time
- * {@link /api/v1/incidents/org/incidents/:incident_id/weather}
  */
 export function useIncidentsSetWeather<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsSetWeatherStatus200,
+      IncidentDetail,
       ResponseErrorConfig<
-        | IncidentsSetWeatherStatus400
-        | IncidentsSetWeatherStatus401
-        | IncidentsSetWeatherStatus403
-        | IncidentsSetWeatherStatus404
-        | IncidentsSetWeatherStatus409
-        | IncidentsSetWeatherStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsSetWeatherOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useIncidentsSetWeather<TContext>(
   const baseOptions = incidentsSetWeatherMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsSetWeatherStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsSetWeatherStatus400
-      | IncidentsSetWeatherStatus401
-      | IncidentsSetWeatherStatus403
-      | IncidentsSetWeatherStatus404
-      | IncidentsSetWeatherStatus409
-      | IncidentsSetWeatherStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsSetWeatherOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsSetWeatherStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsSetWeatherStatus400
-      | IncidentsSetWeatherStatus401
-      | IncidentsSetWeatherStatus403
-      | IncidentsSetWeatherStatus404
-      | IncidentsSetWeatherStatus409
-      | IncidentsSetWeatherStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsSetWeatherOptions,
     TContext
@@ -123,14 +140,14 @@ export function useIncidentsSetWeather<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsSetWeatherStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsSetWeatherStatus400
-      | IncidentsSetWeatherStatus401
-      | IncidentsSetWeatherStatus403
-      | IncidentsSetWeatherStatus404
-      | IncidentsSetWeatherStatus409
-      | IncidentsSetWeatherStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsSetWeatherOptions,
     TContext

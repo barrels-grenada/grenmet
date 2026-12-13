@@ -5,14 +5,30 @@
 
 import * as z from "zod";
 
+/**
+ * TimetableStopTimeView
+ */
 export const timetableStopTimeViewSchema = z.object({
-  sequence: z.int().describe("1-based position of the stop on the trip"),
+  /**
+   * Sequence
+   * 1-based position of the stop on the trip
+   */
+  sequence: z.int(),
+  /**
+   * Stopid
+   */
   stopId: z.int(),
+  /**
+   * Stopname
+   */
   stopName: z.string(),
-  time: z.union([z.string(), z.null()]),
-  timepoint: z
-    .boolean()
-    .describe(
-      "True when the time is stated for this stop; false when approximate"
-    ),
+  /**
+   * Time
+   */
+  time: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Timepoint
+   * True when the time is stated for this stop; false when approximate
+   */
+  timepoint: z.boolean(),
 });

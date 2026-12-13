@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingExportOrgScansOptions,
-  TicketingExportOrgScansResponses,
-} from "../models/TicketingExportOrgScans.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingExportOrgScansResponses = {
+  "200": string;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "413": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/scans/export`
  * @description Every scan, oldest first: time (Grenada clock), gate, printed number, outcome, entry (scanned or typed) and offline. Printed numbers only, never barcodes. Cells that start with =, +, - or @ (also after spaces) get a leading apostrophe. The last line is `# end,<rows> rows`: a file without it was cut short. Streamed, Cache-Control no-store, at most six downloads a minute. Needs ticketing.events.manage or ticketing.gates.manage.
  * @summary Download the scan log of my organisation's event as CSV
- * {@link /api/v1/ticketing/org/events/:event_id/scans/export}
  */
 export function ticketingExportOrgScans<ThrowOnError extends boolean = true>(
-  options: Options<TicketingExportOrgScansOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingExportOrgScansResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingExportOrgScansResponses, ThrowOnError>
+  >(
+    apiClient<TicketingExportOrgScansResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/org/events/{event_id}/scans/export",
-      security: [{ type: "oauth2" }],
-      responseType: "text",
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingExportOrgScansResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

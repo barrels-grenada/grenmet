@@ -11,43 +11,49 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListCalendarEvents } from "../clients/hrListCalendarEvents.js";
-import type {
-  HrListCalendarEventsOptions,
-  HrListCalendarEventsStatus200,
-  HrListCalendarEventsStatus400,
-  HrListCalendarEventsStatus401,
-  HrListCalendarEventsStatus403,
-  HrListCalendarEventsStatus404,
-  HrListCalendarEventsStatus422,
-} from "../models/HrListCalendarEvents.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CalendarEventsPublic } from "../models/CalendarEventsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListCalendarEventsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    start: string;
+    end: string;
+    department_id?: string | null;
+    include_cancelled?: boolean;
+  };
+  headers?: never;
+};
 
 export const hrListCalendarEventsQueryKey = ({
   query,
 }: Omit<HrListCalendarEventsOptions, "headers">) =>
   [{ url: "/api/v1/hr/calendar/events" }, ...(query ? [query] : [])] as const;
 
-type HrListCalendarEventsQueryKey = ReturnType<
+export type HrListCalendarEventsQueryKey = ReturnType<
   typeof hrListCalendarEventsQueryKey
 >;
 
 export function hrListCalendarEventsQueryOptions(
   { query }: HrListCalendarEventsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListCalendarEventsQueryKey({ query });
   return queryOptions<
-    HrListCalendarEventsStatus200,
+    CalendarEventsPublic,
     ResponseErrorConfig<
-      | HrListCalendarEventsStatus400
-      | HrListCalendarEventsStatus401
-      | HrListCalendarEventsStatus403
-      | HrListCalendarEventsStatus404
-      | HrListCalendarEventsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrListCalendarEventsStatus200,
+    CalendarEventsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +69,13 @@ export function hrListCalendarEventsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/calendar/events`
  * @description Return the department's calendar entries overlapping the date range — meetings, training, inspections, visits, maintenance and anything else staff have recorded. The duty roster is a separate layer, read from /hr/rosters/assignments. Requires calendar.view; the range is capped at 92 days. Cancelled entries are omitted unless include_cancelled is set.
  * @summary List department calendar events
- * {@link /api/v1/hr/calendar/events}
  */
 export function useHrListCalendarEvents<
-  TData = HrListCalendarEventsStatus200,
-  TQueryData = HrListCalendarEventsStatus200,
+  TData = CalendarEventsPublic,
+  TQueryData = CalendarEventsPublic,
   TQueryKey extends QueryKey = HrListCalendarEventsQueryKey,
 >(
   {
@@ -82,13 +88,9 @@ export function useHrListCalendarEvents<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListCalendarEventsStatus200,
+        CalendarEventsPublic,
         ResponseErrorConfig<
-          | HrListCalendarEventsStatus400
-          | HrListCalendarEventsStatus401
-          | HrListCalendarEventsStatus403
-          | HrListCalendarEventsStatus404
-          | HrListCalendarEventsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +98,16 @@ export function useHrListCalendarEvents<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,15 +129,9 @@ export function useHrListCalendarEvents<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListCalendarEventsStatus400
-      | HrListCalendarEventsStatus401
-      | HrListCalendarEventsStatus403
-      | HrListCalendarEventsStatus404
-      | HrListCalendarEventsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

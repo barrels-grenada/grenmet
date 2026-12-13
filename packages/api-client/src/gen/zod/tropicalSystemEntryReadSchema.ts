@@ -7,20 +7,55 @@ import * as z from "zod";
 import { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemPropertiesFeatureTypeEnumSchema.js";
 import { tropicalSystemEntryReadPropertiesActionEnumSchema } from "./tropicalSystemEntryReadPropertiesActionEnumSchema.js";
 
-export const tropicalSystemEntryReadSchema = z
-  .object({
-    product_id: z.uuid(),
-    revision: z.int(),
-    issued_at: z.iso.datetime(),
-    name: z.string(),
-    feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
-    latitude: z.union([z.number(), z.null()]),
-    longitude: z.union([z.number(), z.null()]),
-    movement_direction: z.union([z.string(), z.null()]),
-    movement_speed_kt: z.union([z.number(), z.null()]),
-    formation_48h: z.union([z.int(), z.null()]),
-    formation_7d: z.union([z.int(), z.null()]),
-    action: tropicalSystemEntryReadPropertiesActionEnumSchema,
-    source_edition_ids: z.array(z.uuid()),
-  })
-  .describe("Staff view of an entry, drafts included.");
+/**
+ * TropicalSystemEntryRead
+ * Staff view of an entry, drafts included.
+ */
+export const tropicalSystemEntryReadSchema = z.object({
+  /**
+   * Product Id
+   */
+  product_id: z.uuid(),
+  /**
+   * Revision
+   */
+  revision: z.int(),
+  /**
+   * Issued At
+   */
+  issued_at: z.iso.datetime(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  feature_type: guidanceSystemPropertiesFeatureTypeEnumSchema,
+  /**
+   * Latitude
+   */
+  latitude: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Longitude
+   */
+  longitude: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Movement Direction
+   */
+  movement_direction: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Movement Speed Kt
+   */
+  movement_speed_kt: z.union([z.number(), z.null().nullable()]),
+  /**
+   * Formation 48H
+   */
+  formation_48h: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Formation 7D
+   */
+  formation_7d: z.union([z.int(), z.null().nullable()]),
+  action: tropicalSystemEntryReadPropertiesActionEnumSchema,
+  /**
+   * Source Edition Ids
+   */
+  source_edition_ids: z.array(z.uuid()),
+});

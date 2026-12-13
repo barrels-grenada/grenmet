@@ -8,37 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseAdminRolePublicSchema } from "./paginatedResponseAdminRolePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const authAdminListRolesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const authAdminListRolesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[AdminRolePublic]
+ */
 export const authAdminListRolesStatus200Schema =
   paginatedResponseAdminRolePublicSchema;
 
-export const authAdminListRolesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListRolesStatus401Schema = apiErrorSchema;
 
-export const authAdminListRolesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListRolesStatus403Schema = apiErrorSchema;
 
-export const authAdminListRolesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAdminListRolesStatus422Schema = validationErrorResponseSchema;
 
 export const authAdminListRolesResponseSchema =
   authAdminListRolesStatus200Schema;
@@ -50,18 +64,6 @@ export const authAdminListRolesErrorSchema = z.union([
 ]);
 
 export const authAdminListRolesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: authAdminListRolesQueryPageSchema,
+  size: authAdminListRolesQuerySizeSchema,
 });

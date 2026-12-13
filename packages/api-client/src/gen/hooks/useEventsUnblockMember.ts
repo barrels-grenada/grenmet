@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsUnblockMember } from "../clients/eventsUnblockMember.js";
-import type {
-  EventsUnblockMemberOptions,
-  EventsUnblockMemberStatus204,
-  EventsUnblockMemberStatus401,
-  EventsUnblockMemberStatus404,
-  EventsUnblockMemberStatus422,
-  EventsUnblockMemberStatus429,
-} from "../models/EventsUnblockMember.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUnblockMemberStatus429 = ApiError | ErrorMessage;
+
+type EventsUnblockMemberOptions = {
+  body?: never;
+  path: {
+    handle: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsUnblockMemberMutationKey = () =>
   [{ url: "/api/v1/events/blocks/:handle" }] as const;
 
 export function eventsUnblockMemberMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsUnblockMemberMutationKey();
   return mutationOptions<
-    EventsUnblockMemberStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnblockMemberStatus401
-      | EventsUnblockMemberStatus404
-      | EventsUnblockMemberStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnblockMemberStatus429
     >,
     EventsUnblockMemberOptions,
@@ -52,25 +61,34 @@ export function eventsUnblockMemberMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/events/blocks/{handle}`
  * @description Remove a block. Idempotent.
  * @summary Unblock a member
- * {@link /api/v1/events/blocks/:handle}
  */
 export function useEventsUnblockMember<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsUnblockMemberStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsUnblockMemberStatus401
-        | EventsUnblockMemberStatus404
-        | EventsUnblockMemberStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsUnblockMemberStatus429
       >,
       EventsUnblockMemberOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useEventsUnblockMember<TContext>(
   const baseOptions = eventsUnblockMemberMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsUnblockMemberStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnblockMemberStatus401
-      | EventsUnblockMemberStatus404
-      | EventsUnblockMemberStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnblockMemberStatus429
     >,
     EventsUnblockMemberOptions,
@@ -94,11 +112,11 @@ export function useEventsUnblockMember<TContext>(
   >;
 
   return useMutation<
-    EventsUnblockMemberStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnblockMemberStatus401
-      | EventsUnblockMemberStatus404
-      | EventsUnblockMemberStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnblockMemberStatus429
     >,
     EventsUnblockMemberOptions,
@@ -111,11 +129,11 @@ export function useEventsUnblockMember<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsUnblockMemberStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnblockMemberStatus401
-      | EventsUnblockMemberStatus404
-      | EventsUnblockMemberStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnblockMemberStatus429
     >,
     EventsUnblockMemberOptions,

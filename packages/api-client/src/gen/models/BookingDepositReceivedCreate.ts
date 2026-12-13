@@ -8,13 +8,11 @@ import type { BookingDepositReceivedMethod } from "./BookingDepositReceivedMetho
 /**
  * @description A deposit paid to the business by hand arrived. ``received_at`` defaults to
  * now and may not be in the future.
- * @type object
  */
 export type BookingDepositReceivedCreate = {
   /**
    * @description How a deposit paid to the business by hand arrived (staff record it; no money
    * moves through Barrels).
-   * @type string
    */
   method: BookingDepositReceivedMethod;
   /**

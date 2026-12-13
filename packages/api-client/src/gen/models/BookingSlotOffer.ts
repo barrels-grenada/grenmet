@@ -5,30 +5,24 @@
 
 /**
  * @description One provider who can take the slot, with their own price and length (#2054).
- * @type object
  */
 export type BookingSlotOffer = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   /**
    * @description When this provider's appointment would end (add-ons included).
    *
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   /**
    * @description This provider's price for the main service, in minor units, before any add-ons. Add-on prices are added at booking.
-   * @type integer
    */
   price_minor: number;
   /**
    * @description This provider's length for the main service, before add-ons.
-   * @type integer
    */
   duration_min: number;
 };

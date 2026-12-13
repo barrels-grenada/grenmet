@@ -6,16 +6,33 @@
 import * as z from "zod";
 import { bookingClosureAffectedSchema } from "./bookingClosureAffectedSchema.js";
 
+/**
+ * BookingClosureCreated
+ */
 export const bookingClosureCreatedSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Starts On
+   */
   starts_on: z.iso.date(),
+  /**
+   * Ends On
+   */
   ends_on: z.iso.date(),
-  reason: z.union([z.string(), z.null()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  affected_bookings: z
-    .array(bookingClosureAffectedSchema)
-    .optional()
-    .describe(
-      "Active bookings (pending, confirmed, awaiting deposit) that fall inside the closure, earliest first. They are NOT cancelled: follow them up."
-    ),
+  /**
+   * Affected Bookings
+   * Active bookings (pending, confirmed, awaiting deposit) that fall inside the closure, earliest first. They are NOT cancelled: follow them up.
+   */
+  affected_bookings: z.array(bookingClosureAffectedSchema).optional(),
 });

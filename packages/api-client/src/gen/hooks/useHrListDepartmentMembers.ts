@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListDepartmentMembers } from "../clients/hrListDepartmentMembers.js";
-import type {
-  HrListDepartmentMembersOptions,
-  HrListDepartmentMembersStatus200,
-  HrListDepartmentMembersStatus401,
-  HrListDepartmentMembersStatus403,
-  HrListDepartmentMembersStatus404,
-  HrListDepartmentMembersStatus422,
-} from "../models/HrListDepartmentMembers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentMembersPublic } from "../models/DepartmentMembersPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListDepartmentMembersOptions = {
+  body?: never;
+  path: {
+    department_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrListDepartmentMembersQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const hrListDepartmentMembersQueryKey = ({
     { url: "/api/v1/hr/departments/:department_id/members", params: path },
   ] as const;
 
-type HrListDepartmentMembersQueryKey = ReturnType<
+export type HrListDepartmentMembersQueryKey = ReturnType<
   typeof hrListDepartmentMembersQueryKey
 >;
 
 export function hrListDepartmentMembersQueryOptions(
   { path }: HrListDepartmentMembersOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListDepartmentMembersQueryKey({ path });
   return queryOptions<
-    HrListDepartmentMembersStatus200,
+    DepartmentMembersPublic,
     ResponseErrorConfig<
-      | HrListDepartmentMembersStatus401
-      | HrListDepartmentMembersStatus403
-      | HrListDepartmentMembersStatus404
-      | HrListDepartmentMembersStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrListDepartmentMembersStatus200,
+    DepartmentMembersPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function hrListDepartmentMembersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/departments/{department_id}/members`
  * @description Return active members of a department with their employment details, for roster rows. Requires roster.view permission.
  * @summary List department members
- * {@link /api/v1/hr/departments/:department_id/members}
  */
 export function useHrListDepartmentMembers<
-  TData = HrListDepartmentMembersStatus200,
-  TQueryData = HrListDepartmentMembersStatus200,
+  TData = DepartmentMembersPublic,
+  TQueryData = DepartmentMembersPublic,
   TQueryKey extends QueryKey = HrListDepartmentMembersQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useHrListDepartmentMembers<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListDepartmentMembersStatus200,
+        DepartmentMembersPublic,
         ResponseErrorConfig<
-          | HrListDepartmentMembersStatus401
-          | HrListDepartmentMembersStatus403
-          | HrListDepartmentMembersStatus404
-          | HrListDepartmentMembersStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useHrListDepartmentMembers<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,14 +127,9 @@ export function useHrListDepartmentMembers<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListDepartmentMembersStatus401
-      | HrListDepartmentMembersStatus403
-      | HrListDepartmentMembersStatus404
-      | HrListDepartmentMembersStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

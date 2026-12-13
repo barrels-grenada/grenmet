@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * PayPeriodCreate
+ */
 export const payPeriodCreateSchema = z.object({
+  /**
+   * Calendar Id
+   */
   calendar_id: z.uuid(),
+  /**
+   * Start Date
+   */
   start_date: z.iso.date(),
-  end_date: z.union([z.iso.date(), z.null()]).optional(),
+  /**
+   * End Date
+   */
+  end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
 });

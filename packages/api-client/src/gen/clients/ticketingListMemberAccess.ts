@@ -4,33 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingListMemberAccessOptions,
-  TicketingListMemberAccessResponses,
-} from "../models/TicketingListMemberAccess.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingMemberAccessPage } from "../models/TicketingMemberAccessPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListMemberAccessResponses = {
+  "200": TicketingMemberAccessPage;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/admin/organisations/{organisation_id}/members`
  * @description Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.
  * @summary List an organisation's members with their Printix access
- * {@link /api/v1/ticketing/admin/organisations/:organisation_id/members}
  */
 export function ticketingListMemberAccess<ThrowOnError extends boolean = true>(
-  options: Options<TicketingListMemberAccessOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TicketingListMemberAccessResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingListMemberAccessResponses, ThrowOnError>
+  >(
+    apiClient<TicketingListMemberAccessResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/admin/organisations/{organisation_id}/members",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingListMemberAccessResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

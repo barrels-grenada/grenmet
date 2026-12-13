@@ -11,35 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSubmitPayPeriod } from "../clients/hrSubmitPayPeriod.js";
-import type {
-  HrSubmitPayPeriodOptions,
-  HrSubmitPayPeriodStatus200,
-  HrSubmitPayPeriodStatus400,
-  HrSubmitPayPeriodStatus401,
-  HrSubmitPayPeriodStatus403,
-  HrSubmitPayPeriodStatus404,
-  HrSubmitPayPeriodStatus409,
-  HrSubmitPayPeriodStatus422,
-} from "../models/HrSubmitPayPeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitPayPeriodOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrSubmitPayPeriodMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id/submission" }] as const;
 
 export function hrSubmitPayPeriodMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrSubmitPayPeriodMutationKey();
   return mutationOptions<
-    HrSubmitPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrSubmitPayPeriodStatus400
-      | HrSubmitPayPeriodStatus401
-      | HrSubmitPayPeriodStatus403
-      | HrSubmitPayPeriodStatus404
-      | HrSubmitPayPeriodStatus409
-      | HrSubmitPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSubmitPayPeriodOptions,
     TContext
@@ -56,27 +61,36 @@ export function hrSubmitPayPeriodMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/submission`
  * @description Recomputes, freezes the lines and starts the PAYROLL_RUN approval. The preparer can never approve it.
  * @summary Submit a pay period for approval
- * {@link /api/v1/hr/payroll/periods/:period_id/submission}
  */
 export function useHrSubmitPayPeriod<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrSubmitPayPeriodStatus200,
+      PayPeriodDetail,
       ResponseErrorConfig<
-        | HrSubmitPayPeriodStatus400
-        | HrSubmitPayPeriodStatus401
-        | HrSubmitPayPeriodStatus403
-        | HrSubmitPayPeriodStatus404
-        | HrSubmitPayPeriodStatus409
-        | HrSubmitPayPeriodStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrSubmitPayPeriodOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +102,28 @@ export function useHrSubmitPayPeriod<TContext>(
   const baseOptions = hrSubmitPayPeriodMutationOptions(
     config
   ) as UseMutationOptions<
-    HrSubmitPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrSubmitPayPeriodStatus400
-      | HrSubmitPayPeriodStatus401
-      | HrSubmitPayPeriodStatus403
-      | HrSubmitPayPeriodStatus404
-      | HrSubmitPayPeriodStatus409
-      | HrSubmitPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSubmitPayPeriodOptions,
     TContext
   >;
 
   return useMutation<
-    HrSubmitPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrSubmitPayPeriodStatus400
-      | HrSubmitPayPeriodStatus401
-      | HrSubmitPayPeriodStatus403
-      | HrSubmitPayPeriodStatus404
-      | HrSubmitPayPeriodStatus409
-      | HrSubmitPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSubmitPayPeriodOptions,
     TContext
@@ -121,14 +135,14 @@ export function useHrSubmitPayPeriod<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrSubmitPayPeriodStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrSubmitPayPeriodStatus400
-      | HrSubmitPayPeriodStatus401
-      | HrSubmitPayPeriodStatus403
-      | HrSubmitPayPeriodStatus404
-      | HrSubmitPayPeriodStatus409
-      | HrSubmitPayPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSubmitPayPeriodOptions,
     TContext

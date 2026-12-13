@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PageFeedbackAccepted
+ */
 export const pageFeedbackAcceptedSchema = z.object({
+  /**
+   * Ok
+   */
   ok: z.boolean(),
 });

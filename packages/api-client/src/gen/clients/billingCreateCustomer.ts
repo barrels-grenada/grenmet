@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingCreateCustomerOptions,
-  BillingCreateCustomerResponses,
-} from "../models/BillingCreateCustomer.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CustomerCreate } from "../models/CustomerCreate.js";
+import type { CustomerPublic } from "../models/CustomerPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingCreateCustomerResponses = {
+  "201": CustomerPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/billing/customers`
  * @description Make a platform organisation billable. One customer per organisation.
  * @summary Create a billing customer
- * {@link /api/v1/billing/customers}
  */
 export function billingCreateCustomer<ThrowOnError extends boolean = true>(
-  options: Options<BillingCreateCustomerOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CustomerCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BillingCreateCustomerResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BillingCreateCustomerResponses, ThrowOnError>
+  >(
+    apiClient<BillingCreateCustomerResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/billing/customers",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingCreateCustomerResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

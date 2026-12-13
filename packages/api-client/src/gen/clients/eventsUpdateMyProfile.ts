@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsUpdateMyProfileOptions,
-  EventsUpdateMyProfileResponses,
-} from "../models/EventsUpdateMyProfile.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { MyProfile } from "../models/MyProfile.js";
+import type { ProfileUpdate } from "../models/ProfileUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUpdateMyProfileResponses = {
+  "200": MyProfile;
+  "401": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PATCH /api/v1/events/me/profile`
  * @description Change handle, name, headline, bio, parish, interests, intents or visibility.
  * @summary Update my profile
- * {@link /api/v1/events/me/profile}
  */
 export function eventsUpdateMyProfile<ThrowOnError extends boolean = true>(
-  options: Options<EventsUpdateMyProfileOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProfileUpdate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsUpdateMyProfileResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsUpdateMyProfileResponses, ThrowOnError>
+  >(
+    apiClient<EventsUpdateMyProfileResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/events/me/profile",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsUpdateMyProfileResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrIssueParkingDecal } from "../clients/hrIssueParkingDecal.js";
-import type {
-  HrIssueParkingDecalOptions,
-  HrIssueParkingDecalStatus200,
-  HrIssueParkingDecalStatus400,
-  HrIssueParkingDecalStatus401,
-  HrIssueParkingDecalStatus403,
-  HrIssueParkingDecalStatus404,
-  HrIssueParkingDecalStatus422,
-} from "../models/HrIssueParkingDecal.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitIssue } from "../models/ParkingPermitIssue.js";
+import type { ParkingPermitPublic } from "../models/ParkingPermitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrIssueParkingDecalOptions = {
+  body: ParkingPermitIssue;
+  path: {
+    permit_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrIssueParkingDecalMutationKey = () =>
   [{ url: "/api/v1/hr/parking-permits/:permit_id/issue" }] as const;
 
 export function hrIssueParkingDecalMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrIssueParkingDecalMutationKey();
   return mutationOptions<
-    HrIssueParkingDecalStatus200,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrIssueParkingDecalStatus400
-      | HrIssueParkingDecalStatus401
-      | HrIssueParkingDecalStatus403
-      | HrIssueParkingDecalStatus404
-      | HrIssueParkingDecalStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrIssueParkingDecalOptions,
     TContext
@@ -55,26 +58,31 @@ export function hrIssueParkingDecalMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/parking-permits/{permit_id}/issue`
  * @description Record issuance only after approval, within active organisation/department scope. Identical retries preserve the original issuer/date; renewals and replacements are separate applications.
  * @summary Issue a parking decal
- * {@link /api/v1/hr/parking-permits/:permit_id/issue}
  */
 export function useHrIssueParkingDecal<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrIssueParkingDecalStatus200,
+      ParkingPermitPublic,
       ResponseErrorConfig<
-        | HrIssueParkingDecalStatus400
-        | HrIssueParkingDecalStatus401
-        | HrIssueParkingDecalStatus403
-        | HrIssueParkingDecalStatus404
-        | HrIssueParkingDecalStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrIssueParkingDecalOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useHrIssueParkingDecal<TContext>(
   const baseOptions = hrIssueParkingDecalMutationOptions(
     config
   ) as UseMutationOptions<
-    HrIssueParkingDecalStatus200,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrIssueParkingDecalStatus400
-      | HrIssueParkingDecalStatus401
-      | HrIssueParkingDecalStatus403
-      | HrIssueParkingDecalStatus404
-      | HrIssueParkingDecalStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrIssueParkingDecalOptions,
     TContext
   >;
 
   return useMutation<
-    HrIssueParkingDecalStatus200,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrIssueParkingDecalStatus400
-      | HrIssueParkingDecalStatus401
-      | HrIssueParkingDecalStatus403
-      | HrIssueParkingDecalStatus404
-      | HrIssueParkingDecalStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrIssueParkingDecalOptions,
     TContext
@@ -117,13 +117,9 @@ export function useHrIssueParkingDecal<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrIssueParkingDecalStatus200,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrIssueParkingDecalStatus400
-      | HrIssueParkingDecalStatus401
-      | HrIssueParkingDecalStatus403
-      | HrIssueParkingDecalStatus404
-      | HrIssueParkingDecalStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrIssueParkingDecalOptions,
     TContext

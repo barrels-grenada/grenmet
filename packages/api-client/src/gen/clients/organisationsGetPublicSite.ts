@@ -4,32 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsGetPublicSiteOptions,
-  OrganisationsGetPublicSiteResponses,
-} from "../models/OrganisationsGetPublicSite.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicSitePublic } from "../models/PublicSitePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsGetPublicSiteResponses = {
+  "200": PublicSitePublic;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/public/sites/{site_key}`
  * @description What a public website needs to render its forms: its name, which forms it accepts and its Turnstile site key. 404 when the key is unknown or its organisation is suspended. Never returns a secret.
  * @summary Read a public site
- * {@link /api/v1/organisations/public/sites/:site_key}
  */
 export function organisationsGetPublicSite<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsGetPublicSiteOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        site_key: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsGetPublicSiteResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsGetPublicSiteResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsGetPublicSiteResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/public/sites/{site_key}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsGetPublicSiteResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

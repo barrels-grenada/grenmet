@@ -4,31 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthDeleteRoleAssignmentOptions,
-  AuthDeleteRoleAssignmentResponses,
-} from "../models/AuthDeleteRoleAssignment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthDeleteRoleAssignmentResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/auth/role-assignments/{assignment_id}`
  * @description Superusers revoke any assignment. Scoped managers revoke ordinary staff grants within active management scope. Revoking authority immediately disables grants issued through it.
  * @summary Revoke role assignment
- * {@link /api/v1/auth/role-assignments/:assignment_id}
  */
 export function authDeleteRoleAssignment<ThrowOnError extends boolean = true>(
-  options: Options<AuthDeleteRoleAssignmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        assignment_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthDeleteRoleAssignmentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthDeleteRoleAssignmentResponses, ThrowOnError>
+  >(
+    apiClient<AuthDeleteRoleAssignmentResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/auth/role-assignments/{assignment_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthDeleteRoleAssignmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

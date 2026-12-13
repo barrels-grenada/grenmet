@@ -11,35 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetAudit } from "../clients/capGetAudit.js";
-import type {
-  CapGetAuditOptions,
-  CapGetAuditStatus200,
-  CapGetAuditStatus401,
-  CapGetAuditStatus403,
-  CapGetAuditStatus422,
-} from "../models/CapGetAudit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAuditEventListPublic } from "../models/CapAuditEventListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetAuditOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    alert_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const capGetAuditQueryKey = ({
   query,
 }: Omit<CapGetAuditOptions, "headers"> = {}) =>
   [{ url: "/api/v1/cap/audit" }, ...(query ? [query] : [])] as const;
 
-type CapGetAuditQueryKey = ReturnType<typeof capGetAuditQueryKey>;
+export type CapGetAuditQueryKey = ReturnType<typeof capGetAuditQueryKey>;
 
 export function capGetAuditQueryOptions(
   { query }: CapGetAuditOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetAuditQueryKey({ query });
   return queryOptions<
-    CapGetAuditStatus200,
-    ResponseErrorConfig<
-      CapGetAuditStatus401 | CapGetAuditStatus403 | CapGetAuditStatus422
-    >,
-    CapGetAuditStatus200,
+    CapAuditEventListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    CapAuditEventListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +64,13 @@ export function capGetAuditQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/audit`
  * @description Returns a paginated audit trail for CAP activity, optionally filtered to one alert.
  * @summary List CAP audit events
- * {@link /api/v1/cap/audit}
  */
 export function useCapGetAudit<
-  TData = CapGetAuditStatus200,
-  TQueryData = CapGetAuditStatus200,
+  TData = CapAuditEventListPublic,
+  TQueryData = CapAuditEventListPublic,
   TQueryKey extends QueryKey = CapGetAuditQueryKey,
 >(
   {
@@ -72,17 +81,24 @@ export function useCapGetAudit<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetAuditStatus200,
-        ResponseErrorConfig<
-          CapGetAuditStatus401 | CapGetAuditStatus403 | CapGetAuditStatus422
-        >,
+        CapAuditEventListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,12 +119,8 @@ export function useCapGetAudit<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      CapGetAuditStatus401 | CapGetAuditStatus403 | CapGetAuditStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

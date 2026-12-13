@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * WorkflowInstanceCreate
+ */
 export const workflowInstanceCreateSchema = z.object({
+  /**
+   * Workflow Template Id
+   */
   workflow_template_id: z.uuid(),
+  /**
+   * Entity Type
+   */
   entity_type: z.string().min(2).max(100),
+  /**
+   * Entity Id
+   */
   entity_id: z.uuid(),
 });

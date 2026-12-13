@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetPeriodRevisionsOptions,
-  HrGetPeriodRevisionsResponses,
-} from "../models/HrGetPeriodRevisions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRevisionsPublic } from "../models/RosterRevisionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPeriodRevisionsResponses = {
+  "200": RosterRevisionsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/periods/{period_id}/revisions`
  * @description Return the revision history for a roster period. Requires roster.view permission.
  * @summary List roster period revisions
- * {@link /api/v1/hr/rosters/periods/:period_id/revisions}
  */
 export function hrGetPeriodRevisions<ThrowOnError extends boolean = true>(
-  options: Options<HrGetPeriodRevisionsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetPeriodRevisionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetPeriodRevisionsResponses, ThrowOnError>>(
+    apiClient<HrGetPeriodRevisionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/periods/{period_id}/revisions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetPeriodRevisionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

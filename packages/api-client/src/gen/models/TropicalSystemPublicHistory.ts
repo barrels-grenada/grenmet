@@ -9,9 +9,7 @@ import type { TropicalSystemPublicPropertiesStatusEnum } from "./TropicalSystemP
 
 export type TropicalSystemPublicHistory = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   label: string;

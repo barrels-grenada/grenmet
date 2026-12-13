@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrTakeAction } from "../clients/hrTakeAction.js";
-import type {
-  HrTakeActionOptions,
-  HrTakeActionStatus200,
-  HrTakeActionStatus400,
-  HrTakeActionStatus401,
-  HrTakeActionStatus403,
-  HrTakeActionStatus404,
-  HrTakeActionStatus409,
-  HrTakeActionStatus422,
-} from "../models/HrTakeAction.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowActionRequest } from "../models/WorkflowActionRequest.js";
+import type { WorkflowInstancePublic } from "../models/WorkflowInstancePublic.js";
+
+type HrTakeActionOptions = {
+  body: WorkflowActionRequest;
+  path: {
+    instance_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrTakeActionMutationKey = () =>
   [{ url: "/api/v1/hr/workflows/instances/:instance_id/actions" }] as const;
 
 export function hrTakeActionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrTakeActionMutationKey();
   return mutationOptions<
-    HrTakeActionStatus200,
+    WorkflowInstancePublic,
     ResponseErrorConfig<
-      | HrTakeActionStatus400
-      | HrTakeActionStatus401
-      | HrTakeActionStatus403
-      | HrTakeActionStatus404
-      | HrTakeActionStatus409
-      | HrTakeActionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrTakeActionOptions,
     TContext
@@ -57,27 +64,36 @@ export function hrTakeActionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/workflows/instances/{instance_id}/actions`
  * @description Submit, approve, reject, return, or cancel a workflow instance. Return requires comments (the reason shown to the author). Requires workflow.instance.action and step-level role. May return 400 if workflow state does not allow the action.
  * @summary Perform workflow action
- * {@link /api/v1/hr/workflows/instances/:instance_id/actions}
  */
 export function useHrTakeAction<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrTakeActionStatus200,
+      WorkflowInstancePublic,
       ResponseErrorConfig<
-        | HrTakeActionStatus400
-        | HrTakeActionStatus401
-        | HrTakeActionStatus403
-        | HrTakeActionStatus404
-        | HrTakeActionStatus409
-        | HrTakeActionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrTakeActionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,28 +102,28 @@ export function useHrTakeAction<TContext>(
   const mutationKey = mutationOptions.mutationKey ?? hrTakeActionMutationKey();
 
   const baseOptions = hrTakeActionMutationOptions(config) as UseMutationOptions<
-    HrTakeActionStatus200,
+    WorkflowInstancePublic,
     ResponseErrorConfig<
-      | HrTakeActionStatus400
-      | HrTakeActionStatus401
-      | HrTakeActionStatus403
-      | HrTakeActionStatus404
-      | HrTakeActionStatus409
-      | HrTakeActionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrTakeActionOptions,
     TContext
   >;
 
   return useMutation<
-    HrTakeActionStatus200,
+    WorkflowInstancePublic,
     ResponseErrorConfig<
-      | HrTakeActionStatus400
-      | HrTakeActionStatus401
-      | HrTakeActionStatus403
-      | HrTakeActionStatus404
-      | HrTakeActionStatus409
-      | HrTakeActionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrTakeActionOptions,
     TContext
@@ -119,14 +135,14 @@ export function useHrTakeAction<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrTakeActionStatus200,
+    WorkflowInstancePublic,
     ResponseErrorConfig<
-      | HrTakeActionStatus400
-      | HrTakeActionStatus401
-      | HrTakeActionStatus403
-      | HrTakeActionStatus404
-      | HrTakeActionStatus409
-      | HrTakeActionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrTakeActionOptions,
     TContext

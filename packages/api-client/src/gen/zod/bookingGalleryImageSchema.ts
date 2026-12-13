@@ -5,13 +5,19 @@
 
 import * as z from "zod";
 
-export const bookingGalleryImageSchema = z
-  .object({
-    id: z.uuid(),
-    url: z
-      .string()
-      .describe("Public https address of the photograph. Load it as an image."),
-  })
-  .describe(
-    "One photograph of the business's work, in the order it arranged them. The\nphotographs are decorative: there is no caption and no alternative text."
-  );
+/**
+ * BookingGalleryImage
+ * One photograph of the business's work, in the order it arranged them. The
+ * photographs are decorative: there is no caption and no alternative text.
+ */
+export const bookingGalleryImageSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Url
+   * Public https address of the photograph. Load it as an image.
+   */
+  url: z.string(),
+});

@@ -5,8 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * PaymentBalancePublic
+ */
 export const paymentBalancePublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Currency
+   */
   currency: z.string(),
-  owed_minor: z.int().describe("What Barrels holds for the organisation."),
+  /**
+   * Owed Minor
+   * What Barrels holds for the organisation.
+   */
+  owed_minor: z.int(),
 });

@@ -10,33 +10,52 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppPhoneLinkStartPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * Message
+ */
 export const authAppPhoneLinkStartStatus200Schema = messageSchema;
 
-export const authAppPhoneLinkStartStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneLinkStartStatus400Schema = apiErrorSchema;
 
-export const authAppPhoneLinkStartStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneLinkStartStatus401Schema = apiErrorSchema;
 
-export const authAppPhoneLinkStartStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneLinkStartStatus403Schema = apiErrorSchema;
 
-export const authAppPhoneLinkStartStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppPhoneLinkStartStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAppPhoneLinkStartStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authappphonelinkstart
+ */
 export const authAppPhoneLinkStartStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -57,8 +76,11 @@ export const authAppPhoneLinkStartErrorSchema = z.union([
   authAppPhoneLinkStartStatus503Schema,
 ]);
 
+/**
+ * AppPhoneCodeStart
+ */
 export const authAppPhoneLinkStartBodySchema = appPhoneCodeStartSchema;
 
 export const authAppPhoneLinkStartPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppPhoneLinkStartPathAppSchema,
 });

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * TimesheetStatus
+ */
 export const timesheetStatusSchema = z.enum([
   "DRAFT",
   "SUBMITTED",

@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * LocationOut
+ */
 export const locationOutSchema = z.object({
+  /**
+   * Key
+   */
   key: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Latitude
+   */
   latitude: z.number(),
+  /**
+   * Longitude
+   */
   longitude: z.number(),
 });

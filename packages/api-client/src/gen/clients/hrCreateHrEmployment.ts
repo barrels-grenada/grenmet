@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateHrEmploymentOptions,
-  HrCreateHrEmploymentResponses,
-} from "../models/HrCreateHrEmployment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmploymentCreate } from "../models/EmploymentCreate.js";
+import type { EmploymentRecordPublic } from "../models/EmploymentRecordPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateHrEmploymentResponses = {
+  "201": EmploymentRecordPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/employment/{user_id}`
  * @description Create a user's employment record (department, employee number, position). Supervisor or admin only.
  * @summary Create employment record
- * {@link /api/v1/hr/employment/:user_id}
  */
 export function hrCreateHrEmployment<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateHrEmploymentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmploymentCreate;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateHrEmploymentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateHrEmploymentResponses, ThrowOnError>>(
+    apiClient<HrCreateHrEmploymentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/employment/{user_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateHrEmploymentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

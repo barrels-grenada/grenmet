@@ -10,30 +10,53 @@ import { listingUpsertSchema } from "./listingUpsertSchema.js";
 import { managedListingSchema } from "./managedListingSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsCreateManagedListingQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * ManagedListing
+ */
 export const eventsCreateManagedListingStatus201Schema = managedListingSchema;
 
-export const eventsCreateManagedListingStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCreateManagedListingStatus401Schema = apiErrorSchema;
 
-export const eventsCreateManagedListingStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCreateManagedListingStatus403Schema = apiErrorSchema;
 
-export const eventsCreateManagedListingStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCreateManagedListingStatus404Schema = apiErrorSchema;
 
-export const eventsCreateManagedListingStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsCreateManagedListingStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsCreateManagedListingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventscreatemanagedlisting
+ */
 export const eventsCreateManagedListingStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -51,11 +74,11 @@ export const eventsCreateManagedListingErrorSchema = z.union([
   eventsCreateManagedListingStatus429Schema,
 ]);
 
+/**
+ * ListingUpsert
+ */
 export const eventsCreateManagedListingBodySchema = listingUpsertSchema;
 
 export const eventsCreateManagedListingQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsCreateManagedListingQueryOrganiserSchema,
 });

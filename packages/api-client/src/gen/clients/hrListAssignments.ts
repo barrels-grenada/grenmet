@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListAssignmentsOptions,
-  HrListAssignmentsResponses,
-} from "../models/HrListAssignments.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { HrListAssignmentsParametersSchemaEnum } from "../models/HrListAssignmentsParametersSchemaEnum.js";
+import type { RosterCalendarPublic } from "../models/RosterCalendarPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListAssignmentsResponses = {
+  "200": RosterCalendarPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/assignments`
  * @description Return rostered days between start and end, expanded to concrete local times, for the calendar. scope=me (the default) returns the caller's own assignments and needs no roster permission; scope=department returns the whole department's and requires roster.view. Draft periods are included only for callers with roster.manage. The range is capped at 92 days.
  * @summary List roster assignments for a date range
- * {@link /api/v1/hr/rosters/assignments}
  */
 export function hrListAssignments<ThrowOnError extends boolean = true>(
-  options: Options<HrListAssignmentsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        start: string;
+        end: string;
+        department_id?: string | null;
+        scope?: HrListAssignmentsParametersSchemaEnum;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListAssignmentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListAssignmentsResponses, ThrowOnError>>(
+    apiClient<HrListAssignmentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/assignments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListAssignmentsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

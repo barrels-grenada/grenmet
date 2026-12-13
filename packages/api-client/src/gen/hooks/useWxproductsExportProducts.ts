@@ -11,43 +11,56 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsExportProducts } from "../clients/wxproductsExportProducts.js";
-import type {
-  WxproductsExportProductsOptions,
-  WxproductsExportProductsStatus200,
-  WxproductsExportProductsStatus401,
-  WxproductsExportProductsStatus403,
-  WxproductsExportProductsStatus413,
-  WxproductsExportProductsStatus422,
-  WxproductsExportProductsStatus429,
-  WxproductsExportProductsStatus503,
-} from "../models/WxproductsExportProducts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ExportFormat } from "../models/ExportFormat.js";
+
+type WxproductsExportProductsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    start: string;
+    end: string;
+    format?: ExportFormat;
+  };
+  headers?: never;
+};
+
+type WxproductsExportProductsStatus200 = unknown[] | string;
+
+type WxproductsExportProductsStatus429 = ApiError | ErrorMessage;
 
 export const wxproductsExportProductsQueryKey = ({
   query,
 }: Omit<WxproductsExportProductsOptions, "headers">) =>
   [{ url: "/api/v1/wxproducts/export" }, ...(query ? [query] : [])] as const;
 
-type WxproductsExportProductsQueryKey = ReturnType<
+export type WxproductsExportProductsQueryKey = ReturnType<
   typeof wxproductsExportProductsQueryKey
 >;
 
 export function wxproductsExportProductsQueryOptions(
   { query }: WxproductsExportProductsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsExportProductsQueryKey({ query });
   return queryOptions<
     WxproductsExportProductsStatus200,
     ResponseErrorConfig<
-      | WxproductsExportProductsStatus401
-      | WxproductsExportProductsStatus403
-      | WxproductsExportProductsStatus413
-      | WxproductsExportProductsStatus422
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
       | WxproductsExportProductsStatus429
-      | WxproductsExportProductsStatus503
+      | AuthoringError
     >,
     WxproductsExportProductsStatus200,
     typeof queryKey
@@ -65,9 +78,9 @@ export function wxproductsExportProductsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/export`
  * @description Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.products.export`. Each export writes an audit entry when it starts.
  * @summary Export published weather products
- * {@link /api/v1/wxproducts/export}
  */
 export function useWxproductsExportProducts<
   TData = WxproductsExportProductsStatus200,
@@ -86,12 +99,12 @@ export function useWxproductsExportProducts<
       QueryObserverOptions<
         WxproductsExportProductsStatus200,
         ResponseErrorConfig<
-          | WxproductsExportProductsStatus401
-          | WxproductsExportProductsStatus403
-          | WxproductsExportProductsStatus413
-          | WxproductsExportProductsStatus422
+          | AuthoringError
+          | AuthoringError
+          | AuthoringError
+          | AuthoringError
           | WxproductsExportProductsStatus429
-          | WxproductsExportProductsStatus503
+          | AuthoringError
         >,
         TData,
         TQueryData,
@@ -99,7 +112,16 @@ export function useWxproductsExportProducts<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,16 +144,14 @@ export function useWxproductsExportProducts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsExportProductsStatus401
-      | WxproductsExportProductsStatus403
-      | WxproductsExportProductsStatus413
-      | WxproductsExportProductsStatus422
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
       | WxproductsExportProductsStatus429
-      | WxproductsExportProductsStatus503
+      | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -7,14 +7,38 @@ import * as z from "zod";
 import { orgAttendeePropertiesStatusEnumSchema } from "./orgAttendeePropertiesStatusEnumSchema.js";
 import { refundPublicSchema } from "./refundPublicSchema.js";
 
+/**
+ * OutletTicket
+ */
 export const outletTicketSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Qr Token
+   */
   qr_token: z.string(),
+  /**
+   * Tier Name
+   */
   tier_name: z.string(),
+  /**
+   * Price Minor
+   */
   price_minor: z.int(),
   status: orgAttendeePropertiesStatusEnumSchema,
-  admitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  refund: z.union([refundPublicSchema, z.null()]).optional(),
+  /**
+   * Admitted At
+   */
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  refund: z.union([refundPublicSchema, z.null().nullable()]).optional(),
+  /**
+   * Can Refund
+   */
   can_refund: z.boolean().optional().default(false),
 });

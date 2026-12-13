@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogCreateLogOptions,
-  OpslogCreateLogResponses,
-} from "../models/OpslogCreateLog.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCreate } from "../models/OpsLogCreate.js";
+import type { OpsLogPublic } from "../models/OpsLogPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogCreateLogResponses = {
+  "201": OpsLogPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/opslog/org/logs`
  * @description A named logbook with its own edit rule: `open` (the author may edit, within `edit_window_minutes` when set), `append_only` (comments only) or `locked`. Names are unique per organisation, ignoring case.
  * @summary Create an operations log
- * {@link /api/v1/opslog/org/logs}
  */
 export function opslogCreateLog<ThrowOnError extends boolean = true>(
-  options: Options<OpslogCreateLogOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OpsLogCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogCreateLogResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogCreateLogResponses, ThrowOnError>>(
+    apiClient<OpslogCreateLogResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/opslog/org/logs",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogCreateLogResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

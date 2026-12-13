@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * AppSubscriptionCheckoutCreate
+ */
 export const appSubscriptionCheckoutCreateSchema = z.object({
+  /**
+   * Plan Key
+   */
   plan_key: z.string().min(1).max(64),
+  /**
+   * Currency
+   */
   currency: z.enum(["XCD"]).optional().default("XCD"),
+  /**
+   * Staff Logins
+   */
   staff_logins: z.int().min(1).max(100).optional().default(1),
+  /**
+   * Premium
+   */
   premium: z.boolean().optional().default(false),
 });

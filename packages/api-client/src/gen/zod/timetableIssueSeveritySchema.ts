@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TimetableIssueSeverity
+ */
 export const timetableIssueSeveritySchema = z.enum(["error", "warning"]);

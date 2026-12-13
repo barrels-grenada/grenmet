@@ -8,14 +8,12 @@ export type IncidentDamageCreate = {
   /**
    * @minLength 1
    * @maxLength 2000
-   * @type string
    */
   description: string;
   estimated_cost_minor?: number | null;
   /**
    * @pattern ^[A-Z]{3}$
    * @default 'XCD'
-   * @type string | undefined
    */
   currency?: string;
 };

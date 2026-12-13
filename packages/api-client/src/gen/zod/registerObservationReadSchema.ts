@@ -9,62 +9,137 @@ import { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from ".
 import { registerObservationReadPropertiesStateEnumSchema } from "./registerObservationReadPropertiesStateEnumSchema.js";
 import { synopValidationIssueSchema } from "./synopValidationIssueSchema.js";
 
+/**
+ * RegisterObservationRead
+ */
 export const registerObservationReadSchema = z.object({
+  /**
+   * Station Id
+   */
   station_id: z.string().min(1).max(64),
-  station_name: z.union([z.string().max(200), z.null()]).optional(),
-  aerodrome_icao: z.union([z.string().min(4).max(4), z.null()]).optional(),
+  /**
+   * Station Name
+   */
+  station_name: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Aerodrome Icao
+   */
+  aerodrome_icao: z
+    .union([z.string().min(4).max(4), z.null().nullable()])
+    .optional(),
   kind: observationRecordPropertiesKindEnumSchema,
+  /**
+   * Observed At
+   */
   observed_at: z.iso.datetime(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Body
+   */
   body: z.looseObject({}).optional(),
-  raw_tac: z.union([z.string().max(12000), z.null()]).optional(),
-  bufr: z
-    .union([z.looseObject({}), z.null()])
-    .optional()
-    .describe(
-      "The server's BUFR record: message, checks, validity and any reviewer override (`override`: by, by_name, at, reason, record_sha256)."
-    ),
-  iwxxm: z
-    .union([z.looseObject({}), z.null()])
-    .optional()
-    .describe("The server's IWXXM record: XML, validity, errors."),
+  /**
+   * Raw Tac
+   */
+  raw_tac: z.union([z.string().max(12000), z.null().nullable()]).optional(),
+  /**
+   * Bufr
+   * The server's BUFR record: message, checks, validity and any reviewer override (`override`: by, by_name, at, reason, record_sha256).
+   */
+  bufr: z.union([z.looseObject({}), z.null().nullable()]).optional(),
+  /**
+   * Iwxxm
+   * The server's IWXXM record: XML, validity, errors.
+   */
+  iwxxm: z.union([z.looseObject({}), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
   state: registerObservationReadPropertiesStateEnumSchema,
-  qc_notes: z.union([z.string(), z.null()]).optional(),
-  qc_by: z.union([z.string(), z.null()]).optional(),
-  qc_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Qc Notes
+   */
+  qc_notes: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Qc By
+   */
+  qc_by: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Qc At
+   */
+  qc_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Review Outcome
+   */
   review_outcome: z
     .union([
       registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema,
-      z.null(),
+      z.null().nullable(),
     ])
     .optional(),
-  review_note: z.union([z.string(), z.null()]).optional(),
-  reviewed_by: z.union([z.string(), z.null()]).optional(),
-  reviewed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  wis2_topic: z.union([z.string(), z.null()]).optional(),
-  wis2_message_id: z.union([z.string(), z.null()]).optional(),
-  wis2_published_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  supersedes_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Review Note
+   */
+  review_note: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Reviewed By
+   */
+  reviewed_by: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Reviewed At
+   */
+  reviewed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Wis2 Topic
+   */
+  wis2_topic: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Wis2 Message Id
+   */
+  wis2_message_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Wis2 Published At
+   */
+  wis2_published_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Supersedes Id
+   */
+  supersedes_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Actor Id
+   */
   actor_id: z.string(),
-  actor_name: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Who recorded it (listing only)."),
-  coded: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("The coded FM 12 row (SYNOP, listing only)."),
-  issues: z
-    .array(synopValidationIssueSchema)
-    .optional()
-    .describe("Validation findings, warnings included (SYNOP, listing only)."),
+  /**
+   * Actor Name
+   * Who recorded it (listing only).
+   */
+  actor_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Coded
+   * The coded FM 12 row (SYNOP, listing only).
+   */
+  coded: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Issues
+   * Validation findings, warnings included (SYNOP, listing only).
+   */
+  issues: z.array(synopValidationIssueSchema).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
-  allowed_actions: z
-    .array(z.string())
-    .optional()
-    .describe(
-      "The QC actions this state allows: accept, reject, reopen, correct (accept only for SYNOP). Computed from the state and kind alone: a WIS2 file or email already queued or sent can still refuse reject, reopen or a re-save, and the 409 detail says why."
-    ),
+  /**
+   * Allowed Actions
+   * The QC actions this state allows: accept, reject, reopen, correct (accept only for SYNOP). Computed from the state and kind alone: a WIS2 file or email already queued or sent can still refuse reject, reopen or a re-save, and the 409 detail says why.
+   */
+  allowed_actions: z.array(z.string()).optional(),
 });

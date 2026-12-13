@@ -5,13 +5,10 @@
 
 /**
  * @description This session is confirmed until ``expires_at``.
- * @type object
  */
 export type IdentityConfirmed = {
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
 };

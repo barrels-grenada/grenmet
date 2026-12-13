@@ -10,29 +10,42 @@ import { rosterCsvValidationRequestSchema } from "./rosterCsvValidationRequestSc
 import { rosterRuleWarningsErrorPublicSchema } from "./rosterRuleWarningsErrorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RosterCsvImportResponse
+ */
 export const hrImportCsvStatus200Schema = rosterCsvImportResponseSchema;
 
-export const hrImportCsvStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportCsvStatus400Schema = apiErrorSchema;
 
-export const hrImportCsvStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportCsvStatus401Schema = apiErrorSchema;
 
-export const hrImportCsvStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportCsvStatus403Schema = apiErrorSchema;
 
-export const hrImportCsvStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
+export const hrImportCsvStatus409Schema = rosterRuleWarningsErrorPublicSchema;
 
-export const hrImportCsvStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrImportCsvStatus422Schema = validationErrorResponseSchema;
 
 export const hrImportCsvResponseSchema = hrImportCsvStatus200Schema;
 
@@ -44,4 +57,7 @@ export const hrImportCsvErrorSchema = z.union([
   hrImportCsvStatus422Schema,
 ]);
 
+/**
+ * RosterCsvValidationRequest
+ */
 export const hrImportCsvBodySchema = rosterCsvValidationRequestSchema;

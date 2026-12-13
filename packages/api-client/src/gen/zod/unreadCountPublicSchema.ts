@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * UnreadCountPublic
+ */
 export const unreadCountPublicSchema = z.object({
+  /**
+   * Count
+   */
   count: z.int(),
 });

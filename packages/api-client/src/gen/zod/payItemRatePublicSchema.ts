@@ -7,20 +7,61 @@ import * as z from "zod";
 import { rateKindSchema } from "./rateKindSchema.js";
 import { ruleStateSchema } from "./ruleStateSchema.js";
 
+/**
+ * PayItemRatePublic
+ */
 export const payItemRatePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Pay Item Id
+   */
   pay_item_id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * RateKind
+   */
   rate_kind: rateKindSchema,
-  multiplier: z.union([z.string(), z.null()]),
-  amount_minor: z.union([z.int(), z.null()]),
-  guaranteed_hours: z.union([z.string(), z.null()]),
-  guaranteed_multiplier: z.union([z.string(), z.null()]),
+  /**
+   * Multiplier
+   */
+  multiplier: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Amount Minor
+   */
+  amount_minor: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Guaranteed Hours
+   */
+  guaranteed_hours: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Guaranteed Multiplier
+   */
+  guaranteed_multiplier: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]),
-  rule_state: ruleStateSchema.describe(
-    "PROVISIONAL until the organisation confirms the rule in writing."
-  ),
-  source_reference: z.union([z.string(), z.null()]),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * RuleState
+   * PROVISIONAL until the organisation confirms the rule in writing.
+   */
+  rule_state: ruleStateSchema,
+  /**
+   * Source Reference
+   */
+  source_reference: z.union([z.string(), z.null().nullable()]),
 });

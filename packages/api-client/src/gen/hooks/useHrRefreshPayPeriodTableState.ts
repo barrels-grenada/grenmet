@@ -11,16 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrRefreshPayPeriodTableState } from "../clients/hrRefreshPayPeriodTableState.js";
-import type {
-  HrRefreshPayPeriodTableStateOptions,
-  HrRefreshPayPeriodTableStateStatus200,
-  HrRefreshPayPeriodTableStateStatus400,
-  HrRefreshPayPeriodTableStateStatus401,
-  HrRefreshPayPeriodTableStateStatus403,
-  HrRefreshPayPeriodTableStateStatus404,
-  HrRefreshPayPeriodTableStateStatus409,
-  HrRefreshPayPeriodTableStateStatus422,
-} from "../models/HrRefreshPayPeriodTableState.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRefreshPayPeriodTableStateOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrRefreshPayPeriodTableStateMutationKey = () =>
   [
@@ -29,19 +31,22 @@ export const hrRefreshPayPeriodTableStateMutationKey = () =>
 
 export function hrRefreshPayPeriodTableStateMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrRefreshPayPeriodTableStateMutationKey();
   return mutationOptions<
-    HrRefreshPayPeriodTableStateStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrRefreshPayPeriodTableStateStatus400
-      | HrRefreshPayPeriodTableStateStatus401
-      | HrRefreshPayPeriodTableStateStatus403
-      | HrRefreshPayPeriodTableStateStatus404
-      | HrRefreshPayPeriodTableStateStatus409
-      | HrRefreshPayPeriodTableStateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrRefreshPayPeriodTableStateOptions,
     TContext
@@ -58,27 +63,36 @@ export function hrRefreshPayPeriodTableStateMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/table-state-refresh`
  * @description After a table is confirmed, copies the current state of each table onto an approved period's deduction lines (state only, no figures change) so it can be approved for issue. Audited. Needs organisation-wide hr.payroll.approve and hr.payroll.read.amounts and two-step verification; never someone excluded from approving the period; only for an approved, unclosed period before issue approval. Returns quantities only.
  * @summary Refresh a period's table states before issue
- * {@link /api/v1/hr/payroll/periods/:period_id/table-state-refresh}
  */
 export function useHrRefreshPayPeriodTableState<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrRefreshPayPeriodTableStateStatus200,
+      PayPeriodDetail,
       ResponseErrorConfig<
-        | HrRefreshPayPeriodTableStateStatus400
-        | HrRefreshPayPeriodTableStateStatus401
-        | HrRefreshPayPeriodTableStateStatus403
-        | HrRefreshPayPeriodTableStateStatus404
-        | HrRefreshPayPeriodTableStateStatus409
-        | HrRefreshPayPeriodTableStateStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrRefreshPayPeriodTableStateOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +104,28 @@ export function useHrRefreshPayPeriodTableState<TContext>(
   const baseOptions = hrRefreshPayPeriodTableStateMutationOptions(
     config
   ) as UseMutationOptions<
-    HrRefreshPayPeriodTableStateStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrRefreshPayPeriodTableStateStatus400
-      | HrRefreshPayPeriodTableStateStatus401
-      | HrRefreshPayPeriodTableStateStatus403
-      | HrRefreshPayPeriodTableStateStatus404
-      | HrRefreshPayPeriodTableStateStatus409
-      | HrRefreshPayPeriodTableStateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrRefreshPayPeriodTableStateOptions,
     TContext
   >;
 
   return useMutation<
-    HrRefreshPayPeriodTableStateStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrRefreshPayPeriodTableStateStatus400
-      | HrRefreshPayPeriodTableStateStatus401
-      | HrRefreshPayPeriodTableStateStatus403
-      | HrRefreshPayPeriodTableStateStatus404
-      | HrRefreshPayPeriodTableStateStatus409
-      | HrRefreshPayPeriodTableStateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrRefreshPayPeriodTableStateOptions,
     TContext
@@ -123,14 +137,14 @@ export function useHrRefreshPayPeriodTableState<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrRefreshPayPeriodTableStateStatus200,
+    PayPeriodDetail,
     ResponseErrorConfig<
-      | HrRefreshPayPeriodTableStateStatus400
-      | HrRefreshPayPeriodTableStateStatus401
-      | HrRefreshPayPeriodTableStateStatus403
-      | HrRefreshPayPeriodTableStateStatus404
-      | HrRefreshPayPeriodTableStateStatus409
-      | HrRefreshPayPeriodTableStateStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrRefreshPayPeriodTableStateOptions,
     TContext

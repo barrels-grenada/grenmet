@@ -4,33 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialClockInOptions,
-  JanitorialClockInResponses,
-} from "../models/JanitorialClockIn.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerClockIn } from "../models/CleanerClockIn.js";
+import type { ClockInRequest } from "../models/ClockInRequest.js";
+
+type JanitorialClockInResponses = {
+  "200": CleanerClockIn;
+  "201": CleanerClockIn;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/me/shift-assignments/{assignment_id}/clock-in`
  * @description Clocks the signed-in cleaner in on their own scheduled shift, for contractor cleaners who have no HR employment. The server sets the time; the phone's clock is stored as evidence only. Allowed from 15 minutes before the start to 30 after the end (Grenada time), else 403. Repeating the call, or retrying with the same idempotencyKey, returns the same record with duplicate=true (200 instead of 201). Another cleaner's shift is a 404.
  * @summary Clock in on my shift
- * {@link /api/v1/janitorial/me/shift-assignments/:assignment_id/clock-in}
  */
 export function janitorialClockIn<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialClockInOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ClockInRequest;
+      path: {
+        assignment_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialClockInResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialClockInResponses, ThrowOnError>>(
+    apiClient<JanitorialClockInResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/me/shift-assignments/{assignment_id}/clock-in",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialClockInResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

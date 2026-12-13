@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * NhcSourceCheck
+ */
 export const nhcSourceCheckSchema = z.object({
+  /**
+   * Edition Id
+   */
   edition_id: z.uuid(),
-  newer_edition_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Newer Edition Id
+   */
+  newer_edition_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Status
+   */
   status: z.string(),
 });

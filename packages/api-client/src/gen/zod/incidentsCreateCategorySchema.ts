@@ -9,40 +9,56 @@ import { incidentCategoryCreateSchema } from "./incidentCategoryCreateSchema.js"
 import { incidentCategoryPublicSchema } from "./incidentCategoryPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const incidentsCreateCategoryHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * IncidentCategoryPublic
+ */
 export const incidentsCreateCategoryStatus201Schema =
   incidentCategoryPublicSchema;
 
-export const incidentsCreateCategoryStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateCategoryStatus400Schema = apiErrorSchema;
 
-export const incidentsCreateCategoryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateCategoryStatus401Schema = apiErrorSchema;
 
-export const incidentsCreateCategoryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateCategoryStatus403Schema = apiErrorSchema;
 
-export const incidentsCreateCategoryStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateCategoryStatus404Schema = apiErrorSchema;
 
-export const incidentsCreateCategoryStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const incidentsCreateCategoryStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const incidentsCreateCategoryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const incidentsCreateCategoryResponseSchema =
   incidentsCreateCategoryStatus201Schema;
@@ -56,13 +72,12 @@ export const incidentsCreateCategoryErrorSchema = z.union([
   incidentsCreateCategoryStatus422Schema,
 ]);
 
+/**
+ * IncidentCategoryCreate
+ */
 export const incidentsCreateCategoryBodySchema = incidentCategoryCreateSchema;
 
 export const incidentsCreateCategoryHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    incidentsCreateCategoryHeaderXBarrelsOrganisationSchema,
 });

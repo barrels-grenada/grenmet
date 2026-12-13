@@ -11,16 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authAdminReadDateOfBirth } from "../clients/authAdminReadDateOfBirth.js";
-import type {
-  AuthAdminReadDateOfBirthOptions,
-  AuthAdminReadDateOfBirthStatus200,
-  AuthAdminReadDateOfBirthStatus401,
-  AuthAdminReadDateOfBirthStatus403,
-  AuthAdminReadDateOfBirthStatus404,
-  AuthAdminReadDateOfBirthStatus422,
-  AuthAdminReadDateOfBirthStatus429,
-} from "../models/AuthAdminReadDateOfBirth.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DateOfBirthStaffView } from "../models/DateOfBirthStaffView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminReadDateOfBirthOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type AuthAdminReadDateOfBirthStatus429 = ApiError | ErrorMessage;
 
 export const authAdminReadDateOfBirthQueryKey = ({
   path,
@@ -29,27 +36,30 @@ export const authAdminReadDateOfBirthQueryKey = ({
     { url: "/api/v1/auth/admin/people/:user_id/date-of-birth", params: path },
   ] as const;
 
-type AuthAdminReadDateOfBirthQueryKey = ReturnType<
+export type AuthAdminReadDateOfBirthQueryKey = ReturnType<
   typeof authAdminReadDateOfBirthQueryKey
 >;
 
 export function authAdminReadDateOfBirthQueryOptions(
   { path }: AuthAdminReadDateOfBirthOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authAdminReadDateOfBirthQueryKey({ path });
   return queryOptions<
-    AuthAdminReadDateOfBirthStatus200,
+    DateOfBirthStaffView,
     ResponseErrorConfig<
-      | AuthAdminReadDateOfBirthStatus401
-      | AuthAdminReadDateOfBirthStatus403
-      | AuthAdminReadDateOfBirthStatus404
-      | AuthAdminReadDateOfBirthStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAdminReadDateOfBirthStatus429
     >,
-    AuthAdminReadDateOfBirthStatus200,
+    DateOfBirthStaffView,
     typeof queryKey
   >({
     queryKey,
@@ -65,13 +75,13 @@ export function authAdminReadDateOfBirthQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/admin/people/{user_id}/date-of-birth`
  * @description Needs the `user.date_of_birth.read` permission and a fresh step-up sign-in. Each view is audited, without the date. Not available for the caller's own account, an erased account or a superuser (unless the caller is one). At most 20 a minute (429).
  * @summary View a person's date of birth (support)
- * {@link /api/v1/auth/admin/people/:user_id/date-of-birth}
  */
 export function useAuthAdminReadDateOfBirth<
-  TData = AuthAdminReadDateOfBirthStatus200,
-  TQueryData = AuthAdminReadDateOfBirthStatus200,
+  TData = DateOfBirthStaffView,
+  TQueryData = DateOfBirthStaffView,
   TQueryKey extends QueryKey = AuthAdminReadDateOfBirthQueryKey,
 >(
   {
@@ -84,12 +94,12 @@ export function useAuthAdminReadDateOfBirth<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthAdminReadDateOfBirthStatus200,
+        DateOfBirthStaffView,
         ResponseErrorConfig<
-          | AuthAdminReadDateOfBirthStatus401
-          | AuthAdminReadDateOfBirthStatus403
-          | AuthAdminReadDateOfBirthStatus404
-          | AuthAdminReadDateOfBirthStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | AuthAdminReadDateOfBirthStatus429
         >,
         TData,
@@ -98,7 +108,16 @@ export function useAuthAdminReadDateOfBirth<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,15 +138,13 @@ export function useAuthAdminReadDateOfBirth<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthAdminReadDateOfBirthStatus401
-      | AuthAdminReadDateOfBirthStatus403
-      | AuthAdminReadDateOfBirthStatus404
-      | AuthAdminReadDateOfBirthStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAdminReadDateOfBirthStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

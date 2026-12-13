@@ -8,7 +8,6 @@ import type { IbfLevelPublic } from "./IbfLevelPublic.js";
 
 /**
  * @description The grid a forecaster reads for one hazard kind.
- * @type object
  */
 export type IbfMatrixPublic = {
   likelihoods: IbfLevelPublic[];

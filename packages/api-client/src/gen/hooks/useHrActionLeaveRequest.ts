@@ -11,33 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrActionLeaveRequest } from "../clients/hrActionLeaveRequest.js";
-import type {
-  HrActionLeaveRequestOptions,
-  HrActionLeaveRequestStatus200,
-  HrActionLeaveRequestStatus401,
-  HrActionLeaveRequestStatus403,
-  HrActionLeaveRequestStatus404,
-  HrActionLeaveRequestStatus409,
-  HrActionLeaveRequestStatus422,
-} from "../models/HrActionLeaveRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestAction } from "../models/LeaveRequestAction.js";
+import type { LeaveRequestPublic } from "../models/LeaveRequestPublic.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrActionLeaveRequestOptions = {
+  body: LeaveRequestAction;
+  path: {
+    leave_request_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrActionLeaveRequestMutationKey = () =>
   [{ url: "/api/v1/hr/leave-requests/:leave_request_id/action" }] as const;
 
 export function hrActionLeaveRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrActionLeaveRequestMutationKey();
   return mutationOptions<
-    HrActionLeaveRequestStatus200,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrActionLeaveRequestStatus401
-      | HrActionLeaveRequestStatus403
-      | HrActionLeaveRequestStatus404
-      | HrActionLeaveRequestStatus409
-      | HrActionLeaveRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrActionLeaveRequestOptions,
     TContext
@@ -55,26 +63,35 @@ export function hrActionLeaveRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/leave-requests/{leave_request_id}/action`
  * @description Approve or update a leave request. Requires leave.request.action and scope over the user.
  * @summary Action leave request
- * {@link /api/v1/hr/leave-requests/:leave_request_id/action}
  */
 export function useHrActionLeaveRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrActionLeaveRequestStatus200,
+      LeaveRequestPublic,
       ResponseErrorConfig<
-        | HrActionLeaveRequestStatus401
-        | HrActionLeaveRequestStatus403
-        | HrActionLeaveRequestStatus404
-        | HrActionLeaveRequestStatus409
-        | HrActionLeaveRequestStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrActionLeaveRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +103,26 @@ export function useHrActionLeaveRequest<TContext>(
   const baseOptions = hrActionLeaveRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    HrActionLeaveRequestStatus200,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrActionLeaveRequestStatus401
-      | HrActionLeaveRequestStatus403
-      | HrActionLeaveRequestStatus404
-      | HrActionLeaveRequestStatus409
-      | HrActionLeaveRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrActionLeaveRequestOptions,
     TContext
   >;
 
   return useMutation<
-    HrActionLeaveRequestStatus200,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrActionLeaveRequestStatus401
-      | HrActionLeaveRequestStatus403
-      | HrActionLeaveRequestStatus404
-      | HrActionLeaveRequestStatus409
-      | HrActionLeaveRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrActionLeaveRequestOptions,
     TContext
@@ -117,13 +134,13 @@ export function useHrActionLeaveRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrActionLeaveRequestStatus200,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrActionLeaveRequestStatus401
-      | HrActionLeaveRequestStatus403
-      | HrActionLeaveRequestStatus404
-      | HrActionLeaveRequestStatus409
-      | HrActionLeaveRequestStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrActionLeaveRequestOptions,
     TContext

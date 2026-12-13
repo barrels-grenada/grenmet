@@ -4,32 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsLoadProductsOptions,
-  WxproductsLoadProductsResponses,
-} from "../models/WxproductsLoadProducts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoredProducts } from "../models/AuthoredProducts.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ForecastSourcePropertiesKindEnum } from "../models/ForecastSourcePropertiesKindEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadProductsResponses = {
+  "200": AuthoredProducts;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/products`
  * @description Page through all saved products the author may access, newest update first. Optionally filter by kind or issue date (including undated drafts).
  * @summary Load saved weather products
- * {@link /api/v1/wxproducts/products}
  */
 export function wxproductsLoadProducts<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsLoadProductsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        kind?: ForecastSourcePropertiesKindEnum | null;
+        issue_date?: string | null;
+        limit?: number;
+        offset?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<WxproductsLoadProductsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsLoadProductsResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsLoadProductsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/products",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxproductsLoadProductsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

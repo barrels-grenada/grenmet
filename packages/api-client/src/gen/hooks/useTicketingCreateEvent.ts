@@ -11,30 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingCreateEvent } from "../clients/ticketingCreateEvent.js";
-import type {
-  TicketingCreateEventOptions,
-  TicketingCreateEventStatus201,
-  TicketingCreateEventStatus401,
-  TicketingCreateEventStatus403,
-  TicketingCreateEventStatus422,
-} from "../models/TicketingCreateEvent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventCreate } from "../models/TicketingEventCreate.js";
+import type { TicketingEventPublic } from "../models/TicketingEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCreateEventOptions = {
+  body: TicketingEventCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingCreateEventMutationKey = () =>
   [{ url: "/api/v1/ticketing/admin/events" }] as const;
 
 export function ticketingCreateEventMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingCreateEventMutationKey();
   return mutationOptions<
-    TicketingCreateEventStatus201,
-    ResponseErrorConfig<
-      | TicketingCreateEventStatus401
-      | TicketingCreateEventStatus403
-      | TicketingCreateEventStatus422
-    >,
+    TicketingEventPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     TicketingCreateEventOptions,
     TContext
   >({
@@ -50,24 +53,29 @@ export function ticketingCreateEventMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/events`
  * @description Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date. Sending an `organisation_id` (not null) gives that organisation's organisers the event, so it needs a fresh step-up (403 `step_up_required`); without one it does not.
  * @summary Create a Printix event
- * {@link /api/v1/ticketing/admin/events}
  */
 export function useTicketingCreateEvent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingCreateEventStatus201,
-      ResponseErrorConfig<
-        | TicketingCreateEventStatus401
-        | TicketingCreateEventStatus403
-        | TicketingCreateEventStatus422
-      >,
+      TicketingEventPublic,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       TicketingCreateEventOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,23 +87,15 @@ export function useTicketingCreateEvent<TContext>(
   const baseOptions = ticketingCreateEventMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingCreateEventStatus201,
-    ResponseErrorConfig<
-      | TicketingCreateEventStatus401
-      | TicketingCreateEventStatus403
-      | TicketingCreateEventStatus422
-    >,
+    TicketingEventPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     TicketingCreateEventOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingCreateEventStatus201,
-    ResponseErrorConfig<
-      | TicketingCreateEventStatus401
-      | TicketingCreateEventStatus403
-      | TicketingCreateEventStatus422
-    >,
+    TicketingEventPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     TicketingCreateEventOptions,
     TContext
   >(
@@ -106,12 +106,8 @@ export function useTicketingCreateEvent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingCreateEventStatus201,
-    ResponseErrorConfig<
-      | TicketingCreateEventStatus401
-      | TicketingCreateEventStatus403
-      | TicketingCreateEventStatus422
-    >,
+    TicketingEventPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     TicketingCreateEventOptions,
     TContext
   >;

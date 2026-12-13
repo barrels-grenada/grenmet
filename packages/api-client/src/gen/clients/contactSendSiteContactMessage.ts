@@ -4,35 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactSendSiteContactMessageOptions,
-  ContactSendSiteContactMessageResponses,
-} from "../models/ContactSendSiteContactMessage.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactMessageAccepted } from "../models/ContactMessageAccepted.js";
+import type { ContactMessageBody } from "../models/ContactMessageBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactSendSiteContactMessageResponses = {
+  "202": ContactMessageAccepted;
+  "400": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/contact/public/{site_key}/messages`
  * @description Public contact form of the site named by `site_key` (an organisation's public site). Stores the message and emails it to the site's inbox. Applies the site's Turnstile policy. 404 when the site is unknown, its organisation is suspended or it does not accept contact messages.
  * @summary Send a contact message to a site
- * {@link /api/v1/contact/public/:site_key/messages}
  */
 export function contactSendSiteContactMessage<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<ContactSendSiteContactMessageOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContactMessageBody;
+      path: {
+        site_key: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<ContactSendSiteContactMessageResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactSendSiteContactMessageResponses, ThrowOnError>
+  >(
+    apiClient<ContactSendSiteContactMessageResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/contact/public/{site_key}/messages",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ContactSendSiteContactMessageResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

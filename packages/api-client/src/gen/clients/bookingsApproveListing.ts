@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsApproveListingOptions,
-  BookingsApproveListingResponses,
-} from "../models/BookingsApproveListing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingListingReview } from "../models/BookingListingReview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsApproveListingResponses = {
+  "200": BookingListingReview;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/admin/businesses/{organisation_id}/listing/approve`
  * @description Lets a listed business appear on the home page. Audited. 409 when it is already approved.
  * @summary Approve a business's home page listing (Barrels staff)
- * {@link /api/v1/bookings/admin/businesses/:organisation_id/listing/approve}
  */
 export function bookingsApproveListing<ThrowOnError extends boolean = true>(
-  options: Options<BookingsApproveListingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsApproveListingResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsApproveListingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsApproveListingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/admin/businesses/{organisation_id}/listing/approve",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsApproveListingResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

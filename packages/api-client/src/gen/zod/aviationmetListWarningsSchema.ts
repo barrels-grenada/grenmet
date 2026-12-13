@@ -10,68 +10,100 @@ import { warningKindSchema } from "./warningKindSchema.js";
 import { warningPageSchema } from "./warningPageSchema.js";
 import { warningStatusSchema } from "./warningStatusSchema.js";
 
+/**
+ * Status
+ */
 export const aviationmetListWarningsQueryStatusSchema = z
-  .union([warningStatusSchema, z.null()])
+  .union([warningStatusSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Kind
+ */
 export const aviationmetListWarningsQueryKindSchema = z
-  .union([warningKindSchema, z.null()])
+  .union([warningKindSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Aerodrome
+ */
 export const aviationmetListWarningsQueryAerodromeSchema = z
-  .union([z.string().min(4).max(4), z.null()])
+  .union([z.string().min(4).max(4), z.null().nullable()])
   .optional();
 
+/**
+ * Active
+ */
 export const aviationmetListWarningsQueryActiveSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const aviationmetListWarningsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const aviationmetListWarningsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const aviationmetListWarningsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * WarningPage
+ */
 export const aviationmetListWarningsStatus200Schema = warningPageSchema;
 
-export const aviationmetListWarningsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetListWarningsStatus400Schema = apiErrorSchema;
 
-export const aviationmetListWarningsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetListWarningsStatus401Schema = apiErrorSchema;
 
-export const aviationmetListWarningsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetListWarningsStatus403Schema = apiErrorSchema;
 
-export const aviationmetListWarningsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetListWarningsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const aviationmetListWarningsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const aviationmetListWarningsResponseSchema =
   aviationmetListWarningsStatus200Schema;
@@ -85,31 +117,15 @@ export const aviationmetListWarningsErrorSchema = z.union([
 ]);
 
 export const aviationmetListWarningsQuerySchema = z.object({
-  status: z.union([warningStatusSchema, z.null()]).optional(),
-  kind: z.union([warningKindSchema, z.null()]).optional(),
-  aerodrome: z.union([z.string().min(4).max(4), z.null()]).optional(),
-  active: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: aviationmetListWarningsQueryStatusSchema,
+  kind: aviationmetListWarningsQueryKindSchema,
+  aerodrome: aviationmetListWarningsQueryAerodromeSchema,
+  active: aviationmetListWarningsQueryActiveSchema,
+  page: aviationmetListWarningsQueryPageSchema,
+  size: aviationmetListWarningsQuerySizeSchema,
 });
 
 export const aviationmetListWarningsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    aviationmetListWarningsHeaderXBarrelsOrganisationSchema,
 });

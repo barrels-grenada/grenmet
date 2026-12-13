@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * PayrollDepartmentSettingPublic
+ */
 export const payrollDepartmentSettingPublicSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Department Name
+   */
   department_name: z.string(),
+  /**
+   * Shift Worker Default
+   */
   shift_worker_default: z.boolean(),
 });

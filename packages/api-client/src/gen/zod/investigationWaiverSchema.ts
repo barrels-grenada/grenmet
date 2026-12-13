@@ -5,10 +5,15 @@
 
 import * as z from "zod";
 
-export const investigationWaiverSchema = z
-  .object({
-    reason: z.string().min(1).max(1000),
-  })
-  .describe(
-    "Why no investigation is needed. Only for a case that needs none: never for\nan investigation with written content, or one the caller created, edited or\nsubmitted."
-  );
+/**
+ * InvestigationWaiver
+ * Why no investigation is needed. Only for a case that needs none: never for
+ * an investigation with written content, or one the caller created, edited or
+ * submitted.
+ */
+export const investigationWaiverSchema = z.object({
+  /**
+   * Reason
+   */
+  reason: z.string().min(1).max(1000),
+});

@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  FeatureListStaleFlagsOptions,
-  FeatureListStaleFlagsResponses,
-} from "../models/FeatureListStaleFlags.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagAdminList } from "../models/FeatureFlagAdminList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureListStaleFlagsResponses = {
+  "200": FeatureFlagAdminList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/feature-flags/admin/stale`
  * @description Flags past their expires_at or review_by date: the cleanup list. Superuser only.
  * @summary List stale feature flags
- * {@link /api/v1/feature-flags/admin/stale}
  */
 export function featureListStaleFlags<ThrowOnError extends boolean = true>(
-  options: Options<FeatureListStaleFlagsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<FeatureListStaleFlagsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<FeatureListStaleFlagsResponses, ThrowOnError>
+  >(
+    apiClient<FeatureListStaleFlagsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/feature-flags/admin/stale",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<FeatureListStaleFlagsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

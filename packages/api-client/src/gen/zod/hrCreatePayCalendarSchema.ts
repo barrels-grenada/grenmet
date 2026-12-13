@@ -9,32 +9,46 @@ import { payCalendarCreateSchema } from "./payCalendarCreateSchema.js";
 import { payCalendarPublicSchema } from "./payCalendarPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PayCalendarPublic
+ */
 export const hrCreatePayCalendarStatus201Schema = payCalendarPublicSchema;
 
-export const hrCreatePayCalendarStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayCalendarStatus400Schema = apiErrorSchema;
 
-export const hrCreatePayCalendarStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayCalendarStatus401Schema = apiErrorSchema;
 
-export const hrCreatePayCalendarStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayCalendarStatus403Schema = apiErrorSchema;
 
-export const hrCreatePayCalendarStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayCalendarStatus404Schema = apiErrorSchema;
 
-export const hrCreatePayCalendarStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayCalendarStatus409Schema = apiErrorSchema;
 
-export const hrCreatePayCalendarStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreatePayCalendarStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreatePayCalendarResponseSchema =
   hrCreatePayCalendarStatus201Schema;
@@ -48,4 +62,7 @@ export const hrCreatePayCalendarErrorSchema = z.union([
   hrCreatePayCalendarStatus422Schema,
 ]);
 
+/**
+ * PayCalendarCreate
+ */
 export const hrCreatePayCalendarBodySchema = payCalendarCreateSchema;

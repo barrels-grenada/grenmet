@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapSuggestIbfOptions,
-  CapSuggestIbfResponses,
-} from "../models/CapSuggestIbf.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapProfileCellTextPropertiesImpactEnum } from "../models/CapProfileCellTextPropertiesImpactEnum.js";
+import type { CapProfileCellTextPropertiesLikelihoodEnum } from "../models/CapProfileCellTextPropertiesLikelihoodEnum.js";
+import type { IbfSuggestion } from "../models/IbfSuggestion.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapSuggestIbfResponses = {
+  "200": IbfSuggestion;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/ibf/suggest`
  * @description The colour from the matrix, with the impacts and response of the approved library entry `ibf-<kind>` as editable starting text. `available` is false when no approved entry exists; the colour is still suggested. Needs cap.alert.read or authority to author the kind.
  * @summary The colour and starting wording for a likelihood and impact
- * {@link /api/v1/cap/ibf/suggest}
  */
 export function capSuggestIbf<ThrowOnError extends boolean = true>(
-  options: Options<CapSuggestIbfOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        kind: string;
+        likelihood: CapProfileCellTextPropertiesLikelihoodEnum;
+        impact: CapProfileCellTextPropertiesImpactEnum;
+        subtype?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapSuggestIbfResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapSuggestIbfResponses, ThrowOnError>>(
+    apiClient<CapSuggestIbfResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/ibf/suggest",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapSuggestIbfResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

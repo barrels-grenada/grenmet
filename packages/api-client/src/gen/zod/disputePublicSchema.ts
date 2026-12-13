@@ -5,18 +5,47 @@
 
 import * as z from "zod";
 
+/**
+ * DisputePublic
+ */
 export const disputePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
-  intent_id: z
-    .union([z.uuid(), z.null()])
-    .describe("The payment it disputes, when Barrels could match it."),
-  provider_dispute_ref: z.string().describe("The dispute id in Stripe."),
+  /**
+   * Intent Id
+   * The payment it disputes, when Barrels could match it.
+   */
+  intent_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Provider Dispute Ref
+   * The dispute id in Stripe.
+   */
+  provider_dispute_ref: z.string(),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Status
+   */
   status: z.string(),
-  reason: z.union([z.string(), z.null()]),
-  evidence_due_by: z
-    .union([z.iso.datetime(), z.null()])
-    .describe("When the business must answer by, as Stripe states it."),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Evidence Due By
+   * When the business must answer by, as Stripe states it.
+   */
+  evidence_due_by: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

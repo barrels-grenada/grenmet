@@ -11,17 +11,25 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListPayLines } from "../clients/hrListPayLines.js";
-import type {
-  HrListPayLinesOptions,
-  HrListPayLinesStatus200,
-  HrListPayLinesStatus400,
-  HrListPayLinesStatus401,
-  HrListPayLinesStatus403,
-  HrListPayLinesStatus404,
-  HrListPayLinesStatus409,
-  HrListPayLinesStatus422,
-} from "../models/HrListPayLines.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayLinesPublic } from "../models/PayLinesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPayLinesOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: {
+    department_id?: string | null;
+    user_id?: string | null;
+    skip?: number;
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const hrListPayLinesQueryKey = ({
   path,
@@ -32,26 +40,29 @@ export const hrListPayLinesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListPayLinesQueryKey = ReturnType<typeof hrListPayLinesQueryKey>;
+export type HrListPayLinesQueryKey = ReturnType<typeof hrListPayLinesQueryKey>;
 
 export function hrListPayLinesQueryOptions(
   { path, query }: HrListPayLinesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListPayLinesQueryKey({ path, query });
   return queryOptions<
-    HrListPayLinesStatus200,
+    PayLinesPublic,
     ResponseErrorConfig<
-      | HrListPayLinesStatus400
-      | HrListPayLinesStatus401
-      | HrListPayLinesStatus403
-      | HrListPayLinesStatus404
-      | HrListPayLinesStatus409
-      | HrListPayLinesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListPayLinesStatus200,
+    PayLinesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +79,13 @@ export function hrListPayLinesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/periods/{period_id}/lines`
  * @description Quantities per employee and pay item, limited to the departments the caller may read.
  * @summary List pay lines
- * {@link /api/v1/hr/payroll/periods/:period_id/lines}
  */
 export function useHrListPayLines<
-  TData = HrListPayLinesStatus200,
-  TQueryData = HrListPayLinesStatus200,
+  TData = PayLinesPublic,
+  TQueryData = PayLinesPublic,
   TQueryKey extends QueryKey = HrListPayLinesQueryKey,
 >(
   {
@@ -89,14 +100,14 @@ export function useHrListPayLines<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListPayLinesStatus200,
+        PayLinesPublic,
         ResponseErrorConfig<
-          | HrListPayLinesStatus400
-          | HrListPayLinesStatus401
-          | HrListPayLinesStatus403
-          | HrListPayLinesStatus404
-          | HrListPayLinesStatus409
-          | HrListPayLinesStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -104,7 +115,16 @@ export function useHrListPayLines<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,16 +147,14 @@ export function useHrListPayLines<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListPayLinesStatus400
-      | HrListPayLinesStatus401
-      | HrListPayLinesStatus403
-      | HrListPayLinesStatus404
-      | HrListPayLinesStatus409
-      | HrListPayLinesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

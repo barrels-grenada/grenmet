@@ -11,15 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { notificationsCreateNotificationSnooze } from "../clients/notificationsCreateNotificationSnooze.js";
-import type {
-  NotificationsCreateNotificationSnoozeOptions,
-  NotificationsCreateNotificationSnoozeStatus201,
-  NotificationsCreateNotificationSnoozeStatus400,
-  NotificationsCreateNotificationSnoozeStatus401,
-  NotificationsCreateNotificationSnoozeStatus403,
-  NotificationsCreateNotificationSnoozeStatus404,
-  NotificationsCreateNotificationSnoozeStatus422,
-} from "../models/NotificationsCreateNotificationSnooze.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationSnoozeCreate } from "../models/NotificationSnoozeCreate.js";
+import type { NotificationSnoozePublic } from "../models/NotificationSnoozePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsCreateNotificationSnoozeOptions = {
+  body: NotificationSnoozeCreate;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const notificationsCreateNotificationSnoozeMutationKey = () =>
   [{ url: "/api/v1/notifications/snoozes" }] as const;
@@ -28,18 +32,17 @@ export function notificationsCreateNotificationSnoozeMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = notificationsCreateNotificationSnoozeMutationKey();
   return mutationOptions<
-    NotificationsCreateNotificationSnoozeStatus201,
+    NotificationSnoozePublic,
     ResponseErrorConfig<
-      | NotificationsCreateNotificationSnoozeStatus400
-      | NotificationsCreateNotificationSnoozeStatus401
-      | NotificationsCreateNotificationSnoozeStatus403
-      | NotificationsCreateNotificationSnoozeStatus404
-      | NotificationsCreateNotificationSnoozeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -57,26 +60,31 @@ export function notificationsCreateNotificationSnoozeMutationOptions<
 }
 
 /**
+ * `POST /api/v1/notifications/snoozes`
  * @description Silence a notification, or one entity of it, until a set time, e.g. during planned work. Requires notifications.manage.
  * @summary Snooze a notification
- * {@link /api/v1/notifications/snoozes}
  */
 export function useNotificationsCreateNotificationSnooze<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      NotificationsCreateNotificationSnoozeStatus201,
+      NotificationSnoozePublic,
       ResponseErrorConfig<
-        | NotificationsCreateNotificationSnoozeStatus400
-        | NotificationsCreateNotificationSnoozeStatus401
-        | NotificationsCreateNotificationSnoozeStatus403
-        | NotificationsCreateNotificationSnoozeStatus404
-        | NotificationsCreateNotificationSnoozeStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       NotificationsCreateNotificationSnoozeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,26 +97,18 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
   const baseOptions = notificationsCreateNotificationSnoozeMutationOptions(
     config
   ) as UseMutationOptions<
-    NotificationsCreateNotificationSnoozeStatus201,
+    NotificationSnoozePublic,
     ResponseErrorConfig<
-      | NotificationsCreateNotificationSnoozeStatus400
-      | NotificationsCreateNotificationSnoozeStatus401
-      | NotificationsCreateNotificationSnoozeStatus403
-      | NotificationsCreateNotificationSnoozeStatus404
-      | NotificationsCreateNotificationSnoozeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
   >;
 
   return useMutation<
-    NotificationsCreateNotificationSnoozeStatus201,
+    NotificationSnoozePublic,
     ResponseErrorConfig<
-      | NotificationsCreateNotificationSnoozeStatus400
-      | NotificationsCreateNotificationSnoozeStatus401
-      | NotificationsCreateNotificationSnoozeStatus403
-      | NotificationsCreateNotificationSnoozeStatus404
-      | NotificationsCreateNotificationSnoozeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext
@@ -120,13 +120,9 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    NotificationsCreateNotificationSnoozeStatus201,
+    NotificationSnoozePublic,
     ResponseErrorConfig<
-      | NotificationsCreateNotificationSnoozeStatus400
-      | NotificationsCreateNotificationSnoozeStatus401
-      | NotificationsCreateNotificationSnoozeStatus403
-      | NotificationsCreateNotificationSnoozeStatus404
-      | NotificationsCreateNotificationSnoozeStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsCreateNotificationSnoozeOptions,
     TContext

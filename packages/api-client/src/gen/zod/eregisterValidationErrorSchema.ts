@@ -6,12 +6,14 @@
 import * as z from "zod";
 import { synopValidationErrorDetailSchema } from "./synopValidationErrorDetailSchema.js";
 
-export const eregisterValidationErrorSchema = z
-  .object({
-    detail: synopValidationErrorDetailSchema.describe(
-      "Why a SYNOP was refused: a summary and every issue, warnings included."
-    ),
-  })
-  .describe(
-    "422 body when a SYNOP workbook fails validation on save, correct or accept."
-  );
+/**
+ * EregisterValidationError
+ * 422 body when a SYNOP workbook fails validation on save, correct or accept.
+ */
+export const eregisterValidationErrorSchema = z.object({
+  /**
+   * SynopValidationErrorDetail
+   * Why a SYNOP was refused: a summary and every issue, warnings included.
+   */
+  detail: synopValidationErrorDetailSchema,
+});

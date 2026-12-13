@@ -4,35 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialResolveProblemOptions,
-  JanitorialResolveProblemResponses,
-} from "../models/JanitorialResolveProblem.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProblemResolve } from "../models/ProblemResolve.js";
+import type { SupervisorProblem } from "../models/SupervisorProblem.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialResolveProblemResponses = {
+  "200": SupervisorProblem;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/problems/{problem_id}/resolve`
  * @description Marks an open problem resolved at the server time, with an optional note of up to 500 characters. Needs janitorial.shifts.manage and the area's building in scope (out of scope is a 404). A problem already resolved is a 409.
  * @summary Resolve a problem report
- * {@link /api/v1/janitorial/problems/:problem_id/resolve}
  */
 export function janitorialResolveProblem<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialResolveProblemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProblemResolve;
+      path: {
+        problem_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialResolveProblemResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialResolveProblemResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialResolveProblemResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/problems/{problem_id}/resolve",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialResolveProblemResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

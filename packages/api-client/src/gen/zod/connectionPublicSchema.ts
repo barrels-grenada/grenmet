@@ -7,9 +7,21 @@ import * as z from "zod";
 import { connectionPublicPropertiesStateEnumSchema } from "./connectionPublicPropertiesStateEnumSchema.js";
 import { personChipSchema } from "./personChipSchema.js";
 
+/**
+ * ConnectionPublic
+ */
 export const connectionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * PersonChip
+   */
   person: personChipSchema,
+  /**
+   * Headline
+   */
   headline: z.string(),
   state: connectionPublicPropertiesStateEnumSchema,
 });

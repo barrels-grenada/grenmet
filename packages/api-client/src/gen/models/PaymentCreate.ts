@@ -10,13 +10,10 @@ export type PaymentCreate = {
   reference?: string | null;
   /**
    * @maximum 1000000000000
-   * @type integer
    */
   amount_minor: number;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   paid_date: string;
 };

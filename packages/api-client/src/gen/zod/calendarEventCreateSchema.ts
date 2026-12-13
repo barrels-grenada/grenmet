@@ -6,13 +6,40 @@
 import * as z from "zod";
 import { calendarEventKindSchema } from "./calendarEventKindSchema.js";
 
+/**
+ * CalendarEventCreate
+ */
 export const calendarEventCreateSchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Department Id
+   */
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Title
+   */
   title: z.string(),
-  description: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * CalendarEventKind
+   */
   kind: calendarEventKindSchema.optional().default("MEETING"),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
+  /**
+   * All Day
+   */
   all_day: z.boolean().optional().default(false),
-  location: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]).optional(),
 });

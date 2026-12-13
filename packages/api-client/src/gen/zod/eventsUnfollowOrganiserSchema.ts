@@ -8,25 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const eventsUnfollowOrganiserPathSlugSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{1,79}$/);
 
 export const eventsUnfollowOrganiserStatus204Schema = z.unknown();
 
-export const eventsUnfollowOrganiserStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUnfollowOrganiserStatus401Schema = apiErrorSchema;
 
-export const eventsUnfollowOrganiserStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUnfollowOrganiserStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsUnfollowOrganiserStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsunfolloworganiser
+ */
 export const eventsUnfollowOrganiserStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -43,5 +55,5 @@ export const eventsUnfollowOrganiserErrorSchema = z.union([
 ]);
 
 export const eventsUnfollowOrganiserPathSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/),
+  slug: eventsUnfollowOrganiserPathSlugSchema,
 });

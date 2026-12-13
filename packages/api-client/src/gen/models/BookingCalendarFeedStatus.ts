@@ -5,7 +5,6 @@
 
 /**
  * @description Whether the business has a calendar feed. The URL is never shown again.
- * @type object
  */
 export type BookingCalendarFeedStatus = {
   enabled: boolean;

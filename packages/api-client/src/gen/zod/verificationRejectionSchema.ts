@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * VerificationRejection
+ */
 export const verificationRejectionSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z.string().min(3).max(500),
 });

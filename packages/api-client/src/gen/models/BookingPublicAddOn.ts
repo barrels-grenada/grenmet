@@ -5,30 +5,24 @@
 
 /**
  * @description An add-on a customer can add to one of the main services it follows.
- * @type object
  */
 export type BookingPublicAddOn = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   description: string | null;
   /**
    * @description Minutes added to the main service.
-   * @type integer
    */
   duration_min: number;
   /**
    * @description Added to the main service's price.
-   * @type integer
    */
   price_minor: number;
   /**
    * @description The main services this add-on can be booked with.
-   * @type array
    */
   service_ids: string[];
 };

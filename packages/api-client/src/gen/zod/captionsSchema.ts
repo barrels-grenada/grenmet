@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * Captions
+ */
 export const captionsSchema = z.object({
-  facebook: z.union([z.string().max(2200), z.null()]).optional(),
-  instagram: z.union([z.string().max(2200), z.null()]).optional(),
-  whatsapp: z.union([z.string().max(2200), z.null()]).optional(),
+  /**
+   * Facebook
+   */
+  facebook: z.union([z.string().max(2200), z.null().nullable()]).optional(),
+  /**
+   * Instagram
+   */
+  instagram: z.union([z.string().max(2200), z.null().nullable()]).optional(),
+  /**
+   * Whatsapp
+   */
+  whatsapp: z.union([z.string().max(2200), z.null().nullable()]).optional(),
 });

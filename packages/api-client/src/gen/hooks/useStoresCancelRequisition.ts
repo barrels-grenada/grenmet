@@ -11,35 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesCancelRequisition } from "../clients/storesCancelRequisition.js";
-import type {
-  StoresCancelRequisitionOptions,
-  StoresCancelRequisitionStatus200,
-  StoresCancelRequisitionStatus400,
-  StoresCancelRequisitionStatus401,
-  StoresCancelRequisitionStatus403,
-  StoresCancelRequisitionStatus404,
-  StoresCancelRequisitionStatus409,
-  StoresCancelRequisitionStatus422,
-} from "../models/StoresCancelRequisition.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCancelRequisitionOptions = {
+  body?: never;
+  path: {
+    requisition_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const storesCancelRequisitionMutationKey = () =>
   [{ url: "/api/v1/stores/requisitions/:requisition_id/cancel" }] as const;
 
 export function storesCancelRequisitionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storesCancelRequisitionMutationKey();
   return mutationOptions<
-    StoresCancelRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresCancelRequisitionStatus400
-      | StoresCancelRequisitionStatus401
-      | StoresCancelRequisitionStatus403
-      | StoresCancelRequisitionStatus404
-      | StoresCancelRequisitionStatus409
-      | StoresCancelRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCancelRequisitionOptions,
     TContext
@@ -56,27 +61,36 @@ export function storesCancelRequisitionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/stores/requisitions/{requisition_id}/cancel`
  * @description Requester only.
  * @summary Cancel a draft or submitted requisition
- * {@link /api/v1/stores/requisitions/:requisition_id/cancel}
  */
 export function useStoresCancelRequisition<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StoresCancelRequisitionStatus200,
+      RequisitionPublic,
       ResponseErrorConfig<
-        | StoresCancelRequisitionStatus400
-        | StoresCancelRequisitionStatus401
-        | StoresCancelRequisitionStatus403
-        | StoresCancelRequisitionStatus404
-        | StoresCancelRequisitionStatus409
-        | StoresCancelRequisitionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       StoresCancelRequisitionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +102,28 @@ export function useStoresCancelRequisition<TContext>(
   const baseOptions = storesCancelRequisitionMutationOptions(
     config
   ) as UseMutationOptions<
-    StoresCancelRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresCancelRequisitionStatus400
-      | StoresCancelRequisitionStatus401
-      | StoresCancelRequisitionStatus403
-      | StoresCancelRequisitionStatus404
-      | StoresCancelRequisitionStatus409
-      | StoresCancelRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCancelRequisitionOptions,
     TContext
   >;
 
   return useMutation<
-    StoresCancelRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresCancelRequisitionStatus400
-      | StoresCancelRequisitionStatus401
-      | StoresCancelRequisitionStatus403
-      | StoresCancelRequisitionStatus404
-      | StoresCancelRequisitionStatus409
-      | StoresCancelRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCancelRequisitionOptions,
     TContext
@@ -121,14 +135,14 @@ export function useStoresCancelRequisition<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StoresCancelRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresCancelRequisitionStatus400
-      | StoresCancelRequisitionStatus401
-      | StoresCancelRequisitionStatus403
-      | StoresCancelRequisitionStatus404
-      | StoresCancelRequisitionStatus409
-      | StoresCancelRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresCancelRequisitionOptions,
     TContext

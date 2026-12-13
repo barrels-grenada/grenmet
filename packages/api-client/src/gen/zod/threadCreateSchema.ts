@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ThreadCreate
+ */
 export const threadCreateSchema = z.object({
+  /**
+   * Handle
+   */
   handle: z.string().regex(/^[a-z0-9][a-z0-9-]{1,29}$/),
 });

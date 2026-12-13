@@ -7,7 +7,6 @@ import type { GrantInactiveReason } from "./GrantInactiveReason.js";
 
 /**
  * @description The revoked grant and how many other grants the cascade ended (#527).
- * @type object
  */
 export type GrantRevokePublic = {
   id: string;
@@ -16,22 +15,18 @@ export type GrantRevokePublic = {
   role_key: string;
   granted_by_name?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   granted_at: string;
   expires_at?: string | null;
   revoked_at?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   active?: boolean;
   inactive_reason?: GrantInactiveReason | null;
   /**
    * @default 0
-   * @type integer | undefined
    */
   cascaded_revocations?: number;
 };

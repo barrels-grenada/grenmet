@@ -9,20 +9,28 @@ import { messageSchema } from "./messageSchema.js";
 import { userDeleteMeSchema } from "./userDeleteMeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authDeleteUserMeStatus200Schema = messageSchema;
 
-export const authDeleteUserMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteUserMeStatus401Schema = apiErrorSchema;
 
-export const authDeleteUserMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteUserMeStatus403Schema = apiErrorSchema;
 
-export const authDeleteUserMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authDeleteUserMeStatus422Schema = validationErrorResponseSchema;
 
 export const authDeleteUserMeResponseSchema = authDeleteUserMeStatus200Schema;
 
@@ -32,7 +40,10 @@ export const authDeleteUserMeErrorSchema = z.union([
   authDeleteUserMeStatus422Schema,
 ]);
 
+/**
+ * UserDeleteMe
+ * Optional choices when deleting your own account (#2007).
+ */
 export const authDeleteUserMeBodySchema = userDeleteMeSchema
   .optional()
-  .default({ erase_business_contacts: false })
-  .describe("Optional choices when deleting your own account (#2007).");
+  .default({ erase_business_contacts: false });

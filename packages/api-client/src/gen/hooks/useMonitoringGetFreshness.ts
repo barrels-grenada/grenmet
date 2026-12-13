@@ -11,35 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { monitoringGetFreshness } from "../clients/monitoringGetFreshness.js";
-import type {
-  MonitoringGetFreshnessStatus200,
-  MonitoringGetFreshnessStatus401,
-  MonitoringGetFreshnessStatus403,
-  MonitoringGetFreshnessStatus422,
-} from "../models/MonitoringGetFreshness.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FreshnessReport } from "../models/FreshnessReport.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const monitoringGetFreshnessQueryKey = () =>
   [{ url: "/api/v1/monitoring/admin/freshness" }] as const;
 
-type MonitoringGetFreshnessQueryKey = ReturnType<
+export type MonitoringGetFreshnessQueryKey = ReturnType<
   typeof monitoringGetFreshnessQueryKey
 >;
 
 export function monitoringGetFreshnessQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = monitoringGetFreshnessQueryKey();
   return queryOptions<
-    MonitoringGetFreshnessStatus200,
-    ResponseErrorConfig<
-      | MonitoringGetFreshnessStatus401
-      | MonitoringGetFreshnessStatus403
-      | MonitoringGetFreshnessStatus422
-    >,
-    MonitoringGetFreshnessStatus200,
+    FreshnessReport,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    FreshnessReport,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function monitoringGetFreshnessQueryOptions(
 }
 
 /**
+ * `GET /api/v1/monitoring/admin/freshness`
  * @description For staff (the monitoring screen). Each ingest feed reports its last successful run and whether that is inside its window; the email outbox reports pending, overdue and recently dead rows. `healthy` is true only when every enabled feed is fresh and the email backlog is within threshold. Needs monitoring.freshness.read. It is not an uptime monitor target: a signed-in token expires within an hour. Counts and times only; no recipients, payloads or error text.
  * @summary Read ingest freshness and the email outbox backlog
- * {@link /api/v1/monitoring/admin/freshness}
  */
 export function useMonitoringGetFreshness<
-  TData = MonitoringGetFreshnessStatus200,
-  TQueryData = MonitoringGetFreshnessStatus200,
+  TData = FreshnessReport,
+  TQueryData = FreshnessReport,
   TQueryKey extends QueryKey = MonitoringGetFreshnessQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        MonitoringGetFreshnessStatus200,
-        ResponseErrorConfig<
-          | MonitoringGetFreshnessStatus401
-          | MonitoringGetFreshnessStatus403
-          | MonitoringGetFreshnessStatus422
-        >,
+        FreshnessReport,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +98,8 @@ export function useMonitoringGetFreshness<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | MonitoringGetFreshnessStatus401
-      | MonitoringGetFreshnessStatus403
-      | MonitoringGetFreshnessStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

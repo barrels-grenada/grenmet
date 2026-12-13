@@ -7,15 +7,11 @@ import type { CleanerArea } from "./CleanerArea.js";
 
 export type CleanerShift = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   workDate: string;
   shiftName: string;

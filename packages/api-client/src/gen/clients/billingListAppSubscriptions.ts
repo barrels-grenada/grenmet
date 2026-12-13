@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingListAppSubscriptionsOptions,
-  BillingListAppSubscriptionsResponses,
-} from "../models/BillingListAppSubscriptions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppSubscriptionListPublic } from "../models/AppSubscriptionListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingListAppSubscriptionsResponses = {
+  "200": AppSubscriptionListPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/billing/org/subscriptions`
  * @description Barrels app subscriptions of the organisation the request acts for, newest first, with each plan's amount in XCD minor units (ADR-0065). Organisation admins and owners only, signed in with an account or the bookings studio session. Needs no app entitlement: the plan screen is how it is bought. `purchasable` lists the plans a checkout can start for now.
  * @summary List the organisation's app subscriptions
- * {@link /api/v1/billing/org/subscriptions}
  */
 export function billingListAppSubscriptions<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BillingListAppSubscriptionsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BillingListAppSubscriptionsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BillingListAppSubscriptionsResponses, ThrowOnError>
+  >(
+    apiClient<BillingListAppSubscriptionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/billing/org/subscriptions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BillingListAppSubscriptionsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

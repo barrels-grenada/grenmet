@@ -5,16 +5,20 @@
 
 import * as z from "zod";
 
-export const terminalPunchOutcomeSchema = z
-  .enum([
-    "PENDING",
-    "UNMAPPED",
-    "REPEAT",
-    "RECORDED",
-    "ALREADY_RECORDED",
-    "NO_SHIFT",
-    "REFUSED",
-  ])
-  .describe(
-    "What the import decided for one terminal punch (ADR-0040).\n\nPENDING is transient: a row is written first and decided straight after, so it\nsurvives only if an import stopped part way. ``ALREADY_RECORDED`` means the shift\nalready has this arrival or departure (for example from an approved phone punch\nclose in time), so no second record is written."
-  );
+/**
+ * TerminalPunchOutcome
+ * What the import decided for one terminal punch (ADR-0040).
+ * PENDING is transient: a row is written first and decided straight after, so it
+ * survives only if an import stopped part way. ``ALREADY_RECORDED`` means the shift
+ * already has this arrival or departure (for example from an approved phone punch
+ * close in time), so no second record is written.
+ */
+export const terminalPunchOutcomeSchema = z.enum([
+  "PENDING",
+  "UNMAPPED",
+  "REPEAT",
+  "RECORDED",
+  "ALREADY_RECORDED",
+  "NO_SHIFT",
+  "REFUSED",
+]);

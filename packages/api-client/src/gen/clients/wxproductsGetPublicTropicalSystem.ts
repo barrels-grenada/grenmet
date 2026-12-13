@@ -4,34 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsGetPublicTropicalSystemOptions,
-  WxproductsGetPublicTropicalSystemResponses,
-} from "../models/WxproductsGetPublicTropicalSystem.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemPublicHistory } from "../models/TropicalSystemPublicHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsGetPublicTropicalSystemResponses = {
+  "200": TropicalSystemPublicHistory;
+  "404": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/public/tropical-systems/{system_id}`
  * @description Anonymous history of positions and formation chances from published outlooks only, oldest first. A system that was never published is 404.
  * @summary Get one tropical system's published history
- * {@link /api/v1/wxproducts/public/tropical-systems/:system_id}
  */
 export function wxproductsGetPublicTropicalSystem<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsGetPublicTropicalSystemOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        system_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsGetPublicTropicalSystemResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsGetPublicTropicalSystemResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsGetPublicTropicalSystemResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/public/tropical-systems/{system_id}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsGetPublicTropicalSystemResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

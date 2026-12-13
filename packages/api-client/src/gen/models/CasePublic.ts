@@ -17,9 +17,7 @@ export type CasePublic = {
   status: CaseStatus;
   source: CaseSourcePublic | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   reported_by: string;
   reported_by_name: string | null;
@@ -28,15 +26,11 @@ export type CasePublic = {
   closed_no_risk: boolean;
   close_reason: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

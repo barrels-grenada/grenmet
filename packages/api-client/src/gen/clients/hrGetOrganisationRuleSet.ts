@@ -4,31 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetOrganisationRuleSetOptions,
-  HrGetOrganisationRuleSetResponses,
-} from "../models/HrGetOrganisationRuleSet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleSetPublic } from "../models/RosterRuleSetPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetOrganisationRuleSetResponses = {
+  "200": RosterRuleSetPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/rosters/organisations/{organisation_id}/rule-set`
  * @description Return the organisation's default roster rule set (source DEFAULT when none is saved and the built-in values apply). Requires organisation-wide roster.rules.manage.
  * @summary Read the organisation's default roster rules
- * {@link /api/v1/hr/rosters/organisations/:organisation_id/rule-set}
  */
 export function hrGetOrganisationRuleSet<ThrowOnError extends boolean = true>(
-  options: Options<HrGetOrganisationRuleSetOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetOrganisationRuleSetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetOrganisationRuleSetResponses, ThrowOnError>
+  >(
+    apiClient<HrGetOrganisationRuleSetResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/rosters/organisations/{organisation_id}/rule-set",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrGetOrganisationRuleSetResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

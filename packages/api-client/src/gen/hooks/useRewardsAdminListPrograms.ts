@@ -11,14 +11,21 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsAdminListPrograms } from "../clients/rewardsAdminListPrograms.js";
-import type {
-  RewardsAdminListProgramsOptions,
-  RewardsAdminListProgramsStatus200,
-  RewardsAdminListProgramsStatus401,
-  RewardsAdminListProgramsStatus403,
-  RewardsAdminListProgramsStatus422,
-} from "../models/RewardsAdminListPrograms.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProgramAdminListPublic } from "../models/ProgramAdminListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsAdminListProgramsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const rewardsAdminListProgramsQueryKey = ({
   query,
@@ -28,25 +35,24 @@ export const rewardsAdminListProgramsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type RewardsAdminListProgramsQueryKey = ReturnType<
+export type RewardsAdminListProgramsQueryKey = ReturnType<
   typeof rewardsAdminListProgramsQueryKey
 >;
 
 export function rewardsAdminListProgramsQueryOptions(
   { query }: RewardsAdminListProgramsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsAdminListProgramsQueryKey({ query });
   return queryOptions<
-    RewardsAdminListProgramsStatus200,
-    ResponseErrorConfig<
-      | RewardsAdminListProgramsStatus401
-      | RewardsAdminListProgramsStatus403
-      | RewardsAdminListProgramsStatus422
-    >,
-    RewardsAdminListProgramsStatus200,
+    ProgramAdminListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ProgramAdminListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +68,13 @@ export function rewardsAdminListProgramsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/admin/programs`
  * @description Every organisation's programmes, read-only, for the control plane.
  * @summary List all reward programmes
- * {@link /api/v1/rewards/admin/programs}
  */
 export function useRewardsAdminListPrograms<
-  TData = RewardsAdminListProgramsStatus200,
-  TQueryData = RewardsAdminListProgramsStatus200,
+  TData = ProgramAdminListPublic,
+  TQueryData = ProgramAdminListPublic,
   TQueryKey extends QueryKey = RewardsAdminListProgramsQueryKey,
 >(
   {
@@ -81,19 +87,24 @@ export function useRewardsAdminListPrograms<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        RewardsAdminListProgramsStatus200,
-        ResponseErrorConfig<
-          | RewardsAdminListProgramsStatus401
-          | RewardsAdminListProgramsStatus403
-          | RewardsAdminListProgramsStatus422
-        >,
+        ProgramAdminListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,8 @@ export function useRewardsAdminListPrograms<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsAdminListProgramsStatus401
-      | RewardsAdminListProgramsStatus403
-      | RewardsAdminListProgramsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

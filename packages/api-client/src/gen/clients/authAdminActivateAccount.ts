@@ -4,32 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminActivateAccountOptions,
-  AuthAdminActivateAccountResponses,
-} from "../models/AuthAdminActivateAccount.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminActivation } from "../models/AdminActivation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OnboardingStatus } from "../models/OnboardingStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminActivateAccountResponses = {
+  "200": OnboardingStatus;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/onboarding/{user_id}/admin-activate`
  * @description Superuser with an enrolled authenticator vouches for an existing account whose email cannot be verified. Unlocks staff roles and owner/admin memberships (`require_verified_or_admin_activated`); does not set `email_verified_at` and does not clear the strict deposit and organiser-request gate. A reason is required and audited. Idempotent. Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409).
  * @summary Vouch for an account (roles and memberships only)
- * {@link /api/v1/auth/onboarding/:user_id/admin-activate}
  */
 export function authAdminActivateAccount<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminActivateAccountOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AdminActivation;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminActivateAccountResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminActivateAccountResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminActivateAccountResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/onboarding/{user_id}/admin-activate",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAdminActivateAccountResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

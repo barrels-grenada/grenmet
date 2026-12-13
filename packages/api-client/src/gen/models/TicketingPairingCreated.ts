@@ -5,33 +5,25 @@
 
 export type TicketingPairingCreated = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   gate: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
   revoked_at?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   allow_typed_numbers?: boolean;
   /**
    * @description Shown once. Put it in the pairing QR code; it is never returned again.
-   * @type string
    */
   secret: string;
 };

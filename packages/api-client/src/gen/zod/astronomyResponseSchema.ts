@@ -8,19 +8,34 @@ import { astronomyDaySchema } from "./astronomyDaySchema.js";
 import { locationOutSchema } from "./locationOutSchema.js";
 import { principalPhaseSchema } from "./principalPhaseSchema.js";
 
+/**
+ * AstronomyResponse
+ */
 export const astronomyResponseSchema = z.object({
+  /**
+   * LocationOut
+   */
   location: locationOutSchema,
+  /**
+   * Timezone
+   */
   timezone: z.string().optional().default("America/Grenada"),
+  /**
+   * Note
+   */
   note: z
     .string()
     .optional()
     .default(
       "Sun and moon times computed for each day (Astral, checked against the US Naval Observatory). Times are approximate to a minute. Rise and set are blank on days when the moon does not rise or set."
     ),
+  /**
+   * Days
+   */
   days: z.array(astronomyDaySchema),
-  phases: z
-    .array(principalPhaseSchema)
-    .describe(
-      "Principal phases in the range, plus the nearest one before and after it (when stored)."
-    ),
+  /**
+   * Phases
+   * Principal phases in the range, plus the nearest one before and after it (when stored).
+   */
+  phases: z.array(principalPhaseSchema),
 });

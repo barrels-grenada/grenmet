@@ -5,8 +5,14 @@
 
 import * as z from "zod";
 
-export const investigationStatusSchema = z
-  .enum(["draft", "submitted", "approved", "not_needed"])
-  .describe(
-    "``not_needed`` is a recorded decision (with a reason) that no investigation\nis required; it lets a case move on to actions like an approved one does."
-  );
+/**
+ * InvestigationStatus
+ * ``not_needed`` is a recorded decision (with a reason) that no investigation
+ * is required; it lets a case move on to actions like an approved one does.
+ */
+export const investigationStatusSchema = z.enum([
+  "draft",
+  "submitted",
+  "approved",
+  "not_needed",
+]);

@@ -4,31 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsAdminListIntentsOptions,
-  PaymentsAdminListIntentsResponses,
-} from "../models/PaymentsAdminListIntents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IntentStatus } from "../models/IntentStatus.js";
+import type { PaymentIntentListPublic } from "../models/PaymentIntentListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminListIntentsResponses = {
+  "200": PaymentIntentListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/payments/admin/intents`
  * @description Needs `payments.admin.read` (superusers hold it). All organisations' payments, optionally for one.
  * @summary List every payment
- * {@link /api/v1/payments/admin/intents}
  */
 export function paymentsAdminListIntents<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsAdminListIntentsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+        status?: IntentStatus | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<PaymentsAdminListIntentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsAdminListIntentsResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsAdminListIntentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/admin/intents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsAdminListIntentsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

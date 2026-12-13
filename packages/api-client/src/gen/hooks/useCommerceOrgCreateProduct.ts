@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgCreateProduct } from "../clients/commerceOrgCreateProduct.js";
-import type {
-  CommerceOrgCreateProductOptions,
-  CommerceOrgCreateProductStatus201,
-  CommerceOrgCreateProductStatus400,
-  CommerceOrgCreateProductStatus401,
-  CommerceOrgCreateProductStatus403,
-  CommerceOrgCreateProductStatus404,
-  CommerceOrgCreateProductStatus409,
-  CommerceOrgCreateProductStatus422,
-} from "../models/CommerceOrgCreateProduct.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductCreate } from "../models/ProductCreate.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgCreateProductOptions = {
+  body: ProductCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const commerceOrgCreateProductMutationKey = () =>
   [{ url: "/api/v1/commerce/org/products" }] as const;
 
 export function commerceOrgCreateProductMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgCreateProductMutationKey();
   return mutationOptions<
-    CommerceOrgCreateProductStatus201,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgCreateProductStatus400
-      | CommerceOrgCreateProductStatus401
-      | CommerceOrgCreateProductStatus403
-      | CommerceOrgCreateProductStatus404
-      | CommerceOrgCreateProductStatus409
-      | CommerceOrgCreateProductStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgCreateProductOptions,
     TContext
@@ -57,27 +64,36 @@ export function commerceOrgCreateProductMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/commerce/org/products`
  * @description Adds a product to the organisation. Names are unique per organisation.
  * @summary Create product
- * {@link /api/v1/commerce/org/products}
  */
 export function useCommerceOrgCreateProduct<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgCreateProductStatus201,
+      ProductPublic,
       ResponseErrorConfig<
-        | CommerceOrgCreateProductStatus400
-        | CommerceOrgCreateProductStatus401
-        | CommerceOrgCreateProductStatus403
-        | CommerceOrgCreateProductStatus404
-        | CommerceOrgCreateProductStatus409
-        | CommerceOrgCreateProductStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CommerceOrgCreateProductOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useCommerceOrgCreateProduct<TContext>(
   const baseOptions = commerceOrgCreateProductMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgCreateProductStatus201,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgCreateProductStatus400
-      | CommerceOrgCreateProductStatus401
-      | CommerceOrgCreateProductStatus403
-      | CommerceOrgCreateProductStatus404
-      | CommerceOrgCreateProductStatus409
-      | CommerceOrgCreateProductStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgCreateProductOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgCreateProductStatus201,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgCreateProductStatus400
-      | CommerceOrgCreateProductStatus401
-      | CommerceOrgCreateProductStatus403
-      | CommerceOrgCreateProductStatus404
-      | CommerceOrgCreateProductStatus409
-      | CommerceOrgCreateProductStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgCreateProductOptions,
     TContext
@@ -122,14 +138,14 @@ export function useCommerceOrgCreateProduct<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgCreateProductStatus201,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgCreateProductStatus400
-      | CommerceOrgCreateProductStatus401
-      | CommerceOrgCreateProductStatus403
-      | CommerceOrgCreateProductStatus404
-      | CommerceOrgCreateProductStatus409
-      | CommerceOrgCreateProductStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CommerceOrgCreateProductOptions,
     TContext

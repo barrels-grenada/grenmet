@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const rewardsGiftCreateSchema = z
-  .object({
-    recipient_email: z.email(),
-    venue_id: z.uuid(),
-  })
-  .describe(
-    "Gift a souvenir copy of a stamp you earned at a venue to another account."
-  );
+/**
+ * RewardsGiftCreate
+ * Gift a souvenir copy of a stamp you earned at a venue to another account.
+ */
+export const rewardsGiftCreateSchema = z.object({
+  /**
+   * Recipient Email
+   */
+  recipient_email: z.email(),
+  /**
+   * Venue Id
+   */
+  venue_id: z.uuid(),
+});

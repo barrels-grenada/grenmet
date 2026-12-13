@@ -4,33 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutListDeliveriesOptions,
-  WebhooksOutListDeliveriesResponses,
-} from "../models/WebhooksOutListDeliveries.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WebhookDeliveryList } from "../models/WebhookDeliveryList.js";
+
+type WebhooksOutListDeliveriesResponses = {
+  "200": WebhookDeliveryList;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/webhooks-out/org/endpoints/{endpoint_id}/deliveries`
  * @description Delivery history, newest first. Payloads are not kept.
  * @summary List an endpoint's deliveries
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id/deliveries}
  */
 export function webhooksOutListDeliveries<ThrowOnError extends boolean = true>(
-  options: Options<WebhooksOutListDeliveriesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        endpoint_id: string;
+      };
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WebhooksOutListDeliveriesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutListDeliveriesResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutListDeliveriesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/webhooks-out/org/endpoints/{endpoint_id}/deliveries",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WebhooksOutListDeliveriesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

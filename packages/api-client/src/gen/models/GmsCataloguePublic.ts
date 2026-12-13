@@ -11,7 +11,6 @@ import type { CapProductRulePublic } from "./CapProductRulePublic.js";
 
 /**
  * @description GMS warning catalogue: hazard list, parish geocodes, product and colour rules.
- * @type object
  */
 export type GmsCataloguePublic = {
   hazard_groups: CapHazardGroupPublic[];

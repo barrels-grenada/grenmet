@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCloseIncident } from "../clients/incidentsCloseIncident.js";
-import type {
-  IncidentsCloseIncidentOptions,
-  IncidentsCloseIncidentStatus200,
-  IncidentsCloseIncidentStatus400,
-  IncidentsCloseIncidentStatus401,
-  IncidentsCloseIncidentStatus403,
-  IncidentsCloseIncidentStatus404,
-  IncidentsCloseIncidentStatus409,
-  IncidentsCloseIncidentStatus422,
-} from "../models/IncidentsCloseIncident.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentDetail } from "../models/IncidentDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCloseIncidentOptions = {
+  body?: never;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCloseIncidentMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents/:incident_id/close" }] as const;
 
 export function incidentsCloseIncidentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCloseIncidentMutationKey();
   return mutationOptions<
-    IncidentsCloseIncidentStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsCloseIncidentStatus400
-      | IncidentsCloseIncidentStatus401
-      | IncidentsCloseIncidentStatus403
-      | IncidentsCloseIncidentStatus404
-      | IncidentsCloseIncidentStatus409
-      | IncidentsCloseIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCloseIncidentOptions,
     TContext
@@ -57,27 +64,36 @@ export function incidentsCloseIncidentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/close`
  * @description Needs `incidents.incidents.close`. Refused with 409 while a required checklist item is not done. Closing locks the incident.
  * @summary Close an incident
- * {@link /api/v1/incidents/org/incidents/:incident_id/close}
  */
 export function useIncidentsCloseIncident<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCloseIncidentStatus200,
+      IncidentDetail,
       ResponseErrorConfig<
-        | IncidentsCloseIncidentStatus400
-        | IncidentsCloseIncidentStatus401
-        | IncidentsCloseIncidentStatus403
-        | IncidentsCloseIncidentStatus404
-        | IncidentsCloseIncidentStatus409
-        | IncidentsCloseIncidentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCloseIncidentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useIncidentsCloseIncident<TContext>(
   const baseOptions = incidentsCloseIncidentMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCloseIncidentStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsCloseIncidentStatus400
-      | IncidentsCloseIncidentStatus401
-      | IncidentsCloseIncidentStatus403
-      | IncidentsCloseIncidentStatus404
-      | IncidentsCloseIncidentStatus409
-      | IncidentsCloseIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCloseIncidentOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCloseIncidentStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsCloseIncidentStatus400
-      | IncidentsCloseIncidentStatus401
-      | IncidentsCloseIncidentStatus403
-      | IncidentsCloseIncidentStatus404
-      | IncidentsCloseIncidentStatus409
-      | IncidentsCloseIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCloseIncidentOptions,
     TContext
@@ -122,14 +138,14 @@ export function useIncidentsCloseIncident<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCloseIncidentStatus200,
+    IncidentDetail,
     ResponseErrorConfig<
-      | IncidentsCloseIncidentStatus400
-      | IncidentsCloseIncidentStatus401
-      | IncidentsCloseIncidentStatus403
-      | IncidentsCloseIncidentStatus404
-      | IncidentsCloseIncidentStatus409
-      | IncidentsCloseIncidentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCloseIncidentOptions,
     TContext

@@ -9,21 +9,59 @@ import { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCe
 import { capSeveritySchema } from "./capSeveritySchema.js";
 import { gmsColourSchema } from "./gmsColourSchema.js";
 
-export const ibfSuggestionSchema = z
-  .object({
-    colour: gmsColourSchema,
-    meaning: z.string(),
-    likelihood: capProfileCellTextPropertiesLikelihoodEnumSchema,
-    impact: capProfileCellTextPropertiesImpactEnumSchema,
-    percent: z.int(),
-    severity: capSeveritySchema,
-    awareness_level: z.string(),
-    available: z.boolean(),
-    subtype: z.union([z.string(), z.null()]).optional(),
-    thresholds: z.array(z.string()).optional(),
-    impacts: z.array(z.string()).optional(),
-    response: z.string().optional().default(""),
-    library_key: z.union([z.string(), z.null()]).optional(),
-    library_version: z.union([z.int(), z.null()]).optional(),
-  })
-  .describe("The colour and starting wording for one likelihood and impact.");
+/**
+ * IbfSuggestion
+ * The colour and starting wording for one likelihood and impact.
+ */
+export const ibfSuggestionSchema = z.object({
+  /**
+   * GmsColour
+   */
+  colour: gmsColourSchema,
+  /**
+   * Meaning
+   */
+  meaning: z.string(),
+  likelihood: capProfileCellTextPropertiesLikelihoodEnumSchema,
+  impact: capProfileCellTextPropertiesImpactEnumSchema,
+  /**
+   * Percent
+   */
+  percent: z.int(),
+  /**
+   * CapSeverity
+   */
+  severity: capSeveritySchema,
+  /**
+   * Awareness Level
+   */
+  awareness_level: z.string(),
+  /**
+   * Available
+   */
+  available: z.boolean(),
+  /**
+   * Subtype
+   */
+  subtype: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Thresholds
+   */
+  thresholds: z.array(z.string()).optional(),
+  /**
+   * Impacts
+   */
+  impacts: z.array(z.string()).optional(),
+  /**
+   * Response
+   */
+  response: z.string().optional().default(""),
+  /**
+   * Library Key
+   */
+  library_key: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Library Version
+   */
+  library_version: z.union([z.int(), z.null().nullable()]).optional(),
+});

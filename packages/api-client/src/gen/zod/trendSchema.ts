@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * Trend
+ */
 export const trendSchema = z.enum(["intensifying", "weakening", "no_change"]);

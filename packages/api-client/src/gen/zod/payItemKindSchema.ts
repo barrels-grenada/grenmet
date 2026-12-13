@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * PayItemKind
+ */
 export const payItemKindSchema = z.enum([
   "BASE_HOURS",
   "OVERTIME",

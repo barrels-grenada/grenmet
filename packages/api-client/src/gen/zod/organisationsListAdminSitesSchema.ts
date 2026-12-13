@@ -8,23 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { publicSiteListPublicSchema } from "./publicSiteListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsListAdminSitesQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * PublicSiteListPublic
+ */
 export const organisationsListAdminSitesStatus200Schema =
   publicSiteListPublicSchema;
 
-export const organisationsListAdminSitesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListAdminSitesStatus401Schema = apiErrorSchema;
 
-export const organisationsListAdminSitesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListAdminSitesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsListAdminSitesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsListAdminSitesResponseSchema =
   organisationsListAdminSitesStatus200Schema;
@@ -36,5 +50,5 @@ export const organisationsListAdminSitesErrorSchema = z.union([
 ]);
 
 export const organisationsListAdminSitesQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  organisation_id: organisationsListAdminSitesQueryOrganisationIdSchema,
 });

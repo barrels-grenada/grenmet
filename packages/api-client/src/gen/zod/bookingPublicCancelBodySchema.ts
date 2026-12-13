@@ -6,8 +6,11 @@
 import * as z from "zod";
 import { bookingPublicCancelSchema } from "./bookingPublicCancelSchema.js";
 
-export const bookingPublicCancelBodySchema = z
-  .union([bookingPublicCancelSchema, z.null()])
-  .describe(
-    "Optional cancellation request. An absent body and null are both accepted."
-  );
+/**
+ * BookingPublicCancelBody
+ * Optional cancellation request. An absent body and null are both accepted.
+ */
+export const bookingPublicCancelBodySchema = z.union([
+  bookingPublicCancelSchema,
+  z.null().nullable(),
+]);

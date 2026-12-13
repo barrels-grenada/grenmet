@@ -5,7 +5,6 @@
 
 /**
  * @description Ticket counts. ``claimed`` is issued minus cancelled and refunded.
- * @type object
  */
 export type SettlementCounts = {
   issued: number;

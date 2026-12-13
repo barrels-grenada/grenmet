@@ -8,56 +8,79 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardsOrgEntryListPublicSchema } from "./rewardsOrgEntryListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Program Id
+ */
 export const rewardsOrgListRedemptionsQueryProgramIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const rewardsOrgListRedemptionsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const rewardsOrgListRedemptionsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgListRedemptionsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * RewardsOrgEntryListPublic
+ */
 export const rewardsOrgListRedemptionsStatus200Schema =
   rewardsOrgEntryListPublicSchema;
 
-export const rewardsOrgListRedemptionsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListRedemptionsStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgListRedemptionsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListRedemptionsStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgListRedemptionsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListRedemptionsStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgListRedemptionsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListRedemptionsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgListRedemptionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgListRedemptionsResponseSchema =
   rewardsOrgListRedemptionsStatus200Schema;
@@ -71,28 +94,12 @@ export const rewardsOrgListRedemptionsErrorSchema = z.union([
 ]);
 
 export const rewardsOrgListRedemptionsQuerySchema = z.object({
-  program_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  program_id: rewardsOrgListRedemptionsQueryProgramIdSchema,
+  page: rewardsOrgListRedemptionsQueryPageSchema,
+  size: rewardsOrgListRedemptionsQuerySizeSchema,
 });
 
 export const rewardsOrgListRedemptionsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgListRedemptionsHeaderXBarrelsOrganisationSchema,
 });

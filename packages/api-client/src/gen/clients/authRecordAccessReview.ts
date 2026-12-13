@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRecordAccessReviewOptions,
-  AuthRecordAccessReviewResponses,
-} from "../models/AuthRecordAccessReview.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ReviewInput } from "../models/ReviewInput.js";
+import type { ReviewPublic } from "../models/ReviewPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRecordAccessReviewResponses = {
+  "201": ReviewPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/access-reviews/{assignment_id}`
  * @description Retain or revoke one assignment with a reason and immutable snapshot. Self-review is prohibited. Revoking needs a recent step-up (403 `step_up_required`; the GMS portal's own session is exempt until ADR-0070 step 6, but never for a console role); retaining does not.
  * @summary Record access review
- * {@link /api/v1/auth/access-reviews/:assignment_id}
  */
 export function authRecordAccessReview<ThrowOnError extends boolean = true>(
-  options: Options<AuthRecordAccessReviewOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ReviewInput;
+      path: {
+        assignment_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthRecordAccessReviewResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthRecordAccessReviewResponses, ThrowOnError>
+  >(
+    apiClient<AuthRecordAccessReviewResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/access-reviews/{assignment_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthRecordAccessReviewResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

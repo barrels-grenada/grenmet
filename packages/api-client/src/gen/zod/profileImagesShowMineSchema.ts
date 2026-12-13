@@ -10,31 +10,40 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const profileImagesShowMineQuerySizeSchema = profileImageSizeSchema
   .optional()
-  .default(256)
-  .describe("Square sizes stored for each photo, in pixels.");
+  .default(256);
 
 export const profileImagesShowMineStatus307Schema = z.unknown();
 
-export const profileImagesShowMineStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesShowMineStatus401Schema = apiErrorSchema;
 
-export const profileImagesShowMineStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesShowMineStatus403Schema = apiErrorSchema;
 
-export const profileImagesShowMineStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesShowMineStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const profileImagesShowMineStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const profileImagesShowMineStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesShowMineStatus503Schema = apiErrorSchema;
 
 export const profileImagesShowMineResponseSchema = z.unknown();
 
@@ -48,8 +57,5 @@ export const profileImagesShowMineErrorSchema = z.union([
 ]);
 
 export const profileImagesShowMineQuerySchema = z.object({
-  size: profileImageSizeSchema
-    .optional()
-    .default(256)
-    .describe("Square sizes stored for each photo, in pixels."),
+  size: profileImagesShowMineQuerySizeSchema,
 });

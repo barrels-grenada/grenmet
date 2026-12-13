@@ -8,47 +8,65 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { signedDocumentListSchema } from "./signedDocumentListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Entity Type
+ * Only documents for this form type, e.g. leave_request or timesheet.
+ */
 export const hrGetMySignedDocumentsQueryEntityTypeSchema = z
-  .union([z.string().max(60), z.null()])
-  .optional()
-  .describe(
-    "Only documents for this form type, e.g. leave_request or timesheet."
-  );
+  .union([z.string().max(60), z.null().nullable()])
+  .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetMySignedDocumentsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetMySignedDocumentsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * SignedDocumentList
+ */
 export const hrGetMySignedDocumentsStatus200Schema = signedDocumentListSchema;
 
-export const hrGetMySignedDocumentsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMySignedDocumentsStatus400Schema = apiErrorSchema;
 
-export const hrGetMySignedDocumentsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMySignedDocumentsStatus401Schema = apiErrorSchema;
 
-export const hrGetMySignedDocumentsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMySignedDocumentsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetMySignedDocumentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetMySignedDocumentsResponseSchema =
   hrGetMySignedDocumentsStatus200Schema;
@@ -61,24 +79,7 @@ export const hrGetMySignedDocumentsErrorSchema = z.union([
 ]);
 
 export const hrGetMySignedDocumentsQuerySchema = z.object({
-  entity_type: z
-    .union([z.string().max(60), z.null()])
-    .optional()
-    .describe(
-      "Only documents for this form type, e.g. leave_request or timesheet."
-    ),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  entity_type: hrGetMySignedDocumentsQueryEntityTypeSchema,
+  page: hrGetMySignedDocumentsQueryPageSchema,
+  size: hrGetMySignedDocumentsQuerySizeSchema,
 });

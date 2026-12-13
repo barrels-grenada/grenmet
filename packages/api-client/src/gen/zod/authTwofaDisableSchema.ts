@@ -10,25 +10,38 @@ import { twoFactorDisableRequestSchema } from "./twoFactorDisableRequestSchema.j
 import { twoFactorStatusPublicSchema } from "./twoFactorStatusPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TwoFactorStatusPublic
+ */
 export const authTwofaDisableStatus200Schema = twoFactorStatusPublicSchema;
 
-export const authTwofaDisableStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authTwofaDisableStatus400Schema = apiErrorSchema;
 
-export const authTwofaDisableStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authTwofaDisableStatus401Schema = apiErrorSchema;
 
-export const authTwofaDisableStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authTwofaDisableStatus403Schema = apiErrorSchema;
 
-export const authTwofaDisableStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authTwofaDisableStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authtwofadisable
+ */
 export const authTwofaDisableStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -44,4 +57,7 @@ export const authTwofaDisableErrorSchema = z.union([
   authTwofaDisableStatus429Schema,
 ]);
 
+/**
+ * TwoFactorDisableRequest
+ */
 export const authTwofaDisableBodySchema = twoFactorDisableRequestSchema;

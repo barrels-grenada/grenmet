@@ -8,29 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Handle
+ */
 export const eventsBlockMemberPathHandleSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{1,29}$/);
 
 export const eventsBlockMemberStatus204Schema = z.unknown();
 
-export const eventsBlockMemberStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsBlockMemberStatus401Schema = apiErrorSchema;
 
-export const eventsBlockMemberStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsBlockMemberStatus404Schema = apiErrorSchema;
 
-export const eventsBlockMemberStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsBlockMemberStatus409Schema = apiErrorSchema;
 
-export const eventsBlockMemberStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsBlockMemberStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsblockmember
+ */
 export const eventsBlockMemberStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -47,5 +60,5 @@ export const eventsBlockMemberErrorSchema = z.union([
 ]);
 
 export const eventsBlockMemberPathSchema = z.object({
-  handle: z.string().regex(/^[a-z0-9][a-z0-9-]{1,29}$/),
+  handle: eventsBlockMemberPathHandleSchema,
 });

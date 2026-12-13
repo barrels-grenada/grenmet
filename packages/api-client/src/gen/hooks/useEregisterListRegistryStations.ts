@@ -11,39 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterListRegistryStations } from "../clients/eregisterListRegistryStations.js";
-import type {
-  EregisterListRegistryStationsOptions,
-  EregisterListRegistryStationsStatus200,
-  EregisterListRegistryStationsStatus401,
-  EregisterListRegistryStationsStatus403,
-  EregisterListRegistryStationsStatus422,
-} from "../models/EregisterListRegistryStations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationRecordList } from "../models/StationRecordList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterListRegistryStationsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    include_inactive?: boolean;
+  };
+  headers?: never;
+};
 
 export const eregisterListRegistryStationsQueryKey = ({
   query,
 }: Omit<EregisterListRegistryStationsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/eregister/stations" }, ...(query ? [query] : [])] as const;
 
-type EregisterListRegistryStationsQueryKey = ReturnType<
+export type EregisterListRegistryStationsQueryKey = ReturnType<
   typeof eregisterListRegistryStationsQueryKey
 >;
 
 export function eregisterListRegistryStationsQueryOptions(
   { query }: EregisterListRegistryStationsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterListRegistryStationsQueryKey({ query });
   return queryOptions<
-    EregisterListRegistryStationsStatus200,
-    ResponseErrorConfig<
-      | EregisterListRegistryStationsStatus401
-      | EregisterListRegistryStationsStatus403
-      | EregisterListRegistryStationsStatus422
-    >,
-    EregisterListRegistryStationsStatus200,
+    StationRecordList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    StationRecordList,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +64,13 @@ export function eregisterListRegistryStationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/stations`
  * @description The observation station registry (ADR-0032): id, name, WIGOS identifier, source kind (`manual` observer or `automatic`), derived schedule, observer hours (UTC) and active flag. Inactive stations are included unless `include_inactive=false`. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.
  * @summary List stations
- * {@link /api/v1/eregister/stations}
  */
 export function useEregisterListRegistryStations<
-  TData = EregisterListRegistryStationsStatus200,
-  TQueryData = EregisterListRegistryStationsStatus200,
+  TData = StationRecordList,
+  TQueryData = StationRecordList,
   TQueryKey extends QueryKey = EregisterListRegistryStationsQueryKey,
 >(
   {
@@ -78,19 +83,24 @@ export function useEregisterListRegistryStations<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EregisterListRegistryStationsStatus200,
-        ResponseErrorConfig<
-          | EregisterListRegistryStationsStatus401
-          | EregisterListRegistryStationsStatus403
-          | EregisterListRegistryStationsStatus422
-        >,
+        StationRecordList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,14 +122,8 @@ export function useEregisterListRegistryStations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EregisterListRegistryStationsStatus401
-      | EregisterListRegistryStationsStatus403
-      | EregisterListRegistryStationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

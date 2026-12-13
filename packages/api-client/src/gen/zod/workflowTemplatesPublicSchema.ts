@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { workflowTemplatePublicSchema } from "./workflowTemplatePublicSchema.js";
 
+/**
+ * WorkflowTemplatesPublic
+ */
 export const workflowTemplatesPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(workflowTemplatePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

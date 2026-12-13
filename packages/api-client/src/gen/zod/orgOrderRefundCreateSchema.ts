@@ -5,10 +5,19 @@
 
 import * as z from "zod";
 
+/**
+ * OrgOrderRefundCreate
+ */
 export const orgOrderRefundCreateSchema = z.object({
+  /**
+   * Amount Minor
+   * Defaults to everything still refundable.
+   */
   amount_minor: z
-    .union([z.int().min(1).max(1000000000), z.null()])
-    .optional()
-    .describe("Defaults to everything still refundable."),
+    .union([z.int().min(1).max(1000000000), z.null().nullable()])
+    .optional(),
+  /**
+   * Reason
+   */
   reason: z.string().min(3).max(500),
 });

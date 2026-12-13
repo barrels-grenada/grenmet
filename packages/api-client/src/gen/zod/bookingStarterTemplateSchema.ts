@@ -8,11 +8,24 @@ import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingSignupCreatePropertiesTemplateAnyOfEnumSchema } from "./bookingSignupCreatePropertiesTemplateAnyOfEnumSchema.js";
 import { bookingStarterTemplateServiceSchema } from "./bookingStarterTemplateServiceSchema.js";
 
+/**
+ * BookingStarterTemplate
+ */
 export const bookingStarterTemplateSchema = z.object({
   key: bookingSignupCreatePropertiesTemplateAnyOfEnumSchema,
+  /**
+   * Label
+   */
   label: z.string(),
-  business_type: bookingBusinessTypeSchema.describe(
-    "The fixed business types a home page visitor filters by (owner request\n24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is\nseparate and unchanged."
-  ),
+  /**
+   * BookingBusinessType
+   * The fixed business types a home page visitor filters by (owner request
+   * 24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is
+   * separate and unchanged.
+   */
+  business_type: bookingBusinessTypeSchema,
+  /**
+   * Services
+   */
   services: z.array(bookingStarterTemplateServiceSchema),
 });

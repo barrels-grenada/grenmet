@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * TransportAccess
+ */
 export const transportAccessSchema = z.object({
+  /**
+   * Canview
+   */
   canView: z.boolean(),
+  /**
+   * Canmanagetimetable
+   */
   canManageTimetable: z.boolean(),
+  /**
+   * Canpublishtimetable
+   */
   canPublishTimetable: z.boolean(),
 });

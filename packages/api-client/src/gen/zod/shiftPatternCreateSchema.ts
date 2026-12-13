@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * ShiftPatternCreate
+ */
 export const shiftPatternCreateSchema = z.object({
+  /**
+   * Siteid
+   */
   siteId: z.int().min(1).max(2147483647),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(100),
+  /**
+   * Startsat
+   */
   startsAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  /**
+   * Endsat
+   */
   endsAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
 });

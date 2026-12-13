@@ -4,30 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapCreateAlertOptions,
-  CapCreateAlertResponses,
-} from "../models/CapCreateAlert.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertCreate } from "../models/CapAlertCreate.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCreateAlertResponses = {
+  "201": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/alerts`
  * @description Creates a new CAP alert in the initial draft state for the current user's organisation.
  * @summary Create a CAP alert
- * {@link /api/v1/cap/alerts}
  */
 export function capCreateAlert<ThrowOnError extends boolean = true>(
-  options: Options<CapCreateAlertOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapAlertCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapCreateAlertResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapCreateAlertResponses, ThrowOnError>>(
+    apiClient<CapCreateAlertResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapCreateAlertResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

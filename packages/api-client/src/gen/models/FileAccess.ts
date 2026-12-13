@@ -5,7 +5,6 @@
 
 /**
  * @description A short-lived presigned GET for a private read.
- * @type object
  */
 export type FileAccess = {
   url: string;

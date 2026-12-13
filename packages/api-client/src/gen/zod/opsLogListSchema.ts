@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { opsLogPublicSchema } from "./opsLogPublicSchema.js";
 
+/**
+ * OpsLogList
+ */
 export const opsLogListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(opsLogPublicSchema),
 });

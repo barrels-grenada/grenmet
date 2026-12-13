@@ -5,17 +5,14 @@
 
 /**
  * @description The exchanged code: the proof to send when joining.
- * @type object
  */
 export type BookingWaitlistProof = {
   /**
    * @description Send as `email_proof` in the join request. Single use.
-   * @type string
    */
   proof: string;
   /**
    * @description How long the proof can be used (15 minutes).
-   * @type integer
    */
   expires_in_seconds: number;
 };

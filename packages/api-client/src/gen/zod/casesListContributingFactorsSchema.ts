@@ -8,39 +8,60 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesListContributingFactorsPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesListContributingFactorsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Response Caseslistcontributingfactors
+ */
 export const casesListContributingFactorsStatus200Schema = z.array(
   contributingFactorPublicSchema
 );
 
-export const casesListContributingFactorsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesListContributingFactorsStatus400Schema = apiErrorSchema;
 
-export const casesListContributingFactorsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesListContributingFactorsStatus401Schema = apiErrorSchema;
 
-export const casesListContributingFactorsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesListContributingFactorsStatus403Schema = apiErrorSchema;
 
-export const casesListContributingFactorsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesListContributingFactorsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const casesListContributingFactorsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const casesListContributingFactorsResponseSchema =
   casesListContributingFactorsStatus200Schema;
@@ -54,18 +75,10 @@ export const casesListContributingFactorsErrorSchema = z.union([
 ]);
 
 export const casesListContributingFactorsPathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesListContributingFactorsPathProgrammeSchema,
 });
 
 export const casesListContributingFactorsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesListContributingFactorsHeaderXBarrelsOrganisationSchema,
 });

@@ -10,9 +10,7 @@ import type { RuleState } from "./RuleState.js";
 
 export type PayItemPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -22,22 +20,18 @@ export type PayItemPublic = {
   unit: PayItemUnit;
   /**
    * @description How a pay item's quantity is found (``params`` holds the rule's numbers).
-   * @type string
    */
   method: PayItemMethod;
   params: {
     [key: string]: unknown;
   };
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to: string | null;
   /**
    * @description PROVISIONAL until the organisation confirms the rule in writing.
-   * @type string
    */
   rule_state: RuleState;
   source_reference: string | null;

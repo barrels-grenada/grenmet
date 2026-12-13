@@ -5,12 +5,10 @@
 
 /**
  * @description The ``aviationmet.*`` keys the caller holds in the organisation (sorted).
- * @type object
  */
 export type AviationAccess = {
   /**
    * @description Effective aviationmet.* keys.
-   * @type array
    */
   permission_keys: string[];
 };

@@ -7,15 +7,48 @@ import * as z from "zod";
 import { entryKindSchema } from "./entryKindSchema.js";
 import { entryStatusSchema } from "./entryStatusSchema.js";
 
+/**
+ * RewardEntryPublic
+ */
 export const rewardEntryPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Program Id
+   */
   program_id: z.uuid(),
+  /**
+   * Program Name
+   */
   program_name: z.string(),
+  /**
+   * Organisation Name
+   */
   organisation_name: z.string(),
+  /**
+   * EntryKind
+   */
   kind: entryKindSchema,
+  /**
+   * Amount
+   */
   amount: z.int(),
+  /**
+   * EntryStatus
+   */
   status: entryStatusSchema,
-  reason: z.union([z.string(), z.null()]),
-  redeem_code: z.union([z.string(), z.null()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Redeem Code
+   */
+  redeem_code: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * AbsenceReason
+ */
 export const absenceReasonSchema = z.enum([
   "UNCERTIFIED_SICK",
   "ILLNESS_FAMILY_MEMBER",

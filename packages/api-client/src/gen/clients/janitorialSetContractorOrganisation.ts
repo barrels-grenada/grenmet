@@ -4,39 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialSetContractorOrganisationOptions,
-  JanitorialSetContractorOrganisationResponses,
-} from "../models/JanitorialSetContractorOrganisation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContractorOrganisationSet } from "../models/ContractorOrganisationSet.js";
+import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+
+type JanitorialSetContractorOrganisationResponses = {
+  "200": JanitorialContractor;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PUT /api/v1/janitorial/contractors/{contractor_id}/organisation`
  * @description Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).
  * @summary Link a cleaning contractor to its organisation
- * {@link /api/v1/janitorial/contractors/:contractor_id/organisation}
  */
 export function janitorialSetContractorOrganisation<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<JanitorialSetContractorOrganisationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContractorOrganisationSet;
+      path: {
+        contractor_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<JanitorialSetContractorOrganisationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialSetContractorOrganisationResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialSetContractorOrganisationResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/janitorial/contractors/{contractor_id}/organisation",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialSetContractorOrganisationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

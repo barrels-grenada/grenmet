@@ -7,13 +7,11 @@ export type CapFeedImportCreate = {
   /**
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   name: string;
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   url: string;
 };

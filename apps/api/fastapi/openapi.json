@@ -26219,7 +26219,7 @@
           "hr-rosters"
         ],
         "summary": "Publish roster period",
-        "description": "Transition a draft roster period to published. If the roster breaks a roster rule the request fails with 409 and the warnings; resend with rule_override_reason to publish anyway (recorded with the supervisor and the rules). Requires roster.manage permission.",
+        "description": "Transition a draft roster period to published. If the roster breaks a roster rule the request fails with 409 and the warnings; resend with rule_override_reason to publish anyway (recorded with the supervisor and the rules). Requires roster.period.publish permission.",
         "operationId": "hrPublishPeriod",
         "security": [
           {
@@ -26328,7 +26328,7 @@
           "hr-rosters"
         ],
         "summary": "Close roster period",
-        "description": "Close a published roster period. Requires roster.manage permission.",
+        "description": "Close a published roster period. Requires roster.period.close permission.",
         "operationId": "hrClosePeriod",
         "security": [
           {
@@ -36175,6 +36175,16 @@
               }
             }
           },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -36279,6 +36289,16 @@
               }
             }
           },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -36370,6 +36390,16 @@
           },
           "404": {
             "description": "Leave request not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
             "content": {
               "application/json": {
                 "schema": {
@@ -81413,6 +81443,16 @@
           },
           "503": {
             "description": "Sign-in method not available"
+          },
+          "410": {
+            "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -81518,6 +81558,16 @@
           },
           "503": {
             "description": "Sign-in method not available"
+          },
+          "410": {
+            "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -127230,6 +127280,13 @@
             },
             "type": "array",
             "title": "Leave Balances"
+          },
+          "leave_note_required_types": {
+            "items": {
+              "$ref": "#/components/schemas/LeaveType"
+            },
+            "type": "array",
+            "title": "Leave Note Required Types"
           }
         },
         "type": "object",
@@ -127237,7 +127294,8 @@
           "organisation_id",
           "status",
           "department_name",
-          "leave_balances"
+          "leave_balances",
+          "leave_note_required_types"
         ],
         "title": "HrMeEmploymentPublic",
         "description": "The caller's own live employment in one organisation.\n\nLeave balances are held per person, not per organisation. A person has at\nmost one employment record, so the balances are those of this employment.\nThey are returned only while the caller has live employment in the\nrequested organisation."
@@ -151681,6 +151739,14 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "caller_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Caller Actions",
+            "description": "What the caller may do to this department's rosters: edit (roster.manage), publish (roster.period.publish) and close (roster.period.close), each held in the department. Combine with a period's allowed_actions; the write routes still check."
           }
         },
         "type": "object",

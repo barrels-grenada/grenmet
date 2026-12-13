@@ -5,7 +5,7 @@
 // - The session token lives in localStorage under one key (ADR-0086, owner
 //   decision 11 Dec 2026: not tab-close), so a reload or a restart of the
 //   home-screen app keeps the person signed in. The server ends it at its
-//   limits (Janitor keeps the 12-hour cap for now, #3751), and every refresh
+//   limits (Janitor: 24 hours at most, 4 idle, #3630), and every refresh
 //   replaces it.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
@@ -364,6 +364,13 @@ export class JanitorSession {
     const hadSession = this.token !== null;
     const reason: EndReason = this.refreshMayBeLost ? "dropped" : "expired";
     this.clear();
+    // The server ended it (idle, day cap, or a lost refresh answer): the next person on a
+    // shared phone must not get a one-tap "Continue as <previous person>" (#3630).
+    try {
+      this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+    } catch (error) {
+      reportError(error, "janitor-storage");
+    }
     if (hadSession) {
       for (const listener of this.listeners) {
         listener(reason);

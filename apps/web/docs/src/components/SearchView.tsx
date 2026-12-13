@@ -23,7 +23,7 @@ export function SearchView({
       <DocsSearchForm defaultValue={trimmed} />
       {trimmed === "" && (
         <p className="text-base text-zinc-600 dark:text-zinc-400">
-          Type a word, such as “hurricane” or “vehicles”, to find a page.
+          Type a word, such as “documentation”, to find a page.
         </p>
       )}
       {trimmed !== "" && results.length === 0 && (

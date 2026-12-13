@@ -15,6 +15,8 @@ import { MODULE_TIERS_PATH } from "./risk-tier.mjs";
 const ENV_TOKEN_CHECK = /check-environment-settings\.mjs --require-token/u;
 const EXIT_ZERO = /exit 0/u;
 const SKIPPING = /skipping/u;
+const NO_CACHE_TOKEN =
+  /github\.event_name != 'pull_request' && github\.event_name != 'merge_group'/u;
 const GROUP_LINE = /^ {2}group: (.*)$/mu;
 const PR_NUMBER_REF = /pull_request\.number/u;
 const ACTION_LABELED = /action == 'labeled'/u;
@@ -80,6 +82,13 @@ function runWeb(results) {
     env: { ...process.env, RESULTS: JSON.stringify(results) },
   }).status;
 }
+
+const RISK_JOB_NAME = /^ {4}name: Apply risk tier$/mu;
+const NO_PERMISSIONS = /^permissions: \{\}$/mu;
+const NO_SECRETS_OR_PR = /secrets\.|pull_request|checkout/u;
+const MERGE_GROUP_TRIGGER = /^\s*merge_group:/mu;
+const ARMED_CHECK = /armed: !queued && Boolean\(pull\.autoMergeRequest\)/u;
+const DISABLE_AUTO = /--disable-auto/u;
 
 test("web gate accepts intentional empty selection, rejects unexpected skips and failures", () => {
   assert.equal(runWeb(webResults()), 0);
@@ -718,6 +727,32 @@ test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () 
   );
   assert.equal(hasSafePermissions("permissions:\n  contents: read\n"), true);
   assert.equal(hasSafePermissions("permissions: {}\n"), true);
+});
+
+test("the Turbo remote cache token is never exchanged for a pull request or a merge group (#3268)", () => {
+  const source = readFileSync(".github/actions/setup-node/action.yml", "utf8");
+  assert.match(source, NO_CACHE_TOKEN);
+});
+
+test("web, api and api-client CI run on the merge queue's merge_group event (#3268)", () => {
+  for (const name of ["ci-web.yml", "ci-api.yml", "ci-api-client.yml"])
+    assert.match(readWorkflow(name), MERGE_GROUP_TRIGGER, name);
+});
+
+test("every required check dev's queue waits on is reported for merge_group (#3268)", () => {
+  // "Apply risk tier" runs on pull_request_target only; without this file a
+  // queue entry would wait on it until the timeout.
+  const text = readWorkflow("risk-merge-group.yml");
+  assert.match(text, MERGE_GROUP_TRIGGER);
+  assert.match(text, RISK_JOB_NAME);
+  assert.match(text, NO_PERMISSIONS);
+  assert.doesNotMatch(text, NO_SECRETS_OR_PR);
+});
+
+test("land.mjs refuses a PR armed for auto-merge but not queued (#3268)", () => {
+  const source = readFileSync("scripts/agents/land.mjs", "utf8");
+  assert.match(source, ARMED_CHECK);
+  assert.match(source, DISABLE_AUTO);
 });
 
 test("a label edit never cancels the API breaking-changes run for a push (#3146)", () => {

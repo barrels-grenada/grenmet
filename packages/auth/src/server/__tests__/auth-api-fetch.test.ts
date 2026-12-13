@@ -127,6 +127,33 @@ describe("authApiFetch error detail", () => {
     );
   });
 
+  it("keeps the parsed JSON body for callers that read extra fields", async () => {
+    const body = {
+      code: "ROSTER_RULE_WARNINGS",
+      detail: "1 roster rule warning",
+      violations: [{ code: "SHORT_NOTICE" }],
+    };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(body, 409));
+
+    const error = await authApiFetch(config, "/ping", pingParser).catch(
+      (e: unknown) => e
+    );
+
+    expect((error as AuthApiError).body).toEqual(body);
+  });
+
+  it("has no body for a non-JSON error", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("Bad gateway", { status: 502 })
+    );
+
+    const error = await authApiFetch(config, "/ping", pingParser).catch(
+      (e: unknown) => e
+    );
+
+    expect((error as AuthApiError).body).toBeUndefined();
+  });
+
   it("leaves code undefined when the body has none", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       jsonResponse({ detail: "Forbidden" }, 403)

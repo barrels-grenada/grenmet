@@ -73,6 +73,10 @@ async def preview_leave_request_pdf(
             "model": ApiError,
             "description": "Insufficient permission",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
+        },
     },
 )
 async def create_leave_request(
@@ -102,6 +106,10 @@ async def create_leave_request(
         status.HTTP_404_NOT_FOUND: {
             "model": ApiError,
             "description": "Leave request not found",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
         },
     },
 )
@@ -139,6 +147,10 @@ async def submit_leave_request(
         status.HTTP_404_NOT_FOUND: {
             "model": ApiError,
             "description": "Leave request not found",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
         },
     },
 )

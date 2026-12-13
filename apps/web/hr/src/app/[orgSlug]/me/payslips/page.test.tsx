@@ -22,22 +22,8 @@ const GAA = {
   name: "Grenada Airports Authority",
   scope: "SELF" as const,
 };
-
-function slip(overrides: Record<string, unknown>) {
-  return {
-    id: "44444444-4444-4444-8444-444444444444",
-    period_id: "55555555-5555-4555-8555-555555555555",
-    user_id: "22222222-2222-4222-8222-222222222222",
-    period_start: "2026-12-01",
-    period_end: "2026-12-15",
-    employee_name: "Staff",
-    net_minor: 123_456,
-    currency: "XCD",
-    sha256: "x",
-    issued_at: "2026-12-16T00:00:00Z",
-    ...overrides,
-  };
-}
+const TWO_STEP = /two-step verification/u;
+const SLIP_ID = "44444444-4444-4444-8444-444444444444";
 
 function params(orgSlug: string) {
   return { params: Promise.resolve({ orgSlug }) };
@@ -53,46 +39,63 @@ beforeEach(() => {
 });
 
 describe("my payslips (/<orgSlug>/me/payslips)", () => {
-  it("lists own payslips with period and net pay", async () => {
+  it("lists payslips with the period, net pay and a PDF link through this app", async () => {
     vi.mocked(loadMyPayslips).mockResolvedValue({
       ok: true,
-      list: { data: [slip({})] } as never,
+      list: {
+        data: [
+          {
+            id: SLIP_ID,
+            period_id: "p1",
+            user_id: "u1",
+            period_start: "2026-11-01",
+            period_end: "2026-11-30",
+            employee_name: "Staff Member",
+            net_minor: 123_450,
+            currency: "XCD",
+            sha256: "abc",
+            issued_at: "2026-12-01T00:00:00Z",
+          },
+        ],
+      } as never,
     });
     render(await MyPayslipsPage(params("gaa")));
     expect(loadMyPayslips).toHaveBeenCalledWith("tok-1");
     const rows = within(
       screen.getByRole("list", { name: "Payslips" })
     ).getAllByRole("listitem");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("1 December 2026 to 15 December 2026");
-    expect(rows[0]).toHaveTextContent("Net pay");
-    expect(rows[0]).toHaveTextContent("1,234.56");
+    expect(rows[0]).toHaveTextContent("1 November 2026 to 30 November 2026");
+    expect(rows[0]).toHaveTextContent("Net pay XCD 1,234.50");
+    expect(
+      screen.getByRole("link", {
+        name: "Download payslip for 1 November 2026 to 30 November 2026",
+      })
+    ).toHaveAttribute("href", `/gaa/me/payslips/${SLIP_ID}/pdf`);
   });
 
-  it("says plainly when none are issued", async () => {
+  it("says plainly when there are none", async () => {
     vi.mocked(loadMyPayslips).mockResolvedValue({
       ok: true,
       list: { data: [] } as never,
     });
     render(await MyPayslipsPage(params("gaa")));
-    expect(
-      screen.getByText("No payslips have been issued to you yet.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("No payslips yet.")).toBeInTheDocument();
   });
 
-  it("asks for two-step sign-in instead of showing an empty list", async () => {
+  it("explains two-step verification when the API refuses, with no amounts", async () => {
     vi.mocked(loadMyPayslips).mockResolvedValue({
       ok: false,
-      reason: "step-up",
+      reason: "not-granted",
     });
     render(await MyPayslipsPage(params("gaa")));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "two-step verification"
-    );
-    expect(screen.queryByRole("list", { name: "Payslips" })).toBeNull();
+    expect(
+      screen.getByText("Payslips are not available to this sign-in")
+    ).toBeInTheDocument();
+    expect(screen.getByText(TWO_STEP)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("shows an alert when the read fails", async () => {
+  it("shows an alert, not an empty list, when the read fails", async () => {
     vi.mocked(loadMyPayslips).mockResolvedValue({
       ok: false,
       reason: "unavailable",
@@ -101,6 +104,7 @@ describe("my payslips (/<orgSlug>/me/payslips)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "We could not load your payslips"
     );
+    expect(screen.queryByText("No payslips yet.")).not.toBeInTheDocument();
   });
 
   it("refuses a slug outside the person's organisations without reading", async () => {

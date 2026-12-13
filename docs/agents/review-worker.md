@@ -31,6 +31,45 @@ advisory-audit.md were not installed on that host. Check what is installed
 there with `systemctl --user list-timers 'grenmet-*'`, and a run's output with
 `journalctl --user -u grenmet-review.service -n 50`.
 
+## Lock churn, holds and Pages builds
+
+Claiming a PR pushes `agent-lock/<n>` to origin and releasing it deletes the
+ref. Every push to a branch starts a Cloudflare Pages build on every Pages
+project, so a PR the worker re-claimed every run (about every 2.5 minutes)
+produced over a thousand deployments on one project (14 Dec 2026, PR #3492).
+
+The worker now takes no lock when nothing could change the outcome:
+
+- **Settled.** After a run that leaves a PR reviewed and not mergeable by the
+  worker (advisory mode, or owner-merge files), the worker records the head SHA,
+  base SHA, label set and merge mode in `agent-review-settled-<mode>.json`
+  beside the review receipts. While all four match, later runs skip the PR
+  with no claim. A new push, a moved base, a label change or `--pr <n> --retry`
+  re-opens it.
+- **Back-off.** A PR that comes back `waiting` without a review (for example a
+  stale base waiting on a branch sync) is retried after 5 minutes, then 10, 20,
+  40 and at most every 60 minutes, per head and base.
+- **Holds.** A PR is skipped, with no claim, while it carries the label
+  `hold`, `on-hold`, `do-not-merge`, `needs-info` or `waiting-on-client`, or
+  while its description says `do not merge before YYYY-MM-DD` (also
+  `hold until` and `held until`) and that date, 00:00 UTC, has not arrived.
+  Put the date in the description of any PR held for a date, such as a
+  contract migration, and the worker picks it up again on that day.
+
+### Owner step: keep `agent-lock/*` out of Pages builds
+
+Do this in the Cloudflare dashboard (agents do not change Cloudflare). For each
+Pages project connected to this repository (Workers & Pages → the project →
+Settings → Build → Branch control):
+
+1. Leave the production branch as it is.
+2. Under **Preview branch**, choose **Custom branches**.
+3. Add an **Exclude** rule: `agent-lock/*`.
+
+If the project builds only listed branches, make sure `agent-lock/*` is not
+included. Repeat for every Pages project (the list is in
+[pages-cutover.md](../operations/pages-cutover.md) and the dashboard).
+
 ## Run and recover
 
 ```bash
@@ -54,6 +93,9 @@ after all required review comments are complete. `--retry` bypasses the cache.
 
 The legacy `--merge` mode remains available for manual use and retains its
 status-App, required-CI, up-to-date branch, and owner-only merge safeguards.
+It has no merge path of its own: it runs `node scripts/agents/land.mjs <pr>
+--merge --head <sha>`, which re-runs the review gate, waits for the required
+checks, enqueues into the merge queue and pins `--match-head-commit`.
 Draft review must be explicitly selected with `--include-draft`. Legacy merge
 mode skips a failed head through its trusted status. API-key login is refused
 and inherited API keys are stripped. No additional API spending is enabled.

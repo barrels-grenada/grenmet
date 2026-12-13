@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -26,6 +27,7 @@ const tasks = loadReplay();
 const ID = /^rp-\d{2}$/u;
 const BEFORE_ROW = /before \| 2 \| 2 \| 50% \(1\/2\)/u;
 const SYMLINK = /symlink/u;
+const HARDLINK = /hard link/u;
 const MISSING = /missing/u;
 const UNSAFE = /Unsafe hidden test path/u;
 
@@ -212,6 +214,28 @@ test("a symlink planted in the clone cannot redirect a hidden test", {
     assert.equal(readFileSync(join(outside, "target"), "utf8"), "keep");
     assert.equal(git("ls-files", "--others", outside).stdout.trim(), "");
   } finally {
+    rmSync(outside, { force: true, recursive: true });
+  }
+});
+
+test("a hard link planted in the clone cannot write through to another file", {
+  skip: !hasHistory || tasks.length === 0,
+}, () => {
+  const [task] = tasks;
+  const [path] = task.hidden_tests;
+  const outside = mkdtempSync(join(tmpdir(), "replay-outside-"));
+  const dir = mkdtempSync(join(tmpdir(), "replay-clone-"));
+  try {
+    writeFileSync(join(outside, "target"), "keep");
+    mkdirSync(join(dir, ...path.split("/").slice(0, -1)), { recursive: true });
+    linkSync(join(outside, "target"), join(dir, path));
+    assert.throws(
+      () => restoreHiddenTests({ dir, repo: root, task }),
+      HARDLINK
+    );
+    assert.equal(readFileSync(join(outside, "target"), "utf8"), "keep");
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
     rmSync(outside, { force: true, recursive: true });
   }
 });

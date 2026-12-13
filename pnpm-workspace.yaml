@@ -128,7 +128,7 @@ catalog:
   "@tanstack/react-table": "^9.3.1"
 
   # Animation — motion (successor to framer-motion); import from "motion/react"
-  motion: ^14.14.0
+  motion: ^15.0.2
 
   # Types
   "@types/node": ^26.6.11
@@ -162,7 +162,7 @@ catalog:
   "@kubb/plugin-zod": 5.8.3
 
   # Repository tooling
-  "@biomejs/biome": "2.6.8"
+  "@biomejs/biome": "2.6.10"
   turbo: "^2.11.14"
   ultracite: "8.2.1"
   husky: "^9.1.7"

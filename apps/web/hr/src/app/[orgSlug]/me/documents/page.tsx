@@ -104,10 +104,11 @@ function Documents({
               </div>
               {/* A plain link to a route handler: a redirect to storage, not a page. */}
               <a
+                aria-label={`Download ${document.title}`}
                 className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
                 href={`/${orgSlug}/me/documents/${document.id}/download`}
               >
-                Download <span className="sr-only">{document.title}</span>
+                Download
               </a>
             </li>
           ))}

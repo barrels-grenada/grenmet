@@ -720,7 +720,7 @@ Session lifetimes (#2915): privileged sessions (superusers, holders of a privile
 permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
 with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
-shorten the absolute limit (Shop Keeper and Janitor: 12 hours; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
+shorten the absolute limit (Shop Keeper and Janitor: 24 hours, and `max_idle_minutes` ends them after 4 hours unused; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
 30 days for every app. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
@@ -2328,8 +2328,9 @@ HR operations continue to enforce their own permissions.
 
 `GET /api/v1/hr/me/employment?organisation_id=<id>` returns the caller's own live
 employment in that organisation: `status`, `position`, `department_id`, `department_name`,
-`employment_type`, `start_date`, `end_date` and `leave_balances` (`leave_type`,
-`balance_days`, for every type with a ledger entry). No permission key applies
+`employment_type`, `start_date`, `end_date`, `leave_balances` (`leave_type`,
+`balance_days`, for every type with a ledger entry) and `leave_note_required_types`
+(the leave types that need a reason, so staff forms read the rule from the API, #3725). No permission key applies
 because only the caller's record is read; there is no user parameter, and
 superusers get no shortcut. Leave balances are held per person, not per
 organisation. Each person has at most one employment record, so the balances
@@ -2352,6 +2353,8 @@ department; transfers and supervisors across organisations are rejected.
 
 
 `approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
+
+Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
 
 `PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
 

@@ -449,6 +449,7 @@ export {
   authAppEmailCodeStartStatus400Schema,
   authAppEmailCodeStartStatus403Schema,
   authAppEmailCodeStartStatus404Schema,
+  authAppEmailCodeStartStatus410Schema,
   authAppEmailCodeStartStatus422Schema,
   authAppEmailCodeStartStatus429Schema,
   authAppEmailCodeStartStatus503Schema,
@@ -463,6 +464,7 @@ export {
   authAppEmailCodeVerifyStatus400Schema,
   authAppEmailCodeVerifyStatus403Schema,
   authAppEmailCodeVerifyStatus404Schema,
+  authAppEmailCodeVerifyStatus410Schema,
   authAppEmailCodeVerifyStatus422Schema,
   authAppEmailCodeVerifyStatus429Schema,
   authAppEmailCodeVerifyStatus503Schema,
@@ -6747,6 +6749,7 @@ export {
   hrCreateLeaveRequestStatus400Schema,
   hrCreateLeaveRequestStatus401Schema,
   hrCreateLeaveRequestStatus403Schema,
+  hrCreateLeaveRequestStatus409Schema,
   hrCreateLeaveRequestStatus422Schema,
 } from "./hrCreateLeaveRequestSchema.js";
 export {
@@ -8471,6 +8474,7 @@ export {
   hrSubmitLeaveRequestStatus401Schema,
   hrSubmitLeaveRequestStatus403Schema,
   hrSubmitLeaveRequestStatus404Schema,
+  hrSubmitLeaveRequestStatus409Schema,
   hrSubmitLeaveRequestStatus422Schema,
 } from "./hrSubmitLeaveRequestSchema.js";
 export {
@@ -8654,6 +8658,7 @@ export {
   hrUpdateLeaveRequestStatus401Schema,
   hrUpdateLeaveRequestStatus403Schema,
   hrUpdateLeaveRequestStatus404Schema,
+  hrUpdateLeaveRequestStatus409Schema,
   hrUpdateLeaveRequestStatus422Schema,
 } from "./hrUpdateLeaveRequestSchema.js";
 export {

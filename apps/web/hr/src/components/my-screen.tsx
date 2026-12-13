@@ -12,7 +12,7 @@ import { requireSession } from "@/lib/session";
 /**
  * The shared opening of a "my ..." screen: sign-in, then the slug check. When
  * the slug is not one of the person's organisations the finished page is
- * returned in `page`; otherwise the validated organisation and token.
+ * returned in `page` (`ready` false); otherwise the validated organisation and token.
  */
 export type MyScreenGate =
   | { ready: false; page: ReactNode }

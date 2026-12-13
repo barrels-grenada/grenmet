@@ -1320,6 +1320,14 @@
       "audit_reads": false,
       "description": "Read restricted employee documents (medical, disciplinary, appraisal)"
     },
+    "hr.employment.end": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)"
+    },
     "hr.employment.manage": {
       "binding": "global",
       "entitlement": "hr",
@@ -1327,6 +1335,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage employment records"
+    },
+    "hr.employment.transfer": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Move a person to another department (ends their roles there; needs hr.employment.manage too)"
     },
     "hr.organisations.create": {
       "binding": "global",
@@ -1967,6 +1983,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Create and manage rosters"
+    },
+    "roster.period.close": {
+      "binding": "global",
+      "entitlement": "roster",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Close a published roster period"
+    },
+    "roster.period.publish": {
+      "binding": "global",
+      "entitlement": "roster",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Publish a draft roster period to staff"
     },
     "roster.rules.manage": {
       "binding": "global",
@@ -2661,7 +2693,9 @@
         "hr.departments.manage",
         "hr.document.create",
         "hr.document.read.department",
+        "hr.employment.end",
         "hr.employment.manage",
+        "hr.employment.transfer",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -2671,6 +2705,8 @@
         "parking.permit.read.department",
         "roster.import",
         "roster.manage",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.view",
         "shift_swap.request.action",
         "shift_swap.request.create.self",
@@ -2701,7 +2737,9 @@
         "hr.departments.manage",
         "hr.document.create",
         "hr.document.read.department",
+        "hr.employment.end",
         "hr.employment.manage",
+        "hr.employment.transfer",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -2711,6 +2749,8 @@
         "parking.permit.read.department",
         "roster.import",
         "roster.manage",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.view",
         "shift_swap.request.action",
         "shift_swap.request.create.self",
@@ -2877,7 +2917,9 @@
         "hr.document.manage",
         "hr.document.read.department",
         "hr.document.read.restricted",
+        "hr.employment.end",
         "hr.employment.manage",
+        "hr.employment.transfer",
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
@@ -2889,6 +2931,8 @@
         "parking.permit.read.department",
         "roster.import",
         "roster.manage",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.rules.manage",
         "roster.view",
         "shift_swap.request.action",
@@ -3196,7 +3240,11 @@
     "hr.departments.manage",
     "auth.roles.read",
     "hr.employment.manage",
+    "hr.employment.transfer",
+    "hr.employment.end",
     "roster.manage",
+    "roster.period.publish",
+    "roster.period.close",
     "roster.import",
     "hr.training.manage"
   ]

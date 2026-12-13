@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-338 variables.
+339 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -273,6 +273,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `POSTGRES_USER` | api: settings | no | always (api: settings); deploy (render-env.py) | — |
 | `PRINTIX_APP_URL` | api: auth | no | no | `""` |
 | `PROJECT_NAME` | api: email_config, settings | no | always (api: settings) | `"App"` |
+| `PUBLIC_CLIENT_EMAIL_CODE_ENABLED` | api: auth | no | no | `true` |
 | `REDIS_URL` | api: redis_config | no | no | unset |
 | `RESEND_API_KEY` | api: email_config; web: cms, gaa-admin | yes | always (web: gaa-admin); deploy (render-env.py) | hidden (secret) |
 | `RESEND_WEBHOOK_SECRET` | api: email_config | yes | no | hidden (secret) |

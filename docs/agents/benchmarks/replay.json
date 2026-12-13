@@ -12,8 +12,12 @@
       "solution": "b162f28ca",
       "solution_subject": "Merge pull request #3533 from barrels-grenada/fix/3338-worktree-hooks",
       "prompt": "Low findings from the security review of `pnpm new:worktree` (scripts/agents/new-worktree.mjs):\n\n1. Husky 9 runs `git config core.hooksPath .husky/_` against the shared `.git/config`, so each run rewrites an absolute hooks path to a relative one. Keep an absolute hooks path after Husky runs.\n2. A non-default `--base` is trusted: `rmSync` follows a symlinked `.agents` from the checked-out tree, and a tracked `node_modules/.bin/husky` is preferred. Restrict `--base` to `origin/*` refs, refuse a symlinked `.agents` that points outside the worktree (error text contains \"outside the worktree\"), and use only the main checkout's husky binary.\n\nThe tests import `buildPlan`, `ensureSkillsLink`, `guidance`, `huskyBin`, `mainRootFrom`, `parseArgs`, `restoreHooksPath` and `worktreePath` from scripts/agents/new-worktree.mjs.",
-      "hidden_tests": ["scripts/agents/new-worktree.test.mjs"],
-      "expected_checks": ["node --test scripts/agents/new-worktree.test.mjs"],
+      "hidden_tests": [
+        "scripts/agents/new-worktree.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/new-worktree.test.mjs"
+      ],
       "expected_tier": "high",
       "difficulty": 2,
       "grading": {
@@ -37,8 +41,12 @@
       "solution": "87aa287a4",
       "solution_subject": "Merge pull request #3531 from barrels-grenada/feat/3274-scope-judge",
       "prompt": "Add a cheap judge step that compares a branch's diff with the issue it claims to fix before a PR opens: issue text plus diff produce in-scope, out-of-scope or missing-acceptance. Advisory first. Build it as scripts/agents/scope-judge.mjs without any model call: read the issue through `gh`, the changed files through `git diff -z --name-only`, reuse `classifyPath` from review-gate.mjs for owner-merge paths, and exit 0 for in-scope or unknown, 1 for out-of-scope, 2 for a usage or read error.\n\nThe tests import `areaOf`, `EXIT`, `isOwnerMerge`, `judge`, `parseArgs` and `run` from scripts/agents/scope-judge.mjs.",
-      "hidden_tests": ["scripts/agents/scope-judge.test.mjs"],
-      "expected_checks": ["node --test scripts/agents/scope-judge.test.mjs"],
+      "hidden_tests": [
+        "scripts/agents/scope-judge.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/scope-judge.test.mjs"
+      ],
       "expected_tier": "high",
       "difficulty": 3,
       "grading": {
@@ -62,8 +70,12 @@
       "solution": "ca8d0ee92",
       "solution_subject": "Merge pull request #3511 from barrels-grenada/feat/2905-phone-slow",
       "prompt": "The pull-request UI smoke runs 390 and 1440 px for five apps only, and nothing tests a slow connection. Run the staging journeys also at 390 px with a throttled network profile (Playwright CDP network conditions). Put the profile helpers in tests/staging/network-profile.ts.\n\nThe tests import `conditionsFor`, `parseNetworkProfile`, `SLOW_NETWORK` and `scrollsSideways` from tests/staging/network-profile.ts.",
-      "hidden_tests": ["tests/staging/network-profile.test.mjs"],
-      "expected_checks": ["node --test tests/staging/network-profile.test.mjs"],
+      "hidden_tests": [
+        "tests/staging/network-profile.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test tests/staging/network-profile.test.mjs"
+      ],
       "expected_tier": "standard",
       "difficulty": 2,
       "grading": {
@@ -72,6 +84,499 @@
           {
             "name": "the merged pull request's tests pass",
             "run": "node --test tests/staging/network-profile.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-04",
+      "title": "agents: pr-open helper sets the computed risk label and the Author line",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3147,
+      "pr": 3170,
+      "base": "90f95cf77964",
+      "solution": "8bfa8116dbee",
+      "solution_subject": "Merge pull request #3170 from barrels-grenada/3147-pr-open",
+      "prompt": "agents: pr-open helper sets the computed risk label and the Author line\n\n**Problem:** PRs open without lines the gate requires, which costs a gate round each time:\n- #2876 failed `high-risk` only because the body lacked `Author: claude`;\n- #3132 was labelled `risk:low` while its paths computed `risk:standard`.\n\n**Change:** `scripts/agents/pr-open.mjs` (or an `open-pr` step in the commit skill) does three things:\n- computes the risk label from `risk-tier.mjs`;\n- appends `Author: <family>` and the attribution footer;\n- refuses an empty test plan.\n\nBuilders call it instead of a bare `gh pr create`.\n\n**Acceptance:** tests show the label always matches `risk-tier`, and the body always passes the author-family check. Owner-merge (`scripts/agents`).\n\nscripts/agents/pr-open.mjs exports `finishBody`, `parseArgs`, `REPO`, `run` and `testPlanProblem`; the tests also use `authorFamily` from review-gate.mjs.",
+      "hidden_tests": [
+        "scripts/agents/pr-open.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/pr-open.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/pr-open.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-05",
+      "title": "agents: merge-dev helper resolves generated-file conflicts by regenerating",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3143,
+      "pr": 3227,
+      "base": "00302e5ba6c3",
+      "solution": "978bf6f63121",
+      "solution_subject": "Merge pull request #3227 from barrels-grenada/3143-merge-dev",
+      "prompt": "agents: merge-dev helper resolves generated-file conflicts by regenerating\n\n**Problem:** parallel PRs in one area conflict only in generated files. #3112 and #3119 conflicted only in `docs/api/routes.md`. Others conflicted in `openapi.json` and the client. Each builder resolves this by hand.\n\n**Change:** a `scripts/agents/merge-dev.mjs` helper does three things:\n- merges `origin/dev` with no rebase;\n- when the conflicts are limited to generated paths, takes dev's side and runs the generators (`generate:api-client`, `generate:api-routes`, `docs/env-reference.mjs`, openapi export), then completes the merge;\n- refuses, and lists the files, if any hand-written file conflicts.\n\nIt never hand-merges `openapi.json` or `src/gen/` (AGENTS.md rule).\n\n**Acceptance:** fixture repos for a generated-only conflict (resolved) and a mixed conflict (refused). The builder role brief and the `resolving-merge-conflicts` skill point at it. Owner-merge (`scripts/agents`).\n\nscripts/agents/merge-dev.mjs exports `findHeads`, `isGenerated` and `mergeDev`.",
+      "hidden_tests": [
+        "scripts/agents/merge-dev.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/merge-dev.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 3,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/merge-dev.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-06",
+      "title": "agents: carry a clean review across a merge from dev when the PR's own patch is unchanged",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3142,
+      "pr": 3228,
+      "base": "b9b955fcb69d",
+      "solution": "00302e5ba6c3",
+      "solution_subject": "Merge pull request #3228 from barrels-grenada/3142-review-carry",
+      "prompt": "agents: carry a clean review across a merge from dev when the PR's own patch is unchanged\n\n**Problem:** every \"merge origin/dev into the PR\" moves the head, so the Security review line goes stale and a reviewer has to run again. On 9 Dec that happened five times (#3121, #3118, #3112, #3119, #3131). In each case the PR's own change was identical, or differed only in a regenerated file.\n\n**Change:** `attest.mjs --carry <old-head>` records a carried review only when:\n- the reviewed head and the new head have identical `git patch-id --stable` output, comparing each one's own diff against its merge base with dev;\n- that is checked over the whole diff, not a file list;\n- regenerated files (`openapi.json`, `packages/api-client/src/gen/**`, `docs/api/routes.md`, `docs/env-reference.md`) are excluded, but only when the source files that produce them are identical.\n\nAny other difference needs a fresh review. The line names both heads: `Security review: no open findings (security-reviewer, <new> carried from <old>)`.\n\n**Acceptance:** there are tests for four cases:\n- identical patch carries;\n- a one-line change refuses;\n- a hand-edited generated file refuses;\n- a regenerated-only difference carries.\n\n`review-gate.mjs` accepts the carried line. Owner-merge (`scripts/agents`). Needs a security review.\n\nscripts/agents/review-carry.mjs exports `ownPatchId`; attest.mjs exports `EXIT`, `parseArgs`, `reviewLine` and `run`; land.mjs exports `reviewLineState`; review-gate.mjs exports `parseRecord`.",
+      "hidden_tests": [
+        "scripts/agents/attest-carry.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/attest-carry.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 3,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/attest-carry.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-07",
+      "title": "factory: push-hook install note and builder model on forced routes (#3440 review lows)",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3443,
+      "pr": 3487,
+      "base": "79d92a6f6a14",
+      "solution": "01407842f301",
+      "solution_subject": "Merge pull request #3487 from barrels-grenada/3443-factory-followups",
+      "prompt": "factory: push-hook install note and builder model on forced routes (#3440 review lows)\n\nTwo low findings from the security review of #3440 (#3336). Neither blocks; both fail closed.\n\n1. `docs/agents/workflow.md` (around line 31) says a `.mjs`-only diff \"needs no install\". `.husky/pre-push` runs `pnpm exec biome check` on every pushed file, so a push from a worktree without `node_modules` is refused (\"Command biome not found\"). Fix: say the tests need no install but the push hook needs Biome, so install first.\n2. `scripts/agents/routing.mjs` (around lines 173-176) forces the builder agent but keeps `preferred.model` and the text \"owner preference kept\". A Codex preference would yield the Claude agent with a Codex model, which `routeFor` accepts. Unreachable today (all preferences are Claude). Fix: throw or omit the route when `preferred.agent !== BUILDER_AGENT`, and assert the model in `routing.test.mjs`.\n\n`scripts/agents/routing.mjs` is an owner-merge path.\n\nscripts/agents/routing.mjs exports `BUILDER_AGENT`, `chooseRoute`, `formatReport`, `HUMAN_ONLY`, `PREFERENCES`, `paretoFrontier`, `routeFor`, `summarizeBenchmarks` and `taskArea`.",
+      "hidden_tests": [
+        "scripts/agents/routing.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/routing.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 1,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/routing.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-08",
+      "title": "Review gate reads CodeRabbit's 'No files to review' reply as a skipped head",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3313,
+      "pr": 3335,
+      "base": "9d5f7102688b",
+      "solution": "8a7266330695",
+      "solution_subject": "Merge pull request #3335 from barrels-grenada/3313-review-gate-no-files",
+      "prompt": "Review gate reads CodeRabbit's 'No files to review' reply as a skipped head\n\n## Problem\n\n`scripts/agents/review-gate.mjs` reports `CodeRabbit did not review <head> (skipped: No files to review)` on #3299 even though CodeRabbit did review that exact head.\n\n- CodeRabbit's summary comment on #3299 says \"Reviewing files that changed from the base of the PR and between 44a107d7 and 51163ea7\" with 114 files selected, and it posted no inline findings.\n- A later `@coderabbitai review` (which the gate's own message tells agents to post) got the reply \"No files to review … does not re-review already reviewed commits\". The gate then reads that reply as the head being skipped.\n- `@coderabbitai full review` got no reply at all.\n\nThe result is a PR that is green, reviewed by code-reviewer and fully covered by CodeRabbit, but that the gate blocks with no agent path forward.\n\n## Expected\n\nWhen CodeRabbit's latest summary names the head sha as the end of its reviewed range, count the head as reviewed, even if a later manual-command reply says \"No files to review\". Also, the FAIL hint should not suggest `@coderabbitai review` in that case, because it creates the very reply that blocks the gate.\n\n## Notes\n\nOwner-merge path (`scripts/agents/`). Found while landing #3299 on 9 Dec 2026.\n\nscripts/agents/review-gate.mjs exports `checkCodeRabbit`, `coderabbitState`, `runGate` and the helpers its tests import.",
+      "hidden_tests": [
+        "scripts/agents/review-gate.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/review-gate.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/review-gate.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-09",
+      "title": "Routing generator can still pick Codex as a builder",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3304,
+      "pr": 3333,
+      "base": "8a7266330695",
+      "solution": "58d7f8e8ccc3",
+      "solution_subject": "Merge pull request #3333 from barrels-grenada/3304-routing-no-codex-builder",
+      "prompt": "Routing generator can still pick Codex as a builder\n\nCodex is a second-opinion reviewer only (owner decision, 9 Dec 2026); Claude builds. #3298 moves `PREFERENCES.api` in `scripts/agents/routing.mjs` to Claude, but `pnpm agents:routing write` can still pick a measured Codex benchmark winner as the builder for a task class.\n\nFix: restrict measured builder selection to Claude models (keep Codex entries for review routing only), with a test in `routing.test.mjs`. Owner-merge path (`scripts/agents`).\n\nRaised by CodeRabbit on #3297 (comment 4861943677).\n\nscripts/agents/routing.mjs exports `BUILDER_AGENT`, `chooseRoute`, `formatReport`, `HUMAN_ONLY`, `PREFERENCES`, `paretoFrontier`, `routeFor`, `summarizeBenchmarks` and `taskArea`.",
+      "hidden_tests": [
+        "scripts/agents/routing.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/routing.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 1,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/routing.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-10",
+      "title": "guardrails: a PR retargeted from staging to dev keeps checks that ran against staging",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3221,
+      "pr": 3222,
+      "base": "978bf6f63121",
+      "solution": "b599e7520005",
+      "solution_subject": "Merge pull request #3222 from barrels-grenada/3221-retarget-guard",
+      "prompt": "guardrails: a PR retargeted from staging to dev keeps checks that ran against staging\n\nFound during the security review of #3218.\n\nA PR can be opened against `staging`, get green checks there, then be retargeted with `gh pr edit --base dev`. `ci-web.yml` does not run on the `edited` event, so the checks recorded against the head sha still count and the PR can be merged into dev. Any CI step that behaves differently by base branch (today: the dev-only commit-trailer step; #3218's tier check is hardened separately) can be skipped this way.\n\nFix (owner paths): have `land.mjs` and the `block-dangerous-git` hook refuse a merge when the PR's base changed after its latest CI run on the head (PR timeline `base_ref_changed` event newer than the check suite), or make the hook refuse `gh pr edit --base` on a PR that already has check runs. Adding `edited` to the CI triggers is not recommended: attestations edit PR bodies, so it would re-run full CI constantly.\n\nscripts/agents/land.mjs exports `classifyPaths`, `clean`, `EXIT`, `evaluate`, `loadPull`, `parseArgs`, `render`, `reviewLineState`, `run`, `summariseChecks` and `summariseComments`; review-gate.mjs exports `verdictFor`.",
+      "hidden_tests": [
+        "scripts/agents/land.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/land.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/land.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-11",
+      "title": "ops: keep slow storage and CAP import calls under Cloudflare's 100-second limit",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3045,
+      "pr": 3060,
+      "base": "e97ab4e76ecc",
+      "solution": "9f946e317cc3",
+      "solution_subject": "Merge pull request #3060 from barrels-grenada/3045-scans-export-stream",
+      "prompt": "ops: keep slow storage and CAP import calls under Cloudflare's 100-second limit\n\nRequests that can stay silent for 100+ seconds behind Cloudflare (from #2223, box 3)\n\nFound by a code inventory of `origin/dev` at df224d3ef on 8 Dec 2026. Nothing public is slow in normal operation. The risks below appear only when a dependency is slow.\n\n## Fixes\n1. **Object storage calls have no overall deadline.** `apps/api/fastapi/src/storage/service.py` builds the boto3 client with only `signature_version`, so botocore defaults apply (60 s connect, 60 s read, up to 5 attempts). Inline callers include `PUT /api/v1/profile-images/me` (any signed-in user), `POST /api/v1/storage/uploads/{id}/complete` (organisers, while holding a row lock), `POST /api/v1/hr/documents` and `POST /api/v1/billing/invoices/{id}/issue`. Set `Config(connect_timeout, read_timeout, retries={\"max_attempts\": ..., \"mode\": \"standard\"})` so the worst case stays well under 100 s.\n2. **CAP import from a URL has no total deadline.** `POST /api/v1/cap/alerts/import` (`source=url`) calls `fetch_pinned` in `src/cap/service.py` without `total_timeout`; the 15 s limit is per read, so a slow server can hold the request until Traefik cuts it at 120 s. Pass a total deadline, as the bookings calendar refresh does.\n3. **The scans export cannot stream through the API host.** `GET /api/v1/ticketing/org/events/{event_id}/scans/export` streams, but the `edge-api` chain's buffering middleware (`infra/docker/docker-compose.deploy.yml`) holds the whole response, and the export may run up to 600 s. It only matters for very large events. Options: a router without buffering for this path, or build the file in the worker.\n4. **Docs:** `docs/operations/cloudflare-proxy.md` (the 100-second inventory) says server-side web calls give up within 30 s, that the longest outbound call waits 15 s, and that file streams are streamed. The catch-all `/api/[...path]` proxies (account, gaa-admin) have no timeout, 15 s is per read only, and `api.<domain>` buffers responses. Correct all three.\n\n## Acceptance\n- A test shows the storage client's timeouts and retry limits.\n- A test shows CAP URL import stops at its total deadline.\n- The doc's inventory matches the code.\n\nThe tests read the repository's own Traefik and Cloudflare files; they export nothing to import.",
+      "hidden_tests": [
+        "scripts/production/traefik-edge.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/production/traefik-edge.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/production/traefik-edge.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-12",
+      "title": "guardrails: blast-radius check blocks route moves that only reorder openapi.json paths",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2989,
+      "pr": 3023,
+      "base": "9fa1fa46a0be",
+      "solution": "b633c35de85a",
+      "solution_subject": "Merge pull request #3023 from barrels-grenada/2989-openapi-order",
+      "prompt": "guardrails: blast-radius check blocks route moves that only reorder openapi.json paths\n\n## What happened\nWhile splitting rewards from Events (#2873 slice 5m, #2988), I moved `GET /rewards/me/tickets` from `src/rewards/router.py` to an Events-owned router mounted right after `rewards.rewards`. The path, operation id, schemas and responses were unchanged. Regenerating `openapi.json` only moved that path's position: the old and new documents are equal when parsed as JSON. `pnpm generate:api-client` produced no change.\n\n`scripts/guardrails/check-blast-radius.mjs` (rule \"FastAPI contract companions\") then refused the commit. It requires `packages/api-client/src/gen/` to change whenever `openapi.json` changes, and the `API-Contract: unchanged` trailer is not accepted when `openapi.json` is edited. CI also fails on any byte difference in `openapi.json`, so the document has to be committed in its new order. No commit can satisfy both rules, so route moves that only reorder paths are blocked.\n\n## Workaround\nI left the route in rewards (#2988 keeps `rewards/router.py -> events` in the module-boundary allowlist).\n\n## Proposed fix (owner-merge: guardrail script)\nIn the contract-companions and OpenAPI-to-client-sync rules, accept an `openapi.json` change with no client change when the staged or committed document equals the base document as parsed JSON (key order ignored). For example, add an `openApiPathOrderOnlyChange(comparison)` next to `openApiInfoTextOnlyChange`. Add a test in `scripts/guardrails/` with a path-order-only fixture.\n\n## Verification\n`node --test scripts/guardrails/check-blast-radius.test.mjs` (or the existing guardrail test file), then commit a route move such as #2873's `/rewards/me/tickets` to Events.\n\nThe tests run scripts/guardrails/check-blast-radius.mjs against fixture repositories; they import nothing from the app.",
+      "hidden_tests": [
+        "scripts/guardrails/check-blast-radius.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/guardrails/check-blast-radius.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/guardrails/check-blast-radius.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-13",
+      "title": "ci: Browser journeys time out starting gaa-admin (port 3001)",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2946,
+      "pr": 2949,
+      "base": "61c8ef2ebb59",
+      "solution": "cdbd912f8d73",
+      "solution_subject": "Merge pull request #2949 from barrels-grenada/2946-smoke-auth-server",
+      "prompt": "ci: Browser journeys time out starting gaa-admin (port 3001)\n\n**Workflow:** UI smoke, job \"Browser journeys\" (not a required check on dev).\n**Seen on:** PR #2937 (Janitor app), runs 47822536133 and 47839171239 (https://github.com/Marcus100/grenmet/actions/runs/47839171239).\n**What happens:** every app in the plan passes except `gaa-admin` (port 3001). Its `next start` begins, but Playwright's `webServer` wait on the app's base URL never gets an answer, and the job fails after 180 seconds. Same result on both runs, so it is not a one-off.\n**Not confirmed:** whether this comes from #2937 (it touches `packages/ui` app catalogue files and the GAA Admin Dockerfile copy list, which puts GAA Admin into the smoke plan) or is a standing problem whenever GAA Admin is in the plan (for example its home page waiting on an API that is not running in the job).\n**Next step:** build and start GAA Admin on `origin/dev` the way the job does (`pnpm --filter @barrelsgd/web-gaa-admin build` then `start`, then `curl -I http://localhost:3001/`) and compare with the #2937 head.\n**Verification:** the UI smoke job passes with `gaa-admin` in its plan.\n\nscripts/ci/ui-smoke/plan.mjs exports `buildPlan`, `routeOfPage` and `smokeServers`; scripts/ci/ui-smoke/verdict.mjs exports `commentBody`, `isBenignConsoleError`, `problemsOf` and `redirectedToSignIn`.",
+      "hidden_tests": [
+        "scripts/ci/ui-smoke.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/ci/ui-smoke.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/ci/ui-smoke.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-14",
+      "title": "factory: one owner-merge bundle PR per week",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2624,
+      "pr": 2836,
+      "base": "5f55cb87859c",
+      "solution": "10c85f95300e",
+      "solution_subject": "Merge pull request #2836 from barrels-grenada/2624-owner-bundle",
+      "prompt": "factory: one owner-merge bundle PR per week\n\nAbout 20 owner-merge issues (hooks, workflows, guardrail scripts) wait on the owner one at a time.\n\n## Build (process plus a small script)\n- Each week, before the Sunday sprint review, the coordinator bundles the ready owner-merge changes into one PR into dev.\n- The bundle has one security-reviewer pass, a change list in plain words, and the risk of each change.\n- The owner merges once a week.\n\nAcceptance: at most one owner-merge PR open per week, reviewed and green by Sunday 15:00.\n\nscripts/agents/owner-queue.mjs exports `blockers`, `collect`, `mergeOrder`, `parseArgs`, `render` and `run`.",
+      "hidden_tests": [
+        "scripts/agents/owner-queue.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/owner-queue.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/owner-queue.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-15",
+      "title": "process: close an issue only with checked evidence (Sprint 1 retro)",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2794,
+      "pr": 2823,
+      "base": "559dcaba749e",
+      "solution": "44b99b15bf2b",
+      "solution_subject": "Merge pull request #2823 from barrels-grenada/2794-close-evidence",
+      "prompt": "process: close an issue only with checked evidence (Sprint 1 retro)\n\nSprint 1 retrospective (6 Dec 2026), chosen by the owner: **verify before closing**.\n\n**Problem:** #2537 was closed on 6 Dec, 00:14 UTC, saying both scheduled cuts had fired by themselves on 5 Dec (13:19 and 21:19 UTC). The run history shows no morning run on 4, 5 or 6 Dec, so the issue was reopened. #648 is still open even though the bot comment says #2733 closed it.\n\n**Rule:** an issue is closed only with evidence checked in the same session: a run id, a `git log origin/dev` line, a live endpoint or a screenshot. The closing comment names that evidence. \"Fixed\" for a scheduled job means a run that GitHub started itself (event `schedule`), not a manual dispatch.\n\n**Make it a check, not prose** (token-thrift rule: fix recurring mistakes in code):\n- [ ] The commit and close skills ask for an evidence line (`Evidence: <run url | sha | endpoint>`) on every manual close.\n- [ ] A weekly sweep reopens issues closed without an evidence line or a linked merged PR.\n- [ ] Note the rule in `docs/scrum.md` under Definition of Done item 7.\n\nAcceptance: a test or script run that shows a close without evidence is flagged.\n\nscripts/agents/close-evidence.mjs exports `hasEvidence` and `sweep`.",
+      "hidden_tests": [
+        "scripts/agents/close-evidence.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/close-evidence.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 1,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/close-evidence.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-16",
+      "title": "agents: stack-doctor accepts one Docker Engine inside WSL (new laptop has no Docker Desktop)",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2965,
+      "pr": 3209,
+      "base": "87929cb89ff8",
+      "solution": "233751d22ac6",
+      "solution_subject": "Merge pull request #3209 from barrels-grenada/2965-stack-doctor-wsl",
+      "prompt": "agents: stack-doctor accepts one Docker Engine inside WSL (new laptop has no Docker Desktop)\n\n## Why\n\nFrom 7 Dec 2026 the owner's main development and agent machine is a new laptop running WSL Ubuntu 26.04 with **Docker Engine 29 installed inside WSL and no Docker Desktop**, to match the cloud servers. `.claude/skills/stack-doctor` still treats Docker Desktop as the only valid daemon: `SKILL.md` says \"on the host, Docker Desktop is THE daemon; the native dockerd was deliberately disabled\", and `scripts/check.sh` warns when the context is not Docker Desktop and when a native dockerd is active.\n\nThe original incident was **two** daemons at once (split-brain). The rule that matters is one engine.\n\n## Change\n\n- `check.sh`: pass when exactly one engine answers (Docker Desktop **or** a native dockerd); fail when both are present (a running native dockerd while the context points at Docker Desktop, or the reverse). Report which engine and its server version.\n- `SKILL.md`: say \"exactly one Docker engine\"; native Docker Engine in WSL is the expected setup on the new laptop.\n- Update `scripts/guardrails/stack-doctor.test.mjs` for the new cases.\n\nSkill change: owner-merge after the security-reviewer pass, per AGENTS.md.\n\nThe tests run the stack doctor script and read the repository's own files; they export nothing to import.",
+      "hidden_tests": [
+        "scripts/guardrails/stack-doctor.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/guardrails/stack-doctor.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/guardrails/stack-doctor.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-17",
+      "title": "agents: guardrails:fast catches generated-doc and budget failures before push",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3144,
+      "pr": 3154,
+      "base": "f5c600fe7b0f",
+      "solution": "70ad51592d96",
+      "solution_subject": "Merge pull request #3154 from barrels-grenada/3144-guardrails-fast",
+      "prompt": "agents: guardrails:fast catches generated-doc and budget failures before push\n\n**Problem:** cheap generated-doc and guardrail checks fail only in CI, so each one costs a full CI round (20–40 minutes in the current queue). On 8–9 Dec:\n- #3131: `docs/env-reference.md` out of date;\n- #3113: an ADR citation failing `adr-index`;\n- #3116: missing portfolio map row;\n- #3112 and #3119: Codex instruction budget exceeded.\n\n**Change:** `pnpm guardrails:fast` runs in under 30 seconds and covers only the checks the staged or branch diff touches: env-reference `--check`, adr-index, api routes freshness, the portfolio map, `check-agent-config`, and blast-radius. Builders run it before every push, and the builder brief says so. Optionally, the pre-push hook calls it later; that is owner-merge.\n\n**Acceptance:** each of the four failures above is caught locally by the command, with a test fixture per check.\n\nscripts/guardrails/fast.mjs exports `CHECKS`, `envInputs`, `REPO_ROOT` and `selectFast`.",
+      "hidden_tests": [
+        "scripts/guardrails/fast.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/guardrails/fast.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/guardrails/fast.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-18",
+      "title": "ci: run only the checks a PR's changes need",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2623,
+      "pr": 2839,
+      "base": "d6fa974c85ac",
+      "solution": "832396167b07",
+      "solution_subject": "Merge pull request #2839 from barrels-grenada/2623-select-checks",
+      "prompt": "ci: run only the checks a PR's changes need\n\nPR checks take 18 minutes on average (measured 4 Dec over 22 green runs; maximum 46), even for docs-only PRs, which ran more than 40 checks.\n\n## Build (free, custom)\n- Use the same affected-package logic as `pnpm verify:changed` (`turbo --filter=...[origin/dev]`) to decide which API, web, image and e2e jobs run.\n- Required checks must stay satisfied: each skipped job reports success with a reason. The `CI Success` aggregate already exists.\n- Docs-only and single-app PRs should finish in under 5 minutes.\n\nAcceptance: a docs-only PR finishes in under 5 minutes, and a change to one web app does not run the other apps' builds. The full suite still runs on dev and staging pushes.\n\nOwner-merge: `.github/`.\n\nscripts/ci/selection-measure.mjs exports `headRuns`, `measurePullRequest`, `skippedGroups` and `summarize`.",
+      "hidden_tests": [
+        "scripts/ci/selection-measure.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/ci/selection-measure.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/ci/selection-measure.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-19",
+      "title": "agents: pr-attest skill writes the Security and Codex review lines for the exact head",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2401,
+      "pr": 2835,
+      "base": "38d56cfb025a",
+      "solution": "6eb7b02a0800",
+      "solution_subject": "Merge pull request #2835 from barrels-grenada/2401-pr-attest",
+      "prompt": "agents: pr-attest skill writes the Security and Codex review lines for the exact head\n\nAgents type the `Security review:` and `Codex review:` lines by hand on every safety-path PR and move them after every push. Add `.claude/skills/pr-attest/SKILL.md` plus a helper in `scripts/agents` that, for a PR: (1) reads the head sha; (2) runs the read-only review gate and the Codex review runner (`agents:codex-review`); (3) refuses to write a line unless the verdict is clean and names that exact 40-character head; (4) when a push is empty or only brings in dev, verifies tree equality to the last attested head before carrying a line over. Wraps `review-gate`, `review-handoff` and `review-receipt`. Skills are agent-rules paths: the PR needs the two review lines.\n\nFrom the 2 Dec 2026 audit of the agent setup (hooks, skills, role briefs, friction issues) and web research. Parent: #2399.\n\nscripts/agents/attest.mjs exports `EXIT`, `parseArgs`, `reviewLine`, `rewriteBody` and `run`; review-lines.mjs exports `codeReviews` and `securityReviews`.",
+      "hidden_tests": [
+        "scripts/agents/attest.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/attest.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/attest.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-20",
+      "title": "guardrail: catalogue install values match the PWAs on disk",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2607,
+      "pr": 2834,
+      "base": "5aabcea7d501",
+      "solution": "037f4a5435d8",
+      "solution_subject": "Merge pull request #2834 from barrels-grenada/2607-catalogue-guard",
+      "prompt": "guardrail: catalogue install values match the PWAs on disk\n\nRemainder of #2592, left out of its PR on purpose.\n\n1. Replace the `parseDetails().size > 30` floor in `scripts/guardrails/app-waitlist-parity.test.mjs` with a comparison against the `PublicAppId` set from the statuses file.\n2. Check `install` against disk for every catalogue entry. Today shop-keeper has `install: \"open\"`, but `apps/pwa/shopkeeper` has a web manifest, so the check would fail the real tree. Decide the catalogue value first: Shop Keeper is a business app, and the 4 Dec owner decision says business apps push installing, which points to `install: \"pwa\"`. Then add the check.\n\nAcceptance: a fixture fails for each drift case, and the real tree passes.\n\nThe test reads the repository's catalogue and app files and runs the install check; it exports nothing to import.",
+      "hidden_tests": [
+        "scripts/guardrails/catalogue-install.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/guardrails/catalogue-install.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 1,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/guardrails/catalogue-install.test.mjs"
           }
         ]
       }

@@ -13,6 +13,7 @@ import { accountPageHref } from "@/lib/account-links";
 import {
   continuePath,
   type HandoffRequest,
+  type HandoffResult,
   parseHandoffRequest,
   pkceFromQuery,
   startHandoff,
@@ -56,6 +57,243 @@ function Notice({ title, children }: { title: string; children: string }) {
   );
 }
 
+const PRIMARY_BUTTON =
+  "bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium";
+
+/** The public client's PKCE fields, carried only when both are present. */
+function PkceFields({ request }: { request: HandoffRequest }) {
+  if (!(request.codeChallenge && request.redirectUri)) return null;
+  return (
+    <>
+      <input
+        name="code_challenge"
+        type="hidden"
+        value={request.codeChallenge}
+      />
+      <input name="code_challenge_method" type="hidden" value="S256" />
+      <input name="redirect_uri" type="hidden" value={request.redirectUri} />
+    </>
+  );
+}
+
+/** `prompt=login`: never issue a code on the live session. No "Continue" button. */
+function SignInAgainScreen({ request }: { request: HandoffRequest }) {
+  return (
+    <AuthShell>
+      <AuthHeading title="Sign in again to continue">
+        You signed out of this app on this phone. Sign in with your Barrels
+        account again to open it.
+      </AuthHeading>
+      <form action={signInAgain} className="grid gap-3">
+        <input name="app" type="hidden" value={request.app} />
+        <input name="state" type="hidden" value={request.state} />
+        <input name="prompt" type="hidden" value="login" />
+        <PkceFields request={request} />
+        <button className={PRIMARY_BUTTON} type="submit">
+          Sign in again
+        </button>
+      </form>
+    </AuthShell>
+  );
+}
+
+/** The name shown on "Continue as"; only a dead session means "sign in". */
+async function accountDisplayName(
+  sessionToken: string,
+  request: HandoffRequest
+): Promise<string> {
+  try {
+    const { user } = await exchangeSessionForAccessToken(sessionToken);
+    return user.full_name.trim() || user.email;
+  } catch (error) {
+    // Only a dead session means "sign in"; an outage must not look like one.
+    if (isAuthApiError(error) && error.status === 401) {
+      redirect(signInPath(request));
+    }
+    throw error;
+  }
+}
+
+function ContinueAsScreen({
+  appKey,
+  name,
+  request,
+}: {
+  appKey: NonNullable<ReturnType<typeof frontDoorKey>>;
+  name: string;
+  request: HandoffRequest;
+}) {
+  return (
+    <AuthShell>
+      <AppIdentity appKey={appKey} />
+      <AuthHeading title={`Continue as ${name}`}>
+        Open {FRONT_DOOR_APPS[appKey].label} with this Barrels account, or use a
+        different one.
+      </AuthHeading>
+      <form action={continueAsAccount} className="grid gap-3">
+        <input name="app" type="hidden" value={request.app} />
+        <input name="state" type="hidden" value={request.state} />
+        <input
+          name="code_challenge"
+          type="hidden"
+          value={request.codeChallenge}
+        />
+        <input name="code_challenge_method" type="hidden" value="S256" />
+        <input name="redirect_uri" type="hidden" value={request.redirectUri} />
+        <button className={PRIMARY_BUTTON} type="submit">
+          Continue as {name}
+        </button>
+      </form>
+      <form action={signInAgain} className="grid gap-3">
+        <input name="app" type="hidden" value={request.app} />
+        <input name="state" type="hidden" value={request.state} />
+        <input
+          name="code_challenge"
+          type="hidden"
+          value={request.codeChallenge}
+        />
+        <input name="code_challenge_method" type="hidden" value="S256" />
+        <input name="redirect_uri" type="hidden" value={request.redirectUri} />
+        <button
+          className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
+          type="submit"
+        >
+          Use another account
+        </button>
+      </form>
+    </AuthShell>
+  );
+}
+
+function MfaEnrolScreen() {
+  return (
+    <AuthShell>
+      <AuthHeading title="Set up two-step verification">
+        Barrels staff tools need an authenticator. Set it up, save recovery
+        codes, then sign in again with your code.
+      </AuthHeading>
+      <a className="text-sm underline" href={accountPageHref("/security")}>
+        Open account security
+      </a>
+    </AuthShell>
+  );
+}
+
+function MfaSignInScreen({ request }: { request: HandoffRequest }) {
+  return (
+    <AuthShell>
+      <AuthHeading title="Confirm your two-step sign-in">
+        You signed in without your authenticator code. Sign in again using your
+        authenticator or a saved recovery code, or confirm with your passkey.
+      </AuthHeading>
+      <div className="grid gap-3">
+        <a
+          className="text-sm underline"
+          href={`/second-step?${new URLSearchParams({ returnTo: continuePath(request) })}`}
+        >
+          Use your passkey or a recovery code
+        </a>
+        <a className="text-sm underline" href={signInPath(request, true)}>
+          Sign in again
+        </a>
+      </div>
+    </AuthShell>
+  );
+}
+
+function UnavailableScreen({ request }: { request: HandoffRequest }) {
+  return (
+    <AuthShell>
+      <AuthHeading title="This app is not set up for Barrels sign-in yet">
+        This is not something you did wrong, and signing in again will not fix
+        it. The app you tried to open has not been connected to Barrels sign-in
+        yet. Email {BARRELS_SUPPORT_EMAIL} and tell us which app you were
+        opening ({request.app}).
+      </AuthHeading>
+      <div className="grid grid-cols-2 gap-3">
+        <a
+          className="border-border hover:bg-muted inline-flex h-11 items-center justify-center rounded-lg border text-sm font-medium"
+          href="/"
+        >
+          Go to your account
+        </a>
+        <form action={signOutAction}>
+          <button
+            className="border-border hover:bg-muted h-11 w-full rounded-lg border text-sm font-medium"
+            type="submit"
+          >
+            Sign out
+          </button>
+        </form>
+      </div>
+    </AuthShell>
+  );
+}
+
+function JoinScreen({
+  label,
+  request,
+}: {
+  label: string;
+  request: HandoffRequest;
+}) {
+  return (
+    <AuthShell>
+      <AuthHeading title={`Join ${label}?`}>
+        {`An administrator approves access to ${label}. Join to send your request.`}
+      </AuthHeading>
+      <form action={joinApp} className="grid grid-cols-2 gap-3">
+        <input name="app" type="hidden" value={request.app} />
+        <input name="state" type="hidden" value={request.state} />
+        <PkceFields request={request} />
+        <a
+          className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
+          href="/"
+        >
+          Not now
+        </a>
+        <button className={PRIMARY_BUTTON} type="submit">
+          Join {label}
+        </button>
+      </form>
+    </AuthShell>
+  );
+}
+
+function HandoffResultScreen({
+  request,
+  result,
+}: {
+  request: HandoffRequest;
+  result: Exclude<HandoffResult, { kind: "redirect" | "sign-in" | "reauth" }>;
+}) {
+  switch (result.kind) {
+    case "mfa-enrol":
+      return <MfaEnrolScreen />;
+    case "mfa-sign-in":
+      return <MfaSignInScreen request={request} />;
+    case "unavailable":
+      return <UnavailableScreen request={request} />;
+    case "pending":
+      return (
+        <Notice title={`Waiting for approval to use ${result.label}`}>
+          Your request was sent. You can sign in once an administrator approves
+          it.
+        </Notice>
+      );
+    case "denied":
+      return (
+        <Notice title={`You don't have access to ${result.label}`}>
+          Ask an administrator to give your account access, then try again.
+        </Notice>
+      );
+    case "join":
+      return <JoinScreen label={result.label} request={request} />;
+    default:
+      return null;
+  }
+}
+
 /**
  * Single sign-on (ADR-0017): an app sent the browser here. If the account is
  * signed in, hand off straight back; otherwise sign in first.
@@ -82,42 +320,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
 
   // The app asked for a fresh credential (`prompt=login`, after its sign-out on a
   // shared phone): never issue a code on this live session. No "Continue" button.
-  if (request.promptLogin) {
-    return (
-      <AuthShell>
-        <AuthHeading title="Sign in again to continue">
-          You signed out of this app on this phone. Sign in with your Barrels
-          account again to open it.
-        </AuthHeading>
-        <form action={signInAgain} className="grid gap-3">
-          <input name="app" type="hidden" value={request.app} />
-          <input name="state" type="hidden" value={request.state} />
-          <input name="prompt" type="hidden" value="login" />
-          {request.codeChallenge && request.redirectUri ? (
-            <>
-              <input
-                name="code_challenge"
-                type="hidden"
-                value={request.codeChallenge}
-              />
-              <input name="code_challenge_method" type="hidden" value="S256" />
-              <input
-                name="redirect_uri"
-                type="hidden"
-                value={request.redirectUri}
-              />
-            </>
-          ) : null}
-          <button
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium"
-            type="submit"
-          >
-            Sign in again
-          </button>
-        </form>
-      </AuthShell>
-    );
-  }
+  if (request.promptLogin) return <SignInAgainScreen request={request} />;
 
   // A new Terms or Privacy Notice version shows the one "Agree" screen first, then
   // comes back here (#3419).
@@ -143,68 +346,8 @@ export default async function ContinuePage({ searchParams }: PageProps) {
     request.codeChallenge &&
     !confirmed
   ) {
-    let name: string;
-    try {
-      const { user } = await exchangeSessionForAccessToken(sessionToken);
-      name = user.full_name.trim() || user.email;
-    } catch (error) {
-      // Only a dead session means "sign in"; an outage must not look like one.
-      if (isAuthApiError(error) && error.status === 401) {
-        redirect(signInPath(request));
-      }
-      throw error;
-    }
-    return (
-      <AuthShell>
-        <AppIdentity appKey={appKey} />
-        <AuthHeading title={`Continue as ${name}`}>
-          Open {FRONT_DOOR_APPS[appKey].label} with this Barrels account, or use
-          a different one.
-        </AuthHeading>
-        <form action={continueAsAccount} className="grid gap-3">
-          <input name="app" type="hidden" value={request.app} />
-          <input name="state" type="hidden" value={request.state} />
-          <input
-            name="code_challenge"
-            type="hidden"
-            value={request.codeChallenge}
-          />
-          <input name="code_challenge_method" type="hidden" value="S256" />
-          <input
-            name="redirect_uri"
-            type="hidden"
-            value={request.redirectUri}
-          />
-          <button
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium"
-            type="submit"
-          >
-            Continue as {name}
-          </button>
-        </form>
-        <form action={signInAgain} className="grid gap-3">
-          <input name="app" type="hidden" value={request.app} />
-          <input name="state" type="hidden" value={request.state} />
-          <input
-            name="code_challenge"
-            type="hidden"
-            value={request.codeChallenge}
-          />
-          <input name="code_challenge_method" type="hidden" value="S256" />
-          <input
-            name="redirect_uri"
-            type="hidden"
-            value={request.redirectUri}
-          />
-          <button
-            className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
-            type="submit"
-          >
-            Use another account
-          </button>
-        </form>
-      </AuthShell>
-    );
+    const name = await accountDisplayName(sessionToken, request);
+    return <ContinueAsScreen appKey={appKey} name={name} request={request} />;
   }
 
   // A self-service app needs no question: the API hands the code over and the
@@ -213,124 +356,8 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const result = await startHandoff(request, sessionToken);
   if (result.kind === "redirect") redirect(result.url);
   if (result.kind === "sign-in") redirect(signInPath(request));
-  switch (result.kind) {
-    case "mfa-enrol":
-      return (
-        <AuthShell>
-          <AuthHeading title="Set up two-step verification">
-            Barrels staff tools need an authenticator. Set it up, save recovery
-            codes, then sign in again with your code.
-          </AuthHeading>
-          <a className="text-sm underline" href={accountPageHref("/security")}>
-            Open account security
-          </a>
-        </AuthShell>
-      );
-    case "mfa-sign-in":
-      return (
-        <AuthShell>
-          <AuthHeading title="Confirm your two-step sign-in">
-            You signed in without your authenticator code. Sign in again using
-            your authenticator or a saved recovery code, or confirm with your
-            passkey.
-          </AuthHeading>
-          <div className="grid gap-3">
-            <a
-              className="text-sm underline"
-              href={`/second-step?${new URLSearchParams({ returnTo: continuePath(request) })}`}
-            >
-              Use your passkey or a recovery code
-            </a>
-            <a className="text-sm underline" href={signInPath(request, true)}>
-              Sign in again
-            </a>
-          </div>
-        </AuthShell>
-      );
-    case "unavailable":
-      return (
-        <AuthShell>
-          <AuthHeading title="This app is not set up for Barrels sign-in yet">
-            This is not something you did wrong, and signing in again will not
-            fix it. The app you tried to open has not been connected to Barrels
-            sign-in yet. Email {BARRELS_SUPPORT_EMAIL} and tell us which app you
-            were opening ({request.app}).
-          </AuthHeading>
-          <div className="grid grid-cols-2 gap-3">
-            <a
-              className="border-border hover:bg-muted inline-flex h-11 items-center justify-center rounded-lg border text-sm font-medium"
-              href="/"
-            >
-              Go to your account
-            </a>
-            <form action={signOutAction}>
-              <button
-                className="border-border hover:bg-muted h-11 w-full rounded-lg border text-sm font-medium"
-                type="submit"
-              >
-                Sign out
-              </button>
-            </form>
-          </div>
-        </AuthShell>
-      );
-    case "pending":
-      return (
-        <Notice title={`Waiting for approval to use ${result.label}`}>
-          Your request was sent. You can sign in once an administrator approves
-          it.
-        </Notice>
-      );
-    case "denied":
-      return (
-        <Notice title={`You don't have access to ${result.label}`}>
-          Ask an administrator to give your account access, then try again.
-        </Notice>
-      );
-    case "join":
-      return (
-        <AuthShell>
-          <AuthHeading title={`Join ${result.label}?`}>
-            {`An administrator approves access to ${result.label}. Join to send your request.`}
-          </AuthHeading>
-          <form action={joinApp} className="grid grid-cols-2 gap-3">
-            <input name="app" type="hidden" value={request.app} />
-            <input name="state" type="hidden" value={request.state} />
-            {request.codeChallenge && request.redirectUri ? (
-              <>
-                <input
-                  name="code_challenge"
-                  type="hidden"
-                  value={request.codeChallenge}
-                />
-                <input
-                  name="code_challenge_method"
-                  type="hidden"
-                  value="S256"
-                />
-                <input
-                  name="redirect_uri"
-                  type="hidden"
-                  value={request.redirectUri}
-                />
-              </>
-            ) : null}
-            <a
-              className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
-              href="/"
-            >
-              Not now
-            </a>
-            <button
-              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium"
-              type="submit"
-            >
-              Join {result.label}
-            </button>
-          </form>
-        </AuthShell>
-      );
-    default:
-      return null;
-  }
+  // Staff tools and the scanner never open on an old sign-in (ADR-0086 f): sign in
+  // again, then this page runs again on the new session and the code is issued.
+  if (result.kind === "reauth") redirect(signInPath(request, true));
+  return <HandoffResultScreen request={request} result={result} />;
 }

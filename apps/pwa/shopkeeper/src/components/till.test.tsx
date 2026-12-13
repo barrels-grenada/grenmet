@@ -1028,6 +1028,7 @@ const NOTHING_CHARGED = /nothing was charged/u;
 const STILL_CHECKING = /Still checking the last sale/u;
 const CLOSED_APP = /If you close the app before this is settled/u;
 const CHARGE_BREAD = /Charge XCD 4.00 \(1 items\)/u;
+const TOKEN_WORDS = /token|bearer/iu;
 const CHECKING = /Checking whether this sale was recorded/u;
 const TOO_MANY = /Too many tries/u;
 const NO_PRODUCTS_YET = /Products have not loaded yet/u;
@@ -1090,7 +1091,7 @@ describe("the server decides after a send may have left", () => {
     expect(
       screen.getByRole("button", { name: "Switch business" })
     ).toBeDisabled();
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     expect(await screen.findByText(NO_RECORD)).toBeVisible();
@@ -1111,7 +1112,7 @@ describe("the server decides after a send may have left", () => {
     expect(screen.getByText("Receipt 7")).toBeVisible();
     // The sale was never changed, so the receipt carries no note.
     expect(screen.queryByText(RECEIPT_MAY_DIFFER)).toBeNull();
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
     expect(
       screen.getByRole("button", { name: "Switch business" })
     ).toBeEnabled();
@@ -1214,7 +1215,7 @@ describe("the server decides after a send may have left", () => {
     expect(bodies).toHaveLength(2);
     expect(bodies[1].id).toBe(bodies[0].id);
     expect(bodies[1].tendered_minor).toBe(2000);
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
     expect(
       screen.getByRole("button", { name: "Switch business" })
     ).toBeEnabled();
@@ -1247,7 +1248,7 @@ describe("the server decides after a send may have left", () => {
     await screen.findByText(CHECKING);
     await waitFor(() =>
       expect(
-        JSON.parse(window.sessionStorage.getItem(ATTEMPT_KEY) ?? "{}").body
+        JSON.parse(window.localStorage.getItem(ATTEMPT_KEY) ?? "{}").body
           ?.tendered_minor
       ).toBe(2000)
     );
@@ -1301,7 +1302,7 @@ describe("the server decides after a send may have left", () => {
       await screen.findByRole("button", { name: "Check again" })
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
     second.unmount();
 
     // Signed in again: the stored sale is checked and found.
@@ -1351,11 +1352,11 @@ describe("the server decides after a send may have left", () => {
     const out = await screen.findByRole("button", { name: START_NEW });
     fireEvent.click(out);
     // A confirmation comes first; nothing is forgotten yet.
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "Yes, start a new sale" })
     );
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
     expect(await screen.findByRole("alert")).toBeVisible();
   });
 
@@ -1469,7 +1470,7 @@ describe("the server decides after a send may have left", () => {
     expect(await screen.findByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
   });
 
-  it("keeps the lock in memory when sessionStorage refuses a write", async () => {
+  it("keeps the lock in memory when storage refuses a write", async () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");
     });
@@ -1504,7 +1505,7 @@ describe("the server decides after a send may have left", () => {
       expect(
         screen.getByRole("button", { name: "Complete sale" })
       ).toBeEnabled();
-      expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+      expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
     }
   );
 
@@ -1543,6 +1544,75 @@ describe("the server decides after a send may have left", () => {
     expect(await screen.findByText(NO_RECORD)).toBeVisible();
   });
 
+  it("survives an app restart: restored from localStorage, nothing in sessionStorage, no token", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () => json(503, { detail: "down" }),
+    });
+    const first = openTill();
+    await pay();
+    await screen.findByRole("button", { name: "Check again" });
+    const stored = window.localStorage.getItem(ATTEMPT_KEY) ?? "";
+    expect(stored).not.toBe("");
+    expect(stored).not.toMatch(TOKEN_WORDS);
+    first.unmount();
+    // A closed app: the tab's sessionStorage is gone, localStorage stays.
+    window.sessionStorage.clear();
+    openTill();
+    expect(await screen.findByText(CHECKING)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
+  });
+
+  it("drops a stored sale older than 24 hours and keeps one just under", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () => json(503, { detail: "down" }),
+    });
+    const first = openTill();
+    await pay();
+    await screen.findByRole("button", { name: "Check again" });
+    const stored = JSON.parse(window.localStorage.getItem(ATTEMPT_KEY) ?? "{}");
+    first.unmount();
+
+    const hour = 3_600_000;
+    window.localStorage.setItem(
+      ATTEMPT_KEY,
+      JSON.stringify({ ...stored, savedAt: Date.now() - 23 * hour })
+    );
+    const young = openTill();
+    expect(await screen.findByText(CHECKING)).toBeVisible();
+    young.unmount();
+
+    window.localStorage.setItem(
+      ATTEMPT_KEY,
+      JSON.stringify({ ...stored, savedAt: Date.now() - 25 * hour })
+    );
+    openTill();
+    expect(await screen.findByText("Favourites")).toBeVisible();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
+  });
+
+  it("drops a stored sale with no save time", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () => json(503, { detail: "down" }),
+    });
+    const first = openTill();
+    await pay();
+    await screen.findByRole("button", { name: "Check again" });
+    const { savedAt: _omit, ...legacy } = JSON.parse(
+      window.localStorage.getItem(ATTEMPT_KEY) ?? "{}"
+    );
+    first.unmount();
+    window.localStorage.setItem(ATTEMPT_KEY, JSON.stringify(legacy));
+    openTill();
+    expect(await screen.findByText("Favourites")).toBeVisible();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
+  });
+
   it("is not restored for another person and is dropped when it is not valid", async () => {
     routeFetch({
       ...catalogueRoutes(),
@@ -1552,11 +1622,11 @@ describe("the server decides after a send may have left", () => {
     const first = openTill();
     await pay();
     await screen.findByRole("button", { name: "Check again" });
-    const stored = window.sessionStorage.getItem(ATTEMPT_KEY) ?? "";
+    const stored = window.localStorage.getItem(ATTEMPT_KEY) ?? "";
     first.unmount();
 
-    window.sessionStorage.clear();
-    window.sessionStorage.setItem(
+    window.localStorage.clear();
+    window.localStorage.setItem(
       `shopkeeper.sale.00000000-0000-4000-8000-000000000000.${SHOP.id}`,
       stored
     );
@@ -1569,10 +1639,10 @@ describe("the server decides after a send may have left", () => {
 
     const broken = JSON.parse(stored);
     broken.body.lines[0].quantity = 0;
-    window.sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify(broken));
+    window.localStorage.setItem(ATTEMPT_KEY, JSON.stringify(broken));
     openTill();
     expect(await screen.findByText("Favourites")).toBeVisible();
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
   });
 });
 
@@ -1604,7 +1674,7 @@ describe("a void that may have left", () => {
     openTill();
     await startVoid();
     expect(await screen.findByText("Takings today")).toBeVisible();
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.length).toBe(0);
   });
 
   it("stays locked while the check fails, then allows a retry with the same id once the sale is found unvoided", async () => {
@@ -1683,7 +1753,7 @@ describe("a void that may have left", () => {
       expect(countCalls(spy, `GET /api/v1/commerce/org/sales/${SALE_ID}`)).toBe(
         1
       );
-      expect(window.sessionStorage.length).toBe(1);
+      expect(window.localStorage.length).toBe(1);
     }
   );
 
@@ -1698,6 +1768,33 @@ describe("a void that may have left", () => {
     await startVoid();
     expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps a void in flight across an app restart (localStorage, no token)", async () => {
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([receipt()], 2900)),
+      [VOID_PATH]: lost,
+      [`GET /api/v1/commerce/org/sales/${SALE_ID}`]: () =>
+        json(503, { detail: "down" }),
+    });
+    const first = openTill();
+    await startVoid();
+    await screen.findByRole("button", { name: "Check again" });
+    const keys = Object.keys(window.localStorage).filter((key) =>
+      key.startsWith("shopkeeper.void.")
+    );
+    expect(keys).toHaveLength(1);
+    expect(window.localStorage.getItem(keys[0] ?? "")).not.toMatch(TOKEN_WORDS);
+    first.unmount();
+    // A closed app: the tab's sessionStorage is gone, localStorage stays.
+    window.sessionStorage.clear();
+    openTill();
+    await tap("Today");
+    fireEvent.click(await screen.findByRole("button", { name: RECEIPT_7 }));
+    expect(await screen.findByText(CHECKING_VOID)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Void this sale" })).toBeNull();
+    expect(countCalls(spy, VOID_PATH)).toBe(1);
   });
 
   it("keeps the reason through a failed check, and drops it when the void is found", async () => {
@@ -1817,7 +1914,7 @@ describe("a new sale while an old check is still on its way", () => {
     await waitFor(() => expect(screen.queryByText(STILL_CHECKING)).toBeNull());
     expect(screen.queryByText("Sale recorded.")).toBeNull();
     expect(screen.getByRole("heading", { name: "Cash" })).toBeVisible();
-    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back to basket" }));
     expect(
       await screen.findByRole("button", { name: CHARGE_BREAD })

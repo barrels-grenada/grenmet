@@ -23,6 +23,10 @@ export const hrCreateLeaveRequestStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrCreateLeaveRequestStatus409Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrCreateLeaveRequestStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -35,6 +39,7 @@ export const hrCreateLeaveRequestErrorSchema = z.union([
   hrCreateLeaveRequestStatus400Schema,
   hrCreateLeaveRequestStatus401Schema,
   hrCreateLeaveRequestStatus403Schema,
+  hrCreateLeaveRequestStatus409Schema,
   hrCreateLeaveRequestStatus422Schema,
 ]);
 

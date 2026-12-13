@@ -5,7 +5,7 @@
 // - The session token lives in localStorage under one key (ADR-0086, owner
 //   decision 11 Dec 2026: not tab-close), so a reload or a restart of the
 //   home-screen app keeps the person signed in. The server ends it at its
-//   limits (Shop Keeper keeps the 12-hour cap for now, #3750), and every
+//   limits (Shop Keeper: 24 hours at most, 4 idle, #3630), and every
 //   refresh replaces it.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
@@ -20,6 +20,7 @@ import {
 } from "@barrelsgd/api-client";
 import { invalidResponse, isHttpError, sessionEnded } from "@/lib/problems";
 import { reportError } from "@/lib/report-error";
+import { clearSaleAttempts } from "@/lib/sale-attempt";
 
 /** The only localStorage key for the session token. */
 export const SESSION_STORAGE_KEY = "shopkeeper.session";
@@ -41,6 +42,9 @@ const LOGOUT_TIMEOUT_MS = 10_000;
 /** The part of Web Storage the session needs; tests pass a Map-backed fake. */
 export interface SessionStorageLike {
   getItem: (key: string) => string | null;
+  /** Optional: only the sign-out sweep of stored sales needs to list keys. */
+  key?: (index: number) => string | null;
+  readonly length?: number;
   removeItem: (key: string) => void;
   setItem: (key: string, value: string) => void;
 }
@@ -285,6 +289,8 @@ export class ShopSession {
       reportError(error, "shopkeeper-sign-out");
     } finally {
       this.clear();
+      // A shared phone keeps nothing of the last person's sale (#3778).
+      clearSaleAttempts(this.storage);
       try {
         this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
       } catch (error) {
@@ -384,6 +390,13 @@ export class ShopSession {
     const hadSession = this.token !== null;
     const reason: EndReason = this.refreshMayBeLost ? "dropped" : "expired";
     this.clear();
+    // The server ended it (idle, day cap, or a lost refresh answer): the next person on a
+    // shared phone must not get a one-tap "Continue as <previous person>" (#3630).
+    try {
+      this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+    } catch (error) {
+      reportError(error, "shopkeeper-storage");
+    }
     if (hadSession) {
       for (const listener of this.listeners) {
         listener(reason);

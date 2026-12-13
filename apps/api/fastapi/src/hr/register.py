@@ -43,6 +43,15 @@ DOMAIN = Domain(
     permissions=(
         # HR — employment & profile
         PermissionDef("hr.employment.manage", "Manage employment records"),
+        # Split from hr.employment.manage (#3424, D3); every holder gets them.
+        PermissionDef(
+            "hr.employment.transfer",
+            "Move a person to another department (ends their roles there; needs hr.employment.manage too)",
+        ),
+        PermissionDef(
+            "hr.employment.end",
+            "End or pause employment: set, move or clear an end date, or change the status (needs hr.employment.manage too)",
+        ),
         # Split from user.manage (#3424, D2); copies its risk.
         PermissionDef(
             "hr.departments.manage",
@@ -68,6 +77,11 @@ DOMAIN = Domain(
         # HR — roster
         PermissionDef("roster.view", "View rosters"),
         PermissionDef("roster.manage", "Create and manage rosters"),
+        # Split from roster.manage (#3424, D4); every holder gets them.
+        PermissionDef(
+            "roster.period.publish", "Publish a draft roster period to staff"
+        ),
+        PermissionDef("roster.period.close", "Close a published roster period"),
         PermissionDef("roster.import", "Import rosters from CSV"),
         PermissionDef("roster.rules.manage", "Edit roster rules and union coverage"),
         # HR — timesheet

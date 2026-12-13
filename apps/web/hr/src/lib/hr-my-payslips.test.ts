@@ -17,11 +17,10 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 const URL_READ = "http://localhost:8000/api/v1/hr/payroll/me/payslips";
-const LIST = { data: [] };
 
 const server = setupServer();
 let seen: Request[] = [];
-let reply: () => Response = () => HttpResponse.json(LIST);
+let reply: () => Response = () => HttpResponse.json({ data: [] });
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => {
@@ -35,7 +34,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers();
   seen = [];
-  reply = () => HttpResponse.json(LIST);
+  reply = () => HttpResponse.json({ data: [] });
   vi.mocked(reportError).mockClear();
 });
 afterAll(() => server.close());
@@ -46,35 +45,18 @@ function problem(status: number) {
 }
 
 describe("loadMyPayslips", () => {
-  it("reads the caller's own records with the bearer token", async () => {
+  it("reads the caller's own payslips with the bearer token", async () => {
     const load = await loadMyPayslips("tok-1");
-    expect(load).toMatchObject({ ok: true });
+    expect(load).toMatchObject({ ok: true, list: { data: [] } });
     expect(seen[0]?.headers.get("authorization")).toBe("Bearer tok-1");
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("maps 403 to not-granted without reporting", async () => {
+  it("maps 403 (no permission or no two-step session) to not-granted without reporting", async () => {
     reply = problem(403);
     expect(await loadMyPayslips("tok-1")).toEqual({
       ok: false,
       reason: "not-granted",
-    });
-    expect(reportError).not.toHaveBeenCalled();
-  });
-
-  it("maps a two-step 403 to step-up without reporting", async () => {
-    reply = () =>
-      HttpResponse.json(
-        {
-          detail: "Sign in again with your authenticator",
-          code: "step_up_required",
-          errors: [],
-        },
-        { status: 403 }
-      );
-    expect(await loadMyPayslips("tok-1")).toEqual({
-      ok: false,
-      reason: "step-up",
     });
     expect(reportError).not.toHaveBeenCalled();
   });

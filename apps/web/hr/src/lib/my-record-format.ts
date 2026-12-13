@@ -69,3 +69,22 @@ export function employmentTypeLabel(employmentType: string | null | undefined) {
   if (!employmentType) return NOT_SET;
   return EMPLOYMENT_TYPE_LABEL[employmentType] ?? codeLabel(employmentType);
 }
+
+/**
+ * An amount held in minor units (cents) in words, such as "XCD 1,234.50". An
+ * unknown currency code falls back to the code and two decimals.
+ */
+export function formatMinorAmount(minor: number, currency: string): string {
+  const major = minor / 100;
+  try {
+    return new Intl.NumberFormat("en-GB", {
+      style: "currency",
+      currency,
+      currencyDisplay: "code",
+    })
+      .format(major)
+      .replace(/ /gu, " ");
+  } catch {
+    return `${currency} ${major.toFixed(2)}`;
+  }
+}

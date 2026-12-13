@@ -1,6 +1,10 @@
 # Passkeys for everyone: how to switch it on
 
-Owner: Barrels Grenada. Decision: #3630 (c), issue #3756, ADR-0082 decision 10.
+**Status:** Active runbook (owner actions)  
+**Owner:** Barrels Grenada engineering (operator: repository owner)  
+**Last updated:** 2026-12-13
+
+Decision: #3630 (c), issue #3756, ADR-0082 decision 10.
 
 ## What is already built
 

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { openFirstBusiness, requireTestAccount, signInToPwa } from "./pwa-app";
 import { expect, test, watchPageErrors } from "./staging";
 
@@ -22,8 +23,36 @@ const RECEIPT_HEADING = /^receipt (\S+)$/iu;
 const VOID_SALE = /^void this sale$/iu;
 const CONFIRM_VOID = /^yes, void the sale$/iu;
 const VOIDED = /this sale was voided/iu;
+const BACK_TO_TODAY = /^back to today$/iu;
+const NO_SALES = /^no sales yet today\.$/iu;
+const SALES_LOADED = /^takings today$/iu;
+// A live journey sale: "Receipt N ... 1.00", not "(voided)" and not a "(void)" receipt.
+const LIVE_JOURNEY_SALE = /^receipt \S+ (?!\()(?=.*\b1\.00\b)/iu;
+const MAX_SWEEP = 10;
 const NO_BUSINESS = /has no business set up for shop keeper/iu;
 const ERROR_BOUNDARY = /something went wrong/iu;
+
+/**
+ * Voids every live one-dollar sale listed on Today, one at a time. Used before
+ * the journey (leftovers from a failed run) and after it (best effort). Bounded,
+ * and each pass waits on the screen's own state, never on a fixed delay.
+ */
+async function voidLiveJourneySales(page: Page): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Shop Keeper" });
+  for (let pass = 0; pass < MAX_SWEEP; pass += 1) {
+    await nav.getByRole("button", { name: TODAY_TAB }).click();
+    await expect(
+      page.getByText(SALES_LOADED).or(page.getByText(NO_SALES)).first()
+    ).toBeVisible();
+    const live = page.getByRole("button", { name: LIVE_JOURNEY_SALE });
+    if ((await live.count()) === 0) return;
+    await live.first().click();
+    await page.getByRole("button", { name: VOID_SALE }).click();
+    await page.getByRole("button", { name: CONFIRM_VOID }).click();
+    await expect(page.getByText(VOIDED)).toBeVisible();
+    await page.getByRole("button", { name: BACK_TO_TODAY }).click();
+  }
+}
 
 test.describe("Shop Keeper till", {
   tag: "@journey-shopkeeper-sale",
@@ -42,6 +71,10 @@ test.describe("Shop Keeper till", {
     await openFirstBusiness(page, nav, NO_BUSINESS);
     await expect(nav.getByRole("button", { name: SELL_TAB })).toBeVisible();
 
+    // Void any live sale an earlier failed run left behind.
+    await voidLiveJourneySales(page);
+    await nav.getByRole("button", { name: SELL_TAB }).click();
+
     // A custom amount needs no catalogue, so the journey does not depend on products.
     await page.getByLabel(WHAT_IS_IT).fill("Journey test sale");
     await page.getByLabel(PRICE).fill("1.00");
@@ -50,26 +83,25 @@ test.describe("Shop Keeper till", {
     await page.getByRole("button", { name: EXACT }).click();
     await page.getByRole("button", { name: COMPLETE_SALE }).click();
 
-    await expect(page.getByText(RECORDED)).toBeVisible();
-    const receipt = page.getByRole("heading", { name: RECEIPT_HEADING });
-    await expect(receipt).toBeVisible();
-    const number = RECEIPT_HEADING.exec(
-      (await receipt.textContent()) ?? ""
-    )?.[1];
-    expect(number).toBeTruthy();
+    // From here a live sale exists: it is voided whatever happens next.
+    try {
+      await expect(page.getByText(RECORDED)).toBeVisible();
+      const receipt = page.getByRole("heading", { name: RECEIPT_HEADING });
+      await expect(receipt).toBeVisible();
+      const number = RECEIPT_HEADING.exec(
+        (await receipt.textContent()) ?? ""
+      )?.[1];
+      expect(number).toBeTruthy();
 
-    // Clean up: void the sale from Today.
-    await nav.getByRole("button", { name: TODAY_TAB }).click();
-    await page
-      .getByRole("button")
-      .filter({
-        has: page.getByText(`Receipt ${number}`, { exact: true }),
-      })
-      .click();
-    await page.getByRole("button", { name: VOID_SALE }).click();
-    await page.getByRole("button", { name: CONFIRM_VOID }).click();
-    await expect(page.getByText(VOIDED)).toBeVisible();
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
-    expect(errors).toEqual([]);
+      await voidLiveJourneySales(page);
+      await expect(
+        page.getByText(`Receipt ${number} (voided)`, { exact: true })
+      ).toBeVisible();
+      await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+      expect(errors).toEqual([]);
+    } finally {
+      // Best effort and silent: the original failure must stay the one reported.
+      await voidLiveJourneySales(page).catch(() => undefined);
+    }
   });
 });

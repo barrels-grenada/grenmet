@@ -124,10 +124,10 @@ jobs:
         run: uv sync --frozen --package fast-back --package gms-ingest
 
       - name: Run Ruff (Linter)
-        run: uv run --no-sync --package fast-back ruff check src scripts
+        run: uv run --no-sync --package fast-back ruff check src scripts tests
 
       - name: Run Ruff (Formatter Check)
-        run: uv run --no-sync --package fast-back ruff format src scripts --check
+        run: uv run --no-sync --package fast-back ruff format src scripts tests --check
 
       - name: Run mypy (Type Checker)
         run: uv run --no-sync --package fast-back mypy src

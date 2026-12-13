@@ -90,7 +90,7 @@ catalog:
 
   # HR app (apps/web/hr; owner approved 22 Nov 2026): typed forms and error boundaries.
   "@tanstack/react-form": ^1.33.6
-  react-error-boundary: ^6.1.6
+  react-error-boundary: ^6.1.7
 
   # Weather and GIS maps
   "maplibre-gl": ^6.21.0
@@ -99,10 +99,10 @@ catalog:
   "@turf/boolean-point-in-polygon": "^7.5.1"
 
   # Data fetching
-  "@tanstack/react-query": ^5.108.6
+  "@tanstack/react-query": ^5.108.7
 
   # UI
-  lucide-react: ^1.88.0
+  lucide-react: ^1.89.0
 
   # Brand marks for the GMS footer social links (CC0). Pinned exactly.
   simple-icons: 16.40.0
@@ -114,7 +114,7 @@ catalog:
   sonner: "^2.0.8"
   recharts: "^3.11.3"
   vaul: "^1.1.2"
-  react-resizable-panels: "^4.27.1"
+  react-resizable-panels: "^4.27.2"
   input-otp: "^1.5.0"
   qrcode: "^1.5.4"
   "@types/qrcode": "^1.5.6"
@@ -185,7 +185,7 @@ catalog:
   "react-day-picker": "^10.0.2"
 
   # Error tracking
-  "@sentry/nextjs": ^11.23.0
+  "@sentry/nextjs": ^11.24.0
 
   # Next.js on Cloudflare Workers (ADR-0073 phase 2, #2652). Owner approved
   # 9 Dec 2026. Exact versions, each at least two weeks old when added, except
@@ -198,8 +198,8 @@ catalog:
   "@simplewebauthn/browser": ^14.0.0
 
   # Analytics
-  "posthog-js": ^1.457.11
-  "posthog-node": ^6.7.0
+  "posthog-js": ^1.457.14
+  "posthog-node": ^6.8.2
 
   # Testing
   vitest: ^5.1.2

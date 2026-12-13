@@ -277,4 +277,24 @@ describe("VanSession after another instance signed out", () => {
     expect(countCalls(spy, REFRESH)).toBe(1);
     expect(session.hasSession()).toBe(true);
   });
+
+  it("still refreshes from memory after a sign-out when the next sign-in cannot be stored", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    routeFetch({ [LOGOUT]: () => json(200, {}) });
+    await session.signOut();
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-2" })));
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-3" })),
+    });
+
+    await session.refresh(null);
+
+    expect(countCalls(spy, REFRESH)).toBe(1);
+    expect(session.hasSession()).toBe(true);
+  });
 });

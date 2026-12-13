@@ -353,6 +353,7 @@ export class VanSession {
   private clear(): void {
     this.epoch += 1;
     this.token = null;
+    this.persisted = false;
     this.access = null;
     this.email = null;
     this.pending = null;

@@ -600,6 +600,27 @@ async def _code_request_allowed(client_ip: str | None, mailbox_key: str) -> bool
     return await email_code_send_limit.allow(mailbox_key)
 
 
+class OwnPagesSignInRetiredError(AppException):
+    """410: a phone app's own email-code sign-in was removed (ADR-0086 step 5)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This sign-in has moved. Update the app and sign in with your Barrels account.",
+            410,
+        )
+
+
+def _require_own_pages_sign_in(app: AppDefinition) -> None:
+    """Refuse a phone app's own email-code routes once the setting is off.
+
+    Public clients now sign in through the handoff (ADR-0086). Checked before the
+    method, the limits and the code store, so a refused call sends no mail, spends no
+    code and never says whether an address exists. Confidential apps are untouched.
+    """
+    if app.public_client and not auth_settings.PUBLIC_CLIENT_EMAIL_CODE_ENABLED:
+        raise OwnPagesSignInRetiredError()
+
+
 async def email_code_start(
     *,
     session: AsyncSession,
@@ -609,6 +630,7 @@ async def email_code_start(
     agreement: terms.Agreement | None = None,
 ) -> Message:
     """Send a code. New addresses get an account only after verifying it."""
+    _require_own_pages_sign_in(app)
     require_method(app, "email_code")
     email = str(body.email).lower()
     # Past any limit the reply is the same generic one as for an unknown address,
@@ -667,6 +689,7 @@ async def email_code_verify(
     app: AppDefinition,
     body: AppEmailCodeVerify,
 ) -> SessionLoginResponse:
+    _require_own_pages_sign_in(app)
     require_method(app, "email_code")
     email = str(body.email).lower()
     challenge = await _verify_sign_in_code(session, app, email, body.code)

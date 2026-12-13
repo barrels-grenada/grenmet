@@ -111,6 +111,39 @@ def validate_leave_fields(
         raise HRValidationError("Travel to date must be on or after travel from date")
 
 
+async def validate_days_within_range(
+    *, session: AsyncSession, current_user: User, payload: LeaveRequestCreate
+) -> None:
+    """Refuse days requested above the working days in the range (#3725).
+
+    With a published roster covering the dates the cap is its working days
+    (``working_days_between``, less public holidays) plus the provisional
+    holiday days HR may grant on vacation. Without one it is the calendar days
+    in the range. Approvers still decide the figure within it.
+    """
+    if payload.days_requested <= 0:
+        return
+    working = await working_days_between(
+        session=session,
+        current_user=current_user,
+        start=payload.start_date,
+        end=payload.end_date,
+        leave_type=payload.leave_type,
+        department_id=payload.department_id,
+    )
+    # Without a published roster the weekday count is only a guess: a shift
+    # worker may work a weekend, so the cap is then the calendar days.
+    allowed = (
+        working.working_days + working.suggested_extra_days
+        if working.method == "roster"
+        else working.calendar_days
+    )
+    if payload.days_requested > allowed:
+        raise HRValidationError(
+            f"Days requested cannot exceed the {allowed} days available in these dates"
+        )
+
+
 async def preview_leave_request_pdf(
     *, session: AsyncSession, current_user: User, payload: LeaveRequestCreate
 ) -> bytes:
@@ -120,7 +153,10 @@ async def preview_leave_request_pdf(
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
     )
-    employment = await employment_for(session, current_user.id)
+    department = await organisations.department_for(session, payload.department_id)
+    employment = await employment_for(
+        session, current_user.id, department.organisation_id
+    )
     if not employment or employment.department_id != payload.department_id:
         raise HRPermissionDeniedError("Preview is limited to your department")
     await validate_acting_officer(
@@ -177,6 +213,9 @@ async def create_leave_request(
         session, payload.department_id, payload.acting_officer_id
     )
     await require_ready(session, current_user.id, payload.department_id)
+    await validate_days_within_range(
+        session=session, current_user=current_user, payload=payload
+    )
     credential = await session.get(StaffCredential, current_user.id)
     if (
         credential is not None
@@ -591,6 +630,7 @@ async def working_days_between(
     start: date,
     end: date,
     leave_type: LeaveType | None = None,
+    department_id: str | None = None,
 ) -> WorkingDaysPublic:
     """Working days in a range for the caller, excluding public holidays.
 
@@ -625,11 +665,12 @@ async def working_days_between(
     ).all()
     holiday_dates = {row.holiday_date for row in holiday_rows}
 
-    department_id = await session.scalar(
-        select(EmploymentRecord.department_id).where(
-            EmploymentRecord.user_id == current_user.id
+    if department_id is None:
+        department_id = await session.scalar(
+            select(EmploymentRecord.department_id).where(
+                EmploymentRecord.user_id == current_user.id
+            )
         )
-    )
     rostered: dict[date, bool] = {}
     if department_id is not None:
         assignments = await session.execute(

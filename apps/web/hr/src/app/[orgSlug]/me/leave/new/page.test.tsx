@@ -46,6 +46,7 @@ function employment(departmentId: string | null) {
     employment: {
       department_id: departmentId,
       department_name: "Forecasting",
+      leave_note_required_types: ["OTHER", "JURY_DUTY"],
     } as never,
   };
 }

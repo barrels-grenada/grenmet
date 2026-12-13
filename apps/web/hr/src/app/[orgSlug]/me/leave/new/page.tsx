@@ -143,6 +143,7 @@ async function renderBody(
     <LeaveRequestForm
       coApprovers={coApproverChoices(coApproverLoad)}
       departmentName={load.employment.department_name}
+      noteRequiredTypes={load.employment.leave_note_required_types}
       orgSlug={orgSlug}
       signature={signatureChoice(signatureLoad)}
       signatureHref={portalHref(env.GAA_ADMIN_APP_URL, SIGNATURE_PORTAL_PATH)}

@@ -29,17 +29,19 @@ def employment_complete(employment: EmploymentRecord | None) -> bool:
 
 
 async def employment_for(
-    session: AsyncSession, user_id: uuid.UUID
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    organisation_id: str | None = None,
 ) -> EmploymentRecord | None:
-    return (
-        (
-            await session.execute(
-                select(EmploymentRecord).where(EmploymentRecord.user_id == user_id)
-            )
-        )
-        .scalars()
-        .first()
-    )
+    """The person's employment record; in ``organisation_id`` when one is given.
+
+    Without an organisation a person employed in several gets an arbitrary one,
+    so a caller that knows the organisation (from a department) must pass it.
+    """
+    stmt = select(EmploymentRecord).where(EmploymentRecord.user_id == user_id)
+    if organisation_id is not None:
+        stmt = stmt.where(EmploymentRecord.organisation_id == organisation_id)
+    return (await session.execute(stmt)).scalars().first()
 
 
 async def require_ready(
@@ -61,7 +63,10 @@ async def require_ready(
     credential = await session.get(StaffCredential, user_id)
     if credential is None:
         raise AppException("Complete staff onboarding before using HR workflows", 409)
-    employment = await employment_for(session, user_id)
+    department = await session.get(Department, department_id)
+    employment = await employment_for(
+        session, user_id, department.organisation_id if department else None
+    )
     expected_department = department_id
     if (
         own_prior_department

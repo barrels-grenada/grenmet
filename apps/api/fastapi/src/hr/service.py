@@ -29,6 +29,7 @@ from src.baseline.employment_status import (
 from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.config import settings
 from src.hr.leave import ledger
+from src.hr.leave.models import NOTE_REQUIRED_LEAVE_TYPES
 from src.hr.organisations import (
     department_for,
     permitted_departments,
@@ -254,6 +255,9 @@ async def my_employment(
             HrMeLeaveBalancePublic(leave_type=leave_type, balance_days=balance)
             for leave_type, balance in sorted(balances.items())
         ],
+        leave_note_required_types=sorted(
+            NOTE_REQUIRED_LEAVE_TYPES, key=lambda leave_type: leave_type.value
+        ),
     )
 
 

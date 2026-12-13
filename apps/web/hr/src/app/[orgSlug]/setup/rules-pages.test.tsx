@@ -75,6 +75,8 @@ const HOLIDAY = {
 };
 
 const ADMINS_ONLY = /set up by HR administrators/u;
+const SHARED = /shared by every organisation/u;
+const GLOBAL_MANAGE = /across all organisations/u;
 const COULD_NOT_LOAD = /We could not load/u;
 
 const RE_0 = /Officer \(AO1/u;
@@ -156,8 +158,9 @@ describe("grades", () => {
 });
 
 describe("shift types", () => {
-  it("lists shift types with the add form", async () => {
+  it("lists shift types with the add form and says the catalogue is shared", async () => {
     render(await SetupShiftsPage(p({ orgSlug: "gaa" })));
+    expect(screen.getByText(SHARED)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: RE_3 })).toHaveAttribute(
       "href",
       "/gaa/setup/shifts/D1"
@@ -180,7 +183,8 @@ describe("shift types", () => {
       reason: "not-admin",
     });
     render(await SetupShiftsPage(p({ orgSlug: "gaa" })));
-    expect(screen.getByText(ADMINS_ONLY)).toBeInTheDocument();
+    expect(screen.getByText(GLOBAL_MANAGE)).toBeInTheDocument();
+    expect(screen.queryByText(ADMINS_ONLY)).not.toBeInTheDocument();
   });
   it("foreign slug reads nothing; edit shows the code read-only", async () => {
     render(await SetupShiftsPage(p({ orgSlug: "other" })));
@@ -190,9 +194,41 @@ describe("shift types", () => {
   });
 });
 
+describe("malformed route values", () => {
+  it("answers 404 for a malformed percent sequence in a grade id or shift code", async () => {
+    await expect(
+      SetupGradePage(p({ gradeId: "%E0%A4%A", orgSlug: "gaa" }))
+    ).rejects.toThrow();
+    await expect(
+      SetupShiftPage(p({ code: "100%", orgSlug: "gaa" }))
+    ).rejects.toThrow();
+    expect(loadOrganisationGrades).not.toHaveBeenCalled();
+    expect(loadShiftTypes).not.toHaveBeenCalled();
+  });
+  it("finds an encoded shift code", async () => {
+    render(await SetupShiftPage(p({ code: "D%31", orgSlug: "gaa" })));
+    expect(screen.getByLabelText(RE_4)).toHaveAttribute("readonly");
+  });
+  it.each(["", "0", "0000", "abc"])(
+    "does not call the API for year=%j on a holiday",
+    async (year) => {
+      render(
+        await SetupHolidayPage({
+          params: Promise.resolve({ holidayId: "h-1", orgSlug: "gaa" }),
+          searchParams: Promise.resolve({ year }),
+        })
+      );
+      for (const call of vi.mocked(loadHolidays).mock.calls) {
+        expect(call[1]).toBeGreaterThanOrEqual(2000);
+      }
+    }
+  );
+});
+
 describe("holidays", () => {
-  it("lists the year's holidays with the add form", async () => {
+  it("lists the year's holidays with the add form and says the calendar is shared", async () => {
     render(await SetupHolidaysPage(p({ orgSlug: "gaa" })));
+    expect(screen.getByText(SHARED)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: RE_5 })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Add holiday" })
@@ -212,7 +248,8 @@ describe("holidays", () => {
       reason: "not-admin",
     });
     render(await SetupHolidaysPage(p({ orgSlug: "gaa" })));
-    expect(screen.getByText(ADMINS_ONLY)).toBeInTheDocument();
+    expect(screen.getByText(GLOBAL_MANAGE)).toBeInTheDocument();
+    expect(screen.queryByText(ADMINS_ONLY)).not.toBeInTheDocument();
   });
   it("foreign slug reads nothing; edit finds the holiday by id", async () => {
     render(await SetupHolidaysPage(p({ orgSlug: "other" })));

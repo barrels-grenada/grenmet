@@ -1,6 +1,10 @@
+import type { RosterRuleSetUpdate } from "@barrelsgd/api-client";
+import type { StaffServiceFields } from "@/lib/hr-setup-baseline";
 import type { GradeFields } from "@/lib/hr-setup-grades";
 import type { HolidayFields } from "@/lib/hr-setup-holidays";
+import type { NotificationFields } from "@/lib/hr-setup-notifications";
 import type { ShiftFields } from "@/lib/hr-setup-shifts";
+import { RULE_FIELDS, type RuleField } from "@/lib/roster-rule-fields";
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -140,4 +144,214 @@ export function parseShiftForm(
       startTime: start || null,
     },
   };
+}
+
+const WORK_PATTERNS = ["ROTATION", "WEEKDAYS"] as const;
+const WORKER_TYPES = ["SHIFT", "NON_SHIFT"] as const;
+
+function ruleProblem(field: RuleField, raw: string): string | null {
+  if (raw === "") {
+    return field.optional ? null : `${field.label} is required.`;
+  }
+  if (field.kind === "time") {
+    return TIME.test(raw) ? null : `${field.label} must be a time like 08:00.`;
+  }
+  const number = Number(raw);
+  if (!Number.isFinite(number)) {
+    return `${field.label} must be a number.`;
+  }
+  if (field.kind === "int" && !(Number.isInteger(number) && number >= 1)) {
+    return `${field.label} must be a whole number of at least 1.`;
+  }
+  if (field.kind === "rate" && !(number >= 1 && number <= 10)) {
+    return `${field.label} must be between 1 and 10.`;
+  }
+  if (field.kind === "hours" && !(number >= 0 && number <= 168)) {
+    return `${field.label} must be between 0 and 168 hours.`;
+  }
+  return null;
+}
+
+/** The roster rules form. Blank optional limits switch that rule off. */
+export function parseRuleSetForm(data: FormData): Parsed<RosterRuleSetUpdate> {
+  const workPattern = WORK_PATTERNS.find(
+    (v) => v === text(data, "work_pattern")
+  );
+  const workerType = WORKER_TYPES.find((v) => v === text(data, "worker_type"));
+  if (!(workPattern && workerType)) {
+    return fail("Choose a work pattern and a kind of staff.");
+  }
+  const body: Record<string, unknown> = {
+    overtime_bands_enabled: checked(data, "overtime_bands_enabled"),
+    work_pattern: workPattern,
+    worker_type: workerType,
+  };
+  for (const field of RULE_FIELDS) {
+    const raw = text(data, field.key);
+    const problem = ruleProblem(field, raw);
+    if (problem) {
+      return fail(problem);
+    }
+    if (field.kind === "time") {
+      body[field.key] = raw;
+    } else {
+      body[field.key] = raw === "" ? null : Number(raw);
+    }
+  }
+  if (String(body.saturday_window_start) >= String(body.saturday_window_end)) {
+    return fail("The Saturday window must start before it ends.");
+  }
+  return { ok: true, value: body as unknown as RosterRuleSetUpdate };
+}
+
+const EMPLOYMENT_TYPES = [
+  "FULL_TIME",
+  "PART_TIME",
+  "CONTRACT",
+  "TEMPORARY",
+] as const;
+
+export { EMPLOYMENT_TYPES };
+
+function optionalDate(
+  data: FormData,
+  key: string,
+  label: string
+): Parsed<string | null> {
+  const value = text(data, key);
+  if (!value) {
+    return { ok: true, value: null };
+  }
+  return validDate(value)
+    ? { ok: true, value }
+    : fail(`${label} is not a valid date.`);
+}
+
+/** The staff service details form: dates, employment type and employee number. */
+export function parseServiceForm(data: FormData): Parsed<StaffServiceFields> {
+  const dates: Record<string, string | null> = {};
+  for (const [key, label] of [
+    ["start", "Start date"],
+    ["continuous", "Continuous service date"],
+    ["probationEnd", "Probation end date"],
+    ["probationDone", "Probation completed date"],
+  ] as const) {
+    const parsed = optionalDate(data, key, label);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    dates[key] = parsed.value;
+  }
+  const rawType = text(data, "employmentType");
+  const employmentType = rawType
+    ? EMPLOYMENT_TYPES.find((v) => v === rawType)
+    : null;
+  if (employmentType === undefined) {
+    return fail("Choose an employment type from the list.");
+  }
+  const employeeNumber = text(data, "employeeNumber");
+  if (employeeNumber.length > 50) {
+    return fail("Employee number is up to 50 characters.");
+  }
+  const source = text(data, "source");
+  if (source.length > 500) {
+    return fail("Where the dates come from is up to 500 characters.");
+  }
+  return {
+    ok: true,
+    value: {
+      continuousServiceDate: dates.continuous ?? null,
+      employeeNumber: employeeNumber || null,
+      employmentType,
+      probationCompletedDate: dates.probationDone ?? null,
+      probationEndDate: dates.probationEnd ?? null,
+      serviceDetailsSource: source || null,
+      startDate: dates.start ?? null,
+    },
+  };
+}
+
+const NOTIFICATION_DAYS_MAX = 365;
+
+function wholeDays(raw: string): number[] | null {
+  const parts = raw
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    return null;
+  }
+  const numbers = parts.map(Number);
+  return numbers.every(
+    (n) => Number.isInteger(n) && n >= 1 && n <= NOTIFICATION_DAYS_MAX
+  )
+    ? numbers
+    : null;
+}
+
+/**
+ * One notification's form. `keys` are the timing settings this event has
+ * (from the API); only those are read, so a form cannot add a setting.
+ */
+export function parseNotificationForm(
+  data: FormData,
+  keys: readonly (
+    | "remind_after_days"
+    | "escalate_after_days"
+    | "expiry_days_before"
+  )[],
+  emailMutable: boolean
+): Parsed<NotificationFields> {
+  const title = text(data, "title");
+  const body = text(data, "body");
+  if (title.length > 200) {
+    return fail("The title is up to 200 characters.");
+  }
+  if (body.length > 2000) {
+    return fail("The message is up to 2000 characters.");
+  }
+  const params: NotificationFields["params"] = {};
+  for (const key of keys) {
+    const days = wholeDays(text(data, key));
+    if (!days) {
+      return fail("Use whole days between 1 and 365 for each timing.");
+    }
+    if (key === "expiry_days_before") {
+      params.expiry_days_before = days;
+    } else {
+      params[key] = days[0];
+    }
+  }
+  return {
+    ok: true,
+    value: {
+      body: body || null,
+      emailEnabled: emailMutable ? checked(data, "email") : null,
+      enabled: checked(data, "enabled"),
+      params,
+      recipientRoles: text(data, "roles")
+        .split(",")
+        .map((role) => role.trim())
+        .filter(Boolean),
+      title: title || null,
+    },
+  };
+}
+
+export function parseBalanceForm(
+  data: FormData
+): Parsed<{ balance: number; leaveType: string; reason: string }> {
+  const leaveType = text(data, "leaveType");
+  const balance = Number(text(data, "balance"));
+  const reason = text(data, "reason");
+  if (!(leaveType && text(data, "balance") && Number.isFinite(balance))) {
+    return fail("Choose a leave type and enter the balance in days.");
+  }
+  if (balance < 0 || balance > 1000) {
+    return fail("The balance is between 0 and 1000 days.");
+  }
+  if (!reason || reason.length > 200) {
+    return fail("Give a reason of up to 200 characters.");
+  }
+  return { ok: true, value: { balance, leaveType, reason } };
 }

@@ -24,10 +24,22 @@ export function BackLink({
 export function SetupLoadProblem({
   noun,
   reason,
+  shared = false,
 }: {
   noun: string;
   reason: "not-admin" | "not-found" | "unavailable";
+  /** The list is shared by every organisation, so access is not per organisation. */
+  shared?: boolean;
 }) {
+  if (shared && (reason === "not-admin" || reason === "not-found")) {
+    return (
+      <p className="text-muted-foreground">
+        {noun} are shared by every organisation. Reading and changing them needs
+        the roster manager permission across all organisations, which this
+        account does not have.
+      </p>
+    );
+  }
   if (reason === "not-admin" || reason === "not-found") {
     return (
       <p className="text-muted-foreground">
@@ -39,6 +51,18 @@ export function SetupLoadProblem({
     <p className="text-muted-foreground" role="alert">
       We could not load the {noun.toLowerCase()} just now. Refresh the page to
       try again.
+    </p>
+  );
+}
+
+/** Said on screens whose data belongs to the country or every organisation, not this one. */
+export function SharedCatalogueNote({ noun }: { noun: string }) {
+  return (
+    <p className="text-muted-foreground text-sm">
+      {noun} are shared by every organisation, not just this one. Changing them
+      needs the roster manager permission across all organisations (global
+      <code> roster.manage</code>); if you only manage this organisation, a save
+      is refused.
     </p>
   );
 }

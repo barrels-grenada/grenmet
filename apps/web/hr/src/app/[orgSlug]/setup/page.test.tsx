@@ -21,6 +21,7 @@ vi.mock("@/lib/hr-staff", () => ({
   loadOrganisationStaff: vi.fn(),
 }));
 
+const STAFF_PORTAL = /staff portal/u;
 const ADMINS_ONLY = /HR setup is for HR administrators/u;
 const DEPARTMENT_COUNT = /department$/u;
 
@@ -88,6 +89,40 @@ describe("HR setup (/<orgSlug>/setup)", () => {
       "href",
       "/gaa/staff"
     );
+  });
+
+  it("links all eight sections inside this app and none to the portal", async () => {
+    vi.mocked(loadSetupDepartments).mockResolvedValue({
+      ok: true,
+      departments: [],
+    });
+    vi.mocked(loadOrganisationGrades).mockResolvedValue({
+      ok: true,
+      grades: [],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [],
+    });
+    render(await SetupPage(params("gaa")));
+
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    for (const path of [
+      "departments",
+      "grades",
+      "baseline",
+      "shifts",
+      "holidays",
+      "roster-rules",
+      "notifications",
+    ]) {
+      expect(hrefs).toContain(`/gaa/setup/${path}`);
+    }
+    expect(hrefs).toContain("/gaa/staff");
+    expect(hrefs.filter((href) => href?.startsWith("http"))).toEqual([]);
+    expect(screen.queryByText(STAFF_PORTAL)).not.toBeInTheDocument();
   });
 
   it("shows one plain sentence, and no setup, to someone who is not an HR administrator", async () => {

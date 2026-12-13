@@ -3,8 +3,13 @@ import Link from "next/link";
 import { HolidayForm } from "@/components/holiday-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { BackLink, SetupLoadProblem } from "@/components/setup-screen";
+import {
+  BackLink,
+  SetupLoadProblem,
+  SharedCatalogueNote,
+} from "@/components/setup-screen";
 import { loadHolidays } from "@/lib/hr-setup-holidays";
+import { parseYearParam } from "@/lib/route-param";
 
 export const metadata: Metadata = { title: "Holidays" };
 
@@ -16,10 +21,7 @@ interface HolidaysProps {
 }
 
 function pickYear(raw: string | undefined): number {
-  const year = Number(raw);
-  return Number.isInteger(year) && year >= 2000 && year <= 2100
-    ? year
-    : new Date().getFullYear();
+  return parseYearParam(raw) ?? new Date().getFullYear();
 }
 
 /**
@@ -61,6 +63,7 @@ export default async function SetupHolidaysPage({
       </nav>
       {load.ok ? (
         <>
+          <SharedCatalogueNote noun="Holidays" />
           <HolidayForm orgSlug={organisation.slug} />
           {load.holidays.length === 0 ? (
             <p className="text-muted-foreground">No holidays set for {year}.</p>
@@ -81,7 +84,7 @@ export default async function SetupHolidaysPage({
           )}
         </>
       ) : (
-        <SetupLoadProblem noun="Holidays" reason={load.reason} />
+        <SetupLoadProblem noun="Holidays" reason={load.reason} shared />
       )}
     </OrganisationPage>
   );

@@ -1,18 +1,16 @@
 /**
  * HR setup, regrouped by the job HR is doing (#3791). The old portal page was
  * one tab strip of eleven panels with no order; here the work is a short list
- * in the order a new organisation needs it. A section is `native` when it is
- * built in this app, otherwise `portal` and it links to the portal screen
- * (which checks access again) until it moves.
+ * in the order a new organisation needs it. Every section is built in this app.
+ * The remaining portal-only tools (approval policies, opening-balance import,
+ * union coverage, notification snoozes) are listed on the Advanced page.
  */
 export interface SetupSection {
   description: string;
   id: string;
   label: string;
-  /** Path in this app, relative to the organisation, for a native section. */
-  nativePath?: string;
-  /** Portal path for a section not built here yet. */
-  portalPath?: string;
+  /** Path in this app, relative to the organisation. */
+  nativePath: string;
 }
 
 export interface SetupGroup {
@@ -52,10 +50,10 @@ export const SETUP_GROUPS: readonly SetupGroup[] = [
       },
       {
         description:
-          "Opening leave balances, probation and service dates, approval policies.",
+          "Service and probation dates, employee numbers and opening leave balances.",
         id: "baseline",
         label: "Staff baseline",
-        portalPath: "/hr-setup",
+        nativePath: "setup/baseline",
       },
     ],
   },
@@ -79,14 +77,14 @@ export const SETUP_GROUPS: readonly SetupGroup[] = [
         description: "Roster rules for the organisation and each department.",
         id: "roster-rules",
         label: "Roster rules",
-        portalPath: "/hr-setup",
+        nativePath: "setup/roster-rules",
       },
       {
         description:
           "Who is told about leave, rosters and timesheets, and when.",
         id: "notifications",
         label: "Notifications",
-        portalPath: "/hr-setup",
+        nativePath: "setup/notifications",
       },
     ],
   },

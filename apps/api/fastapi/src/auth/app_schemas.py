@@ -32,7 +32,8 @@ class AppEmailCodeStart(BaseModel):
     last_name: str | None = Field(default=None, max_length=100)
     #: The versions of the Terms and Privacy Notice the person agreed to on the
     #: "Agree and create account" button (#3419, #3444). Only a new account needs
-    #: them; the verify step records them after the second factor.
+    #: them; the verify step records them after the second factor. Apps whose
+    #: form shows no agreement line ignore them (#3695).
     terms_version: str | None = Field(default=None, max_length=20)
     privacy_version: str | None = Field(default=None, max_length=20)
 

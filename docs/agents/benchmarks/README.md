@@ -132,6 +132,6 @@ A `--tasks` file is trusted code: its `grading` checks run as shell commands on 
 only pass files from this repository. Hidden tests are written without following symlinks.
 
 The report gives pass rate, tokens and wall minutes per label (replay tasks only). CI calls no
-model: it only validates the set (`scripts/agents/replay.test.mjs`). The set has 3 of the 20
+model: it only validates the set (`scripts/agents/replay.test.mjs`). The set has 8 of the 20
 tasks; add the rest from `candidates`, reading each issue for the prompt. Routing is not fed from
 it yet: `routing.json` still comes from the 25-task benchmark until the set is complete.

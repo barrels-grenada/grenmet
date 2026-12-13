@@ -355,6 +355,8 @@ function prepareTarget(dir, path) {
       throw new Error(`${path}: a parent is not a folder`);
     else if (last && found && !found.isFile())
       throw new Error(`${path}: the target is not a plain file`);
+    else if (last && found && found.nlink > 1)
+      throw new Error(`Refusing a hard link at ${path} in the clone`);
   }
 }
 

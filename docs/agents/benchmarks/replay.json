@@ -12,8 +12,12 @@
       "solution": "b162f28ca",
       "solution_subject": "Merge pull request #3533 from barrels-grenada/fix/3338-worktree-hooks",
       "prompt": "Low findings from the security review of `pnpm new:worktree` (scripts/agents/new-worktree.mjs):\n\n1. Husky 9 runs `git config core.hooksPath .husky/_` against the shared `.git/config`, so each run rewrites an absolute hooks path to a relative one. Keep an absolute hooks path after Husky runs.\n2. A non-default `--base` is trusted: `rmSync` follows a symlinked `.agents` from the checked-out tree, and a tracked `node_modules/.bin/husky` is preferred. Restrict `--base` to `origin/*` refs, refuse a symlinked `.agents` that points outside the worktree (error text contains \"outside the worktree\"), and use only the main checkout's husky binary.\n\nThe tests import `buildPlan`, `ensureSkillsLink`, `guidance`, `huskyBin`, `mainRootFrom`, `parseArgs`, `restoreHooksPath` and `worktreePath` from scripts/agents/new-worktree.mjs.",
-      "hidden_tests": ["scripts/agents/new-worktree.test.mjs"],
-      "expected_checks": ["node --test scripts/agents/new-worktree.test.mjs"],
+      "hidden_tests": [
+        "scripts/agents/new-worktree.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/new-worktree.test.mjs"
+      ],
       "expected_tier": "high",
       "difficulty": 2,
       "grading": {
@@ -37,8 +41,12 @@
       "solution": "87aa287a4",
       "solution_subject": "Merge pull request #3531 from barrels-grenada/feat/3274-scope-judge",
       "prompt": "Add a cheap judge step that compares a branch's diff with the issue it claims to fix before a PR opens: issue text plus diff produce in-scope, out-of-scope or missing-acceptance. Advisory first. Build it as scripts/agents/scope-judge.mjs without any model call: read the issue through `gh`, the changed files through `git diff -z --name-only`, reuse `classifyPath` from review-gate.mjs for owner-merge paths, and exit 0 for in-scope or unknown, 1 for out-of-scope, 2 for a usage or read error.\n\nThe tests import `areaOf`, `EXIT`, `isOwnerMerge`, `judge`, `parseArgs` and `run` from scripts/agents/scope-judge.mjs.",
-      "hidden_tests": ["scripts/agents/scope-judge.test.mjs"],
-      "expected_checks": ["node --test scripts/agents/scope-judge.test.mjs"],
+      "hidden_tests": [
+        "scripts/agents/scope-judge.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/scope-judge.test.mjs"
+      ],
       "expected_tier": "high",
       "difficulty": 3,
       "grading": {
@@ -62,8 +70,12 @@
       "solution": "ca8d0ee92",
       "solution_subject": "Merge pull request #3511 from barrels-grenada/feat/2905-phone-slow",
       "prompt": "The pull-request UI smoke runs 390 and 1440 px for five apps only, and nothing tests a slow connection. Run the staging journeys also at 390 px with a throttled network profile (Playwright CDP network conditions). Put the profile helpers in tests/staging/network-profile.ts.\n\nThe tests import `conditionsFor`, `parseNetworkProfile`, `SLOW_NETWORK` and `scrollsSideways` from tests/staging/network-profile.ts.",
-      "hidden_tests": ["tests/staging/network-profile.test.mjs"],
-      "expected_checks": ["node --test tests/staging/network-profile.test.mjs"],
+      "hidden_tests": [
+        "tests/staging/network-profile.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test tests/staging/network-profile.test.mjs"
+      ],
       "expected_tier": "standard",
       "difficulty": 2,
       "grading": {
@@ -72,6 +84,151 @@
           {
             "name": "the merged pull request's tests pass",
             "run": "node --test tests/staging/network-profile.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-04",
+      "title": "agents: pr-open helper sets the computed risk label and the Author line",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3147,
+      "pr": 3170,
+      "base": "90f95cf77964",
+      "solution": "8bfa8116dbee",
+      "solution_subject": "Merge pull request #3170 from barrels-grenada/3147-pr-open",
+      "prompt": "agents: pr-open helper sets the computed risk label and the Author line\n\n**Problem:** PRs open without lines the gate requires, which costs a gate round each time:\n- #2876 failed `high-risk` only because the body lacked `Author: claude`;\n- #3132 was labelled `risk:low` while its paths computed `risk:standard`.\n\n**Change:** `scripts/agents/pr-open.mjs` (or an `open-pr` step in the commit skill) does three things:\n- computes the risk label from `risk-tier.mjs`;\n- appends `Author: <family>` and the attribution footer;\n- refuses an empty test plan.\n\nBuilders call it instead of a bare `gh pr create`.\n\n**Acceptance:** tests show the label always matches `risk-tier`, and the body always passes the author-family check. Owner-merge (`scripts/agents`).\n\nscripts/agents/pr-open.mjs exports `finishBody`, `parseArgs`, `REPO`, `run` and `testPlanProblem`; the tests also use `authorFamily` from review-gate.mjs.",
+      "hidden_tests": [
+        "scripts/agents/pr-open.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/pr-open.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/pr-open.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-05",
+      "title": "agents: merge-dev helper resolves generated-file conflicts by regenerating",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3143,
+      "pr": 3227,
+      "base": "00302e5ba6c3",
+      "solution": "978bf6f63121",
+      "solution_subject": "Merge pull request #3227 from barrels-grenada/3143-merge-dev",
+      "prompt": "agents: merge-dev helper resolves generated-file conflicts by regenerating\n\n**Problem:** parallel PRs in one area conflict only in generated files. #3112 and #3119 conflicted only in `docs/api/routes.md`. Others conflicted in `openapi.json` and the client. Each builder resolves this by hand.\n\n**Change:** a `scripts/agents/merge-dev.mjs` helper does three things:\n- merges `origin/dev` with no rebase;\n- when the conflicts are limited to generated paths, takes dev's side and runs the generators (`generate:api-client`, `generate:api-routes`, `docs/env-reference.mjs`, openapi export), then completes the merge;\n- refuses, and lists the files, if any hand-written file conflicts.\n\nIt never hand-merges `openapi.json` or `src/gen/` (AGENTS.md rule).\n\n**Acceptance:** fixture repos for a generated-only conflict (resolved) and a mixed conflict (refused). The builder role brief and the `resolving-merge-conflicts` skill point at it. Owner-merge (`scripts/agents`).\n\nscripts/agents/merge-dev.mjs exports `findHeads`, `isGenerated` and `mergeDev`.",
+      "hidden_tests": [
+        "scripts/agents/merge-dev.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/merge-dev.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 3,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/merge-dev.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-06",
+      "title": "agents: carry a clean review across a merge from dev when the PR's own patch is unchanged",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3142,
+      "pr": 3228,
+      "base": "b9b955fcb69d",
+      "solution": "00302e5ba6c3",
+      "solution_subject": "Merge pull request #3228 from barrels-grenada/3142-review-carry",
+      "prompt": "agents: carry a clean review across a merge from dev when the PR's own patch is unchanged\n\n**Problem:** every \"merge origin/dev into the PR\" moves the head, so the Security review line goes stale and a reviewer has to run again. On 9 Dec that happened five times (#3121, #3118, #3112, #3119, #3131). In each case the PR's own change was identical, or differed only in a regenerated file.\n\n**Change:** `attest.mjs --carry <old-head>` records a carried review only when:\n- the reviewed head and the new head have identical `git patch-id --stable` output, comparing each one's own diff against its merge base with dev;\n- that is checked over the whole diff, not a file list;\n- regenerated files (`openapi.json`, `packages/api-client/src/gen/**`, `docs/api/routes.md`, `docs/env-reference.md`) are excluded, but only when the source files that produce them are identical.\n\nAny other difference needs a fresh review. The line names both heads: `Security review: no open findings (security-reviewer, <new> carried from <old>)`.\n\n**Acceptance:** there are tests for four cases:\n- identical patch carries;\n- a one-line change refuses;\n- a hand-edited generated file refuses;\n- a regenerated-only difference carries.\n\n`review-gate.mjs` accepts the carried line. Owner-merge (`scripts/agents`). Needs a security review.\n\nscripts/agents/review-carry.mjs exports `ownPatchId`; attest.mjs exports `EXIT`, `parseArgs`, `reviewLine` and `run`; land.mjs exports `reviewLineState`; review-gate.mjs exports `parseRecord`.",
+      "hidden_tests": [
+        "scripts/agents/attest-carry.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/attest-carry.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 3,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/attest-carry.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-07",
+      "title": "factory: push-hook install note and builder model on forced routes (#3440 review lows)",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3443,
+      "pr": 3487,
+      "base": "79d92a6f6a14",
+      "solution": "01407842f301",
+      "solution_subject": "Merge pull request #3487 from barrels-grenada/3443-factory-followups",
+      "prompt": "factory: push-hook install note and builder model on forced routes (#3440 review lows)\n\nTwo low findings from the security review of #3440 (#3336). Neither blocks; both fail closed.\n\n1. `docs/agents/workflow.md` (around line 31) says a `.mjs`-only diff \"needs no install\". `.husky/pre-push` runs `pnpm exec biome check` on every pushed file, so a push from a worktree without `node_modules` is refused (\"Command biome not found\"). Fix: say the tests need no install but the push hook needs Biome, so install first.\n2. `scripts/agents/routing.mjs` (around lines 173-176) forces the builder agent but keeps `preferred.model` and the text \"owner preference kept\". A Codex preference would yield the Claude agent with a Codex model, which `routeFor` accepts. Unreachable today (all preferences are Claude). Fix: throw or omit the route when `preferred.agent !== BUILDER_AGENT`, and assert the model in `routing.test.mjs`.\n\n`scripts/agents/routing.mjs` is an owner-merge path.\n\nscripts/agents/routing.mjs exports `BUILDER_AGENT`, `chooseRoute`, `formatReport`, `HUMAN_ONLY`, `PREFERENCES`, `paretoFrontier`, `routeFor`, `summarizeBenchmarks` and `taskArea`.",
+      "hidden_tests": [
+        "scripts/agents/routing.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/routing.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 1,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/routing.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-08",
+      "title": "Review gate reads CodeRabbit's 'No files to review' reply as a skipped head",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3313,
+      "pr": 3335,
+      "base": "9d5f7102688b",
+      "solution": "8a7266330695",
+      "solution_subject": "Merge pull request #3335 from barrels-grenada/3313-review-gate-no-files",
+      "prompt": "Review gate reads CodeRabbit's 'No files to review' reply as a skipped head\n\n## Problem\n\n`scripts/agents/review-gate.mjs` reports `CodeRabbit did not review <head> (skipped: No files to review)` on #3299 even though CodeRabbit did review that exact head.\n\n- CodeRabbit's summary comment on #3299 says \"Reviewing files that changed from the base of the PR and between 44a107d7 and 51163ea7\" with 114 files selected, and it posted no inline findings.\n- A later `@coderabbitai review` (which the gate's own message tells agents to post) got the reply \"No files to review … does not re-review already reviewed commits\". The gate then reads that reply as the head being skipped.\n- `@coderabbitai full review` got no reply at all.\n\nThe result is a PR that is green, reviewed by code-reviewer and fully covered by CodeRabbit, but that the gate blocks with no agent path forward.\n\n## Expected\n\nWhen CodeRabbit's latest summary names the head sha as the end of its reviewed range, count the head as reviewed, even if a later manual-command reply says \"No files to review\". Also, the FAIL hint should not suggest `@coderabbitai review` in that case, because it creates the very reply that blocks the gate.\n\n## Notes\n\nOwner-merge path (`scripts/agents/`). Found while landing #3299 on 9 Dec 2026.\n\nscripts/agents/review-gate.mjs exports `checkCodeRabbit`, `coderabbitState`, `runGate` and the helpers its tests import.",
+      "hidden_tests": [
+        "scripts/agents/review-gate.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/review-gate.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/review-gate.test.mjs"
           }
         ]
       }

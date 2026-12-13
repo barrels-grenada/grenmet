@@ -149,17 +149,7 @@ export async function executePlan(plan, root, logs, execute = command) {
   }
   return results;
 }
-export async function audit({
-  mode,
-  root,
-  state,
-  config = {},
-  publish = false,
-  sessionLog,
-  execute = command,
-}) {
-  if (!Object.hasOwn(SCHEDULES, mode)) throw new Error("Unknown audit mode");
-  const nowISO = new Date().toISOString();
+function prepareLogs(state) {
   privateDirectory(state);
   const logs = privateDirectory(
     join(
@@ -178,6 +168,228 @@ export async function audit({
     { mode: 0o600 }
   );
   pruneEvidence(join(state, "runs"));
+  return logs;
+}
+
+const BACKUP_ENV_NAMES = [
+  "DO_SPACES_BUCKET",
+  "DO_SPACES_ENDPOINT",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
+  "AWS_SESSION_TOKEN",
+  "AWS_DEFAULT_REGION",
+];
+
+const OPERATIONS_SOURCES = [
+  "eregister-sends",
+  "wis2-sends",
+  "worker-jobs",
+  "notification-sweeps",
+  "secrets",
+  "backups",
+];
+
+function monitoringEnvFor(source, logs) {
+  const monitoringEnv = {
+    PATH: process.env.PATH,
+    LANG: "C.UTF-8",
+    UV_PROJECT_ENVIRONMENT: join(logs, ".venv"),
+  };
+  if (source === "backups")
+    for (const name of BACKUP_ENV_NAMES)
+      if (process.env[name]) monitoringEnv[name] = process.env[name];
+  return monitoringEnv;
+}
+
+async function collectOperationsSource({ source, config, logs, execute }) {
+  const output = join(logs, `${source}.json`);
+  const args = buildAuditSandboxArgs(
+    [
+      "python3",
+      join(ROOT, "scripts/agents/audit-operations.py"),
+      "--source",
+      source,
+      "--config",
+      config.operationsConfig,
+      "--output",
+      output,
+    ],
+    {
+      root: logs,
+      cwd: logs,
+      home: privateDirectory(join(logs, "home")),
+      env: monitoringEnvFor(source, logs),
+      timeout: 300_000,
+      readOnlyPaths: [ROOT, config.operationsConfig],
+    }
+  );
+  await execute(["systemd-run", ...args], {
+    cwd: ROOT,
+    env: process.env,
+    timeout: 300_000,
+    logPath: evidencePath(logs, source, 1),
+  });
+  return output;
+}
+
+async function dailyObservations({ config, logs, execute }) {
+  const dailyConfig = { ...config, receipts: { ...config.receipts } };
+  if (config.operationsConfig && !runnerOwnsDailySources(config)) {
+    for (const source of OPERATIONS_SOURCES) {
+      dailyConfig.receipts[source] = await collectOperationsSource({
+        source,
+        config,
+        logs,
+        execute,
+      });
+    }
+  }
+  return daily({ config: dailyConfig });
+}
+
+async function weeklyObservations({ run, plan, checkout, logs, runTests }) {
+  const observations = await executePlan(
+    [
+      {
+        id: "install",
+        argv: ["pnpm", "install", "--frozen-lockfile"],
+        prerequisite: true,
+        timeout: 900_000,
+      },
+      ...plan,
+    ],
+    checkout,
+    logs,
+    runTests
+  );
+  const files = (await run(["git", "ls-files"], { cwd: checkout })).split("\n");
+  const risks = sourceRisks(checkout, files);
+  writeFileSync(join(logs, "source-risks.json"), JSON.stringify(risks), {
+    mode: 0o600,
+  });
+  observations.push(
+    observation(
+      "weekly:large-modules",
+      "Review oversized source modules",
+      risks.large.length ? "fail" : "pass",
+      "scan tracked source modules over 1500 lines",
+      risks.large.length +
+        " oversized source modules; propose one focused extraction after checking recorded issues.",
+      "low"
+    ),
+    observation(
+      "weekly:todos",
+      "Review recorded source cleanup risks",
+      risks.todoCount ? "fail" : "pass",
+      "scan tracked source TODO and FIXME markers",
+      risks.todoCount +
+        " source markers; compare with open issues before proposing one small cleanup.",
+      "low"
+    )
+  );
+  return observations;
+}
+
+async function disposeCheckout({ execute, commit, checkout, root, logs }) {
+  // Frozen pnpm can rewrite its bootstrap metadata. Restore only this
+  // disposable checkout's lockfile from the exact pinned commit.
+  const original = await execute(["git", "show", `${commit}:pnpm-lock.yaml`], {
+    cwd: checkout,
+    captureLimit: 16_000_000,
+  });
+  if (original.code === 0)
+    writeFileSync(join(checkout, "pnpm-lock.yaml"), original.stdout);
+  const status = await execute(["git", "status", "--porcelain"], {
+    cwd: checkout,
+  });
+  if (!(status.code === 0 && !status.stdout.trim())) {
+    writeFileSync(
+      join(logs, "checkout-retained.txt"),
+      "Generated changes remain; preserve and inspect this owned checkout.",
+      { mode: 0o600 }
+    );
+    return;
+  }
+  const removed = await execute(["git", "worktree", "remove", "--", checkout], {
+    cwd: root,
+    timeout: 120_000,
+  });
+  if (removed.code !== 0)
+    writeFileSync(
+      join(logs, "checkout-retained.txt"),
+      "Normal Git removal refused; preserve and inspect this owned checkout.",
+      { mode: 0o600 }
+    );
+}
+
+async function checkoutObservations({
+  mode,
+  run,
+  execute,
+  root,
+  state,
+  logs,
+  commit,
+}) {
+  const checkout = join(
+    privateDirectory(join(state, "checkouts")),
+    `${mode}-${randomUUID()}`
+  );
+  await cleanCheckout(root, checkout, commit, execute);
+  const commonGitDir = await run(
+    ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+    { cwd: checkout }
+  );
+  const runTests =
+    execute === command ? testExecutor(checkout, commonGitDir) : execute;
+  try {
+    if (mode === "sixhourly")
+      return await executePlan(
+        sixHourlyPlan(checkout),
+        checkout,
+        logs,
+        runTests
+      );
+    return await weeklyObservations({
+      run,
+      plan: weeklyPlan(),
+      checkout,
+      logs,
+      runTests,
+    });
+  } finally {
+    await disposeCheckout({ execute, commit, checkout, root, logs });
+  }
+}
+
+async function noteBlockers(sessionLog, observations) {
+  const blockers = observations.filter(
+    (item) => item.status === "fail" && item.severity === "blocker"
+  );
+  if (!blockers.length) return;
+  const { appendFileSync } = await import("node:fs");
+  appendFileSync(
+    sessionLog,
+    "\n" +
+      new Date().toISOString() +
+      " | Codex auditor | Blockers: " +
+      blockers.map((item) => item.key).join(", ") +
+      ". See codex-audit issues; advisory only, no merge blocked.\n"
+  );
+}
+
+export async function audit({
+  mode,
+  root,
+  state,
+  config = {},
+  publish = false,
+  sessionLog,
+  execute = command,
+}) {
+  if (!Object.hasOwn(SCHEDULES, mode)) throw new Error("Unknown audit mode");
+  const nowISO = new Date().toISOString();
+  const logs = prepareLogs(state);
   let sequence = 0;
   const run = async (argv, options = {}) => {
     const result = await execute(argv, {
@@ -211,159 +423,18 @@ export async function audit({
         return result.code === 0 ? result.stdout : "";
       },
     });
-  else if (mode === "daily") {
-    const dailyConfig = { ...config, receipts: { ...config.receipts } };
-    if (config.operationsConfig && !runnerOwnsDailySources(config)) {
-      for (const source of [
-        "eregister-sends",
-        "wis2-sends",
-        "worker-jobs",
-        "notification-sweeps",
-        "secrets",
-        "backups",
-      ]) {
-        const output = join(logs, `${source}.json`);
-        const monitoringEnv = {
-          PATH: process.env.PATH,
-          LANG: "C.UTF-8",
-          UV_PROJECT_ENVIRONMENT: join(logs, ".venv"),
-        };
-        if (source === "backups")
-          for (const name of [
-            "DO_SPACES_BUCKET",
-            "DO_SPACES_ENDPOINT",
-            "AWS_ACCESS_KEY_ID",
-            "AWS_SECRET_ACCESS_KEY",
-            "AWS_SESSION_TOKEN",
-            "AWS_DEFAULT_REGION",
-          ])
-            if (process.env[name]) monitoringEnv[name] = process.env[name];
-        const args = buildAuditSandboxArgs(
-          [
-            "python3",
-            join(ROOT, "scripts/agents/audit-operations.py"),
-            "--source",
-            source,
-            "--config",
-            config.operationsConfig,
-            "--output",
-            output,
-          ],
-          {
-            root: logs,
-            cwd: logs,
-            home: privateDirectory(join(logs, "home")),
-            env: monitoringEnv,
-            timeout: 300_000,
-            readOnlyPaths: [ROOT, config.operationsConfig],
-          }
-        );
-        await execute(["systemd-run", ...args], {
-          cwd: ROOT,
-          env: process.env,
-          timeout: 300_000,
-          logPath: evidencePath(logs, source, 1),
-        });
-        dailyConfig.receipts[source] = output;
-      }
-    }
-    observations = await daily({ config: dailyConfig });
-  } else {
-    const checkout = join(
-      privateDirectory(join(state, "checkouts")),
-      `${mode}-${randomUUID()}`
-    );
-    await cleanCheckout(root, checkout, commit, execute);
-    const commonGitDir = await run(
-      ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-      { cwd: checkout }
-    );
-    const runTests =
-      execute === command ? testExecutor(checkout, commonGitDir) : execute;
-    try {
-      if (mode === "sixhourly")
-        observations = await executePlan(
-          sixHourlyPlan(checkout),
-          checkout,
-          logs,
-          runTests
-        );
-      else {
-        observations = await executePlan(
-          [
-            {
-              id: "install",
-              argv: ["pnpm", "install", "--frozen-lockfile"],
-              prerequisite: true,
-              timeout: 900_000,
-            },
-            ...weeklyPlan(),
-          ],
-          checkout,
-          logs,
-          runTests
-        );
-        const files = (await run(["git", "ls-files"], { cwd: checkout })).split(
-          "\n"
-        );
-        const risks = sourceRisks(checkout, files);
-        writeFileSync(join(logs, "source-risks.json"), JSON.stringify(risks), {
-          mode: 0o600,
-        });
-        observations.push(
-          observation(
-            "weekly:large-modules",
-            "Review oversized source modules",
-            risks.large.length ? "fail" : "pass",
-            "scan tracked source modules over 1500 lines",
-            risks.large.length +
-              " oversized source modules; propose one focused extraction after checking recorded issues.",
-            "low"
-          )
-        );
-        observations.push(
-          observation(
-            "weekly:todos",
-            "Review recorded source cleanup risks",
-            risks.todoCount ? "fail" : "pass",
-            "scan tracked source TODO and FIXME markers",
-            risks.todoCount +
-              " source markers; compare with open issues before proposing one small cleanup.",
-            "low"
-          )
-        );
-      }
-    } finally {
-      // Frozen pnpm can rewrite its bootstrap metadata. Restore only this
-      // disposable checkout's lockfile from the exact pinned commit.
-      const original = await execute(
-        ["git", "show", `${commit}:pnpm-lock.yaml`],
-        { cwd: checkout, captureLimit: 16_000_000 }
-      );
-      if (original.code === 0)
-        writeFileSync(join(checkout, "pnpm-lock.yaml"), original.stdout);
-      const status = await execute(["git", "status", "--porcelain"], {
-        cwd: checkout,
-      });
-      if (status.code === 0 && !status.stdout.trim()) {
-        const removed = await execute(
-          ["git", "worktree", "remove", "--", checkout],
-          { cwd: root, timeout: 120_000 }
-        );
-        if (removed.code !== 0)
-          writeFileSync(
-            join(logs, "checkout-retained.txt"),
-            "Normal Git removal refused; preserve and inspect this owned checkout.",
-            { mode: 0o600 }
-          );
-      } else
-        writeFileSync(
-          join(logs, "checkout-retained.txt"),
-          "Generated changes remain; preserve and inspect this owned checkout.",
-          { mode: 0o600 }
-        );
-    }
-  }
+  else if (mode === "daily")
+    observations = await dailyObservations({ config, logs, execute });
+  else
+    observations = await checkoutObservations({
+      mode,
+      run,
+      execute,
+      root,
+      state,
+      logs,
+      commit,
+    });
   observations = groupObservations(observations, {
     ...DAILY_ROOT_CAUSES,
     ...config.rootCauses,
@@ -396,22 +467,7 @@ export async function audit({
   if (publication.code !== 0)
     throw new Error("Audit issue publication could not complete");
   const reported = JSON.parse(publication.stdout);
-  if (publish && sessionLog) {
-    const blockers = observations.filter(
-      (item) => item.status === "fail" && item.severity === "blocker"
-    );
-    if (blockers.length) {
-      const { appendFileSync } = await import("node:fs");
-      appendFileSync(
-        sessionLog,
-        "\n" +
-          new Date().toISOString() +
-          " | Codex auditor | Blockers: " +
-          blockers.map((item) => item.key).join(", ") +
-          ". See codex-audit issues; advisory only, no merge blocked.\n"
-      );
-    }
-  }
+  if (publish && sessionLog) await noteBlockers(sessionLog, observations);
   return {
     mode,
     commit,

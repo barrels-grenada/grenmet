@@ -94,6 +94,14 @@ function waitAfter(failure: Failure, fallback: number): number | null {
   return fallback;
 }
 
+/** Whether the server asked the device to hold its next send back. */
+function serverAskedToWait(result: SyncResult): boolean {
+  return (
+    result.kind === "rate-limited" ||
+    (result.kind === "ok" && result.retryAfterMs !== null)
+  );
+}
+
 /** The wait before the next send, from what the last one returned. */
 function syncDelay(result: SyncResult): number {
   if (result.kind === "offline-unavailable") {
@@ -289,10 +297,7 @@ export function useOffline(
           return;
         }
         delay = syncDelay(result);
-        const askedToWait =
-          result.kind === "rate-limited" ||
-          (result.kind === "ok" && result.retryAfterMs !== null);
-        serverWaitUntil = askedToWait ? Date.now() + delay : 0;
+        serverWaitUntil = serverAskedToWait(result) ? Date.now() + delay : 0;
       } catch (error) {
         reportError(error, "offline-sync");
       }

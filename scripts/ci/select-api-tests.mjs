@@ -87,20 +87,8 @@ function reached(changed, graph) {
   return result;
 }
 
-/**
- * Pytest targets (relative to apps/api/fastapi) for the changed paths, or
- * null when the whole suite must run. `fuzz` says whether the fuzz entry and
- * migration smoke steps should run as well.
- */
-export function selectApiTests(paths, { root } = {}) {
-  const base = root ?? fileURLToPath(new URL("../../", import.meta.url));
-  const apiRoot = join(base, API);
-  const srcDir = join(apiRoot, "src");
-  const testsDir = join(apiRoot, "tests");
-  const full = (reason) => ({ targets: null, fuzz: true, reason });
-  if (!(existsSync(srcDir) && existsSync(testsDir)))
-    return full("API tree unavailable");
-
+/** Sorts changed paths into domains and direct test targets, or a reason for a full run. */
+function classifyPaths(paths) {
   const changedDomains = new Set();
   const directTargets = new Set();
   let touchedApi = false;
@@ -115,21 +103,16 @@ export function selectApiTests(paths, { root } = {}) {
     } else if (testFlat) {
       directTargets.add(`tests/${testFlat[1]}`);
     } else if (!MARKDOWN.test(path)) {
-      return full(`${path} selects every API test`);
+      return { reason: `${path} selects every API test` };
     }
     if (src || testDir || testFlat) touchedApi = true;
   }
-  if (!touchedApi) return full("no API source or test changed");
+  if (!touchedApi) return { reason: "no API source or test changed" };
+  return { changedDomains, directTargets };
+}
 
-  const domains = readdirSync(srcDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== "__pycache__")
-    .map((entry) => entry.name);
-  for (const domain of changedDomains)
-    if (!domains.includes(domain)) return full(`unknown domain ${domain}`);
-
-  const affected = reached(changedDomains, domainGraph(srcDir, domains));
-  const targets = new Set(directTargets);
-  const covered = new Set();
+/** Adds the test files that reach an affected domain to `targets`; records `covered`. */
+function scanTests({ testsDir, domains, affected, targets, covered }) {
   const consider = (target, file, flat) => {
     const used = importsOf(file);
     const touchesAffected = [...used].some((name) => affected.has(name));
@@ -157,6 +140,46 @@ export function selectApiTests(paths, { root } = {}) {
       consider(rel, join(testsDir, entry.name), true);
     }
   }
+}
+
+/** The reason the target list cannot be trusted, or "" when it can. */
+function targetListProblem(list, apiRoot) {
+  if (list.length === 0 || !list.every((target) => SAFE_TARGET.test(target)))
+    return "no safe target list";
+  for (const target of list)
+    if (!statSync(join(apiRoot, target), { throwIfNoEntry: false }))
+      return `${target} missing`;
+  return "";
+}
+
+/**
+ * Pytest targets (relative to apps/api/fastapi) for the changed paths, or
+ * null when the whole suite must run. `fuzz` says whether the fuzz entry and
+ * migration smoke steps should run as well.
+ */
+export function selectApiTests(paths, { root } = {}) {
+  const base = root ?? fileURLToPath(new URL("../../", import.meta.url));
+  const apiRoot = join(base, API);
+  const srcDir = join(apiRoot, "src");
+  const testsDir = join(apiRoot, "tests");
+  const full = (reason) => ({ targets: null, fuzz: true, reason });
+  if (!(existsSync(srcDir) && existsSync(testsDir)))
+    return full("API tree unavailable");
+
+  const classified = classifyPaths(paths);
+  if (classified.reason) return full(classified.reason);
+  const { changedDomains, directTargets } = classified;
+
+  const domains = readdirSync(srcDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== "__pycache__")
+    .map((entry) => entry.name);
+  for (const domain of changedDomains)
+    if (!domains.includes(domain)) return full(`unknown domain ${domain}`);
+
+  const affected = reached(changedDomains, domainGraph(srcDir, domains));
+  const targets = new Set(directTargets);
+  const covered = new Set();
+  scanTests({ testsDir, domains, affected, targets, covered });
   // test_api_fuzz* is the fuzz entry (deselected without -m fuzz), never a target.
   // A changed domain no test reaches means the map cannot vouch for it.
   for (const domain of changedDomains)
@@ -164,11 +187,8 @@ export function selectApiTests(paths, { root } = {}) {
       return full(`no test targets domain ${domain}`);
 
   const list = [...targets].sort();
-  if (list.length === 0 || !list.every((target) => SAFE_TARGET.test(target)))
-    return full("no safe target list");
-  for (const target of list)
-    if (!statSync(join(apiRoot, target), { throwIfNoEntry: false }))
-      return full(`${target} missing`);
+  const problem = targetListProblem(list, apiRoot);
+  if (problem) return full(problem);
   return {
     targets: list,
     fuzz: paths.some((path) => FUZZ_PATH.test(path)),

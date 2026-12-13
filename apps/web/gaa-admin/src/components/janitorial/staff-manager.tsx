@@ -123,6 +123,13 @@ export function StaffManager({
                 <span className="flex items-center gap-2 font-medium">
                   {contractor.name}
                   <InactiveBadge active={contractor.active} />
+                  {canManageScope ? (
+                    <span className="text-muted-foreground text-xs font-normal">
+                      {contractor.organisationSlug
+                        ? `Organisation: ${contractor.organisationSlug}`
+                        : "No organisation linked (photos need one)"}
+                    </span>
+                  ) : null}
                 </span>
                 {canManageStaff ? (
                   <Button

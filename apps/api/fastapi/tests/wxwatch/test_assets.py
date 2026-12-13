@@ -124,11 +124,13 @@ async def test_derivation_identity_and_validation(
     changed = await async_client.post(
         url, json={**body, "processor_version": "3"}, headers=headers
     )
-    assert changed.status_code == 200 and changed.json() != result.json()
+    assert changed.status_code == 200
+    assert changed.json() != result.json()
     changed = await async_client.post(
         url, json={**body, "options": {"bbox": [2, 3, 4, 5]}}, headers=headers
     )
-    assert changed.status_code == 200 and changed.json() != result.json()
+    assert changed.status_code == 200
+    assert changed.json() != result.json()
     assert (
         await async_client.post(
             url, json={**body, "generated_at": "2026-09-17T00:00:00Z"}, headers=headers

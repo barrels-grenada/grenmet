@@ -88,7 +88,7 @@ Mount entries use `source` (absolute existing host directory), `target` (under `
 
 ## Isolated restore acceptance
 
-Download a selected batch's `success.json`, then run `restore-files.py` with a **new** destination directory. It refuses existing destinations and verifies every downloaded artifact's size and SHA-256. This is download verification, not proof that an application can recover.
+Download a selected batch's `success.json`, then run `restore-files.py` with a **new** destination directory. It refuses existing destinations and verifies every downloaded artifact's size and SHA-256 (of the age-encrypted objects, #3486); decrypt with `age -d -i <key file>` per [the restore drill](../../docs/operations/restore-drill.md#file-sutron-and-weather-archives-3486). Known gap: the Elasticsearch snapshot and MinIO copies in the weather batch are still unencrypted (#3486 follow-up). This is download verification, not proof that an application can recover.
 
 On an isolated restore host:
 

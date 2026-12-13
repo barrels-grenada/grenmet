@@ -5,6 +5,7 @@ from pydantic import SecretStr
 from src.auth import modern_service as modern
 from src.auth.modern_models import AuthChallenge
 from src.exceptions import AppException
+from tests.auth.agreed import AGREED
 
 
 @pytest.mark.asyncio
@@ -45,7 +46,8 @@ async def test_google_start_never_exposes_verifier(async_client, db_async, monke
     assert result.status_code == 200
     url = result.json()["authorization_url"]
     assert "code_challenge_method=S256" in url
-    assert "private-client-secret" not in url and "code_verifier=" not in url
+    assert "private-client-secret" not in url
+    assert "code_verifier=" not in url
 
 
 @pytest.mark.asyncio
@@ -81,7 +83,8 @@ async def test_email_confirmation_verifies_address_once_and_revokes_sessions(
     response = await async_client.post("/api/v1/auth/password/setup/confirm", json=body)
     assert response.status_code == 200
     await db_async.refresh(user)
-    assert user.email_verified_at and not user.password_setup_pending
+    assert user.email_verified_at
+    assert not user.password_setup_pending
     assert (
         not (
             await db_async.execute(
@@ -98,7 +101,7 @@ async def test_email_confirmation_verifies_address_once_and_revokes_sessions(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("changed,inactive", [(True, False), (False, True)])
+@pytest.mark.parametrize(("changed", "inactive"), [(True, False), (False, True)])
 async def test_email_proof_rejects_changed_or_disabled_account(
     async_client, db_async, changed, inactive
 ):
@@ -185,11 +188,18 @@ async def test_linked_google_identity_cannot_verify_changed_email(
 NO_ACCOUNT_DETAIL = "No active Barrels account is available for that Google email."
 
 
-async def _google_complete(async_client, db_async, monkeypatch, claims_in):
+async def _google_complete(
+    async_client, db_async, monkeypatch, claims_in, *, agreed=True
+):
     state = await modern.issue(
         db_async,
         "google",
-        data={"binding": "a" * 64, "nonce": "nonce", "verifier": "verifier"},
+        data={
+            "binding": "a" * 64,
+            "nonce": "nonce",
+            "verifier": "verifier",
+            **(AGREED if agreed else {}),
+        },
     )
     await db_async.commit()
     monkeypatch.setattr(modern, "google_ready", lambda: None)
@@ -266,7 +276,8 @@ async def test_google_new_email_creates_one_account_and_one_linked_identity(
     assert finish.status_code == 200
     db_async.expire_all()
     identity = await db_async.get(ExternalIdentity, ("new-google-sub", "google"))
-    assert identity is not None and identity.user_id == user_id
+    assert identity is not None
+    assert identity.user_id == user_id
 
     # The same Google account arriving again creates nothing. A
     # linked identity signs in without the hd claim.
@@ -585,14 +596,14 @@ async def test_security_status_never_exposes_session_secrets_and_mfa_cannot_be_r
         session=db_async, user=user, client_type="web", app_name="auth"
     )
     result = await modern.account_security(session=db_async, user=user)
-    assert result.totp_enabled and len(result.sessions) == 1
-    assert (
-        token not in result.model_dump_json()
-        and "PRIVATE" not in result.model_dump_json()
-    )
+    assert result.totp_enabled
+    assert len(result.sessions) == 1
+    assert token not in result.model_dump_json()
+    assert "PRIVATE" not in result.model_dump_json()
     with pytest.raises(AppException):
         await service.begin_totp_setup(session=db_async, user=user)
-    assert user.totp_enabled and user.totp_secret == "PRIVATE"
+    assert user.totp_enabled
+    assert user.totp_secret == "PRIVATE"
 
 
 @pytest.mark.asyncio
@@ -676,9 +687,11 @@ async def test_google_token_exchange_failure_logs_only_status_and_enum(
     monkeypatch, caplog, body, expected
 ):
     _mock_google(monkeypatch, lambda _r: httpx.Response(400, json=body))
-    with caplog.at_level("WARNING", logger=modern.logger.name):
-        with pytest.raises(httpx.HTTPStatusError):
-            await modern.google_claims("auth-code-01", "verifier-01")
+    with (
+        caplog.at_level("WARNING", logger=modern.logger.name),
+        pytest.raises(httpx.HTTPStatusError),
+    ):
+        await modern.google_claims("auth-code-01", "verifier-01")
     assert [r.getMessage() for r in caplog.records] == [
         f"Google token exchange failed: status=400 error={expected}"
     ]
@@ -694,9 +707,11 @@ async def test_google_certificate_failure_logs_status_and_other_for_non_json(
         return httpx.Response(503, text="secret-value-01 <html>")
 
     _mock_google(monkeypatch, handler)
-    with caplog.at_level("WARNING", logger=modern.logger.name):
-        with pytest.raises(httpx.HTTPStatusError):
-            await modern.google_claims("auth-code-01", "verifier-01")
+    with (
+        caplog.at_level("WARNING", logger=modern.logger.name),
+        pytest.raises(httpx.HTTPStatusError),
+    ):
+        await modern.google_claims("auth-code-01", "verifier-01")
     assert [r.getMessage() for r in caplog.records] == [
         "Google certificate fetch failed: status=503 error=other"
     ]

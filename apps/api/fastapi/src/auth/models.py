@@ -142,6 +142,13 @@ class User(Base):
     address_line_2: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address_town: Mapped[str | None] = mapped_column(String(100), nullable=True)
     address_parish: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    # What the account app greets the person by (#3427). Own data: shown only to the
+    # person; never public and never in telemetry. Cleared when the account is deleted.
+    preferred_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Set when the person skipped the profile set-up, so it holds on every device.
+    onboarding_skipped_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     email_verification_required: Mapped[bool] = mapped_column(default=False)
     password_setup_pending: Mapped[bool] = mapped_column(default=False)
     registration_pending: Mapped[bool] = mapped_column(default=False)
@@ -469,6 +476,28 @@ class UsernameRename(Base):
     original_username: Mapped[str] = mapped_column(String(255))
     renamed_to: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class TermsAcceptance(Base):
+    """One agreement to the Terms and the Privacy Notice (#3419).
+
+    Append-only: a new version adds a row, the newest row is the account's current
+    acceptance, and older rows stay as evidence (Electronic Transactions Act).
+    ``source`` says where the agreement was given: ``sign_up`` or ``re_accept``.
+    The row holds versions and a time only. The key is RESTRICT: account deletion
+    anonymises and never removes the user row, so the evidence survives.
+    """
+
+    __tablename__ = "terms_acceptance"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="RESTRICT"), index=True
+    )
+    terms_version: Mapped[str] = mapped_column(String(20))
+    privacy_version: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str] = mapped_column(String(20))
+    accepted_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class RolePermissionLink(Base):

@@ -12,6 +12,7 @@ from src.almanac.tides import (
     summarize_tides,
     to_ast,
 )
+from tests.naive_time import naive_utc
 
 HEADER = (
     "date_ast,event_number,event_type,time_ast,time_utc,"
@@ -64,7 +65,7 @@ def test_parses_events_into_utc_rows_with_relative_mllw_height() -> None:
     first = rows[0]
     assert first.station_key == "pric"
     assert first.event_type == "LOW"
-    assert first.time_utc == datetime(2026, 10, 1, 4, 46)  # naive UTC
+    assert first.time_utc == naive_utc(2026, 10, 1, 4, 46)  # naive UTC
     assert first.height_m_mllw == Decimal("0.0258")  # rounded to 4 dp
     assert first.status == STATUS
     assert first.timing_quality == "STANDARD_MODEL_TURNING_POINT"
@@ -143,14 +144,14 @@ def _alternating(
 
 def test_summary_reports_counts_range_and_months_in_ast() -> None:
     # 05:00 UTC is 01:00 AST; eight events span 31 January and 1 February AST.
-    rows = _events(*_alternating(datetime(2027, 1, 31, 5, 0), 8))
+    rows = _events(*_alternating(naive_utc(2027, 1, 31, 5, 0), 8))
     summary = summarize_tides(
         rows, expect_from=date(2027, 1, 31), expect_to=date(2027, 2, 1)
     )
     assert summary.ok, summary.errors
     assert summary.count == 8
     assert (summary.highs, summary.lows) == (4, 4)
-    assert summary.first.time_utc == datetime(2027, 1, 31, 5, 0)
+    assert summary.first.time_utc == naive_utc(2027, 1, 31, 5, 0)
     assert summary.first_date_ast == date(2027, 1, 31)
     assert summary.last_date_ast == date(2027, 2, 1)
     assert summary.per_month_ast == {"2027-01": 4, "2027-02": 4}
@@ -180,7 +181,7 @@ def test_summary_flags_gaps_and_dates_without_events() -> None:
 
 def test_summary_flags_one_skipped_event() -> None:
     # Normal spacing is about 6.2 hours; dropping one event leaves about 12.4.
-    events = _alternating(datetime(2027, 3, 1, 5, 0), 10)
+    events = _alternating(naive_utc(2027, 3, 1, 5, 0), 10)
     del events[4]
     summary = summarize_tides(_events(*events))
     assert not summary.ok
@@ -189,7 +190,7 @@ def test_summary_flags_one_skipped_event() -> None:
 
 
 def test_summary_accepts_the_longest_normal_spacing() -> None:
-    events = _alternating(datetime(2027, 3, 1, 5, 0), 8, step_hours=9.3)
+    events = _alternating(naive_utc(2027, 3, 1, 5, 0), 8, step_hours=9.3)
     assert summarize_tides(_events(*events)).gaps == []
 
 
@@ -200,14 +201,14 @@ def test_summary_flags_duplicates_and_disorder() -> None:
         ("2027-03-01 06:00", "LOW"),
     )
     summary = summarize_tides(rows)
-    assert summary.duplicate_times == [datetime(2027, 3, 1, 6, 0)]
+    assert summary.duplicate_times == [naive_utc(2027, 3, 1, 6, 0)]
     assert summary.out_of_order == 1
     assert any("duplicate" in error for error in summary.errors)
     assert any("order" in error for error in summary.errors)
 
 
 def test_summary_requires_expected_coverage() -> None:
-    rows = _events(*_alternating(datetime(2027, 1, 2, 5, 0), 4))
+    rows = _events(*_alternating(naive_utc(2027, 1, 2, 5, 0), 4))
     summary = summarize_tides(
         rows, expect_from=date(2027, 1, 1), expect_to=date(2027, 12, 31)
     )

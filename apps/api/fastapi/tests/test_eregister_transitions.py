@@ -142,7 +142,9 @@ def test_table_allows_exactly_the_expected_cases(
 def test_restore_is_allowed_only_from_superseded_and_has_no_fixed_target() -> None:
     for state in STATES:
         assert transitions.state_allows(state, "restore") is (state == "superseded")
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="restore leaves the state recorded on the row"
+    ):
         transitions.fixed_target("restore")
 
 

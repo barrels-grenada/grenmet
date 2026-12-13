@@ -116,7 +116,8 @@ async def test_staff_approval_after_audited_activation_without_email(db_async):
     state = next(
         row for row in await service.list_staff(db_async) if row.user_id == person.id
     )
-    assert state.staff_approval_ready and not state.mailbox_ready
+    assert state.staff_approval_ready
+    assert not state.mailbox_ready
 
 
 @pytest.mark.asyncio
@@ -140,7 +141,8 @@ async def test_unverified_public_account_can_be_approved(db_async):
     # Staff setup shows "Email verification pending"; the administrator decides.
     assert service.identity_ready_for_approval(person)
     await service.approve_registration(db_async, actor, person.id)
-    assert not person.registration_pending and person.email_verified_at is None
+    assert not person.registration_pending
+    assert person.email_verified_at is None
 
 
 async def test_inactive_account_cannot_be_approved(db_async):

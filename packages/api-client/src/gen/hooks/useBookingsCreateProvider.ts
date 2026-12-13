@@ -57,7 +57,7 @@ export function bookingsCreateProviderMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Add a provider and the services they perform.
+ * @description Add a provider and the services they perform. A member needs `bookings.providers.create` (owners and admins hold it).
  * @summary Add a provider
  * {@link /api/v1/bookings/org/providers}
  */

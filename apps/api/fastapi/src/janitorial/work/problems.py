@@ -18,10 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
 from src.auth.models import User
+from src.auth.policy import require_permission
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict, TooManyReports
-from src.janitorial.models import Area, Building, Problem, ProofPhoto
+from src.janitorial.models import Area, Building, Problem, ProofPhoto, Visit
 from src.storage import uploads
 from src.utils import signed_token
 
@@ -100,29 +101,44 @@ def _supervisor_view(
     )
 
 
+async def _replay(
+    session: AsyncSession,
+    staff_id: UUID,
+    key: str,
+    payload: schemas.ProblemCreate,
+) -> schemas.CleanerProblem | None:
+    """The cleaner's earlier report under this key, or None; other content is a 409."""
+    earlier = await session.scalar(
+        select(Problem).where(
+            Problem.reported_by_staff_id == staff_id,
+            Problem.idempotency_key == key,
+        )
+    )
+    if earlier is None:
+        return None
+    if (
+        earlier.area_id != payload.areaId
+        or earlier.category != payload.category
+        or earlier.description != payload.description.strip()
+    ):
+        raise JanitorialConflict("This key was used for another report")
+    area = await session.get(Area, earlier.area_id)
+    if area is None:
+        return None
+    shown = await _photos(session, [earlier.id])
+    return _cleaner_view(earlier, area, shown.get(earlier.id, []))
+
+
 async def report_as_cleaner(
     session: AsyncSession, user: User, payload: schemas.ProblemCreate
 ) -> schemas.CleanerProblem:
     staff = await service.cleaner(session, user)
+    staff_id = staff.id
     key = payload.idempotencyKey
     if key is not None:
-        earlier = await session.scalar(
-            select(Problem).where(
-                Problem.reported_by_staff_id == staff.id,
-                Problem.idempotency_key == key,
-            )
-        )
-        if earlier is not None:
-            if (
-                earlier.area_id != payload.areaId
-                or earlier.category != payload.category
-                or earlier.description != payload.description.strip()
-            ):
-                raise JanitorialConflict("This key was used for another report")
-            repeated = await session.get(Area, earlier.area_id)
-            if repeated is not None:
-                shown = await _photos(session, [earlier.id])
-                return _cleaner_view(earlier, repeated, shown.get(earlier.id, []))
+        replay = await _replay(session, staff_id, key, payload)
+        if replay is not None:
+            return replay
     area = await session.scalar(
         select(Area)
         .join(Building, Building.id == Area.building_id)
@@ -145,7 +161,17 @@ async def report_as_cleaner(
         idempotency_key=key,
     )
     session.add(problem)
-    await history.flush(session, "This problem was already reported")
+    try:
+        await history.flush(session, "This problem was already reported")
+    except JanitorialConflict:
+        # A retry of the same key that raced this request won the unique index:
+        # answer with its report instead of a refusal (the phone would show a
+        # filed report as refused).
+        if key is not None:
+            replay = await _replay(session, staff_id, key, payload)
+            if replay is not None:
+                return replay
+        raise
     history.record(
         session,
         entity="problem",
@@ -324,7 +350,11 @@ async def resolve(
 
 
 async def photo_link(
-    session: AsyncSession, user: User, problem_id: UUID, photo_id: UUID
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    problem_id: UUID,
+    photo_id: UUID,
 ) -> schemas.PhotoLink:
     """A short-lived link to one photo of a problem the supervisor can see.
 
@@ -348,5 +378,51 @@ async def photo_link(
         photo.file_id,
         organisation_id=photo.organisation_id,
         purpose=photos_module.PURPOSE,
+        session=main,
+        actor_id=user.id,
+        subject=f"janitorial.problem:{problem_id}",
     )
+    await main.commit()
+    return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)
+
+
+VISIT_PHOTOS_OPEN = "janitorial.visit_photos.open"
+
+
+async def visit_photo_link(
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    visit_id: UUID,
+    photo_id: UUID,
+) -> schemas.PhotoLink:
+    """A short-lived link to one photo of a visit the supervisor can see.
+
+    Needs ``janitorial.visit_photos.open`` (no role holds it by default) and the
+    area's building in scope; ``janitorial.shifts.manage`` alone is not enough.
+    Superusers pass the key check and see every building, as for problem photos.
+    Anything else out of scope is the same 404.
+    """
+    require_permission(current_user=user, permission_key=VISIT_PHOTOS_OPEN)
+    found = (
+        await session.execute(
+            select(ProofPhoto, Area)
+            .join(Visit, Visit.id == ProofPhoto.visit_id)
+            .join(Area, Area.id == Visit.area_id)
+            .where(ProofPhoto.id == photo_id, ProofPhoto.visit_id == visit_id)
+        )
+    ).first()
+    scope = await access.building_scope(session, user)
+    if found is None or (scope is not None and found[1].building_id not in scope):
+        raise NotFoundError("Photo not found")
+    photo = found[0]
+    url = await uploads.authorised_private_link(
+        photo.file_id,
+        organisation_id=photo.organisation_id,
+        purpose=photos_module.PURPOSE,
+        session=main,
+        actor_id=user.id,
+        subject=f"janitorial.visit:{visit_id}",
+    )
+    await main.commit()
     return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)

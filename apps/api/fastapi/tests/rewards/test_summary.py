@@ -39,6 +39,7 @@ from src.rewards_gamification.models import CheckIn
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory
 from tests.factories import assign_role, make_role_with_permission, make_user
+from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/rewards"
@@ -147,7 +148,7 @@ async def _completed_booking(
     """A booking for ``user`` through a contact of the organisation, completed at
     ``completed_at`` with the completion note ``note``. ``actor`` is the signed-in
     staff member, or None (an API key, or the automatic closure)."""
-    starts = datetime(2026, 10, 20, 14, 0)
+    starts = naive_utc(2026, 10, 20, 14, 0)
     provider = Provider(organisation_id=org_id, name="Ana")
     service_row = Service(organisation_id=org_id, name="Trim", duration_min=60)
     db.add_all([provider, service_row])
@@ -296,7 +297,7 @@ async def test_automatic_closure_earns_and_business_completions_do(
         org.id,
         note=lifecycle.COMPLETED_NOTE,
         actor=None,
-        completed_at=datetime(2026, 10, 22, 9, 0),
+        completed_at=naive_utc(2026, 10, 22, 9, 0),
     )
     # A staff completion earns, at its completion time (not the 15:00 scheduled end).
     await _completed_booking(
@@ -305,7 +306,7 @@ async def test_automatic_closure_earns_and_business_completions_do(
         org.id,
         note=completions.BUSINESS_COMPLETED_NOTE,
         actor=owner,
-        completed_at=datetime(2026, 10, 21, 15, 30),
+        completed_at=naive_utc(2026, 10, 21, 15, 30),
     )
     # An API-key completion has no actor but is still business-marked: it earns.
     await _completed_booking(
@@ -314,7 +315,7 @@ async def test_automatic_closure_earns_and_business_completions_do(
         org.id,
         note=completions.BUSINESS_COMPLETED_NOTE,
         actor=None,
-        completed_at=datetime(2026, 10, 19, 11, 0),
+        completed_at=naive_utc(2026, 10, 19, 11, 0),
     )
 
     body = await _summary(async_client, headers_for(person))
@@ -541,4 +542,5 @@ async def test_check_in_row_belongs_to_its_person(db_async: AsyncSession) -> Non
     org = await _org(db_async, (person, MembershipRole.MEMBER))
     await _check_in(db_async, person, org.id)
     rows = (await db_async.scalars(select(CheckIn))).all()
-    assert len(rows) == 1 and rows[0].user_id == person.id
+    assert len(rows) == 1
+    assert rows[0].user_id == person.id

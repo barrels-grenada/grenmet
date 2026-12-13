@@ -25,6 +25,7 @@ from src.organisations.models import Membership, MembershipStatus
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
+from . import events as incident_events
 from . import notifications as incident_notifications
 from . import transitions
 from .exceptions import (
@@ -582,6 +583,7 @@ async def open_incident(
             "place": f" at {incident.location}" if incident.location else "",
         },
     )
+    await incident_events.publish_opened(session, incident)
     await session.flush()
     return incident
 
@@ -623,6 +625,7 @@ async def close_incident(
         entry,
         f"Incident {incident.reference} closed: {incident.title}",
     )
+    await incident_events.publish_closed(session, incident)
     await session.flush()
     return incident
 

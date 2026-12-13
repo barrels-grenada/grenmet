@@ -4,8 +4,8 @@ Organisation-bound keys are resolved through ``grants.has_org_permission``, whic
 intersects the member's keys with the organisation's entitlements. The global
 ``require_permission`` denies these keys on purpose, and superusers get nothing
 here. ``require_org_permission`` is not used because it insists the key's product
-is a registered entitlement in ``entitlements.PRODUCTS``, which this slice keeps
-out of (see ``constants.APP_KEY``).
+is a registered entitlement in ``entitlements.PRODUCTS``; commerce is one now
+(#3616) but keeps its own check here (see ``constants.APP_KEY``).
 """
 
 import logging

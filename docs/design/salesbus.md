@@ -34,8 +34,9 @@ A van driver, outdoors, one hand on the phone and the other on stock. So:
 
 ## Screens
 
-1. **Sign in, choose a business:** as Shop Keeper (emailed code, then the
-   businesses that have Salesbus).
+1. **Sign in, choose a business:** one "Sign in with Barrels" button to
+   auth.barrels.gd (ADR-0086), then the businesses that have Salesbus. After
+   Sign out the next sign-in asks for a fresh credential.
 2. **Today:** today's run for the chosen route: each stop in order with its
    status (Waiting, Done, Skipped). With no run yet, the business's routes, each
    with "Start today's run". "End of day" is always one tap away.
@@ -55,6 +56,8 @@ not be saved stays on screen with its entries and a retry; nothing is dropped.
 
 ## Storage
 
-Only this tab's `sessionStorage` (session token, chosen business and route).
-Nothing in `localStorage`, IndexedDB or a service-worker cache; offline selling
-needs its own decision (#2670 is online only).
+`localStorage` holds the session token and the chosen business id (ADR-0086:
+the session lasts 30 days, 14 idle); the access token stays in memory and the
+sign-in attempt lives in `sessionStorage` for the round trip. Nothing in
+IndexedDB or a service-worker cache; offline selling needs its own decision
+(#2670 is online only).

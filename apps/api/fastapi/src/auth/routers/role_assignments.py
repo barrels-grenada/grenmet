@@ -17,19 +17,19 @@ from src.dependencies import (
     CurrentUser,
     SessionDep,
     StepUpTokenDep,
-    get_current_user_manager,
+    get_current_role_assigner,
     require_console_step_up,
 )
 from src.exceptions import NotFoundError
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED
 
-# Scoped user.manage holders delegate ordinary staff only; explicit authority
-# and special-duty appointments remain superuser-managed.
+# Scoped user.roles.assign holders (split from user.manage, #3424) delegate ordinary
+# staff only; explicit authority and special-duty appointments remain superuser-managed.
 router = APIRouter(
     prefix="/auth/role-assignments",
     tags=["role-assignments"],
-    dependencies=[Depends(get_current_user_manager)],
+    dependencies=[Depends(get_current_role_assigner)],
 )
 
 
@@ -37,7 +37,7 @@ router = APIRouter(
     "",
     response_model=UserRoleAssignmentsPublic,
     summary="List role assignments",
-    description="Return role assignments, optionally filtered by user_id (within active user.manage scope).",
+    description="Return role assignments, optionally filtered by user_id (within active user.roles.assign scope).",
     responses={
         **AUTHENTICATED,
         status.HTTP_200_OK: {"description": "Role assignments returned"},
@@ -71,7 +71,7 @@ async def read_role_assignments(
     "/{assignment_id}",
     response_model=UserRoleAssignmentPublic,
     summary="Get role assignment by ID",
-    description="Return a role assignment by ID (within active user.manage scope).",
+    description="Return a role assignment by ID (within active user.roles.assign scope).",
     responses={
         status.HTTP_200_OK: {"description": "Role assignment returned"},
         status.HTTP_404_NOT_FOUND: {
@@ -141,7 +141,7 @@ async def create_role_assignment(
     dependencies=[Depends(require_console_step_up)],
     response_model=UserRoleAssignmentPublic,
     summary="Update role assignment",
-    description="Update a user-role assignment (within active user.manage scope).",
+    description="Update a user-role assignment (within active user.roles.assign scope).",
     responses={
         status.HTTP_200_OK: {"description": "Role assignment updated"},
         status.HTTP_404_NOT_FOUND: {

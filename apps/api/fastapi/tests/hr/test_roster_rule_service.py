@@ -168,7 +168,8 @@ async def test_rule_sets_resolve_department_then_organisation(
         session=db_async, current_user=manager, department_id=DEPT
     )
     assert source == RuleSetSource.ORGANISATION
-    assert row is not None and row.max_consecutive_shifts == 5
+    assert row is not None
+    assert row.max_consecutive_shifts == 5
 
     await save_department_rule_set(
         session=db_async,
@@ -180,7 +181,8 @@ async def test_rule_sets_resolve_department_then_organisation(
         session=db_async, current_user=manager, department_id=DEPT
     )
     assert source == RuleSetSource.DEPARTMENT
-    assert row is not None and row.notice_days is None
+    assert row is not None
+    assert row.notice_days is None
     assert row.max_consecutive_shifts == 3
 
     await clear_department_rule_set(
@@ -296,7 +298,8 @@ async def test_publish_with_a_breach_needs_a_reason_and_is_audited(
     assert warned.value.status_code == 409
     assert warned.value.extra["code"] == "ROSTER_RULE_WARNINGS"
     still_draft = await db_async.get(RosterPeriod, period_id)
-    assert still_draft is not None and still_draft.status == RosterPeriodStatus.DRAFT
+    assert still_draft is not None
+    assert still_draft.status == RosterPeriodStatus.DRAFT
     with pytest.raises(HRValidationError):
         await publish_roster_period(
             session=db_async,

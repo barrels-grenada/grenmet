@@ -13,6 +13,7 @@ from src.events import service
 from src.events.models import Listing, Organiser
 from src.events.service.common import _naive_utc
 from tests.events.support import SessionFactory
+from tests.naive_time import naive_utc
 
 
 @pytest.mark.parametrize(
@@ -20,15 +21,15 @@ from tests.events.support import SessionFactory
     [
         # 23:59 on Wed 14 Oct in Grenada: still the 14th.
         (
-            datetime(2026, 10, 15, 3, 59),
-            datetime(2026, 10, 14, 4, 0),
-            datetime(2026, 10, 15, 4, 0),
+            naive_utc(2026, 10, 15, 3, 59),
+            naive_utc(2026, 10, 14, 4, 0),
+            naive_utc(2026, 10, 15, 4, 0),
         ),
         # Grenada midnight: the window rolls to Thu 15 Oct.
         (
-            datetime(2026, 10, 15, 4, 0),
-            datetime(2026, 10, 15, 4, 0),
-            datetime(2026, 10, 16, 4, 0),
+            naive_utc(2026, 10, 15, 4, 0),
+            naive_utc(2026, 10, 15, 4, 0),
+            naive_utc(2026, 10, 16, 4, 0),
         ),
     ],
 )
@@ -39,32 +40,32 @@ def test_tonight_follows_the_grenada_date(now, start, end):
 @pytest.mark.parametrize(
     ("now", "start"),
     [
-        (datetime(2026, 10, 14, 12, 0), datetime(2026, 10, 16, 4, 0)),  # Wednesday
-        (datetime(2026, 10, 16, 12, 0), datetime(2026, 10, 16, 4, 0)),  # Friday
-        (datetime(2026, 10, 17, 12, 0), datetime(2026, 10, 17, 4, 0)),  # Saturday
-        (datetime(2026, 10, 18, 12, 0), datetime(2026, 10, 18, 4, 0)),  # Sunday
+        (naive_utc(2026, 10, 14, 12, 0), naive_utc(2026, 10, 16, 4, 0)),  # Wednesday
+        (naive_utc(2026, 10, 16, 12, 0), naive_utc(2026, 10, 16, 4, 0)),  # Friday
+        (naive_utc(2026, 10, 17, 12, 0), naive_utc(2026, 10, 17, 4, 0)),  # Saturday
+        (naive_utc(2026, 10, 18, 12, 0), naive_utc(2026, 10, 18, 4, 0)),  # Sunday
     ],
 )
 def test_weekend_runs_to_monday_midnight(now, start):
-    assert service.when_window("weekend", now) == (start, datetime(2026, 10, 19, 4, 0))
+    assert service.when_window("weekend", now) == (start, naive_utc(2026, 10, 19, 4, 0))
 
 
 def test_week_is_seven_grenada_days_across_the_year_end():
-    assert service.when_window("week", datetime(2026, 12, 28, 12, 0)) == (
-        datetime(2026, 12, 28, 4, 0),
-        datetime(2027, 1, 4, 4, 0),
+    assert service.when_window("week", naive_utc(2026, 12, 28, 12, 0)) == (
+        naive_utc(2026, 12, 28, 4, 0),
+        naive_utc(2027, 1, 4, 4, 0),
     )
 
 
 def test_naive_utc_converts_aware_values_and_keeps_naive_ones():
     grenada = timezone(timedelta(hours=-4))
-    assert _naive_utc(datetime(2026, 10, 15, 0, 0, tzinfo=grenada)) == datetime(
+    assert _naive_utc(datetime(2026, 10, 15, 0, 0, tzinfo=grenada)) == naive_utc(
         2026, 10, 15, 4, 0
     )
-    assert _naive_utc(datetime(2026, 10, 15, 4, 0, tzinfo=UTC)) == datetime(
+    assert _naive_utc(datetime(2026, 10, 15, 4, 0, tzinfo=UTC)) == naive_utc(
         2026, 10, 15, 4, 0
     )
-    naive = datetime(2026, 10, 15, 4, 0)
+    naive = naive_utc(2026, 10, 15, 4, 0)
     assert _naive_utc(naive) == naive
 
 
@@ -72,15 +73,15 @@ def test_naive_utc_converts_aware_values_and_keeps_naive_ones():
 async def test_listing_filter_includes_the_start_and_excludes_the_end(
     events_db: SessionFactory,
 ):
-    now = datetime(2026, 10, 15, 12, 0)  # window [15 Oct 04:00, 16 Oct 04:00)
+    now = naive_utc(2026, 10, 15, 12, 0)  # window [15 Oct 04:00, 16 Oct 04:00)
     async with events_db() as db:
         organiser = Organiser(slug="harbour-crew", name="Harbour Crew")
         db.add(organiser)
         await db.flush()
         for slug, starts_at in (
-            ("at-start", datetime(2026, 10, 15, 4, 0)),
-            ("before-end", datetime(2026, 10, 16, 3, 59)),
-            ("at-end", datetime(2026, 10, 16, 4, 0)),
+            ("at-start", naive_utc(2026, 10, 15, 4, 0)),
+            ("before-end", naive_utc(2026, 10, 16, 3, 59)),
+            ("at-end", naive_utc(2026, 10, 16, 4, 0)),
         ):
             db.add(
                 Listing(

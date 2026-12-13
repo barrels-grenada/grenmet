@@ -101,5 +101,7 @@ async def test_reconciliation_every_hr_organisation_has_a_platform_row(
     assert await service.reconcile_hr_organisations(db_async) == []
     barrels = await db_async.get(PlatformOrganisation, "barrels")
     legacy = await db_async.get(PlatformOrganisation, "legacy")
-    assert barrels is not None and barrels.kind == "barrels"
-    assert legacy is not None and legacy.kind == "client"
+    assert barrels is not None
+    assert barrels.kind == "barrels"
+    assert legacy is not None
+    assert legacy.kind == "client"

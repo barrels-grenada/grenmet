@@ -26,6 +26,7 @@ from src.content_distribution.config import (
 from src.content_distribution.models import ContentDelivery
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
+from tests.naive_time import naive_utc
 
 _URL = "/api/v1/content-distribution/internal/posts"
 _STAFF_URL = "/api/v1/content-distribution/admin/posts"
@@ -164,10 +165,10 @@ async def test_resaving_a_sent_post_never_changes_or_reposts(
         _URL, json=_body("sent-once", platforms=["facebook"]), headers=cms_secret
     )
     await _set_publish_at(db_async, "sent-once", _PAST)
-    await service.release_due(db_async, now=datetime(2026, 10, 2))
+    await service.release_due(db_async, now=naive_utc(2026, 10, 2))
     await db_async.commit()
     await outbox.drain(
-        db_async, only_topics=["social.post.facebook"], now=datetime(2026, 10, 2)
+        db_async, only_topics=["social.post.facebook"], now=naive_utc(2026, 10, 2)
     )
     [row] = await _rows(db_async, "sent-once")
     assert row.status == "dry_run_sent"
@@ -247,7 +248,7 @@ async def test_whatsapp_is_stored_but_never_released(
         _URL, json=_body("manual-only", platforms=["whatsapp"]), headers=cms_secret
     )
     await _set_publish_at(db_async, "manual-only", _PAST)
-    released = await service.release_due(db_async, now=datetime(2026, 10, 2))
+    released = await service.release_due(db_async, now=naive_utc(2026, 10, 2))
     assert released == 0
     [row] = await _rows(db_async, "manual-only")
     assert row.status == "pending"
@@ -272,7 +273,7 @@ async def test_release_queues_only_due_automated_rows(
     )
     await _set_publish_at(db_async, "due-now", _PAST)
 
-    released = await service.release_due(db_async, now=datetime(2026, 10, 2))
+    released = await service.release_due(db_async, now=naive_utc(2026, 10, 2))
     await db_async.commit()
 
     assert released == 1
@@ -303,13 +304,13 @@ async def test_dry_run_handler_records_what_would_be_posted(
         headers=cms_secret,
     )
     await _set_publish_at(db_async, "dry-run", _PAST)
-    await service.release_due(db_async, now=datetime(2026, 10, 2))
+    await service.release_due(db_async, now=naive_utc(2026, 10, 2))
     await db_async.commit()
 
     finished = await outbox.drain(
         db_async,
         only_topics=["social.post.facebook", "social.post.instagram"],
-        now=datetime(2026, 10, 2),
+        now=naive_utc(2026, 10, 2),
     )
     assert finished == 2
     rows = await _rows(db_async, "dry-run")
@@ -329,19 +330,19 @@ async def test_drain_twice_never_posts_twice(
         _URL, json=_body("twice", platforms=["facebook"]), headers=cms_secret
     )
     await _set_publish_at(db_async, "twice", _PAST)
-    await service.release_due(db_async, now=datetime(2026, 10, 2))
+    await service.release_due(db_async, now=naive_utc(2026, 10, 2))
     await db_async.commit()
     await outbox.drain(
-        db_async, only_topics=["social.post.facebook"], now=datetime(2026, 10, 2)
+        db_async, only_topics=["social.post.facebook"], now=naive_utc(2026, 10, 2)
     )
     external = await db_async.scalar(
         select(ContentDelivery.external_id).where(ContentDelivery.slug == "twice")
     )
     # A second release and drain finds nothing to do and changes nothing.
-    assert await service.release_due(db_async, now=datetime(2026, 10, 3)) == 0
+    assert await service.release_due(db_async, now=naive_utc(2026, 10, 3)) == 0
     assert (
         await outbox.drain(
-            db_async, only_topics=["social.post.facebook"], now=datetime(2026, 10, 3)
+            db_async, only_topics=["social.post.facebook"], now=naive_utc(2026, 10, 3)
         )
         == 0
     )
@@ -400,7 +401,7 @@ async def test_publish_at_is_stored_as_naive_utc(
         headers=cms_secret,
     )
     [row] = await _rows(db_async, "utc-time")
-    assert row.publish_at == datetime(2026, 10, 30, 11, 30)
+    assert row.publish_at == naive_utc(2026, 10, 30, 11, 30)
     assert row.publish_at.tzinfo is None
 
 

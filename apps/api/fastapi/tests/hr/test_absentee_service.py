@@ -180,11 +180,13 @@ async def test_reporter_can_reopen_their_proxy_draft(db_async):
         session=db_async, current_user=reporter, payload=payload
     )
     rows, total = await list_absentee_reports(session=db_async, current_user=reporter)
-    assert total == 1 and rows[0].id == report.id
+    assert total == 1
+    assert rows[0].id == report.id
     assert rows[0].user_id == subject.id
     assert rows[0].submitted_by_user_id == reporter.id
     rows, total = await list_absentee_reports(session=db_async, current_user=subject)
-    assert total == 1 and rows[0].id == report.id
+    assert total == 1
+    assert rows[0].id == report.id
 
 
 async def test_draft_can_save_missing_sickness_details_but_cannot_submit(db_async):
@@ -242,12 +244,13 @@ async def test_preview_uses_published_roster_and_does_not_save_a_report(db_async
     assert pdf.startswith(b"%PDF-")
     assert payload.expected_shift_code == "N"
     rows, total = await list_absentee_reports(session=db_async, current_user=user)
-    assert total == 1 and rows[0].id == draft.id
+    assert total == 1
+    assert rows[0].id == draft.id
     assert await db_async.scalar(select(SignedDocument.id)) is None
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [
         ("absence_start_time", "25:00"),
         ("absence_end_time", "06:99"),
@@ -330,7 +333,8 @@ async def test_proxy_signed_snapshot_keeps_reporter_and_subject_distinct(db_asyn
     document = await db_async.scalar(
         select(SignedDocument).where(SignedDocument.entity_id == report.id)
     )
-    assert document is not None and document.pdf.startswith(b"%PDF-")
+    assert document is not None
+    assert document.pdf.startswith(b"%PDF-")
     snapshot = json.loads(document.snapshot)
     assert snapshot["signer_name"] == reporter.full_name
     assert snapshot["form"]["employee_name"] == subject.full_name
@@ -356,7 +360,8 @@ async def test_department_report_listing_requires_department_scope(db_async):
     rows, count = await list_absentee_reports(
         session=db_async, current_user=user, department_id=dept.id
     )
-    assert count == 1 and rows
+    assert count == 1
+    assert rows
     other = await make_department(db_async)
     with pytest.raises(AppException):
         await list_absentee_reports(
@@ -364,7 +369,7 @@ async def test_department_report_listing_requires_department_scope(db_async):
         )
 
 
-@pytest.mark.parametrize("start,end", [("09:00", None), ("25:00", "26:00")])
+@pytest.mark.parametrize(("start", "end"), [("09:00", None), ("25:00", "26:00")])
 async def test_legacy_draft_times_are_revalidated_before_submission(
     db_async, start, end
 ):

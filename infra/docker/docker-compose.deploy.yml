@@ -65,6 +65,7 @@ services:
       - pgdata:${CORE_POSTGRES_DATA_MOUNT:?Rendered by render-env.py from CORE_POSTGRES_IMAGE}
       - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
       - ../postgres/grant-api-runtime.sh:/opt/grenmet/grant-api-runtime.sh:ro
+      - ../postgres/grant-wxproducts-runtime.sh:/opt/grenmet/grant-wxproducts-runtime.sh:ro
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -168,7 +169,8 @@ services:
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
-      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_DB_URL:?WXPRODUCTS_DB_URL required}
+      # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.
+      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_RUNTIME_DB_URL:?WXPRODUCTS_RUNTIME_DB_URL required}
       WXWATCH_DATABASE_URL: ${WXWATCH_DB_URL:?WXWATCH_DB_URL required}
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       JANITORIAL_DATABASE_URL: ${JANITORIAL_DB_URL:?JANITORIAL_DB_URL required}
@@ -475,6 +477,13 @@ services:
       SENTRY_DSN: ${SENTRY_DSN_WORKER:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      # Seat sync job (#2898): the same Stripe settings as the api, no values here.
+      BILLING_STRIPE_SECRET_KEY: ${BILLING_STRIPE_SECRET_KEY:-}
+      BILLING_STRIPE_PRICES: ${BILLING_STRIPE_PRICES:-}
+      BILLING_STRIPE_LIVE_ENABLED: ${BILLING_STRIPE_LIVE_ENABLED:-false}
+      # Owner switch, off by default: turn on only after subscriptions moved to the
+      # new pricing (docs/operations/bookings-pricing-runbook.md).
+      BILLING_SEAT_SYNC_ENABLED: ${BILLING_SEAT_SYNC_ENABLED:-false}
       TELEMETRY_WORKER_HEARTBEAT_URL: ${TELEMETRY_WORKER_HEARTBEAT_URL:-}
       CAP_SIGNING_CERT: ${CAP_SIGNING_CERT:-}
       CAP_SIGNING_KEY: ${CAP_SIGNING_KEY:-}
@@ -962,7 +971,6 @@ services:
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
       AUTH_APP_URL: https://auth.${BASE_DOMAIN}
-      SIGNAL_SSO_CLIENT_SECRET: ${SIGNAL_SSO_CLIENT_SECRET:-}
       NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${ENVIRONMENT}
     labels:
       - "traefik.enable=true"
@@ -1260,7 +1268,7 @@ services:
   # ── Database UI (staging only, via COMPOSE_PROFILES=staging) ─────────────────
   adminer:
     logging: *bounded-logging
-    image: adminer:6.3.1@sha256:7fee0b5a0992f5641b47d4dc788468dbf044fd0487a57500b349f135dbd65886
+    image: adminer:6.3.1@sha256:f80d7046f15b716c3f04cd68a3572c649d26a6f1296784c038f4092bb6897ff7
     mem_limit: 128m
     restart: always
     profiles: ["staging"]

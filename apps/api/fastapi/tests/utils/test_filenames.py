@@ -14,6 +14,7 @@ from src.utils.filenames import (
     pdf_filename,
 )
 from src.wxproducts.filenames import product_pdf_filename
+from tests.naive_time import naive_utc
 
 
 def test_clean_part_removes_path_and_quote_characters() -> None:
@@ -73,7 +74,7 @@ def test_bulletin_name_and_preview_label() -> None:
 
 
 def test_product_name_falls_back_to_grenada_record_date() -> None:
-    recorded = datetime(2026, 10, 24, 2, 0)
+    recorded = naive_utc(2026, 10, 24, 2, 0)
     assert (
         product_pdf_filename("heat", {}, recorded_at=recorded, revision=1)
         == "GMS Heat Bulletin 2026-10-23 (rev 1).pdf"
@@ -81,7 +82,7 @@ def test_product_name_falls_back_to_grenada_record_date() -> None:
 
 
 def test_signed_document_name_uses_signer_and_local_date() -> None:
-    signed_at = datetime(2026, 10, 24, 2, 0)
+    signed_at = naive_utc(2026, 10, 24, 2, 0)
     assert (
         signed_document_filename("leave_request", "Ana Smith", signed_at, 1)
         == "Leave Application - Ana Smith - 2026-10-23.pdf"

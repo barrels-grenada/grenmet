@@ -4,10 +4,10 @@ CSV format (exactly how a roster is typed up in Excel — one row per person,
 one column per day of the month):
 
     name,1,2,3,...,31
-    E. Whint,L,L,L,...,M
-    kjohnson,V,V,V,...,V
+    E. Admin,L,L,L,...,M
+    bexample02,V,V,V,...,V
 
-- ``name`` may be a username (kjohnson) or the paper convention "F. Lastname"
+- ``name`` may be a username (aexample01) or the paper convention "F. Example01"
   (case-insensitive; matched against first-name initial + last name).
 - Blank cells are allowed (person not rostered that day — e.g. the manager).
 - Codes are validated against the active shift catalog in the database.
@@ -90,7 +90,7 @@ def read_grid(csv_path: Path, days_in_month: int) -> dict[str, dict[int, str]]:
 
 
 def resolve_user(name: str, users: list[User]) -> User | None:
-    """Match a row name to a user by username, or paper-style 'F. Lastname'."""
+    """Match a row name to a user by username, or paper-style 'F. Example01'."""
     lowered = name.lower()
     for user in users:
         if user.username.lower() == lowered:

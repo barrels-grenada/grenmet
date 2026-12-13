@@ -10,6 +10,7 @@ export type StudioFailureKind =
   | "not_found"
   | "invalid"
   | "conflict"
+  | "confirm_required"
   | "unavailable";
 
 export interface StudioFailure {
@@ -127,6 +128,17 @@ const VALIDATION_FALLBACK = "Validation error";
  * `msg` of each item in `detail[]` (FastAPI request validation) or `errors[]`
  * (the app's own validation handler). Nothing else is matched.
  */
+/** Stable `code` of the API's 403 that asks for a fresh "Confirm it's you". */
+export const RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required";
+
+/** The machine-readable `code` of an API error body, or "". */
+export function errorCode(data: unknown): string {
+  if (typeof data !== "object" || data === null || !("code" in data)) {
+    return "";
+  }
+  return typeof data.code === "string" ? data.code : "";
+}
+
 export function detailText(data: unknown): string {
   // A plain-text body (a proxy's 403 or 409) is the message itself.
   if (typeof data === "string") {
@@ -232,6 +244,16 @@ export function settingsFailure(error: unknown): StudioFailure {
     case 401:
       return studioFailure(error);
     case 403:
+      if (errorCode(error.data) === RECENT_SIGN_IN_REQUIRED_CODE) {
+        // The save is allowed; it needs a fresh "Confirm it's you" first (#3618).
+        return {
+          kind: "confirm_required",
+          message:
+            detailText(error.data) ||
+            "Confirm it's you before changing payment settings.",
+          nextStep: "Confirm it's you below, and the change is saved.",
+        };
+      }
       // Our own role check ran first, so this is not about the person's role.
       return SETTINGS_REFUSED;
     case 404:

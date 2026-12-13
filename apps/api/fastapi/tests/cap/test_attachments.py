@@ -11,7 +11,8 @@ from tests.cap.test_dispatch import _add_published_alert
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "kind,suffix", [("pdf", ".pdf"), ("social", "-social.png"), ("map", "-map.png")]
+    ("kind", "suffix"),
+    [("pdf", ".pdf"), ("social", "-social.png"), ("map", "-map.png")],
 )
 async def test_public_attachment_signed_after_scope_check(
     async_client, db_async, monkeypatch, kind, suffix
@@ -40,7 +41,7 @@ async def test_public_attachment_signed_after_scope_check(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [
         ("scope", CapScope.RESTRICTED),
         ("lifecycle_state", CapLifecycleState.DRAFT),

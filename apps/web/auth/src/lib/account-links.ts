@@ -8,6 +8,7 @@ export const ACCOUNT_PAGE_PATHS = [
   "/",
   "/access",
   "/apps",
+  "/delete-account",
   "/organisations",
   "/organisations/accept",
   "/rewards",

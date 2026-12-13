@@ -596,6 +596,27 @@ class BusinessClosure(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class HeldAddress(Base):
+    """A released public address kept out of circulation for 90 days (#3619).
+
+    Written when a business moves ``public_slug``. Another business cannot take the
+    address until ``held_until``; the business that released it may take it back. While
+    the hold lasts the public page for the old address answers with the business's
+    current page (its ``slug`` field names the new address). A row past ``held_until``
+    is ignored and replaced the next time that address is released.
+    """
+
+    __tablename__ = "held_address"
+    __table_args__ = (SCHEMA,)
+
+    slug: Mapped[str] = mapped_column(String(60), primary_key=True)
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id"), index=True
+    )
+    held_until: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class CalendarFeed(Base):
     """The organisation's private calendar feed: one row per organisation.
 

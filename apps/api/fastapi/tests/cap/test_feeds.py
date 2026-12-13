@@ -108,7 +108,8 @@ async def test_ingest_feed_creates_then_dedupes(db_async: AsyncSession) -> None:
         select(CapAlert).where(CapAlert.identifier == "FEED-001")
     )
     stored = got.scalars().first()
-    assert stored is not None and stored.import_source == "feed"
+    assert stored is not None
+    assert stored.import_source == "feed"
 
 
 async def test_ingest_all_active_feeds_uses_seeded_superuser(

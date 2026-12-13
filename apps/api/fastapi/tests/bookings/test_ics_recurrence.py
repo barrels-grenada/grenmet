@@ -8,10 +8,11 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from src.bookings import ics_recurrence
+from tests.naive_time import naive_utc
 
 GRENADA = ZoneInfo("America/Grenada")
-WINDOW_START = datetime(2026, 12, 1)
-WINDOW_END = datetime(2027, 6, 1)
+WINDOW_START = naive_utc(2026, 12, 1)
+WINDOW_END = naive_utc(2027, 6, 1)
 
 
 def _expand(
@@ -70,47 +71,47 @@ def test_until_date_ends_at_the_end_of_that_local_day() -> None:
     rule = ics_recurrence.parse_rule("FREQ=DAILY;UNTIL=20261207", GRENADA)
     assert rule is not None
     # 23:59:59 on 7 Dec in Grenada (UTC-4) is 03:59:59 UTC on 8 Dec.
-    assert rule.until == datetime(2026, 12, 8, 3, 59, 59)
+    assert rule.until == naive_utc(2026, 12, 8, 3, 59, 59)
 
 
 def test_monthly_by_day_expands_every_matching_weekday() -> None:
     # Mondays from 7 Dec 2026, four in all: the first, then three more.
     result = _expand(
-        datetime(2026, 12, 7, 13),
+        naive_utc(2026, 12, 7, 13),
         "FREQ=MONTHLY;BYDAY=MO;COUNT=4",
     )
     assert result.complete
     assert result.starts == [
-        datetime(2026, 12, 7, 17),
-        datetime(2026, 12, 14, 17),
-        datetime(2026, 12, 21, 17),
-        datetime(2026, 12, 28, 17),
+        naive_utc(2026, 12, 7, 17),
+        naive_utc(2026, 12, 14, 17),
+        naive_utc(2026, 12, 21, 17),
+        naive_utc(2026, 12, 28, 17),
     ]
 
 
 def test_yearly_on_29_february_skips_years_without_it() -> None:
     result = _expand(
-        datetime(2028, 2, 29, 13),
+        naive_utc(2028, 2, 29, 13),
         "FREQ=YEARLY",
-        window_start=datetime(2029, 1, 1),
-        window_end=datetime(2033, 1, 1),
+        window_start=naive_utc(2029, 1, 1),
+        window_end=naive_utc(2033, 1, 1),
     )
     assert result.complete
-    assert result.starts == [datetime(2032, 2, 29, 17)]
+    assert result.starts == [naive_utc(2032, 2, 29, 17)]
 
 
 def test_an_exhausted_budget_leaves_the_series_incomplete() -> None:
-    result = _expand(datetime(2026, 12, 5, 13), "FREQ=DAILY", budget=0)
+    result = _expand(naive_utc(2026, 12, 5, 13), "FREQ=DAILY", budget=0)
     assert not result.complete
     # The first occurrence still blocks, even with no budget left.
-    assert result.starts == [datetime(2026, 12, 5, 17)]
+    assert result.starts == [naive_utc(2026, 12, 5, 17)]
 
 
 def test_an_excluded_first_occurrence_is_dropped_when_the_series_is_complete() -> None:
     result = _expand(
-        datetime(2026, 12, 5, 13),
+        naive_utc(2026, 12, 5, 13),
         "FREQ=WEEKLY;COUNT=2",
-        exdate_days={datetime(2026, 12, 5).date()},
+        exdate_days={naive_utc(2026, 12, 5).date()},
     )
     assert result.complete
-    assert result.starts == [datetime(2026, 12, 12, 17)]
+    assert result.starts == [naive_utc(2026, 12, 12, 17)]

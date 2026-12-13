@@ -110,7 +110,7 @@ async def test_hold_still_blocks_the_name(db_async: AsyncSession) -> None:
     db_async.expire_all()
     assert await db_async.get(DeletedUsernameHold, hash_username("held_name"))
     other = await make_user(db_async)
-    with pytest.raises(Exception, match="taken|available|unavailable|held") as err:
+    with pytest.raises(Exception, match=r"taken|available|unavailable|held") as err:
         await usernames.choose_own(session=db_async, user=other, raw="held_name")
     assert getattr(err.value, "status_code", 409) in (409, 400, 403)
 

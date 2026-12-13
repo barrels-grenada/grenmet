@@ -57,7 +57,7 @@ export function bookingsRemoveGalleryPhotoMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within about an hour, and the file is permanently deleted within 25 hours.
+ * @description Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within about an hour, and the file is permanently deleted within 25 hours. A member needs `bookings.gallery.remove` (owners and admins hold it).
  * @summary Remove a gallery photograph
  * {@link /api/v1/bookings/org/gallery/:photo_id}
  */

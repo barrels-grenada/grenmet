@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { publishReviewStatus } from "./github-app-status.mjs";
 import { createReviewReceipt } from "./review-receipt.mjs";
 import {
@@ -43,7 +44,6 @@ import {
   writeAdvisoryReviewCache,
   writeBranchSyncConflicts,
 } from "./review-worker.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -173,6 +173,98 @@ test("only same-repository open dev PRs are eligible; drafts require explicit se
     assert.equal(eligible(promoted), false);
     assert.equal(eligible(promoted, false, true), true);
   }
+});
+
+test("CI is judged by the newest run of each check (#3522)", () => {
+  const run = (name, conclusion, startedAt, status = "COMPLETED") => ({
+    conclusion,
+    name,
+    startedAt,
+    status,
+  });
+  const other = run("Build Web Apps", "SUCCESS", "2026-12-11T08:00:00Z");
+  const old = "2026-12-11T08:00:00Z";
+  const recent = "2026-12-11T08:05:00Z";
+  // old failure or cancelled run + newer success = green, in either list order
+  for (const first of ["FAILURE", "CANCELLED"]) {
+    assert.deepEqual(
+      ciBlockers(
+        [
+          run("CI Success", first, old),
+          run("CI Success", "SUCCESS", recent),
+          other,
+        ],
+        CI
+      ),
+      []
+    );
+    assert.deepEqual(
+      ciBlockers(
+        [
+          run("CI Success", "SUCCESS", recent),
+          run("CI Success", first, old),
+          other,
+        ],
+        CI
+      ),
+      []
+    );
+  }
+  // old success + newer failure = blocked
+  assert.deepEqual(
+    ciBlockers(
+      [
+        run("CI Success", "SUCCESS", old),
+        run("CI Success", "FAILURE", recent),
+        other,
+      ],
+      CI
+    ),
+    ["CI Success"]
+  );
+  // a newer run still going = wait
+  assert.deepEqual(
+    ciBlockers(
+      [
+        run("CI Success", "SUCCESS", old),
+        run("CI Success", null, recent, "IN_PROGRESS"),
+        other,
+      ],
+      CI
+    ),
+    ["CI Success"]
+  );
+});
+
+test("a newer queued run waits and another workflow's success hides nothing (#3522)", () => {
+  const done = {
+    conclusion: "SUCCESS",
+    name: "CI Success",
+    startedAt: "2026-12-11T08:00:00Z",
+    status: "COMPLETED",
+  };
+  const queued = {
+    conclusion: null,
+    name: "CI Success",
+    startedAt: "0001-01-01T00:00:00Z",
+    status: "QUEUED",
+  };
+  const other = { ...done, name: "Build Web Apps" };
+  assert.deepEqual(ciBlockers([done, queued, other], CI), ["CI Success"]);
+  assert.deepEqual(ciBlockers([queued, done, other], CI), ["CI Success"]);
+  const failedInA = {
+    ...done,
+    conclusion: "FAILURE",
+    workflowName: "A",
+  };
+  const passedInB = {
+    ...done,
+    startedAt: "2026-12-11T08:05:00Z",
+    workflowName: "B",
+  };
+  assert.deepEqual(ciBlockers([failedInA, passedInB, other], CI), [
+    "CI Success",
+  ]);
 });
 
 test("missing, pending, failed or skipped required CI blocks review", () => {
@@ -730,7 +822,15 @@ test("owner-only files are reviewed but never auto-merged", () => {
     "infra/github/rulesets.json",
   ])
     assert.equal(ownerMergeRequired([file]), true, file);
-  assert.equal(ownerMergeRequired(["scripts/agents/review-worker.mjs"]), false);
+  // Paths the old private list missed (#3715): the hook's list is the source.
+  for (const file of [
+    "scripts/agents/review-worker.mjs",
+    "infra/backups/restore.sh",
+    "pnpm-lock.yaml",
+  ])
+    assert.equal(ownerMergeRequired([file]), true, file);
+  assert.equal(ownerMergeRequired(["apps/web/account/page.tsx"]), false);
+  assert.equal(ownerMergeRequired(["README.md"]), false);
 
   const { api, calls } = fake({ files: ["infra/github/rulesets.json"] });
   const result = processPull(588, { merge: true }, api, CI);
@@ -1375,4 +1475,33 @@ test("dry-run reports every candidate and performs no claims or model calls", ()
     ["ready", "ready"]
   );
   assert.equal(JSON.parse(lines.at(-1)).ready, 2);
+});
+
+test("legacy --merge goes through land.mjs, never a raw gh pr merge", () => {
+  const calls = [];
+  const api = services("/repo", (name, args) => {
+    calls.push([name, ...args]);
+    return { status: 0, stdout: "" };
+  });
+  api.merge(588, HEAD);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], process.execPath);
+  assert.ok(calls[0][1].endsWith("scripts/agents/land.mjs"));
+  assert.deepEqual(calls[0].slice(2), [
+    "588",
+    "--repo",
+    GRENMET_REPO,
+    "--head",
+    HEAD,
+    "--merge",
+  ]);
+  assert.ok(!calls.some((call) => call.includes("gh")));
+});
+
+test("a refused or unconfirmed land.mjs merge is not treated as merged", () => {
+  const exit = (status) =>
+    services("/repo", () => ({ status, stdout: "" })).merge(588, HEAD);
+  assert.doesNotThrow(() => exit(0));
+  assert.doesNotThrow(() => exit(4));
+  for (const status of [1, 3, 5]) assert.throws(() => exit(status));
 });

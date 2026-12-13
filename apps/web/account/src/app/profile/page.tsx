@@ -152,6 +152,92 @@ function StaffBlock({ user }: { readonly user: UserPublic }) {
   return <StaffAccess requestedAt={user.staff_access_requested_at ?? null} />;
 }
 
+function DetailsSection({
+  email,
+  profile,
+  user,
+  usernameState,
+  values,
+}: {
+  readonly email: string;
+  readonly profile: AccountProfilePublic | null;
+  readonly user: UserPublic | null;
+  readonly usernameState: UsernameState | null;
+  readonly values: ReturnType<typeof rowValues>;
+}) {
+  return (
+    <SettingsSection title="Details">
+      <SettingsRow
+        action={
+          <EditLink href="/profile/name">
+            {values.nameMissing ? "Add your name" : "Edit name"}
+          </EditLink>
+        }
+        description={values.name}
+        title="Name"
+      />
+      <SettingsRow
+        action={<EditLink href="/security">Change email</EditLink>}
+        description={email}
+        title="Email"
+      />
+      <SettingsRow
+        action={
+          <EditLink href="/profile/phone">
+            {values.phoneMissing ? "Add a phone number" : "Change phone number"}
+          </EditLink>
+        }
+        description={values.phone}
+        title="Phone number"
+      />
+      <SettingsRow
+        action={
+          profile ? (
+            <EditLink href="/profile/address">
+              {profile.address ? "Change address" : "Add your address"}
+            </EditLink>
+          ) : null
+        }
+        description={values.address}
+        title="Address"
+      />
+      <SettingsRow
+        action={
+          profile &&
+          !(profile.date_of_birth_ever_set && !profile.date_of_birth) ? (
+            <EditLink href="/profile/date-of-birth">
+              {profile.date_of_birth
+                ? "Change date of birth"
+                : "Add your date of birth"}
+            </EditLink>
+          ) : null
+        }
+        description={values.dateOfBirth}
+        title="Date of birth"
+      />
+      <SettingsRow
+        action={
+          usernameState && usernameState !== "locked" ? (
+            <EditLink href="/profile/username">
+              {usernameState === "first"
+                ? "Choose your username"
+                : "Change username"}
+            </EditLink>
+          ) : null
+        }
+        description={values.username}
+        title="Username"
+      />
+      <SettingsRow
+        description={
+          user ? formatDate(user.created_at, "America/Grenada") : NOT_LOADED
+        }
+        title="Member since"
+      />
+    </SettingsSection>
+  );
+}
+
 /**
  * "Personal info" (#2476): the profile photo, then one row each for the name,
  * email, phone number, username and member-since date, with the link that
@@ -211,77 +297,13 @@ export default async function PersonalInfoPage({
             try again.
           </p>
         )}
-        <SettingsSection title="Details">
-          <SettingsRow
-            action={
-              <EditLink href="/profile/name">
-                {values.nameMissing ? "Add your name" : "Edit name"}
-              </EditLink>
-            }
-            description={values.name}
-            title="Name"
-          />
-          <SettingsRow
-            action={<EditLink href="/security">Change email</EditLink>}
-            description={session.email}
-            title="Email"
-          />
-          <SettingsRow
-            action={
-              <EditLink href="/profile/phone">
-                {values.phoneMissing
-                  ? "Add a phone number"
-                  : "Change phone number"}
-              </EditLink>
-            }
-            description={values.phone}
-            title="Phone number"
-          />
-          <SettingsRow
-            action={
-              profile ? (
-                <EditLink href="/profile/address">
-                  {profile.address ? "Change address" : "Add your address"}
-                </EditLink>
-              ) : null
-            }
-            description={values.address}
-            title="Address"
-          />
-          <SettingsRow
-            action={
-              profile &&
-              !(profile.date_of_birth_ever_set && !profile.date_of_birth) ? (
-                <EditLink href="/profile/date-of-birth">
-                  {profile.date_of_birth
-                    ? "Change date of birth"
-                    : "Add your date of birth"}
-                </EditLink>
-              ) : null
-            }
-            description={values.dateOfBirth}
-            title="Date of birth"
-          />
-          <SettingsRow
-            action={
-              usernameState && usernameState !== "locked" ? (
-                <EditLink href="/profile/username">
-                  {usernameState === "first"
-                    ? "Choose your username"
-                    : "Change username"}
-                </EditLink>
-              ) : null
-            }
-            description={values.username}
-            title="Username"
-          />
-          <SettingsRow
-            description={
-              user ? formatDate(user.created_at, "America/Grenada") : NOT_LOADED
-            }
-            title="Member since"
-          />
-        </SettingsSection>
+        <DetailsSection
+          email={session.email}
+          profile={profile}
+          user={user}
+          usernameState={usernameState}
+          values={values}
+        />
       </div>
 
       {user ? <StaffBlock user={user} /> : null}

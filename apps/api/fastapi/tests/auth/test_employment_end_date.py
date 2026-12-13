@@ -5,7 +5,7 @@ and stop when it ends (midnight Grenada time, UTC-4). "Today" is the Grenada
 calendar date, never UTC, so a record is ended once its end date is before today.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +31,9 @@ YESTERDAY = date(2026, 10, 29)
 @pytest.fixture(autouse=True)
 def grenada_today(monkeypatch: pytest.MonkeyPatch) -> date:
     # 14:00 UTC is 10:00 in Grenada, so the Grenada date is TODAY everywhere.
-    monkeypatch.setattr(timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0))
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0, tzinfo=UTC)
+    )
     return TODAY
 
 
@@ -144,7 +146,9 @@ async def test_end_date_gate_uses_the_grenada_calendar_date(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """02:00 UTC on 30 October is still 29 October in Grenada (UTC-4)."""
-    monkeypatch.setattr(timezones, "utc_now", lambda: datetime(2026, 10, 30, 2, 0))
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 2, 0, tzinfo=UTC)
+    )
     assert timezones.local_today() == YESTERDAY
 
     department = await make_department(db_async, "end_gate_dept6")

@@ -124,7 +124,7 @@ Two Vitest projects: `node` runs `.test.ts`, `dom` runs `.test.tsx` (jsdom). A D
 
 ## Cloudflare Workers (ADR-0073, #2653)
 
-Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`); the deploy workflow is not added yet and Docker stays the live service. Runbook: `docs/operations/gaa-admin-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks. Baseline security headers come from `next.config.ts` and `public/_headers` (a test keeps them equal).
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`); `.github/workflows/deploy-gaa-admin-workers.yml` deploys the Worker (staging on the `staging` branch, production on a `v*` release) and Docker stays the live service. Runbook: `docs/operations/gaa-admin-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks. Baseline security headers come from `next.config.ts` and `public/_headers` (a test keeps them equal).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

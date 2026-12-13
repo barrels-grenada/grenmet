@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsRescheduleStudioBooking.js";
 
 /**
- * @description Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing.
+ * @description Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing. A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Move a booking to another time
  * {@link /api/v1/bookings/org/bookings/:booking_id/reschedule}
  */

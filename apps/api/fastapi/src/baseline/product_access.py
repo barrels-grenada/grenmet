@@ -7,7 +7,7 @@ from collections.abc import Collection
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.service import stage_setup_entry
 from src.auth.access import require_admin
 from src.auth.models import User
 from src.baseline.models import ProductAccessPolicy
@@ -130,12 +130,11 @@ async def save_policy(
         policy = ProductAccessPolicy(kind=kind)
     policy.grade_ids = grade_ids
     session.add(policy)
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            action="product.access",
-            details={"kind": kind, "grade_ids": grade_ids},
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        action="product.access",
+        details={"kind": kind, "grade_ids": grade_ids},
     )
     await session.commit()
     logger.info(

@@ -20,6 +20,7 @@ from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_username
 from src.worker import retention
 from tests.factories import make_user
+from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for
 
 ME = "/api/v1/auth/users/me/username"
@@ -148,25 +149,27 @@ async def test_suggestions_and_sign_up_names_skip_a_deleted_name(
 
 def test_the_hold_ends_on_the_monday_after_90_days() -> None:
     # Saturday 5 Dec 2026 + 90 days is Friday 5 Mar 2027; the Monday after is 8 Mar.
-    deleted_at = datetime(2026, 12, 5, 14, 30, 12)
+    deleted_at = naive_utc(2026, 12, 5, 14, 30, 12)
 
     until = usernames.deleted_hold_until(deleted_at)
 
-    assert until == datetime(2027, 3, 8)
+    assert until == naive_utc(2027, 3, 8)
     # Every deletion in the same seven days shares the expiry: only that window shows.
-    window = [datetime(2026, 12, 1), datetime(2026, 12, 7, 23, 59, 59)]
+    window = [naive_utc(2026, 12, 1), naive_utc(2026, 12, 7, 23, 59, 59)]
     assert {usernames.deleted_hold_until(moment) for moment in window} == {until}
-    assert usernames.deleted_hold_until(datetime(2026, 11, 30, 23, 59, 59)) == (
-        datetime(2027, 3, 1)
+    assert usernames.deleted_hold_until(naive_utc(2026, 11, 30, 23, 59, 59)) == (
+        naive_utc(2027, 3, 1)
     )
-    assert usernames.deleted_hold_until(datetime(2026, 12, 8)) == datetime(2027, 3, 15)
+    assert usernames.deleted_hold_until(naive_utc(2026, 12, 8)) == naive_utc(
+        2027, 3, 15
+    )
 
 
 @pytest.mark.parametrize("offset_hours", range(0, 24 * 7, 5))
 def test_the_hold_is_never_shorter_than_90_days_or_longer_than_97(
     offset_hours: int,
 ) -> None:
-    deleted_at = datetime(2026, 12, 5, 0, 0, 1) + timedelta(hours=offset_hours)
+    deleted_at = naive_utc(2026, 12, 5, 0, 0, 1) + timedelta(hours=offset_hours)
 
     until = usernames.deleted_hold_until(deleted_at)
 

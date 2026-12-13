@@ -11,7 +11,8 @@ from uuid import uuid4
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import text
+from sqlalchemy import DDL, column, delete, func, select, text, update
+from sqlalchemy import table as sql_table
 from sqlalchemy.engine import Engine
 
 from alembic import command
@@ -300,9 +301,11 @@ def test_tropical_system_changes_refuse_update_delete_and_truncate(
         "DELETE FROM tropical_system_changes",
         "TRUNCATE tropical_system_changes",
     ):
-        with pytest.raises(DBAPIError, match="append-only"):
-            with fresh_weather_engine.begin() as connection:
-                connection.execute(text(statement))
+        with (
+            pytest.raises(DBAPIError, match="append-only"),
+            fresh_weather_engine.begin() as connection,
+        ):
+            connection.execute(text(statement))
     with fresh_weather_engine.connect() as connection:
         assert (
             connection.execute(
@@ -400,17 +403,21 @@ def test_revision_trails_refuse_update_delete_and_truncate(
             ),
             {"id": draft},
         )
+    trail = sql_table(table, column("actor_name"))
     for statement in (
-        f"UPDATE {table} SET actor_name = 'edited'",
-        f"DELETE FROM {table}",
-        f"TRUNCATE {table} CASCADE",
+        update(trail).values(actor_name="edited"),
+        delete(trail),
+        DDL("TRUNCATE %(table)s CASCADE", context={"table": table}),
     ):
-        with pytest.raises(DBAPIError, match="append-only"):
-            with fresh_weather_engine.begin() as connection:
-                connection.execute(text(statement))
+        with (
+            pytest.raises(DBAPIError, match="append-only"),
+            fresh_weather_engine.begin() as connection,
+        ):
+            connection.execute(statement)
     with fresh_weather_engine.connect() as connection:
         assert (
-            connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 1
+            connection.execute(select(func.count()).select_from(trail)).scalar_one()
+            == 1
         )
 
 

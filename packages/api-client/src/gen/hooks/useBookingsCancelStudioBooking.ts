@@ -58,7 +58,7 @@ export function bookingsCancelStudioBookingMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished.
+ * @description Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished. A member needs `bookings.bookings.cancel` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Cancel a booking as the business
  * {@link /api/v1/bookings/org/bookings/:booking_id/cancel}
  */

@@ -60,6 +60,15 @@ EMAIL_CODE_MESSAGE = "Enter the 6-digit code we emailed you."
 FACTOR_MESSAGE = "Enter the 6-digit code from your authenticator app."
 WRONG_PROOF_MESSAGE = "That did not match. Check it and try again."
 AUDIT_CONFIRMED = "identity_confirmed"
+# 20 characters: the audit ``action`` column is varchar(20).
+AUDIT_CONFIRM_FAILED = "identity_conf_failed"
+
+
+async def _audit_failure(session: AsyncSession, user: User) -> None:
+    """Audit a wrong proof, as step-up writes ``step_up_failed`` (#3159). Committed here
+    because the caller raises straight after."""
+    await record_security(session, user, AUDIT_CONFIRM_FAILED)
+    await session.commit()
 
 
 async def start_code(*, session: AsyncSession, user: User) -> None:
@@ -119,6 +128,7 @@ async def confirm(
             raise AppException(PASSWORD_MESSAGE, 400)
         if not await verify_password_async(password, user.hashed_password):
             await record_sign_in_failure(user.email, SIGNED_IN)
+            await _audit_failure(session, user)
             raise AppException(WRONG_PROOF_MESSAGE, 400)
     else:
         if not email_code or not email_code.strip():
@@ -133,6 +143,7 @@ async def confirm(
             )
         except AppException:
             await record_sign_in_failure(user.email, SIGNED_IN)
+            await _audit_failure(session, user)
             raise
     if user.totp_enabled:
         if not code or not code.strip():
@@ -141,6 +152,7 @@ async def confirm(
             session, user, code.strip()
         ):
             await record_factor_failure(session, user)
+            await _audit_failure(session, user)
             raise AppException(WRONG_PROOF_MESSAGE, 400)
         await factor_lockout.reset(str(user.id))
     if challenge is not None:

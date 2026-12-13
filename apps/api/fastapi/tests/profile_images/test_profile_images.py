@@ -66,7 +66,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStore]:
     monkeypatch.setattr(photo_service, "RECONCILE_DELAY_SECONDS", 0)
     fake = FakeStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 def _jpeg(size: tuple[int, int] = (300, 200), **save: Any) -> bytes:

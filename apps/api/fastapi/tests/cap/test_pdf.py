@@ -66,7 +66,8 @@ def test_render_alert_pdf_escapes_markup(monkeypatch) -> None:
 
     html = captured[0]
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
-    assert "<script>" not in html and "<b>Move</b>" not in html
+    assert "<script>" not in html
+    assert "<b>Move</b>" not in html
     assert "GRD-&lt;2026&gt;" in html
     assert "Line one\nLine two &amp; more" in html
     assert "white-space: pre-wrap" in html

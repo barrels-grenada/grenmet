@@ -10,7 +10,7 @@ const ADMITTED_AT = /Admitted at .* through Journey gate\./u;
 const ADMISSIONS = /\/ticketing\/public\/admissions$/u;
 
 test("a ticket is admitted once, then refused as already admitted", {
-  tag: "@journey-scan-twice",
+  tag: ["@journey-scan-twice", "@smoke"],
 }, async ({ page }) => {
   await page.goto(`/#pair=${PAIRING_SECRET}`);
   await expect(

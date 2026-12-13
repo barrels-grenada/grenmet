@@ -11,6 +11,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.auth.models import User
 from src.bookings import deposit_payments, deposits
 from src.bookings.models import (
     Booking,
@@ -19,7 +20,11 @@ from src.bookings.models import (
     BookingStatus,
     Service,
 )
+from src.database import async_session_factory
+from src.organisations.models import Membership
 from src.outbox import Outbox
+from src.payments import schemas as payment_schemas
+from src.payments import service as payments_service
 from src.payments.models import Intent, IntentStatus, LedgerEntry, LedgerKind
 from src.utils.datetime import utc_now
 from src.worker import main as worker
@@ -96,12 +101,29 @@ async def _intent(db: AsyncSession, booking_id: str) -> Intent | None:
 async def _pay_manually(
     client: httpx.AsyncClient, studio: Studio, intent_id: object
 ) -> None:
-    response = await client.post(
-        f"{PAYMENTS}/org/intents/{intent_id}/manual-payments",
-        headers=studio.headers,
-        json={"method": "cash", "reference": "R-1"},
-    )
-    assert response.status_code == 201, response.text
+    """Record cash against a booking deposit, as the payment arriving would.
+
+    The generic ``manual-payments`` route refuses a ``bookings.deposit`` intent
+    (#3424: products use their own routes and keys), so this goes through the
+    payments service the way a provider capture does."""
+    _ = client
+    async with async_session_factory() as session:
+        member = await session.scalar(
+            select(User)
+            .join(Membership, Membership.user_id == User.id)
+            .where(Membership.organisation_id == studio.org_id)
+        )
+        assert member is not None
+        await payments_service.record_manual_payment(
+            session,
+            organisation_id=studio.org_id,
+            intent_id=uuid.UUID(str(intent_id)),
+            actor=member,
+            payload=payment_schemas.ManualPaymentCreate(
+                method=payment_schemas.ManualMethod.CASH, reference="R-1"
+            ),
+        )
+        await session.commit()
 
 
 async def _drain(db: AsyncSession) -> int:
@@ -560,13 +582,16 @@ async def test_the_studio_can_override_the_policy(
 ) -> None:
     studio, inside = await _paid_booking(db_async, async_client)
     booking = await _booking_for(db_async, inside)
-    monkeypatch.setattr(
-        "src.bookings.studio.utc_now", lambda: booking.starts_at - timedelta(hours=2)
-    )
-    forced = await _cancel(async_client, studio, inside, refund_deposit=True)
+    with monkeypatch.context() as clock:
+        # A context, not ``monkeypatch.undo()``: undo would also drop the suite's
+        # autouse confirmation bypass (#3618) that the next studio set-up needs.
+        clock.setattr(
+            "src.bookings.studio.utc_now",
+            lambda: booking.starts_at - timedelta(hours=2),
+        )
+        forced = await _cancel(async_client, studio, inside, refund_deposit=True)
     assert forced.json()["deposit_refunded_minor"] == DEPOSIT
 
-    monkeypatch.undo()
     other, outside = await _paid_booking(db_async, async_client)
     kept = await _cancel(async_client, other, outside, refund_deposit=False)
     assert kept.json()["deposit_refunded_minor"] == 0

@@ -65,7 +65,8 @@ async def test_control_plane_creates_and_never_returns_the_secret(
     assert "turnstile_secret" not in body
 
     row = await db_async.get(PublicSite, body["id"])
-    assert row is not None and row.turnstile_secret_encrypted is not None
+    assert row is not None
+    assert row.turnstile_secret_encrypted is not None
     assert secret_box.decrypt(row.turnstile_secret_encrypted, secret_keys) == (
         "0x-very-secret"
     )
@@ -207,7 +208,8 @@ async def test_public_read_hides_secrets_and_suspended_owners(
         "accepts_subscriptions": True,
         "turnstile_site_key": "0x-public",
     }
-    assert "0x-secret" not in resp.text and "private@" not in resp.text
+    assert "0x-secret" not in resp.text
+    assert "private@" not in resp.text
     assert (await async_client.get(f"{URL}/public/sites/nope")).status_code == 404
 
     row = await db_async.get(PlatformOrganisation, org.id)
@@ -254,7 +256,8 @@ async def test_default_sites_seed_is_idempotent(db_async: AsyncSession) -> None:
     await sites.ensure_default_public_sites(db_async)
     await db_async.commit()
     barrels = await db_async.get(PlatformOrganisation, service.BARRELS_ORGANISATION_ID)
-    assert barrels is not None and barrels.kind == "barrels"
+    assert barrels is not None
+    assert barrels.kind == "barrels"
     keys = {
         site.key: site.organisation_id
         for site in (await db_async.scalars(select(PublicSite))).all()

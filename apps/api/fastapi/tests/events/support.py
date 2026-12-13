@@ -57,7 +57,7 @@ def make_user(first: str) -> User:
     )
 
 
-async def persist(factory: "SessionFactory", user: User) -> None:
+async def persist(factory: SessionFactory, user: User) -> None:
     """Store a fake test user so history rows can name it as their actor (FK)."""
     async with factory() as db:
         db.add(

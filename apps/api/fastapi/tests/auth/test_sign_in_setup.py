@@ -35,7 +35,7 @@ from tests.factories import (
 
 BASE = "/api/v1/auth/onboarding"
 PASSWORD = "My-new-password-123!"
-MANAGE = "user.manage"
+MANAGE = "user.sign_in_setup.issue"
 ISSUE = {"identity_confirmed": True, "reason": "Work mailbox not live yet"}
 
 
@@ -254,7 +254,8 @@ async def test_link_is_hashed_24_hours_and_no_store(async_client, db_async):
     token = token_from(issued)
     assert issued.headers["cache-control"] == "no-store"
     challenge = await db_async.get(AuthChallenge, modern_service.digest(token))
-    assert challenge is not None and challenge.token_hash != token
+    assert challenge is not None
+    assert challenge.token_hash != token
     assert challenge.purpose == sign_in_setup.PURPOSE
     remaining = challenge.expires_at - utc_now()
     assert timedelta(hours=23, minutes=59) < remaining <= timedelta(hours=24)
@@ -444,7 +445,8 @@ async def test_audit_names_ids_and_expiry_but_no_secret(async_client, db_async):
     assert issued.actor_user_id == supervisor.id
     for row in rows:
         text = str(row.changes)
-        assert token not in text and PASSWORD not in text
+        assert token not in text
+        assert PASSWORD not in text
         assert "@" not in text
         assert "expires_at" in text or row.action == "completed"
 
@@ -872,7 +874,8 @@ async def test_confirm_revokes_sessions_keys_devices_and_identities_keeps_totp(
     )
     assert identities.all() == []
     key = await db_async.get(ApiKey, key_id)
-    assert key is not None and key.revoked_at is not None
+    assert key is not None
+    assert key.revoked_at is not None
 
 
 @pytest.mark.asyncio
@@ -965,7 +968,8 @@ async def test_reason_is_stored_but_masked_for_readers_without_view_sensitive(
     )
     masked = issued_reason(own)
     assert masked.masked is True
-    assert masked.new is None and masked.old is None
+    assert masked.new is None
+    assert masked.old is None
 
     superuser = await make_user(db_async, superuser=True)
     seen = await audit_service.list_history(

@@ -119,7 +119,7 @@ async def test_emit_skips_unentitled_organisations_and_rejects_bad_input(
     assert await _emit(db_async, other) == 0
     with pytest.raises(ValueError, match="Unknown webhook event type"):
         await service.emit_event(db_async, org.id, "booking.exploded", BOOKING)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Field required"):
         await service.emit_event(db_async, org.id, "booking.created", {"nope": 1})
 
 

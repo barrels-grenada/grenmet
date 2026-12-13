@@ -31,6 +31,18 @@ export const accountProfileUpdateSchema = z
       .describe(
         "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
       ),
+    preferred_name: z
+      .union([z.string().max(100), z.null()])
+      .optional()
+      .describe(
+        "Optional: what the account app greets the person by. Blank or null removes it."
+      ),
+    onboarding_skipped: z
+      .union([z.boolean(), z.null()])
+      .optional()
+      .describe(
+        "True records that the person skipped the profile set-up, on every device; false brings it back. Null leaves it unchanged."
+      ),
   })
   .describe(
     "The fields a person fills in after a quick sign-up. A field left out is not\nchanged; a blank or null ``phone`` removes the number. A one-word name is\nallowed: the first name is required, the last name may be blank."

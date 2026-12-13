@@ -371,6 +371,105 @@ describe("punch outbox", () => {
     expect(sent).toEqual(["mem-key-1", "mem-key-2"]);
   });
 
+  it("returns to storage after a failed write and drops sent punches from it", () => {
+    const backing = new Map<string, string>();
+    let failWrites = true;
+    const storage = {
+      getItem: (k: string) => backing.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (failWrites) {
+          throw new Error("quota");
+        }
+        backing.set(k, v);
+      },
+    };
+    const punch = (key: string): QueuedPunch => ({
+      key,
+      token: "site-token-01",
+      deviceTime: "2026-12-10T08:00:00.000Z",
+      accuracyMeters: null,
+      ownerId: "user-a",
+      status: "pending",
+    });
+    const stale = JSON.stringify([punch("stale-1"), punch("stale-2")]);
+    backing.set("pwa-kit.punches.user-a", stale);
+    const store = localStorageOutboxStore("user-a", storage);
+    store.save([punch("stale-2")]);
+    expect(store.load().map((p) => p.key)).toEqual(["stale-2"]);
+    failWrites = false;
+    store.save([]);
+    expect(backing.get("pwa-kit.punches.user-a")).toBe("[]");
+    expect(store.load()).toEqual([]);
+  });
+
+  it("clear empties a queue held only in memory after a storage failure", async () => {
+    const storage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("quota");
+      },
+    };
+    const send = vi.fn(
+      async (_p: QueuedPunch): Promise<SendResult> => ({ outcome: "sent" })
+    );
+    let online = false;
+    const outbox = createPunchOutbox({
+      ownerId: "user-a",
+      store: localStorageOutboxStore("user-a", storage),
+      send,
+      newKey: () => "mem-key-1",
+      isOnline: () => online,
+    });
+    await outbox.enqueue({ token: "site-token-01", accuracyMeters: 1 });
+    clearAllPunchOutboxes({
+      length: 0,
+      key: () => null,
+      removeItem: () => undefined,
+    });
+    expect(outbox.list()).toHaveLength(1);
+    outbox.clear();
+    online = true;
+    await outbox.flush();
+    expect(outbox.list()).toHaveLength(0);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends a punch queued in the gap between the last drain check and its finally", async () => {
+    for (const ticks of [0, 1, 2, 3, 4, 5, 6, 8]) {
+      const sent: string[] = [];
+      let n = 0;
+      const outbox = createPunchOutbox({
+        ownerId: "user-a",
+        store: memoryStore(),
+        send: (p) => {
+          sent.push(p.key);
+          return Promise.resolve({ outcome: "sent" });
+        },
+        newKey: () => `gap-key-${++n}`,
+        isOnline: () => true,
+      });
+      let late = false;
+      outbox.subscribe(() => {
+        if (late || outbox.list().length > 0) {
+          return;
+        }
+        late = true;
+        let p: Promise<unknown> = Promise.resolve();
+        for (let i = 0; i < ticks; i += 1) {
+          p = p.then(() => undefined);
+        }
+        p.then(() =>
+          outbox.enqueue({ token: "site-token-01", accuracyMeters: 2 })
+        );
+      });
+      await outbox.enqueue({ token: "site-token-01", accuracyMeters: 1 });
+      for (let i = 0; i < 20; i += 1) {
+        await Promise.resolve();
+      }
+      expect(sent, `ticks=${ticks}`).toEqual(["gap-key-1", "gap-key-2"]);
+    }
+  });
+
   it("rejects an empty or whitespace ownerId", () => {
     for (const bad of ["", "   ", "\t"]) {
       expect(() => localStorageOutboxStore(bad, null)).toThrow();

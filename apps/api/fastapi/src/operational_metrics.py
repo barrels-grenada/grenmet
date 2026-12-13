@@ -85,6 +85,7 @@ JOBS = frozenset(
         "sweep_booking_waitlist",
         "evaluate_paused_businesses",
         "sweep_booking_uploads",
+        "sweep_janitor_photos",
     }
 )
 

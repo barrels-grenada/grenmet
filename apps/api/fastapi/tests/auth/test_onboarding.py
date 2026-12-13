@@ -54,7 +54,8 @@ async def test_activation_without_email_preserves_grants_and_records_audit(
     token = token_from(issued)
     assert issued.headers["cache-control"] == "no-store"
     challenge = await db_async.get(AuthChallenge, modern_service.digest(token))
-    assert challenge is not None and challenge.token_hash != token
+    assert challenge is not None
+    assert challenge.token_hash != token
     response = await async_client.post(
         f"{BASE}/activate", json={"token": token, "new_password": PASSWORD}
     )
@@ -65,7 +66,8 @@ async def test_activation_without_email_preserves_grants_and_records_audit(
     assert user.email_verification_required is False
     assert user.password_setup_pending is False
     assert await verify_password_async(PASSWORD, user.hashed_password)
-    assert user.cms_access == "none" and not user.is_superuser
+    assert user.cms_access == "none"
+    assert not user.is_superuser
     assert service.is_staff_eligible(user)
     assert not await service.is_eligible_for_app(
         session=db_async, user=user, app_key="cms"
@@ -297,13 +299,15 @@ async def test_activation_revokes_sessions_but_preserves_mfa(
     ).status_code == 200
     db_async.expire_all()
     user = await db_async.get(User, uuid.UUID(uid))
-    assert user.totp_enabled and user.totp_secret
+    assert user.totp_enabled
+    assert user.totp_secret
     assert user.mfa_recovery_hashes == ["existing-recovery-hash"]
     assert await db_async.get(LoginSession, old_session_id) is None
     response = await async_client.post(
         "/api/v1/auth/sessions", json={"email": user.email, "password": PASSWORD}
     )
-    assert response.status_code == 400 and "Two-factor" in response.json()["detail"]
+    assert response.status_code == 400
+    assert "Two-factor" in response.json()["detail"]
 
 
 @pytest.mark.asyncio

@@ -395,7 +395,7 @@ def test_introduced_ignores_existing_breaches() -> None:
     ],
 )
 def test_invalid_limits_are_rejected(build: Callable[[], RosterRules]) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"must (not )?be"):
         build()
 
 

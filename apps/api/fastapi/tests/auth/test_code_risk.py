@@ -21,7 +21,7 @@ START = "/api/v1/auth/email-code/start"
 
 
 @pytest.fixture(autouse=True)
-def _setup(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+def sent_checks(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(app_service, "send_email", lambda **_: None)
     monkeypatch.setattr(
         turnstile.turnstile_settings, "AUTH_TURNSTILE_SECRET_KEY", "auth-secret"
@@ -57,18 +57,18 @@ async def _start(client, email: str, token: str | None = None):
 
 @pytest.mark.asyncio
 async def test_first_request_needs_no_check(
-    async_client, db_async, monkeypatch, _setup
+    async_client, db_async, monkeypatch, sent_checks
 ):
     _ = db_async
     _use_redis(monkeypatch)
     response = await _start(async_client, "first@example.com")
     assert response.status_code == 200
-    assert _setup == []
+    assert sent_checks == []
 
 
 @pytest.mark.asyncio
 async def test_repeated_requests_for_a_mailbox_need_the_check(
-    async_client, db_async, monkeypatch, _setup
+    async_client, db_async, monkeypatch, sent_checks
 ):
     _ = db_async
     _use_redis(monkeypatch)
@@ -79,7 +79,7 @@ async def test_repeated_requests_for_a_mailbox_need_the_check(
     assert refused.json()["detail"] == "Verification failed"
     passed = await _start(async_client, "again@example.com", "good")
     assert passed.status_code == 200
-    assert _setup == ["good"]
+    assert sent_checks == ["good"]
 
 
 @pytest.mark.asyncio

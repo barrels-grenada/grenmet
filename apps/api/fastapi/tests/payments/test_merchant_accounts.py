@@ -382,7 +382,7 @@ async def test_live_readiness_follows_the_owner_switch(
 
 def test_the_grenada_platform_fee_is_off_by_default_and_cannot_be_switched_on() -> None:
     assert PaymentsConfig().GRENADA_PLATFORM_FEE_ENABLED is False
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="The Grenada platform fee is not built"):
         PaymentsConfig(GRENADA_PLATFORM_FEE_ENABLED=True)
 
 

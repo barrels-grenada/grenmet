@@ -39,7 +39,8 @@ describe("onboarding steps", () => {
   });
 
   it("orders the steps and ends after preferences", () => {
-    expect(nextStep("name")).toBe("phone");
+    expect(nextStep("name")).toBe("preferred");
+    expect(nextStep("preferred")).toBe("phone");
     expect(nextStep("phone")).toBe("address");
     expect(nextStep("address")).toBe("dob");
     expect(nextStep("dob")).toBe("photo");

@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { E2eAccount } from "./accounts";
+import { requireJourneyStack } from "./journey-guard";
 import type { StorageStateFile } from "./storage-state";
 import { claimTotp } from "./totp";
 
@@ -20,8 +21,9 @@ export interface ApiSession {
 }
 
 /**
- * Signs in through the API (POST /auth/sessions), not the page. A two-step
- * account sends a claimed authenticator code (never one a sign-in already used).
+ * Signs in through the API (POST /auth/sessions), not the page. It refuses unless
+ * the API is the journey stack (requireJourneyStack). A two-step account sends a
+ * claimed authenticator code (never one a sign-in already used).
  * Only the status is reported on failure; no credential is printed.
  */
 export async function signInViaApi(
@@ -29,6 +31,9 @@ export async function signInViaApi(
   account: E2eAccount,
   fetchImpl: typeof fetch = fetch
 ): Promise<ApiSession> {
+  // Every credential POST in the kit and the app setups comes through here, so the
+  // journey-stack check guards them all. It runs before any TOTP step is claimed.
+  await requireJourneyStack(apiUrl, fetchImpl);
   const totpCode = account.totpSecret
     ? await claimTotp(account.totpSecret)
     : null;

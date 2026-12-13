@@ -852,7 +852,8 @@ async def test_list_filters_and_receivables_ageing(
     assert rec["count"] == 5
     assert rec["total_outstanding_minor"] == 10_000 + 6_000 + 3 * 10_000
     ordered = [row["number"] for row in rec["data"]]
-    assert ordered[0] == d120["number"] and ordered[-1] == current["number"]
+    assert ordered[0] == d120["number"]
+    assert ordered[-1] == current["number"]
     assert {row["bucket"] for row in rec["data"]} == set(by_bucket)
     rows = {row["invoice_id"]: row for row in rec["data"]}
     assert rows[d40["id"]]["days_overdue"] == 40
@@ -935,7 +936,8 @@ async def test_reminders_are_idempotent_per_invoice_and_stage(
     assert "due today" in reminder_mails[1].subject
     assert "7 days ago" in reminder_mails[2].subject
     leads = [payload_html({"props": mail.props}) for mail in reminder_mails]
-    assert "Invoice " in leads[0] and "is due in 7 days" in leads[0]
+    assert "Invoice " in leads[0]
+    assert "is due in 7 days" in leads[0]
     assert "is due today" in leads[1]
     assert "is now 7 days overdue" in leads[2]
     assert all(mail.template == "card" for mail in reminder_mails)
@@ -1186,7 +1188,7 @@ def test_money_formatting_and_invoice_draft_defaults() -> None:
 
 @pytest.mark.parametrize("rate", [0.001, 100.5, -1])
 def test_line_rate_validation(rate: float) -> None:
-    with pytest.raises(ValueError, match="tax_rate|decimal|less|greater"):
+    with pytest.raises(ValueError, match=r"tax_rate|decimal|less|greater"):
         InvoiceLineInput(description="x", quantity=1, unit_price_minor=1, tax_rate=rate)
 
 

@@ -27,7 +27,7 @@ def byte_store(monkeypatch: pytest.MonkeyPatch) -> Iterator[ByteStore]:
     """The byte-keeping store from test_booking_logo, installed for this module."""
     fake = ByteStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 async def _bookings_owner(db: AsyncSession, name: str):

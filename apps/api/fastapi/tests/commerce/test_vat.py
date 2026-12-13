@@ -99,9 +99,9 @@ def test_receipt_vat_is_the_line_vat_when_registered() -> None:
 
 
 def test_out_of_range_inputs_are_refused() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="price_minor is out of range"):
         line_vat_minor(-1, 1500)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="rate_bp is out of range"):
         line_vat_minor(100, BASIS_POINTS + 1)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="price_minor is out of range"):
         line_vat_minor(MAX_AMOUNT_MINOR + 1, 1500)

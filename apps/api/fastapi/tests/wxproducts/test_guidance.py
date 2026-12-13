@@ -45,7 +45,8 @@ def test_composes_each_system_probability_without_reusing_legacy_pair():
     )
     assert "near zero percent" in values["systems"]
     assert "70%" in values["systems"]
-    assert "formationChance48h" not in values and "formationChance7d" not in values
+    assert "formationChance48h" not in values
+    assert "formationChance7d" not in values
     legacy = {"systems": "Older text", "formationChance48h": "20"}
     assert guidance.compose("outlook", legacy, None) == legacy
 
@@ -167,5 +168,6 @@ def test_selected_graphic_renders_caption_and_exact_source_provenance():
     boxes = [box for page in document.pages for box in page._page_box.descendants()]
     text = " ".join(box.text for box in boxes if hasattr(box, "text"))
     assert "Selected development areas" in text
-    assert "Atlantic graphical outlook" in text and "2026-10-12 12:00:00+00:00" in text
+    assert "Atlantic graphical outlook" in text
+    assert "2026-10-12 12:00:00+00:00" in text
     assert any(box.element_tag == "img" for box in boxes)

@@ -127,5 +127,5 @@ def test_rollout_only_grows_when_percentage_increases() -> None:
     ],
 )
 def test_invalid_audience_is_rejected(bad: dict) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Input should be|valid UUID"):
         FeatureFlagAudience.model_validate(bad)

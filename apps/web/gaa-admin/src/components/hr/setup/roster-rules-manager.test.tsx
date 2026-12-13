@@ -82,7 +82,7 @@ const server = setupServer(
       data: [
         {
           user_id: STAFF,
-          full_name: "Gerad Tamar",
+          full_name: "Grove Example07",
           employee_number: "E001",
           union_covered: true,
           worker_type: null,
@@ -98,7 +98,7 @@ const server = setupServer(
       savedProfile = await request.json();
       return HttpResponse.json({
         user_id: STAFF,
-        full_name: "Gerad Tamar",
+        full_name: "Grove Example07",
         union_covered: false,
         worker_type: null,
         effective_worker_type: "SHIFT",
@@ -118,7 +118,7 @@ const server = setupServer(
           violations: [],
           reason: "Two officers on sick leave",
           overridden_by_user_id: STAFF,
-          overridden_by_name: "Gerad Tamar",
+          overridden_by_name: "Grove Example07",
           created_at: "2026-10-31T12:00:00Z",
         },
       ],
@@ -216,7 +216,7 @@ describe("RosterRulesManager", () => {
   it("turns union coverage off for one employee", async () => {
     renderManager();
     const covered = await screen.findByRole("checkbox", {
-      name: "Gerad Tamar covered by the union agreement",
+      name: "Grove Example07 covered by the union agreement",
     });
     fireEvent.click(covered);
     await waitFor(() =>

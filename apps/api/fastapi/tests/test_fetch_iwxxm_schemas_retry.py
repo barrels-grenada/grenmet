@@ -358,17 +358,19 @@ def test_a_stopped_download_makes_no_request() -> None:
         calls += 1
         return httpx.Response(200, content=b"alpha")
 
-    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(fetcher.DownloadError, match="stopped"):
-            fetcher.fetch_one(
-                client,
-                "IWXXM/a.xsd",
-                RAW_BASE + "IWXXM/a.xsd",
-                sleep=Recorder(),
-                clock=lambda: 0.0,
-                jitter=lambda: 0.0,
-                stop=stop,
-            )
+    with (
+        httpx.Client(transport=httpx.MockTransport(handler)) as client,
+        pytest.raises(fetcher.DownloadError, match="stopped"),
+    ):
+        fetcher.fetch_one(
+            client,
+            "IWXXM/a.xsd",
+            RAW_BASE + "IWXXM/a.xsd",
+            sleep=Recorder(),
+            clock=lambda: 0.0,
+            jitter=lambda: 0.0,
+            stop=stop,
+        )
     assert calls == 0
 
 
@@ -385,17 +387,19 @@ def test_a_failure_elsewhere_ends_a_waiting_retry() -> None:
         calls += 1
         return httpx.Response(503)
 
-    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(fetcher.DownloadError, match="stopped"):
-            fetcher.fetch_one(
-                client,
-                "IWXXM/a.xsd",
-                RAW_BASE + "IWXXM/a.xsd",
-                sleep=stop_while_waiting,
-                clock=lambda: 0.0,
-                jitter=lambda: 0.0,
-                stop=stop,
-            )
+    with (
+        httpx.Client(transport=httpx.MockTransport(handler)) as client,
+        pytest.raises(fetcher.DownloadError, match="stopped"),
+    ):
+        fetcher.fetch_one(
+            client,
+            "IWXXM/a.xsd",
+            RAW_BASE + "IWXXM/a.xsd",
+            sleep=stop_while_waiting,
+            clock=lambda: 0.0,
+            jitter=lambda: 0.0,
+            stop=stop,
+        )
     assert calls == 1  # no further attempt once the run has failed
 
 

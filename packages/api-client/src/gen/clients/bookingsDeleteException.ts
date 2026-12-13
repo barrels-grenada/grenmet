@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsDeleteException.js";
 
 /**
- * @description Delete one dated exception.
+ * @description Delete one dated exception. A member needs `bookings.exceptions.delete` (owners and admins hold it).
  * @summary Remove time off or extra hours
  * {@link /api/v1/bookings/org/exceptions/:exception_id}
  */

@@ -107,7 +107,7 @@ def captured(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
     monkeypatch.setattr(invoices, "issue", issue)
     monkeypatch.setattr(public, "cancel_booking", cancel)
     monkeypatch.setattr(punch_service, "approve_punch", approve)
-    yield calls
+    return calls
 
 
 # Each route with its optional body: the URL, and the service call the body feeds.

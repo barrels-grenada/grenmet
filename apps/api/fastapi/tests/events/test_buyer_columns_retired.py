@@ -82,7 +82,8 @@ def test_a_linked_order_shows_its_contact_and_not_its_columns() -> None:
 
     view = buyer_contacts.buyer_view(order, contacts)
 
-    assert view.linked and not view.erased
+    assert view.linked
+    assert not view.erased
     assert view.name == "Marcia"
     assert view.phone == "473-555-0101"
 
@@ -125,7 +126,8 @@ async def test_erasing_a_walk_in_removes_the_buyer_from_its_order(
         )
         view = buyer_contacts.buyer_view(row, contacts)
     assert view.erased
-    assert view.name is None and view.phone is None
+    assert view.name is None
+    assert view.phone is None
 
 
 @pytest.mark.asyncio

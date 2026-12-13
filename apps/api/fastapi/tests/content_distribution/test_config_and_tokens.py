@@ -43,8 +43,10 @@ def test_each_platform_needs_its_own_account_and_the_token() -> None:
     )
     facebook = config.platform_credentials("facebook")
     instagram = config.platform_credentials("instagram")
-    assert facebook is not None and facebook.account_id == "123"
-    assert instagram is not None and instagram.account_id == "456"
+    assert facebook is not None
+    assert facebook.account_id == "123"
+    assert instagram is not None
+    assert instagram.account_id == "456"
     assert facebook.access_token == "EAABpage-token-value-0123456789"
     # WhatsApp is never automated, so it never has credentials.
     assert config.platform_credentials("whatsapp") is None

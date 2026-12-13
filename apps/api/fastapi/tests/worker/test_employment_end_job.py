@@ -4,7 +4,7 @@ It goes through the same status helper as the HR route and offboarding, so the
 role ending and its audit entries are identical whichever path ends a record.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -179,7 +179,9 @@ async def test_job_entry_point_uses_the_grenada_date_and_records_the_run(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """At 02:00 UTC on 30 October it is still 29 October in Grenada."""
-    monkeypatch.setattr(timezones, "utc_now", lambda: datetime(2026, 10, 30, 2, 0))
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 2, 0, tzinfo=UTC)
+    )
     department = await make_department(db_async, "end_job_dept6")
     # Grenada's today is 29 October: a 28 October end ended at midnight, a 29
     # October end is the last day and is still worked.

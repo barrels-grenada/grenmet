@@ -1071,7 +1071,8 @@ async def test_a_card_refund_lost_before_commit_is_counted_once_through_the_outb
     await _pay_stripe(db_async, async_client, order_id)
     order = await db_async.get(Order, uuid.UUID(order_id))
     actor = await db_async.get(User, shop.owner.id)
-    assert order is not None and actor is not None
+    assert order is not None
+    assert actor is not None
     queued, _ = await order_refunds.request_refund(
         db_async,
         organisation_id=shop.organisation_id,
@@ -1163,7 +1164,8 @@ async def test_a_manual_refund_retried_after_a_lost_commit_is_recorded_once(
         # Re-read after a rollback: the rolled-back session expires its objects.
         order = await db_async.get(Order, uuid.UUID(order_id))
         actor = await db_async.get(User, shop.owner.id)
-        assert order is not None and actor is not None
+        assert order is not None
+        assert actor is not None
         return await order_refunds.request_refund(
             db_async,
             organisation_id=shop.organisation_id,
@@ -1462,7 +1464,9 @@ async def test_an_event_cancel_counts_an_order_with_a_refund_already_pending_apa
     actor = await db_async.get(User, shop.owner.id)
     order = await db_async.get(Order, uuid.UUID(order_id))
     listing = await db_async.get(Listing, shop.listing_id)
-    assert actor is not None and order is not None and listing is not None
+    assert actor is not None
+    assert order is not None
+    assert listing is not None
     queued, _ = await order_refunds.request_refund(
         db_async,
         organisation_id=shop.organisation_id,
@@ -1497,7 +1501,8 @@ async def test_a_card_refund_that_fails_at_the_provider_after_pending_is_reverse
     await _pay_stripe(db_async, async_client, order_id)
     order = await db_async.get(Order, uuid.UUID(order_id))
     actor = await db_async.get(User, shop.owner.id)
-    assert order is not None and actor is not None
+    assert order is not None
+    assert actor is not None
     stripe_env.refund_status = "pending"
     queued, _ = await order_refunds.request_refund(
         db_async,
@@ -1614,7 +1619,8 @@ async def test_a_refund_the_provider_failed_is_terminal_and_the_operator_refunds
     # The request for the same refund is still on the outbox (say, a lost response).
     order = await db_async.get(Order, uuid.UUID(order_id))
     actor = await db_async.get(User, shop.owner.id)
-    assert order is not None and actor is not None
+    assert order is not None
+    assert actor is not None
     queued, _ = await order_refunds.request_refund(
         db_async,
         organisation_id=shop.organisation_id,
@@ -1645,7 +1651,8 @@ async def test_a_refund_the_provider_failed_is_terminal_and_the_operator_refunds
     stripe_env.refund_status = "succeeded"
     order = await db_async.get(Order, uuid.UUID(order_id))
     actor = await db_async.get(User, shop.owner.id)
-    assert order is not None and actor is not None
+    assert order is not None
+    assert actor is not None
     again, _ = await order_refunds.request_refund(
         db_async,
         organisation_id=shop.organisation_id,
@@ -1679,7 +1686,8 @@ async def test_the_event_cancel_response_reports_an_order_with_a_refund_already_
     await _pay_stripe(db_async, async_client, order_id)
     actor = await db_async.get(User, shop.owner.id)
     order = await db_async.get(Order, uuid.UUID(order_id))
-    assert actor is not None and order is not None
+    assert actor is not None
+    assert order is not None
     queued, _ = await order_refunds.request_refund(
         db_async,
         organisation_id=shop.organisation_id,
@@ -1723,7 +1731,8 @@ async def test_the_waiting_refund_lookup_can_use_the_pending_order_index(
         outbox.pending_for_order(order_refunds.REQUESTED_TOPIC, str(uuid.uuid4()))
     )
     sql = str(statement.compile(dialect=db_async.bind.dialect))
-    assert "'pending'" in sql and "'order_id'" in sql
+    assert "'pending'" in sql
+    assert "'order_id'" in sql
     await db_async.execute(sa_text("SET LOCAL plan_cache_mode = force_generic_plan"))
     await db_async.execute(sa_text("SET LOCAL enable_seqscan = off"))
     await db_async.execute(sa_text("SET LOCAL enable_bitmapscan = off"))

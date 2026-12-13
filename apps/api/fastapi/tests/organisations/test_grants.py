@@ -120,7 +120,8 @@ async def test_owner_and_admin_hold_every_entitled_product_key(
         keys = await grants.effective_keys(
             db_async, membership=await _membership(db_async, org.id, user)
         )
-        assert DOOR in keys and "events.team.manage" in keys
+        assert DOOR in keys
+        assert "events.team.manage" in keys
         # Only entitled products; never API-key scope aliases.
         assert not any(k.startswith("bookings.") for k in keys)
         assert "bookings.read" not in keys
@@ -298,7 +299,7 @@ async def test_organisation_without_the_product_entitlement_is_refused(
 
 def test_dependency_builder_refuses_keys_that_are_not_product_keys():
     for key in ("events.moderate", "bookings.read", "no.such.key"):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Not an organisation-bound product key"):
             require_org_permission(key)
 
 

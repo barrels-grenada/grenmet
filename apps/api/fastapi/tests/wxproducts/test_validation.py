@@ -120,7 +120,7 @@ def test_evening_temperature_check_allows_missing_equal_and_zero_values(
 
 @pytest.mark.parametrize("kind", ["morning", "midday", "evening"])
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [
         ("windSpeedMin", "-1"),
         ("windGust", "Infinity"),
@@ -167,7 +167,9 @@ def test_normalizes_schedule_across_year_and_rejects_bad_dates() -> None:
     assert values["issuedAt"] == "2026-12-30T18:00"
     assert values["day4Date"] == "2027-01-03"
     assert values["validTo"] == "2027-01-04T07:00"
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"day 30 must be in range 1\.\.28 for month 2 in year 2026"
+    ):
         validation.local_time("2026-02-30T07:00")
 
 

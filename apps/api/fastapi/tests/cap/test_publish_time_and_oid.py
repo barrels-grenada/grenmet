@@ -21,10 +21,11 @@ from src.cap.schemas import (
 from src.cap.xml import _format_cap_datetime
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import make_user
+from tests.naive_time import naive_utc
 
-DRAFTED = datetime(2026, 10, 31, 9, 0, 0)
-PUBLISHED = datetime(2026, 10, 31, 10, 15, 0)
-UPDATED = datetime(2026, 10, 31, 11, 40, 0)
+DRAFTED = naive_utc(2026, 10, 31, 9, 0, 0)
+PUBLISHED = naive_utc(2026, 10, 31, 10, 15, 0)
+UPDATED = naive_utc(2026, 10, 31, 11, 40, 0)
 
 
 def _at(monkeypatch: pytest.MonkeyPatch, when: datetime) -> None:
@@ -81,7 +82,8 @@ async def test_sent_is_the_publish_time_not_the_drafting_time(
 
     assert published.sent == PUBLISHED
     stored = await db_async.get(CapAlert, alert.id)
-    assert stored is not None and stored.sent == PUBLISHED
+    assert stored is not None
+    assert stored.sent == PUBLISHED
     # The XML snapshot carries the publish time, not the drafting time.
     xml = await _snapshot_xml(db_async, snapshot.id)
     assert f"<sent>{_format_cap_datetime(PUBLISHED)}</sent>" in xml

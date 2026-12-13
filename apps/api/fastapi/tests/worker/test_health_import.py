@@ -13,7 +13,7 @@ import pytest
     ["src.worker.main.WorkerSettings", "src.nhc.worker.NhcWorkerSettings"],
 )
 @pytest.mark.parametrize("startup_failure", [False, True])
-@pytest.mark.parametrize("heartbeat,expected", [("alive", 0), ("", 1)])
+@pytest.mark.parametrize(("heartbeat", "expected"), [("alive", 0), ("", 1)])
 def test_health_cli_uses_only_heartbeat_dependencies(
     tmp_path: Path,
     heartbeat: str,

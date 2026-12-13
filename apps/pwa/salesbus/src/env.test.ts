@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiOriginOf, parseEnv } from "@/env";
+import { apiOriginOf, authOriginOf, parseEnv } from "@/env";
 
 const SITE = "https://salesbus.barrels.gd";
 
@@ -33,5 +33,18 @@ describe("apiOriginOf", () => {
     expect(apiOriginOf("  ")).toBeNull();
     expect(apiOriginOf(undefined)).toBeNull();
     expect(apiOriginOf("api barrels")).toBeNull();
+  });
+});
+
+describe("authOriginOf", () => {
+  it("defaults to auth.barrels.gd and refuses an unsafe address", () => {
+    expect(parseEnv({}).AUTH_URL).toBe("https://auth.barrels.gd");
+    expect(authOriginOf("http://auth.barrels.gd")).toBe(
+      "https://auth.barrels.gd"
+    );
+    expect(authOriginOf("https://auth.staging.barrels.gd/x")).toBe(
+      "https://auth.staging.barrels.gd"
+    );
+    expect(authOriginOf("http://localhost:3000")).toBe("http://localhost:3000");
   });
 });

@@ -87,7 +87,7 @@ def test_catalogue_and_role_keys_match_the_snapshot() -> None:
             for name in set(current[part]) & set(snapshot[part])
             if current[part][name] != snapshot[part][name]
         )
-        assert not (added or removed or changed), (
+        assert not any((added, removed, changed)), (
             f"{part} changed: added {added}, removed {removed}, changed {changed}. "
             "If deliberate, rerun with PERMISSION_CATALOGUE_UPDATE=1."
         )

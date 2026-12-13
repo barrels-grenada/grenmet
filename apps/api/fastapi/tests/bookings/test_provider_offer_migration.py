@@ -142,9 +142,11 @@ def test_upgrade_adds_nullable_overrides_and_validated_checks(
         assert check[1] is True, name
     price = _check(connection, "provider_service_price_check")
     duration = _check(connection, "provider_service_duration_check")
-    assert price is not None and duration is not None
+    assert price is not None
+    assert duration is not None
     assert "price_minor >= 0" in price[0]
-    assert ">= 5" in duration[0] and "<= 720" in duration[0]
+    assert ">= 5" in duration[0]
+    assert "<= 720" in duration[0]
 
 
 def test_a_rerun_after_a_failed_validation_completes(
@@ -175,7 +177,8 @@ def test_a_rerun_after_a_failed_validation_completes(
     _run(connection, migration.upgrade)
     for name in CHECKS:
         check = _check(connection, name)
-        assert check is not None and check[1] is True, name
+        assert check is not None, name
+        assert check[1] is True, name
     # Running it once more is also harmless.
     _run(connection, migration.upgrade)
     assert set(COLUMNS) <= _columns(connection)

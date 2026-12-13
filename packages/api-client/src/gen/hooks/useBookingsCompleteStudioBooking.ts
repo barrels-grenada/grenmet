@@ -59,7 +59,7 @@ export function bookingsCompleteStudioBookingMutationOptions<
 }
 
 /**
- * @description Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status.
+ * @description Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status. A member needs `bookings.bookings.complete` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Mark a booking as completed
  * {@link /api/v1/bookings/org/bookings/:booking_id/complete}
  */

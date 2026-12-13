@@ -49,5 +49,6 @@ export const REMOVED = [
 export const KEPT = [
   "An anonymous record that the account existed, so bookings, tickets, rewards and the audit trail stay consistent. It carries no name, email or phone number.",
   "Each business you booked or bought from keeps its own record of you, no longer linked to your account, unless you ask below for those records to be erased too.",
+  "A record that you agreed to our Terms and Privacy Notice: which version, and when. It is linked only to the anonymous account record, carries no name, email or phone number, and is our proof of the agreement.",
   "If you worked for an organisation on Barrels: employment, pay, leave and attendance records, which the law requires. Your date of birth and address are kept with them for six years after the employment ended; other contact details are removed.",
 ] as const;

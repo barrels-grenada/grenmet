@@ -51,7 +51,8 @@ def push_off(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_generate_vapid_returns_base64url_pair() -> None:
     public, private = generate_vapid()
-    assert len(public) == 87 and public.startswith("B")
+    assert len(public) == 87
+    assert public.startswith("B")
     assert len(private) == 43
     assert "=" not in public + private
 
@@ -171,7 +172,8 @@ async def test_send_marks_gone_on_404_and_410(
 
     monkeypatch.setattr(service, "webpush", boom)
     outcome = await service.send(_subscription(), {})
-    assert outcome.gone and not outcome.ok
+    assert outcome.gone
+    assert not outcome.ok
 
 
 @pytest.mark.usefixtures("push_on")
@@ -183,13 +185,16 @@ async def test_send_other_failures_are_not_gone(
 
     monkeypatch.setattr(service, "webpush", boom)
     outcome = await service.send(_subscription(), {})
-    assert not outcome.ok and not outcome.gone and outcome.error == "HTTP 503"
+    assert not outcome.ok
+    assert not outcome.gone
+    assert outcome.error == "HTTP 503"
 
 
 @pytest.mark.usefixtures("push_off")
 async def test_send_does_nothing_when_disabled() -> None:
     outcome = await service.send(_subscription(), {})
-    assert not outcome.ok and outcome.error == "web push not configured"
+    assert not outcome.ok
+    assert outcome.error == "web push not configured"
 
 
 @pytest.mark.parametrize(
@@ -213,7 +218,8 @@ async def test_send_rechecks_the_allowlist_and_never_posts_elsewhere(
     row.endpoint = endpoint
     outcome = await service.send(row, {"title": "t"})
     assert calls == []
-    assert not outcome.ok and outcome.gone
+    assert not outcome.ok
+    assert outcome.gone
     assert outcome.error == "endpoint not on the push service allowlist"
 
 
@@ -333,4 +339,5 @@ async def test_a_stored_parser_trick_is_never_sent(
     row = _subscription()
     row.endpoint = "https://evil.com\\@fcm.googleapis.com/x"
     outcome = await service.send(row, {})
-    assert calls == [] and outcome.gone
+    assert calls == []
+    assert outcome.gone

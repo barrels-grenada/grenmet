@@ -191,7 +191,8 @@ async def test_draft_publish_edit_withdraw_history(
     payload.values["issuedAt"] = issued_at.isoformat(timespec="minutes")
     async with weather_sessions() as session:
         first = await service.write_product(session, payload, actor)
-        assert first.revision == 1 and first.published is None
+        assert first.revision == 1
+        assert first.published is None
     async with weather_sessions() as session:
         saved = await service.list_authored(session, "marine", issued_at.date())
         # The signed-in actor is recorded as the issuing forecaster.
@@ -217,7 +218,8 @@ async def test_draft_publish_edit_withdraw_history(
     )
     async with weather_sessions() as session:
         draft = await service.write_product(session, edited, actor)
-        assert draft.revision == 3 and draft.published == snapshot
+        assert draft.revision == 3
+        assert draft.published == snapshot
         public = await service.list_published_products(session, None)
         assert public[0].values["synopsis"] != "Private edit"
     async with weather_sessions() as session:
@@ -321,7 +323,8 @@ async def test_private_routes_check_access_validate_and_preserve_contract(
         )
         assert history.status_code == 200
         assert history.json()["history"][0]["actorName"] == "Duty Forecaster"
-        assert "actor_id" not in history.text and "content" not in history.text
+        assert "actor_id" not in history.text
+        assert "content" not in history.text
 
         async def allowed(*_args):
             return ["morning"]

@@ -48,12 +48,10 @@ async def test_department_seed_preserves_edits_and_does_not_invent_personnel(db_
         .one()
     )
     assert record.department_id == "meteorological_department"
-    assert (
-        record.employee_number is None
-        and record.employment_type is None
-        and record.start_date is None
-        and record.supervisor_id is None
-    )
+    assert record.employee_number is None
+    assert record.employment_type is None
+    assert record.start_date is None
+    assert record.supervisor_id is None
     grade = await db_async.get(Grade, "GMS_MANAGER")
     grade.label = "Verified online title"
     record.roster_name = "Edited online"
@@ -61,7 +59,6 @@ async def test_department_seed_preserves_edits_and_does_not_invent_personnel(db_
     await run(PROFILE, dry_run=False)
     await db_async.refresh(grade)
     await db_async.refresh(record)
-    assert (
-        grade.label == "Verified online title" and record.roster_name == "Edited online"
-    )
+    assert grade.label == "Verified online title"
+    assert record.roster_name == "Edited online"
     assert len((await db_async.execute(select(Department))).scalars().all()) == 1

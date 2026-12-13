@@ -1,15 +1,18 @@
 """Admin moderation queue for organiser verification (zone ``admin``, ADR-0025).
 
 Staff session routes. Moderators (``events.moderate``) and superusers read the
-queue and cases; only an MFA superuser decides. Decisions go through
+queue and cases; an MFA superuser rejects, and approval needs the global key
+``events.organisers.approve`` with a step-up (never for an organiser the caller belongs to;
+a rejected one only by a superuser). Decisions go through
 ``organisations.service.decide_verification`` (one write path, one audit entry).
 """
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 
-from src.dependencies import MfaAdminUser, StepUpAdminUser
+from src.auth.models import User
+from src.dependencies import MfaAdminUser, require_global_permission_step_up
 from src.models import ApiError
 from src.organisations.models import VerificationStatus
 from src.pagination import MAX_PAGE
@@ -87,16 +90,20 @@ async def get_verification_case(
     status_code=status.HTTP_200_OK,
     summary="Approve an organiser",
     description=(
-        "MFA superuser only, with a fresh step-up (403 `step_up_required`). "
+        "Needs `events.organisers.approve` (superusers hold it), an MFA session and a fresh "
+        "step-up (403 `step_up_required`). "
         "Verifies the organisation, so its organiser can publish, and queues "
-        "`organiser.approved`. 409 when already verified."
+        "`organiser.approved`. 403 for a member of the organisation; 409 when already "
+        "verified, or when rejected and the caller is not a superuser."
     ),
     responses=_DECIDE,
 )
 async def approve_organiser(
     *,
     session: EventsSession,
-    admin: StepUpAdminUser,
+    admin: Annotated[
+        User, Depends(require_global_permission_step_up("events.organisers.approve"))
+    ],
     organisation_id: OrganisationId,
     body: schemas.VerificationApproval,
 ) -> schemas.VerificationCaseDetail:

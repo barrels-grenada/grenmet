@@ -65,7 +65,9 @@ def test_enforce_requires_dedicated_valid_key():
 
 def test_config_validation_does_not_disclose_encryption_keys():
     key = Fernet.generate_key().decode()
-    with pytest.raises(ValueError) as error:
+    with pytest.raises(
+        ValueError, match="Input should be 'disabled' or 'enforce'"
+    ) as error:
         AuthConfig(
             _env_file=None,
             AUTH_TOTP_ENCRYPTION_KEYS=[key],
@@ -78,7 +80,8 @@ def test_config_validation_does_not_disclose_encryption_keys():
 def test_ciphertext_rotation_and_fail_closed(monkeypatch):
     secret = totp.generate_secret()
     stored = totp.encrypt_secret(secret)
-    assert stored != secret and totp.decrypt_secret(stored) == secret
+    assert stored != secret
+    assert totp.decrypt_secret(stored) == secret
     old = auth_settings.AUTH_TOTP_ENCRYPTION_KEYS[0]
     monkeypatch.setattr(
         auth_settings,
@@ -255,7 +258,8 @@ async def test_storage_command_dry_run_apply_and_readiness(db_async):
     db_async.add(user)
     await db_async.commit()
     counts = await mfa_rollout.prepare_storage(db_async)
-    assert counts["plaintext_secrets"] == 1 and counts["secrets_rewrapped"] == 0
+    assert counts["plaintext_secrets"] == 1
+    assert counts["secrets_rewrapped"] == 0
     await db_async.refresh(user)
     assert user.totp_secret == secret
     counts = await mfa_rollout.prepare_storage(db_async, apply=True)
@@ -479,7 +483,8 @@ async def test_onboarding_readiness_distinguishes_enrolment_from_session(
     db_async.add(target)
     await db_async.commit()
     enrolled = await onboarding.status(db_async, actor, target.id)
-    assert enrolled.apps[0].available and enrolled.apps[0].requires_mfa_sign_in
+    assert enrolled.apps[0].available
+    assert enrolled.apps[0].requires_mfa_sign_in
     assert AccessBlocker.MFA_ENROLMENT not in enrolled.apps[0].blockers
     ordinary = await make_user(db_async)
     public = await onboarding.status(db_async, actor, ordinary.id)

@@ -6,6 +6,7 @@ import { AddressForm } from "@/components/profile-checklist/address-form";
 import { DateOfBirthForm } from "@/components/profile-checklist/date-of-birth-form";
 import { NameForm } from "@/components/profile-checklist/name-form";
 import { PhoneForm } from "@/components/profile-checklist/phone-form";
+import { PreferredNameForm } from "@/components/profile-checklist/preferred-name-form";
 import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-panel";
 import { getMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
@@ -63,6 +64,7 @@ function StepBody({
   name,
   phone,
   photo,
+  preferredName,
   profileFirst,
   profileLast,
   step,
@@ -75,6 +77,7 @@ function StepBody({
   readonly name: string | null;
   readonly phone: string;
   readonly photo: Awaited<ReturnType<typeof readPhoto>>["photo"];
+  readonly preferredName: string;
   readonly profileFirst: string;
   readonly profileLast: string;
   readonly step: OnboardingStep;
@@ -87,6 +90,9 @@ function StepBody({
         onboarding
       />
     );
+  }
+  if (step === "preferred") {
+    return <PreferredNameForm preferredName={preferredName} />;
   }
   if (step === "phone") return <PhoneForm onboarding phone={phone} />;
   if (step === "address") return <AddressForm address={address} onboarding />;
@@ -158,6 +164,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
         name={profile.name_is_placeholder ? null : fullName(profile)}
         phone={profile.phone ?? ""}
         photo={photo}
+        preferredName={profile.preferred_name ?? ""}
         profileFirst={profile.first_name}
         profileLast={profile.last_name}
         step={step}

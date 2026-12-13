@@ -42,7 +42,7 @@ from src.utils.reserved_names import is_reserved
 from . import service
 from .config import bookings_settings
 from .exceptions import BookingConflictError, SelfSignupDisabledError
-from .models import BookingProfile, Provider
+from .models import BookingProfile, HeldAddress, Provider
 from .schemas import (
     LISTING_PATH_WORDS,
     BookingProfileUpdate,
@@ -243,7 +243,15 @@ async def _slug_taken(session: AsyncSession, candidate: str) -> bool:
     taken = await session.scalar(
         select(BookingProfile.id).where(BookingProfile.public_slug == candidate)
     )
-    return taken is not None
+    if taken is not None:
+        return True
+    # A released address stays held for 90 days (#3619).
+    held = await session.scalar(
+        select(HeldAddress.slug).where(
+            HeldAddress.slug == candidate, HeldAddress.held_until > utc_now()
+        )
+    )
+    return held is not None
 
 
 async def _refuse_a_second_business(

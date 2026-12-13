@@ -58,7 +58,7 @@ export function bookingsCreateExceptionMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Block time (`time_off`) or open time outside the weekly plan (`extra_hours`).
+ * @description Block time (`time_off`) or open time outside the weekly plan (`extra_hours`). A member needs `bookings.exceptions.create` (owners and admins hold it).
  * @summary Add time off or extra hours
  * {@link /api/v1/bookings/org/providers/:provider_id/exceptions}
  */

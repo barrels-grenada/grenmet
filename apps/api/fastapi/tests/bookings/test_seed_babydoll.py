@@ -285,7 +285,7 @@ async def test_notify_email_is_ignored_when_the_profile_exists(
 async def test_invalid_notify_email_is_refused_and_nothing_is_written(
     db_async: AsyncSession,
 ) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="notify email must be a valid email address"):
         await seed.seed_babydoll(db_async, notify_email="not-an-email")
     with pytest.raises(argparse.ArgumentTypeError):
         seed._notify_email_arg("not-an-email")

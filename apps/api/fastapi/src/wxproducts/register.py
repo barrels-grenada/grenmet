@@ -19,11 +19,20 @@ DOMAIN = Domain(
         "src.wxproducts.newsletter_source",
     ),
     permissions=(
-        # GMS tropical systems: renaming, linking, merging, closing or reopening a
-        # tracked system (owner decision 29 Nov 2026). Separate from outlook access.
+        # GMS tropical systems: renaming or linking, merging, and closing or reopening a
+        # tracked system, one key each (owner decision 29 Nov 2026; split #3424).
+        # Separate from outlook access.
         PermissionDef(
             "wxproducts.systems.manage",
-            "Rename, link NHC identifiers, merge, close or reopen a tracked tropical system (outlook access alone does not allow it)",
+            "Rename a tracked tropical system or link its NHC identifiers (outlook access alone does not allow it)",
+        ),
+        PermissionDef(
+            "wxproducts.systems.merge",
+            "Merge a tracked tropical system into another (it is closed as merged)",
+        ),
+        PermissionDef(
+            "wxproducts.systems.close",
+            "Close or reopen a tracked tropical system",
         ),
         PermissionDef(
             "wxproducts.products.export",

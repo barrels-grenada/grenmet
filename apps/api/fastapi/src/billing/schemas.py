@@ -53,6 +53,8 @@ class AppSubscriptionPublic(BaseModel):
     trial_end: UtcDateTime | None
     #: The subscription includes the Premium add-on (#2898).
     premium: bool = False
+    #: Staff logins paid for (#3460); null when not recorded (older rows, other plans).
+    bought_logins: int | None = None
     created_at: UtcDateTime
 
 
@@ -286,4 +288,6 @@ class BookingsPricing(BaseModel):
     premium_monthly_minor: int
     premium_messages_included: int
     premium_features: list[str]
+    #: The part of ``premium_features`` that is built; the rest is coming soon.
+    premium_features_available: list[str]
     quote: BookingsPriceQuote | None = None

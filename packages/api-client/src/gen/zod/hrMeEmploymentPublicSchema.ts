@@ -13,6 +13,7 @@ export const hrMeEmploymentPublicSchema = z
     organisation_id: z.string(),
     status: employmentStatusSchema,
     position: z.union([z.string(), z.null()]).optional(),
+    department_id: z.union([z.string(), z.null()]).optional(),
     department_name: z.string(),
     employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
     start_date: z.union([z.iso.date(), z.null()]).optional(),

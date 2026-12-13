@@ -62,7 +62,7 @@ export function bookingsSetProviderOfferMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs.
+ * @description Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs. A member needs `bookings.provider_offers.set` (owners and admins hold it).
  * @summary Set a provider's own price or length for a service
  * {@link /api/v1/bookings/org/providers/:provider_id/services/:service_id/offer}
  */

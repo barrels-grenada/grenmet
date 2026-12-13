@@ -88,11 +88,14 @@ async def test_tags_and_untagged_items(monkeypatch):
     tagged = by_id["GMS-1"]
     assert tagged.sectors == ["marine", "health"]
     assert tagged.affects_everyone is False
-    assert tagged.colour == "orange" and tagged.source == "CAP"
+    assert tagged.colour == "orange"
+    assert tagged.source == "CAP"
     untagged = by_id["GMS-2"]
-    assert untagged.sectors == [] and untagged.affects_everyone is True
+    assert untagged.sectors == []
+    assert untagged.affects_everyone is True
     bulletin = by_id["Bulletin"]
-    assert bulletin.sectors == ["aviation"] and bulletin.product_id is not None
+    assert bulletin.sectors == ["aviation"]
+    assert bulletin.product_id is not None
     assert bulletin.colour == "green"
     # Strongest colour first.
     assert [item.colour for item in outlook.items] == ["orange", "orange", "green"]
@@ -134,7 +137,8 @@ async def test_a_source_that_cannot_be_read_marks_the_result_incomplete(monkeypa
     assert partial.complete is False
     assert [item.identifier for item in partial.items] == ["GMS-1"]
     nothing = await advisories.sector_outlook(None, None, now=NOW, days=7)
-    assert nothing.complete is False and nothing.items == []
+    assert nothing.complete is False
+    assert nothing.items == []
 
 
 async def test_public_endpoint_is_open_and_validates_days(async_client, monkeypatch):
@@ -151,7 +155,8 @@ async def test_public_endpoint_is_open_and_validates_days(async_client, monkeypa
     ok = await async_client.get("/api/v1/wxproducts/public/sector-outlook?days=3")
     assert ok.status_code == 200
     assert ok.headers["cache-control"] == "no-store"
-    assert ok.json()["complete"] is True and ok.json()["items"] == []
+    assert ok.json()["complete"] is True
+    assert ok.json()["items"] == []
     assert (
         await async_client.get("/api/v1/wxproducts/public/sector-outlook")
     ).status_code == 200

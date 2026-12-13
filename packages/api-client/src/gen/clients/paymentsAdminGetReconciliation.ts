@@ -11,7 +11,7 @@ import type {
 } from "../models/PaymentsAdminGetReconciliation.js";
 
 /**
- * @description Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.
+ * @description Needs `payments.admin.read` (superusers hold it). Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.
  * @summary Reconcile the ledger for a period
  * {@link /api/v1/payments/admin/reconciliation}
  */

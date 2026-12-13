@@ -278,15 +278,20 @@ async def require_assignment_management(
         )
         department_id = employment.department_id if employment else None
     await require_organisation_permission(
-        session, actor, assignment.organisation_id, "user.manage", department_id
+        session, actor, assignment.organisation_id, "user.roles.assign", department_id
     )
     if not actor.is_superuser:
         await delegation_authority(session, actor, assignment)
 
 
 async def require_user_management(
-    session: AsyncSession, actor: User, target: User
+    session: AsyncSession,
+    actor: User,
+    target: User,
+    *,
+    permission_key: str = "user.manage",
 ) -> None:
+    """Refuse unless ``actor`` holds ``permission_key`` over ``target`` (superusers pass)."""
     from src.auth.policy import can_act_on_user
 
     if actor.is_superuser:
@@ -295,7 +300,7 @@ async def require_user_management(
         session=session,
         current_user=actor,
         target_user_id=target.id,
-        permission_key="user.manage",
+        permission_key=permission_key,
     ):
         raise AppException("User is outside your active management scope", 403)
 
@@ -368,7 +373,7 @@ async def delegation_authority(
         ):
             continue
         keys = permission_keys(source_role)
-        if "user.manage" not in keys or not permission_keys(role).issubset(keys):
+        if "user.roles.assign" not in keys or not permission_keys(role).issubset(keys):
             continue
         if source.scope == RoleAssignmentScope.ALL or (
             source.scope == RoleAssignmentScope.DEPARTMENT
@@ -486,9 +491,11 @@ async def end_assignments_for_employment(
 
     With `organisation_wide=False` (an actor whose `hr.employment.manage`
     covers only a department) organisation-wide (ALL) assignments are left
-    alone for someone with organisation-wide authority to end (#794); the
-    read-time gate in `src.auth.policy` still suspends them while employment
-    is ended. Callers state this explicitly: there is no default.
+    alone for someone with organisation-wide authority to end (#794). The HR
+    route refuses such an actor a status change when the person holds any
+    (#3352), so this only matters to callers that run without that check; the
+    read-time gate in `src.auth.policy` suspends them while employment is
+    ended. Callers state this explicitly: there is no default.
     """
     now = utc_now()
     conditions = _ending_conditions(

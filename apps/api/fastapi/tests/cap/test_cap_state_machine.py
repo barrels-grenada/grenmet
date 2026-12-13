@@ -383,7 +383,7 @@ async def test_emergency_publish_requires_reason(db_async: AsyncSession) -> None
             alert_id=alert.id,
             payload=CapEmergencyPublish(reason="   "),
         )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="String should have at least 1 character"):
         CapEmergencyPublish(reason="")
 
 
@@ -843,4 +843,5 @@ async def test_edit_waits_for_a_publish_in_progress_and_is_then_refused(
     with pytest.raises(CapStateError):
         await asyncio.wait_for(editor, timeout=10)
     row = await db_async.get(CapAlert, alert.id, populate_existing=True)
-    assert row is not None and row.note != "late edit"
+    assert row is not None
+    assert row.note != "late edit"

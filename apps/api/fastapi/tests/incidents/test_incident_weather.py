@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.incidents import weather
 from src.organisations.models import MembershipRole
 from tests.factories import make_user
+from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/incidents/org"
@@ -53,7 +54,7 @@ async def test_report_is_looked_up_for_the_incident_time(
         asked.append((station, at))
         return weather.Report(
             station=station,
-            observed_at=datetime(2026, 11, 26, 14, 0),
+            observed_at=naive_utc(2026, 11, 26, 14, 0),
             text="METAR TGPY 261400Z 09012KT 9999 SHRA SCT018 29/24 Q1013",
         )
 
@@ -64,7 +65,7 @@ async def test_report_is_looked_up_for_the_incident_time(
         json={"station": "tgpy"},
     )
     assert set_.status_code == 200, set_.text
-    assert asked == [("TGPY", datetime(2026, 11, 26, 14, 10))]
+    assert asked == [("TGPY", naive_utc(2026, 11, 26, 14, 10))]
     assert set_.json()["weather"] == {
         "station": "TGPY",
         "observed_at": "2026-11-26T14:00:00Z",

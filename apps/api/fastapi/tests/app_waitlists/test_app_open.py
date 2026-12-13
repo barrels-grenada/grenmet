@@ -234,7 +234,8 @@ async def test_the_mail_carries_a_working_one_click_unsubscribe(
     link = mail.props["unsubscribeLink"]
     assert "subscriptions/unsubscribe?" in link
     headers = dispatch._list_headers(mail)
-    assert headers is not None and headers["List-Unsubscribe"] == f"<{link}>"
+    assert headers is not None
+    assert headers["List-Unsubscribe"] == f"<{link}>"
 
     token = parse_qs(urlparse(link).query)["token"][0]
     resp = await async_client.post(
@@ -566,7 +567,8 @@ async def test_a_second_call_while_queued_is_refused(
         json={"dry_run": False},
         headers=superuser_token_headers_async,
     )
-    assert first.status_code == 200 and first.json()["queued"] is True
+    assert first.status_code == 200
+    assert first.json()["queued"] is True
     assert second.status_code == 409
 
     db_async.expire_all()

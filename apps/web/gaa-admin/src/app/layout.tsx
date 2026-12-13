@@ -5,7 +5,9 @@ import { ThemeBootScript } from "@barrelsgd/theme/components/theme-boot";
 import { PREFERENCE_DEFAULTS } from "@barrelsgd/theme/lib/preferences-config";
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
+import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { ApiProvider } from "@/components/providers/ApiProvider";
 import { AppToaster } from "@/components/providers/app-toaster";
 import { MotionProvider } from "@/components/providers/motion-provider";
@@ -30,11 +32,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The CSP nonce is made per request in src/proxy.ts (#2348, NONCE_APPS).
+  // Reading the request headers renders every route per request, and the
+  // theme boot script is the inline script this app renders itself, so it
+  // takes the nonce.
+  const nonce = scriptNonceFromHeaders(await headers());
   const {
     theme_mode,
     theme_preset,
@@ -61,7 +68,7 @@ export default function RootLayout({
       <head>
         <PublicEnvScript />
         {/* Applies theme/layout prefs before hydration to avoid flicker (see @barrelsgd/theme). */}
-        <ThemeBootScript />
+        <ThemeBootScript nonce={nonce} />
       </head>
       <body>
         <PostHogProvider

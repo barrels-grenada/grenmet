@@ -20,6 +20,7 @@ export type HrMeEmploymentPublic = {
   organisation_id: string;
   status: EmploymentStatus;
   position?: string | null;
+  department_id?: string | null;
   department_name: string;
   employment_type?: EmploymentType | null;
   start_date?: string | null;

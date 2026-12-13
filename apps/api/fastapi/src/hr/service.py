@@ -87,7 +87,9 @@ from .schemas import (
 async def create_department(
     *, session: AsyncSession, current_user: User, payload: DepartmentCreate
 ) -> Department:
-    require_permission(current_user=current_user, permission_key="user.manage")
+    require_permission(
+        current_user=current_user, permission_key="hr.departments.manage"
+    )
     existing = await session.get(Department, payload.id)
     if existing:
         raise HRValidationError(hr_constants.ERROR_DEPARTMENT_ALREADY_EXISTS)
@@ -95,7 +97,7 @@ async def create_department(
         session, current_user, payload.organisation_id
     )
     await require_organisation_permission(
-        session, current_user, organisation_id, "user.manage"
+        session, current_user, organisation_id, "hr.departments.manage"
     )
     department = Department(
         id=payload.id,
@@ -120,12 +122,18 @@ async def update_department(
     department_id: str,
     payload: DepartmentUpdate,
 ) -> Department:
-    require_permission(current_user=current_user, permission_key="user.manage")
+    require_permission(
+        current_user=current_user, permission_key="hr.departments.manage"
+    )
     department = await session.get(Department, department_id)
     if not department:
         raise DepartmentNotFoundError()
     await require_organisation_permission(
-        session, current_user, department.organisation_id, "user.manage", department.id
+        session,
+        current_user,
+        department.organisation_id,
+        "hr.departments.manage",
+        department.id,
     )
     department.name = payload.name
     department.updated_at = utc_now()
@@ -237,6 +245,7 @@ async def my_employment(
         organisation_id=employment.organisation_id,
         status=employment.status,
         position=employment.position,
+        department_id=employment.department_id,
         department_name=department_name,
         employment_type=employment.employment_type,
         start_date=employment.start_date,
@@ -932,9 +941,9 @@ async def update_employment_for_user(
             employment_update.status is not None
             and employment_update.status != employment.status
         )
-        # Reinstating must not revive anything left paused (organisation-wide
-        # roles a department admin could not end), so those end now: ended
-        # roles stay ended, an admin re-grants what is needed.
+        # Reinstating ends the organisation-wide roles still live (ended roles
+        # stay ended, an admin re-grants what is needed). A department admin is
+        # refused before this point when the person holds any (#3352).
         reinstated_employment = (
             employment.status != EmploymentStatus.ACTIVE
             and employment_update.status == EmploymentStatus.ACTIVE
@@ -1001,6 +1010,21 @@ async def update_employment_for_user(
         ):
             raise HRPermissionDeniedError(
                 hr_constants.ERROR_TRANSFER_NEEDS_ORGANISATION_AUTHORITY
+            )
+        # A status change pauses (INACTIVE) or ends (any change, reinstatement
+        # included) the person's organisation-wide roles, so it needs the same
+        # authority as a transfer (#3352).
+        if (
+            status_changed
+            and not organisation_wide
+            and await holds_live_organisation_wide_assignment(
+                session,
+                user_id=target_user_id,
+                organisation_id=employment.organisation_id,
+            )
+        ):
+            raise HRPermissionDeniedError(
+                hr_constants.ERROR_STATUS_CHANGE_NEEDS_ORGANISATION_AUTHORITY
             )
         # Setting, moving or clearing an end date changes when the person's roles
         # end, so it needs the same authority as a transfer when they hold

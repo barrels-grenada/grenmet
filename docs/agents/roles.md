@@ -2,12 +2,13 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-12  
 
 Agents merge their own PRs into `dev` once CI is green on the head and a
 fresh-context review has no open blocking finding (owner, 21 Nov and 3 Dec 2026);
-work lands by PR into `dev`, and agent-rules PRs add a clean `security-reviewer`
-line and a phone alert. The procedure, the file groups (agent-rules files merge
+work lands by PR into `dev`. Every PR also has a clean `security-reviewer`
+pass (owner, 11 Dec 2026), and agent-rules PRs carry it as a line in the body
+plus a phone alert. The procedure, the file groups (agent-rules files merge
 like any other PR on that line, enforcement files are owner-merge) and the
 review gate are in [workflow.md](workflow.md) → Merging into dev; staging
 promotion is automatic and production needs the owner's explicit authorization.
@@ -50,7 +51,7 @@ The role sets the model and effort in its brief's frontmatter, so nobody switche
 
 Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
 
-- `risk:high` work (auth, money, migrations, security headers): pass both `model: opus` and `effort: high` to the building role; one without the other is not enough. Its security review is spawned with `model: fable` and `effort: high`.
+- `risk:high` work (auth, money, migrations, security headers): pass both `model: opus` and `effort: high` to the building role; one without the other is not enough. Its security review is spawned with `model: opus` and `effort: high`, like every security review (owner, 12 Dec 2026).
 - The failure budget in `AGENTS.md` still counts every attempt on the same error, whatever the tier: at most two. When the first attempt fails, the second may run one tier up (Haiku → Sonnet → Opus, `medium` → `high`). After the second failure, stop and report to the owner; a Fable diagnosis is allowed once the budget has tripped, and escalating never buys extra attempts.
 - Mechanical work with a `size:S` label (renames, doc fixes, dependency bumps, log reading) may run on Haiku at `low`, never when the issue is also `risk:high`.
 - The orchestrating session runs on Opus at medium effort; Fable is in rotation for the hardest calls.
@@ -58,7 +59,7 @@ Raise the tier, never lower it, by passing `model` or `effort` when the orchestr
 
 Record the model each run used in its run record ([run-records.md](run-records.md)) and the effort. Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
 
-**Measured rotation.** Every `risk:high` PR gets a Fable security review. One PR in five also gets a Fable second review after Sonnet and Opus pass. Review records do not yet carry findings (only `pr`, `accepted`, `review_minutes`), so write what each review caught, and which model, in that review's PR comment; compare from those comments after 20 samples or 2 weeks.
+**Measured rotation.** The Fable security review of every `risk:high` PR and the Fable second review of one PR in five are paused until Sprint 3 planning on 21 Dec 2026, when Fable is revisited with token figures; the approved token budget plan of 12 Dec has no Fable (owner, 12 Dec 2026). Until then every security review, `risk:high` included, runs on Opus at high effort, and code review stays on Sonnet. Review records do not yet carry findings (only `pr`, `accepted`, `review_minutes`), so write what each review caught, and which model, in that review's PR comment; compare from those comments after 20 samples or 2 weeks.
 
 ### Hand-back format
 
@@ -75,9 +76,9 @@ request → planner (spec, slices)
         → architect (only if schema, API contract or several layers change)
         → qa-engineer (failing tests from the acceptance criteria)
         → api-engineer / web-engineer (make them pass, API first)
-        → code-reviewer (+ security-reviewer for auth, access, CI, dependencies)
+        → code-reviewer + security-reviewer on every PR
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging daily (09:17, 17:17) → owner approves the nightly production release
+        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the nightly production release
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
@@ -98,7 +99,7 @@ in [routines.md](routines.md) (`docs/agents/routing.json`).
 | Job | Tool | Why |
 | --- | --- | --- |
 | Plan, spec, orchestrate roles, feature implementation | Claude Code | Owns the branch and the role subagents |
-| Fresh-context review of Claude's diff | Codex, read-only | A different model is less likely to wave through its own family's mistakes |
+| Fresh-context review of Claude's diff | Claude `code-reviewer` and `security-reviewer` in a fresh session; Codex read-only as an extra, advisory opinion | The fresh-context review gates the merge; a different model's view is useful but never counts as it |
 | Fresh-context review of Codex's diff | Claude `code-reviewer` / `security-reviewer` | Same reason, reversed |
 | Unattended routines, every area an agent may take | Claude cloud scheduled tasks (planned, not connected) | The factory's intended home; Codex builds only when the owner assigns it a task ([routines.md](routines.md)) |
 | Needs Sentry, PostHog, Cloudflare or the owner's browser | Claude Code | Codex has none of these |
@@ -126,8 +127,8 @@ secret-shape checks. Those checks fail closed, so a finding that merely mentions
 a word like "token" in a `token: value` form is also held back; read it and post
 it by hand. It prints the findings; add `--post <pr>` to leave them as a PR
 comment, and `--dry-run` to see the command and prompt. It is opt-in per PR
-because it spends Codex tokens, and its comment counts as the fresh-context
-review only when it reports no blocking finding for the head SHA it names.
+because it spends Codex tokens, and its comment is advisory: it never counts as the
+fresh-context review and never gates a merge.
 Running it (with `--post`) is the relay the section below describes for that one
 review; other handoffs travel as a PR comment carrying the handoff block. There
 is no live link between the tools: the script runs one review and exits.
@@ -165,15 +166,16 @@ unresolved goes to the owner.
 
 1. **Roles.** Claude builds: it owns feature implementation and fixes on its
    branches, attended or in the unattended routines under
-   [routines.md](routines.md). Codex reviews first: it reviews Claude's PRs on
-   GitHub and audits code and apps, and builds only when the owner assigns it a
+   [routines.md](routines.md). Codex is an advisory second reviewer: it may review Claude's PRs
+   on GitHub (not connected today) and audit code and apps, and builds only when the owner assigns it a
    task. In the review role a tool is read-only: it reports
    findings, does not edit, commit, push, merge or deploy, and writes no files,
    including `SESSION_LOG.md`. The tools may swap author and reviewer per task when
    the owner says so.
 2. **Integration.** Both tools land work the same way (workflow.md → Merging
    into dev). The author never counts its own review as the fresh-context one.
-3. **Promotion.** `promote-staging.yml` cuts `dev → staging` daily; while that
+3. **Promotion.** `promote-staging.yml` cuts `dev → staging` on the schedule in
+   workflow.md → Staging and production; while that
    automation is on, agents never open or merge the staging PR by hand nor arm
    auto-merge (only when the owner turns it off or holds it and asks for a manual
    promotion does the release skill apply), and `staging → main`

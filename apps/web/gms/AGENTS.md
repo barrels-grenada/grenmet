@@ -291,7 +291,7 @@ src/app/
 
 ## Cloudflare Workers (ADR-0073, #2653)
 
-Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gms-workers.yml`; Docker `web-gms` stays the live service until the owner cuts the domain over. The Workers build turns image optimisation off (`BARRELS_WORKERS_BUILD=1`). Runbook: `docs/operations/gms-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gms-workers.yml`; Docker `web-gms` stays the live service until the owner cuts the domain over. The Workers build turns image optimisation off (`BARRELS_WORKERS_BUILD=1`). Runbook: `docs/operations/gms-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

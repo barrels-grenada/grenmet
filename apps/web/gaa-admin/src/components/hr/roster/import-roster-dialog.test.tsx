@@ -40,8 +40,8 @@ const server = setupServer(
       data: [
         {
           user_id: "u1",
-          first_name: "Gerad",
-          last_name: "Tamar",
+          first_name: "Grove",
+          last_name: "Example07",
           employee_number: "E001",
           employment_status: "ACTIVE",
         },
@@ -262,7 +262,7 @@ describe("ImportRosterDialog", () => {
     await openAndCheck();
     fireEvent.click(screen.getByRole("button", { name: IMPORT_LABEL }));
     const warnings = await screen.findByRole("list", { name: "Rule warnings" });
-    await waitFor(() => expect(warnings).toHaveTextContent("G. Tamar"));
+    await waitFor(() => expect(warnings).toHaveTextContent("G. Example07"));
     expect(warnings).not.toHaveTextContent("Staff member");
   });
 

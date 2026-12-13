@@ -1,6 +1,6 @@
 """Change history: flush capture, actor attribution, scoped reads, sensitive masking."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import httpx
 import pytest
@@ -229,8 +229,8 @@ async def test_setup_history_cannot_be_read_across_organisations(
         payload=CalendarEventCreate(
             department_id=other.id,
             title="Private event",
-            starts_at=datetime(2026, 7, 6, 9),
-            ends_at=datetime(2026, 7, 6, 10),
+            starts_at=datetime(2026, 7, 6, 9, tzinfo=UTC),
+            ends_at=datetime(2026, 7, 6, 10, tzinfo=UTC),
         ),
     )
     for entity_type, entity_id in (

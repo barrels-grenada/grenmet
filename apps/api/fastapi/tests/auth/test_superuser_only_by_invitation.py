@@ -315,7 +315,8 @@ async def test_removing_a_superuser_closes_their_open_invitations(
     assert invitation.revoked_at is not None
     assert invitation.accepted_at is None
     row = await db_async.get(SuperuserInvitation, invitation.id)
-    assert row is not None and row.revoked_at is not None
+    assert row is not None
+    assert row.revoked_at is not None
 
 
 async def test_edits_that_do_not_touch_superuser_status_are_unchanged(
@@ -342,7 +343,8 @@ async def test_start_up_creation_and_first_superuser_script_still_work(
             func.lower(User.email) == str(settings.FIRST_SUPERUSER).lower()
         )
     )
-    assert first is not None and first.is_superuser is True
+    assert first is not None
+    assert first.is_superuser is True
     await init_db_async(db_async)  # idempotent: no second first superuser
     count = await db_async.scalar(
         select(func.count(User.id)).where(User.email == str(settings.FIRST_SUPERUSER))

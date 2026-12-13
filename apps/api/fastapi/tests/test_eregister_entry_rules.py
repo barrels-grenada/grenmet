@@ -45,7 +45,7 @@ async def register_db(fresh_weather_engine: Engine) -> AsyncGenerator[Engine]:
     with fresh_weather_engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
-    yield fresh_weather_engine
+    return fresh_weather_engine
 
 
 @pytest.fixture

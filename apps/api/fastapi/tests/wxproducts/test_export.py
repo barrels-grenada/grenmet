@@ -239,7 +239,8 @@ async def test_a_kind_the_person_may_not_author_is_left_out(
     response = await async_client.get(
         URL, params=params(format="json"), headers=headers
     )
-    assert response.status_code == 200 and response.json() == []
+    assert response.status_code == 200
+    assert response.json() == []
 
 
 async def test_forecaster_and_email_shaped_text_inside_fields_are_blanked(
@@ -276,10 +277,12 @@ async def test_forecaster_and_email_shaped_text_inside_fields_are_blanked(
     as_json = await async_client.get(URL, params=params(format="json"), headers=headers)
     as_csv = await async_client.get(URL, params=params(), headers=headers)
     for body in (as_json.text, as_csv.text):
-        assert "Forecaster Name" not in body and "Other" not in body
+        assert "Forecaster Name" not in body
+        assert "Other" not in body
         assert "@" not in body
     fields = as_json.json()[0]["fields"]
-    assert fields["forecaster"] == "" and fields["remarks"] == "ask  now"
+    assert fields["forecaster"] == ""
+    assert fields["remarks"] == "ask  now"
     assert fields["nested"][0]["forecaster"] == ""
     assert fields["wind"] == "=1+1"
 

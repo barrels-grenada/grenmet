@@ -12,7 +12,10 @@ const MAX_RETRY_SECONDS = 3600;
 export type Problem =
   | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number }
   | { readonly kind: "wrong-code" }
+  | { readonly kind: "sign-in-expired" }
+  | { readonly kind: "authenticator-needed" }
   | { readonly kind: "forbidden" }
+  | { readonly kind: "no-access" }
   | { readonly kind: "not-found" }
   | { readonly kind: "refused" }
   | { readonly kind: "conflict" }
@@ -28,6 +31,7 @@ export type Outcome<T> =
   | { readonly ok: false; readonly problem: Problem };
 
 interface HttpError extends Error {
+  readonly data?: unknown;
   readonly response: Response;
   readonly status: number;
 }
@@ -62,6 +66,14 @@ export function isHttpError(error: unknown): error is HttpError {
   );
 }
 
+/** The server's own wording for a refusal, or empty. */
+export function detailOf(data: unknown): string {
+  if (typeof data !== "object" || data === null || !("detail" in data)) {
+    return "";
+  }
+  return typeof data.detail === "string" ? data.detail : "";
+}
+
 function hasName(error: unknown, names: readonly string[]): boolean {
   return (
     typeof error === "object" &&
@@ -81,6 +93,28 @@ function retryAfterSeconds(response: Response): number {
   return Math.min(value, MAX_RETRY_SECONDS);
 }
 
+/** What a refused sign-in redeem means: only the status is known. */
+function redeemProblem(status: number): Problem {
+  switch (status) {
+    case 429:
+      return { kind: "rate-limited", retryAfterSeconds: DEFAULT_RETRY_SECONDS };
+    case 403:
+      return { kind: "no-access" };
+    default:
+      return { kind: "sign-in-expired" };
+  }
+}
+
+/** The problem for an error the app raises itself (a refused redeem, an ended session). */
+function namedProblem(error: unknown): Problem | null {
+  if (hasName(error, ["RedeemError"]) && "status" in (error as object)) {
+    return redeemProblem((error as { status: number }).status);
+  }
+  return hasName(error, ["SessionEndedError"])
+    ? { kind: "session-ended" }
+    : null;
+}
+
 /**
  * Maps any thrown value to a Problem. An unexpected error is also reported, so
  * the screen can show a plain fallback without losing the error.
@@ -88,13 +122,18 @@ function retryAfterSeconds(response: Response): number {
 export function problemOf(
   error: unknown,
   area: string,
-  context: "sign-in" | "till" = "sign-in"
+  context: "sign-in" | "verify" | "till" = "sign-in"
 ): Problem {
   if (isHttpError(error)) {
     switch (error.status) {
       case 400:
-        return context === "till"
-          ? { kind: "refused" }
+        if (context === "till") {
+          return { kind: "refused" };
+        }
+        // The server's own wording for a missing or wrong authenticator code
+        // (`_require_totp`); the emailed code is still good, so say so.
+        return detailOf(error.data).includes("Two-factor")
+          ? { kind: "authenticator-needed" }
           : { kind: "wrong-code" };
       case 409:
         return { kind: "conflict" };
@@ -103,7 +142,11 @@ export function problemOf(
       case 401:
         return { kind: "session-ended" };
       case 403:
-        return { kind: "forbidden" };
+        // At sign-in a refusal means the account has no role for this app (the
+        // server does not self-enrol); elsewhere it is a refused action.
+        return context === "verify"
+          ? { kind: "no-access" }
+          : { kind: "forbidden" };
       case 404:
         return { kind: "not-found" };
       case 429:
@@ -118,8 +161,9 @@ export function problemOf(
       return { kind: "unavailable" };
     }
   }
-  if (hasName(error, ["SessionEndedError"])) {
-    return { kind: "session-ended" };
+  const named = namedProblem(error);
+  if (named) {
+    return named;
   }
   if (
     error instanceof TypeError ||
@@ -137,7 +181,7 @@ export function problemOf(
 export function failed(
   error: unknown,
   area: string,
-  context: "sign-in" | "till" = "sign-in"
+  context: "sign-in" | "verify" | "till" = "sign-in"
 ): { ok: false; problem: Problem } {
   return { ok: false, problem: problemOf(error, area, context) };
 }
@@ -147,8 +191,14 @@ export function problemMessage(problem: Problem): string {
   switch (problem.kind) {
     case "rate-limited":
       return `Too many tries. Try again in ${problem.retryAfterSeconds} seconds.`;
+    case "authenticator-needed":
+      return "Enter the code from your authenticator app (or a recovery code), as well as the code from the email.";
     case "wrong-code":
       return "That code is wrong or has expired. Check the email and try again.";
+    case "sign-in-expired":
+      return "That sign-in did not finish or has expired. Try again.";
+    case "no-access":
+      return "This account doesn't have access to Shop Keeper yet. Ask the business owner to add you.";
     case "forbidden":
       return "Your role does not allow this. Ask the business owner.";
     case "not-found":

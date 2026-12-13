@@ -599,12 +599,42 @@ def _identifier(new: str | None, current: str | None, shape: Any) -> str | None:
         ) from None
 
 
+SYSTEM_KEYS = {
+    "edit": "wxproducts.systems.manage",
+    "merge": "wxproducts.systems.merge",
+    "close": "wxproducts.systems.close",
+}
+
+
+def required_system_keys(body: TropicalSystemUpdate) -> list[str]:
+    """The permission keys one edit needs, one per distinct action (#3424).
+
+    Renaming or linking NHC identifiers needs ``systems.manage``, merging into another
+    system ``systems.merge`` (a merge is also the closure, so it needs no close key),
+    closing or reopening ``systems.close``. An edit that does several things needs
+    each key; an edit that names none of them needs ``systems.manage``, as before."""
+    fields = body.model_fields_set
+    merges = body.continued_as_id is not None or body.closed_reason == "merged"
+    closes = not merges and (body.status is not None or body.closed_reason is not None)
+    edits = bool(fields & {"name", "feature_type", "nhc_storm_id", "nhc_invest_id"})
+    needed = []
+    if edits or not (merges or closes):
+        needed.append(SYSTEM_KEYS["edit"])
+    if merges:
+        needed.append(SYSTEM_KEYS["merge"])
+    if closes:
+        needed.append(SYSTEM_KEYS["close"])
+    return needed
+
+
 async def update_system(
     session: AsyncSession, system_id: UUID, body: TropicalSystemUpdate, actor: User
 ) -> TropicalSystem:
-    # Renaming, linking, merging, closing and reopening need their own key (owner
-    # decision 29 Nov 2026); outlook access alone is not enough. Checked before any lock.
-    require_permission(current_user=actor, permission_key="wxproducts.systems.manage")
+    # Renaming or linking, merging, and closing or reopening each need their own key
+    # (owner decision 29 Nov 2026; split by action, #3424); outlook access alone is
+    # not enough. Checked before any lock.
+    for key in required_system_keys(body):
+        require_permission(current_user=actor, permission_key=key)
     fields = body.model_fields_set
     try:
         async with session.begin():

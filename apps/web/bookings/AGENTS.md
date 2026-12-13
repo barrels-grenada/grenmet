@@ -79,7 +79,7 @@ Compose service `web-bookings` with its own Traefik router and certificate (`boo
 
 ## Cloudflare Workers (ADR-0073, #2654)
 
-Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-bookings-workers.yml`; Docker `web-bookings` stays the live service until the owner cuts the domain over. Workers observability stays off because private booking links carry a token in the path. Runbook: `docs/operations/bookings-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-bookings-workers.yml`; Docker `web-bookings` stays the live service until the owner cuts the domain over. Workers observability stays off because private booking links carry a token in the path. Runbook: `docs/operations/bookings-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
@@ -90,3 +90,4 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+- **Confirm it's you (#3618):** a settings save that changes a payment field gets 403 `recent_sign_in_required`; `settingsFailure` maps it to kind `confirm_required` and `SettingsResult` shows `StudioConfirmItsYou` (password or emailed code, plus the authenticator code with two-step) which saves again once the proof passes. Server actions: `settings/confirm-actions.ts`. The proof inputs have no `name`, so they never reach the save.

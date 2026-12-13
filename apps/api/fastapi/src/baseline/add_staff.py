@@ -13,8 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
-from src.audit.service import set_actor
+from src.audit.service import set_actor, stage_setup_entry
 from src.auth import account_notices, app_service, assignments
 from src.auth.delegation import (
     DEPARTMENT_AUTHORITY_ROLES,
@@ -37,10 +36,13 @@ from src.staff.service import employment_for
 from src.utils.datetime import utc_now
 
 #: The permission of each old step. Reused, never added to: employment write
-#: (Users, "Assign to department"), role grant (Users, roles) and staff approval.
+#: (Users, "Assign to department"), account creation and role grant (the keys split
+#: from user.manage, #3424) and staff approval. The first three are checked in the
+#: department's organisation too.
 REQUIRED_KEYS = (
     "hr.employment.manage",
-    "user.manage",
+    "user.accounts.create",
+    "user.roles.assign",
     service.HR_SETUP_KEY,
     service.HR_APPROVE_REGISTRATION_KEY,
 )
@@ -55,7 +57,7 @@ async def require_add_staff_permissions(
     await service.require_setup_organisation(
         session, actor, organisation_id, key=service.HR_APPROVE_REGISTRATION_KEY
     )
-    for key in REQUIRED_KEYS[:2]:
+    for key in REQUIRED_KEYS[:3]:
         await require_organisation_permission(
             session, actor, organisation_id, key, department_id
         )
@@ -295,21 +297,20 @@ async def _add(
         granted.append(role.name)
         changed = True
     set_actor(session, actor.id)
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            subject_id=user.id,
-            action="staff.added",
-            details={
-                "department_id": body.department_id,
-                "grade_id": body.grade_id,
-                "account_created": created,
-                "approved": approved,
-                "staff_access_restored": access_restored,
-                "roles_granted": granted,
-                "roles_already_held": held,
-            },
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        subject_id=user.id,
+        action="staff.added",
+        details={
+            "department_id": body.department_id,
+            "grade_id": body.grade_id,
+            "account_created": created,
+            "approved": approved,
+            "staff_access_restored": access_restored,
+            "roles_granted": granted,
+            "roles_already_held": held,
+        },
     )
     if changed:
         account_notices.notify_staff_added(

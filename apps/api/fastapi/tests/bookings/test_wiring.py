@@ -145,7 +145,8 @@ async def test_erasing_or_merging_a_contact_does_not_break_bookings(
     await db_async.commit()
     db_async.expire_all()
     cleared = await db_async.get(Customer, customer_id)
-    assert cleared is not None and cleared.contact_id == keep_id
+    assert cleared is not None
+    assert cleared.contact_id == keep_id
 
 
 async def _rewards_setup(
@@ -198,7 +199,8 @@ async def test_completed_booking_earns_stamps_through_the_outbox(
             )
         )
     ).all()
-    assert len(rows) == 1 and rows[0].organisation_id == studio.org_id
+    assert len(rows) == 1
+    assert rows[0].organisation_id == studio.org_id
 
     assert await outbox.drain(db_async, only_topics={rewards_handlers.TOPIC}) >= 1
     entries = (
@@ -315,7 +317,8 @@ async def test_merging_two_contacts_with_customers_keeps_one_customer(
     assert [c.id for c in customers] == [keep_customer_id]
     assert await db_async.get(Customer, drop_customer_id) is None
     moved = await db_async.get(Booking, uuid.UUID(second["booking"]["id"]))
-    assert moved is not None and moved.customer_id == keep_customer_id
+    assert moved is not None
+    assert moved.customer_id == keep_customer_id
 
 
 async def test_concurrent_first_bookings_share_one_customer(

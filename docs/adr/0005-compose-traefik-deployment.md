@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted
+Accepted. Narrowed 4 Dec 2026 by
+[ADR-0073](0073-web-front-ends-on-cloudflare.md): web front ends move to
+Cloudflare (Pages and Workers) in phases, and the Compose stacks keep only the
+essential services that ADR lists.
 
 ## Context
 

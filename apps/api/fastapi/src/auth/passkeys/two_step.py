@@ -293,6 +293,11 @@ async def second_step_recovery(
     if await factor_lockout.is_locked(str(user.id)):
         raise AccountLockedError()
     login_session = await _second_step_session(session, user, token)
+    # Lock order: account (above), then session. Re-read the session under its lock so
+    # a refresh that rotated it away meanwhile refuses the code before it is spent (#3364).
+    await session.refresh(login_session, with_for_update=True)
+    if not is_session_active(login_session):
+        raise AppException("Sign in again", 401)
     code_hash = recovery_hash(code)
     if code_hash not in user.mfa_recovery_hashes:
         await record_factor_failure(session, user)

@@ -6,11 +6,12 @@ The URL prefix and the OpenAPI tag stay ``subscriptions``.
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Request, status
+from fastapi import APIRouter, Depends, Path, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
-from src.dependencies import SessionDep, StepUpAdminUser
+from src.auth.models import User
+from src.dependencies import SessionDep, require_global_permission_step_up
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import sites
 from src.rate_limit import limiter
@@ -62,7 +63,7 @@ async def notify_when_app_opens(
     response_model=AppOpenResult,
     summary="Send the now-open mail for a launched app",
     description=(
-        "Superuser only, with a fresh step-up (ADR-0070). For an app moved to the "
+        "Needs `app_waitlists.app_open.send` (superusers hold it) and a fresh step-up (ADR-0070). For an app moved to the "
         "launched list, mails each **confirmed** address on its notify list once: "
         "pending, unsubscribed and suppressed addresses are never mailed, and a row "
         "already mailed is never mailed again. `dry_run` (the default) only reports "
@@ -76,7 +77,9 @@ async def notify_when_app_opens(
 async def send_app_open(
     *,
     session: SessionDep,
-    admin: StepUpAdminUser,
+    admin: Annotated[
+        User, Depends(require_global_permission_step_up("app_waitlists.app_open.send"))
+    ],
     app_id: Annotated[str, Path(max_length=40)],
     body: AppOpenRequest,
 ) -> AppOpenResult:

@@ -114,7 +114,7 @@ def test_orphan_document_stops_before_ddl(old_schema):
             "INSERT INTO hr.employee_document (id, user_id, category, sensitivity, title, object_key, original_filename, content_type, size_bytes, created_at, updated_at) SELECT gen_random_uuid(), id, 'CONTRACT', 'STANDARD', 'Orphan', 'test/orphan', 'contract.pdf', 'application/pdf', 10, now(), now() FROM public.\"user\" LIMIT 1"
         )
     )
-    with pytest.raises(RuntimeError, match="requires employment.*IDs:"):
+    with pytest.raises(RuntimeError, match=r"requires employment.*IDs:"):
         migration.upgrade()
     assert (
         connection.execute(text("SELECT to_regclass('hr.organisation')")).scalar_one()
@@ -136,7 +136,7 @@ def test_unattributable_assignment_stops_before_ddl(old_schema):
         {"role_id": role_id},
     )
     with pytest.raises(
-        RuntimeError, match="requires an explicit department or employment.*IDs:"
+        RuntimeError, match=r"requires an explicit department or employment.*IDs:"
     ):
         migration.upgrade()
     assert (

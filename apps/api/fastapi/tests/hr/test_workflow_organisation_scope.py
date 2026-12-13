@@ -291,21 +291,24 @@ async def test_dashboard_department_counts_and_people_use_active_scoped_grant(
     dashboard = await dashboard_service.read_dashboard(
         session=db_async, current_user=actor
     )
-    assert dashboard.active_staff == 3 and len(dashboard.on_duty) == 1
+    assert dashboard.active_staff == 3
+    assert len(dashboard.on_duty) == 1
     grant.organisation_id = "other"
     await db_async.commit()
     dashboard = await dashboard_service.read_dashboard(
         session=db_async, current_user=actor
     )
     assert dashboard.scope == "Your records"
-    assert dashboard.active_staff == 1 and dashboard.on_duty == []
+    assert dashboard.active_staff == 1
+    assert dashboard.on_duty == []
     grant.organisation_id = "gaa"
     grant.effective_to = utc_now() - timedelta(seconds=1)
     await db_async.commit()
     dashboard = await dashboard_service.read_dashboard(
         session=db_async, current_user=actor
     )
-    assert dashboard.active_staff == 1 and dashboard.on_duty == []
+    assert dashboard.active_staff == 1
+    assert dashboard.on_duty == []
 
 
 @pytest.mark.asyncio

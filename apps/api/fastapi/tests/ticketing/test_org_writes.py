@@ -23,6 +23,7 @@ from src.organisations.models import PlatformOrganisation
 from src.rate_limit import limiter
 from src.ticketing import constants
 from src.ticketing.models import TicketingPairing, TicketingTicket
+from tests.naive_time import naive_utc
 
 from .org_support import (
     ORG,
@@ -341,8 +342,8 @@ async def test_a_cross_organisation_pairing_is_404_on_every_route(
         event_id=world["ev_b"].id,
         gate="G",
         token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
-        expires_at=datetime(2030, 1, 1),
-        created_at=datetime(2026, 1, 1),
+        expires_at=naive_utc(2030, 1, 1),
+        created_at=naive_utc(2026, 1, 1),
     )
     db_async.add(pairing)
     await db_async.commit()

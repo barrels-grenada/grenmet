@@ -174,7 +174,8 @@ async def test_update_refuses_an_unsafe_url_and_keeps_the_stored_one(
             payload=CapWebhookUpdate(url="https://127.0.0.1/steal"),
         )
     stored = await db_async.get(CapWebhook, created.id)
-    assert stored is not None and stored.url == HOOK_URL
+    assert stored is not None
+    assert stored.url == HOOK_URL
 
 
 async def test_update_permission_and_unknown_id(db_async: AsyncSession) -> None:

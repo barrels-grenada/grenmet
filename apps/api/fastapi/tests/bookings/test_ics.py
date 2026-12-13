@@ -8,9 +8,9 @@ import pytest
 from src.bookings import ics, transitions
 from src.bookings.models import BookingStatus
 
-STAMP = datetime(2026, 10, 20, 12, 0, 5)
-STARTS = datetime(2027, 1, 4, 13, 30)
-ENDS = datetime(2027, 1, 4, 15, 30)
+STAMP = datetime(2026, 10, 20, 12, 0, 5, tzinfo=UTC)
+STARTS = datetime(2027, 1, 4, 13, 30, tzinfo=UTC)
+ENDS = datetime(2027, 1, 4, 15, 30, tzinfo=UTC)
 
 
 def _build(**overrides: object) -> str:

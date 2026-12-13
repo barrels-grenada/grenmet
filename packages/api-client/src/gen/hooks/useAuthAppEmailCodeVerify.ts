@@ -17,6 +17,7 @@ import type {
   AuthAppEmailCodeVerifyStatus400,
   AuthAppEmailCodeVerifyStatus403,
   AuthAppEmailCodeVerifyStatus404,
+  AuthAppEmailCodeVerifyStatus410,
   AuthAppEmailCodeVerifyStatus422,
   AuthAppEmailCodeVerifyStatus429,
   AuthAppEmailCodeVerifyStatus503,
@@ -37,6 +38,7 @@ export function authAppEmailCodeVerifyMutationOptions<TContext = unknown>(
       | AuthAppEmailCodeVerifyStatus400
       | AuthAppEmailCodeVerifyStatus403
       | AuthAppEmailCodeVerifyStatus404
+      | AuthAppEmailCodeVerifyStatus410
       | AuthAppEmailCodeVerifyStatus422
       | AuthAppEmailCodeVerifyStatus429
       | AuthAppEmailCodeVerifyStatus503
@@ -69,6 +71,7 @@ export function useAuthAppEmailCodeVerify<TContext>(
         | AuthAppEmailCodeVerifyStatus400
         | AuthAppEmailCodeVerifyStatus403
         | AuthAppEmailCodeVerifyStatus404
+        | AuthAppEmailCodeVerifyStatus410
         | AuthAppEmailCodeVerifyStatus422
         | AuthAppEmailCodeVerifyStatus429
         | AuthAppEmailCodeVerifyStatus503
@@ -94,6 +97,7 @@ export function useAuthAppEmailCodeVerify<TContext>(
       | AuthAppEmailCodeVerifyStatus400
       | AuthAppEmailCodeVerifyStatus403
       | AuthAppEmailCodeVerifyStatus404
+      | AuthAppEmailCodeVerifyStatus410
       | AuthAppEmailCodeVerifyStatus422
       | AuthAppEmailCodeVerifyStatus429
       | AuthAppEmailCodeVerifyStatus503
@@ -108,6 +112,7 @@ export function useAuthAppEmailCodeVerify<TContext>(
       | AuthAppEmailCodeVerifyStatus400
       | AuthAppEmailCodeVerifyStatus403
       | AuthAppEmailCodeVerifyStatus404
+      | AuthAppEmailCodeVerifyStatus410
       | AuthAppEmailCodeVerifyStatus422
       | AuthAppEmailCodeVerifyStatus429
       | AuthAppEmailCodeVerifyStatus503
@@ -127,6 +132,7 @@ export function useAuthAppEmailCodeVerify<TContext>(
       | AuthAppEmailCodeVerifyStatus400
       | AuthAppEmailCodeVerifyStatus403
       | AuthAppEmailCodeVerifyStatus404
+      | AuthAppEmailCodeVerifyStatus410
       | AuthAppEmailCodeVerifyStatus422
       | AuthAppEmailCodeVerifyStatus429
       | AuthAppEmailCodeVerifyStatus503

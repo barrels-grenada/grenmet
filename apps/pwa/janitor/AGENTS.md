@@ -17,40 +17,56 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 
 ## What exists (scaffold, #2891)
 
-- **Sign in** (`sign-in-screen.tsx`, `src/lib/janitor-api.ts`): a work email and
-  an emailed code through `/auth/apps/janitor/email-code/*`. The account needs the
-  `janitor-member` role (sign-in only; janitorial roles and building grants are
-  separate). An account switcher comes later (#2925); keep room for it.
-- **Session** (`src/lib/session.ts`, `JanitorSession`): the Salesbus rules
-  (ADR-0061). Access token in memory and renewed before it ends; session token in
-  `sessionStorage` under `janitor.session`; a refused refresh returns to sign-in;
-  sign-out revokes on the server, then clears the tab even if that call fails.
+- **Sign in** (`sign-in-screen.tsx`, `janitor-app.tsx`, `src/lib/janitor-api.ts`): one
+  "Sign in with Barrels" button that starts the PKCE handoff to `auth.barrels.gd`
+  (ADR-0086, #3751) through `startSignIn` in `packages/pwa-kit`. The app is a public
+  client with no secret; its return address is its own origin plus `/` and nothing
+  else. The account needs the `janitor-member` role (sign-in only; janitorial roles and
+  building grants are separate). An account switcher comes later (#2925); keep room for it.
+  - **The return address is scrubbed** (`readCallback` with a `replaceUrl` callback)
+    before any request or error report. A return is redeemed only when this tab holds a
+    sign-in attempt whose state matches (checked and cleared once); a crafted or replayed
+    link (no attempt, wrong state, or a cleaner already signed in) makes no request, signs
+    nobody in and is only cleaned. Tests in `janitor-app.test.tsx` ("a crafted sign-in link").
+  - **Sign out** ends the app session, then (online) opens
+    `auth.barrels.gd/signed-out?app=janitor&device=1` so the person can end this phone's
+    Barrels account session; `janitor.fresh-sign-in` (a not-secret flag in `localStorage`)
+    makes the next sign-in send `prompt=login` until a sign-in lands (the offline fallback).
+  - **Session length:** the API ends a Janitor session 24 hours after sign-in at the
+    latest and after 4 hours unused (`max_session_hours`, `max_idle_minutes` in
+    `src/auth/apps.py`; owner decision on #3630, as for Shop Keeper).
+- **Session** (`src/lib/session.ts`, `JanitorSession`): the Salesbus and Shop Keeper rules
+  (ADR-0061, ADR-0086). Access token in memory and renewed before it ends; session token in
+  `localStorage` under `janitor.session`; each refresh replaces it, one refresh at a time
+  across tabs (Web Locks) with the newest stored token; a removed stored token (another
+  tab signed out) ends the session rather than refreshing from memory; a refused refresh
+  returns to sign-in; sign-out revokes on the server, then clears the phone even if that
+  call fails.
 - **Today** (`today-tab.tsx`, `src/lib/cleaner-api.ts`): today's shifts and their
   areas (`GET /janitorial/me/shift-assignments`, `/me/visits`), each area Done, open
   ("Mark done") or not visited; "No shift today"; a failed load says so with "Try
   again". Scan an area's label (`scan-panel.tsx`, pwa-kit `BarcodeCamera`,
   `qr_code`; token from `/a/<token>` or bare, `src/lib/label.ts`) starts a visit;
   422, 403 and 409 have their own plain wording. "Report a problem"
-  (`problem-form.tsx`): area, one of 7 categories, 1-1,000 characters, no photo yet.
+  (`problem-form.tsx`): area, one of 7 categories, 1-1,000 characters, up to 5 photos when photo proof is set up.
   **No signal** (ADR-0079 offline amendment): a scan, "Mark done" and a problem report
   that fail for want of signal (or `navigator.onLine` false) wait in the pwa-kit work
   outbox (`src/lib/work-queue.ts`, `use-work-queue.ts`, `waiting-work.tsx`; localStorage): "N waiting
   to send", "Done, waiting to send", sent in order once on `online`. A queued report
   and a queued scan keep the `idempotencyKey` of their first try (the API files each once); a replayed scan that meets another open visit is a refusal; a refusal after reconnect (label, shift, report)
-  stays on screen with "Dismiss". Expiry 12 h pending, 24 h refused. A refresh that fails
+  stays on screen with "Dismiss". Expiry 12 h pending, 24 h refused; expired jobs of anyone are purged at app start (`purgeExpiredWork`), a finished visit the server no longer knows (404) is refused at once, and the Me tab warns before sign-out when work is waiting (sign-out deletes it). **Coupling (#3590):** the API sweeps unattached `janitorial-photo` uploads older than 24 h (`src/janitorial/photo_sweep.py`), which is safe only because this outbox gives up after 12 h; never let a queued photo attach later than that, or raise the 12 h without raising the sweep age. Keep one tab per person (no cross-tab claim). A refresh that fails
   keeps the list already on screen. Cold start with no signal still shows "Try again"
   (Today is not cached). **Clock in** (per shift, shown while the API's window is open: 15 minutes
   before the start to 30 after the end): `POST /janitorial/me/shift-assignments/{id}/clock-in`
   with a per-shift idempotency key kept in memory only, so a retry after a lost
   answer is safe; a 200 duplicate or a 409 reads "You are clocked in"; 403 explains
   the window; no connection keeps the button. It does not use the punch outbox
-  (that carries `/hr/clock` tokens), so it is online only. **My reports** (`my-reports.tsx`, `GET /janitorial/me/problems`): area, kind, words, Sent or Sorted; "Try again" on failure. Not yet built (#2893): photo proof (online `GET /me/photo-upload`, then offline blobs) (`GET /me/photo-upload` first;
-  `ready: false` must still allow "Mark done") and opening a label
-  with the phone's own camera (the `/a/<code>` link still lands on `/`).
+  (that carries `/hr/clock` tokens), so it is online only. **My reports** (`my-reports.tsx`, `GET /janitorial/me/problems`): area, kind, words, Sent or Sorted; "Try again" on failure. Photo proof (#2893): `GET /me/photo-upload` is read on each refresh; when `ready` is false no photo control shows and "Mark done" and reports still work. **Label link:** opening an area label with the phone camera (`/a/<token>`, served by the 404 page)
+  keeps the token in sessionStorage (`janitor.label`, `pending-label.ts`, read once and removed, dropped on sign-out) and sends the tab to `/`; Today starts the visit when it has loaded, after sign-in if needed.
 - **Me** (`me-tab.tsx`, `src/lib/me-source.ts`): name, email, Sign out, and the shared Me tab
   from `packages/pwa-kit` (#2890). Clock-in is hidden (`clock={false}`) until cleaners have
   their own (#2892); `punchSender` and the outbox (`use-punch-outbox.ts`, above the tabs, in
-  `sessionStorage`, wiped on sign-out, session end and a different person) are ready, my shifts (`/janitorial/me/shift-assignments`),
+  `localStorage` per person, wiped on sign-out, session end and a different person) are ready, my shifts (`/janitorial/me/shift-assignments`),
   notices (`GET /notifications`) and active warnings (`/api/cap/warnings`). Janitor is a
   contractor worker kind: no payslips or leave. Telling employees apart needs
   `/hr/me/employment` with an organisation id (#2892).
@@ -64,13 +80,26 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 
 ## Rules
 
-- **Storage: `sessionStorage`,** plus two `localStorage` keys: the install hint's
-  record (`pwa-kit.install.janitor`) and the waiting-work queue
-  (`janitor.work.<user id>`, ids only, no email). Nothing else in
+- **Storage (ADR-0086):** `localStorage` holds the session token (`janitor.session`) and the
+  not-secret fresh-sign-in flag (`janitor.fresh-sign-in`). `sessionStorage` holds the sign-in
+  attempt (verifier, state) for the round trip only and `janitor.label` for a moment. The access token stays in memory. IndexedDB holds waiting photos only. The other
+  `localStorage` keys are the install hint's
+  record (`pwa-kit.install.janitor`), the waiting-work queue
+  (`janitor.work.<user id>`, ids only, no email) and the queued clock-in punches
+  (`pwa-kit.punches.<user id>`, no token; they survive closing the app, #3822). Nothing else in
   `localStorage`, IndexedDB, a service-worker cache or a URL
   (`src/components/janitor-app.test.tsx` proves it). The work queue
   survives closing the app; it is wiped on sign-out, session end, and (everyone else's keys)
-  when a person signs in. Queued photos need blobs and go to IndexedDB in a follow-up.
+  when a person signs in. Waiting photo bytes live in IndexedDB database `janitor-photos`
+  (`src/lib/photo-store.ts`), never in sessionStorage or localStorage (the `photo` job holds only the
+  blob's id): at most 15 photos and 30 MB on the phone (the Today tab says "Photo storage on this phone
+  is full"), shrunk to 1600 px JPEG first; deleted after the server confirms, when a job is refused, is
+  dismissed or expires, on sign-out, session end and a different person. The upload is `POST /storage/uploads`
+  (header `X-Barrels-Organisation` from `GET /me/photo-upload`), a presigned PUT, `/complete`, then the
+  attach route (`photo-upload.ts`); a finished upload's file id is kept on the job so a retry only attaches. A photo never holds the line (outbox outcome `skip`): scans, "Mark done" and reports behind it go out; failed tries wait 1, 2, 4, 8 minutes and the fifth gives the photo up ("The photo could not be sent after several tries", bytes deleted). After sign-out (`clear()`) a late `enqueue` writes nothing and the blob is removed.
+  A photo for a report still waiting re-sends that report with its key (the API files it once). CSP
+  `connect-src` lists `https://nyc3.digitaloceanspaces.com` for the PUT; the bucket's CORS rule must allow
+  this app's origins (ops) and `contractors.organisation_id` must be set (#2926).
 - Everything stays static: no server actions, no route handlers, no API logic in
   the app. Backend logic goes in FastAPI (`src/janitorial/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`
@@ -82,8 +111,9 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - Words a cleaner reads never carry issue numbers; keep issue references in code
   comments (`src/components/janitor-app.test.tsx` checks the screens).
 - Colours: `--color-pwa-*` in `src/styles/app.css` only. Never `--gm-*`.
-- `public/_headers` allows the production API origin in `connect-src` and nothing
-  else; the build ends with `pwa-kit-pages-headers`, which writes the build's API
+- `public/_headers` allows the production API origin and the object store
+  (`https://nyc3.digitaloceanspaces.com`, photo upload) in `connect-src` and nothing
+  else (`scripts/guardrails/catalogue-install.test.mjs` pins the list); the build ends with `pwa-kit-pages-headers`, which writes the build's API
   into `out/_headers` and refuses a wrong-environment build on Pages. Never write
   a staging origin into `public/_headers`. `public/_headers` sets
   `Permissions-Policy: camera=(self)` (area scans use the kit's reader, which also

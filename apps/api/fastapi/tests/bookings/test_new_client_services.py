@@ -324,7 +324,15 @@ async def test_a_new_clients_only_service_cannot_be_an_add_on(
 
 
 @pytest.mark.parametrize(
-    "field", ["new_clients_only", "is_add_on", "also_add_on", "active"]
+    "field",
+    [
+        "new_clients_only",
+        "is_add_on",
+        "also_add_on",
+        "active",
+        "deposit_minor",
+        "price_minor",
+    ],
 )
 async def test_an_explicit_null_flag_is_refused_not_a_500(
     db_async: AsyncSession, async_client: httpx.AsyncClient, field: str

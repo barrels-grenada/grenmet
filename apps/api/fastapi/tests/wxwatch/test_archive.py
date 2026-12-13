@@ -65,9 +65,8 @@ async def test_archive_filters_pagination_unknown_and_history(
         ).json()
         assert len(known["items"]) == 1
         unknown = (await async_client.get(url + "?unknown_time=true")).json()
-        assert (
-            len(unknown["items"]) == 1 and unknown["items"][0]["nominal_time"] is None
-        )
+        assert len(unknown["items"]) == 1
+        assert unknown["items"][0]["nominal_time"] is None
         assert (
             await async_client.get(url + "?unknown_time=true&start=2026-09-17")
         ).status_code == 422

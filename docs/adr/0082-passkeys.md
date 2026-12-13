@@ -5,8 +5,10 @@
 Accepted 8 Dec 2026 (owner decision, issue #3089). The owner approved passkeys
 and the two dependencies, `webauthn` (py_webauthn) for the API and
 `@simplewebauthn/browser` for the web through the pnpm catalog. Slices 2 to 6
-are built (PRs #3103, #3138, #3229, #3310, #3323; `src/auth/passkeys`); slice 7,
-the end-to-end journey (#3096), is not (checked 11 Dec 2026). Everything sits
+are built (PRs #3103, #3138, #3229, #3310, #3323; `src/auth/passkeys`), and so
+is slice 7, the end-to-end journey (#3096, closed 11 Dec 2026):
+`apps/web/auth/e2e/passkey.spec.ts` with a virtual authenticator in
+`tests/kit/virtual-authenticator.ts` (checked 12 Dec 2026). Everything sits
 behind the `passkeys` flag.
 
 Builds on:

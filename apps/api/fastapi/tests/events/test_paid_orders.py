@@ -748,7 +748,8 @@ async def test_settlement_reconciles_online_orders_with_the_ledger(
     )
     await db_async.commit()
     await _drain(db_async)
-    assert pending and paid
+    assert pending
+    assert paid
 
     async with events_db() as events:
         report = await events_service.settlement(
@@ -894,7 +895,8 @@ async def test_the_orders_own_intent_is_the_one_read_and_cancelled_beside_a_stra
         organisation_id=shop.organisation_id,
         order_id=uuid.UUID(order_id),
     )
-    assert found is not None and found.id == own.id
+    assert found is not None
+    assert found.id == own.id
 
     assert await order_payments.stop_collecting(
         db_async, organisation_id=shop.organisation_id, order_id=uuid.UUID(order_id)

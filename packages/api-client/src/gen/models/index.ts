@@ -15,6 +15,7 @@ export type { AccountAppPublic } from "./AccountAppPublic.js";
 export type { AccountAppPublicPropertiesSourceAnyOfEnum } from "./AccountAppPublicPropertiesSourceAnyOfEnum.js";
 export { accountAppPublicPropertiesSourceAnyOfEnum } from "./AccountAppPublicPropertiesSourceAnyOfEnum.js";
 export type { AccountEmailCodeStart } from "./AccountEmailCodeStart.js";
+export type { AccountGoogleStart } from "./AccountGoogleStart.js";
 export type { AccountProfilePublic } from "./AccountProfilePublic.js";
 export type { AccountProfileUpdate } from "./AccountProfileUpdate.js";
 export type { AccountSecurityPublic } from "./AccountSecurityPublic.js";
@@ -165,6 +166,18 @@ export type {
   AuditListAdminAuditEntriesStatus403,
   AuditListAdminAuditEntriesStatus422,
 } from "./AuditListAdminAuditEntries.js";
+export type {
+  AuthAcceptMyTermsBody,
+  AuthAcceptMyTermsOptions,
+  AuthAcceptMyTermsResponse,
+  AuthAcceptMyTermsResponses,
+  AuthAcceptMyTermsStatus200,
+  AuthAcceptMyTermsStatus401,
+  AuthAcceptMyTermsStatus403,
+  AuthAcceptMyTermsStatus409,
+  AuthAcceptMyTermsStatus422,
+  AuthAcceptMyTermsStatus429,
+} from "./AuthAcceptMyTerms.js";
 export type {
   AuthAcceptSuperuserInvitationBody,
   AuthAcceptSuperuserInvitationOptions,
@@ -434,6 +447,7 @@ export type {
   AuthAppEmailCodeStartStatus400,
   AuthAppEmailCodeStartStatus403,
   AuthAppEmailCodeStartStatus404,
+  AuthAppEmailCodeStartStatus410,
   AuthAppEmailCodeStartStatus422,
   AuthAppEmailCodeStartStatus429,
   AuthAppEmailCodeStartStatus503,
@@ -448,6 +462,7 @@ export type {
   AuthAppEmailCodeVerifyStatus400,
   AuthAppEmailCodeVerifyStatus403,
   AuthAppEmailCodeVerifyStatus404,
+  AuthAppEmailCodeVerifyStatus410,
   AuthAppEmailCodeVerifyStatus422,
   AuthAppEmailCodeVerifyStatus429,
   AuthAppEmailCodeVerifyStatus503,
@@ -715,6 +730,14 @@ export type {
   AuthCreateUserStatus422,
 } from "./AuthCreateUser.js";
 export type {
+  AuthCurrentTermsOptions,
+  AuthCurrentTermsResponse,
+  AuthCurrentTermsResponses,
+  AuthCurrentTermsStatus200,
+  AuthCurrentTermsStatus422,
+  AuthCurrentTermsStatus429,
+} from "./AuthCurrentTerms.js";
+export type {
   AuthDeleteRoleOptions,
   AuthDeleteRolePath,
   AuthDeleteRoleResponse,
@@ -856,6 +879,15 @@ export type {
   AuthGetMyProfileStatus403,
   AuthGetMyProfileStatus422,
 } from "./AuthGetMyProfile.js";
+export type {
+  AuthGetMyTermsOptions,
+  AuthGetMyTermsResponse,
+  AuthGetMyTermsResponses,
+  AuthGetMyTermsStatus200,
+  AuthGetMyTermsStatus401,
+  AuthGetMyTermsStatus403,
+  AuthGetMyTermsStatus422,
+} from "./AuthGetMyTerms.js";
 export type {
   AuthGetMyUsernameOptions,
   AuthGetMyUsernameResponse,
@@ -9731,6 +9763,18 @@ export type {
   JanitorialUpdateZoneStatus422,
   JanitorialUpdateZoneStatus503,
 } from "./JanitorialUpdateZone.js";
+export type {
+  JanitorialVisitPhotoLinkOptions,
+  JanitorialVisitPhotoLinkPath,
+  JanitorialVisitPhotoLinkResponse,
+  JanitorialVisitPhotoLinkResponses,
+  JanitorialVisitPhotoLinkStatus200,
+  JanitorialVisitPhotoLinkStatus401,
+  JanitorialVisitPhotoLinkStatus403,
+  JanitorialVisitPhotoLinkStatus404,
+  JanitorialVisitPhotoLinkStatus422,
+  JanitorialVisitPhotoLinkStatus503,
+} from "./JanitorialVisitPhotoLink.js";
 export type { JanitorialZone } from "./JanitorialZone.js";
 export type { JobFreshness } from "./JobFreshness.js";
 export type { JsonValue } from "./JsonValue.js";
@@ -11532,6 +11576,7 @@ export type { RequisitionUpdate } from "./RequisitionUpdate.js";
 export type { ReviewAssignment } from "./ReviewAssignment.js";
 export type { ReviewDayRequest } from "./ReviewDayRequest.js";
 export type { ReviewDayResult } from "./ReviewDayResult.js";
+export type { ReviewDaySeen } from "./ReviewDaySeen.js";
 export type { ReviewInput } from "./ReviewInput.js";
 export type { ReviewInputPropertiesDecisionEnum } from "./ReviewInputPropertiesDecisionEnum.js";
 export { reviewInputPropertiesDecisionEnum } from "./ReviewInputPropertiesDecisionEnum.js";
@@ -12824,6 +12869,9 @@ export type { TerminalReprocessRequest } from "./TerminalReprocessRequest.js";
 export type { TerminalUserCreate } from "./TerminalUserCreate.js";
 export type { TerminalUserPublic } from "./TerminalUserPublic.js";
 export type { TerminalUsersPublic } from "./TerminalUsersPublic.js";
+export type { TermsAccept } from "./TermsAccept.js";
+export type { TermsStatus } from "./TermsStatus.js";
+export type { TermsVersions } from "./TermsVersions.js";
 export type { ThreadCreate } from "./ThreadCreate.js";
 export type { ThreadDetail } from "./ThreadDetail.js";
 export type { ThreadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKindEnum.js";

@@ -62,7 +62,7 @@ async def plan_seed(db_async: AsyncSession) -> AsyncGenerator[None]:
         )
     )
     await db_async.commit()
-    yield
+    return
 
 
 @pytest.fixture
@@ -403,7 +403,8 @@ async def test_reserved_names_get_a_suffix_on_both_slugs(
     response = await _post(async_client, headers, _body(name="Studio"))
     assert response.status_code == 201, response.text
     receipt = response.json()
-    assert receipt["slug"] != "studio" and receipt["slug"].startswith("studio-")
+    assert receipt["slug"] != "studio"
+    assert receipt["slug"].startswith("studio-")
     assert receipt["public_slug"] != "studio"
     assert receipt["public_slug"].startswith("studio-")
 

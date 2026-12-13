@@ -62,7 +62,7 @@ def test_normalise_hex_stores_lower_case_or_clears(
 
 @pytest.mark.parametrize("raw", ["red", "#fff", "#0b63ee00", "0b63ee", "#gggggg", 7])
 def test_normalise_hex_refuses_anything_else(raw: object) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Use a"):
         colour.normalise_hex(raw)
 
 

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { redirect, set } = vi.hoisted(() => ({
+const { redirect, reportError, set, updateMyProfile } = vi.hoisted(() => ({
+  reportError: vi.fn(),
+  updateMyProfile: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`REDIRECT ${url}`);
   }),
@@ -9,6 +11,8 @@ const { redirect, set } = vi.hoisted(() => ({
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ set }) }));
 vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("@/lib/account-profile-api", () => ({ updateMyProfile }));
+vi.mock("@/lib/report-error", () => ({ reportError }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
 }));
@@ -18,12 +22,18 @@ import { finishOnboardingAction } from "./actions";
 beforeEach(() => {
   set.mockClear();
   redirect.mockClear();
+  reportError.mockClear();
+  updateMyProfile.mockReset();
 });
 
 describe("finishOnboardingAction", () => {
-  it("remembers the skip on this device and goes home, saving nothing", async () => {
+  it("records the skip on the account so it holds on every device, and keeps the cookie fallback", async () => {
+    updateMyProfile.mockResolvedValue({});
     await expect(finishOnboardingAction()).rejects.toThrow("REDIRECT /");
 
+    expect(updateMyProfile).toHaveBeenCalledWith("tok-1", {
+      onboarding_skipped: true,
+    });
     expect(set).toHaveBeenCalledWith(
       "account_onboarding_done",
       "1",
@@ -34,6 +44,22 @@ describe("finishOnboardingAction", () => {
         sameSite: "lax",
         secure: false,
       })
+    );
+  });
+
+  it("still sets the cookie and goes home when the account save fails", async () => {
+    updateMyProfile.mockRejectedValue(new Error("down"));
+
+    await expect(finishOnboardingAction()).rejects.toThrow("REDIRECT /");
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      "account-onboarding-skip"
+    );
+    expect(set).toHaveBeenCalledWith(
+      "account_onboarding_done",
+      "1",
+      expect.any(Object)
     );
   });
 });

@@ -1,8 +1,5 @@
 {
   "files": {
-    "apps/pwa/salesbus/e2e/driver-day.spec.ts": {
-      "journey-tag": 1
-    },
     "apps/web/auth/e2e/error-monitoring.spec.ts": {
       "journey-tag": 1,
       "wait-for-timeout": 1

@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsConfirmStudioBooking.js";
 
 /**
- * @description Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment.
+ * @description Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment. A member needs `bookings.bookings.confirm` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Confirm a booking request
  * {@link /api/v1/bookings/org/bookings/:booking_id/confirm}
  */

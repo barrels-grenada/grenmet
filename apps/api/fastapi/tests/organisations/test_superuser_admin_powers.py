@@ -324,7 +324,8 @@ async def test_non_member_superuser_adds_someone_with_audit(
     )
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["user_id"] == str(person.id) and body["role"] == "admin"
+    assert body["user_id"] == str(person.id)
+    assert body["role"] == "admin"
     (entry,) = await _entries(
         db_async, "platform_organisation_member", body["membership_id"]
     )
@@ -394,7 +395,8 @@ async def test_owner_and_admin_roles_need_unlocked_target(
     promoted = await async_client.patch(
         f"{url}/{mid}", headers=_h(admin), json={"role": "owner", **REASON}
     )
-    assert promoted.status_code == 200 and promoted.json()["role"] == "owner"
+    assert promoted.status_code == 200
+    assert promoted.json()["role"] == "owner"
     entries = await _entries(db_async, "platform_organisation_member", mid)
     assert [e.action for e in entries] == ["add", "change_role"]
     assert entries[1].changes[2]["old"] == "member"
@@ -464,14 +466,16 @@ async def test_last_owner_rule_still_applies(
     grant = await db_async.get(MembershipGrant, "grant_removal_probe")
     assert grant.revoked_at is not None
     (entry,) = await _entries(db_async, "platform_organisation_member", mid)
-    assert entry.action == "remove" and entry.actor_user_id == admin_id
+    assert entry.action == "remove"
+    assert entry.actor_user_id == admin_id
     # A removed member can be added back (row is reactivated).
     back = await async_client.post(
         f"{ORGS}/{org_id}/admin/members",
         headers=ah,
         json={"user_id": str(owner_id), "role": "member", **REASON},
     )
-    assert back.status_code == 201 and back.json()["membership_id"] == mid
+    assert back.status_code == 201
+    assert back.json()["membership_id"] == mid
 
 
 async def test_membership_is_scoped_to_the_path_organisation(
@@ -741,7 +745,8 @@ async def test_superuser_removal_records_the_revoke_issued_grants_entry(
             AuditEntry.entity_id == org.id, AuditEntry.action == "revoke_issued_grants"
         )
     )
-    assert entry is not None and entry.actor_user_id == admin.id
+    assert entry is not None
+    assert entry.actor_user_id == admin.id
     issued = await db_async.scalars(
         select(MembershipGrant)
         .where(MembershipGrant.organisation_id == org.id)

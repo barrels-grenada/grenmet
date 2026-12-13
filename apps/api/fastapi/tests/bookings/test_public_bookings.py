@@ -250,7 +250,8 @@ async def test_create_confirms_and_never_stores_the_token(
     assert customer is not None
     contact = await db_async.get(Contact, customer.contact_id)
     assert contact is not None
-    assert contact.email_hash and contact.email_hash != contact.email
+    assert contact.email_hash
+    assert contact.email_hash != contact.email
     # The customer keeps no personal data of its own (ADR-0028).
     assert not {"name", "email", "email_hash", "phone", "marketing_consent"} & set(
         vars(customer)

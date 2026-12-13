@@ -172,11 +172,13 @@ def test_entry_extraction_converts_units_and_uses_wave_axis():
     [row] = tropical_systems.entries_for(
         content, product_id=uuid4(), revision=1, action="draft", created_at=now
     )
-    assert row["longitude"] == -55.0 and row["latitude"] is None
+    assert row["longitude"] == -55.0
+    assert row["latitude"] is None
     assert row["movement_speed_kt"] == 20.0
     # Grenada local 08:00 is 12:00 UTC.
     assert row["issued_at"] == datetime(2026, 9, 8, 12, tzinfo=UTC)
-    assert row["formation_48h"] is None and row["source_edition_ids"] == []
+    assert row["formation_48h"] is None
+    assert row["source_edition_ids"] == []
 
 
 async def test_labels_follow_the_season_sequence(weather_sessions, actor):
@@ -213,9 +215,11 @@ async def test_live_entries_publish_withdraw_and_rebuild(weather_sessions, actor
         await service.write_product(session, published, actor)
     async with weather_sessions() as session:
         [(found, latest)] = await listed(session)
-        assert found.id == tracked and latest.revision == 2
+        assert found.id == tracked
+        assert latest.revision == 2
         assert (latest.formation_48h, latest.formation_7d) == (30, 40)
-        assert float(latest.latitude) == 12.4 and float(latest.longitude) == -45.25
+        assert float(latest.latitude) == 12.4
+        assert float(latest.longitude) == -45.25
         assert latest.movement_direction == "west-northwestward"
         assert float(latest.movement_speed_kt) == 15.0
         assert latest.source_edition_ids == [EDITION]
@@ -349,9 +353,8 @@ async def test_routes_enforce_outlook_access_and_publish_only_history(
         headers=headers,
         json={"name": "Tropical Storm Kirk", "feature_type": "tropical_cyclone"},
     )
-    assert (
-        renamed.status_code == 200 and renamed.json()["name"] == "Tropical Storm Kirk"
-    )
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Tropical Storm Kirk"
     missing = await async_client.patch(
         f"{BASE}/tropical-systems/{uuid4()}", headers=headers, json={"name": "X"}
     )
@@ -411,6 +414,47 @@ def test_systems_manage_is_a_registered_key_granted_to_gms_leads():
 
     assert "wxproducts.systems.manage" in ALL_PERMISSION_KEYS
     assert ("gms-lead", "wxproducts.systems.manage") in LATE_BUNDLE_KEYS
+    from src.auth.permissions import DEFAULT_ROLES
+
+    for key in ("wxproducts.systems.merge", "wxproducts.systems.close"):
+        assert key in ALL_PERMISSION_KEYS
+        # Default role, never a late key: the seeder must not grant it to a gms-lead
+        # that no longer holds systems.manage.
+        assert ("gms-lead", key) not in LATE_BUNDLE_KEYS
+        assert key in DEFAULT_ROLES["gms-lead"][1]
+
+
+def test_each_action_needs_its_own_key():
+    from src.wxproducts.tropical_systems import required_system_keys
+
+    manage = "wxproducts.systems.manage"
+    merge = "wxproducts.systems.merge"
+    close = "wxproducts.systems.close"
+    update = TropicalSystemUpdate
+    assert required_system_keys(update(name="Kirk")) == [manage]
+    assert required_system_keys(update(nhc_storm_id="al072026")) == [manage]
+    assert required_system_keys(update(status="active")) == [close]
+    assert required_system_keys(
+        update(status="closed", closed_reason="dissipated")
+    ) == [close]
+    assert required_system_keys(
+        update(
+            status="closed",
+            closed_reason="merged",
+            continued_as_id="00000000-0000-4000-8000-000000000001",
+        )
+    ) == [merge]
+    assert required_system_keys(
+        update(name="Kirk", status="closed", closed_reason="dissipated")
+    ) == [manage, close]
+    assert required_system_keys(update()) == [manage]
+    other = "00000000-0000-4000-8000-000000000001"
+    assert required_system_keys(update(continued_as_id=other)) == [merge]
+    assert required_system_keys(update(closed_reason="merged")) == [merge]
+    assert required_system_keys(update(name="Kirk", continued_as_id=other)) == [
+        manage,
+        merge,
+    ]
 
 
 async def _user_headers(db: AsyncSession, *keys: str) -> dict[str, str]:
@@ -443,12 +487,33 @@ async def test_renaming_and_closing_need_the_systems_manage_permission(
     denied = await async_client.patch(url, headers=outlook_only, json={"name": "Kirk"})
     assert denied.status_code == 403
     manager = await _user_headers(db_async, "wxproducts.systems.manage")
-    closed = await async_client.patch(
+    # Rename-only access cannot close, and an organisation can drop close alone.
+    cannot_close = await async_client.patch(
         url,
         headers=manager,
         json={"status": "closed", "closed_reason": "dissipated"},
     )
-    assert closed.status_code == 200 and closed.json()["status"] == "closed"
+    assert cannot_close.status_code == 403
+    renamed = await async_client.patch(url, headers=manager, json={"name": "Kirk"})
+    assert renamed.status_code == 200
+    # Merging needs systems.merge: manage alone and close alone are both refused.
+    merge_body = {
+        "status": "closed",
+        "closed_reason": "merged",
+        "continued_as_id": str(uuid4()),
+    }
+    closer_only = await _user_headers(db_async, "wxproducts.systems.close")
+    for headers in (manager, closer_only):
+        refused = await async_client.patch(url, headers=headers, json=merge_body)
+        assert refused.status_code == 403
+    closer = await _user_headers(db_async, "wxproducts.systems.close")
+    closed = await async_client.patch(
+        url,
+        headers=closer,
+        json={"status": "closed", "closed_reason": "dissipated"},
+    )
+    assert closed.status_code == 200
+    assert closed.json()["status"] == "closed"
     listed = await async_client.get(f"{BASE}/tropical-systems", headers=outlook_only)
     assert listed.status_code == 200
 
@@ -550,7 +615,8 @@ async def test_identity_edits_leave_an_append_only_trail(weather_sessions, actor
     assert (rename.before["name"], rename.after["name"]) == ("Invest 94L", "Kirk")
     assert rename.reason == "Named by NHC"
     # The trail stores the user id only; the name is looked up when shown.
-    assert rename.actor_id == str(actor.id) and rename.actor_name is None
+    assert rename.actor_id == str(actor.id)
+    assert rename.actor_name is None
     assert close.actor_name is None
     assert (close.before["status"], close.after["status"]) == ("active", "closed")
     assert close.after["closed_reason"] == "dissipated"
@@ -591,10 +657,10 @@ def test_nhc_ids_need_a_year_and_the_right_number_range():
     assert storm("AL072026").nhc_storm_id == "al072026"
     assert invest("al942026").nhc_invest_id == "al942026"
     for bad in ("al07", "al942026", "al002026", "al07202"):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="String should match pattern"):
             storm(bad)
     for bad in ("al94", "al072026"):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="String should match pattern"):
             invest(bad)
 
 
@@ -858,7 +924,8 @@ async def test_opposite_merges_queue_on_the_chain_lock_and_one_wins(
         await holder.rollback()
     results = await asyncio.gather(*tasks, return_exceptions=True)
     failures = [r for r in results if isinstance(r, ProductValidationError)]
-    assert len(failures) == 1 and "loop" in str(failures[0])
+    assert len(failures) == 1
+    assert "loop" in str(failures[0])
     assert sum(not isinstance(r, BaseException) for r in results) == 1
 
 
@@ -879,7 +946,8 @@ async def test_latest_current_outlook_is_one_bounded_query(weather_sessions, act
         finally:
             event.remove(engine, "before_cursor_execute", capture)
         everything = await service.list_published_products(session, "outlook")
-    assert current is not None and current.id == everything[0].id
+    assert current is not None
+    assert current.id == everything[0].id
     [sql] = [s for s in statements if "authored_products" in s]
     assert "LIMIT" in sql
     async with weather_sessions() as session:

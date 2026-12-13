@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Path, status
 from starlette.requests import Request
 
-from src.auth import app_service, cms_access
+from src.auth import app_service, cms_access, terms
 from src.auth.app_dependencies import OptionalBearer, unauthorized, user_for_app
 from src.auth.app_schemas import (
     AccountAppPublic,
@@ -81,6 +81,15 @@ _SIGN_IN: dict[int | str, dict[str, Any]] = {
     503: {"description": "Sign-in method not available"},
 }
 
+# A phone app's own email-code routes can be switched off (ADR-0086 step 5, #3777).
+_EMAIL_CODE: dict[int | str, dict[str, Any]] = {
+    **_SIGN_IN,
+    410: {
+        "model": ApiError,
+        "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+    },
+}
+
 
 @router.get(
     "",
@@ -105,14 +114,21 @@ async def get_app_sign_in_options(*, app: AppDep) -> AppPublic:
     status_code=status.HTTP_200_OK,
     summary="Send an email sign-in code",
     description="Send a 6-digit code. The reply is the same for every address and never waits on mail. A request past the limits gets the same reply and sends nothing.",
-    responses=_SIGN_IN,
+    responses=_EMAIL_CODE,
 )
 @limiter.limit("5/minute")
 async def app_email_code_start(
     *, request: Request, session: SessionDep, app: AppDep, body: AppEmailCodeStart
 ) -> Message:
     return await app_service.email_code_start(
-        session=session, app=app, body=body, client_ip=mail_limit_address(request)
+        session=session,
+        app=app,
+        body=body,
+        client_ip=mail_limit_address(request),
+        # Only a form that shows the agreement line can send versions (#3695).
+        agreement=terms.Agreement(body.terms_version, body.privacy_version)
+        if app.shows_agreement
+        else None,
     )
 
 
@@ -122,7 +138,7 @@ async def app_email_code_start(
     status_code=status.HTTP_200_OK,
     summary="Sign in with an email code",
     description="Verify the code and create an app-scoped session; creates the account on first sign-in when the app allows sign-up.",
-    responses=_SIGN_IN,
+    responses=_EMAIL_CODE,
 )
 @limiter.limit("10/minute")
 async def app_email_code_verify(
@@ -292,7 +308,7 @@ async def app_phone_link_verify(
     response_model=AppHandoffCode,
     status_code=status.HTTP_200_OK,
     summary="Start single sign-on into an app",
-    description="Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017).",
+    description="Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.",
     responses={
         **_PUBLIC,
         401: {
@@ -320,14 +336,14 @@ async def app_handoff_start(
     response_model=SessionLoginResponse,
     status_code=status.HTTP_200_OK,
     summary="Redeem a single sign-on code",
-    description="Exchange a handoff code and its state for a new session in this app only.",
+    description="Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.",
     responses={
         **_PUBLIC,
         400: {
             "model": ApiError,
             "description": "Code expired, already used, or for another app or state",
         },
-        401: {"model": ApiError, "description": "Wrong app client secret"},
+        401: {"model": ApiError, "description": "Wrong or missing app client secret"},
         403: {"model": ApiError, "description": "Account cannot use this app"},
         503: {"model": ApiError, "description": "Single sign-on is not configured"},
     },

@@ -92,9 +92,8 @@ async def test_a_problem_report_notifies_only_supervisors_of_its_building(
     assert await outbox.drain(db_async, only_topics={TOPIC}) == 1
 
     assert await _notified(db_async) == [terminal]  # not the tower's, not the viewer
-    assert tower not in await _notified(db_async) and viewer not in await _notified(
-        db_async
-    )
+    assert tower not in await _notified(db_async)
+    assert viewer not in await _notified(db_async)
     notice = await db_async.scalar(select(Notification))
     assert notice is not None
     assert "Restrooms" in notice.title
@@ -187,7 +186,8 @@ async def test_event_payloads_hold_ids_and_labels_only(
     }
     problem_data, problem_key = by_event[janitorial_events.PROBLEM_REPORTED]
     assert problem_key == problem["id"]
-    assert problem_data["category"] == "spill" and problem_data["building_id"] == 1
+    assert problem_data["category"] == "spill"
+    assert problem_data["building_id"] == 1
     assert "description" not in problem_data
     assert "Water" not in str(problem_data)
 
@@ -208,3 +208,98 @@ async def test_a_failed_publish_never_fails_the_cleaner(
         listed = (await client.get(f"{BASE}/me/problems")).json()
     assert made.status_code == 201
     assert [row["id"] for row in listed] == [made.json()["id"]]
+
+
+async def test_a_deactivated_supervisor_is_not_notified(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts, db_async: AsyncSession
+) -> None:
+    from src.auth.models import User
+
+    ids = await _roster(api, accounts)
+    active = await _supervisor(
+        db_async, accounts, "a@gaa.example.com", "janitorial-supervisor"
+    )
+    gone = await _supervisor(
+        db_async, accounts, "g@gaa.example.com", "janitorial-supervisor"
+    )
+    user = await db_async.get(User, gone)
+    assert user is not None
+    user.is_active = False
+    await db_async.commit()
+    await _grant(api, "a@gaa.example.com", [1])
+    await _grant(api, "g@gaa.example.com", [1])
+
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        made = await client.post(f"{BASE}/me/problems", json=REPORT)
+    assert made.status_code == 201, made.text
+    assert await outbox.drain(db_async, only_topics={TOPIC}) == 1
+    assert await _notified(db_async) == [active]
+
+
+async def test_every_supervisor_of_the_building_is_told_exactly_once(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts, db_async: AsyncSession
+) -> None:
+    ids = await _roster(api, accounts)
+    first = await _supervisor(
+        db_async, accounts, "f@gaa.example.com", "janitorial-supervisor"
+    )
+    second = await _supervisor(
+        db_async, accounts, "s@gaa.example.com", "janitorial-supervisor"
+    )
+    await db_async.commit()
+    await _grant(api, "f@gaa.example.com", [1])
+    await _grant(api, "s@gaa.example.com", [1])
+
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        made = await client.post(f"{BASE}/me/problems", json=REPORT)
+    assert made.status_code == 201, made.text
+    await outbox.drain(db_async, only_topics={TOPIC})
+    assert sorted(await _notified(db_async), key=str) == sorted(
+        [first, second], key=str
+    )
+
+
+async def test_a_building_without_supervisors_gets_no_notice_and_no_error(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts, db_async: AsyncSession
+) -> None:
+    ids = await _roster(api, accounts)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        made = await client.post(f"{BASE}/me/problems", json=REPORT)
+    assert made.status_code == 201, made.text
+    assert await outbox.drain(db_async, only_topics={TOPIC}) == 1
+    assert await _notified(db_async) == []
+
+
+async def test_a_visit_tells_no_one(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts, db_async: AsyncSession
+) -> None:
+    ids = await _roster(api, accounts)
+    await _supervisor(db_async, accounts, "t@gaa.example.com", "janitorial-supervisor")
+    await db_async.commit()
+    await _grant(api, "t@gaa.example.com", [1])
+    token = await _area_code(api, 10)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        visit = await client.post(f"{BASE}/me/visits", json={"qrToken": token})
+    assert visit.status_code in (200, 201), visit.text
+    await outbox.drain(db_async)
+    assert await db_async.scalar(select(Notification.id).limit(1)) is None
+
+
+async def test_the_notice_holds_no_description_photo_link_or_contact(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts, db_async: AsyncSession
+) -> None:
+    ids = await _roster(api, accounts)
+    await _supervisor(db_async, accounts, "t@gaa.example.com", "janitorial-supervisor")
+    await db_async.commit()
+    await _grant(api, "t@gaa.example.com", [1])
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        made = await client.post(f"{BASE}/me/problems", json=REPORT)
+    assert made.status_code == 201, made.text
+    await outbox.drain(db_async, only_topics={TOPIC})
+    notice = await db_async.scalar(select(Notification))
+    assert notice is not None
+    text = f"{notice.title} {notice.body}".lower()
+    assert "water" not in text  # the description stays in the problem list
+    assert "http" not in text
+    assert "photo" not in text
+    assert "@" not in text  # no reporter or supervisor email

@@ -142,6 +142,51 @@ function compactPill(active: boolean): string {
   );
 }
 
+/** The page offset from the query: a positive whole number, else the first page. */
+function parseOffset(value: string | undefined): number {
+  const offset = Number(value);
+  return Number.isInteger(offset) && offset > 0 ? offset : 0;
+}
+
+/** Builds agenda links that keep the view, day and provider unless overridden. */
+function agendaLink(
+  base: string,
+  range: { day: string; view: string },
+  providerId: string | undefined
+) {
+  return (overrides: {
+    date?: string;
+    offset?: number;
+    provider?: string | null;
+    view?: string;
+  }) => {
+    const next: Record<string, string> = {
+      view: overrides.view ?? range.view,
+      date: overrides.date ?? range.day,
+    };
+    const provider =
+      overrides.provider === undefined ? providerId : overrides.provider;
+    if (provider) {
+      next.provider = provider;
+    }
+    if (overrides.offset) {
+      next.offset = String(overrides.offset);
+    }
+    return { pathname: base, query: next };
+  };
+}
+
+function agendaBookings(
+  agenda: Awaited<
+    ReturnType<typeof guarded<Awaited<ReturnType<typeof getAgenda>>>>
+  >
+): BlockBooking[] {
+  if (!agenda.ok) return [];
+  return agenda.value.days.flatMap((entry) =>
+    entry.bookings.map(toBlockBooking)
+  );
+}
+
 export default async function AgendaPage({
   params,
   searchParams,
@@ -153,9 +198,7 @@ export default async function AgendaPage({
 
   const providerParam = first(query.provider);
   const providerId = isUuid(providerParam) ? providerParam : undefined;
-  const offsetParam = Number(first(query.offset));
-  const offset =
-    Number.isInteger(offsetParam) && offsetParam > 0 ? offsetParam : 0;
+  const offset = parseOffset(first(query.offset));
 
   const org = await loadOrganisation(session, orgSlug, base);
   if (!org.ok) {
@@ -240,26 +283,7 @@ export default async function AgendaPage({
     bounds
   );
 
-  const link = (overrides: {
-    date?: string;
-    offset?: number;
-    provider?: string | null;
-    view?: string;
-  }) => {
-    const next: Record<string, string> = {
-      view: overrides.view ?? range.view,
-      date: overrides.date ?? range.day,
-    };
-    const provider =
-      overrides.provider === undefined ? providerId : overrides.provider;
-    if (provider) {
-      next.provider = provider;
-    }
-    if (overrides.offset) {
-      next.offset = String(overrides.offset);
-    }
-    return { pathname: base, query: next };
-  };
+  const link = agendaLink(base, range, providerId);
 
   // Names come from every provider so old bookings keep theirs; only active
   // providers are offered as filters and as the person of a new block.
@@ -267,9 +291,7 @@ export default async function AgendaPage({
   const activeProviders = providers.filter((item) => item.active);
   const canManage = canManageBookings(org.value.role);
   const blockAction = blockActionFor({
-    bookings: agenda.ok
-      ? agenda.value.days.flatMap((entry) => entry.bookings.map(toBlockBooking))
-      : [],
+    bookings: agendaBookings(agenda),
     canManage,
     filteredProviderId: providerId,
     orgSlug,

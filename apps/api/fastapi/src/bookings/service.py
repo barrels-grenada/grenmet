@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, delete, func, null, or_, select
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -66,6 +66,7 @@ from .models import (
     BookingStatus,
     BusinessClosure,
     Customer,
+    HeldAddress,
     Provider,
     ProviderService,
     Service,
@@ -181,6 +182,147 @@ def _require_unreserved_slug(
         raise BookingValidationError("That booking address is reserved")
 
 
+#: Profile fields that steer money or customer links (#3424 B7): changing one needs
+#: ``bookings.payment_settings.update`` on top of ``bookings.profile.update``.
+PAYMENT_SETTINGS_FIELDS: tuple[str, ...] = (
+    "deposit_payment_link",
+    "deposit_instructions",
+    "deposit_collection",
+    "manage_url_template",
+    "notify_email",
+    "enabled",
+    "currency",
+    "payment_at_booking",
+    "deposit_mode",
+    "deposit_percent",
+    "deposit_fixed_minor",
+    "deposit_min_price_minor",
+    "deposit_non_refundable",
+    "deposit_hold_minutes",
+    "late_fee_minor",
+    "late_grace_min",
+    "cancel_cutoff_hours",
+    "requires_confirmation",
+    "booking_policy",
+    "pending_expiry_hours",
+)
+
+
+def _plain(value: Any) -> Any:
+    return getattr(value, "value", value)
+
+
+async def changes_payment_settings(
+    session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
+) -> bool:
+    """Whether this PUT would change a payment field (or move an existing booking
+    address), compared with the stored profile (the model defaults when there is none). A field the request leaves out and the
+    update keeps (``KEPT_UNLESS_NAMED`` on an existing profile) is not a change."""
+    profile = await session.scalar(
+        select(BookingProfile).where(BookingProfile.organisation_id == organisation_id)
+    )
+    for name in PAYMENT_SETTINGS_FIELDS:
+        if (
+            profile is not None
+            and name in KEPT_UNLESS_NAMED
+            and name not in payload.model_fields_set
+        ):
+            continue
+        stored = (
+            getattr(profile, name)
+            if profile is not None
+            else BookingProfileUpdate.model_fields[name].default
+        )
+        if _plain(getattr(payload, name)) != _plain(stored):
+            return True
+    # Moving an existing booking address redirects every link and manage page that
+    # carries it. The first address is part of creating the public page.
+    return profile is not None and payload.public_slug != profile.public_slug
+
+
+ADDRESS_HOLD_DAYS = 90
+
+
+async def _require_address_not_held(
+    session: AsyncSession, *, organisation_id: str, slug: str, now: datetime
+) -> None:
+    """409 when another business released ``slug`` less than 90 days ago (#3619). The
+    business that released it may take it back, which ends the hold; an expired row is
+    dropped."""
+    held = await session.get(HeldAddress, slug)
+    if held is not None:
+        if held.held_until > now and held.organisation_id != organisation_id:
+            raise BookingConflictError("That booking address is already in use")
+        await session.delete(held)
+    await _drop_expired_holds(session, organisation_id=organisation_id, now=now)
+    await session.flush()
+
+
+MAX_HELD_ADDRESSES = 5
+
+
+async def _drop_expired_holds(
+    session: AsyncSession, *, organisation_id: str, now: datetime
+) -> None:
+    """Forget the organisation's expired holds, so a released address is not linked to
+    the organisation for longer than the hold."""
+    await session.execute(
+        delete(HeldAddress).where(
+            HeldAddress.organisation_id == organisation_id,
+            HeldAddress.held_until <= now,
+        )
+    )
+
+
+async def _require_hold_room(
+    session: AsyncSession, *, organisation_id: str, slug: str, now: datetime
+) -> None:
+    """409 when the business already holds ``MAX_HELD_ADDRESSES`` live released
+    addresses (other than ``slug``, whose hold a re-release only restarts)."""
+    await _drop_expired_holds(session, organisation_id=organisation_id, now=now)
+    live = await session.scalar(
+        select(func.count())
+        .select_from(HeldAddress)
+        .where(
+            HeldAddress.organisation_id == organisation_id,
+            HeldAddress.held_until > now,
+            HeldAddress.slug != slug,
+        )
+    )
+    if (live or 0) >= MAX_HELD_ADDRESSES:
+        raise BookingConflictError(
+            f"This business already holds {MAX_HELD_ADDRESSES} released booking "
+            "addresses. Wait for a hold to end (90 days) before changing the "
+            "address again"
+        )
+
+
+async def _hold_released_address(
+    session: AsyncSession, *, organisation_id: str, slug: str, now: datetime
+) -> None:
+    """Keep the address a business just left for 90 days. It also answers the old
+    links with the business's current page (``get_storefront_profile``)."""
+    held_until = now + timedelta(days=ADDRESS_HOLD_DAYS)
+    held = await session.get(HeldAddress, slug)
+    if held is not None:
+        held.organisation_id = organisation_id
+        held.held_until = held_until
+        held.created_at = now
+        return
+    try:
+        async with session.begin_nested():
+            session.add(
+                HeldAddress(
+                    slug=slug,
+                    organisation_id=organisation_id,
+                    held_until=held_until,
+                    created_at=now,
+                )
+            )
+    except IntegrityError as error:
+        raise BookingConflictError("That booking address is already in use") from error
+
+
 async def upsert_profile(
     session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
 ) -> BookingProfile:
@@ -196,6 +338,10 @@ async def upsert_profile(
     )
     if taken is not None:
         raise BookingConflictError("That booking address is already in use")
+    now = utc_now()
+    await _require_address_not_held(
+        session, organisation_id=organisation_id, slug=payload.public_slug, now=now
+    )
     # Contact options, the payment setting and the brand are kept unless the request
     # names them: a client (or a seed) that does not know them must not erase them.
     # An explicit blank or null still clears a contact option or the brand.
@@ -225,8 +371,17 @@ async def upsert_profile(
         profile = BookingProfile(organisation_id=organisation_id, **values)
         session.add(profile)
     else:
+        released = profile.public_slug
+        if released != payload.public_slug:
+            await _require_hold_room(
+                session, organisation_id=organisation_id, slug=released, now=now
+            )
         for key, value in values.items():
             setattr(profile, key, value)
+        if released != profile.public_slug:
+            await _hold_released_address(
+                session, organisation_id=organisation_id, slug=released, now=now
+            )
     await go_live.require_ready_to_open(
         session,
         organisation_id=organisation_id,
@@ -963,6 +1118,32 @@ async def get_public_profile(session: AsyncSession, slug: str) -> BookingProfile
     profile = await session.scalar(
         select(BookingProfile).where(
             BookingProfile.public_slug == slug, BookingProfile.enabled.is_(True)
+        )
+    )
+    if profile is None:
+        raise BookingNotFoundError("Booking page")
+    await require_bookings_entitlement(session, profile)
+    return profile
+
+
+async def get_storefront_profile(session: AsyncSession, slug: str) -> BookingProfile:
+    """``get_public_profile`` for the booking page only. An address the business released
+    less than 90 days ago answers with its current page, whose ``slug`` is the new
+    address, so a client can redirect (#3619). Availability, booking and the other
+    public routes keep the plain 404: nothing is booked at a released address."""
+    try:
+        return await get_public_profile(session, slug)
+    except BookingNotFoundError:
+        pass
+    profile = await session.scalar(
+        select(BookingProfile)
+        .join(
+            HeldAddress, HeldAddress.organisation_id == BookingProfile.organisation_id
+        )
+        .where(
+            HeldAddress.slug == slug,
+            HeldAddress.held_until > utc_now(),
+            BookingProfile.enabled.is_(True),
         )
     )
     if profile is None:

@@ -3,7 +3,7 @@
 The CSV is synthetic: no owner data in git.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -33,7 +33,9 @@ def _write(path: Path, times: list[datetime]) -> Path:
     return path
 
 
-def _two_days(start: datetime = datetime(2027, 1, 1, 5, 0)) -> list[datetime]:
+def _two_days(
+    start: datetime = datetime(2027, 1, 1, 5, 0, tzinfo=UTC),
+) -> list[datetime]:
     return [start + timedelta(hours=6.2 * index) for index in range(8)]
 
 
@@ -91,7 +93,7 @@ def test_dry_run_fails_when_coverage_is_short(
 def test_import_refuses_a_file_with_a_gap_before_connecting(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    times = [*_two_days(), datetime(2027, 1, 5, 5, 0)]
+    times = [*_two_days(), datetime(2027, 1, 5, 5, 0, tzinfo=UTC)]
     csv_path = _write(tmp_path / "pric.csv", times)
     code = import_tide_table.main([str(csv_path), "--source-version", "v1.5"])
     captured = capsys.readouterr()

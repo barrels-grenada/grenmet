@@ -9,10 +9,17 @@
 //      running; default 25, 0 turns waiting off).
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { securityReviewsFor } from "../agents/review-lines.mjs";
-import { prRiskTier } from "../guardrails/risk-tier.mjs";
 
 export const BASE = "staging";
 export const HEAD = "dev";
@@ -54,6 +61,47 @@ export function ciWaitMs(env) {
     return DEFAULT_CI_WAIT_MINUTES * 60_000;
   }
   return Math.min(minutes, 35) * 60_000;
+}
+
+// Staging Smoke is a workflow_run workflow: its runs report the default branch
+// (main) as head branch, not staging; the pipeline is a push run on staging.
+const STAGING_WORKFLOWS = [
+  { workflow: "pipeline-staging.yml", args: ["--branch", BASE] },
+  {
+    workflow: "staging-smoke.yml",
+    args: ["--branch", "main", "--event", "workflow_run"],
+  },
+];
+
+/**
+ * Names the staging workflow runs still queued or running. A cut waits for them
+ * (the next hourly slot picks it up) so deploys never pile up or race.
+ */
+export function busyRuns(workflow, runs) {
+  return runs
+    .filter((run) => run.status !== "completed")
+    .map((run) => `${workflow} run ${run.databaseId} is ${run.status}`);
+}
+
+function stagingBusy() {
+  const busy = [];
+  for (const { workflow, args } of STAGING_WORKFLOWS) {
+    const runs = JSON.parse(
+      gh([
+        "run",
+        "list",
+        "--workflow",
+        workflow,
+        ...args,
+        "--json",
+        "databaseId,status",
+        "--limit",
+        "10",
+      ])
+    );
+    busy.push(...busyRuns(workflow, runs));
+  }
+  return busy;
 }
 
 /** Decides whether to run. The switch and hold are always honoured. */
@@ -165,9 +213,61 @@ export function describePull(pr) {
   };
 }
 
+const TIER_SCRIPT = "scripts/guardrails/risk-tier.mjs";
+const TIER_LINE = /^risk-tier: (low|standard|high)$/mu;
+const TIER_LIST = "apps/api/fastapi/module-tiers.json";
+
+/**
+ * The tier of a PR's file list by the rules at the dev tip being promoted, not
+ * the rules on main (this workflow runs from main, so a path newly made high
+ * on dev would otherwise still pass as standard, #3449). The two files are
+ * read with `git show` into a scratch tree and run as a child process; any
+ * failure is "high".
+ */
+export function devTipTier(pages, expected) {
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), "promote-tier-"));
+    for (const file of [TIER_SCRIPT, TIER_LIST]) {
+      const text = git(["show", `origin/${HEAD}:${file}`]);
+      if (!text) {
+        return "high";
+      }
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), `${text}\n`);
+    }
+    writeFileSync(join(dir, "files.json"), JSON.stringify(pages));
+    const out = execFileSync(
+      process.execPath,
+      [
+        join(dir, TIER_SCRIPT),
+        "--pr-files",
+        join(dir, "files.json"),
+        "--expected",
+        String(expected),
+      ],
+      {
+        encoding: "utf8",
+        // The dev-tip classifier is pure: it gets no token or other secret.
+        env: { PATH: process.env.PATH },
+        timeout: 60_000,
+      }
+    );
+    const tier = TIER_LINE.exec(out)?.[1];
+    return tier ?? "high";
+  } catch {
+    return "high";
+  } finally {
+    if (dir) {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  }
+}
+
 /**
  * Recomputes a merged PR's tier from its files with the same classifier as the
- * labeler and pr-open.mjs. Any failure to read the files is "high".
+ * labeler and pr-open.mjs, taken from the dev tip. Any failure to read the
+ * files is "high".
  */
 export function recomputeTier(number, changedFiles) {
   try {
@@ -183,7 +283,7 @@ export function recomputeTier(number, changedFiles) {
     const expected = Number.isInteger(changedFiles)
       ? changedFiles
       : Number.MAX_SAFE_INTEGER;
-    return prRiskTier(pages, expected).tier;
+    return deps.tier(pages, expected);
   } catch {
     return "high";
   }
@@ -295,11 +395,21 @@ export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
   return lines.join("\n");
 }
 
+// A hung call must fail the run (and disarm), not hold the job to its timeout.
+const GH_TIMEOUT_MS = 120_000;
+
 function defaultGh(args, options = {}) {
-  return execFileSync("gh", args, { encoding: "utf8", ...options }).trim();
+  return execFileSync("gh", args, {
+    encoding: "utf8",
+    timeout: GH_TIMEOUT_MS,
+    ...options,
+  }).trim();
 }
 function defaultGit(args) {
-  return execFileSync("git", args, { encoding: "utf8" }).trim();
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    timeout: GH_TIMEOUT_MS,
+  }).trim();
 }
 function defaultSleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -309,6 +419,7 @@ export const deps = {
   git: defaultGit,
   sleep: defaultSleep,
   now: () => Date.now(),
+  tier: devTipTier,
 };
 const gh = (args, options) => deps.gh(args, options);
 const git = (args) => deps.git(args);
@@ -532,6 +643,43 @@ function upsertPr(planned) {
   return Number(url.split("/").pop());
 }
 
+/**
+ * A failed lookup refuses and goes red, but must not leave an earlier armed
+ * promotion PR armed for this run (#3449). If the disarm fails too, the caller
+ * still rethrows the original error; this says where the owner will see that a
+ * promotion PR may be left armed.
+ */
+function disarmAfterFailedLookup() {
+  try {
+    disarmOpenPromotion();
+  } catch (disarmError) {
+    const reason =
+      disarmError instanceof Error ? disarmError.message : String(disarmError);
+    const note = `Could not disarm the open promotion PR after a failed lookup (${reason}); check it by hand.`;
+    console.log(`::error::${note}`);
+    summary(note);
+  }
+}
+
+/** True (and says why) when this slot has nothing to do or must wait. */
+function skipIdleSlot() {
+  // Git-only check first: most hourly slots find nothing new, and need no API call.
+  git(["fetch", "--quiet", "origin", BASE, HEAD]);
+  const range = `origin/${BASE}..origin/${HEAD}`;
+  if (Number(git(["rev-list", "--count", range])) === 0) {
+    summary("Promotion skipped: dev is not ahead of staging.");
+    return true;
+  }
+  const busy = stagingBusy();
+  if (busy.length > 0) {
+    summary(
+      `Promotion skipped: a staging deploy or smoke is still running; the next slot retries.\n- ${busy.join("\n- ")}`
+    );
+    return true;
+  }
+  return false;
+}
+
 function main() {
   assertStagingOnly();
   const decision = gate(process.env);
@@ -544,7 +692,16 @@ function main() {
       "PROMOTE_STAGING_TOKEN is missing. Add a fine-grained token as that repository secret (see docs/operations/staging-promotion-automation.md)."
     );
   }
-  const first = plan({ waitForCi: true });
+  if (process.env.DRY_RUN !== "true" && skipIdleSlot()) {
+    return;
+  }
+  let first;
+  try {
+    first = plan({ waitForCi: true });
+  } catch (error) {
+    disarmAfterFailedLookup();
+    throw error;
+  }
   if (first.skip) {
     summary(`Promotion skipped: ${first.skip}`);
     if (first.disarm) {

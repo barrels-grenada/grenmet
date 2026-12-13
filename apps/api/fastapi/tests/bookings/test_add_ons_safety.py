@@ -1,7 +1,7 @@
 """Add-on safety: a service with upcoming bookings cannot become an add-on (so
 customers can still reschedule them), and the add-ons mail row is escaped."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -54,7 +54,7 @@ def test_the_add_ons_row_is_html_escaped() -> None:
         customer_name="Ada",
         service_name="Facial",
         provider_name="Provider",
-        starts_at=datetime(2027, 1, 4, 13, 30),
+        starts_at=datetime(2027, 1, 4, 13, 30, tzinfo=UTC),
         tz=ZoneInfo("America/Grenada"),
         add_ons=("<img src=x onerror=alert(1)>",),
     )

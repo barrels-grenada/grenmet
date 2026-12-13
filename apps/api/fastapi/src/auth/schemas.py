@@ -171,6 +171,28 @@ class AccountProfileUpdate(BaseModel):
             "never what it said."
         ),
     )
+    preferred_name: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "Optional: what the account app greets the person by. Blank or null "
+            "removes it."
+        ),
+    )
+    onboarding_skipped: bool | None = Field(
+        default=None,
+        description=(
+            "True records that the person skipped the profile set-up, on every "
+            "device; false brings it back. Null leaves it unchanged."
+        ),
+    )
+
+    @field_validator("preferred_name", mode="before")
+    @classmethod
+    def _preferred_name(cls, value: object) -> object:
+        if value is None or not isinstance(value, str):
+            return value
+        return clean_name(value) or None
 
     @field_validator("date_of_birth")
     @classmethod
@@ -235,6 +257,10 @@ class AccountProfilePublic(BaseModel):
     date_of_birth_ever_set: bool = False
     #: The person's own postal address in Grenada, or null.
     address: GrenadaAddress | None = None
+    #: What the account app greets the person by, or null.
+    preferred_name: str | None = None
+    #: True once the person skipped the profile set-up (any device).
+    onboarding_skipped: bool = False
 
 
 class DateOfBirthStaffSet(BaseModel):

@@ -27,7 +27,19 @@ PRIVATE_HOSTS = ("api", "auth", "account", "admin", "gms", "cms", "adminer") + (
     "bus",
     "mail",
 )
+HOSTS_FILE = Path(__file__).with_name("cloudflare-hosts.json")
 KEPT_FIELDS = ("id", "ref", "expression", "action", "action_parameters", "description", "enabled", "logging")
+
+
+def edge_hosts(environment):
+    """Names (without the domain) the edge allowlist admits: the Traefik routers
+    plus the hosts in cloudflare-hosts.json, in a fixed order, no duplicates."""
+    extra = json.loads(HOSTS_FILE.read_text())["extraProduction" if environment == "production" else "extraStaging"]
+    return list(dict.fromkeys(PUBLIC_HOSTS + PRIVATE_HOSTS + tuple(extra)))
+
+
+def phone_app_hosts():
+    return json.loads(HOSTS_FILE.read_text())["phoneApps"]
 
 
 def base_domain(environment):
@@ -86,11 +98,21 @@ def credentials():
     return token, zone
 
 
-def sync(phase, environment, managed, apply, label, limit):
-    """Make this environment's rules in `phase` equal `managed`. Returns 0."""
-    token, zone = credentials()
-    path = f"/zones/{zone}/rulesets/phases/{phase}/entrypoint"
-    current = call("GET", path, token)["result"].get("rules") or []
+def sync(phase, environment, managed, apply, label, limit, live_file=None):
+    """Make this environment's rules in `phase` equal `managed`. Returns 0.
+
+    With live_file the plan is made offline from a saved copy of the zone's rules and
+    nothing can be written."""
+    if live_file is not None and not live_file:
+        raise ValueError("--live-file needs a path (is the shell variable empty?)")
+    if live_file is not None and apply:
+        raise ValueError("--live-file is read-only; drop --apply")
+    if live_file is not None:
+        token, path, current = None, None, load_live(live_file)
+    else:
+        token, zone = credentials()
+        path = f"/zones/{zone}/rulesets/phases/{phase}/entrypoint"
+        current = call("GET", path, token)["result"].get("rules") or []
     desired = merge(current, environment, managed)
     if comparable(desired) == comparable([{k: r.get(k) for k in KEPT_FIELDS if k in r} for r in current]):
         print(f"No change: {environment} {label} are already in place ({len(current)} rules in the zone).")
@@ -110,4 +132,105 @@ def sync(phase, environment, managed, apply, label, limit):
         return 0
     call("PUT", path, token, {"rules": desired})
     print(f"Applied {environment} {label}.")
+    return 0
+
+
+# --- Read-only planning from a saved copy of the zone's rules --------------------------
+
+
+def load_live(path):
+    """The zone's current rules from a JSON file: the API's answer, {"result": {"rules": [...]}},
+    a ruleset, or a bare list. Lets a plan run with no token and no network."""
+    data = json.loads(Path(path).read_text())
+    if isinstance(data, dict):
+        data = data.get("result", data)
+    rules = data.get("rules") if isinstance(data, dict) else data
+    if not isinstance(rules, list):
+        raise TypeError(f"{path} holds no list of rules")
+    return rules
+
+
+def field_changes(current, wanted):
+    """Names of the compared fields that differ between a live rule and a managed one."""
+    return [key for key in KEPT_FIELDS if key != "id" and current.get(key) != wanted.get(key)]
+
+
+def exact_match(managed, rule):
+    """The same rule by ref or description."""
+    return rule.get("ref") == managed["ref"] or rule.get("description") == managed["description"]
+
+
+def host_match(managed, rule):
+    """A dashboard rule made before this script: its whole expression is `http.host eq "<host>"`.
+    A host quoted inside another rule's expression (the allowlist) never matches."""
+    expression = rule.get("expression", "").strip().strip("()").strip()
+    return any(expression == f'http.host eq "{host}"' for host in managed.get("adopt", ()))
+
+
+def kept(rules):
+    return [{key: rule[key] for key in KEPT_FIELDS if key in rule} for rule in rules]
+
+
+def merge_adopting(current, managed):
+    """Zone-wide rules: managed ones replace the live rules they adopt, together and in order, at
+    the position of the first adopted rule (or last when none exists). Every other rule keeps
+    its place. A live rule is adopted by ref or description across the whole zone first, and
+    only then by its host expression. Returns (rules, [(managed ref, live rule or None)])."""
+    taken, found = set(), {}
+    for matches in (exact_match, host_match):
+        for rule in managed:
+            if rule["ref"] in found:
+                continue
+            index = next(
+                (i for i, live in enumerate(current) if i not in taken and matches(rule, live)),
+                None,
+            )
+            if index is not None:
+                taken.add(index)
+                found[rule["ref"]] = index
+    pairs = [(rule["ref"], current[found[rule["ref"]]] if rule["ref"] in found else None) for rule in managed]
+    first = min(taken) if taken else len(current)
+    foreign = [(i, rule) for i, rule in enumerate(current) if i not in taken]
+    before = [rule for i, rule in foreign if i < first]
+    after = [rule for i, rule in foreign if i >= first]
+    clean = [{key: value for key, value in rule.items() if key != "adopt"} for rule in managed]
+    return kept(before) + clean + kept(after), pairs
+
+
+def sync_zone(phase, managed, apply, label, limit, live_file=None):
+    """Like sync(), for rules that belong to the zone and not to one environment, adopting
+    dashboard-made rules. With live_file the plan is made offline and nothing can be written."""
+    if live_file is not None and not live_file:
+        raise ValueError("--live-file needs a path (is the shell variable empty?)")
+    if live_file is not None and apply:
+        raise ValueError("--live-file is read-only; drop --apply")
+    if live_file is not None:
+        current, token, path = load_live(live_file), None, None
+    else:
+        token, zone = credentials()
+        path = f"/zones/{zone}/rulesets/phases/{phase}/entrypoint"
+        current = call("GET", path, token)["result"].get("rules") or []
+    desired, pairs = merge_adopting(current, managed)
+    wanted_cmp = comparable(desired)
+    current_cmp = comparable([{k: r.get(k) for k in KEPT_FIELDS if k in r} for r in current])
+    if wanted_cmp == current_cmp:
+        print(f"No change: the {label} are already in place ({len(current)} rules in the zone).")
+        return 0
+    print(f"Zone {label}: {len(current)} now, {len(desired)} after (the free plan allows {limit}).")
+    for rule, (ref, live) in zip(managed, pairs, strict=True):
+        if live is None:
+            print(f"  add     {ref}")
+            continue
+        changes = field_changes(live, rule)
+        print(f"  replace {ref} (live: {live.get('description') or live.get('ref')}): "
+              + (", ".join(changes) if changes else "same fields, new position"))
+    if [r.get("ref") for r in current] != [r.get("ref") for r in desired] and not any(
+        live is None for _, live in pairs
+    ):
+        print("  order   the managed rules are moved next to each other, in the order above")
+    if not apply:
+        print("Dry run: nothing changed. --print shows the rules; re-run with --apply to write them.")
+        return 0
+    call("PUT", path, token, {"rules": desired})
+    print(f"Applied the {label}.")
     return 0

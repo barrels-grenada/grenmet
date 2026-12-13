@@ -100,7 +100,8 @@ async def test_signed_pdf_and_audit_survive_signature_replacement_and_deletion(
     )
     assert record.pdf.startswith(b"%PDF-")
     assert hashlib.sha256(record.pdf).hexdigest() == record.sha256
-    assert record.signer_id == actor.id and record.signature_version == version
+    assert record.signer_id == actor.id
+    assert record.signature_version == version
     snapshot = json.loads(record.snapshot)
     assert snapshot["form"]["employee_name"] == actor.full_name
     assert snapshot["form"]["department_name"] == dept.name
@@ -286,7 +287,8 @@ async def test_signature_routes_are_self_only_and_download_is_private(
     pdf = await async_client.get(
         f"/api/v1/hr/signed-documents/{document_id}/pdf", headers=headers
     )
-    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF-")
+    assert pdf.status_code == 200
+    assert pdf.content.startswith(b"%PDF-")
     assert pdf.headers["content-type"] == "application/pdf"
     assert "no-store" in pdf.headers["cache-control"]
     disposition = pdf.headers["content-disposition"]
@@ -395,7 +397,8 @@ def test_fallback_pdf_escapes_values_and_embeds_signature_only_when_signed(
         assert "Grenada &lt;Airports&gt;" in html
         assert "Café &amp; &lt;b&gt;bold&lt;/b&gt;\nsecond line" in html
         assert "&lt;i&gt;loose&lt;/i&gt;" in html
-        assert "<b>bold</b>" not in html and "<i>loose</i>" not in html
+        assert "<b>bold</b>" not in html
+        assert "<i>loose</i>" not in html
         assert "hidden-value" not in html
         assert "white-space: pre-wrap" in html
     assert "data:image/png;base64," not in unsigned

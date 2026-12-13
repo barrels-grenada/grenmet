@@ -209,7 +209,7 @@ async def test_an_allowed_stored_link_is_still_the_deposit_checkout(
     ],
 )
 def test_the_shape_check_refuses_userinfo(link: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="A payment link must not contain a login"):
         normalise_payment_link(link)
 
 

@@ -234,7 +234,8 @@ async def test_the_combined_length_drives_availability(
     addon = await _addon(async_client, studio)
     plain = await _slots_with(async_client, studio, [])
     combined = await _slots_with(async_client, studio, [addon])
-    assert plain and combined
+    assert plain
+    assert combined
     assert _minutes(plain[0]["starts_at"], plain[0]["ends_at"]) == MAIN_MINUTES
     assert _minutes(combined[0]["starts_at"], combined[0]["ends_at"]) == (
         MAIN_MINUTES + ADD_ON_MINUTES
@@ -407,7 +408,8 @@ async def test_mail_and_ics_show_the_add_ons(
     mails = await _emails(db_async, studio.org_id)
     assert mails
     html = payload_html(mails[0].payload)
-    assert "Add-ons" in html and "Brow wax" in html
+    assert "Add-ons" in html
+    assert "Brow wax" in html
     ics = await async_client.get(f"{API}/public/bookings/{token}/ics")
     assert ics.status_code == 200, ics.text
     assert "Add-ons: Brow wax." in ics.text

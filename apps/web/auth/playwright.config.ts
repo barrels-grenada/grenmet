@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { accountPool, declinedConsent } from "../../../tests/kit";
+import { AUTH_API_ORIGIN } from "./e2e/journey-guard";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -48,11 +49,14 @@ export default defineConfig({
     {
       command: production ? "pnpm start" : "pnpm dev",
       url: "http://localhost:3000",
-      reuseExistingServer: !process.env.CI,
+      // Never reuse a running auth server: its AUTH_API_URL is its own, and the
+      // journey guard probes the API this config pins (e2e/journey-guard.ts).
+      reuseExistingServer: false,
       timeout: 120_000,
       // The signed-in home is the account app (ADR-0057). Point it at a stub host the
       // tests intercept, so sign-in can prove where it sends the person.
       env: {
+        AUTH_API_URL: AUTH_API_ORIGIN,
         ACCOUNT_APP_URL: "http://account.e2e.test",
         // The redirect only happens while account sign-in is configured (#2307).
         ACCOUNT_SSO_ENABLED: "true",

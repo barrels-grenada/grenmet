@@ -4,6 +4,11 @@ import { redirect } from "next/navigation";
 import { getAppDisplayName } from "@/components/app-directory";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
+import {
+  AppIdentity,
+  BarrelsAppsRow,
+  frontDoorKey,
+} from "@/components/front-door-apps";
 import { OrDivider } from "@/components/or-divider";
 import { PasskeySignIn } from "@/components/passkey-sign-in";
 import { SignInForm } from "@/components/SignInForm";
@@ -30,6 +35,7 @@ import {
   type SessionAccessTokenResponse,
 } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
+import { agreeDestination } from "@/lib/terms-api";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -144,6 +150,12 @@ export default async function Home({ searchParams }: PageProps) {
       ? { pageError: null, sessionData: null }
       : await loadSessionState();
 
+  // A new Terms or Privacy Notice version shows the one "Agree" screen first (#3419).
+  if (sessionData) {
+    const agree = await agreeDestination(sessionData.access_token, returnTo);
+    if (agree) redirect(agree);
+  }
+
   if (sessionData && returnTo) {
     redirect(returnTo);
   }
@@ -156,6 +168,8 @@ export default async function Home({ searchParams }: PageProps) {
   }
 
   const appLabel = getAppDisplayName(requestedApp);
+  // A Barrels app with an icon shows it and a row of the other Barrels apps (#3754).
+  const iconKey = frontDoorKey(requestedApp);
   const notice = signedOutNotice(
     pageError,
     readQueryParam(params.session),
@@ -175,6 +189,7 @@ export default async function Home({ searchParams }: PageProps) {
   if (passwordMode) {
     return (
       <AuthShell>
+        {iconKey ? <AppIdentity appKey={iconKey} /> : null}
         <AuthHeading title={heading}>
           Use your email and password, or continue with Google.
         </AuthHeading>
@@ -202,6 +217,7 @@ export default async function Home({ searchParams }: PageProps) {
           }
           returnTo={returnTo}
         />
+        {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
       </AuthShell>
     );
   }
@@ -210,6 +226,7 @@ export default async function Home({ searchParams }: PageProps) {
   // in or creates the account, so nothing here depends on which it is.
   return (
     <AuthShell>
+      {iconKey ? <AppIdentity appKey={iconKey} /> : null}
       <AuthHeading title={await codeFirstHeading(appLabel, handoffApp)}>
         Enter your email and we’ll send you a 6-digit code. It works whether you
         are new or have an account. No password needed.
@@ -236,6 +253,7 @@ export default async function Home({ searchParams }: PageProps) {
           returnTo,
         })}
       />
+      {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
     </AuthShell>
   );
 }

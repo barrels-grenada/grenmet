@@ -280,6 +280,23 @@ async def clock_in(
     return _clock_in(row, False)
 
 
+async def _replay_visit(
+    session: AsyncSession, staff_id: UUID, area_id: int, key: str
+) -> schemas.CleanerVisit | None:
+    """The cleaner's earlier visit under this key, or None; another area is a 409.
+
+    A replay answers even after the shift window has closed."""
+    earlier = await session.scalar(
+        select(Visit).where(Visit.staff_id == staff_id, Visit.idempotency_key == key)
+    )
+    if earlier is None:
+        return None
+    if earlier.area_id != area_id:
+        raise JanitorialConflict("This key was used for another visit")
+    area = await session.get(Area, area_id)
+    return None if area is None else _visit(earlier, area)
+
+
 async def start_visit(
     session: AsyncSession, user: User, payload: schemas.VisitStart
 ) -> schemas.CleanerVisit:
@@ -295,18 +312,13 @@ async def start_visit(
     )
     if area is None:
         raise AppValidationError(BAD_CODE)
+    staff_id = staff.id
+    area_id = area.id
     key = payload.idempotencyKey
     if key is not None:
-        earlier = await session.scalar(
-            select(Visit).where(
-                Visit.staff_id == staff.id, Visit.idempotency_key == key
-            )
-        )
-        if earlier is not None:
-            # A replay answers even after the shift window has closed.
-            if earlier.area_id != area.id:
-                raise JanitorialConflict("This key was used for another visit")
-            return _visit(earlier, area)
+        replay = await _replay_visit(session, staff_id, area_id, key)
+        if replay is not None:
+            return replay
     assignment = await current_assignment(session, user, staff, area.id)
     open_visit = await session.scalar(
         select(Visit.id).where(
@@ -316,6 +328,12 @@ async def start_visit(
         )
     )
     if open_visit is not None:
+        # The open visit may be this very key's, filed by a request that raced
+        # the first look: answer with it.
+        if key is not None:
+            replay = await _replay_visit(session, staff_id, area_id, key)
+            if replay is not None:
+                return replay
         raise JanitorialConflict("You already have an open visit at this area")
     visit = Visit(
         area_id=area.id,
@@ -324,7 +342,15 @@ async def start_visit(
         idempotency_key=key,
     )
     session.add(visit)
-    await history.flush(session, "You already have an open visit at this area")
+    try:
+        await history.flush(session, "You already have an open visit at this area")
+    except JanitorialConflict:
+        # A retry of the same key that raced this request won the unique index.
+        if key is not None:
+            replay = await _replay_visit(session, staff_id, area_id, key)
+            if replay is not None:
+                return replay
+        raise
     await session.refresh(visit)
     history.record(
         session,

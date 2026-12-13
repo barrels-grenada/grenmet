@@ -92,6 +92,23 @@ def reject_reserved_source(source_type: str) -> None:
         )
 
 
+async def require_generic_intent(
+    session: AsyncSession, organisation_id: str, intent_id: uuid.UUID
+) -> None:
+    """Refuse an intent a product owns (``bookings.deposit``, ``events.order``, ...).
+
+    The generic manual-payment and refund routes act for payments an organisation
+    created itself; a product's payments move through that product's own routes and
+    keys, so holding ``payments.manual.record`` or ``payments.refunds.create`` must
+    not reach them (409). A missing intent is 404 as before."""
+    intent = await _get_owned(session, organisation_id, intent_id, lock=False)
+    if intent.source_type in RESERVED_SOURCE_TYPES:
+        raise PaymentsConflictError(
+            f"This payment belongs to {intent.source_type}; use that product to "
+            "record or refund it"
+        )
+
+
 def hash_email(email: str) -> str:
     """SHA-256 hex of the trimmed, lower-cased address. The address is not kept."""
     return hashlib.sha256(email.strip().lower().encode()).hexdigest()

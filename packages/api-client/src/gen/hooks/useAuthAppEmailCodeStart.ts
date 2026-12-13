@@ -17,6 +17,7 @@ import type {
   AuthAppEmailCodeStartStatus400,
   AuthAppEmailCodeStartStatus403,
   AuthAppEmailCodeStartStatus404,
+  AuthAppEmailCodeStartStatus410,
   AuthAppEmailCodeStartStatus422,
   AuthAppEmailCodeStartStatus429,
   AuthAppEmailCodeStartStatus503,
@@ -37,6 +38,7 @@ export function authAppEmailCodeStartMutationOptions<TContext = unknown>(
       | AuthAppEmailCodeStartStatus400
       | AuthAppEmailCodeStartStatus403
       | AuthAppEmailCodeStartStatus404
+      | AuthAppEmailCodeStartStatus410
       | AuthAppEmailCodeStartStatus422
       | AuthAppEmailCodeStartStatus429
       | AuthAppEmailCodeStartStatus503
@@ -69,6 +71,7 @@ export function useAuthAppEmailCodeStart<TContext>(
         | AuthAppEmailCodeStartStatus400
         | AuthAppEmailCodeStartStatus403
         | AuthAppEmailCodeStartStatus404
+        | AuthAppEmailCodeStartStatus410
         | AuthAppEmailCodeStartStatus422
         | AuthAppEmailCodeStartStatus429
         | AuthAppEmailCodeStartStatus503
@@ -94,6 +97,7 @@ export function useAuthAppEmailCodeStart<TContext>(
       | AuthAppEmailCodeStartStatus400
       | AuthAppEmailCodeStartStatus403
       | AuthAppEmailCodeStartStatus404
+      | AuthAppEmailCodeStartStatus410
       | AuthAppEmailCodeStartStatus422
       | AuthAppEmailCodeStartStatus429
       | AuthAppEmailCodeStartStatus503
@@ -108,6 +112,7 @@ export function useAuthAppEmailCodeStart<TContext>(
       | AuthAppEmailCodeStartStatus400
       | AuthAppEmailCodeStartStatus403
       | AuthAppEmailCodeStartStatus404
+      | AuthAppEmailCodeStartStatus410
       | AuthAppEmailCodeStartStatus422
       | AuthAppEmailCodeStartStatus429
       | AuthAppEmailCodeStartStatus503
@@ -127,6 +132,7 @@ export function useAuthAppEmailCodeStart<TContext>(
       | AuthAppEmailCodeStartStatus400
       | AuthAppEmailCodeStartStatus403
       | AuthAppEmailCodeStartStatus404
+      | AuthAppEmailCodeStartStatus410
       | AuthAppEmailCodeStartStatus422
       | AuthAppEmailCodeStartStatus429
       | AuthAppEmailCodeStartStatus503

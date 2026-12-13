@@ -38,6 +38,12 @@ export type AuthAppEmailCodeVerifyStatus403 = ApiError;
 export type AuthAppEmailCodeVerifyStatus404 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthAppEmailCodeVerifyStatus410 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -61,6 +67,7 @@ export type AuthAppEmailCodeVerifyResponses = {
   "400": AuthAppEmailCodeVerifyStatus400;
   "403": AuthAppEmailCodeVerifyStatus403;
   "404": AuthAppEmailCodeVerifyStatus404;
+  "410": AuthAppEmailCodeVerifyStatus410;
   "422": AuthAppEmailCodeVerifyStatus422;
   "429": AuthAppEmailCodeVerifyStatus429;
   "503": AuthAppEmailCodeVerifyStatus503;

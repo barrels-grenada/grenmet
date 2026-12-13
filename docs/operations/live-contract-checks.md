@@ -50,8 +50,10 @@ the summary lists the gap under "contract gaps"; fix it by adding the status to
 the route's `responses`.
 
 The sweep only calls **reviewed** paths: `sweep.approved` in
-`contract-checks.json` lists every parameterless GET someone has checked for
-side effects and heavy work. A new GET stays out (listed as "not reviewed yet")
+`contract-checks.json` lists every GET someone has checked for
+side effects and heavy work: parameterless ones, and 13 whose required values are
+dates, a period or a catalogue key (`sweep.params`, fixed past dates, query values only, never
+a real record id). A new GET stays out (listed as "not reviewed yet")
 until it is added, and `test_contract.py` fails in CI when the repository
 contract gains one that is neither approved nor in `sweep.skip`. Exports and
 downloads (`/api/v1/cap/statistics/export.csv`, the profile photo) and routes

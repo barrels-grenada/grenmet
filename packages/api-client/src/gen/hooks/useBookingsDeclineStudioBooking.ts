@@ -58,7 +58,7 @@ export function bookingsDeclineStudioBookingMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status.
+ * @description Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status. A member needs `bookings.bookings.decline` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Decline a booking request
  * {@link /api/v1/bookings/org/bookings/:booking_id/decline}
  */

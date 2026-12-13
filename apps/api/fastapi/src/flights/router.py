@@ -8,8 +8,17 @@ from . import service
 from .schemas import FlightBoardResponse
 
 # The rows are batch-processed (a day old or more) and the poll runs every few
-# minutes, so a browser or the edge may keep an answer this long (#3259).
+# minutes, so a browser may keep an answer this long and the edge (Cloudflare) a
+# shorter time, then serve a stale one while it fetches a fresh one (#3259). The
+# answer is public and the same for everyone.
 BOARD_MAX_AGE_SECONDS = 300
+BOARD_EDGE_MAX_AGE_SECONDS = 120
+BOARD_STALE_SECONDS = 300
+BOARD_CACHE_CONTROL = (
+    f"public, max-age={BOARD_MAX_AGE_SECONDS}, "
+    f"s-maxage={BOARD_EDGE_MAX_AGE_SECONDS}, "
+    f"stale-while-revalidate={BOARD_STALE_SECONDS}"
+)
 
 router = APIRouter(prefix="/flights", tags=["flights"])
 
@@ -35,5 +44,5 @@ async def get_flight_board(
     board: Annotated[Literal["arrivals", "departures"], Query()] = "arrivals",
 ) -> FlightBoardResponse:
     _ = request
-    response.headers["Cache-Control"] = f"public, max-age={BOARD_MAX_AGE_SECONDS}"
+    response.headers["Cache-Control"] = BOARD_CACHE_CONTROL
     return await service.get_board(airport=airport, board=board)

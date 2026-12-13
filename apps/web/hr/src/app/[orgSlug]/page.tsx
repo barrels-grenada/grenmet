@@ -103,6 +103,12 @@ export default async function OrganisationHomePage({
           HR screens move into Barrels HR in later releases. Until then, HR work
           stays in the GAA staff portal.
         </p>
+        <Link
+          className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+          href={`/${organisation.slug}/advanced` as Route}
+        >
+          Advanced HR settings
+        </Link>
       </section>
     </OrganisationPage>
   );

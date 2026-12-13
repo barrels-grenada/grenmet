@@ -98,7 +98,8 @@ def test_the_drain_fits_the_container_stop_budget() -> None:
     )
     api_service = compose.read_text().split("\n  api:", 1)[1]
     grace = re.search(r"stop_grace_period:\s*(\d+)s", api_service)
-    assert graceful and grace
+    assert graceful
+    assert grace
     engine_close_margin = 2
     assert int(
         graceful.group(1)

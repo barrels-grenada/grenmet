@@ -343,7 +343,8 @@ async def test_case_3_accepting_starts_the_hold_and_emails_how_to_pay(
     assert detail["deposit_captured_minor"] == 0
 
     stored = await _booking_for(db_async, booking_id)
-    assert stored.accepted_at is not None and stored.accepted_at >= before
+    assert stored.accepted_at is not None
+    assert stored.accepted_at >= before
     assert stored.hold_minutes == 600
     intent = await _intent(db_async, booking_id)
     assert intent is not None
@@ -487,7 +488,8 @@ async def test_case_3_an_unpaid_hold_lapses_and_releases_the_slot(
     assert stored.status == "cancelled"
     assert stored.cancel_reason == "Deposit not paid in time"
     intent = await _intent(db_async, booking_id)
-    assert intent is not None and intent.status == IntentStatus.CANCELLED.value
+    assert intent is not None
+    assert intent.status == IntentStatus.CANCELLED.value
     assert await _ledger_rows(db_async, studio) == 0
     assert taken in await _slots(async_client, studio)
 
@@ -571,7 +573,8 @@ async def test_case_3_cancelling_after_acceptance_cancels_the_open_payment(
     )
     assert cancelled.status_code == 200, cancelled.text
     intent = await _intent(db_async, booking_id)
-    assert intent is not None and intent.status == IntentStatus.CANCELLED.value
+    assert intent is not None
+    assert intent.status == IntentStatus.CANCELLED.value
     assert await _ledger_rows(db_async, studio) == 0
 
 
@@ -1079,11 +1082,13 @@ def test_the_accepted_mail_without_an_online_payment_points_to_the_business() ->
     manual = emails.customer_accepted(
         mail, amount_minor=5000, pay_by=pay_by, pay_url=None
     )
-    assert manual.primary is not None and manual.primary.label == "Manage booking"
+    assert manual.primary is not None
+    assert manual.primary.label == "Manage booking"
     online = emails.customer_accepted(
         mail, amount_minor=5000, pay_by=pay_by, pay_url=mail.manage_url
     )
-    assert online.primary is not None and online.primary.label == "Pay now"
+    assert online.primary is not None
+    assert online.primary.label == "Pay now"
     assert any("Pay XCD 50.00 by" in line for line in online.paragraphs)
     assert any("(Grenada time)" in line for line in online.paragraphs)
 

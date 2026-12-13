@@ -141,6 +141,11 @@ def backup(config, lock_held=False):
                         raise ValueError("SURFACE archive must explicitly exclude its database directory")
                     with (root / f"{name}.tar.gz").open("wb") as output:
                         run(args + includes, stdout=output)
+                    # Archives hold credentials and private files: only ciphertext is uploaded (#3486).
+                    try:
+                        age_backup.encrypt_file(root / f"{name}.tar.gz", root / f"{name}.tar.gz.age")
+                    finally:
+                        (root / f"{name}.tar.gz").unlink(missing_ok=True)
             finally:
                 try:
                     if registered:

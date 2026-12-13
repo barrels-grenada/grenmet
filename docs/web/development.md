@@ -234,6 +234,12 @@ superuser in through the API (`cap.setup.ts`); `prepare` seeds the `cap` approva
 policy (`scripts/seed_e2e_cap.py`). It needs the same `--project=signed-in` and
 `E2E_API_URL` settings.
 
+The passkey journey (`apps/web/auth/e2e/passkey.spec.ts`) uses Chromium's virtual
+authenticator (`tests/kit/virtual-authenticator.ts`), so it needs no real device and
+runs in the `chromium` project. `prepare` seeds the `passkeys` and `passkeys-pilot`
+flags, on for the `local` environment only (`scripts/seed_e2e_passkeys.py`); the API
+caches flags for 30 seconds, so seed before `serve`.
+
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a
 machine with little memory, build and run one app at a time.
@@ -278,7 +284,7 @@ rather than from this page. At the time of writing:
 
 | Tool | Catalog entry | Why it is pinned this way |
 | --- | --- | --- |
-| Biome | `"@biomejs/biome": "2.6.8"` | Exact; a new release can add or change rules. |
+| Biome | `"@biomejs/biome": "2.6.10"` | Exact; a new release can add or change rules. |
 | Ultracite | `ultracite: "8.2.1"` | Exact. `biome.jsonc` extends `ultracite/biome/core`, `/react` and `/next`, so a new Ultracite version changes the rule set. Ultracite 8.1 needs Biome 2.6.2 or newer. |
 | Kubb (API client generator) | `kubb`, `@kubb/adapter-oas` and `@kubb/parser-ts` at 5.18.0; `@kubb/plugin-fetch` 5.13.2, `@kubb/plugin-react-query` 5.9.1, `@kubb/plugin-ts` 5.4.2, `@kubb/plugin-zod` 5.8.3 | Exact, so `packages/api-client/src/gen/` only changes when a version is bumped on purpose. The plugins version independently of Kubb core, so each keeps its own number. |
 

@@ -170,7 +170,7 @@ async def test_user_manager_cannot_grant_cms(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "is_admin, grant, permission",
+    ("is_admin", "grant", "permission"),
     [
         (True, "none", "cms.article.manage"),
         (False, "publisher", "cms.article.manage"),

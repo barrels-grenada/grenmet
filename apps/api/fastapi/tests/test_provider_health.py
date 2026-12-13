@@ -103,18 +103,20 @@ def test_streaks_are_per_call_site(records: list[logging.LogRecord]) -> None:
 
 
 def test_unknown_provider_or_operation_is_a_programming_error() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown provider or operation name"):
         provider_health.record_failure("unknown", "request", "x")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown provider or operation name"):
         provider_health.record_success("stripe", "Bad Operation")
 
 
 def test_watch_counts_only_listed_errors_and_reraises_them(
     records: list[logging.LogRecord],
 ) -> None:
-    with pytest.raises(OSError):
-        with provider_health.watch("storage", "get", errors=(OSError,)):
-            raise OSError("socket closed")
+    with (
+        pytest.raises(OSError, match="socket closed"),
+        provider_health.watch("storage", "get", errors=(OSError,)),
+    ):
+        raise OSError("socket closed")
     [record] = records
     assert record.area == "provider.storage.get"
     assert record.error_type == "OSError"
@@ -123,9 +125,11 @@ def test_watch_counts_only_listed_errors_and_reraises_them(
 def test_watch_ignores_bugs_and_records_success_on_exit(
     records: list[logging.LogRecord],
 ) -> None:
-    with pytest.raises(KeyError):
-        with provider_health.watch("storage", "get", errors=(OSError,)):
-            raise KeyError("programming error")
+    with (
+        pytest.raises(KeyError),
+        provider_health.watch("storage", "get", errors=(OSError,)),
+    ):
+        raise KeyError("programming error")
     assert records == []
     with provider_health.watch("storage", "get", errors=(OSError,)):
         pass

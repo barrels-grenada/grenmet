@@ -83,7 +83,7 @@ async def test_cookie_journey_and_bearer_compatibility(
 
 
 @pytest.mark.parametrize(
-    "condition,expected",
+    ("condition", "expected"),
     [("expired", 401), ("inactive", 401), ("pending", 403), ("unverified", 200)],
 )
 async def test_cookie_rechecks_account_and_expiry(

@@ -11,7 +11,7 @@ import type {
 } from "../models/HrCreateDepartment.js";
 
 /**
- * @description Create a department. Requires user.manage permission.
+ * @description Create a department. Requires hr.departments.manage permission.
  * @summary Create department
  * {@link /api/v1/hr/departments}
  */

@@ -17,6 +17,7 @@ vi.mock("@/env", () => ({
   env: {
     SITE_URL: "https://salesbus.barrels.gd",
     API_URL: "https://api.example.test",
+    AUTH_URL: "https://auth.example.test",
   },
 }));
 
@@ -28,8 +29,9 @@ const CREATE_ROUTE = `POST ${BASE}/routes`;
 const RUNS = `GET ${BASE}/runs`;
 const START = `POST ${BASE}/runs`;
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
-const AUTH_START = "POST /api/v1/auth/apps/salesbus/email-code/start";
-const AUTH_VERIFY = "POST /api/v1/auth/apps/salesbus/email-code/verify";
+const REDEEM = "POST /api/v1/auth/apps/salesbus/handoff/redeem";
+const PENDING_KEY = "barrels:sign-in:pending";
+const RE_HAS_CODE = /code=/u;
 
 const RE_HARBOUR_DISTRIBUTORS = /Harbour Distributors/u;
 const RE_CORNER_SHOP = /Corner Shop/u;
@@ -125,8 +127,8 @@ function visitFrom(body: Record<string, unknown>) {
 }
 
 function signInAlready() {
-  window.sessionStorage.setItem(SESSION_STORAGE_KEY, "s-1");
-  window.sessionStorage.setItem(BUSINESS_STORAGE_KEY, SHOP.id);
+  window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+  window.localStorage.setItem(BUSINESS_STORAGE_KEY, SHOP.id);
 }
 
 const SIGNED_IN_ROUTES = {
@@ -146,39 +148,262 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   window.sessionStorage.clear();
+  window.localStorage.clear();
+  window.history.replaceState(null, "", "/");
 });
 
-describe("Salesbus sign-in", () => {
-  it("shows sign-in first and keeps everything out of localStorage and IndexedDB", async () => {
-    const spy = routeFetch({
-      [AUTH_START]: () => json(200, { ok: true }),
-      [AUTH_VERIFY]: () => json(200, loginBody({ sessionToken: "s-9" })),
+/** A sign-in attempt waiting for its return, as startSignIn leaves it. */
+function pendingAttempt(
+  state = "state-value-0123456789",
+  verifier = "v".repeat(43)
+) {
+  window.sessionStorage.setItem(
+    PENDING_KEY,
+    JSON.stringify({ state, verifier })
+  );
+  return { state, verifier };
+}
+
+function comeBackWith(query: string) {
+  window.history.replaceState(null, "", `/${query}`);
+}
+
+describe("Salesbus sign-in at auth.barrels.gd", () => {
+  it("shows one button, no form, and sends the browser to auth with a challenge", async () => {
+    const spy = routeFetch({});
+    const navigate = vi.fn();
+    render(<VanApp navigate={navigate} />);
+    expect(
+      await screen.findByRole("heading", { name: "Sign in to Salesbus" })
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send code" })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with Barrels" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.origin).toBe("https://auth.example.test");
+    expect(url.pathname).toBe("/continue");
+    expect(url.searchParams.get("app")).toBe("salesbus");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("code_challenge")).toHaveLength(43);
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      `${window.location.origin}/`
+    );
+    const stored = JSON.parse(
+      window.sessionStorage.getItem(PENDING_KEY) ?? "{}"
+    );
+    expect(url.searchParams.get("state")).toBe(stored.state);
+    expect(url.toString()).not.toContain(stored.verifier);
+    // Nothing is called and nothing durable is stored before the return.
+    expect(spy).not.toHaveBeenCalled();
+    expect(window.localStorage.length).toBe(0);
+    expect("indexedDB" in window).toBe(false);
+  });
+
+  it("redeems the code with the verifier, cleans the address first and keeps the session token in localStorage", async () => {
+    const { state, verifier } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    let addressWhenRedeeming = "";
+    let redeemBody: Record<string, unknown> = {};
+    routeFetch({
+      [REDEEM]: async (request) => {
+        addressWhenRedeeming = window.location.search;
+        redeemBody = (await request.json()) as Record<string, unknown>;
+        return json(200, loginBody({ sessionToken: "s-9" }));
+      },
       [ORGS]: () => json(200, [SHOP]),
       [PRODUCTS]: () => json(200, PRODUCT_PAGE),
       [ROUTES]: () => json(200, page([ROUTE])),
       [RUNS]: () => json(200, page([])),
     });
     render(<VanApp />);
-    expect(
-      await screen.findByRole("heading", { name: "Sign in to Salesbus" })
-    ).toBeInTheDocument();
-    expect(spy).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText("Email"), {
-      target: { value: "driver@example.test" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-    fireEvent.change(await screen.findByLabelText("Code from the email"), {
-      target: { value: "123456" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     fireEvent.click(
       await screen.findByRole("button", { name: RE_HARBOUR_DISTRIBUTORS })
     );
-
     expect(await screen.findByText("North run")).toBeInTheDocument();
-    expect(window.localStorage.length).toBe(0);
+
+    expect(addressWhenRedeeming).toBe("");
+    expect(window.location.search).toBe("");
+    expect(window.location.href).not.toMatch(RE_HAS_CODE);
+    expect(redeemBody).toEqual({
+      code: "one-use-code-0123456789",
+      code_verifier: verifier,
+      redirect_uri: `${window.location.origin}/`,
+      state,
+    });
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-9");
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
     expect("indexedDB" in window).toBe(false);
+  });
+
+  it("redeems once under StrictMode", async () => {
+    const { state } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    const spy = routeFetch({
+      [REDEEM]: () => json(200, loginBody({ sessionToken: "s-9" })),
+      [ORGS]: () => json(200, [SHOP]),
+    });
+    render(
+      <StrictMode>
+        <VanApp />
+      </StrictMode>
+    );
+    await screen.findByRole("button", { name: RE_HARBOUR_DISTRIBUTORS });
+    expect(countCalls(spy, REDEEM)).toBe(1);
+  });
+
+  it("refuses a return whose state does not match, without calling the API, and still cleans the address", async () => {
+    pendingAttempt();
+    comeBackWith("?code=one-use-code-0123456789&state=someone-elses-state-01");
+    const spy = routeFetch({});
+    render(<VanApp />);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "That sign-in did not finish"
+    );
+    expect(spy).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("");
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+
+  it("refuses a return with no sign-in under way (a pasted or replayed link)", async () => {
+    comeBackWith("?code=one-use-code-0123456789&state=anything-0123456789ab");
+    const spy = routeFetch({});
+    render(<VanApp />);
+    await screen.findByRole("heading", { name: "Sign in to Salesbus" });
+    expect(spy).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("");
+  });
+
+  it("treats an error return as not signed in and cleans the address", async () => {
+    pendingAttempt();
+    comeBackWith("?error=access_denied&state=state-value-0123456789");
+    const spy = routeFetch({});
+    render(<VanApp />);
+    await screen.findByRole("heading", { name: "Sign in to Salesbus" });
+    expect(spy).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("");
+  });
+
+  it("goes back to sign-in with a plain sentence when the code was refused", async () => {
+    const { state } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    routeFetch({ [REDEEM]: () => json(400, { detail: "expired" }) });
+    render(<VanApp />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "did not finish or has expired"
+    );
+    expect(window.localStorage.length).toBe(0);
+    expect(
+      screen.getByRole("button", { name: "Sign in with Barrels" })
+    ).toBeInTheDocument();
+  });
+
+  it("sends Sign out on to auth.barrels.gd, which can end the Barrels account session on this phone", async () => {
+    signInAlready();
+    routeFetch({
+      ...SIGNED_IN_ROUTES,
+      [RUNS]: () => json(200, page([])),
+      "POST /api/v1/auth/sessions/logout": () => json(200, {}),
+    });
+    const navigate = vi.fn();
+    render(<VanApp navigate={navigate} />);
+    await screen.findByText("North run");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.origin).toBe("https://auth.example.test");
+    expect(url.pathname).toBe("/signed-out");
+    expect(url.searchParams.get("app")).toBe("salesbus");
+    expect(url.searchParams.get("device")).toBe("1");
+    // The app's own session is already gone, and the next sign-in is flagged.
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem("salesbus.fresh-sign-in")).toBe("1");
+  });
+
+  it("scrubs a return from the address even when sessionStorage is unavailable", async () => {
+    comeBackWith("?code=one-use-code-0123456789&state=x");
+    const spy = routeFetch({});
+    vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    render(<VanApp />);
+    await screen.findByRole("heading", { name: "Sign in to Salesbus" });
+    expect(window.location.search).toBe("");
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("asks auth for a fresh credential after Sign out when offline, then goes back to normal", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    signInAlready();
+    routeFetch({
+      ...SIGNED_IN_ROUTES,
+      [RUNS]: () => json(200, page([])),
+      "POST /api/v1/auth/sessions/logout": () => json(200, {}),
+    });
+    const navigate = vi.fn();
+    render(<VanApp navigate={navigate} />);
+    await screen.findByText("North run");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign in with Barrels" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.searchParams.get("prompt")).toBe("login");
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+
+    // The return signs in and clears the flag.
+    const attempt = JSON.parse(
+      window.sessionStorage.getItem(PENDING_KEY) ?? "{}"
+    );
+    cleanup();
+    comeBackWith(`?code=one-use-code-0123456789&state=${attempt.state}`);
+    routeFetch({
+      [REDEEM]: () => json(200, loginBody({ sessionToken: "s-9" })),
+      [ORGS]: () => json(200, [SHOP]),
+    });
+    render(<VanApp />);
+    await screen.findByRole("button", { name: RE_HARBOUR_DISTRIBUTORS });
+    expect(window.localStorage.getItem("salesbus.fresh-sign-in")).toBeNull();
+  });
+
+  it("ignores a pasted code or error while signed in, keeps the session and cleans the address", async () => {
+    signInAlready();
+    for (const query of [
+      "?code=pasted-code-0123456789&state=x",
+      "?error=access_denied",
+    ]) {
+      comeBackWith(query);
+      const spy = routeFetch({
+        ...SIGNED_IN_ROUTES,
+        [RUNS]: () => json(200, page([])),
+      });
+      render(<VanApp />);
+      expect(await screen.findByText("North run")).toBeInTheDocument();
+      expect(window.location.search).toBe("");
+      expect(countCalls(spy, REDEEM)).toBe(0);
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
+      cleanup();
+    }
+  });
+
+  it("keeps a stored session across a restart and never calls the old email-code routes", async () => {
+    signInAlready();
+    const spy = routeFetch({
+      ...SIGNED_IN_ROUTES,
+      [RUNS]: () => json(200, page([])),
+    });
+    render(<VanApp />);
+    expect(await screen.findByText("North run")).toBeInTheDocument();
+    for (const [request] of spy.mock.calls) {
+      expect(new URL(request.url).pathname).not.toContain("email-code");
+    }
   });
 });
 
@@ -440,7 +665,7 @@ describe("Salesbus empty, error and offline states", () => {
   });
 
   it("shows a banner while the device is offline", async () => {
-    window.sessionStorage.clear();
+    window.localStorage.clear();
     routeFetch({});
     render(<VanApp />);
     await screen.findByRole("heading", { name: "Sign in to Salesbus" });

@@ -470,3 +470,89 @@ async def test_hr_setup_first_placement_ends_nothing(db_async: AsyncSession) -> 
     )
 
     assert own.id in await _live_ids(db_async, user.id)
+
+
+async def _status_update(
+    db: AsyncSession, actor: User, user: User, status: EmploymentStatus
+):
+    return await service.update_employment_for_user(
+        session=db,
+        current_user=actor,
+        target_user_id=user.id,
+        employment_update=EmploymentUpdate(status=status),
+        console_guard=TRUSTED,
+    )
+
+
+@pytest.mark.parametrize(
+    ("start", "target"),
+    [
+        (EmploymentStatus.ACTIVE, EmploymentStatus.INACTIVE),
+        (EmploymentStatus.INACTIVE, EmploymentStatus.ACTIVE),
+    ],
+)
+async def test_department_admin_cannot_change_status_of_organisation_wide_holder(
+    db_async: AsyncSession, start: EmploymentStatus, target: EmploymentStatus
+) -> None:
+    """#3352: INACTIVE and reinstatement are refused like a transfer; nothing changes."""
+    origin, _ = await _two_departments(db_async, f"status_refuse_{target.value}")
+    admin = await _hr_admin(
+        db_async, scope=RoleAssignmentScope.DEPARTMENT, departments=[origin]
+    )
+    user = await make_user(db_async)
+    record = await make_employee(db_async, user=user, department_id=origin.id)
+    record.status = start
+    db_async.add(record)
+    await db_async.commit()
+    role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    wide = await assign_role(
+        db_async, user=user, role=role, scope=RoleAssignmentScope.ALL
+    )
+
+    with pytest.raises(AuthorizationError) as raised:
+        await _status_update(db_async, admin, user, target)
+
+    assert raised.value.status_code == 403
+    assert "organisation-wide" in raised.value.message
+    await db_async.refresh(record)
+    await db_async.refresh(wide)
+    assert record.status == start
+    assert wide.effective_to is None
+
+
+async def test_organisation_wide_admin_and_superuser_may_change_status(
+    db_async: AsyncSession,
+) -> None:
+    origin, _ = await _two_departments(db_async, "status_allowed")
+    admin = await _hr_admin(
+        db_async, scope=RoleAssignmentScope.ALL, departments=[origin]
+    )
+    user = await make_user(db_async)
+    record = await make_employee(db_async, user=user, department_id=origin.id)
+    role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    await assign_role(db_async, user=user, role=role, scope=RoleAssignmentScope.ALL)
+
+    await _status_update(db_async, admin, user, EmploymentStatus.INACTIVE)
+    await db_async.refresh(record)
+    assert record.status == EmploymentStatus.INACTIVE
+
+    superuser = await make_user(db_async, superuser=True)
+    await _status_update(db_async, superuser, user, EmploymentStatus.ACTIVE)
+    await db_async.refresh(record)
+    assert record.status == EmploymentStatus.ACTIVE
+
+
+async def test_department_admin_changes_status_without_organisation_wide_roles(
+    db_async: AsyncSession,
+) -> None:
+    origin, _ = await _two_departments(db_async, "status_dept_ok")
+    admin = await _hr_admin(
+        db_async, scope=RoleAssignmentScope.DEPARTMENT, departments=[origin]
+    )
+    user = await make_user(db_async)
+    record = await make_employee(db_async, user=user, department_id=origin.id)
+
+    await _status_update(db_async, admin, user, EmploymentStatus.INACTIVE)
+
+    await db_async.refresh(record)
+    assert record.status == EmploymentStatus.INACTIVE

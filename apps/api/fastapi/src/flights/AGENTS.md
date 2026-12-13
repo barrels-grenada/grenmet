@@ -10,4 +10,4 @@
 - **Registration** (ADR-0031 manifest): `register.py` names the router and the `poll_flights` job by import path. `main.py` and `worker/main.py` do not name this domain.
 - Tests: `tests/flights/` (recorded fixture, no network).
 
-- `GET /flights/board` is public, limited to 60 a minute per address, and answers `Cache-Control: public, max-age=300` (the MBIA board calls it from the browser, #3259).
+- `GET /flights/board` is public, limited to 60 a minute per address, and answers `Cache-Control: public, max-age=300, s-maxage=120, stale-while-revalidate=300` (the edge keeps it 2 minutes) (the MBIA board calls it from the browser, #3259).

@@ -59,8 +59,7 @@ class _FakeConnection:
 
 @pytest.fixture
 def known_wxwatch_head() -> Iterator[str]:
-    head = next(iter(preflight.known_revisions(WXWATCH.script_location)))
-    yield head
+    return next(iter(preflight.known_revisions(WXWATCH.script_location)))
 
 
 @pytest.fixture

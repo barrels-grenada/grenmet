@@ -57,7 +57,7 @@ export function bookingsReorderGalleryMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Set the gallery order: each photograph's `sort_order` becomes its position. Every id must be one of this business's photographs, else 404.
+ * @description Set the gallery order: each photograph's `sort_order` becomes its position. Every id must be one of this business's photographs, else 404. A member needs `bookings.gallery.reorder` (owners and admins hold it).
  * @summary Reorder gallery photographs
  * {@link /api/v1/bookings/org/gallery/order}
  */

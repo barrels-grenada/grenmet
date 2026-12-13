@@ -27,11 +27,15 @@ Reader = Annotated[OrgContext, Depends(require_org_permission("opspicture.read")
     summary="Current operations picture",
     description=(
         "Every section of the organisation's operations picture in one call: "
-        "the active aerodrome and wind-shear warnings today. A section whose "
-        "product the organisation has not switched on is returned empty."
+        "the active aerodrome and wind-shear warnings, open incidents and the "
+        "ops log. A section whose product the organisation has not switched on, "
+        "or whose source module's read permission the caller lacks (the ops "
+        "log), is returned empty with enabled false."
     ),
     operation_id="opspictureGetPicture",
     responses={**AUTHENTICATED},
 )
 async def get_picture(*, session: SessionDep, context: Reader) -> OpsPicture:
-    return await service.read_picture(session, context.organisation_id)
+    return await service.read_picture(
+        session, context.organisation_id, context.membership
+    )

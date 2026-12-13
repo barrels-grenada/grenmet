@@ -21,7 +21,6 @@
   },
   "dependencies": {
     "@barrelsgd/api-client": "workspace:*",
-    "@barrelsgd/auth": "workspace:*",
     "@barrelsgd/ui": "workspace:*",
     "@content-collections/cli": "catalog:",
     "@content-collections/core": "catalog:",
@@ -35,7 +34,6 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "remark-gfm": "catalog:",
-    "server-only": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

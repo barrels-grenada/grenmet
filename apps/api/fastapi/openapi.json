@@ -81413,6 +81413,16 @@
           },
           "503": {
             "description": "Sign-in method not available"
+          },
+          "410": {
+            "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -81518,6 +81528,16 @@
           },
           "503": {
             "description": "Sign-in method not available"
+          },
+          "410": {
+            "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }

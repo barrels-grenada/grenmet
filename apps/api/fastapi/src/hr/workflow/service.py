@@ -647,6 +647,16 @@ async def apply_workflow_action(
             raise HRValidationError(ERROR_WORKFLOW_CANNOT_BE_SUBMITTED)
         if (
             require_actor_permission
+            and workflow_instance.status == WorkflowStatus.DRAFT
+            and workflow_instance.entity_type == "leave_request"
+        ):
+            # A draft leave request is submitted through its form (#3866), which
+            # checks the days cap and date overlap and captures the signature.
+            raise HRValidationError(
+                "Submit through the form so its validation and signature are checked"
+            )
+        if (
+            require_actor_permission
             and workflow_instance.status == WorkflowStatus.RETURNED
             and workflow_instance.entity_type
             in {

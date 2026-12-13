@@ -36175,6 +36175,16 @@
               }
             }
           },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -36279,6 +36289,16 @@
               }
             }
           },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -36370,6 +36390,16 @@
           },
           "404": {
             "description": "Leave request not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
             "content": {
               "application/json": {
                 "schema": {

@@ -19,6 +19,7 @@ from src.hr.exceptions import (
     EmploymentNotFoundError,
     HRPermissionDeniedError,
     HRValidationError,
+    LeaveOverlapError,
 )
 from src.hr.models import (
     EDITABLE_STATUSES,
@@ -156,6 +157,47 @@ async def validate_days_within_range(
         )
 
 
+#: Statuses that hold dates. Drafts and RETURNED requests are private working
+#: copies and do not block; REJECTED and CANCELLED release their dates (#3866).
+DATE_HOLDING_STATUSES = (RequestStatus.SUBMITTED, RequestStatus.APPROVED)
+
+
+async def validate_no_overlap(
+    *,
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    start_date: date,
+    end_date: date,
+    exclude_id: uuid.UUID | None = None,
+) -> None:
+    """Refuse (409 ``leave_overlap``) dates that another request of the person holds.
+
+    Run on create, every draft update and at submit. Only SUBMITTED and
+    APPROVED requests hold dates, whatever their leave type. The person's row
+    is locked first so two concurrent requests cannot both pass.
+    """
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+    query = (
+        select(LeaveRequest.start_date, LeaveRequest.end_date)
+        .where(
+            LeaveRequest.user_id == user_id,
+            LeaveRequest.status.in_(DATE_HOLDING_STATUSES),
+            LeaveRequest.start_date <= end_date,
+            LeaveRequest.end_date >= start_date,
+        )
+        .order_by(LeaveRequest.start_date)
+        .limit(1)
+    )
+    if exclude_id is not None:
+        query = query.where(LeaveRequest.id != exclude_id)
+    clash = (await session.execute(query)).first()
+    if clash is not None:
+        raise LeaveOverlapError(
+            f"You already have a leave request from {clash.start_date.isoformat()} "
+            f"to {clash.end_date.isoformat()} that overlaps these dates"
+        )
+
+
 async def preview_leave_request_pdf(
     *, session: AsyncSession, current_user: User, payload: LeaveRequestCreate
 ) -> bytes:
@@ -233,6 +275,12 @@ async def create_leave_request(
         start_date=payload.start_date,
         end_date=payload.end_date,
         days_requested=payload.days_requested,
+    )
+    await validate_no_overlap(
+        session=session,
+        user_id=current_user.id,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
     )
     credential = await session.get(StaffCredential, current_user.id)
     if (
@@ -350,6 +398,13 @@ async def submit_leave_request(
         end_date=leave_request.end_date,
         days_requested=leave_request.days_requested,
     )
+    await validate_no_overlap(
+        session=session,
+        user_id=leave_request.user_id,
+        start_date=leave_request.start_date,
+        end_date=leave_request.end_date,
+        exclude_id=leave_request.id,
+    )
 
     if leave_request.workflow_instance_id:
         await submit_draft_workflow(
@@ -441,6 +496,13 @@ async def update_leave_request(
         start_date=payload.start_date,
         end_date=payload.end_date,
         days_requested=payload.days_requested,
+    )
+    await validate_no_overlap(
+        session=session,
+        user_id=leave_request.user_id,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        exclude_id=leave_request.id,
     )
     leave_request.department_id = payload.department_id
     leave_request.leave_type = payload.leave_type

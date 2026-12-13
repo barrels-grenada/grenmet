@@ -23,7 +23,7 @@ function render(query: string): string {
 describe("docs search results", () => {
   it("asks for a word when there is no query", () => {
     const html = render("");
-    expect(html).toContain("Type a word, such as “hurricane”");
+    expect(html).toContain("Type a word, such as “documentation”");
     expect(html).not.toContain("No pages match");
   });
 

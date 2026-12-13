@@ -67,5 +67,7 @@ header once signed in.
 The session token and the chosen business id are in `localStorage` (ADR-0086), so a
 restart of the home-screen app keeps the person signed in until the server ends the
 session; the access token stays in memory. This tab's `sessionStorage` holds the sign-in
-attempt for the round trip and the sale in flight. Nothing goes in IndexedDB, a
+attempt for the round trip. The sale in flight is in `localStorage` per person and business
+(owner decision, #3778), so it survives an app restart: no tokens or customer details, 24-hour
+expiry, swept on sign-out. Nothing goes in IndexedDB, a
 service-worker cache or a URL. A test in `apps/pwa/shopkeeper` proves this.

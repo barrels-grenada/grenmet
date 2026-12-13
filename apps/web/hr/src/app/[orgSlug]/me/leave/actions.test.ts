@@ -119,6 +119,20 @@ describe("requestLeaveAction", () => {
     expect(submitLeaveRequest).not.toHaveBeenCalled();
   });
 
+  it("says the person cannot request leave when the employment read is refused (403)", async () => {
+    vi.mocked(loadMyEmployment).mockResolvedValue({
+      ok: false,
+      reason: "not-granted",
+    });
+    const state = await requestLeaveAction("gaa", IDLE, form(VALID));
+    expect(state).toEqual({
+      status: "error",
+      message: "You cannot request leave in this organisation.",
+    });
+    expect(submitLeaveRequest).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("checks the leave type, dates and days before reading anything", async () => {
     const cases: [Record<string, string>, string][] = [
       [{ ...VALID, leave_type: "" }, "Choose a leave type."],

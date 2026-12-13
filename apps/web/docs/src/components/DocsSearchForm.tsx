@@ -28,7 +28,7 @@ export function DocsSearchForm({
           id={id}
           maxLength={MAX_QUERY_LENGTH}
           name="q"
-          placeholder="Find a page, for example hurricane"
+          placeholder="Find a page, for example documentation"
           type="search"
         />
         <button

@@ -1,9 +1,10 @@
 // The sale that may exist on the server: the exact request body (client id, lines,
 // prices, VAT rates, cash) and the basket it came from. It is kept in this tab's
-// sessionStorage, per person and business, from the moment it is sent until the
-// server gives a definite answer, so leaving the screen, switching business or
-// reloading cannot mint a second id or change a byte of the sale. Never
-// localStorage or IndexedDB (AGENTS.md).
+// localStorage, per person and business (owner decision, #3778), from the moment
+// it is sent until the server gives a definite answer, so leaving the screen,
+// switching business, reloading or closing the app cannot mint a second id or
+// change a byte of the sale. It holds no token and no customer details, expires
+// after 24 hours and is swept on sign-out. Never IndexedDB (AGENTS.md).
 
 import { saleCreateSchema } from "@barrelsgd/api-client";
 import {
@@ -16,9 +17,15 @@ import { MAX_AMOUNT_MINOR } from "@/lib/money";
 import { reportError } from "@/lib/report-error";
 import type { SessionStorageLike } from "@/lib/session";
 
+/** A stored attempt older than this is dropped: the sale is long since settled or abandoned. */
+export const ATTEMPT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** Every attempt key starts with this. */
+export const ATTEMPT_KEY_PREFIX = "shopkeeper.sale.";
+
 /** The key for one person's attempt at one business. */
 export function attemptKey(userId: string, businessId: string): string {
-  return `shopkeeper.sale.${userId}.${businessId}`;
+  return `${ATTEMPT_KEY_PREFIX}${userId}.${businessId}`;
 }
 
 /** The request body of a sale, exactly as it is sent. */
@@ -74,15 +81,26 @@ function isLine(value: unknown): value is CartLine {
   );
 }
 
-/** A stored attempt, or null when it does not meet the server's limits. */
-export function parseAttempt(text: string): SaleAttempt | null {
+/**
+ * A stored attempt, or null when it does not meet the server's limits or is
+ * older than 24 hours (or has no save time, or one in the future).
+ */
+export function parseAttempt(
+  text: string,
+  now: number = Date.now()
+): SaleAttempt | null {
   const value: unknown = JSON.parse(text);
   if (typeof value !== "object" || value === null) {
     return null;
   }
   const row = value as Record<string, unknown>;
   const body = saleCreateSchema.safeParse(row.body);
+  const savedAt = row.savedAt;
   if (
+    typeof savedAt !== "number" ||
+    !Number.isFinite(savedAt) ||
+    savedAt > now ||
+    now - savedAt > ATTEMPT_MAX_AGE_MS ||
     !body.success ||
     typeof row.cashText !== "string" ||
     typeof row.sent !== "boolean" ||
@@ -107,15 +125,18 @@ export function parseAttempt(text: string): SaleAttempt | null {
 class Slot<T> {
   private readonly storage: SessionStorageLike | null;
   private readonly key: string | null;
+  private readonly encode: (value: T) => string;
   private value: T | null = null;
 
   /** Without a user id nothing is written: the lock then lives in memory only. */
   constructor(
     storage: SessionStorageLike | null,
     key: string | null,
-    parseValue: (text: string) => T | null
+    parseValue: (text: string) => T | null,
+    encode: (value: T) => string = (value) => JSON.stringify(value)
   ) {
     this.storage = storage;
+    this.encode = encode;
     this.key = key;
     if (key === null) {
       return;
@@ -150,7 +171,7 @@ class Slot<T> {
       if (next === null) {
         this.storage?.removeItem(this.key);
       } else {
-        this.storage?.setItem(this.key, JSON.stringify(next));
+        this.storage?.setItem(this.key, this.encode(next));
       }
     } catch (error) {
       reportError(error, "shopkeeper-storage");
@@ -169,7 +190,8 @@ export function saleSlot(
   return new Slot(
     storage,
     userId === null ? null : attemptKey(userId, businessId),
-    parseAttempt
+    (text) => parseAttempt(text),
+    (attempt) => JSON.stringify({ ...attempt, savedAt: Date.now() })
   );
 }
 
@@ -203,4 +225,29 @@ export function voidSlot(
       : `shopkeeper.void.${userId}.${businessId}.${saleId}`,
     parseVoid
   );
+}
+
+/**
+ * Removes every stored sale attempt (any person, any business). Run on sign-out
+ * so a shared phone keeps nothing of the last person's sale. Storage that cannot
+ * be listed is left alone.
+ */
+export function clearSaleAttempts(storage: SessionStorageLike | null): void {
+  try {
+    if (!storage || typeof storage.length !== "number" || !storage.key) {
+      return;
+    }
+    const keys: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(ATTEMPT_KEY_PREFIX)) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) {
+      storage.removeItem(key);
+    }
+  } catch (error) {
+    reportError(error, "shopkeeper-storage");
+  }
 }

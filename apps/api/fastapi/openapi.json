@@ -127250,6 +127250,13 @@
             },
             "type": "array",
             "title": "Leave Balances"
+          },
+          "leave_note_required_types": {
+            "items": {
+              "$ref": "#/components/schemas/LeaveType"
+            },
+            "type": "array",
+            "title": "Leave Note Required Types"
           }
         },
         "type": "object",
@@ -127257,7 +127264,8 @@
           "organisation_id",
           "status",
           "department_name",
-          "leave_balances"
+          "leave_balances",
+          "leave_note_required_types"
         ],
         "title": "HrMeEmploymentPublic",
         "description": "The caller's own live employment in one organisation.\n\nLeave balances are held per person, not per organisation. A person has at\nmost one employment record, so the balances are those of this employment.\nThey are returned only while the caller has live employment in the\nrequested organisation."

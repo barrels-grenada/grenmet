@@ -20,7 +20,6 @@ import {
   LEAVE_REQUEST_IDLE,
   type LeaveRequestState,
   NOTE_MAX_LENGTH,
-  NOTE_REQUIRED,
 } from "@/lib/leave-request-state";
 import { codeLabel } from "@/lib/my-record-format";
 
@@ -49,12 +48,15 @@ const FIELD_CLASS =
 export function LeaveRequestForm({
   coApprovers,
   departmentName,
+  noteRequiredTypes,
   orgSlug,
   signature,
   signatureHref,
 }: {
   coApprovers: CoApproverChoices;
   departmentName: string;
+  /** Leave types that need a reason, from the API (`leave_note_required_types`). */
+  noteRequiredTypes: readonly LeaveType[];
   orgSlug: string;
   signature: SignatureChoice;
   /** The portal screen where a signature is saved; absent when not configured. */
@@ -68,7 +70,7 @@ export function LeaveRequestForm({
   const [leaveType, setLeaveType] = useState("");
   const [start, setStart] = useState("");
   const [dateProblem, setDateProblem] = useState<string | null>(null);
-  const noteRequired = NOTE_REQUIRED.has(leaveType as LeaveType);
+  const noteRequired = noteRequiredTypes.includes(leaveType as LeaveType);
 
   if (state.status === "done") {
     return (

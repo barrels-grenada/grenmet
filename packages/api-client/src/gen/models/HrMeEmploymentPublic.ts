@@ -6,6 +6,7 @@
 import type { EmploymentStatus } from "./EmploymentStatus.js";
 import type { EmploymentType } from "./EmploymentType.js";
 import type { HrMeLeaveBalancePublic } from "./HrMeLeaveBalancePublic.js";
+import type { LeaveType } from "./LeaveType.js";
 
 /**
  * @description The caller's own live employment in one organisation.
@@ -26,4 +27,5 @@ export type HrMeEmploymentPublic = {
   start_date?: string | null;
   end_date?: string | null;
   leave_balances: HrMeLeaveBalancePublic[];
+  leave_note_required_types: LeaveType[];
 };

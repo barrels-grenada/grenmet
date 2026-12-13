@@ -2,7 +2,8 @@
 //
 // - The access token lives in memory only and is renewed before it ends.
 // - The session token lives in this tab's sessionStorage under one key, so a
-//   reload keeps the person signed in and closing the tab ends it.
+//   reload keeps the person signed in and closing the tab ends it. The scanner
+//   stays privileged (ADR-0086): it keeps sessionStorage and the 12-hour cap.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
 // - Nothing goes in localStorage, IndexedDB, a cache or a URL.
@@ -21,6 +22,13 @@ import { invalidResponse, isHttpError, sessionEnded } from "@/organiser/errors";
 export const SESSION_STORAGE_KEY = "printix-organiser.session";
 /** The organisation the person chose in this tab. An id, never a secret. */
 export const ORGANISATION_STORAGE_KEY = "printix-organiser.organisation";
+
+/**
+ * Set by Sign out, cleared by the next sign-in (ADR-0086): while it is set the
+ * round trip asks auth.barrels.gd for a fresh credential (`prompt=login`), so the
+ * next person on a shared laptop cannot continue as the last. Not a secret.
+ */
+export const FRESH_SIGN_IN_KEY = "printix-organiser.fresh-sign-in";
 
 /** Renew this long before the access token ends, so no call starts with a dying token. */
 const RENEW_MARGIN_MS = 60_000;
@@ -119,6 +127,15 @@ export class OrganiserSession {
     return this.token !== null;
   }
 
+  /** Whether the next sign-in must show a fresh credential (set by Sign out). */
+  needsFreshCredential(): boolean {
+    try {
+      return this.storage?.getItem(FRESH_SIGN_IN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
   /** The signed-in person's email, once a sign-in or refresh has answered. */
   personEmail(): string | null {
     return this.person?.email ?? null;
@@ -169,6 +186,7 @@ export class OrganiserSession {
     this.person = { email: login.user.email };
     this.refreshMayBeLost = false;
     try {
+      this.storage?.removeItem(FRESH_SIGN_IN_KEY);
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
     } catch (error) {
       // The session still works in memory; only a reload would lose it.
@@ -220,6 +238,11 @@ export class OrganiserSession {
       reportError(error, "organiser-sign-out");
     } finally {
       this.clear();
+      try {
+        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+      } catch (error) {
+        reportError(error, "organiser-storage");
+      }
     }
   }
 

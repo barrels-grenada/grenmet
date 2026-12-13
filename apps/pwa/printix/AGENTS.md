@@ -45,7 +45,11 @@ that screen.
   nothing may appear or move at a live gate (`gate-console.test.tsx`,
   `pairing-screens.test.tsx`). A pwa-kit change changes every phone app: run the
   kit's tests too.
-- **Organiser** (`/organiser`, `src/organiser/`): the access token is in memory
+- **Organiser** (`/organiser`, `src/organiser/`): signs in at `auth.barrels.gd`
+  with PKCE (ADR-0086, #3753; public client `ticketing`, exact return address
+  `<origin>/organiser`, authenticator checked there, 12-hour cap kept, scope `app`).
+  The return address is scrubbed before any request and only this tab's own attempt
+  is redeemed. The access token is in memory
   only, the session token in `sessionStorage` (`printix-organiser.session`), nothing
   in `localStorage`, IndexedDB, the service worker cache or a URL. A refresh the
   server refuses ends the session; a lost refresh response also signs the person

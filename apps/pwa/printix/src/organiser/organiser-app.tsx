@@ -2,6 +2,13 @@ import type {
   TicketingEventPublic,
   TicketingOrganiserOrganisation,
 } from "@barrelsgd/api-client";
+import {
+  cleanCallbackUrl,
+  PENDING_KEY,
+  type PendingStorage,
+  readCallback,
+  startSignIn,
+} from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChooseOrganisation } from "@/organiser/choose-organisation";
 import { CreateEventScreen } from "@/organiser/create-event";
@@ -15,6 +22,12 @@ import {
   type EndReason,
   OrganiserSession,
 } from "@/organiser/session";
+import {
+  ORGANISER_APP,
+  redeemSignIn,
+  returnAddress,
+  signedOutAddress,
+} from "@/organiser/sign-in";
 import { SignInScreen } from "@/organiser/sign-in-screen";
 import { ALERT, PAGE } from "@/organiser/styles";
 
@@ -24,7 +37,11 @@ type View =
   | { readonly kind: "event"; readonly event: TicketingEventPublic };
 
 type Phase =
-  | { readonly kind: "signed-out"; readonly notice: string | null }
+  | {
+      readonly kind: "signed-out";
+      readonly notice: string | null;
+      readonly problem?: Problem | null;
+    }
   | {
       readonly kind: "choosing";
       readonly organisations: TicketingOrganiserOrganisation[] | null;
@@ -41,6 +58,21 @@ const SESSION_ENDED_NOTICE = problemMessage({ kind: "session-ended" });
 const DROPPED_NOTICE =
   "You were signed out because the connection dropped. Sign in again.";
 
+const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
+
+/** A storage that holds nothing: a return is still read and its address cleaned. */
+const NO_STORAGE: PendingStorage = {
+  getItem: () => null,
+  removeItem: () => undefined,
+  setItem: () => undefined,
+};
+
+/** Whether the address carries a sign-in return (`code` or `error`). */
+function hasReturnParams(): boolean {
+  const params = new URL(window.location.href).searchParams;
+  return params.has("code") || params.has("error");
+}
+
 function noticeFor(reason: EndReason): string {
   return reason === "dropped" ? DROPPED_NOTICE : SESSION_ENDED_NOTICE;
 }
@@ -48,13 +80,21 @@ function noticeFor(reason: EndReason): string {
 interface OrganiserAppProps {
   /** The API origin (VITE_API_URL). Empty means the build is not connected. */
   readonly apiOrigin: string;
+  /** The sign-in site's origin (VITE_AUTH_URL), where organisers sign in. */
+  readonly authOrigin: string;
+  /** Moves the browser to another address; tests replace it. */
+  readonly navigate?: (url: string) => void;
 }
 
 /**
  * The organiser screens at /organiser: sign in, choose an organisation, then
  * its events and each event's counts. Laptop first, and usable on a phone.
  */
-export function OrganiserApp({ apiOrigin }: OrganiserAppProps) {
+export function OrganiserApp({
+  apiOrigin,
+  authOrigin,
+  navigate = (url: string) => window.location.assign(url),
+}: OrganiserAppProps) {
   if (!apiOrigin) {
     return (
       <main className={PAGE}>
@@ -68,7 +108,13 @@ export function OrganiserApp({ apiOrigin }: OrganiserAppProps) {
       </main>
     );
   }
-  return <ConnectedOrganiser apiOrigin={apiOrigin} />;
+  return (
+    <ConnectedOrganiser
+      apiOrigin={apiOrigin}
+      authOrigin={authOrigin}
+      navigate={navigate}
+    />
+  );
 }
 
 /**
@@ -96,7 +142,15 @@ function startingPhase(
   };
 }
 
-function ConnectedOrganiser({ apiOrigin }: { readonly apiOrigin: string }) {
+function ConnectedOrganiser({
+  apiOrigin,
+  authOrigin,
+  navigate,
+}: {
+  readonly apiOrigin: string;
+  readonly authOrigin: string;
+  readonly navigate: (url: string) => void;
+}) {
   const [session] = useState(
     () =>
       new OrganiserSession({
@@ -132,16 +186,69 @@ function ConnectedOrganiser({ apiOrigin }: { readonly apiOrigin: string }) {
     }
   }, [session]);
 
-  // A reload keeps the session of this tab: renew it and look up the organisations.
+  // Start-up, once (React may run effects twice in development). A return from
+  // auth.barrels.gd is read first: the address is cleaned inside readCallback,
+  // before any request. A reload otherwise keeps the session of this tab: renew it
+  // and look up the organisations.
   useEffect(() => {
     if (started.current) {
       return;
     }
     started.current = true;
-    if (session.hasSession()) {
+    const attempt = browserSessionStorage();
+    // A pasted or stale `?code=` or `?error=` while signed in is ignored: the
+    // session stays, the address is cleaned, the attempt (if any) is dropped.
+    if (session.hasSession() && hasReturnParams()) {
+      window.history.replaceState(
+        null,
+        "",
+        cleanCallbackUrl(window.location.href)
+      );
+      attempt?.removeItem(PENDING_KEY);
+      enterOrganisations();
+      return;
+    }
+    const returned = readCallback(
+      window.location.href,
+      attempt ?? NO_STORAGE,
+      (url) => window.history.replaceState(null, "", url)
+    );
+    if (returned.kind === "code") {
+      setPhase({ kind: "choosing", organisations: null, problem: null });
+      redeemSignIn(session, apiOrigin, authOrigin, returned).then((outcome) => {
+        if (outcome.ok) {
+          enterOrganisations();
+        } else {
+          setPhase({
+            kind: "signed-out",
+            notice: null,
+            problem: outcome.problem,
+          });
+        }
+      });
+    } else if (returned.kind === "invalid") {
+      setPhase({ kind: "signed-out", notice: NOT_FINISHED_NOTICE });
+    } else if (session.hasSession()) {
       enterOrganisations();
     }
-  }, [session, enterOrganisations]);
+  }, [session, enterOrganisations, apiOrigin, authOrigin]);
+
+  async function beginSignIn() {
+    const attempt = browserSessionStorage();
+    if (!attempt) {
+      throw new Error("No storage for the sign-in attempt");
+    }
+    await startSignIn(
+      {
+        app: ORGANISER_APP,
+        authUrl: authOrigin,
+        freshCredential: session.needsFreshCredential(),
+        redirectUri: returnAddress(),
+      },
+      attempt,
+      navigate
+    );
+  }
 
   // The server ended the session (a refresh was refused): back to sign-in.
   useEffect(
@@ -154,8 +261,16 @@ function ConnectedOrganiser({ apiOrigin }: { readonly apiOrigin: string }) {
 
   const signOut = useCallback(async () => {
     await session.signOut();
+    // The screen leaves the signed-in view first, so Back from the next page
+    // cannot show the last organiser's events.
     setPhase({ kind: "signed-out", notice: null });
-  }, [session]);
+    // Online, go on to auth.barrels.gd, which offers to end this browser's Barrels
+    // account session too (ADR-0086). Offline, the fresh-credential flag set by
+    // `signOut` makes the next sign-in ask for one.
+    if (navigator.onLine) {
+      navigate(signedOutAddress(authOrigin));
+    }
+  }, [session, authOrigin, navigate]);
 
   const pick = useCallback(
     (
@@ -179,10 +294,8 @@ function ConnectedOrganiser({ apiOrigin }: { readonly apiOrigin: string }) {
     return (
       <SignInScreen
         notice={phase.notice}
-        onSignedIn={() => {
-          enterOrganisations();
-        }}
-        session={session}
+        onStart={beginSignIn}
+        problem={phase.problem}
       />
     );
   }

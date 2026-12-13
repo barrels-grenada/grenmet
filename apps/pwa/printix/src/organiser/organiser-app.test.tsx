@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrganiserApp } from "@/organiser/organiser-app";
-import { SESSION_STORAGE_KEY } from "@/organiser/session";
+import { FRESH_SIGN_IN_KEY, SESSION_STORAGE_KEY } from "@/organiser/session";
 import { ANALYTICS, SCANS, SUMMARY } from "@/test/fixtures";
 import {
   countCalls,
@@ -32,8 +32,11 @@ const NORTHERN_BUTTON = /Northern Markets/u;
 const NIGHT_MARKET_BUTTON = /Harbour Night Market/u;
 const CLOSED_LINE = /Grenada time · Closed/u;
 
-const START = "POST /api/v1/auth/apps/printix/email-code/start";
-const VERIFY = "POST /api/v1/auth/apps/printix/email-code/verify";
+const REDEEM = "POST /api/v1/auth/apps/ticketing/handoff/redeem";
+const PENDING_KEY = "barrels:sign-in:pending";
+const AUTH = "https://auth.example.test";
+const RE_HAS_CODE = /code=/u;
+const navigate = vi.fn();
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const LOGOUT = "POST /api/v1/auth/sessions/logout";
 const ORGS = "GET /api/v1/ticketing/me/organisations";
@@ -70,8 +73,7 @@ const EMPTY_PAGE = { items: [], total: 0, page: 1, size: 50 };
 /** The routes of a successful sign-in. Tests override what differs. */
 function signInRoutes(overrides: Routes = {}): Routes {
   return {
-    [START]: () => json(200, { message: "sent" }),
-    [VERIFY]: () =>
+    [REDEEM]: () =>
       json(
         200,
         loginBody({
@@ -106,197 +108,299 @@ function storedKeys(storage: Storage): string[] {
   );
 }
 
-/** Types the address and both codes, and presses the buttons, as a person would. */
-async function signIn(code = "123456", authenticatorCode = "654321") {
-  fireEvent.change(screen.getByLabelText("Email address"), {
-    target: { value: EMAIL },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Send the code" }));
-  await screen.findByLabelText("Code from the email");
-  fireEvent.change(screen.getByLabelText("Code from the email"), {
-    target: { value: code },
-  });
-  fireEvent.change(screen.getByLabelText("Code from your authenticator app"), {
-    target: { value: authenticatorCode },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+/** A sign-in attempt waiting for its return, as startSignIn leaves it. */
+function pendingAttempt(
+  state = "state-value-0123456789",
+  verifier = "v".repeat(43)
+) {
+  window.sessionStorage.setItem(
+    PENDING_KEY,
+    JSON.stringify({ state, verifier })
+  );
+  return { state, verifier };
+}
+
+function comeBackWith(query: string) {
+  window.history.replaceState(null, "", `/organiser${query}`);
+}
+
+/**
+ * Signs in as a person does: presses Sign in with Barrels, then comes back from
+ * auth.barrels.gd with the code that goes with this tab's own attempt.
+ */
+async function signIn() {
+  fireEvent.click(screen.getByRole("button", { name: "Sign in with Barrels" }));
+  await waitFor(() => expect(navigate).toHaveBeenCalled());
+  const { state } = JSON.parse(
+    window.sessionStorage.getItem(PENDING_KEY) ?? "{}"
+  );
+  cleanup();
+  comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+  render(
+    <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+  );
 }
 
 beforeEach(() => {
+  navigate.mockClear();
   window.sessionStorage.clear();
   window.localStorage.clear();
+  window.history.replaceState(null, "", "/organiser");
 });
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   window.sessionStorage.clear();
   window.localStorage.clear();
+  window.history.replaceState(null, "", "/");
 });
 
-describe("sign-in", () => {
-  it("asks for the emailed code and the authenticator code together, then offers the organisations", async () => {
+describe("sign-in at auth.barrels.gd", () => {
+  it("shows one button and no form, and calls nothing when no one is signed in", () => {
     const spy = routeFetch(signInRoutes());
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
 
     expect(
       screen.getByRole("heading", { name: "Printix organiser" })
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Sign in with your Barrels account.")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "First time? Accept your invitation and add an authenticator at auth.barrels.gd/security, then sign in here."
-      )
-    ).toBeInTheDocument();
-
-    await signIn();
-    await screen.findByRole("heading", { name: "Choose an organisation" });
-
-    expect(
-      screen.getByRole("button", { name: HARBOUR_BUTTON })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: NORTHERN_BUTTON })
-    ).toBeInTheDocument();
-
-    const verifyCall = spy.mock.calls.find(([request]) =>
-      request.url.endsWith("/email-code/verify")
-    );
-    expect(await verifyCall?.[0].json()).toEqual({
-      email: EMAIL,
-      code: "123456",
-      totp_code: "654321",
-    });
+    expect(screen.queryByLabelText("Email address")).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it("uses one-time-code autofill and numeric keyboards on both code fields", async () => {
-    routeFetch(signInRoutes());
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
-    await signIn("", "");
-    // The empty submit is refused locally; the fields are still there to fill.
-    const emailedField = await screen.findByLabelText("Code from the email");
-    const authenticatorField = screen.getByLabelText(
-      "Code from your authenticator app"
+  it("sends the browser to auth with a challenge and the exact return address, and nothing secret in the link", async () => {
+    // A tracking query on the page must not leak into the registered return address.
+    window.history.replaceState(null, "", "/organiser?utm_source=flyer");
+    const spy = routeFetch(signInRoutes());
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
     );
-    for (const field of [emailedField, authenticatorField]) {
-      expect(field).toHaveAttribute("autocomplete", "one-time-code");
-      expect(field).toHaveAttribute("inputmode", "numeric");
-    }
-    expect(
-      screen.getByText("Enter the 6-digit code from the email.")
-    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with Barrels" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.origin).toBe(AUTH);
+    expect(url.pathname).toBe("/continue");
+    expect(url.searchParams.get("app")).toBe("ticketing");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("code_challenge")).toHaveLength(43);
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      `${window.location.origin}/organiser`
+    );
+    expect(url.searchParams.has("prompt")).toBe(false);
+    const stored = JSON.parse(
+      window.sessionStorage.getItem(PENDING_KEY) ?? "{}"
+    );
+    expect(url.searchParams.get("state")).toBe(stored.state);
+    expect(url.toString()).not.toContain(stored.verifier);
+    expect(spy).not.toHaveBeenCalled();
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("redeems the code with the verifier, cleans the address first, then offers the organisations", async () => {
+    const { state, verifier } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    let addressWhenRedeeming = "unset";
+    let redeemBody: Record<string, unknown> = {};
+    const spy = routeFetch(
+      signInRoutes({
+        [REDEEM]: async (request) => {
+          addressWhenRedeeming = window.location.search;
+          redeemBody = (await request.json()) as Record<string, unknown>;
+          return json(
+            200,
+            loginBody({
+              sessionToken: SESSION_TOKEN,
+              accessToken: "access-ui",
+              email: EMAIL,
+            })
+          );
+        },
+      })
+    );
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
+
+    await screen.findByRole("heading", { name: "Choose an organisation" });
+    expect(addressWhenRedeeming).toBe("");
+    expect(window.location.href).not.toMatch(RE_HAS_CODE);
+    expect(redeemBody).toEqual({
+      code: "one-use-code-0123456789",
+      code_verifier: verifier,
+      redirect_uri: `${window.location.origin}/organiser`,
+      state,
+    });
+    expect(countCalls(spy, REDEEM)).toBe(1);
+    // The privileged rules hold: tab-only sessionStorage, nothing in localStorage.
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBe(
+      SESSION_TOKEN
+    );
+    expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
   });
 
   it("keeps everything in memory or sessionStorage: nothing is written to localStorage", async () => {
     routeFetch(signInRoutes());
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
     await screen.findByRole("heading", { name: "Choose an organisation" });
 
     expect(window.localStorage.length).toBe(0);
     expect(storedKeys(window.sessionStorage)).toEqual([SESSION_STORAGE_KEY]);
-    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBe(
-      SESSION_TOKEN
-    );
   });
 
-  it("says the authenticator code is wrong and clears only that field", async () => {
-    routeFetch(
-      signInRoutes({
-        [VERIFY]: () =>
-          json(400, {
-            detail: "Two-factor authentication code required or invalid",
-          }),
-      })
-    );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
-    await signIn();
+  // Someone sends a signed-in organiser a /continue link with their own challenge
+  // and this app's registered return address, so the browser lands here carrying a
+  // code nobody on this laptop asked for.
+  describe("a crafted sign-in link", () => {
+    it("cannot sign in a tab that never started a sign-in: no request, no session, address cleaned", async () => {
+      comeBackWith("?code=attacker-code-0123456789&state=attackers-state-0123");
+      const spy = routeFetch(signInRoutes());
+      render(
+        <OrganiserApp
+          apiOrigin={ORIGIN}
+          authOrigin={AUTH}
+          navigate={navigate}
+        />
+      );
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("That authenticator code is wrong.");
-    const authenticatorField = screen.getByLabelText(
-      "Code from your authenticator app"
-    );
-    expect(authenticatorField).toHaveValue("");
-    expect(authenticatorField).toHaveFocus();
-    expect(screen.getByLabelText("Code from the email")).toHaveValue("123456");
-  });
-
-  it("says the emailed code is wrong and sends the person back to that field", async () => {
-    routeFetch(
-      signInRoutes({
-        [VERIFY]: () =>
-          json(400, {
-            detail: "That code is wrong or has expired. Request a new one.",
-          }),
-      })
-    );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
-    await signIn();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "That email code is wrong or has expired."
-    );
-    expect(screen.getByLabelText("Code from the email")).toHaveFocus();
-    expect(screen.getByLabelText("Code from the email")).toHaveValue("");
-  });
-
-  it("says the account is not set up for Printix and asks Barrels to give access", async () => {
-    routeFetch(
-      signInRoutes({
-        [VERIFY]: () =>
-          json(403, { detail: "Ask the team to give you access to this app." }),
-      })
-    );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
-    await signIn();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This account is not set up for Printix yet. Ask Barrels to give you access."
-    );
-  });
-
-  it("gives rate limiting its own message when the code is requested", async () => {
-    routeFetch(
-      signInRoutes({
-        [START]: () =>
-          json(429, { error: "slow down" }, { "Retry-After": "300" }),
-      })
-    );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
-    fireEvent.change(screen.getByLabelText("Email address"), {
-      target: { value: EMAIL },
+      expect(
+        await screen.findByRole("button", { name: "Sign in with Barrels" })
+      ).toBeInTheDocument();
+      expect(spy).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("");
+      expect(window.sessionStorage.length).toBe(0);
     });
-    fireEvent.click(screen.getByRole("button", { name: "Send the code" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Too many attempts. Try again in 300 seconds."
-    );
+    it("cannot finish a different sign-in this tab started (state mismatch): no request, attempt dropped", async () => {
+      pendingAttempt();
+      comeBackWith("?code=attacker-code-0123456789&state=attackers-state-0123");
+      const spy = routeFetch(signInRoutes());
+      render(
+        <OrganiserApp
+          apiOrigin={ORIGIN}
+          authOrigin={AUTH}
+          navigate={navigate}
+        />
+      );
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "That sign-in did not finish"
+      );
+      expect(spy).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("");
+      expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
+    });
+
+    it("cannot replace the session of an organiser who is already signed in", async () => {
+      window.sessionStorage.setItem(SESSION_STORAGE_KEY, "u".repeat(43));
+      const attempt = pendingAttempt();
+      comeBackWith(`?code=attacker-code-0123456789&state=${attempt.state}`);
+      const spy = routeFetch(signInRoutes());
+      render(
+        <OrganiserApp
+          apiOrigin={ORIGIN}
+          authOrigin={AUTH}
+          navigate={navigate}
+        />
+      );
+
+      await screen.findByRole("heading", { name: "Choose an organisation" });
+      expect(countCalls(spy, REDEEM)).toBe(0);
+      expect(window.location.search).toBe("");
+      expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
+    });
+
+    it("also cleans an error return, with no request", async () => {
+      pendingAttempt();
+      comeBackWith("?error=access_denied&state=state-value-0123456789");
+      const spy = routeFetch(signInRoutes());
+      render(
+        <OrganiserApp
+          apiOrigin={ORIGIN}
+          authOrigin={AUTH}
+          navigate={navigate}
+        />
+      );
+      await screen.findByRole("button", { name: "Sign in with Barrels" });
+      expect(spy).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("");
+    });
   });
 
-  it("names the no-signal case on screen instead of failing silently", async () => {
-    routeFetch(signInRoutes());
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => Promise.reject(new TypeError("Failed to fetch")))
+  it("goes back to sign-in with a plain sentence when the code was refused", async () => {
+    const { state } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    routeFetch(
+      signInRoutes({ [REDEEM]: () => json(400, { detail: "expired" }) })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
-    fireEvent.change(screen.getByLabelText("Email address"), {
-      target: { value: EMAIL },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send the code" }));
-
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "No signal. Organiser screens need a connection"
+      "did not finish or has expired"
     );
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("says the account has no access when the redeem is refused with 403 (no authenticator checked, or no role)", async () => {
+    const { state } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    routeFetch(
+      signInRoutes({ [REDEEM]: () => json(403, { detail: "No access" }) })
+    );
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You do not have access"
+    );
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("asks auth for a fresh credential (prompt=login) after Sign out, until the next sign-in lands", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    routeFetch(signInRoutes({ [ORGS]: () => json(200, [HARBOUR]) }));
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
+    await signIn();
+    await screen.findByText(EVENTS_SHOWN);
+    navigate.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign in with Barrels" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.searchParams.get("prompt")).toBe("login");
+    expect(window.sessionStorage.getItem(FRESH_SIGN_IN_KEY)).toBe("1");
+
+    // The return signs in and clears the flag.
+    const { state } = JSON.parse(
+      window.sessionStorage.getItem(PENDING_KEY) ?? "{}"
+    );
+    cleanup();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
+    await screen.findByText(EVENTS_SHOWN);
+    expect(window.sessionStorage.getItem(FRESH_SIGN_IN_KEY)).toBeNull();
   });
 
   it("is not connected when the build has no API address, and calls nothing", () => {
     const spy = routeFetch({});
-    render(<OrganiserApp apiOrigin="" />);
+    render(<OrganiserApp apiOrigin="" authOrigin={AUTH} navigate={navigate} />);
     expect(screen.getByRole("alert")).toHaveTextContent(
       "not connected to their server"
     );
@@ -312,7 +416,9 @@ describe("choosing an organisation", () => {
         [EVENTS]: () => json(200, EMPTY_PAGE),
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
 
     expect(await screen.findByText(NO_EVENTS)).toBeInTheDocument();
@@ -330,7 +436,9 @@ describe("choosing an organisation", () => {
 
   it("says there is no Printix role when the person has no organisation", async () => {
     routeFetch(signInRoutes({ [ORGS]: () => json(200, []) }));
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
 
     expect(await screen.findByText(NO_ROLE)).toBeInTheDocument();
@@ -338,7 +446,9 @@ describe("choosing an organisation", () => {
 
   it("shows a picker with several organisations, and remembers the choice for this tab", async () => {
     const spy = routeFetch(signInRoutes());
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
 
     const picker = await screen.findByRole("region", {
@@ -357,7 +467,9 @@ describe("choosing an organisation", () => {
 
   it("sends the organisation header with each event call, and the bearer token", async () => {
     const spy = routeFetch(signInRoutes());
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
     fireEvent.click(
       await screen.findByRole("button", { name: NORTHERN_BUTTON })
@@ -375,7 +487,9 @@ describe("choosing an organisation", () => {
 describe("events and counts", () => {
   it("lists events with their date and open or closed state, and opens one", async () => {
     routeFetch(signInRoutes({ [ORGS]: () => json(200, [HARBOUR]) }));
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
 
     const row = await screen.findByRole("button", {
@@ -397,7 +511,9 @@ describe("events and counts", () => {
     const spy = routeFetch(
       signInRoutes({ [ORGS]: () => json(200, [HARBOUR]) })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
     fireEvent.click(
       await screen.findByRole("button", { name: NIGHT_MARKET_BUTTON })
@@ -415,7 +531,9 @@ describe("events and counts", () => {
     const spy = routeFetch(
       signInRoutes({ [ORGS]: () => json(200, [HARBOUR]) })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
     fireEvent.click(
       await screen.findByRole("button", { name: NIGHT_MARKET_BUTTON })
@@ -441,7 +559,9 @@ describe("events and counts", () => {
         },
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
     fireEvent.click(
       await screen.findByRole("button", { name: NIGHT_MARKET_BUTTON })
@@ -461,7 +581,9 @@ describe("a reload and the session", () => {
   it("renews a stored session on reload and goes straight to the organisations", async () => {
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, SESSION_TOKEN);
     routeFetch(signInRoutes());
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
 
     expect(
       await screen.findByRole("heading", { name: "Choose an organisation" })
@@ -479,7 +601,9 @@ describe("a reload and the session", () => {
         [REFRESH]: () => json(401, { detail: "Invalid or expired session" }),
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
 
     expect(
       await screen.findByText("Your session has ended. Sign in again.")
@@ -494,16 +618,26 @@ describe("a reload and the session", () => {
     const spy = routeFetch(
       signInRoutes({ [ORGS]: () => json(200, [HARBOUR]) })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
     await screen.findByText(EVENTS_SHOWN);
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(
-      await screen.findByText("Sign in with your Barrels account.")
+      await screen.findByRole("button", { name: "Sign in with Barrels" })
     ).toBeInTheDocument();
     expect(countCalls(spy, LOGOUT)).toBe(1);
-    expect(window.sessionStorage.length).toBe(0);
+    // Online, Sign out goes on to auth.barrels.gd, which can end the Barrels
+    // account session in this browser too.
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(2));
+    const url = new URL(navigate.mock.calls.at(-1)?.[0] as string);
+    expect(url.origin).toBe(AUTH);
+    expect(url.pathname).toBe("/signed-out");
+    expect(url.searchParams.get("app")).toBe("ticketing");
+    // Only the not-secret flag stays, so the next sign-in asks for a fresh credential.
+    expect(storedKeys(window.sessionStorage)).toEqual([FRESH_SIGN_IN_KEY]);
     expect(window.localStorage.length).toBe(0);
   });
 });
@@ -526,7 +660,9 @@ describe("review fixes: refresh loss, second 401, pages, status and pauses", () 
         },
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
 
     // The first answer never arrived: the screen offers a retry.
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
@@ -546,7 +682,9 @@ describe("review fixes: refresh loss, second 401, pages, status and pauses", () 
         [ORGS]: () => json(401, { detail: "Could not validate credentials" }),
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
 
     expect(
       await screen.findByText("Your session has ended. Sign in again.")
@@ -572,7 +710,9 @@ describe("review fixes: refresh loss, second 401, pages, status and pauses", () 
               }),
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
     await screen.findByRole("button", { name: NIGHT_MARKET_BUTTON });
 
@@ -595,7 +735,9 @@ describe("review fixes: refresh loss, second 401, pages, status and pauses", () 
           }),
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
     await signIn();
     fireEvent.click(
       await screen.findByRole("button", { name: NIGHT_MARKET_BUTTON })
@@ -619,7 +761,13 @@ describe("review fixes: refresh loss, second 401, pages, status and pauses", () 
       })
     );
     try {
-      render(<OrganiserApp apiOrigin={ORIGIN} />);
+      render(
+        <OrganiserApp
+          apiOrigin={ORIGIN}
+          authOrigin={AUTH}
+          navigate={navigate}
+        />
+      );
       await signIn();
       fireEvent.click(
         await screen.findByRole("button", { name: NIGHT_MARKET_BUTTON })

@@ -92,9 +92,45 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
+/**
+ * True when Next's router (not a browser navigation) is asking: the `RSC`
+ * header (soft navigation, prefetch) or the `_rsc` query parameter.
+ */
+function isClientFetch(request: NextRequest): boolean {
+  return request.headers.has("rsc") || request.nextUrl.searchParams.has("_rsc");
+}
+
+/**
+ * A client fetch of an address that ends in a redirect to another origin
+ * (auth.barrels.gd, or the CAP desk after the cutover) gets a plain, non-RSC
+ * answer. Next's router then loads the address as a full page, so the
+ * cross-origin hop is a navigation and connect-src never sees it. Same fix as
+ * bookings (#2611); GRENMET-PRODUCTION-1S, #2348.
+ */
+function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
+  const crossOrigin =
+    path === "/signin" ||
+    path === "/auth/start" ||
+    capDeskDestination(path, getCapDeskCutoverUrl()) !== null;
+  if (!(crossOrigin && isClientFetch(request))) {
+    return null;
+  }
+  return new NextResponse("Load this address as a full page.", {
+    status: 200,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "text/plain; charset=utf-8",
+    },
+  });
+}
+
 function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   const { pathname, search } = request.nextUrl;
   const path = pathname === "" ? "/" : pathname;
+  const fullPage = fullPageOnly(request, path);
+  if (fullPage) {
+    return fullPage;
+  }
   const desk = capDeskDestination(path, getCapDeskCutoverUrl());
   if (desk) {
     desk.search = search;

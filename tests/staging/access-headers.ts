@@ -203,7 +203,60 @@ export interface BrowserCookie {
 }
 
 const INTEGER = /^-?\d+$/u;
+const LEADING_DOT = /^\./u;
 const SAME_SITE = { strict: "Strict", lax: "Lax", none: "None" } as const;
+
+type CookieDraft = {
+  -readonly [K in keyof BrowserCookie]: BrowserCookie[K];
+};
+
+interface ParsedCookie {
+  cookie: CookieDraft;
+  domain?: string;
+  path?: string;
+}
+
+/** Applies one Set-Cookie attribute to the cookie being built. */
+function applyAttribute(
+  state: ParsedCookie,
+  key: string,
+  value: string,
+  now: number
+): ParsedCookie {
+  const { cookie } = state;
+  if (key === "domain" && value) return { ...state, domain: value };
+  if (key === "path" && value.startsWith("/")) return { ...state, path: value };
+  if (key === "secure")
+    return { ...state, cookie: { ...cookie, secure: true } };
+  if (key === "httponly") {
+    return { ...state, cookie: { ...cookie, httpOnly: true } };
+  }
+  if (key === "samesite" && value.toLowerCase() in SAME_SITE) {
+    const sameSite = SAME_SITE[value.toLowerCase() as keyof typeof SAME_SITE];
+    return { ...state, cookie: { ...cookie, sameSite } };
+  }
+  if (key === "max-age" && INTEGER.test(value)) {
+    const expires = Math.floor(now / 1000) + Number(value);
+    return { ...state, cookie: { ...cookie, expires } };
+  }
+  if (key === "expires" && cookie.expires === undefined) {
+    const time = Date.parse(value);
+    if (!Number.isNaN(time)) {
+      return {
+        ...state,
+        cookie: { ...cookie, expires: Math.floor(time / 1000) },
+      };
+    }
+  }
+  return state;
+}
+
+/** True when a Domain is the request host or a parent of it, as a browser requires. */
+function domainMatchesHost(domain: string, requestUrl: string): boolean {
+  const host = new URL(requestUrl).hostname;
+  const bare = domain.replace(LEADING_DOT, "").toLowerCase();
+  return (host === bare || host.endsWith(`.${bare}`)) && bare.includes(".");
+}
 
 /**
  * Parses one Set-Cookie value for `requestUrl`. A cookie with no Domain
@@ -217,46 +270,19 @@ export function parseSetCookie(
   const [pair, ...attributes] = header.split(";").map((part) => part.trim());
   const equals = pair?.indexOf("=") ?? -1;
   if (!pair || equals <= 0) return null;
-  let cookie: {
-    -readonly [K in keyof BrowserCookie]: BrowserCookie[K];
-  } = {
-    name: pair.slice(0, equals),
-    value: pair.slice(equals + 1),
+  let state: ParsedCookie = {
+    cookie: { name: pair.slice(0, equals), value: pair.slice(equals + 1) },
   };
-  let domain: string | undefined;
-  let path: string | undefined;
   for (const attribute of attributes) {
     const index = attribute.indexOf("=");
     const key = (index < 0 ? attribute : attribute.slice(0, index))
       .trim()
       .toLowerCase();
     const value = index < 0 ? "" : attribute.slice(index + 1).trim();
-    if (key === "domain" && value) domain = value;
-    else if (key === "path" && value.startsWith("/")) path = value;
-    else if (key === "secure") cookie = { ...cookie, secure: true };
-    else if (key === "httponly") cookie = { ...cookie, httpOnly: true };
-    else if (key === "samesite" && value.toLowerCase() in SAME_SITE) {
-      cookie = {
-        ...cookie,
-        sameSite: SAME_SITE[value.toLowerCase() as keyof typeof SAME_SITE],
-      };
-    } else if (key === "max-age" && INTEGER.test(value)) {
-      cookie = { ...cookie, expires: Math.floor(now / 1000) + Number(value) };
-    } else if (key === "expires" && cookie.expires === undefined) {
-      const time = Date.parse(value);
-      if (!Number.isNaN(time)) {
-        cookie = { ...cookie, expires: Math.floor(time / 1000) };
-      }
-    }
+    state = applyAttribute(state, key, value, now);
   }
-  // A Domain must be the request host or a parent of it, as a browser requires.
-  if (domain) {
-    const host = new URL(requestUrl).hostname;
-    const bare = domain.replace(/^\./u, "").toLowerCase();
-    if (!((host === bare || host.endsWith("." + bare)) && bare.includes("."))) {
-      return null;
-    }
-  }
+  const { cookie, domain, path } = state;
+  if (domain && !domainMatchesHost(domain, requestUrl)) return null;
   // No Domain attribute means host-only: a domain without a leading dot.
   return {
     ...cookie,

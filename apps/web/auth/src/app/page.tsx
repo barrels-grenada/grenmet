@@ -135,6 +135,101 @@ export async function generateMetadata({
   return { title: appLabel ? `Sign in to ${appLabel}` : "Sign in" };
 }
 
+interface ScreenProps {
+  iconKey: ReturnType<typeof frontDoorKey>;
+  notice: string | null;
+  requestedApp: string | null;
+  returnTo: Route | null;
+}
+
+function NoticeBanner({ notice }: { notice: string | null }) {
+  if (!notice) return null;
+  return (
+    <div
+      className="border-border bg-muted text-foreground rounded-lg border px-4 py-3 text-sm"
+      role="status"
+    >
+      {notice}
+    </div>
+  );
+}
+
+function PasswordScreen({
+  heading,
+  iconKey,
+  notice,
+  reauthenticating,
+  requestedApp,
+  returnTo,
+}: ScreenProps & { heading: string; reauthenticating: boolean }) {
+  return (
+    <AuthShell>
+      {iconKey ? <AppIdentity appKey={iconKey} /> : null}
+      <AuthHeading title={heading}>
+        Use your email and password, or continue with Google.
+      </AuthHeading>
+      <NoticeBanner notice={notice} />
+      <SignInForm
+        appName={requestedApp}
+        codeHref={
+          // On a reauthentication step the link keeps `reauth`, or the existing
+          // session would send the person straight back to /continue.
+          reauthenticating
+            ? signInPath("/", {
+                app: requestedApp,
+                method: "code",
+                reauth: true,
+                returnTo,
+              })
+            : signInPath("/", { app: requestedApp, returnTo })
+        }
+        returnTo={returnTo}
+      />
+      {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
+    </AuthShell>
+  );
+}
+
+// One screen for a new and a returning person: the same emailed code signs
+// in or creates the account, so nothing here depends on which it is.
+function CodeScreen({
+  heading,
+  iconKey,
+  notice,
+  reauthenticating,
+  requestedApp,
+  returnTo,
+}: ScreenProps & {
+  heading: string;
+  reauthenticating: boolean;
+}) {
+  return (
+    <AuthShell>
+      {iconKey ? <AppIdentity appKey={iconKey} /> : null}
+      <AuthHeading title={heading}>
+        Enter your email and we’ll send you a 6-digit code. It works whether you
+        are new or have an account. No password needed.
+      </AuthHeading>
+
+      <NoticeBanner notice={notice} />
+
+      <EmailCodeForm returnTo={returnTo} />
+      <PasskeySignIn returnTo={returnTo} />
+      <OrDivider />
+      <GoogleSignInLink returnTo={returnTo} />
+      <MoreWaysToSignIn
+        passwordHref={signInPath("/", {
+          app: requestedApp,
+          method: "password",
+          reauth: reauthenticating,
+          returnTo,
+        })}
+      />
+      {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
+    </AuthShell>
+  );
+}
+
 export default async function Home({ searchParams }: PageProps) {
   noStore();
 
@@ -186,74 +281,22 @@ export default async function Home({ searchParams }: PageProps) {
     ? `Sign in to ${appLabel}`
     : "Sign in to your account";
 
+  const screen = { iconKey, notice, requestedApp, returnTo };
   if (passwordMode) {
     return (
-      <AuthShell>
-        {iconKey ? <AppIdentity appKey={iconKey} /> : null}
-        <AuthHeading title={heading}>
-          Use your email and password, or continue with Google.
-        </AuthHeading>
-        {notice ? (
-          <div
-            className="border-border bg-muted text-foreground rounded-lg border px-4 py-3 text-sm"
-            role="status"
-          >
-            {notice}
-          </div>
-        ) : null}
-        <SignInForm
-          appName={requestedApp}
-          codeHref={
-            // On a reauthentication step the link keeps `reauth`, or the existing
-            // session would send the person straight back to /continue.
-            reauthenticating
-              ? signInPath("/", {
-                  app: requestedApp,
-                  method: "code",
-                  reauth: true,
-                  returnTo,
-                })
-              : signInPath("/", { app: requestedApp, returnTo })
-          }
-          returnTo={returnTo}
-        />
-        {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
-      </AuthShell>
+      <PasswordScreen
+        {...screen}
+        heading={heading}
+        reauthenticating={reauthenticating}
+      />
     );
   }
 
-  // One screen for a new and a returning person: the same emailed code signs
-  // in or creates the account, so nothing here depends on which it is.
   return (
-    <AuthShell>
-      {iconKey ? <AppIdentity appKey={iconKey} /> : null}
-      <AuthHeading title={await codeFirstHeading(appLabel, handoffApp)}>
-        Enter your email and we’ll send you a 6-digit code. It works whether you
-        are new or have an account. No password needed.
-      </AuthHeading>
-
-      {notice ? (
-        <div
-          className="border-border bg-muted text-foreground rounded-lg border px-4 py-3 text-sm"
-          role="status"
-        >
-          {notice}
-        </div>
-      ) : null}
-
-      <EmailCodeForm returnTo={returnTo} />
-      <PasskeySignIn returnTo={returnTo} />
-      <OrDivider />
-      <GoogleSignInLink returnTo={returnTo} />
-      <MoreWaysToSignIn
-        passwordHref={signInPath("/", {
-          app: requestedApp,
-          method: "password",
-          reauth: reauthenticating,
-          returnTo,
-        })}
-      />
-      {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
-    </AuthShell>
+    <CodeScreen
+      {...screen}
+      heading={await codeFirstHeading(appLabel, handoffApp)}
+      reauthenticating={reauthenticating}
+    />
   );
 }

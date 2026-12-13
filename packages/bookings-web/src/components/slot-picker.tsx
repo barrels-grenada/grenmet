@@ -66,6 +66,408 @@ const NETWORK_MESSAGE =
 /** How often an open page checks whether the business's day has turned over. */
 const ROLLOVER_CHECK_MS = 60_000;
 
+interface DayEntry {
+  day: string;
+  slots: SlotList["slots"];
+}
+
+/** A day the picker may offer: from today on, inside the 14-day window. */
+function isOfferable(
+  candidate: string,
+  today: string | null,
+  windowStart: string | null
+): boolean {
+  if (today === null || windowStart === null) {
+    return false;
+  }
+  const windowEnd = addDays(windowStart, WINDOW_DAYS - 1);
+  return (
+    candidate >= today && candidate >= windowStart && candidate <= windowEnd
+  );
+}
+
+/**
+ * The days to list as chips: the open ones, or with the waitlist on (and times
+ * loaded), every offerable day of the window.
+ */
+function listChipDays(
+  openDays: DayEntry[],
+  windowStart: string | null,
+  today: string | null,
+  showAllDays: boolean
+): { day: string; noTimes: boolean }[] {
+  if (!(showAllDays && windowStart)) {
+    return openDays.map((entry) => ({ day: entry.day, noTimes: false }));
+  }
+  return Array.from({ length: WINDOW_DAYS }, (_, i) => addDays(windowStart, i))
+    .filter((candidate) => isOfferable(candidate, today, windowStart))
+    .map((listed) => ({
+      day: listed,
+      noTimes: !openDays.some((entry) => entry.day === listed),
+    }));
+}
+
+/**
+ * The no-times panel's day: the chosen day when it is offerable and has no time;
+ * with nothing open at all, the first listed day, which is the checked chip.
+ */
+function pickNoTimesDay(
+  chosenDay: string | null,
+  openDays: DayEntry[],
+  offerable: (candidate: string) => boolean,
+  firstListed: string | null
+): string | null {
+  let candidate: string | null = null;
+  if (chosenDay && offerable(chosenDay)) {
+    candidate = chosenDay;
+  } else if (openDays.length === 0) {
+    candidate = firstListed;
+  }
+  if (!candidate || openDays.some((entry) => entry.day === candidate)) {
+    return null;
+  }
+  return candidate;
+}
+
+/** What a turn of the business's day clears: the chosen day (and time), only a time, or nothing. */
+function rolloverClears(
+  chosenDay: string | null,
+  pickedTime: string | null,
+  now: string,
+  timeZone: string
+): "day" | "time" | null {
+  if (chosenDay && chosenDay < now) {
+    return "day";
+  }
+  // A time picked under the default day (no day chosen) is checked by
+  // its own start, so it cannot outlive midnight either.
+  if (pickedTime && localDay(new Date(pickedTime), timeZone) < now) {
+    return "time";
+  }
+  return null;
+}
+
+/**
+ * The results block's height once times have arrived. Held while the next
+ * window loads, so the page below does not jump up and back down.
+ */
+function useHeldHeight(measurable: boolean) {
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [heldHeight, setHeldHeight] = useState<number | null>(null);
+  const measurableRef = useRef(measurable);
+  measurableRef.current = measurable;
+  useLayoutEffect(() => {
+    if (measurable && resultsRef.current) {
+      setHeldHeight(resultsRef.current.offsetHeight);
+    }
+  });
+  // Chips re-wrap when the viewport changes (rotation): measure again, but
+  // only while the block shows real results, never while it is being held.
+  useEffect(() => {
+    const remeasure = () => {
+      if (measurableRef.current && resultsRef.current) {
+        setHeldHeight(resultsRef.current.offsetHeight);
+      }
+    };
+    window.addEventListener("resize", remeasure);
+    return () => window.removeEventListener("resize", remeasure);
+  }, []);
+  return { heldHeight, resultsRef };
+}
+
+/** Fetches the window whenever a (fresh) request is set; a stale answer is dropped. */
+function useWindowLoader(
+  request: { start: string } | null,
+  loadRef: { current: SlotPickerProps["load"] },
+  setLoaded: (next: Loaded) => void
+) {
+  useEffect(() => {
+    if (!request) {
+      return;
+    }
+    let stale = false;
+    setLoaded({ state: "loading" });
+    loadRef
+      .current(request.start)
+      .then((outcome) => {
+        if (!stale) {
+          setLoaded(loadedFrom(outcome));
+        }
+      })
+      .catch(() => {
+        if (!stale) {
+          setLoaded({ state: "error", message: NETWORK_MESSAGE });
+        }
+      });
+    return () => {
+      stale = true;
+    };
+  }, [request, loadRef, setLoaded]);
+}
+
+/** The checked day chip: the chosen day when listed, else the first fallback. */
+function pickActiveDay(
+  chosenDay: string | null,
+  chipDays: { day: string }[],
+  firstWithSlots: string | null,
+  firstListedFallback: string | null
+): string | null {
+  if (chosenDay && chipDays.some((entry) => entry.day === chosenDay)) {
+    return chosenDay;
+  }
+  return firstWithSlots ?? firstListedFallback;
+}
+
+/** True when a fresh list no longer holds the chosen time (taken, or no longer fits). */
+function isTimeGone(loaded: Loaded, value: string | null): boolean {
+  return (
+    loaded.state === "ready" &&
+    Boolean(value) &&
+    !loaded.list.slots.some((slot) => slot.starts_at === value)
+  );
+}
+
+/** Earlier dates stop at today: a window never starts before it. */
+function movedWindowStart(
+  windowStart: string,
+  by: number,
+  today: string | null
+): string {
+  const moved = addDays(windowStart, by * WINDOW_DAYS);
+  return today && moved < today ? today : moved;
+}
+
+function windowRangeLabel(windowStart: string | null): string {
+  if (!windowStart) {
+    return "";
+  }
+  return `${formatDay(windowStart)} to ${formatDay(addDays(windowStart, WINDOW_DAYS - 1))}`;
+}
+
+function loadedFrom(outcome: Outcome<SlotList>): Loaded {
+  return outcome.ok
+    ? { state: "ready", list: outcome.data }
+    : { state: "error", message: outcome.message };
+}
+
+function SlotsNav({
+  canGoBack,
+  onMove,
+  rangeLabel,
+}: {
+  canGoBack: boolean;
+  onMove: (by: number) => void;
+  rangeLabel: string;
+}) {
+  return (
+    <div className="slots-nav">
+      <button
+        aria-label="Earlier dates"
+        className="btn btn-small slots-nav-button"
+        disabled={!canGoBack}
+        onClick={() => onMove(-1)}
+        type="button"
+      >
+        <span aria-hidden="true" className="slots-nav-arrow">
+          ‹
+        </span>
+        <span aria-hidden="true">
+          Earlier<span className="slots-nav-long"> dates</span>
+        </span>
+      </button>
+      {/* Announced when Earlier or Later dates changes the window. */}
+      <span aria-live="polite" className="muted">
+        {rangeLabel}
+      </span>
+      <button
+        aria-label="Later dates"
+        className="btn btn-small slots-nav-button"
+        onClick={() => onMove(1)}
+        type="button"
+      >
+        <span aria-hidden="true">
+          Later<span className="slots-nav-long"> dates</span>
+        </span>
+        <span aria-hidden="true" className="slots-nav-arrow">
+          ›
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function SlotsStatus({
+  empty,
+  loaded,
+  onRetry,
+}: {
+  empty: boolean;
+  loaded: Loaded;
+  onRetry: () => void;
+}) {
+  return (
+    <>
+      <p aria-live="polite" className="muted slots-status" role="status">
+        {loaded.state === "loading" && "Loading times…"}
+        {empty && "No times are open on these dates. Try later dates."}
+      </p>
+
+      {loaded.state === "error" && (
+        <div className="notice notice-error" role="alert">
+          <p>{loaded.message}</p>
+          <button className="btn btn-small" onClick={onRetry} type="button">
+            Try again
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function DayChips({
+  activeDay,
+  chipDays,
+  name,
+  onPick,
+}: {
+  activeDay: string | null;
+  chipDays: { day: string; noTimes: boolean }[];
+  name: string;
+  onPick: (day: string) => void;
+}) {
+  return (
+    <fieldset className="chips">
+      <legend>Day</legend>
+      {chipDays.map((entry) => (
+        <label className="chip" key={entry.day}>
+          <input
+            checked={entry.day === activeDay}
+            name={name}
+            onChange={() => onPick(entry.day)}
+            type="radio"
+            value={entry.day}
+          />
+          <span>{formatDay(entry.day)}</span>
+          {entry.noTimes ? (
+            // One text node: the accessible name is the visible text
+            // ("<day> No times, join the waitlist"), as WCAG 2.5.3 asks.
+            <span className="muted">{" No times, join the waitlist"}</span>
+          ) : null}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function TimeChips({
+  name,
+  onPick,
+  timeZone,
+  times,
+  value,
+}: {
+  name: string;
+  onPick: (startsAt: string) => void;
+  timeZone: string;
+  times: SlotList["slots"];
+  value: string | null;
+}) {
+  return (
+    <fieldset className="chips">
+      <legend>Time</legend>
+      {times.map((slot) => (
+        <label className="chip" key={slot.starts_at}>
+          <input
+            checked={slot.starts_at === value}
+            name={name}
+            onChange={() => onPick(slot.starts_at)}
+            type="radio"
+            value={slot.starts_at}
+          />
+          <span>{formatTime(slot.starts_at, timeZone)}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+interface RolloverArgs {
+  dayRef: { current: string | null };
+  onChangeRef: { current: (startsAt: string | null) => void };
+  onDayChangeRef: { current: ((day: string | null) => void) | undefined };
+  setDay: (day: string | null) => void;
+  setRequest: (
+    update: (current: { start: string } | null) => { start: string } | null
+  ) => void;
+  setToday: (today: string) => void;
+  timeZone: string;
+  todayRef: { current: string | null };
+  valueRef: { current: string | null };
+}
+
+/**
+ * The business's day turns over while the page stays open (#2250): "today"
+ * moves on, a window that now starts in the past moves to today (and
+ * reloads), and a chosen day now in the past is cleared, with its time. A
+ * later window and a later chosen day stay as they are. Background tabs hold
+ * timers back, so coming back into view checks at once too.
+ */
+function useDayRollover({
+  dayRef,
+  onChangeRef,
+  onDayChangeRef,
+  setDay,
+  setRequest,
+  setToday,
+  timeZone,
+  todayRef,
+  valueRef,
+}: RolloverArgs) {
+  useEffect(() => {
+    const check = () => {
+      const previous = todayRef.current;
+      const now = localDay(new Date(), timeZone);
+      if (previous === null || now === previous) {
+        return;
+      }
+      todayRef.current = now;
+      setToday(now);
+      setRequest((current) =>
+        current && current.start < now ? { start: now } : current
+      );
+      const clears = rolloverClears(
+        dayRef.current,
+        valueRef.current,
+        now,
+        timeZone
+      );
+      if (clears === "day") {
+        setDay(null);
+        onDayChangeRef.current?.(null);
+      }
+      if (clears) {
+        onChangeRef.current(null);
+      }
+    };
+    const timer = setInterval(check, ROLLOVER_CHECK_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [
+    dayRef,
+    onChangeRef,
+    onDayChangeRef,
+    setDay,
+    setRequest,
+    setToday,
+    timeZone,
+    todayRef,
+    valueRef,
+  ]);
+}
+
 /** Day then time picker over the availability endpoint, 14 days at a time. */
 export function SlotPicker({
   initialDay = null,
@@ -100,10 +502,6 @@ export function SlotPicker({
   valueRef.current = value;
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
-  // The results block's height once times have arrived. Held while the next
-  // window loads, so the page below does not jump up and back down.
-  const resultsRef = useRef<HTMLDivElement>(null);
-  const [heldHeight, setHeldHeight] = useState<number | null>(null);
   const onBusyRef = useRef(onBusyChange);
   onBusyRef.current = onBusyChange;
   useEffect(() => {
@@ -123,44 +521,17 @@ export function SlotPicker({
     });
   }, [timeZone]);
 
-  // The business's day turns over while the page stays open (#2250): "today"
-  // moves on, a window that now starts in the past moves to today (and
-  // reloads), and a chosen day now in the past is cleared, with its time. A
-  // later window and a later chosen day stay as they are. Background tabs hold
-  // timers back, so coming back into view checks at once too.
-  useEffect(() => {
-    const check = () => {
-      const previous = todayRef.current;
-      const now = localDay(new Date(), timeZone);
-      if (previous === null || now === previous) {
-        return;
-      }
-      todayRef.current = now;
-      setToday(now);
-      setRequest((current) =>
-        current && current.start < now ? { start: now } : current
-      );
-      const chosen = dayRef.current;
-      if (chosen && chosen < now) {
-        setDay(null);
-        onDayChangeRef.current?.(null);
-        onChangeRef.current(null);
-        return;
-      }
-      // A time picked under the default day (no day chosen) is checked by
-      // its own start, so it cannot outlive midnight either.
-      const picked = valueRef.current;
-      if (picked && localDay(new Date(picked), timeZone) < now) {
-        onChangeRef.current(null);
-      }
-    };
-    const timer = setInterval(check, ROLLOVER_CHECK_MS);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [timeZone]);
+  useDayRollover({
+    dayRef,
+    onChangeRef,
+    onDayChangeRef,
+    setDay,
+    setRequest,
+    setToday,
+    timeZone,
+    todayRef,
+    valueRef,
+  });
 
   // The parent bumps reloadKey after a slot was taken: refetch this window.
   const lastReload = useRef(reloadKey);
@@ -171,96 +542,42 @@ export function SlotPicker({
     }
   }, [reloadKey]);
 
-  useEffect(() => {
-    if (!request) {
-      return;
-    }
-    let stale = false;
-    setLoaded({ state: "loading" });
-    loadRef
-      .current(request.start)
-      .then((outcome) => {
-        if (stale) {
-          return;
-        }
-        if (outcome.ok) {
-          setLoaded({ state: "ready", list: outcome.data });
-        } else {
-          setLoaded({ state: "error", message: outcome.message });
-        }
-      })
-      .catch(() => {
-        if (!stale) {
-          setLoaded({ state: "error", message: NETWORK_MESSAGE });
-        }
-      });
-    return () => {
-      stale = true;
-    };
-  }, [request]);
+  useWindowLoader(request, loadRef, setLoaded);
 
   const openDays =
     loaded.state === "ready"
       ? groupByDay(loaded.list.slots, loaded.list.timezone)
       : [];
   const windowStart = request?.start ?? null;
-  const windowEnd = windowStart ? addDays(windowStart, WINDOW_DAYS - 1) : null;
-  // A day the picker may offer: from today on, inside the 14-day window. Earlier
-  // dates (the window can start before today) and remembered past days are not.
   const offerable = (candidate: string): boolean =>
-    today !== null &&
-    windowStart !== null &&
-    windowEnd !== null &&
-    candidate >= today &&
-    candidate >= windowStart &&
-    candidate <= windowEnd;
-  // The days to list: the open ones, or with the waitlist on, every offerable day.
-  const listedDays =
-    showFullDays && windowStart && loaded.state === "ready"
-      ? Array.from({ length: WINDOW_DAYS }, (_, i) =>
-          addDays(windowStart, i)
-        ).filter(offerable)
-      : null;
-  const chipDays: { day: string; noTimes: boolean }[] = listedDays
-    ? listedDays.map((listed) => ({
-        day: listed,
-        noTimes: !openDays.some((entry) => entry.day === listed),
-      }))
-    : openDays.map((entry) => ({ day: entry.day, noTimes: false }));
+    isOfferable(candidate, today, windowStart);
+  const chipDays = listChipDays(
+    openDays,
+    windowStart,
+    today,
+    showFullDays && loaded.state === "ready"
+  );
   const firstWithSlots = openDays[0]?.day ?? null;
   const firstListed = chipDays[0]?.day ?? null;
   // The checked chip: the chosen day when listed, else the first day with times,
   // else (waitlist on, nothing open) the first listed day.
-  const activeDay =
-    day && chipDays.some((entry) => entry.day === day)
-      ? day
-      : (firstWithSlots ?? (showFullDays ? firstListed : null));
+  const activeDay = pickActiveDay(
+    day,
+    chipDays,
+    firstWithSlots,
+    showFullDays ? firstListed : null
+  );
   const times = openDays.find((entry) => entry.day === activeDay)?.slots ?? [];
   // The no-times panel: the chosen day when it is offerable and has no time; with
   // nothing open at all, the first listed day, which is the checked chip.
-  const noTimesDay = (() => {
-    if (!renderNoTimes || loaded.state !== "ready") {
-      return null;
-    }
-    let candidate: string | null = null;
-    if (day && offerable(day)) {
-      candidate = day;
-    } else if (openDays.length === 0) {
-      candidate = firstListed;
-    }
-    if (!candidate || openDays.some((entry) => entry.day === candidate)) {
-      return null;
-    }
-    return candidate;
-  })();
+  const noTimesDay =
+    renderNoTimes && loaded.state === "ready"
+      ? pickNoTimesDay(day, openDays, offerable, firstListed)
+      : null;
 
   // A chosen time that left the window (or was just taken) is cleared.
   useEffect(() => {
-    if (
-      loaded.state === "ready" &&
-      value &&
-      !loaded.list.slots.some((slot) => slot.starts_at === value)
-    ) {
+    if (isTimeGone(loaded, value)) {
       onUnavailableRef.current?.();
       onChangeRef.current(null);
     }
@@ -269,77 +586,25 @@ export function SlotPicker({
   // Measured after every committed ready render, before paint. A window with
   // no times is a short message: it keeps the last height of a window that had
   // times, so going back from it does not jump the page down.
-  const measurable = loaded.state === "ready" && openDays.length > 0;
-  const measurableRef = useRef(measurable);
-  measurableRef.current = measurable;
-  useLayoutEffect(() => {
-    if (measurable && resultsRef.current) {
-      setHeldHeight(resultsRef.current.offsetHeight);
-    }
-  });
-  // Chips re-wrap when the viewport changes (rotation): measure again, but
-  // only while the block shows real results, never while it is being held.
-  useEffect(() => {
-    const remeasure = () => {
-      if (measurableRef.current && resultsRef.current) {
-        setHeldHeight(resultsRef.current.offsetHeight);
-      }
-    };
-    window.addEventListener("resize", remeasure);
-    return () => window.removeEventListener("resize", remeasure);
-  }, []);
+  const { heldHeight, resultsRef } = useHeldHeight(
+    loaded.state === "ready" && openDays.length > 0
+  );
 
   const canGoBack = Boolean(today && windowStart && windowStart > today);
   const move = (by: number) => {
     if (windowStart) {
-      // Earlier dates stop at today: a window never starts before it.
-      const moved = addDays(windowStart, by * WINDOW_DAYS);
-      const start = today && moved < today ? today : moved;
+      const start = movedWindowStart(windowStart, by, today);
       setDay(null);
       onDayChangeRef.current?.(null);
       onChange(null);
       setRequest({ start });
     }
   };
-  const rangeLabel = windowStart
-    ? `${formatDay(windowStart)} to ${formatDay(addDays(windowStart, WINDOW_DAYS - 1))}`
-    : "";
+  const rangeLabel = windowRangeLabel(windowStart);
 
   return (
     <div aria-busy={loaded.state === "loading"} className="slots">
-      <div className="slots-nav">
-        <button
-          aria-label="Earlier dates"
-          className="btn btn-small slots-nav-button"
-          disabled={!canGoBack}
-          onClick={() => move(-1)}
-          type="button"
-        >
-          <span aria-hidden="true" className="slots-nav-arrow">
-            ‹
-          </span>
-          <span aria-hidden="true">
-            Earlier<span className="slots-nav-long"> dates</span>
-          </span>
-        </button>
-        {/* Announced when Earlier or Later dates changes the window. */}
-        <span aria-live="polite" className="muted">
-          {rangeLabel}
-        </span>
-        <button
-          aria-label="Later dates"
-          className="btn btn-small slots-nav-button"
-          onClick={() => move(1)}
-          type="button"
-        >
-          <span aria-hidden="true">
-            Later<span className="slots-nav-long"> dates</span>
-          </span>
-          <span aria-hidden="true" className="slots-nav-arrow">
-            ›
-          </span>
-        </button>
-      </div>
+      <SlotsNav canGoBack={canGoBack} onMove={move} rangeLabel={rangeLabel} />
 
       <div
         className="slots-results"
@@ -351,81 +616,38 @@ export function SlotPicker({
             : undefined
         }
       >
-        <p aria-live="polite" className="muted slots-status" role="status">
-          {loaded.state === "loading" && "Loading times…"}
-          {loaded.state === "ready" &&
-            openDays.length === 0 &&
-            "No times are open on these dates. Try later dates."}
-        </p>
-
-        {loaded.state === "error" && (
-          <div className="notice notice-error" role="alert">
-            <p>{loaded.message}</p>
-            <button
-              className="btn btn-small"
-              onClick={() =>
-                setRequest((current) =>
-                  current ? { start: current.start } : current
-                )
-              }
-              type="button"
-            >
-              Try again
-            </button>
-          </div>
-        )}
+        <SlotsStatus
+          empty={loaded.state === "ready" && openDays.length === 0}
+          loaded={loaded}
+          onRetry={() =>
+            setRequest((current) =>
+              current ? { start: current.start } : current
+            )
+          }
+        />
 
         {chipDays.length > 0 && (
           <>
-            <fieldset className="chips">
-              <legend>Day</legend>
-              {chipDays.map((entry) => (
-                <label className="chip" key={entry.day}>
-                  <input
-                    checked={entry.day === activeDay}
-                    name={`${id}-day`}
-                    onChange={() => {
-                      setDay(entry.day);
-                      onDayChangeRef.current?.(entry.day);
-                      onChange(null);
-                    }}
-                    type="radio"
-                    value={entry.day}
-                  />
-                  <span>{formatDay(entry.day)}</span>
-                  {entry.noTimes ? (
-                    // One text node: the accessible name is the visible text
-                    // ("<day> No times, join the waitlist"), as WCAG 2.5.3 asks.
-                    <span className="muted">
-                      {" No times, join the waitlist"}
-                    </span>
-                  ) : null}
-                </label>
-              ))}
-            </fieldset>
+            <DayChips
+              activeDay={activeDay}
+              chipDays={chipDays}
+              name={`${id}-day`}
+              onPick={(picked) => {
+                setDay(picked);
+                onDayChangeRef.current?.(picked);
+                onChange(null);
+              }}
+            />
             {times.length > 0 && (
-              <fieldset className="chips">
-                <legend>Time</legend>
-                {times.map((slot) => (
-                  <label className="chip" key={slot.starts_at}>
-                    <input
-                      checked={slot.starts_at === value}
-                      name={`${id}-time`}
-                      onChange={() => onChange(slot.starts_at)}
-                      type="radio"
-                      value={slot.starts_at}
-                    />
-                    <span>
-                      {formatTime(
-                        slot.starts_at,
-                        loaded.state === "ready"
-                          ? loaded.list.timezone
-                          : timeZone
-                      )}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <TimeChips
+                name={`${id}-time`}
+                onPick={onChange}
+                times={times}
+                timeZone={
+                  loaded.state === "ready" ? loaded.list.timezone : timeZone
+                }
+                value={value}
+              />
             )}
           </>
         )}

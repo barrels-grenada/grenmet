@@ -254,3 +254,39 @@ async def test_cancelled_approval_is_not_an_active_exception(db_async):
     assert (await roster_service.assignment_availability(db_async, [assignment.id]))[
         assignment.id
     ] == RosterAvailability.SCHEDULED
+
+
+async def test_department_viewer_sees_a_colleagues_leave_mark(db_async):
+    """Owner decision, 13 Dec 2026 (#3845): anyone who may view a department's
+    roster sees colleagues' Leave and Absent marks, as on the printed roster."""
+    employee, department, _, assignment = await rostered_employee(db_async)
+    db_async.add(
+        LeaveRequest(
+            user_id=employee.id,
+            department_id=department.id,
+            leave_type=LeaveType.VACATION,
+            start_date=date(2026, 9, 25),
+            end_date=date(2026, 9, 26),
+            days_requested=Decimal("2"),
+            status=RequestStatus.APPROVED,
+        )
+    )
+    viewer = await make_user(db_async)
+    await make_employee(db_async, user=viewer, department_id=department.id)
+    role, _ = await make_role_with_permission(db_async, "roster.view")
+    await assign_role(db_async, user=viewer, role=role)
+    await db_async.commit()
+
+    rows = await roster_service.read_roster_calendar(
+        session=db_async,
+        current_user=viewer,
+        start=date(2026, 9, 20),
+        end=date(2026, 9, 30),
+        department_id=str(department.id),
+        department_scope=True,
+    )
+    assert [row[0].id for row in rows] == [assignment.id]
+    availability = await roster_service.assignment_availability(
+        db_async, [row[0].id for row in rows]
+    )
+    assert availability[assignment.id] == RosterAvailability.LEAVE

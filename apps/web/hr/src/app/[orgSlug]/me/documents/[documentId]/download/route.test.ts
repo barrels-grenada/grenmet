@@ -56,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers();
   seen = [];
+  reply = () => Response.redirect("https://files.example.test/signed?x=1", 307);
 });
 afterAll(() => server.close());
 
@@ -101,6 +102,21 @@ describe("document download route", () => {
     reply = () => HttpResponse.json({ detail: "No" }, { status: 403 });
     expect((await call("gaa", DOC_ID)).status).toBe(404);
     reply = () => HttpResponse.json({ detail: "Off" }, { status: 503 });
+    expect((await call("gaa", DOC_ID)).status).toBe(503);
+  });
+
+  it("answers 401 for an expired token and 503 for a server error, not 404", async () => {
+    reply = () => HttpResponse.json({ detail: "Expired" }, { status: 401 });
+    expect((await call("gaa", DOC_ID)).status).toBe(401);
+    reply = () => HttpResponse.json({ detail: "Boom" }, { status: 500 });
+    expect((await call("gaa", DOC_ID)).status).toBe(503);
+  });
+
+  it("does not follow a relative or non-https Location", async () => {
+    reply = () =>
+      new Response(null, { status: 307, headers: { location: "/elsewhere" } });
+    expect((await call("gaa", DOC_ID)).status).toBe(503);
+    reply = () => Response.redirect("http://files.example.test/x", 307);
     expect((await call("gaa", DOC_ID)).status).toBe(503);
   });
 });

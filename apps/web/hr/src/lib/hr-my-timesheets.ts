@@ -19,7 +19,7 @@ export type MyTimesheetsLoad =
 /**
  * The signed-in person's own timesheets (`GET /hr/timesheets/me`). The API
  * returns only the caller's records; the route has no organisation filter, so
- * the page names the department of each one.
+ * the page says plainly that the list covers all of them.
  */
 export async function loadMyTimesheets(
   accessToken: string

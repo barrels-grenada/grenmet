@@ -83,6 +83,10 @@ function Timesheets({
       <h2 className="text-lg font-semibold" id="timesheets-heading">
         Pay periods
       </h2>
+      <p className="text-muted-foreground text-sm">
+        These are all your own timesheets, whichever organisation you are
+        viewing.
+      </p>
       {count > timesheets.length ? (
         <p className="text-muted-foreground text-sm">
           Showing {timesheets.length} of {count} timesheets.

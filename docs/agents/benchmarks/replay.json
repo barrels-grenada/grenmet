@@ -435,6 +435,151 @@
           }
         ]
       }
+    },
+    {
+      "id": "rp-16",
+      "title": "agents: stack-doctor accepts one Docker Engine inside WSL (new laptop has no Docker Desktop)",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2965,
+      "pr": 3209,
+      "base": "87929cb89ff8",
+      "solution": "233751d22ac6",
+      "solution_subject": "Merge pull request #3209 from barrels-grenada/2965-stack-doctor-wsl",
+      "prompt": "agents: stack-doctor accepts one Docker Engine inside WSL (new laptop has no Docker Desktop)\n\n## Why\n\nFrom 7 Dec 2026 the owner's main development and agent machine is a new laptop running WSL Ubuntu 26.04 with **Docker Engine 29 installed inside WSL and no Docker Desktop**, to match the cloud servers. `.claude/skills/stack-doctor` still treats Docker Desktop as the only valid daemon: `SKILL.md` says \"on the host, Docker Desktop is THE daemon; the native dockerd was deliberately disabled\", and `scripts/check.sh` warns when the context is not Docker Desktop and when a native dockerd is active.\n\nThe original incident was **two** daemons at once (split-brain). The rule that matters is one engine.\n\n## Change\n\n- `check.sh`: pass when exactly one engine answers (Docker Desktop **or** a native dockerd); fail when both are present (a running native dockerd while the context points at Docker Desktop, or the reverse). Report which engine and its server version.\n- `SKILL.md`: say \"exactly one Docker engine\"; native Docker Engine in WSL is the expected setup on the new laptop.\n- Update `scripts/guardrails/stack-doctor.test.mjs` for the new cases.\n\nSkill change: owner-merge after the security-reviewer pass, per AGENTS.md.\n\nThe tests run the stack doctor script and read the repository's own files; they export nothing to import.",
+      "hidden_tests": [
+        "scripts/guardrails/stack-doctor.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/guardrails/stack-doctor.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/guardrails/stack-doctor.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-17",
+      "title": "agents: guardrails:fast catches generated-doc and budget failures before push",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 3144,
+      "pr": 3154,
+      "base": "f5c600fe7b0f",
+      "solution": "70ad51592d96",
+      "solution_subject": "Merge pull request #3154 from barrels-grenada/3144-guardrails-fast",
+      "prompt": "agents: guardrails:fast catches generated-doc and budget failures before push\n\n**Problem:** cheap generated-doc and guardrail checks fail only in CI, so each one costs a full CI round (20–40 minutes in the current queue). On 8–9 Dec:\n- #3131: `docs/env-reference.md` out of date;\n- #3113: an ADR citation failing `adr-index`;\n- #3116: missing portfolio map row;\n- #3112 and #3119: Codex instruction budget exceeded.\n\n**Change:** `pnpm guardrails:fast` runs in under 30 seconds and covers only the checks the staged or branch diff touches: env-reference `--check`, adr-index, api routes freshness, the portfolio map, `check-agent-config`, and blast-radius. Builders run it before every push, and the builder brief says so. Optionally, the pre-push hook calls it later; that is owner-merge.\n\n**Acceptance:** each of the four failures above is caught locally by the command, with a test fixture per check.\n\nscripts/guardrails/fast.mjs exports `CHECKS`, `envInputs`, `REPO_ROOT` and `selectFast`.",
+      "hidden_tests": [
+        "scripts/guardrails/fast.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/guardrails/fast.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/guardrails/fast.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-18",
+      "title": "ci: run only the checks a PR's changes need",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2623,
+      "pr": 2839,
+      "base": "d6fa974c85ac",
+      "solution": "832396167b07",
+      "solution_subject": "Merge pull request #2839 from barrels-grenada/2623-select-checks",
+      "prompt": "ci: run only the checks a PR's changes need\n\nPR checks take 18 minutes on average (measured 4 Dec over 22 green runs; maximum 46), even for docs-only PRs, which ran more than 40 checks.\n\n## Build (free, custom)\n- Use the same affected-package logic as `pnpm verify:changed` (`turbo --filter=...[origin/dev]`) to decide which API, web, image and e2e jobs run.\n- Required checks must stay satisfied: each skipped job reports success with a reason. The `CI Success` aggregate already exists.\n- Docs-only and single-app PRs should finish in under 5 minutes.\n\nAcceptance: a docs-only PR finishes in under 5 minutes, and a change to one web app does not run the other apps' builds. The full suite still runs on dev and staging pushes.\n\nOwner-merge: `.github/`.\n\nscripts/ci/selection-measure.mjs exports `headRuns`, `measurePullRequest`, `skippedGroups` and `summarize`.",
+      "hidden_tests": [
+        "scripts/ci/selection-measure.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/ci/selection-measure.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/ci/selection-measure.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-19",
+      "title": "agents: pr-attest skill writes the Security and Codex review lines for the exact head",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2401,
+      "pr": 2835,
+      "base": "38d56cfb025a",
+      "solution": "6eb7b02a0800",
+      "solution_subject": "Merge pull request #2835 from barrels-grenada/2401-pr-attest",
+      "prompt": "agents: pr-attest skill writes the Security and Codex review lines for the exact head\n\nAgents type the `Security review:` and `Codex review:` lines by hand on every safety-path PR and move them after every push. Add `.claude/skills/pr-attest/SKILL.md` plus a helper in `scripts/agents` that, for a PR: (1) reads the head sha; (2) runs the read-only review gate and the Codex review runner (`agents:codex-review`); (3) refuses to write a line unless the verdict is clean and names that exact 40-character head; (4) when a push is empty or only brings in dev, verifies tree equality to the last attested head before carrying a line over. Wraps `review-gate`, `review-handoff` and `review-receipt`. Skills are agent-rules paths: the PR needs the two review lines.\n\nFrom the 2 Dec 2026 audit of the agent setup (hooks, skills, role briefs, friction issues) and web research. Parent: #2399.\n\nscripts/agents/attest.mjs exports `EXIT`, `parseArgs`, `reviewLine`, `rewriteBody` and `run`; review-lines.mjs exports `codeReviews` and `securityReviews`.",
+      "hidden_tests": [
+        "scripts/agents/attest.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/agents/attest.test.mjs"
+      ],
+      "expected_tier": "high",
+      "difficulty": 2,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/agents/attest.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rp-20",
+      "title": "guardrail: catalogue install values match the PWAs on disk",
+      "kind": "feature",
+      "source": "replay",
+      "issue": 2607,
+      "pr": 2834,
+      "base": "5aabcea7d501",
+      "solution": "037f4a5435d8",
+      "solution_subject": "Merge pull request #2834 from barrels-grenada/2607-catalogue-guard",
+      "prompt": "guardrail: catalogue install values match the PWAs on disk\n\nRemainder of #2592, left out of its PR on purpose.\n\n1. Replace the `parseDetails().size > 30` floor in `scripts/guardrails/app-waitlist-parity.test.mjs` with a comparison against the `PublicAppId` set from the statuses file.\n2. Check `install` against disk for every catalogue entry. Today shop-keeper has `install: \"open\"`, but `apps/pwa/shopkeeper` has a web manifest, so the check would fail the real tree. Decide the catalogue value first: Shop Keeper is a business app, and the 4 Dec owner decision says business apps push installing, which points to `install: \"pwa\"`. Then add the check.\n\nAcceptance: a fixture fails for each drift case, and the real tree passes.\n\nThe test reads the repository's catalogue and app files and runs the install check; it exports nothing to import.",
+      "hidden_tests": [
+        "scripts/guardrails/catalogue-install.test.mjs"
+      ],
+      "expected_checks": [
+        "node --test scripts/guardrails/catalogue-install.test.mjs"
+      ],
+      "expected_tier": "standard",
+      "difficulty": 1,
+      "grading": {
+        "restore_hidden_tests": true,
+        "checks": [
+          {
+            "name": "the merged pull request's tests pass",
+            "run": "node --test scripts/guardrails/catalogue-install.test.mjs"
+          }
+        ]
+      }
     }
   ]
 }

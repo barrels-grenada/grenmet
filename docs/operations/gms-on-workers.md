@@ -44,8 +44,9 @@ sign-in, so there is no SSO secret.
    pnpm exec wrangler secret put TRUSTED_WEB_SECRET --env staging
    pnpm exec wrangler secret put TRUSTED_WEB_SECRET   # production
    ```
-4. Run the workflow for staging, then a Cloudflare Access application for `weather.staging.barrels.gd` (replaces Traefik's basic-auth), then the Custom Domain on `gms-web-staging`. Check `/api/health`, home, an alert page, a forecast page, search, the data-request form (Turnstile) and `/runtime-env.js`.
-5. Production: **on hold.** `weather.barrels.gd` stays on Docker `web-gms`. When the revisit condition above is met, the cutover is an infrastructure-as-code PR (ADR-0073 amendment, ADR-0083): run the production workflow from an eligible `v*` tag first so `gms-web` has an application deployment, then change the host's target at a quiet hour, keeping Docker `web-gms` for one release.
+4. Before any DNS moves, check the security headers locally, as in the Events runbook ([events-on-workers.md](events-on-workers.md), cutover step 1): `pnpm --filter @barrelsgd/web-gms preview:cf`, then `curl -sI` the home page, `/favicon-32x32.png` and a `/_next/static/...` file from the page source. Each must show `strict-transport-security`, `x-content-type-options`, `x-frame-options` and `referrer-policy`. Pages get them from `next.config.ts` (`baselineSecurityHeaders()`); static assets are served before the Worker runs, so they get them from `apps/web/gms/public/_headers` (#3370). On the staging domain use the Cloudflare Access service token, as the Events runbook describes.
+5. Run the workflow for staging, then a Cloudflare Access application for `weather.staging.barrels.gd` (replaces Traefik's basic-auth), then the Custom Domain on `gms-web-staging`. Check `/api/health`, home, an alert page, a forecast page, search, the data-request form (Turnstile) and `/runtime-env.js`.
+6. Production: **on hold.** `weather.barrels.gd` stays on Docker `web-gms`. When the revisit condition above is met, the cutover is an infrastructure-as-code PR (ADR-0073 amendment, ADR-0083): run the production workflow from an eligible `v*` tag first so `gms-web` has an application deployment, then change the host's target at a quiet hour, keeping Docker `web-gms` for one release.
 
 ## Rollback
 

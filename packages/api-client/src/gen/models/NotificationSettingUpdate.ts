@@ -13,7 +13,6 @@ export type NotificationSettingUpdate = {
   body_template?: string | null;
   /**
    * @description Tunable timings. Each event uses only the ones it lists as defaults.
-   * @type object | undefined
    */
   params?: NotificationParams;
 };

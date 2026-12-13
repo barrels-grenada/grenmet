@@ -7,8 +7,14 @@ import * as z from "zod";
 import { capProfileDraftRequestPropertiesLevelEnumSchema } from "./capProfileDraftRequestPropertiesLevelEnumSchema.js";
 import { gmsColourSchema } from "./gmsColourSchema.js";
 
+/**
+ * CapProfileDraftRequest
+ */
 export const capProfileDraftRequestSchema = z.object({
+  /**
+   * Subtype
+   */
   subtype: z.string(),
   level: capProfileDraftRequestPropertiesLevelEnumSchema,
-  colour: z.union([gmsColourSchema, z.null()]).optional(),
+  colour: z.union([gmsColourSchema, z.null().nullable()]).optional(),
 });

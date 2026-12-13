@@ -11,31 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsRsvpListing } from "../clients/eventsRsvpListing.js";
-import type {
-  EventsRsvpListingOptions,
-  EventsRsvpListingStatus204,
-  EventsRsvpListingStatus401,
-  EventsRsvpListingStatus404,
-  EventsRsvpListingStatus422,
-  EventsRsvpListingStatus429,
-} from "../models/EventsRsvpListing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsRsvpListingStatus429 = ApiError | ErrorMessage;
+
+type EventsRsvpListingOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsRsvpListingMutationKey = () =>
   [{ url: "/api/v1/events/listings/:slug/rsvp" }] as const;
 
 export function eventsRsvpListingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsRsvpListingMutationKey();
   return mutationOptions<
-    EventsRsvpListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsRsvpListingStatus401
-      | EventsRsvpListingStatus404
-      | EventsRsvpListingStatus422
-      | EventsRsvpListingStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsRsvpListingStatus429
     >,
     EventsRsvpListingOptions,
     TContext
@@ -52,25 +58,34 @@ export function eventsRsvpListingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/events/listings/{slug}/rsvp`
  * @description Mark yourself as going. Idempotent.
  * @summary RSVP to an event
- * {@link /api/v1/events/listings/:slug/rsvp}
  */
 export function useEventsRsvpListing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsRsvpListingStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsRsvpListingStatus401
-        | EventsRsvpListingStatus404
-        | EventsRsvpListingStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsRsvpListingStatus429
       >,
       EventsRsvpListingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +97,18 @@ export function useEventsRsvpListing<TContext>(
   const baseOptions = eventsRsvpListingMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsRsvpListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsRsvpListingStatus401
-      | EventsRsvpListingStatus404
-      | EventsRsvpListingStatus422
-      | EventsRsvpListingStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsRsvpListingStatus429
     >,
     EventsRsvpListingOptions,
     TContext
   >;
 
   return useMutation<
-    EventsRsvpListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsRsvpListingStatus401
-      | EventsRsvpListingStatus404
-      | EventsRsvpListingStatus422
-      | EventsRsvpListingStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsRsvpListingStatus429
     >,
     EventsRsvpListingOptions,
     TContext
@@ -111,12 +120,9 @@ export function useEventsRsvpListing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsRsvpListingStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsRsvpListingStatus401
-      | EventsRsvpListingStatus404
-      | EventsRsvpListingStatus422
-      | EventsRsvpListingStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsRsvpListingStatus429
     >,
     EventsRsvpListingOptions,
     TContext

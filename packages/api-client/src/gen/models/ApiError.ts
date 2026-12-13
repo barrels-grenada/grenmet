@@ -5,7 +5,6 @@
 
 /**
  * @description Stable error envelope for documented API failures.
- * @type object
  */
 export type ApiError = {
   detail: string;

@@ -7,7 +7,16 @@ import * as z from "zod";
 import { janitorialContractorSchema } from "./janitorialContractorSchema.js";
 import { janitorialStaffMemberSchema } from "./janitorialStaffMemberSchema.js";
 
+/**
+ * JanitorialStaffList
+ */
 export const janitorialStaffListSchema = z.object({
+  /**
+   * Contractors
+   */
   contractors: z.array(janitorialContractorSchema),
+  /**
+   * Staff
+   */
   staff: z.array(janitorialStaffMemberSchema),
 });

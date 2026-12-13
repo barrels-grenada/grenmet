@@ -6,16 +6,33 @@
 import * as z from "zod";
 import { workerTypeSchema } from "./workerTypeSchema.js";
 
+/**
+ * RosterRuleProfilePublic
+ */
 export const rosterRuleProfilePublicSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Full Name
+   */
   full_name: z.string(),
-  employee_number: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Employee Number
+   */
+  employee_number: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Union Covered
+   */
   union_covered: z.boolean(),
-  worker_type: z
-    .union([workerTypeSchema, z.null()])
-    .optional()
-    .describe("Per-employee override; null uses the department's."),
-  effective_worker_type: workerTypeSchema.describe(
-    "Which hour limits apply: shift workers or non-shift (Monday to Friday) staff."
-  ),
+  /**
+   * Per-employee override; null uses the department's.
+   */
+  worker_type: z.union([workerTypeSchema, z.null().nullable()]).optional(),
+  /**
+   * WorkerType
+   * Which hour limits apply: shift workers or non-shift (Monday to Friday) staff.
+   */
+  effective_worker_type: workerTypeSchema,
 });

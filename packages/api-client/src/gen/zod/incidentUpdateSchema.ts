@@ -5,14 +5,29 @@
 
 import * as z from "zod";
 
-export const incidentUpdateSchema = z
-  .object({
-    title: z.union([z.string().min(1).max(200), z.null()]).optional(),
-    occurred_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    category_id: z.union([z.string().max(100), z.null()]).optional(),
-    summary: z.union([z.string().max(10000), z.null()]).optional(),
-    location: z.union([z.string().max(200), z.null()]).optional(),
-  })
-  .describe(
-    "Only the fields sent change. The category can change only on a draft."
-  );
+/**
+ * IncidentUpdate
+ * Only the fields sent change. The category can change only on a draft.
+ */
+export const incidentUpdateSchema = z.object({
+  /**
+   * Title
+   */
+  title: z.union([z.string().min(1).max(200), z.null().nullable()]).optional(),
+  /**
+   * Occurred At
+   */
+  occurred_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Category Id
+   */
+  category_id: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Summary
+   */
+  summary: z.union([z.string().max(10000), z.null().nullable()]).optional(),
+  /**
+   * Location
+   */
+  location: z.union([z.string().max(200), z.null().nullable()]).optional(),
+});

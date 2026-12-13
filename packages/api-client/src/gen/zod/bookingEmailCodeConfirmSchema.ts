@@ -5,12 +5,25 @@
 
 import * as z from "zod";
 
+/**
+ * BookingEmailCodeConfirm
+ */
 export const bookingEmailCodeConfirmSchema = z.object({
+  /**
+   * Service Id
+   */
   service_id: z.uuid(),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Customer Email
+   */
   customer_email: z.email().max(254),
-  code: z
-    .string()
-    .regex(/^\d{6}$/)
-    .describe("The 6-digit emailed code."),
+  /**
+   * Code
+   * The 6-digit emailed code.
+   */
+  code: z.string().regex(/^\d{6}$/),
 });

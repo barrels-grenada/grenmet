@@ -8,7 +8,6 @@ import type { BookingMyChoice } from "./BookingMyChoice.js";
 /**
  * @description What the caller's own earlier bookings with one business suggest for the
  * next one. Built only from bookings whose contact is linked to the caller.
- * @type object
  */
 export type BookingMyChoices = {
   /**
@@ -17,7 +16,6 @@ export type BookingMyChoices = {
   phone: string | null;
   /**
    * @description Up to three distinct services, most recently booked first, each with the provider used for it last. Only pending, confirmed and completed bookings count: cancelled (which includes declined and expired), no-show and unpaid-deposit ones are left out.
-   * @type array
    */
   recent: BookingMyChoice[];
 };

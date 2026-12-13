@@ -8,36 +8,50 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { featureFlagAdminListSchema } from "./featureFlagAdminListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const featureListFlagsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const featureListFlagsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * FeatureFlagAdminList
+ */
 export const featureListFlagsStatus200Schema = featureFlagAdminListSchema;
 
-export const featureListFlagsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureListFlagsStatus401Schema = apiErrorSchema;
 
-export const featureListFlagsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureListFlagsStatus403Schema = apiErrorSchema;
 
-export const featureListFlagsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const featureListFlagsStatus422Schema = validationErrorResponseSchema;
 
 export const featureListFlagsResponseSchema = featureListFlagsStatus200Schema;
 
@@ -48,18 +62,6 @@ export const featureListFlagsErrorSchema = z.union([
 ]);
 
 export const featureListFlagsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: featureListFlagsQueryPageSchema,
+  size: featureListFlagsQuerySizeSchema,
 });

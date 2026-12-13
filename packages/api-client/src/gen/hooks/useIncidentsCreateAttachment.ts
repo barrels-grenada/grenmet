@@ -11,16 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateAttachment } from "../clients/incidentsCreateAttachment.js";
-import type {
-  IncidentsCreateAttachmentOptions,
-  IncidentsCreateAttachmentStatus201,
-  IncidentsCreateAttachmentStatus400,
-  IncidentsCreateAttachmentStatus401,
-  IncidentsCreateAttachmentStatus403,
-  IncidentsCreateAttachmentStatus404,
-  IncidentsCreateAttachmentStatus409,
-  IncidentsCreateAttachmentStatus422,
-} from "../models/IncidentsCreateAttachment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentAttachmentCreate } from "../models/IncidentAttachmentCreate.js";
+import type { IncidentAttachmentPublic } from "../models/IncidentAttachmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateAttachmentOptions = {
+  body: IncidentAttachmentCreate;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreateAttachmentMutationKey = () =>
   [
@@ -29,19 +34,22 @@ export const incidentsCreateAttachmentMutationKey = () =>
 
 export function incidentsCreateAttachmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreateAttachmentMutationKey();
   return mutationOptions<
-    IncidentsCreateAttachmentStatus201,
+    IncidentAttachmentPublic,
     ResponseErrorConfig<
-      | IncidentsCreateAttachmentStatus400
-      | IncidentsCreateAttachmentStatus401
-      | IncidentsCreateAttachmentStatus403
-      | IncidentsCreateAttachmentStatus404
-      | IncidentsCreateAttachmentStatus409
-      | IncidentsCreateAttachmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateAttachmentOptions,
     TContext
@@ -60,27 +68,36 @@ export function incidentsCreateAttachmentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/attachments`
  * @description Upload first with `POST /storage/uploads` (app `incidents`, purpose `incident-photo`; private, metadata stripped), then attach its id. At most 50 per incident; never changed or removed. A closed incident refuses (409).
  * @summary Add a photo to an incident
- * {@link /api/v1/incidents/org/incidents/:incident_id/attachments}
  */
 export function useIncidentsCreateAttachment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreateAttachmentStatus201,
+      IncidentAttachmentPublic,
       ResponseErrorConfig<
-        | IncidentsCreateAttachmentStatus400
-        | IncidentsCreateAttachmentStatus401
-        | IncidentsCreateAttachmentStatus403
-        | IncidentsCreateAttachmentStatus404
-        | IncidentsCreateAttachmentStatus409
-        | IncidentsCreateAttachmentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreateAttachmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +109,28 @@ export function useIncidentsCreateAttachment<TContext>(
   const baseOptions = incidentsCreateAttachmentMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreateAttachmentStatus201,
+    IncidentAttachmentPublic,
     ResponseErrorConfig<
-      | IncidentsCreateAttachmentStatus400
-      | IncidentsCreateAttachmentStatus401
-      | IncidentsCreateAttachmentStatus403
-      | IncidentsCreateAttachmentStatus404
-      | IncidentsCreateAttachmentStatus409
-      | IncidentsCreateAttachmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateAttachmentOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreateAttachmentStatus201,
+    IncidentAttachmentPublic,
     ResponseErrorConfig<
-      | IncidentsCreateAttachmentStatus400
-      | IncidentsCreateAttachmentStatus401
-      | IncidentsCreateAttachmentStatus403
-      | IncidentsCreateAttachmentStatus404
-      | IncidentsCreateAttachmentStatus409
-      | IncidentsCreateAttachmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateAttachmentOptions,
     TContext
@@ -125,14 +142,14 @@ export function useIncidentsCreateAttachment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreateAttachmentStatus201,
+    IncidentAttachmentPublic,
     ResponseErrorConfig<
-      | IncidentsCreateAttachmentStatus400
-      | IncidentsCreateAttachmentStatus401
-      | IncidentsCreateAttachmentStatus403
-      | IncidentsCreateAttachmentStatus404
-      | IncidentsCreateAttachmentStatus409
-      | IncidentsCreateAttachmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateAttachmentOptions,
     TContext

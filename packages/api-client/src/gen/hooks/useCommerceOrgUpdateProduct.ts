@@ -11,33 +11,38 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { commerceOrgUpdateProduct } from "../clients/commerceOrgUpdateProduct.js";
-import type {
-  CommerceOrgUpdateProductOptions,
-  CommerceOrgUpdateProductStatus200,
-  CommerceOrgUpdateProductStatus400,
-  CommerceOrgUpdateProductStatus401,
-  CommerceOrgUpdateProductStatus403,
-  CommerceOrgUpdateProductStatus404,
-  CommerceOrgUpdateProductStatus422,
-} from "../models/CommerceOrgUpdateProduct.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ProductUpdate } from "../models/ProductUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgUpdateProductOptions = {
+  body: ProductUpdate;
+  path: {
+    product_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const commerceOrgUpdateProductMutationKey = () =>
   [{ url: "/api/v1/commerce/org/products/:product_id" }] as const;
 
 export function commerceOrgUpdateProductMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = commerceOrgUpdateProductMutationKey();
   return mutationOptions<
-    CommerceOrgUpdateProductStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgUpdateProductStatus400
-      | CommerceOrgUpdateProductStatus401
-      | CommerceOrgUpdateProductStatus403
-      | CommerceOrgUpdateProductStatus404
-      | CommerceOrgUpdateProductStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgUpdateProductOptions,
     TContext
@@ -56,26 +61,31 @@ export function commerceOrgUpdateProductMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/commerce/org/products/{product_id}`
  * @description Sets whether the product is zero-rated (carries no VAT on a receipt).
  * @summary Update product
- * {@link /api/v1/commerce/org/products/:product_id}
  */
 export function useCommerceOrgUpdateProduct<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CommerceOrgUpdateProductStatus200,
+      ProductPublic,
       ResponseErrorConfig<
-        | CommerceOrgUpdateProductStatus400
-        | CommerceOrgUpdateProductStatus401
-        | CommerceOrgUpdateProductStatus403
-        | CommerceOrgUpdateProductStatus404
-        | CommerceOrgUpdateProductStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CommerceOrgUpdateProductOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,26 +97,18 @@ export function useCommerceOrgUpdateProduct<TContext>(
   const baseOptions = commerceOrgUpdateProductMutationOptions(
     config
   ) as UseMutationOptions<
-    CommerceOrgUpdateProductStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgUpdateProductStatus400
-      | CommerceOrgUpdateProductStatus401
-      | CommerceOrgUpdateProductStatus403
-      | CommerceOrgUpdateProductStatus404
-      | CommerceOrgUpdateProductStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgUpdateProductOptions,
     TContext
   >;
 
   return useMutation<
-    CommerceOrgUpdateProductStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgUpdateProductStatus400
-      | CommerceOrgUpdateProductStatus401
-      | CommerceOrgUpdateProductStatus403
-      | CommerceOrgUpdateProductStatus404
-      | CommerceOrgUpdateProductStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgUpdateProductOptions,
     TContext
@@ -118,13 +120,9 @@ export function useCommerceOrgUpdateProduct<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CommerceOrgUpdateProductStatus200,
+    ProductPublic,
     ResponseErrorConfig<
-      | CommerceOrgUpdateProductStatus400
-      | CommerceOrgUpdateProductStatus401
-      | CommerceOrgUpdateProductStatus403
-      | CommerceOrgUpdateProductStatus404
-      | CommerceOrgUpdateProductStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CommerceOrgUpdateProductOptions,
     TContext

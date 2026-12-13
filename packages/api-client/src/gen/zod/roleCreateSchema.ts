@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * RoleCreate
+ */
 export const roleCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Description
+   */
   description: z.string().optional().default(""),
 });

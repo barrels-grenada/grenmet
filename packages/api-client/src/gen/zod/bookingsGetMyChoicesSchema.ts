@@ -9,30 +9,46 @@ import { bookingMyChoicesSchema } from "./bookingMyChoicesSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsGetMyChoicesPathSlugSchema = z.string();
 
-export const bookingsGetMyChoicesStatus200Schema =
-  bookingMyChoicesSchema.describe(
-    "What the caller's own earlier bookings with one business suggest for the\nnext one. Built only from bookings whose contact is linked to the caller."
-  );
+/**
+ * BookingMyChoices
+ * What the caller's own earlier bookings with one business suggest for the
+ * next one. Built only from bookings whose contact is linked to the caller.
+ */
+export const bookingsGetMyChoicesStatus200Schema = bookingMyChoicesSchema;
 
-export const bookingsGetMyChoicesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetMyChoicesStatus401Schema = apiErrorSchema;
 
-export const bookingsGetMyChoicesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetMyChoicesStatus403Schema = apiErrorSchema;
 
-export const bookingsGetMyChoicesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetMyChoicesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetMyChoicesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsgetmychoices
+ */
 export const bookingsGetMyChoicesStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -50,5 +66,5 @@ export const bookingsGetMyChoicesErrorSchema = z.union([
 ]);
 
 export const bookingsGetMyChoicesPathSchema = z.object({
-  slug: z.string(),
+  slug: bookingsGetMyChoicesPathSlugSchema,
 });

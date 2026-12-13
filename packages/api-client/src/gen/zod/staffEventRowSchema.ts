@@ -6,14 +6,34 @@
 import * as z from "zod";
 import { listingUpsertPropertiesStatusEnumSchema } from "./listingUpsertPropertiesStatusEnumSchema.js";
 
-export const staffEventRowSchema = z
-  .object({
-    listing_id: z.uuid(),
-    title: z.string(),
-    status: listingUpsertPropertiesStatusEnumSchema.default("draft"),
-    starts_at: z.iso.datetime(),
-    organiser_id: z.uuid(),
-    organiser_name: z.string(),
-    organisation_id: z.string(),
-  })
-  .describe("One event in the Barrels staff picker. No personal data.");
+/**
+ * StaffEventRow
+ * One event in the Barrels staff picker. No personal data.
+ */
+export const staffEventRowSchema = z.object({
+  /**
+   * Listing Id
+   */
+  listing_id: z.uuid(),
+  /**
+   * Title
+   */
+  title: z.string(),
+  status: listingUpsertPropertiesStatusEnumSchema.default("draft"),
+  /**
+   * Starts At
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Organiser Id
+   */
+  organiser_id: z.uuid(),
+  /**
+   * Organiser Name
+   */
+  organiser_name: z.string(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+});

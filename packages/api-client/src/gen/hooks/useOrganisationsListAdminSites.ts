@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListAdminSites } from "../clients/organisationsListAdminSites.js";
-import type {
-  OrganisationsListAdminSitesOptions,
-  OrganisationsListAdminSitesStatus200,
-  OrganisationsListAdminSitesStatus401,
-  OrganisationsListAdminSitesStatus403,
-  OrganisationsListAdminSitesStatus422,
-} from "../models/OrganisationsListAdminSites.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicSiteListPublic } from "../models/PublicSiteListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListAdminSitesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const organisationsListAdminSitesQueryKey = ({
   query,
@@ -28,25 +34,24 @@ export const organisationsListAdminSitesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type OrganisationsListAdminSitesQueryKey = ReturnType<
+export type OrganisationsListAdminSitesQueryKey = ReturnType<
   typeof organisationsListAdminSitesQueryKey
 >;
 
 export function organisationsListAdminSitesQueryOptions(
   { query }: OrganisationsListAdminSitesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = organisationsListAdminSitesQueryKey({ query });
   return queryOptions<
-    OrganisationsListAdminSitesStatus200,
-    ResponseErrorConfig<
-      | OrganisationsListAdminSitesStatus401
-      | OrganisationsListAdminSitesStatus403
-      | OrganisationsListAdminSitesStatus422
-    >,
-    OrganisationsListAdminSitesStatus200,
+    PublicSiteListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PublicSiteListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +67,13 @@ export function organisationsListAdminSitesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/admin/sites`
  * @description Control plane, superuser only: every public site, or one organisation's with `organisation_id`.
  * @summary List public sites
- * {@link /api/v1/organisations/admin/sites}
  */
 export function useOrganisationsListAdminSites<
-  TData = OrganisationsListAdminSitesStatus200,
-  TQueryData = OrganisationsListAdminSitesStatus200,
+  TData = PublicSiteListPublic,
+  TQueryData = PublicSiteListPublic,
   TQueryKey extends QueryKey = OrganisationsListAdminSitesQueryKey,
 >(
   {
@@ -81,19 +86,24 @@ export function useOrganisationsListAdminSites<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsListAdminSitesStatus200,
-        ResponseErrorConfig<
-          | OrganisationsListAdminSitesStatus401
-          | OrganisationsListAdminSitesStatus403
-          | OrganisationsListAdminSitesStatus422
-        >,
+        PublicSiteListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +125,8 @@ export function useOrganisationsListAdminSites<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | OrganisationsListAdminSitesStatus401
-      | OrganisationsListAdminSitesStatus403
-      | OrganisationsListAdminSitesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

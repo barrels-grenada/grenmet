@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogUpdateCategory } from "../clients/opslogUpdateCategory.js";
-import type {
-  OpslogUpdateCategoryOptions,
-  OpslogUpdateCategoryStatus200,
-  OpslogUpdateCategoryStatus400,
-  OpslogUpdateCategoryStatus401,
-  OpslogUpdateCategoryStatus403,
-  OpslogUpdateCategoryStatus404,
-  OpslogUpdateCategoryStatus409,
-  OpslogUpdateCategoryStatus422,
-} from "../models/OpslogUpdateCategory.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCategoryPublic } from "../models/OpsLogCategoryPublic.js";
+import type { OpsLogCategoryUpdate } from "../models/OpsLogCategoryUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogUpdateCategoryOptions = {
+  body: OpsLogCategoryUpdate;
+  path: {
+    category_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogUpdateCategoryMutationKey = () =>
   [{ url: "/api/v1/opslog/org/categories/:category_id" }] as const;
 
 export function opslogUpdateCategoryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = opslogUpdateCategoryMutationKey();
   return mutationOptions<
-    OpslogUpdateCategoryStatus200,
+    OpsLogCategoryPublic,
     ResponseErrorConfig<
-      | OpslogUpdateCategoryStatus400
-      | OpslogUpdateCategoryStatus401
-      | OpslogUpdateCategoryStatus403
-      | OpslogUpdateCategoryStatus404
-      | OpslogUpdateCategoryStatus409
-      | OpslogUpdateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateCategoryOptions,
     TContext
@@ -58,27 +66,36 @@ export function opslogUpdateCategoryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/opslog/org/categories/{category_id}`
  * @description Archived categories stay on existing entries but take no new ones.
  * @summary Rename or archive a category
- * {@link /api/v1/opslog/org/categories/:category_id}
  */
 export function useOpslogUpdateCategory<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OpslogUpdateCategoryStatus200,
+      OpsLogCategoryPublic,
       ResponseErrorConfig<
-        | OpslogUpdateCategoryStatus400
-        | OpslogUpdateCategoryStatus401
-        | OpslogUpdateCategoryStatus403
-        | OpslogUpdateCategoryStatus404
-        | OpslogUpdateCategoryStatus409
-        | OpslogUpdateCategoryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OpslogUpdateCategoryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useOpslogUpdateCategory<TContext>(
   const baseOptions = opslogUpdateCategoryMutationOptions(
     config
   ) as UseMutationOptions<
-    OpslogUpdateCategoryStatus200,
+    OpsLogCategoryPublic,
     ResponseErrorConfig<
-      | OpslogUpdateCategoryStatus400
-      | OpslogUpdateCategoryStatus401
-      | OpslogUpdateCategoryStatus403
-      | OpslogUpdateCategoryStatus404
-      | OpslogUpdateCategoryStatus409
-      | OpslogUpdateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateCategoryOptions,
     TContext
   >;
 
   return useMutation<
-    OpslogUpdateCategoryStatus200,
+    OpsLogCategoryPublic,
     ResponseErrorConfig<
-      | OpslogUpdateCategoryStatus400
-      | OpslogUpdateCategoryStatus401
-      | OpslogUpdateCategoryStatus403
-      | OpslogUpdateCategoryStatus404
-      | OpslogUpdateCategoryStatus409
-      | OpslogUpdateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateCategoryOptions,
     TContext
@@ -123,14 +140,14 @@ export function useOpslogUpdateCategory<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OpslogUpdateCategoryStatus200,
+    OpsLogCategoryPublic,
     ResponseErrorConfig<
-      | OpslogUpdateCategoryStatus400
-      | OpslogUpdateCategoryStatus401
-      | OpslogUpdateCategoryStatus403
-      | OpslogUpdateCategoryStatus404
-      | OpslogUpdateCategoryStatus409
-      | OpslogUpdateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogUpdateCategoryOptions,
     TContext

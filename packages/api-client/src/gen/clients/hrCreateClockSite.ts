@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateClockSiteOptions,
-  HrCreateClockSiteResponses,
-} from "../models/HrCreateClockSite.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockSiteCreate } from "../models/ClockSiteCreate.js";
+import type { ClockSiteIssued } from "../models/ClockSiteIssued.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateClockSiteResponses = {
+  "201": ClockSiteIssued;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/attendance/clock-sites`
  * @description Creates a clock point and returns its token once, for the NFC tag or QR poster. Only a hash is stored. Requires roster.manage in the department scope.
  * @summary Create a clock site
- * {@link /api/v1/hr/attendance/clock-sites}
  */
 export function hrCreateClockSite<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateClockSiteOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ClockSiteCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateClockSiteResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateClockSiteResponses, ThrowOnError>>(
+    apiClient<HrCreateClockSiteResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/attendance/clock-sites",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateClockSiteResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

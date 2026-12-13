@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * ProfAppointmentType
+ */
 export const profAppointmentTypeSchema = z.enum([
   "BANK",
   "MEDICAL",

@@ -8,36 +8,50 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timesheetListPublicSchema } from "./timesheetListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetMyTimesheetsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetMyTimesheetsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * TimesheetListPublic
+ */
 export const hrGetMyTimesheetsStatus200Schema = timesheetListPublicSchema;
 
-export const hrGetMyTimesheetsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMyTimesheetsStatus401Schema = apiErrorSchema;
 
-export const hrGetMyTimesheetsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetMyTimesheetsStatus403Schema = apiErrorSchema;
 
-export const hrGetMyTimesheetsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetMyTimesheetsStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetMyTimesheetsResponseSchema = hrGetMyTimesheetsStatus200Schema;
 
@@ -48,18 +62,6 @@ export const hrGetMyTimesheetsErrorSchema = z.union([
 ]);
 
 export const hrGetMyTimesheetsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: hrGetMyTimesheetsQueryPageSchema,
+  size: hrGetMyTimesheetsQuerySizeSchema,
 });

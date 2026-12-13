@@ -6,19 +6,61 @@
 import * as z from "zod";
 import { listingUpsertPropertiesStatusEnumSchema } from "./listingUpsertPropertiesStatusEnumSchema.js";
 
+/**
+ * SettlementSummary
+ */
 export const settlementSummarySchema = z.object({
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
+  /**
+   * Title
+   */
   title: z.string(),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
   status: listingUpsertPropertiesStatusEnumSchema.default("draft"),
+  /**
+   * Issued
+   */
   issued: z.int(),
+  /**
+   * Claimed
+   */
   claimed: z.int(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
+  /**
+   * Cancelled
+   */
   cancelled: z.int(),
+  /**
+   * Refunded
+   */
   refunded: z.int(),
+  /**
+   * Cash Collected Minor
+   */
   cash_collected_minor: z.int(),
+  /**
+   * Cash Expected Minor
+   */
   cash_expected_minor: z.int(),
+  /**
+   * Cash Counted Minor
+   */
   cash_counted_minor: z.int(),
+  /**
+   * Online Collected Minor
+   */
   online_collected_minor: z.int().optional().default(0),
+  /**
+   * Issues
+   */
   issues: z.int(),
 });

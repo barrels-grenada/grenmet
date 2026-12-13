@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * UserStatus
+ */
 export const userStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);

@@ -8,8 +8,14 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { archiveHistorySchema } from "./archiveHistorySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Edition Id
+ */
 export const wxwatchRetrievalsPathEditionIdSchema = z.uuid();
 
+/**
+ * Offset
+ */
 export const wxwatchRetrievalsQueryOffsetSchema = z
   .int()
   .min(0)
@@ -17,6 +23,9 @@ export const wxwatchRetrievalsQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * Limit
+ */
 export const wxwatchRetrievalsQueryLimitSchema = z
   .int()
   .min(1)
@@ -24,24 +33,34 @@ export const wxwatchRetrievalsQueryLimitSchema = z
   .optional()
   .default(30);
 
+/**
+ * ArchiveHistory
+ */
 export const wxwatchRetrievalsStatus200Schema = archiveHistorySchema;
 
-export const wxwatchRetrievalsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchRetrievalsStatus401Schema = apiErrorSchema;
 
-export const wxwatchRetrievalsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchRetrievalsStatus403Schema = apiErrorSchema;
 
-export const wxwatchRetrievalsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchRetrievalsStatus404Schema = apiErrorSchema;
 
-export const wxwatchRetrievalsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchRetrievalsStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchRetrievalsResponseSchema = wxwatchRetrievalsStatus200Schema;
 
@@ -53,10 +72,10 @@ export const wxwatchRetrievalsErrorSchema = z.union([
 ]);
 
 export const wxwatchRetrievalsPathSchema = z.object({
-  edition_id: z.uuid(),
+  edition_id: wxwatchRetrievalsPathEditionIdSchema,
 });
 
 export const wxwatchRetrievalsQuerySchema = z.object({
-  offset: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(100).optional().default(30),
+  offset: wxwatchRetrievalsQueryOffsetSchema,
+  limit: wxwatchRetrievalsQueryLimitSchema,
 });

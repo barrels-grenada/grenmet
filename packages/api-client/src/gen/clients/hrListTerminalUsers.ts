@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListTerminalUsersOptions,
-  HrListTerminalUsersResponses,
-} from "../models/HrListTerminalUsers.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TerminalUsersPublic } from "../models/TerminalUsersPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListTerminalUsersResponses = {
+  "200": TerminalUsersPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/attendance/terminal-users`
  * @description Device user IDs mapped to employees in a department. Requires roster.manage in the department scope.
  * @summary List terminal user mappings
- * {@link /api/v1/hr/attendance/terminal-users}
  */
 export function hrListTerminalUsers<ThrowOnError extends boolean = true>(
-  options: Options<HrListTerminalUsersOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        department_id: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListTerminalUsersResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListTerminalUsersResponses, ThrowOnError>>(
+    apiClient<HrListTerminalUsersResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/attendance/terminal-users",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListTerminalUsersResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

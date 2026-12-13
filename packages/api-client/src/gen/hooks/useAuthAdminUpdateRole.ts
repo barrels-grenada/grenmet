@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminUpdateRole } from "../clients/authAdminUpdateRole.js";
-import type {
-  AuthAdminUpdateRoleOptions,
-  AuthAdminUpdateRoleStatus200,
-  AuthAdminUpdateRoleStatus401,
-  AuthAdminUpdateRoleStatus403,
-  AuthAdminUpdateRoleStatus404,
-  AuthAdminUpdateRoleStatus422,
-} from "../models/AuthAdminUpdateRole.js";
+import type { AdminRolePublic } from "../models/AdminRolePublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleUpdate } from "../models/RoleUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminUpdateRoleOptions = {
+  body: RoleUpdate;
+  path: {
+    role_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminUpdateRoleMutationKey = () =>
   [{ url: "/api/v1/auth/admin/roles/:role_id" }] as const;
 
 export function authAdminUpdateRoleMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminUpdateRoleMutationKey();
   return mutationOptions<
-    AuthAdminUpdateRoleStatus200,
+    AdminRolePublic,
     ResponseErrorConfig<
-      | AuthAdminUpdateRoleStatus401
-      | AuthAdminUpdateRoleStatus403
-      | AuthAdminUpdateRoleStatus404
-      | AuthAdminUpdateRoleStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminUpdateRoleOptions,
     TContext
@@ -53,25 +58,31 @@ export function authAdminUpdateRoleMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/auth/admin/roles/{role_id}`
  * @description Rename a role or change its description. Superuser with an authenticator only. Audited as role_update.
  * @summary Update a role definition
- * {@link /api/v1/auth/admin/roles/:role_id}
  */
 export function useAuthAdminUpdateRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminUpdateRoleStatus200,
+      AdminRolePublic,
       ResponseErrorConfig<
-        | AuthAdminUpdateRoleStatus401
-        | AuthAdminUpdateRoleStatus403
-        | AuthAdminUpdateRoleStatus404
-        | AuthAdminUpdateRoleStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthAdminUpdateRoleOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useAuthAdminUpdateRole<TContext>(
   const baseOptions = authAdminUpdateRoleMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminUpdateRoleStatus200,
+    AdminRolePublic,
     ResponseErrorConfig<
-      | AuthAdminUpdateRoleStatus401
-      | AuthAdminUpdateRoleStatus403
-      | AuthAdminUpdateRoleStatus404
-      | AuthAdminUpdateRoleStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminUpdateRoleOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminUpdateRoleStatus200,
+    AdminRolePublic,
     ResponseErrorConfig<
-      | AuthAdminUpdateRoleStatus401
-      | AuthAdminUpdateRoleStatus403
-      | AuthAdminUpdateRoleStatus404
-      | AuthAdminUpdateRoleStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminUpdateRoleOptions,
     TContext
@@ -112,12 +117,9 @@ export function useAuthAdminUpdateRole<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminUpdateRoleStatus200,
+    AdminRolePublic,
     ResponseErrorConfig<
-      | AuthAdminUpdateRoleStatus401
-      | AuthAdminUpdateRoleStatus403
-      | AuthAdminUpdateRoleStatus404
-      | AuthAdminUpdateRoleStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminUpdateRoleOptions,
     TContext

@@ -11,15 +11,21 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { notificationsUpdateNotificationSetting } from "../clients/notificationsUpdateNotificationSetting.js";
-import type {
-  NotificationsUpdateNotificationSettingOptions,
-  NotificationsUpdateNotificationSettingStatus200,
-  NotificationsUpdateNotificationSettingStatus400,
-  NotificationsUpdateNotificationSettingStatus401,
-  NotificationsUpdateNotificationSettingStatus403,
-  NotificationsUpdateNotificationSettingStatus404,
-  NotificationsUpdateNotificationSettingStatus422,
-} from "../models/NotificationsUpdateNotificationSetting.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationSettingPublic } from "../models/NotificationSettingPublic.js";
+import type { NotificationSettingUpdate } from "../models/NotificationSettingUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsUpdateNotificationSettingOptions = {
+  body: NotificationSettingUpdate;
+  path: {
+    event_key: string;
+  };
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const notificationsUpdateNotificationSettingMutationKey = () =>
   [{ url: "/api/v1/notifications/settings/:event_key" }] as const;
@@ -28,18 +34,17 @@ export function notificationsUpdateNotificationSettingMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = notificationsUpdateNotificationSettingMutationKey();
   return mutationOptions<
-    NotificationsUpdateNotificationSettingStatus200,
+    NotificationSettingPublic,
     ResponseErrorConfig<
-      | NotificationsUpdateNotificationSettingStatus400
-      | NotificationsUpdateNotificationSettingStatus401
-      | NotificationsUpdateNotificationSettingStatus403
-      | NotificationsUpdateNotificationSettingStatus404
-      | NotificationsUpdateNotificationSettingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
@@ -58,26 +63,31 @@ export function notificationsUpdateNotificationSettingMutationOptions<
 }
 
 /**
+ * `PUT /api/v1/notifications/settings/{event_key}`
  * @description Turn a notification on or off, choose extra recipient roles, edit its wording and timings. Requires notifications.manage.
  * @summary Update an organisation notification setting
- * {@link /api/v1/notifications/settings/:event_key}
  */
 export function useNotificationsUpdateNotificationSetting<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      NotificationsUpdateNotificationSettingStatus200,
+      NotificationSettingPublic,
       ResponseErrorConfig<
-        | NotificationsUpdateNotificationSettingStatus400
-        | NotificationsUpdateNotificationSettingStatus401
-        | NotificationsUpdateNotificationSettingStatus403
-        | NotificationsUpdateNotificationSettingStatus404
-        | NotificationsUpdateNotificationSettingStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       NotificationsUpdateNotificationSettingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,26 +100,18 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
   const baseOptions = notificationsUpdateNotificationSettingMutationOptions(
     config
   ) as UseMutationOptions<
-    NotificationsUpdateNotificationSettingStatus200,
+    NotificationSettingPublic,
     ResponseErrorConfig<
-      | NotificationsUpdateNotificationSettingStatus400
-      | NotificationsUpdateNotificationSettingStatus401
-      | NotificationsUpdateNotificationSettingStatus403
-      | NotificationsUpdateNotificationSettingStatus404
-      | NotificationsUpdateNotificationSettingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
   >;
 
   return useMutation<
-    NotificationsUpdateNotificationSettingStatus200,
+    NotificationSettingPublic,
     ResponseErrorConfig<
-      | NotificationsUpdateNotificationSettingStatus400
-      | NotificationsUpdateNotificationSettingStatus401
-      | NotificationsUpdateNotificationSettingStatus403
-      | NotificationsUpdateNotificationSettingStatus404
-      | NotificationsUpdateNotificationSettingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext
@@ -121,13 +123,9 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    NotificationsUpdateNotificationSettingStatus200,
+    NotificationSettingPublic,
     ResponseErrorConfig<
-      | NotificationsUpdateNotificationSettingStatus400
-      | NotificationsUpdateNotificationSettingStatus401
-      | NotificationsUpdateNotificationSettingStatus403
-      | NotificationsUpdateNotificationSettingStatus404
-      | NotificationsUpdateNotificationSettingStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsUpdateNotificationSettingOptions,
     TContext

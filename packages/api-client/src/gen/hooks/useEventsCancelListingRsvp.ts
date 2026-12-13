@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsCancelListingRsvp } from "../clients/eventsCancelListingRsvp.js";
-import type {
-  EventsCancelListingRsvpOptions,
-  EventsCancelListingRsvpStatus204,
-  EventsCancelListingRsvpStatus401,
-  EventsCancelListingRsvpStatus404,
-  EventsCancelListingRsvpStatus422,
-  EventsCancelListingRsvpStatus429,
-} from "../models/EventsCancelListingRsvp.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCancelListingRsvpStatus429 = ApiError | ErrorMessage;
+
+type EventsCancelListingRsvpOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsCancelListingRsvpMutationKey = () =>
   [{ url: "/api/v1/events/listings/:slug/rsvp" }] as const;
 
 export function eventsCancelListingRsvpMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsCancelListingRsvpMutationKey();
   return mutationOptions<
-    EventsCancelListingRsvpStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsCancelListingRsvpStatus401
-      | EventsCancelListingRsvpStatus404
-      | EventsCancelListingRsvpStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelListingRsvpStatus429
     >,
     EventsCancelListingRsvpOptions,
@@ -52,25 +61,34 @@ export function eventsCancelListingRsvpMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/events/listings/{slug}/rsvp`
  * @description Remove yourself from an event's going list. Idempotent.
  * @summary Cancel an RSVP
- * {@link /api/v1/events/listings/:slug/rsvp}
  */
 export function useEventsCancelListingRsvp<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsCancelListingRsvpStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsCancelListingRsvpStatus401
-        | EventsCancelListingRsvpStatus404
-        | EventsCancelListingRsvpStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsCancelListingRsvpStatus429
       >,
       EventsCancelListingRsvpOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useEventsCancelListingRsvp<TContext>(
   const baseOptions = eventsCancelListingRsvpMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsCancelListingRsvpStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsCancelListingRsvpStatus401
-      | EventsCancelListingRsvpStatus404
-      | EventsCancelListingRsvpStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelListingRsvpStatus429
     >,
     EventsCancelListingRsvpOptions,
@@ -94,11 +112,11 @@ export function useEventsCancelListingRsvp<TContext>(
   >;
 
   return useMutation<
-    EventsCancelListingRsvpStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsCancelListingRsvpStatus401
-      | EventsCancelListingRsvpStatus404
-      | EventsCancelListingRsvpStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelListingRsvpStatus429
     >,
     EventsCancelListingRsvpOptions,
@@ -111,11 +129,11 @@ export function useEventsCancelListingRsvp<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsCancelListingRsvpStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsCancelListingRsvpStatus401
-      | EventsCancelListingRsvpStatus404
-      | EventsCancelListingRsvpStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCancelListingRsvpStatus429
     >,
     EventsCancelListingRsvpOptions,

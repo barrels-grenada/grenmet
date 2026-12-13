@@ -5,14 +5,17 @@
 
 import * as z from "zod";
 
-export const bookingEventReasonSchema = z
-  .enum([
-    "customer_request",
-    "business_closed",
-    "staff_unavailable",
-    "weather",
-    "other",
-  ])
-  .describe(
-    "Why staff declined or cancelled a booking, recorded on its history row\n(``booking_event.reason``). Set by the Studio decline and cancel actions; a\nrow written by anything else keeps it null. The free-text reason typed for the\ncustomer's email is not stored here."
-  );
+/**
+ * BookingEventReason
+ * Why staff declined or cancelled a booking, recorded on its history row
+ * (``booking_event.reason``). Set by the Studio decline and cancel actions; a
+ * row written by anything else keeps it null. The free-text reason typed for the
+ * customer's email is not stored here.
+ */
+export const bookingEventReasonSchema = z.enum([
+  "customer_request",
+  "business_closed",
+  "staff_unavailable",
+  "weather",
+  "other",
+]);

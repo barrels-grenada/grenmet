@@ -9,21 +9,30 @@ import { userRoleAssignmentCreateSchema } from "./userRoleAssignmentCreateSchema
 import { userRoleAssignmentPublicSchema } from "./userRoleAssignmentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * UserRoleAssignmentPublic
+ */
 export const authCreateRoleAssignmentStatus201Schema =
   userRoleAssignmentPublicSchema;
 
-export const authCreateRoleAssignmentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateRoleAssignmentStatus401Schema = apiErrorSchema;
 
-export const authCreateRoleAssignmentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateRoleAssignmentStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authCreateRoleAssignmentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authCreateRoleAssignmentResponseSchema =
   authCreateRoleAssignmentStatus201Schema;
@@ -34,5 +43,8 @@ export const authCreateRoleAssignmentErrorSchema = z.union([
   authCreateRoleAssignmentStatus422Schema,
 ]);
 
+/**
+ * UserRoleAssignmentCreate
+ */
 export const authCreateRoleAssignmentBodySchema =
   userRoleAssignmentCreateSchema;

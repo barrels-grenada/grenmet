@@ -5,12 +5,10 @@
 
 /**
  * @description The check names the revision the checker read; an edit since is a 409.
- * @type object
  */
 export type WarningCheck = {
   /**
    * @minimum 1
-   * @type integer
    */
   revision: number;
 };

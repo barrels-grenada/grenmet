@@ -9,24 +9,45 @@ import { registerObservationReadSchema } from "./registerObservationReadSchema.j
 import { reviewRequestSchema } from "./reviewRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Observation Id
+ */
 export const eregisterReviewRegisterObservationPathObservationIdSchema =
   z.uuid();
 
+/**
+ * RegisterObservationRead
+ */
 export const eregisterReviewRegisterObservationStatus200Schema =
   registerObservationReadSchema;
 
-export const eregisterReviewRegisterObservationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterReviewRegisterObservationStatus401Schema = apiErrorSchema;
 
-export const eregisterReviewRegisterObservationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterReviewRegisterObservationStatus403Schema = apiErrorSchema;
 
-export const eregisterReviewRegisterObservationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterReviewRegisterObservationStatus404Schema = apiErrorSchema;
 
-export const eregisterReviewRegisterObservationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterReviewRegisterObservationStatus409Schema = apiErrorSchema;
 
+/**
+ * Response 422 Eregisterreviewregisterobservation
+ */
 export const eregisterReviewRegisterObservationStatus422Schema = z.union([
   apiErrorSchema,
   validationErrorResponseSchema,
@@ -43,8 +64,11 @@ export const eregisterReviewRegisterObservationErrorSchema = z.union([
   eregisterReviewRegisterObservationStatus422Schema,
 ]);
 
+/**
+ * ReviewRequest
+ */
 export const eregisterReviewRegisterObservationBodySchema = reviewRequestSchema;
 
 export const eregisterReviewRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterReviewRegisterObservationPathObservationIdSchema,
 });

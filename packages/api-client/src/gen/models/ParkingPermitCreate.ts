@@ -8,15 +8,12 @@ import type { ParkingAction } from "./ParkingAction.js";
 export type ParkingPermitCreate = {
   signature_version?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   department_id: string;
   company_name?: string | null;
@@ -24,14 +21,12 @@ export type ParkingPermitCreate = {
   /**
    * @minLength 1
    * @maxLength 50
-   * @type string
    */
   vehicle_registration_no: string;
   vehicle_insurance_issue_date?: string | null;
   vehicle_insurance_expiry_date?: string | null;
   /**
    * @default 'NEW_PERMIT'
-   * @type string | undefined
    */
   action_requested?: ParkingAction;
   action_other_detail?: string | null;
@@ -41,7 +36,6 @@ export type ParkingPermitCreate = {
   fee_amount?: number | string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   as_draft?: boolean;
   co_approver_user_ids?: string[];

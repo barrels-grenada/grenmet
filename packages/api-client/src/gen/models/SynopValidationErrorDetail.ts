@@ -7,17 +7,14 @@ import type { SynopValidationIssue } from "./SynopValidationIssue.js";
 
 /**
  * @description Why a SYNOP was refused: a summary and every issue, warnings included.
- * @type object
  */
 export type SynopValidationErrorDetail = {
   /**
    * @description Summary naming the first few errors, for a banner or toast.
-   * @type string
    */
   message: string;
   /**
    * @description Every issue found; at least one has severity `error`.
-   * @type array
    */
   issues: SynopValidationIssue[];
 };

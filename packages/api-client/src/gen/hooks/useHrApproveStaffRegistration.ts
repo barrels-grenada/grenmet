@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrApproveStaffRegistration } from "../clients/hrApproveStaffRegistration.js";
-import type {
-  HrApproveStaffRegistrationOptions,
-  HrApproveStaffRegistrationStatus200,
-  HrApproveStaffRegistrationStatus401,
-  HrApproveStaffRegistrationStatus403,
-  HrApproveStaffRegistrationStatus404,
-  HrApproveStaffRegistrationStatus409,
-  HrApproveStaffRegistrationStatus422,
-} from "../models/HrApproveStaffRegistration.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrApproveStaffRegistrationOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrApproveStaffRegistrationMutationKey = () =>
   [{ url: "/api/v1/hr/setup/staff/:user_id/approve-registration" }] as const;
 
 export function hrApproveStaffRegistrationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrApproveStaffRegistrationMutationKey();
   return mutationOptions<
-    HrApproveStaffRegistrationStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrApproveStaffRegistrationStatus401
-      | HrApproveStaffRegistrationStatus403
-      | HrApproveStaffRegistrationStatus404
-      | HrApproveStaffRegistrationStatus409
-      | HrApproveStaffRegistrationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrApproveStaffRegistrationOptions,
     TContext
@@ -54,26 +56,31 @@ export function hrApproveStaffRegistrationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/setup/staff/{user_id}/approve-registration`
  * @description Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.staff.approve_registration for the organisation; superusers may act for any organisation.
  * @summary Approve a verified staff registration
- * {@link /api/v1/hr/setup/staff/:user_id/approve-registration}
  */
 export function useHrApproveStaffRegistration<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrApproveStaffRegistrationStatus200,
+      Message,
       ResponseErrorConfig<
-        | HrApproveStaffRegistrationStatus401
-        | HrApproveStaffRegistrationStatus403
-        | HrApproveStaffRegistrationStatus404
-        | HrApproveStaffRegistrationStatus409
-        | HrApproveStaffRegistrationStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrApproveStaffRegistrationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +92,18 @@ export function useHrApproveStaffRegistration<TContext>(
   const baseOptions = hrApproveStaffRegistrationMutationOptions(
     config
   ) as UseMutationOptions<
-    HrApproveStaffRegistrationStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrApproveStaffRegistrationStatus401
-      | HrApproveStaffRegistrationStatus403
-      | HrApproveStaffRegistrationStatus404
-      | HrApproveStaffRegistrationStatus409
-      | HrApproveStaffRegistrationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrApproveStaffRegistrationOptions,
     TContext
   >;
 
   return useMutation<
-    HrApproveStaffRegistrationStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrApproveStaffRegistrationStatus401
-      | HrApproveStaffRegistrationStatus403
-      | HrApproveStaffRegistrationStatus404
-      | HrApproveStaffRegistrationStatus409
-      | HrApproveStaffRegistrationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrApproveStaffRegistrationOptions,
     TContext
@@ -116,13 +115,9 @@ export function useHrApproveStaffRegistration<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrApproveStaffRegistrationStatus200,
+    Message,
     ResponseErrorConfig<
-      | HrApproveStaffRegistrationStatus401
-      | HrApproveStaffRegistrationStatus403
-      | HrApproveStaffRegistrationStatus404
-      | HrApproveStaffRegistrationStatus409
-      | HrApproveStaffRegistrationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrApproveStaffRegistrationOptions,
     TContext

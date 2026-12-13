@@ -7,24 +7,62 @@ import * as z from "zod";
 import { challengeMetricSchema } from "./challengeMetricSchema.js";
 import { challengeStatusSchema } from "./challengeStatusSchema.js";
 
-export const rewardsChallengePublicSchema = z
-  .object({
-    id: z.uuid(),
-    organisation_id: z.union([z.string(), z.null()]),
-    name: z.string(),
-    description: z.string(),
-    metric: challengeMetricSchema.describe(
-      "Real-world action counts only. Never an amount of money."
-    ),
-    target_total: z.int(),
-    starts_at: z.iso.datetime(),
-    ends_at: z.iso.datetime(),
-    reward_description: z.string(),
-    status: challengeStatusSchema,
-    total: z.int(),
-    completed: z.boolean(),
-    completed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  })
-  .describe(
-    "A community challenge with its collective progress. No individual identities."
-  );
+/**
+ * RewardsChallengePublic
+ * A community challenge with its collective progress. No individual identities.
+ */
+export const rewardsChallengePublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Description
+   */
+  description: z.string(),
+  /**
+   * ChallengeMetric
+   * Real-world action counts only. Never an amount of money.
+   */
+  metric: challengeMetricSchema,
+  /**
+   * Target Total
+   */
+  target_total: z.int(),
+  /**
+   * Starts At
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
+  ends_at: z.iso.datetime(),
+  /**
+   * Reward Description
+   */
+  reward_description: z.string(),
+  /**
+   * ChallengeStatus
+   */
+  status: challengeStatusSchema,
+  /**
+   * Total
+   */
+  total: z.int(),
+  /**
+   * Completed
+   */
+  completed: z.boolean(),
+  /**
+   * Completed At
+   */
+  completed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

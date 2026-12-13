@@ -6,16 +6,51 @@
 import * as z from "zod";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 
+/**
+ * AttendanceCorrectionPublic
+ */
 export const attendanceCorrectionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Attendance Id
+   */
   attendance_id: z.uuid(),
+  /**
+   * Proposed By User Id
+   */
   proposed_by_user_id: z.uuid(),
+  /**
+   * Expected Revision
+   */
   expected_revision: z.int(),
+  /**
+   * Arrived At
+   */
   arrived_at: z.iso.datetime(),
+  /**
+   * Departed At
+   */
   departed_at: z.iso.datetime(),
+  /**
+   * Break Minutes
+   */
   break_minutes: z.int(),
+  /**
+   * Reason
+   */
   reason: z.string(),
-  workflow_instance_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Workflow Instance Id
+   */
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  review_status: z.union([workflowStatusSchema, z.null()]).optional(),
+  review_status: z
+    .union([workflowStatusSchema, z.null().nullable()])
+    .optional(),
 });

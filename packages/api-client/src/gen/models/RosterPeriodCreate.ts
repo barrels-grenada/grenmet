@@ -6,15 +6,11 @@
 export type RosterPeriodCreate = {
   department_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_start: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_end: string;
 };

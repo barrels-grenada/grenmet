@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetIbfMatrix } from "../clients/capGetIbfMatrix.js";
-import type {
-  CapGetIbfMatrixOptions,
-  CapGetIbfMatrixStatus200,
-  CapGetIbfMatrixStatus401,
-  CapGetIbfMatrixStatus403,
-  CapGetIbfMatrixStatus422,
-} from "../models/CapGetIbfMatrix.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IbfMatrixPublic } from "../models/IbfMatrixPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetIbfMatrixOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    kind: string;
+  };
+  headers?: never;
+};
 
 export const capGetIbfMatrixQueryKey = ({
   query,
 }: Omit<CapGetIbfMatrixOptions, "headers">) =>
   [{ url: "/api/v1/cap/ibf/matrix" }, ...(query ? [query] : [])] as const;
 
-type CapGetIbfMatrixQueryKey = ReturnType<typeof capGetIbfMatrixQueryKey>;
+export type CapGetIbfMatrixQueryKey = ReturnType<
+  typeof capGetIbfMatrixQueryKey
+>;
 
 export function capGetIbfMatrixQueryOptions(
   { query }: CapGetIbfMatrixOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetIbfMatrixQueryKey({ query });
   return queryOptions<
-    CapGetIbfMatrixStatus200,
-    ResponseErrorConfig<
-      | CapGetIbfMatrixStatus401
-      | CapGetIbfMatrixStatus403
-      | CapGetIbfMatrixStatus422
-    >,
-    CapGetIbfMatrixStatus200,
+    IbfMatrixPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    IbfMatrixPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function capGetIbfMatrixQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/ibf/matrix`
  * @description The 4x4 likelihood-by-impact grid with the meaning of each colour. It is the grid of the newest approved library entry `ibf-<kind>` when that sets its own, otherwise the WMO grid. Needs cap.alert.read or authority to author the kind.
  * @summary The impact-based matrix for an alert kind
- * {@link /api/v1/cap/ibf/matrix}
  */
 export function useCapGetIbfMatrix<
-  TData = CapGetIbfMatrixStatus200,
-  TQueryData = CapGetIbfMatrixStatus200,
+  TData = IbfMatrixPublic,
+  TQueryData = IbfMatrixPublic,
   TQueryKey extends QueryKey = CapGetIbfMatrixQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useCapGetIbfMatrix<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetIbfMatrixStatus200,
-        ResponseErrorConfig<
-          | CapGetIbfMatrixStatus401
-          | CapGetIbfMatrixStatus403
-          | CapGetIbfMatrixStatus422
-        >,
+        IbfMatrixPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +121,8 @@ export function useCapGetIbfMatrix<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetIbfMatrixStatus401
-      | CapGetIbfMatrixStatus403
-      | CapGetIbfMatrixStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

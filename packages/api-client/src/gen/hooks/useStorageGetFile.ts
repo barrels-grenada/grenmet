@@ -11,45 +11,57 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storageGetFile } from "../clients/storageGetFile.js";
-import type {
-  StorageGetFileOptions,
-  StorageGetFileStatus200,
-  StorageGetFileStatus400,
-  StorageGetFileStatus401,
-  StorageGetFileStatus403,
-  StorageGetFileStatus404,
-  StorageGetFileStatus422,
-  StorageGetFileStatus429,
-  StorageGetFileStatus503,
-} from "../models/StorageGetFile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { FileAccess } from "../models/FileAccess.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StorageGetFileOptions = {
+  body?: never;
+  path: {
+    file_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type StorageGetFileStatus429 = ApiError | ErrorMessage;
 
 export const storageGetFileQueryKey = ({
   path,
-}: Omit<StorageGetFileOptions, "headers">) =>
-  [{ url: "/api/v1/storage/files/:file_id", params: path }] as const;
+  headers,
+}: Omit<StorageGetFileOptions, "headers"> & {
+  headers?: StorageGetFileOptions["headers"];
+}) => [{ url: "/api/v1/storage/files/:file_id", params: path }] as const;
 
-type StorageGetFileQueryKey = ReturnType<typeof storageGetFileQueryKey>;
+export type StorageGetFileQueryKey = ReturnType<typeof storageGetFileQueryKey>;
 
 export function storageGetFileQueryOptions(
   { path, headers }: StorageGetFileOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = storageGetFileQueryKey({ path });
+  const queryKey = storageGetFileQueryKey({ path, headers });
   return queryOptions<
-    StorageGetFileStatus200,
+    FileAccess,
     ResponseErrorConfig<
-      | StorageGetFileStatus400
-      | StorageGetFileStatus401
-      | StorageGetFileStatus403
-      | StorageGetFileStatus404
-      | StorageGetFileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | StorageGetFileStatus429
-      | StorageGetFileStatus503
+      | unknown
     >,
-    StorageGetFileStatus200,
+    FileAccess,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +78,13 @@ export function storageGetFileQueryOptions(
 }
 
 /**
+ * `GET /api/v1/storage/files/{file_id}`
  * @description Presigned GET for a completed file of the caller's organisation. A file a platform product owns (operations and incident photos) also needs that product's read key, `opslog.entries.read` or `incidents.incidents.read`; without it the answer is the same 404 as for a file that does not exist. At most 120 a minute per account (429 after that).
  * @summary Get a short-lived link to a file
- * {@link /api/v1/storage/files/:file_id}
  */
 export function useStorageGetFile<
-  TData = StorageGetFileStatus200,
-  TQueryData = StorageGetFileStatus200,
+  TData = FileAccess,
+  TQueryData = FileAccess,
   TQueryKey extends QueryKey = StorageGetFileQueryKey,
 >(
   {
@@ -87,15 +99,15 @@ export function useStorageGetFile<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        StorageGetFileStatus200,
+        FileAccess,
         ResponseErrorConfig<
-          | StorageGetFileStatus400
-          | StorageGetFileStatus401
-          | StorageGetFileStatus403
-          | StorageGetFileStatus404
-          | StorageGetFileStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | StorageGetFileStatus429
-          | StorageGetFileStatus503
+          | unknown
         >,
         TData,
         TQueryData,
@@ -103,7 +115,16 @@ export function useStorageGetFile<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -126,17 +147,15 @@ export function useStorageGetFile<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | StorageGetFileStatus400
-      | StorageGetFileStatus401
-      | StorageGetFileStatus403
-      | StorageGetFileStatus404
-      | StorageGetFileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | StorageGetFileStatus429
-      | StorageGetFileStatus503
+      | unknown
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

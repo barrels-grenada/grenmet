@@ -6,7 +6,6 @@
 export type SignatureInput = {
   /**
    * @maxLength 350000
-   * @type string
    */
   image_data_url: string;
 };

@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsCancelMyTicketOptions,
-  EventsCancelMyTicketResponses,
-} from "../models/EventsCancelMyTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketSummary } from "../models/TicketSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCancelMyTicketResponses = {
+  "200": TicketSummary;
+  "401": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/me/tickets/{ticket_id}/cancel`
  * @description Cancel an unused ticket before the event starts; the seat goes back on sale.
  * @summary Cancel my ticket
- * {@link /api/v1/events/me/tickets/:ticket_id/cancel}
  */
 export function eventsCancelMyTicket<ThrowOnError extends boolean = true>(
-  options: Options<EventsCancelMyTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        ticket_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsCancelMyTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsCancelMyTicketResponses, ThrowOnError>>(
+    apiClient<EventsCancelMyTicketResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/me/tickets/{ticket_id}/cancel",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsCancelMyTicketResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

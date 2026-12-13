@@ -6,20 +6,42 @@
 import * as z from "zod";
 import { titleSchema } from "./titleSchema.js";
 
+/**
+ * UserCreate
+ */
 export const userCreateSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Username
+   */
   username: z.string(),
-  title: z.union([titleSchema, z.null()]).optional(),
+  title: z.union([titleSchema, z.null().nullable()]).optional(),
+  /**
+   * First Name
+   */
   first_name: z.string(),
-  middle_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Middle Name
+   */
+  middle_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Last Name
+   */
   last_name: z.string(),
+  /**
+   * Is Active
+   */
   is_active: z.boolean().optional().default(true),
+  /**
+   * Is Superuser
+   */
   is_superuser: z.boolean().optional().default(false),
-  password: z
-    .string()
-    .min(8)
-    .max(128)
-    .describe(
-      "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
-    ),
+  /**
+   * Password
+   * At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
+   */
+  password: z.string().min(8).max(128),
 });

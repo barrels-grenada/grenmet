@@ -4,31 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsListReceivedGiftsOptions,
-  RewardsListReceivedGiftsResponses,
-} from "../models/RewardsListReceivedGifts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsGiftPublic } from "../models/RewardsGiftPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsListReceivedGiftsResponses = {
+  "200": RewardsGiftPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/gifts/received`
  * @description Reversed gifts are hidden, newest first. Answers 404 while its feature flag is off.
  * @summary Gifts I received
- * {@link /api/v1/rewards/me/gifts/received}
  */
 export function rewardsListReceivedGifts<ThrowOnError extends boolean = true>(
-  options: Options<RewardsListReceivedGiftsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsListReceivedGiftsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsListReceivedGiftsResponses, ThrowOnError>
+  >(
+    apiClient<RewardsListReceivedGiftsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/gifts/received",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsListReceivedGiftsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

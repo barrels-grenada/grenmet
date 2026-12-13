@@ -11,15 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { contactsListAdminContacts } from "../clients/contactsListAdminContacts.js";
-import type {
-  ContactsListAdminContactsOptions,
-  ContactsListAdminContactsStatus200,
-  ContactsListAdminContactsStatus400,
-  ContactsListAdminContactsStatus401,
-  ContactsListAdminContactsStatus403,
-  ContactsListAdminContactsStatus422,
-} from "../models/ContactsListAdminContacts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactListPublic } from "../models/ContactListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsListAdminContactsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+    q?: string | null;
+    include_erased?: boolean;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const contactsListAdminContactsQueryKey = ({
   query,
@@ -29,26 +38,26 @@ export const contactsListAdminContactsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type ContactsListAdminContactsQueryKey = ReturnType<
+export type ContactsListAdminContactsQueryKey = ReturnType<
   typeof contactsListAdminContactsQueryKey
 >;
 
 export function contactsListAdminContactsQueryOptions(
   { query }: ContactsListAdminContactsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = contactsListAdminContactsQueryKey({ query });
   return queryOptions<
-    ContactsListAdminContactsStatus200,
+    ContactListPublic,
     ResponseErrorConfig<
-      | ContactsListAdminContactsStatus400
-      | ContactsListAdminContactsStatus401
-      | ContactsListAdminContactsStatus403
-      | ContactsListAdminContactsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    ContactsListAdminContactsStatus200,
+    ContactListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +73,13 @@ export function contactsListAdminContactsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/contacts/admin/contacts`
  * @description Needs `contacts.admin.read` (superusers hold it). Filter by `organisation_id`; same search as the organisation list.
  * @summary List contacts across organisations
- * {@link /api/v1/contacts/admin/contacts}
  */
 export function useContactsListAdminContacts<
-  TData = ContactsListAdminContactsStatus200,
-  TQueryData = ContactsListAdminContactsStatus200,
+  TData = ContactListPublic,
+  TQueryData = ContactListPublic,
   TQueryKey extends QueryKey = ContactsListAdminContactsQueryKey,
 >(
   {
@@ -83,12 +92,9 @@ export function useContactsListAdminContacts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        ContactsListAdminContactsStatus200,
+        ContactListPublic,
         ResponseErrorConfig<
-          | ContactsListAdminContactsStatus400
-          | ContactsListAdminContactsStatus401
-          | ContactsListAdminContactsStatus403
-          | ContactsListAdminContactsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +102,16 @@ export function useContactsListAdminContacts<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,14 +134,9 @@ export function useContactsListAdminContacts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | ContactsListAdminContactsStatus400
-      | ContactsListAdminContactsStatus401
-      | ContactsListAdminContactsStatus403
-      | ContactsListAdminContactsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * MerchantEnvironment
+ */
 export const merchantEnvironmentSchema = z.enum(["sandbox", "live"]);

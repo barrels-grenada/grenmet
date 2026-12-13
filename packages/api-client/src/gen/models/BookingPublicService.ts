@@ -5,9 +5,7 @@
 
 export type BookingPublicService = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
@@ -15,7 +13,6 @@ export type BookingPublicService = {
   description: string | null;
   /**
    * @description The shortest length, or the only one (see `duration_max_min`).
-   * @type integer
    */
   duration_min: number;
   /**
@@ -25,12 +22,10 @@ export type BookingPublicService = {
   /**
    * @description The length differs between providers: show it as "From <length>". `duration_min` is the shortest.
    * @default false
-   * @type boolean | undefined
    */
   duration_varies?: boolean;
   /**
    * @description The lowest price across the providers, or the only price.
-   * @type integer
    */
   price_minor: number;
   /**
@@ -40,32 +35,27 @@ export type BookingPublicService = {
   /**
    * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
    * @default false
-   * @type boolean | undefined
    */
   price_varies?: boolean;
   deposit_minor: number;
   /**
    * @description With `deposit_collection` `business`: the deposit the customer pays the business by hand for this service (0 = none). Always 0 otherwise.
    * @default 0
-   * @type integer | undefined
    */
   deposit_to_business_minor?: number;
   /**
    * @description What an online booking of this service pays when it is made: the deposit, the full price (business setting, card payments on), or 0. More than 0 means the emailed-code step comes first.
    * @default 0
-   * @type integer | undefined
    */
   due_at_booking_minor?: number;
   /**
    * @description First-time clients only: every booking of it is a request the business confirms.
    * @default false
-   * @type boolean | undefined
    */
   new_clients_only?: boolean;
   /**
    * @description A booking of this service is a request the business accepts by hand, and any payment (`due_at_booking_minor` by card, or `deposit_to_business_minor` to the business) is made only after it accepts: nothing is asked when the request is made.
    * @default false
-   * @type boolean | undefined
    */
   pay_after_acceptance?: boolean;
   /**

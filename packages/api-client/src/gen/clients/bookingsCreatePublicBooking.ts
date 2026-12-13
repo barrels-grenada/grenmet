@@ -4,35 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCreatePublicBookingOptions,
-  BookingsCreatePublicBookingResponses,
-} from "../models/BookingsCreatePublicBooking.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingPublicCreate } from "../models/BookingPublicCreate.js";
+import type { BookingPublicReceipt } from "../models/BookingPublicReceipt.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreatePublicBookingResponses = {
+  "201": BookingPublicReceipt;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/bookings`
  * @description Books an open slot without an account. Requires an `Idempotency-Key` header: repeating the request with the same key and body replays the first answer (header `Idempotency-Replayed: true`), the same key with a different body is 409. Turnstile is always required (a site's policy cannot turn it off). If Cloudflare cannot be reached, the booking is accepted only with a valid `email_proof`; otherwise it answers 503 and can be retried. A slot that was taken answers 409. The response carries the manage token once; only its hash is stored. Confirmation emails are queued on the outbox. Unknown, disabled and unentitled pages answer 404.
  * @summary Book a slot
- * {@link /api/v1/bookings/public/:slug/bookings}
  */
 export function bookingsCreatePublicBooking<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsCreatePublicBookingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingPublicCreate;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: {
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsCreatePublicBookingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCreatePublicBookingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCreatePublicBookingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/{slug}/bookings",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsCreatePublicBookingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

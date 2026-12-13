@@ -7,14 +7,38 @@ import * as z from "zod";
 import { manifestRowPropertiesChannelEnumSchema } from "./manifestRowPropertiesChannelEnumSchema.js";
 import { orgAttendeePropertiesStatusEnumSchema } from "./orgAttendeePropertiesStatusEnumSchema.js";
 
+/**
+ * OrgAttendee
+ */
 export const orgAttendeeSchema = z.object({
+  /**
+   * Ticket Id
+   */
   ticket_id: z.uuid(),
+  /**
+   * Order Id
+   */
   order_id: z.uuid(),
+  /**
+   * Code
+   */
   code: z.string(),
   status: orgAttendeePropertiesStatusEnumSchema,
+  /**
+   * Tier Id
+   */
   tier_id: z.uuid(),
+  /**
+   * Tier Name
+   */
   tier_name: z.string(),
-  holder_name: z.union([z.string(), z.null()]),
+  /**
+   * Holder Name
+   */
+  holder_name: z.union([z.string(), z.null().nullable()]),
   channel: manifestRowPropertiesChannelEnumSchema.default("online"),
-  admitted_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Admitted At
+   */
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { opspictureGetPicture } from "../clients/opspictureGetPicture.js";
-import type {
-  OpspictureGetPictureOptions,
-  OpspictureGetPictureStatus200,
-  OpspictureGetPictureStatus400,
-  OpspictureGetPictureStatus401,
-  OpspictureGetPictureStatus403,
-  OpspictureGetPictureStatus422,
-} from "../models/OpspictureGetPicture.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsPicture } from "../models/OpsPicture.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const opspictureGetPictureQueryKey = () =>
-  [{ url: "/api/v1/opspicture/org/picture" }] as const;
+type OpspictureGetPictureOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type OpspictureGetPictureQueryKey = ReturnType<
+export const opspictureGetPictureQueryKey = ({
+  headers,
+}: Omit<OpspictureGetPictureOptions, "headers"> & {
+  headers?: OpspictureGetPictureOptions["headers"];
+} = {}) => [{ url: "/api/v1/opspicture/org/picture" }] as const;
+
+export type OpspictureGetPictureQueryKey = ReturnType<
   typeof opspictureGetPictureQueryKey
 >;
 
 export function opspictureGetPictureQueryOptions(
   { headers }: OpspictureGetPictureOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = opspictureGetPictureQueryKey();
+  const queryKey = opspictureGetPictureQueryKey({ headers });
   return queryOptions<
-    OpspictureGetPictureStatus200,
+    OpsPicture,
     ResponseErrorConfig<
-      | OpspictureGetPictureStatus400
-      | OpspictureGetPictureStatus401
-      | OpspictureGetPictureStatus403
-      | OpspictureGetPictureStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OpspictureGetPictureStatus200,
+    OpsPicture,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +67,13 @@ export function opspictureGetPictureQueryOptions(
 }
 
 /**
+ * `GET /api/v1/opspicture/org/picture`
  * @description Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings, open incidents and the ops log. A section whose product the organisation has not switched on, or whose source module's read permission the caller lacks (the ops log), is returned empty with enabled false.
  * @summary Current operations picture
- * {@link /api/v1/opspicture/org/picture}
  */
 export function useOpspictureGetPicture<
-  TData = OpspictureGetPictureStatus200,
-  TQueryData = OpspictureGetPictureStatus200,
+  TData = OpsPicture,
+  TQueryData = OpsPicture,
   TQueryKey extends QueryKey = OpspictureGetPictureQueryKey,
 >(
   {
@@ -78,12 +86,9 @@ export function useOpspictureGetPicture<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OpspictureGetPictureStatus200,
+        OpsPicture,
         ResponseErrorConfig<
-          | OpspictureGetPictureStatus400
-          | OpspictureGetPictureStatus401
-          | OpspictureGetPictureStatus403
-          | OpspictureGetPictureStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +96,16 @@ export function useOpspictureGetPicture<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,7 +114,8 @@ export function useOpspictureGetPicture<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? opspictureGetPictureQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? opspictureGetPictureQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -112,14 +127,9 @@ export function useOpspictureGetPicture<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OpspictureGetPictureStatus400
-      | OpspictureGetPictureStatus401
-      | OpspictureGetPictureStatus403
-      | OpspictureGetPictureStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

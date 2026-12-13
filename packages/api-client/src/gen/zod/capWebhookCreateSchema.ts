@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * CapWebhookCreate
+ */
 export const capWebhookCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(255),
+  /**
+   * Url
+   */
   url: z.string().min(1).max(1000),
 });

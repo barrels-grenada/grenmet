@@ -4,35 +4,49 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  MonitoringReportClientErrorOptions,
-  MonitoringReportClientErrorResponses,
-} from "../models/MonitoringReportClientError.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClientErrorReport } from "../models/ClientErrorReport.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+
+type MonitoringReportClientErrorResponses = {
+  "204": unknown;
+  "413": ApiError;
+  "422": ApiError;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/monitoring/public/client-errors`
  * @description Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body and echoes nothing.
  * @summary Report an error from a phone app
- * {@link /api/v1/monitoring/public/client-errors}
  */
 export function monitoringReportClientError<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<MonitoringReportClientErrorOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ClientErrorReport;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<MonitoringReportClientErrorResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<MonitoringReportClientErrorResponses, ThrowOnError>
+  >(
+    apiClient<MonitoringReportClientErrorResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/monitoring/public/client-errors",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<MonitoringReportClientErrorResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

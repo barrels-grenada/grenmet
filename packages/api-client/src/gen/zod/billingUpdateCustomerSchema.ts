@@ -9,26 +9,40 @@ import { customerPublicSchema } from "./customerPublicSchema.js";
 import { customerUpdateSchema } from "./customerUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Customer Id
+ */
 export const billingUpdateCustomerPathCustomerIdSchema = z.uuid();
 
+/**
+ * CustomerPublic
+ */
 export const billingUpdateCustomerStatus200Schema = customerPublicSchema;
 
-export const billingUpdateCustomerStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingUpdateCustomerStatus401Schema = apiErrorSchema;
 
-export const billingUpdateCustomerStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingUpdateCustomerStatus403Schema = apiErrorSchema;
 
-export const billingUpdateCustomerStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingUpdateCustomerStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingUpdateCustomerStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingUpdateCustomerResponseSchema =
   billingUpdateCustomerStatus200Schema;
@@ -40,8 +54,11 @@ export const billingUpdateCustomerErrorSchema = z.union([
   billingUpdateCustomerStatus422Schema,
 ]);
 
+/**
+ * CustomerUpdate
+ */
 export const billingUpdateCustomerBodySchema = customerUpdateSchema;
 
 export const billingUpdateCustomerPathSchema = z.object({
-  customer_id: z.uuid(),
+  customer_id: billingUpdateCustomerPathCustomerIdSchema,
 });

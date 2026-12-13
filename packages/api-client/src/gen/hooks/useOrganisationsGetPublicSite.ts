@@ -11,13 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsGetPublicSite } from "../clients/organisationsGetPublicSite.js";
-import type {
-  OrganisationsGetPublicSiteOptions,
-  OrganisationsGetPublicSiteStatus200,
-  OrganisationsGetPublicSiteStatus404,
-  OrganisationsGetPublicSiteStatus422,
-} from "../models/OrganisationsGetPublicSite.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicSitePublic } from "../models/PublicSitePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsGetPublicSiteOptions = {
+  body?: never;
+  path: {
+    site_key: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsGetPublicSiteQueryKey = ({
   path,
@@ -26,23 +33,24 @@ export const organisationsGetPublicSiteQueryKey = ({
     { url: "/api/v1/organisations/public/sites/:site_key", params: path },
   ] as const;
 
-type OrganisationsGetPublicSiteQueryKey = ReturnType<
+export type OrganisationsGetPublicSiteQueryKey = ReturnType<
   typeof organisationsGetPublicSiteQueryKey
 >;
 
 export function organisationsGetPublicSiteQueryOptions(
   { path }: OrganisationsGetPublicSiteOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = organisationsGetPublicSiteQueryKey({ path });
   return queryOptions<
-    OrganisationsGetPublicSiteStatus200,
-    ResponseErrorConfig<
-      OrganisationsGetPublicSiteStatus404 | OrganisationsGetPublicSiteStatus422
-    >,
-    OrganisationsGetPublicSiteStatus200,
+    PublicSitePublic,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    PublicSitePublic,
     typeof queryKey
   >({
     queryKey,
@@ -58,13 +66,13 @@ export function organisationsGetPublicSiteQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/public/sites/{site_key}`
  * @description What a public website needs to render its forms: its name, which forms it accepts and its Turnstile site key. 404 when the key is unknown or its organisation is suspended. Never returns a secret.
  * @summary Read a public site
- * {@link /api/v1/organisations/public/sites/:site_key}
  */
 export function useOrganisationsGetPublicSite<
-  TData = OrganisationsGetPublicSiteStatus200,
-  TQueryData = OrganisationsGetPublicSiteStatus200,
+  TData = PublicSitePublic,
+  TQueryData = PublicSitePublic,
   TQueryKey extends QueryKey = OrganisationsGetPublicSiteQueryKey,
 >(
   {
@@ -77,18 +85,24 @@ export function useOrganisationsGetPublicSite<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsGetPublicSiteStatus200,
-        ResponseErrorConfig<
-          | OrganisationsGetPublicSiteStatus404
-          | OrganisationsGetPublicSiteStatus422
-        >,
+        PublicSitePublic,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -108,12 +122,8 @@ export function useOrganisationsGetPublicSite<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      OrganisationsGetPublicSiteStatus404 | OrganisationsGetPublicSiteStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

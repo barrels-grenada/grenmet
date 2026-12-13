@@ -5,7 +5,6 @@
 
 /**
  * @description A role bundle an organisation may hand out (entitled products only).
- * @type object
  */
 export type RoleBundlePublic = {
   role_key: string;

@@ -11,15 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchEditionAssets } from "../clients/wxwatchEditionAssets.js";
-import type {
-  WxwatchEditionAssetsOptions,
-  WxwatchEditionAssetsStatus200,
-  WxwatchEditionAssetsStatus401,
-  WxwatchEditionAssetsStatus403,
-  WxwatchEditionAssetsStatus404,
-  WxwatchEditionAssetsStatus422,
-} from "../models/WxwatchEditionAssets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EditionAsset } from "../models/EditionAsset.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchEditionAssetsOptions = {
+  body?: never;
+  path: {
+    edition_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type WxwatchEditionAssetsStatus200 = EditionAsset[];
 
 export const wxwatchEditionAssetsQueryKey = ({
   path,
@@ -28,24 +35,24 @@ export const wxwatchEditionAssetsQueryKey = ({
     { url: "/api/v1/wxwatch/archive/:edition_id/assets", params: path },
   ] as const;
 
-type WxwatchEditionAssetsQueryKey = ReturnType<
+export type WxwatchEditionAssetsQueryKey = ReturnType<
   typeof wxwatchEditionAssetsQueryKey
 >;
 
 export function wxwatchEditionAssetsQueryOptions(
   { path }: WxwatchEditionAssetsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchEditionAssetsQueryKey({ path });
   return queryOptions<
     WxwatchEditionAssetsStatus200,
     ResponseErrorConfig<
-      | WxwatchEditionAssetsStatus401
-      | WxwatchEditionAssetsStatus403
-      | WxwatchEditionAssetsStatus404
-      | WxwatchEditionAssetsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     WxwatchEditionAssetsStatus200,
     typeof queryKey
@@ -63,9 +70,9 @@ export function wxwatchEditionAssetsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/archive/{edition_id}/assets`
  * @description Returns the image and supporting assets associated with one archived weather-image edition.
  * @summary List edition assets
- * {@link /api/v1/wxwatch/archive/:edition_id/assets}
  */
 export function useWxwatchEditionAssets<
   TData = WxwatchEditionAssetsStatus200,
@@ -84,10 +91,7 @@ export function useWxwatchEditionAssets<
       QueryObserverOptions<
         WxwatchEditionAssetsStatus200,
         ResponseErrorConfig<
-          | WxwatchEditionAssetsStatus401
-          | WxwatchEditionAssetsStatus403
-          | WxwatchEditionAssetsStatus404
-          | WxwatchEditionAssetsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +99,16 @@ export function useWxwatchEditionAssets<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +128,9 @@ export function useWxwatchEditionAssets<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxwatchEditionAssetsStatus401
-      | WxwatchEditionAssetsStatus403
-      | WxwatchEditionAssetsStatus404
-      | WxwatchEditionAssetsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

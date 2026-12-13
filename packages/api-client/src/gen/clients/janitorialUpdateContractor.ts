@@ -4,37 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialUpdateContractorOptions,
-  JanitorialUpdateContractorResponses,
-} from "../models/JanitorialUpdateContractor.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContractorUpdate } from "../models/ContractorUpdate.js";
+import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+
+type JanitorialUpdateContractorResponses = {
+  "200": JanitorialContractor;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PATCH /api/v1/janitorial/contractors/{contractor_id}`
  * @description Renames or (de)activates a contractor. Send the revision you last read.
  * @summary Update a cleaning contractor
- * {@link /api/v1/janitorial/contractors/:contractor_id}
  */
 export function janitorialUpdateContractor<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialUpdateContractorOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ContractorUpdate;
+      path: {
+        contractor_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<JanitorialUpdateContractorResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialUpdateContractorResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialUpdateContractorResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/janitorial/contractors/{contractor_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialUpdateContractorResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

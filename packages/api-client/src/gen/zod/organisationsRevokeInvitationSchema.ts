@@ -7,38 +7,62 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsRevokeInvitationPathOrganisationIdSchema = z.string();
 
+/**
+ * Invitation Id
+ */
 export const organisationsRevokeInvitationPathInvitationIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const organisationsRevokeInvitationHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
 export const organisationsRevokeInvitationStatus204Schema = z.unknown();
 
-export const organisationsRevokeInvitationStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsRevokeInvitationStatus400Schema = apiErrorSchema;
 
-export const organisationsRevokeInvitationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsRevokeInvitationStatus401Schema = apiErrorSchema;
 
-export const organisationsRevokeInvitationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsRevokeInvitationStatus403Schema = apiErrorSchema;
 
-export const organisationsRevokeInvitationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsRevokeInvitationStatus404Schema = apiErrorSchema;
 
-export const organisationsRevokeInvitationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsRevokeInvitationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsRevokeInvitationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsRevokeInvitationResponseSchema =
   organisationsRevokeInvitationStatus204Schema;
@@ -53,15 +77,11 @@ export const organisationsRevokeInvitationErrorSchema = z.union([
 ]);
 
 export const organisationsRevokeInvitationPathSchema = z.object({
-  organisation_id: z.string(),
-  invitation_id: z.string(),
+  organisation_id: organisationsRevokeInvitationPathOrganisationIdSchema,
+  invitation_id: organisationsRevokeInvitationPathInvitationIdSchema,
 });
 
 export const organisationsRevokeInvitationHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    organisationsRevokeInvitationHeaderXBarrelsOrganisationSchema,
 });

@@ -4,29 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsListGroupsOptions,
-  EventsListGroupsResponses,
-} from "../models/EventsListGroups.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GroupSummary } from "../models/GroupSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListGroupsResponses = {
+  "200": GroupSummary[];
+  "401": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/groups`
  * @description Every group with member counts and its next meetup.
  * @summary List groups
- * {@link /api/v1/events/groups}
  */
 export function eventsListGroups<ThrowOnError extends boolean = true>(
-  options: Options<EventsListGroupsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EventsListGroupsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsListGroupsResponses, ThrowOnError>>(
+    apiClient<EventsListGroupsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/groups",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsListGroupsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

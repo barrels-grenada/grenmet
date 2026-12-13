@@ -5,17 +5,19 @@
 
 import * as z from "zod";
 
-export const bookingWaitlistCodeSentSchema = z
-  .object({
-    required: z
-      .boolean()
-      .describe(
-        "False only when the signed-in account already vouches for the email (no code is sent); otherwise a code was emailed."
-      ),
-    expires_in_seconds: z
-      .int()
-      .optional()
-      .default(0)
-      .describe("Code lifetime; 0 when `required` is false."),
-  })
-  .describe("The code request's answer. The same shape for every address.");
+/**
+ * BookingWaitlistCodeSent
+ * The code request's answer. The same shape for every address.
+ */
+export const bookingWaitlistCodeSentSchema = z.object({
+  /**
+   * Required
+   * False only when the signed-in account already vouches for the email (no code is sent); otherwise a code was emailed.
+   */
+  required: z.boolean(),
+  /**
+   * Expires In Seconds
+   * Code lifetime; 0 when `required` is false.
+   */
+  expires_in_seconds: z.int().optional().default(0),
+});

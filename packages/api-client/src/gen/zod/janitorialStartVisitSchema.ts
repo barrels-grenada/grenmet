@@ -8,27 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { cleanerVisitSchema } from "./cleanerVisitSchema.js";
 import { visitStartSchema } from "./visitStartSchema.js";
 
+/**
+ * CleanerVisit
+ */
 export const janitorialStartVisitStatus201Schema = cleanerVisitSchema;
 
-export const janitorialStartVisitStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialStartVisitStatus401Schema = apiErrorSchema;
 
-export const janitorialStartVisitStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialStartVisitStatus403Schema = apiErrorSchema;
 
-export const janitorialStartVisitStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialStartVisitStatus409Schema = apiErrorSchema;
 
-export const janitorialStartVisitStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialStartVisitStatus422Schema = apiErrorSchema;
 
-export const janitorialStartVisitStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialStartVisitStatus503Schema = apiErrorSchema;
 
 export const janitorialStartVisitResponseSchema =
   janitorialStartVisitStatus201Schema;
@@ -41,4 +54,7 @@ export const janitorialStartVisitErrorSchema = z.union([
   janitorialStartVisitStatus503Schema,
 ]);
 
+/**
+ * VisitStart
+ */
 export const janitorialStartVisitBodySchema = visitStartSchema;

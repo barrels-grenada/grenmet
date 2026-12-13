@@ -11,16 +11,25 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsRefundTicket } from "../clients/eventsRefundTicket.js";
-import type {
-  EventsRefundTicketOptions,
-  EventsRefundTicketStatus201,
-  EventsRefundTicketStatus401,
-  EventsRefundTicketStatus403,
-  EventsRefundTicketStatus404,
-  EventsRefundTicketStatus409,
-  EventsRefundTicketStatus422,
-  EventsRefundTicketStatus429,
-} from "../models/EventsRefundTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { RefundCreate } from "../models/RefundCreate.js";
+import type { RefundPublic } from "../models/RefundPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsRefundTicketStatus429 = ApiError | ErrorMessage;
+
+type EventsRefundTicketOptions = {
+  body: RefundCreate;
+  path: {
+    listing_id: string;
+    ticket_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsRefundTicketMutationKey = () =>
   [
@@ -29,18 +38,21 @@ export const eventsRefundTicketMutationKey = () =>
 
 export function eventsRefundTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsRefundTicketMutationKey();
   return mutationOptions<
-    EventsRefundTicketStatus201,
+    RefundPublic,
     ResponseErrorConfig<
-      | EventsRefundTicketStatus401
-      | EventsRefundTicketStatus403
-      | EventsRefundTicketStatus404
-      | EventsRefundTicketStatus409
-      | EventsRefundTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRefundTicketStatus429
     >,
     EventsRefundTicketOptions,
@@ -60,27 +72,36 @@ export function eventsRefundTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/tickets/{ticket_id}/refund`
  * @description Record cash or bank money handed back for an outlet cash ticket. The ticket becomes refunded and can no longer be admitted. Online tickets are free and cannot be refunded.
  * @summary Record a manual refund
- * {@link /api/v1/events/manage/:listing_id/tickets/:ticket_id/refund}
  */
 export function useEventsRefundTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsRefundTicketStatus201,
+      RefundPublic,
       ResponseErrorConfig<
-        | EventsRefundTicketStatus401
-        | EventsRefundTicketStatus403
-        | EventsRefundTicketStatus404
-        | EventsRefundTicketStatus409
-        | EventsRefundTicketStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsRefundTicketStatus429
       >,
       EventsRefundTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,13 +113,13 @@ export function useEventsRefundTicket<TContext>(
   const baseOptions = eventsRefundTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsRefundTicketStatus201,
+    RefundPublic,
     ResponseErrorConfig<
-      | EventsRefundTicketStatus401
-      | EventsRefundTicketStatus403
-      | EventsRefundTicketStatus404
-      | EventsRefundTicketStatus409
-      | EventsRefundTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRefundTicketStatus429
     >,
     EventsRefundTicketOptions,
@@ -106,13 +127,13 @@ export function useEventsRefundTicket<TContext>(
   >;
 
   return useMutation<
-    EventsRefundTicketStatus201,
+    RefundPublic,
     ResponseErrorConfig<
-      | EventsRefundTicketStatus401
-      | EventsRefundTicketStatus403
-      | EventsRefundTicketStatus404
-      | EventsRefundTicketStatus409
-      | EventsRefundTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRefundTicketStatus429
     >,
     EventsRefundTicketOptions,
@@ -125,13 +146,13 @@ export function useEventsRefundTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsRefundTicketStatus201,
+    RefundPublic,
     ResponseErrorConfig<
-      | EventsRefundTicketStatus401
-      | EventsRefundTicketStatus403
-      | EventsRefundTicketStatus404
-      | EventsRefundTicketStatus409
-      | EventsRefundTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRefundTicketStatus429
     >,
     EventsRefundTicketOptions,

@@ -11,32 +11,36 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetIntegrations } from "../clients/capGetIntegrations.js";
-import type {
-  CapGetIntegrationsStatus200,
-  CapGetIntegrationsStatus401,
-  CapGetIntegrationsStatus403,
-  CapGetIntegrationsStatus422,
-} from "../models/CapGetIntegrations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetIntegrationsStatus200 = {
+  [key: string]: {
+    [key: string]: unknown;
+  }[];
+};
 
 export const capGetIntegrationsQueryKey = () =>
   [{ url: "/api/v1/cap/integrations" }] as const;
 
-type CapGetIntegrationsQueryKey = ReturnType<typeof capGetIntegrationsQueryKey>;
+export type CapGetIntegrationsQueryKey = ReturnType<
+  typeof capGetIntegrationsQueryKey
+>;
 
 export function capGetIntegrationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetIntegrationsQueryKey();
   return queryOptions<
     CapGetIntegrationsStatus200,
-    ResponseErrorConfig<
-      | CapGetIntegrationsStatus401
-      | CapGetIntegrationsStatus403
-      | CapGetIntegrationsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapGetIntegrationsStatus200,
     typeof queryKey
   >({
@@ -52,9 +56,9 @@ export function capGetIntegrationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/integrations`
  * @description Return configured webhooks, MQTT brokers, and recent job events. Needs `cap.integrations.read`.
  * @summary List integrations
- * {@link /api/v1/cap/integrations}
  */
 export function useCapGetIntegrations<
   TData = CapGetIntegrationsStatus200,
@@ -65,18 +69,23 @@ export function useCapGetIntegrations<
     query?: Partial<
       QueryObserverOptions<
         CapGetIntegrationsStatus200,
-        ResponseErrorConfig<
-          | CapGetIntegrationsStatus401
-          | CapGetIntegrationsStatus403
-          | CapGetIntegrationsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +102,8 @@ export function useCapGetIntegrations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetIntegrationsStatus401
-      | CapGetIntegrationsStatus403
-      | CapGetIntegrationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

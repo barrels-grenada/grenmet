@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { apiKeyPublicSchema } from "./apiKeyPublicSchema.js";
 
+/**
+ * ApiKeyListPublic
+ */
 export const apiKeyListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(apiKeyPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

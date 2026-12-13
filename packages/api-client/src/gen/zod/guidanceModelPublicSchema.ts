@@ -6,11 +6,21 @@
 import * as z from "zod";
 import { guidanceModelSchema } from "./guidanceModelSchema.js";
 
+/**
+ * GuidanceModelPublic
+ */
 export const guidanceModelPublicSchema = z.object({
+  /**
+   * GuidanceModel
+   */
   key: guidanceModelSchema,
+  /**
+   * Label
+   */
   label: z.string(),
-  latest_run_time: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe("Newest stored model cycle, or null if none yet."),
+  /**
+   * Latest Run Time
+   * Newest stored model cycle, or null if none yet.
+   */
+  latest_run_time: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

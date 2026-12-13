@@ -4,32 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthReplaceRecoveryCodesOptions,
-  AuthReplaceRecoveryCodesResponses,
-} from "../models/AuthReplaceRecoveryCodes.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { RecoveryCodesPublic } from "../models/RecoveryCodesPublic.js";
+import type { SecurityProof } from "../models/SecurityProof.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthReplaceRecoveryCodesResponses = {
+  "200": RecoveryCodesPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/security/recovery-codes`
  * @description Returns eight recovery codes once. Needs "Confirm it's you" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the proof in the body instead: an authenticator code or an unused recovery code, and the password when the account has one (an account with no password sends `email_code` from POST /auth/users/me/security/2fa/code), so a lost authenticator can be replaced. Only hashes are stored.
  * @summary Replace MFA recovery codes
- * {@link /api/v1/auth/users/me/security/recovery-codes}
  */
 export function authReplaceRecoveryCodes<ThrowOnError extends boolean = true>(
-  options: Options<AuthReplaceRecoveryCodesOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SecurityProof;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthReplaceRecoveryCodesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthReplaceRecoveryCodesResponses, ThrowOnError>
+  >(
+    apiClient<AuthReplaceRecoveryCodesResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/security/recovery-codes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthReplaceRecoveryCodesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

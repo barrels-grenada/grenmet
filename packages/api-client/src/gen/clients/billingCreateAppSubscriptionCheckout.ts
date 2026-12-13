@@ -4,36 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingCreateAppSubscriptionCheckoutOptions,
-  BillingCreateAppSubscriptionCheckoutResponses,
-} from "../models/BillingCreateAppSubscriptionCheckout.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppSubscriptionCheckoutCreate } from "../models/AppSubscriptionCheckoutCreate.js";
+import type { AppSubscriptionCheckoutPublic } from "../models/AppSubscriptionCheckoutPublic.js";
+
+type BillingCreateAppSubscriptionCheckoutResponses = {
+  "201": AppSubscriptionCheckoutPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "502": unknown;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/billing/org/subscriptions/checkout`
  * @description Create a pending subscription for one plan and return the hosted Stripe Checkout URL. A repeat call while that Checkout is still open returns the same id and URL (201), so an abandoned checkout does not block the customer; once it has expired, a fresh Checkout replaces it. 409 when the organisation already has a live subscription to the app, or when the first checkout is paid and Stripe has not reported it yet. Test mode only: a live Stripe key is refused with 503 before anything is sent. Organisation admins and owners only, signed in with an account or the bookings studio session. Stripe returns the customer to the organisation's studio plan page.
  * @summary Start an app subscription checkout
- * {@link /api/v1/billing/org/subscriptions/checkout}
  */
 export function billingCreateAppSubscriptionCheckout<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BillingCreateAppSubscriptionCheckoutOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppSubscriptionCheckoutCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BillingCreateAppSubscriptionCheckoutResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BillingCreateAppSubscriptionCheckoutResponses, ThrowOnError>
+  >(
+    apiClient<BillingCreateAppSubscriptionCheckoutResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/billing/org/subscriptions/checkout",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BillingCreateAppSubscriptionCheckoutResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

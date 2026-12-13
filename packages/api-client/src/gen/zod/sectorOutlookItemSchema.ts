@@ -8,29 +8,77 @@ import { publicWarningPropertiesColourAnyOfEnumSchema } from "./publicWarningPro
 import { sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema } from "./sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema.js";
 import { sectorOutlookItemPropertiesSourceEnumSchema } from "./sectorOutlookItemPropertiesSourceEnumSchema.js";
 
-export const sectorOutlookItemSchema = z
-  .object({
-    source: sectorOutlookItemPropertiesSourceEnumSchema,
-    title: z.string(),
-    product: z.string(),
-    colour: z
-      .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null()])
-      .optional(),
-    likelihood: z.union([z.string(), z.null()]).optional(),
-    impact: z.union([z.string(), z.null()]).optional(),
-    impacts: z.string(),
-    response: z.string(),
-    valid_from: z.union([z.iso.datetime(), z.null()]).optional(),
-    valid_to: z.union([z.iso.datetime(), z.null()]).optional(),
-    reference: z.string(),
-    identifier: z.union([z.string(), z.null()]).optional(),
-    product_id: z.union([z.uuid(), z.null()]).optional(),
-    sectors: z.array(z.string()),
-    affects_everyone: z.boolean(),
-    notice_type: z
-      .union([sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema, z.null()])
-      .optional(),
-  })
-  .describe(
-    "One alert or warning that applies to the coming days, with its sectors."
-  );
+/**
+ * SectorOutlookItem
+ * One alert or warning that applies to the coming days, with its sectors.
+ */
+export const sectorOutlookItemSchema = z.object({
+  source: sectorOutlookItemPropertiesSourceEnumSchema,
+  /**
+   * Title
+   */
+  title: z.string(),
+  /**
+   * Product
+   */
+  product: z.string(),
+  /**
+   * Colour
+   */
+  colour: z
+    .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Likelihood
+   */
+  likelihood: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Impact
+   */
+  impact: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Impacts
+   */
+  impacts: z.string(),
+  /**
+   * Response
+   */
+  response: z.string(),
+  /**
+   * Valid From
+   */
+  valid_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid To
+   */
+  valid_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Reference
+   */
+  reference: z.string(),
+  /**
+   * Identifier
+   */
+  identifier: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Product Id
+   */
+  product_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Sectors
+   */
+  sectors: z.array(z.string()),
+  /**
+   * Affects Everyone
+   */
+  affects_everyone: z.boolean(),
+  /**
+   * Notice Type
+   */
+  notice_type: z
+    .union([
+      sectorOutlookItemPropertiesNoticeTypeAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
+    .optional(),
+});

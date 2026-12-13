@@ -7,13 +7,10 @@ export type CustomerCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   billing_email: string;
   address?: string | null;

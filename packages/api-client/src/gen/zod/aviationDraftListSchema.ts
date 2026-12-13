@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { aviationDraftReadSchema } from "./aviationDraftReadSchema.js";
 
+/**
+ * AviationDraftList
+ */
 export const aviationDraftListSchema = z.object({
+  /**
+   * Drafts
+   */
   drafts: z.array(aviationDraftReadSchema),
 });

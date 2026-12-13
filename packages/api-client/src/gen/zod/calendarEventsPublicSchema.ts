@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { calendarEventPublicSchema } from "./calendarEventPublicSchema.js";
 
+/**
+ * CalendarEventsPublic
+ */
 export const calendarEventsPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(calendarEventPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

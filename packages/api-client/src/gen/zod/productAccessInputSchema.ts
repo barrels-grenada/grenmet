@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ProductAccessInput
+ */
 export const productAccessInputSchema = z.object({
+  /**
+   * Grade Ids
+   */
   grade_ids: z.array(z.string()).max(50),
 });

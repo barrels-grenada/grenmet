@@ -7,28 +7,42 @@ import * as z from "zod";
 import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingSignupCreatePropertiesTemplateAnyOfEnumSchema } from "./bookingSignupCreatePropertiesTemplateAnyOfEnumSchema.js";
 
-export const bookingSignupCreateSchema = z
-  .object({
-    name: z
-      .string()
-      .min(1)
-      .max(120)
-      .describe("The business name, as its customers know it."),
-    business_type: bookingBusinessTypeSchema.describe(
-      "The fixed business types a home page visitor filters by (owner request\n24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is\nseparate and unchanged."
-    ),
-    town: z
-      .union([z.string().min(1).max(80), z.null()])
-      .optional()
-      .describe("Town or city for the home page card."),
-    template: z
-      .union([bookingSignupCreatePropertiesTemplateAnyOfEnumSchema, z.null()])
-      .optional()
-      .describe(
-        "Starter services for the business type; null starts with none."
-      ),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
-  })
-  .describe(
-    "A business signs itself up (ADR-0066): it starts closed and unlisted, on a trial."
-  );
+/**
+ * BookingSignupCreate
+ * A business signs itself up (ADR-0066): it starts closed and unlisted, on a trial.
+ */
+export const bookingSignupCreateSchema = z.object({
+  /**
+   * Name
+   * The business name, as its customers know it.
+   */
+  name: z.string().min(1).max(120),
+  /**
+   * BookingBusinessType
+   * The fixed business types a home page visitor filters by (owner request
+   * 24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is
+   * separate and unchanged.
+   */
+  business_type: bookingBusinessTypeSchema,
+  /**
+   * Town
+   * Town or city for the home page card.
+   */
+  town: z.union([z.string().min(1).max(80), z.null().nullable()]).optional(),
+  /**
+   * Template
+   * Starter services for the business type; null starts with none.
+   */
+  template: z
+    .union([
+      bookingSignupCreatePropertiesTemplateAnyOfEnumSchema,
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
+});

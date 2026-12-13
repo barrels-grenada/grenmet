@@ -9,30 +9,45 @@ import { invoiceDetailPublicSchema } from "./invoiceDetailPublicSchema.js";
 import { invoiceIssueBodySchema } from "./invoiceIssueBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Invoice Id
+ */
 export const billingIssueInvoicePathInvoiceIdSchema = z.uuid();
 
+/**
+ * InvoiceDetailPublic
+ */
 export const billingIssueInvoiceStatus200Schema = invoiceDetailPublicSchema;
 
-export const billingIssueInvoiceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingIssueInvoiceStatus401Schema = apiErrorSchema;
 
-export const billingIssueInvoiceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingIssueInvoiceStatus403Schema = apiErrorSchema;
 
-export const billingIssueInvoiceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingIssueInvoiceStatus404Schema = apiErrorSchema;
 
-export const billingIssueInvoiceStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingIssueInvoiceStatus409Schema = apiErrorSchema;
 
-export const billingIssueInvoiceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const billingIssueInvoiceStatus422Schema = validationErrorResponseSchema;
 
 export const billingIssueInvoiceResponseSchema =
   billingIssueInvoiceStatus200Schema;
@@ -45,12 +60,12 @@ export const billingIssueInvoiceErrorSchema = z.union([
   billingIssueInvoiceStatus422Schema,
 ]);
 
-export const billingIssueInvoiceBodySchema = invoiceIssueBodySchema
-  .optional()
-  .describe(
-    "Optional issue request. An absent body and null are both accepted."
-  );
+/**
+ * InvoiceIssueBody
+ * Optional issue request. An absent body and null are both accepted.
+ */
+export const billingIssueInvoiceBodySchema = invoiceIssueBodySchema.optional();
 
 export const billingIssueInvoicePathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingIssueInvoicePathInvoiceIdSchema,
 });

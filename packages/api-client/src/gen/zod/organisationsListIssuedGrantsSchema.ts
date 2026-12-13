@@ -8,35 +8,56 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { membershipGrantPublicSchema } from "./membershipGrantPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Membership Id
+ */
 export const organisationsListIssuedGrantsPathMembershipIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app.
+ */
 export const organisationsListIssuedGrantsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Response Organisationslistissuedgrants
+ */
 export const organisationsListIssuedGrantsStatus200Schema = z.array(
   membershipGrantPublicSchema
 );
 
-export const organisationsListIssuedGrantsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListIssuedGrantsStatus400Schema = apiErrorSchema;
 
-export const organisationsListIssuedGrantsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListIssuedGrantsStatus401Schema = apiErrorSchema;
 
-export const organisationsListIssuedGrantsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListIssuedGrantsStatus403Schema = apiErrorSchema;
 
-export const organisationsListIssuedGrantsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsListIssuedGrantsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsListIssuedGrantsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsListIssuedGrantsResponseSchema =
   organisationsListIssuedGrantsStatus200Schema;
@@ -50,14 +71,10 @@ export const organisationsListIssuedGrantsErrorSchema = z.union([
 ]);
 
 export const organisationsListIssuedGrantsPathSchema = z.object({
-  membership_id: z.string(),
+  membership_id: organisationsListIssuedGrantsPathMembershipIdSchema,
 });
 
 export const organisationsListIssuedGrantsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Events app."
-    ),
+  "X-Barrels-Organisation":
+    organisationsListIssuedGrantsHeaderXBarrelsOrganisationSchema,
 });

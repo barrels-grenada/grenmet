@@ -8,32 +8,42 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingPublicDetailSchema } from "./bookingPublicDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Token
+ * The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email.
+ */
 export const bookingsGetPublicBookingPathTokenSchema = z
   .string()
   .min(16)
-  .max(100)
-  .describe(
-    "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
-  );
+  .max(100);
 
+/**
+ * Business
+ * The business's public slug (the `<slug>` in its manage address). Naming it limits a readable `<REFERENCE>-<secret>` to that business's bookings, so the lookup stays within one business. Omit it for an older link.
+ */
 export const bookingsGetPublicBookingQueryBusinessSchema = z
-  .union([z.string().min(1).max(100), z.null()])
-  .optional()
-  .describe(
-    "The business's public slug (the `<slug>` in its manage address). Naming it limits a readable `<REFERENCE>-<secret>` to that business's bookings, so the lookup stays within one business. Omit it for an older link."
-  );
+  .union([z.string().min(1).max(100), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingPublicDetail
+ * A booking as its customer sees it.
+ */
 export const bookingsGetPublicBookingStatus200Schema =
-  bookingPublicDetailSchema.describe("A booking as its customer sees it.");
+  bookingPublicDetailSchema;
 
-export const bookingsGetPublicBookingStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsGetPublicBookingStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsGetPublicBookingStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsGetPublicBookingResponseSchema =
   bookingsGetPublicBookingStatus200Schema;
@@ -44,20 +54,9 @@ export const bookingsGetPublicBookingErrorSchema = z.union([
 ]);
 
 export const bookingsGetPublicBookingPathSchema = z.object({
-  token: z
-    .string()
-    .min(16)
-    .max(100)
-    .describe(
-      "The manage token returned when the booking was made (the readable `<REFERENCE>-<secret>`, such as `BBB-1001-` and 22 characters, or an older booking's random token), or a signed manage link from a booking email."
-    ),
+  token: bookingsGetPublicBookingPathTokenSchema,
 });
 
 export const bookingsGetPublicBookingQuerySchema = z.object({
-  business: z
-    .union([z.string().min(1).max(100), z.null()])
-    .optional()
-    .describe(
-      "The business's public slug (the `<slug>` in its manage address). Naming it limits a readable `<REFERENCE>-<secret>` to that business's bookings, so the lookup stays within one business. Omit it for an older link."
-    ),
+  business: bookingsGetPublicBookingQueryBusinessSchema,
 });

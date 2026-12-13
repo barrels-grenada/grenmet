@@ -8,9 +8,7 @@ export type VerificationCaseEvent = {
   reason?: string | null;
   actor_name: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   at: string;
 };

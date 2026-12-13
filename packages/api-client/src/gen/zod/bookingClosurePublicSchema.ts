@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * BookingClosurePublic
+ */
 export const bookingClosurePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Starts On
+   */
   starts_on: z.iso.date(),
+  /**
+   * Ends On
+   */
   ends_on: z.iso.date(),
-  reason: z.union([z.string(), z.null()]),
+  /**
+   * Reason
+   */
+  reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

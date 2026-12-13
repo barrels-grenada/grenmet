@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * ArchiveRetrieval
+ */
 export const archiveRetrievalSchema = z.object({
+  /**
+   * Event Kind
+   */
   event_kind: z.string().optional().default("downloaded"),
-  checked_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Checked At
+   */
+  checked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Is Imported
+   */
   is_imported: z.boolean().optional().default(false),
+  /**
+   * Id
+   */
   id: z.string(),
-  retrieved_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Retrieved At
+   */
+  retrieved_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Recorded At
+   */
   recorded_at: z.iso.datetime(),
+  /**
+   * Image Url
+   */
   image_url: z.string(),
 });

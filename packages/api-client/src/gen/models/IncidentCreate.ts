@@ -7,7 +7,6 @@ export type IncidentCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   title: string;
   occurred_at?: string | null;
@@ -16,7 +15,6 @@ export type IncidentCreate = {
   location?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   exercise?: boolean;
 };

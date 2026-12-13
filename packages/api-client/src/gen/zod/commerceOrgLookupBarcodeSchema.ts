@@ -8,42 +8,59 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { barcodeLookupPublicSchema } from "./barcodeLookupPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Barcode
+ */
 export const commerceOrgLookupBarcodePathBarcodeSchema = z
   .string()
   .min(4)
   .max(32)
   .regex(/^[0-9A-Za-z.\-]{4,32}$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgLookupBarcodeHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BarcodeLookupPublic
+ */
 export const commerceOrgLookupBarcodeStatus200Schema =
   barcodeLookupPublicSchema;
 
-export const commerceOrgLookupBarcodeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgLookupBarcodeStatus400Schema = apiErrorSchema;
 
-export const commerceOrgLookupBarcodeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgLookupBarcodeStatus401Schema = apiErrorSchema;
 
-export const commerceOrgLookupBarcodeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgLookupBarcodeStatus403Schema = apiErrorSchema;
 
-export const commerceOrgLookupBarcodeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgLookupBarcodeStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgLookupBarcodeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgLookupBarcodeResponseSchema =
   commerceOrgLookupBarcodeStatus200Schema;
@@ -57,18 +74,10 @@ export const commerceOrgLookupBarcodeErrorSchema = z.union([
 ]);
 
 export const commerceOrgLookupBarcodePathSchema = z.object({
-  barcode: z
-    .string()
-    .min(4)
-    .max(32)
-    .regex(/^[0-9A-Za-z.\-]{4,32}$/),
+  barcode: commerceOrgLookupBarcodePathBarcodeSchema,
 });
 
 export const commerceOrgLookupBarcodeHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgLookupBarcodeHeaderXBarrelsOrganisationSchema,
 });

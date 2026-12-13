@@ -4,32 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialRevokeGrantOptions,
-  JanitorialRevokeGrantResponses,
-} from "../models/JanitorialRevokeGrant.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+
+type JanitorialRevokeGrantResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/grants/{grant_id}/revoke`
  * @description Ends a building grant. The grant is kept in history.
  * @summary Revoke a building grant
- * {@link /api/v1/janitorial/grants/:grant_id/revoke}
  */
 export function janitorialRevokeGrant<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialRevokeGrantOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        grant_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialRevokeGrantResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialRevokeGrantResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialRevokeGrantResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/grants/{grant_id}/revoke",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialRevokeGrantResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

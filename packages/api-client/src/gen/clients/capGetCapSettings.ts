@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetCapSettingsOptions,
-  CapGetCapSettingsResponses,
-} from "../models/CapGetCapSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapSettingsPublic } from "../models/CapSettingsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetCapSettingsResponses = {
+  "200": CapSettingsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/settings`
  * @description Returns CAP publication and workflow settings visible to the current user.
  * @summary Get CAP settings
- * {@link /api/v1/cap/settings}
  */
 export function capGetCapSettings<ThrowOnError extends boolean = true>(
-  options: Options<CapGetCapSettingsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetCapSettingsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetCapSettingsResponses, ThrowOnError>>(
+    apiClient<CapGetCapSettingsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/settings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetCapSettingsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

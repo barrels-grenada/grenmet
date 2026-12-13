@@ -8,34 +8,60 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { appSubscriptionCheckoutCreateSchema } from "./appSubscriptionCheckoutCreateSchema.js";
 import { appSubscriptionCheckoutPublicSchema } from "./appSubscriptionCheckoutPublicSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const billingCreateAppSubscriptionCheckoutHeaderXBarrelsOrganisationSchema =
-  z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    );
+  z.union([z.string(), z.null().nullable()]).optional();
 
+/**
+ * AppSubscriptionCheckoutPublic
+ */
 export const billingCreateAppSubscriptionCheckoutStatus201Schema =
   appSubscriptionCheckoutPublicSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const billingCreateAppSubscriptionCheckoutStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const billingCreateAppSubscriptionCheckoutStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const billingCreateAppSubscriptionCheckoutStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const billingCreateAppSubscriptionCheckoutStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const billingCreateAppSubscriptionCheckoutStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const billingCreateAppSubscriptionCheckoutStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
 export const billingCreateAppSubscriptionCheckoutStatus502Schema = z.unknown();
 
@@ -55,14 +81,13 @@ export const billingCreateAppSubscriptionCheckoutErrorSchema = z.union([
   billingCreateAppSubscriptionCheckoutStatus503Schema,
 ]);
 
+/**
+ * AppSubscriptionCheckoutCreate
+ */
 export const billingCreateAppSubscriptionCheckoutBodySchema =
   appSubscriptionCheckoutCreateSchema;
 
 export const billingCreateAppSubscriptionCheckoutHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    billingCreateAppSubscriptionCheckoutHeaderXBarrelsOrganisationSchema,
 });

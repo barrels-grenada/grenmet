@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSubmitAbsenteeReportOptions,
-  HrSubmitAbsenteeReportResponses,
-} from "../models/HrSubmitAbsenteeReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AbsenteeReportPublic } from "../models/AbsenteeReportPublic.js";
+import type { AbsenteeReportSubmit } from "../models/AbsenteeReportSubmit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitAbsenteeReportResponses = {
+  "200": AbsenteeReportPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/absentee-reports/{absentee_report_id}/submit`
  * @description Submit a previously-saved DRAFT absentee report, attaching named co-approvers. Requires absentee.report.create permission and ownership of the report.
  * @summary Submit a draft absentee report
- * {@link /api/v1/hr/absentee-reports/:absentee_report_id/submit}
  */
 export function hrSubmitAbsenteeReport<ThrowOnError extends boolean = true>(
-  options: Options<HrSubmitAbsenteeReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AbsenteeReportSubmit;
+      path: {
+        absentee_report_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSubmitAbsenteeReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrSubmitAbsenteeReportResponses, ThrowOnError>
+  >(
+    apiClient<HrSubmitAbsenteeReportResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/absentee-reports/{absentee_report_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSubmitAbsenteeReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -7,7 +7,6 @@ export type MessageCreate = {
   /**
    * @minLength 1
    * @maxLength 4000
-   * @type string
    */
   body: string;
 };

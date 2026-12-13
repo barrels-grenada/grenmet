@@ -10,26 +10,40 @@ import { recoveryCodesPublicSchema } from "./recoveryCodesPublicSchema.js";
 import { securityProofSchema } from "./securityProofSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RecoveryCodesPublic
+ */
 export const authReplaceRecoveryCodesStatus200Schema =
   recoveryCodesPublicSchema;
 
-export const authReplaceRecoveryCodesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authReplaceRecoveryCodesStatus400Schema = apiErrorSchema;
 
-export const authReplaceRecoveryCodesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authReplaceRecoveryCodesStatus401Schema = apiErrorSchema;
 
-export const authReplaceRecoveryCodesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authReplaceRecoveryCodesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authReplaceRecoveryCodesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authreplacerecoverycodes
+ */
 export const authReplaceRecoveryCodesStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -46,4 +60,7 @@ export const authReplaceRecoveryCodesErrorSchema = z.union([
   authReplaceRecoveryCodesStatus429Schema,
 ]);
 
+/**
+ * SecurityProof
+ */
 export const authReplaceRecoveryCodesBodySchema = securityProofSchema;

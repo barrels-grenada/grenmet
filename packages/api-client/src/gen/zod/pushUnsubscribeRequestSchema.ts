@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PushUnsubscribeRequest
+ */
 export const pushUnsubscribeRequestSchema = z.object({
+  /**
+   * Endpoint
+   */
   endpoint: z.string().min(10).max(2048),
 });

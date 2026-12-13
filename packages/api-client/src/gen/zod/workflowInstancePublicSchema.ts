@@ -7,18 +7,60 @@ import * as z from "zod";
 import { workflowStatusSchema } from "./workflowStatusSchema.js";
 import { workflowTypeSchema } from "./workflowTypeSchema.js";
 
+/**
+ * WorkflowInstancePublic
+ */
 export const workflowInstancePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Workflow Template Id
+   */
   workflow_template_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * WorkflowType
+   */
   workflow_type: workflowTypeSchema,
+  /**
+   * Entity Type
+   */
   entity_type: z.string(),
+  /**
+   * Entity Id
+   */
   entity_id: z.uuid(),
+  /**
+   * Requested By User Id
+   */
   requested_by_user_id: z.uuid(),
+  /**
+   * WorkflowStatus
+   */
   status: workflowStatusSchema,
+  /**
+   * Current Step Order
+   */
   current_step_order: z.int(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  resolved_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Resolved At
+   */
+  resolved_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

@@ -7,32 +7,27 @@ export type ProgramCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @minimum 1
    * @maximum 100
-   * @type integer
    */
   stamps_required: number;
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   reward_description: string;
   /**
    * @minimum 1
    * @maximum 10
    * @default 1
-   * @type integer | undefined
    */
   stamps_per_source?: number;
   max_redemptions_per_account?: number | null;
   /**
    * @default 'events.admission'
-   * @type string | undefined
    */
   qualifying_source_type?: string;
 };

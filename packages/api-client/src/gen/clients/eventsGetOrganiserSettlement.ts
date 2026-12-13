@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetOrganiserSettlementOptions,
-  EventsGetOrganiserSettlementResponses,
-} from "../models/EventsGetOrganiserSettlement.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SettlementOverview } from "../models/SettlementOverview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetOrganiserSettlementResponses = {
+  "200": SettlementOverview;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/manage/settlement`
  * @description One summary row per ticketed event: issued, claimed, admitted, cancelled and cash, with a count of discrepancies.
  * @summary Settlement across my events
- * {@link /api/v1/events/manage/settlement}
  */
 export function eventsGetOrganiserSettlement<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EventsGetOrganiserSettlementOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EventsGetOrganiserSettlementResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsGetOrganiserSettlementResponses, ThrowOnError>
+  >(
+    apiClient<EventsGetOrganiserSettlementResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/manage/settlement",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsGetOrganiserSettlementResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

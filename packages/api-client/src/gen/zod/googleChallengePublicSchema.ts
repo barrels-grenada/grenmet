@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * GoogleChallengePublic
+ */
 export const googleChallengePublicSchema = z.object({
+  /**
+   * Challenge
+   */
   challenge: z.string(),
+  /**
+   * Requires Totp
+   */
   requires_totp: z.boolean(),
 });

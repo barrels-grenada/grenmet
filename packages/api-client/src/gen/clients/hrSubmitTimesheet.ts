@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSubmitTimesheetOptions,
-  HrSubmitTimesheetResponses,
-} from "../models/HrSubmitTimesheet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { TimesheetPublic } from "../models/TimesheetPublic.js";
+import type { TimesheetSubmitRequest } from "../models/TimesheetSubmitRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitTimesheetResponses = {
+  "200": TimesheetPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/timesheets/{timesheet_id}/submit`
  * @description Submit a draft timesheet (self or proxy). Requires timesheet.submit.self or timesheet.submit.proxy.
  * @summary Submit timesheet
- * {@link /api/v1/hr/timesheets/:timesheet_id/submit}
  */
 export function hrSubmitTimesheet<ThrowOnError extends boolean = true>(
-  options: Options<HrSubmitTimesheetOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TimesheetSubmitRequest;
+      path: {
+        timesheet_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSubmitTimesheetResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrSubmitTimesheetResponses, ThrowOnError>>(
+    apiClient<HrSubmitTimesheetResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/timesheets/{timesheet_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSubmitTimesheetResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -8,19 +8,16 @@ import type { EmployeeDocumentPublic } from "./EmployeeDocumentPublic.js";
 export type EmployeeDocumentListPublic = {
   /**
    * @default false
-   * @type boolean | undefined
    */
   can_upload?: boolean;
   data: EmployeeDocumentPublic[];
   count: number;
   /**
    * @default 1
-   * @type integer | undefined
    */
   page?: number;
   /**
    * @default 100
-   * @type integer | undefined
    */
   size?: number;
 };

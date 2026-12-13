@@ -3,33 +3,85 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  HrDownloadSignedDocumentOptions,
-  HrDownloadSignedDocumentResponses,
-} from "../models/HrDownloadSignedDocument.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDownloadSignedDocumentResponses = {
+  "200":
+    | {
+        contentType: "application/json";
+        data: unknown;
+      }
+    | {
+        contentType: "application/pdf";
+        data: Blob;
+      };
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
+
+type HrDownloadSignedDocumentResponseHeaders = {
+  "200": {
+    "Content-Disposition"?: string;
+  };
+};
 
 /**
+ * `GET /api/v1/hr/signed-documents/{document_id}/pdf`
  * @description Returns the original PDF to its signer, subject, or an HR document reader with scope over the subject. The download file name is human and dated, for example 'Leave Application - Ana Smith - 2026-10-23.pdf'.
  * @summary Download a signed HR document
- * {@link /api/v1/hr/signed-documents/:document_id/pdf}
  */
 export function hrDownloadSignedDocument<ThrowOnError extends boolean = true>(
-  options: Options<HrDownloadSignedDocumentOptions, ThrowOnError>
-): Unwrappable<RequestResult<HrDownloadSignedDocumentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  options: Options<
+    {
+      body?: never;
+      path: {
+        document_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
+): Unwrappable<
+  RequestResultWithHeaders<
+    HrDownloadSignedDocumentResponses,
+    HrDownloadSignedDocumentResponseHeaders,
+    ThrowOnError
+  >
+> {
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      HrDownloadSignedDocumentResponses,
+      HrDownloadSignedDocumentResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      HrDownloadSignedDocumentResponses,
+      ThrowOnError,
+      HrDownloadSignedDocumentResponseHeaders
+    >({
       method: "GET",
       url: "/api/v1/hr/signed-documents/{document_id}/pdf",
-      security: [{ type: "oauth2" }],
-      responseType: { "application/json": "json", "application/pdf": "blob" },
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrDownloadSignedDocumentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

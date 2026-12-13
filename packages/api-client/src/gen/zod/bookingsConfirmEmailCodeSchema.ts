@@ -10,23 +10,38 @@ import { bookingEmailProofSchema } from "./bookingEmailProofSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const bookingsConfirmEmailCodePathSlugSchema = z.string().max(60);
 
+/**
+ * BookingEmailProof
+ */
 export const bookingsConfirmEmailCodeStatus200Schema = bookingEmailProofSchema;
 
-export const bookingsConfirmEmailCodeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsConfirmEmailCodeStatus400Schema = apiErrorSchema;
 
-export const bookingsConfirmEmailCodeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsConfirmEmailCodeStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsConfirmEmailCodeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingsconfirmemailcode
+ */
 export const bookingsConfirmEmailCodeStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -45,8 +60,11 @@ export const bookingsConfirmEmailCodeErrorSchema = z.union([
   bookingsConfirmEmailCodeStatus503Schema,
 ]);
 
+/**
+ * BookingEmailCodeConfirm
+ */
 export const bookingsConfirmEmailCodeBodySchema = bookingEmailCodeConfirmSchema;
 
 export const bookingsConfirmEmailCodePathSchema = z.object({
-  slug: z.string().max(60),
+  slug: bookingsConfirmEmailCodePathSlugSchema,
 });

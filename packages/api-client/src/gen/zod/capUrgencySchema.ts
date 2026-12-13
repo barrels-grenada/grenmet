@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapUrgency
+ */
 export const capUrgencySchema = z.enum([
   "Immediate",
   "Expected",

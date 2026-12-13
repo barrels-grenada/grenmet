@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * SalesbusVisitLinePublic
+ */
 export const salesbusVisitLinePublicSchema = z.object({
+  /**
+   * Product Id
+   */
   product_id: z.uuid(),
-  unit_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Unit Id
+   */
+  unit_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Units Per Unit
+   */
   units_per_unit: z.int(),
+  /**
+   * Quantity
+   */
   quantity: z.int(),
+  /**
+   * Unit Price Minor
+   */
   unit_price_minor: z.int(),
+  /**
+   * Line Total Minor
+   */
   line_total_minor: z.int(),
 });

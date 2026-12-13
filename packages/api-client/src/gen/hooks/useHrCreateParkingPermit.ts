@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateParkingPermit } from "../clients/hrCreateParkingPermit.js";
-import type {
-  HrCreateParkingPermitOptions,
-  HrCreateParkingPermitStatus201,
-  HrCreateParkingPermitStatus400,
-  HrCreateParkingPermitStatus401,
-  HrCreateParkingPermitStatus403,
-  HrCreateParkingPermitStatus422,
-} from "../models/HrCreateParkingPermit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitCreate } from "../models/ParkingPermitCreate.js";
+import type { ParkingPermitPublic } from "../models/ParkingPermitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateParkingPermitOptions = {
+  body: ParkingPermitCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateParkingPermitMutationKey = () =>
   [{ url: "/api/v1/hr/parking-permits" }] as const;
 
 export function hrCreateParkingPermitMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateParkingPermitMutationKey();
   return mutationOptions<
-    HrCreateParkingPermitStatus201,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrCreateParkingPermitStatus400
-      | HrCreateParkingPermitStatus401
-      | HrCreateParkingPermitStatus403
-      | HrCreateParkingPermitStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateParkingPermitOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrCreateParkingPermitMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/parking-permits`
  * @description Create an airport security parking access application. Requires parking.permit.create permission.
  * @summary Create parking permit application
- * {@link /api/v1/hr/parking-permits}
  */
 export function useHrCreateParkingPermit<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateParkingPermitStatus201,
+      ParkingPermitPublic,
       ResponseErrorConfig<
-        | HrCreateParkingPermitStatus400
-        | HrCreateParkingPermitStatus401
-        | HrCreateParkingPermitStatus403
-        | HrCreateParkingPermitStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateParkingPermitOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrCreateParkingPermit<TContext>(
   const baseOptions = hrCreateParkingPermitMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateParkingPermitStatus201,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrCreateParkingPermitStatus400
-      | HrCreateParkingPermitStatus401
-      | HrCreateParkingPermitStatus403
-      | HrCreateParkingPermitStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateParkingPermitOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateParkingPermitStatus201,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrCreateParkingPermitStatus400
-      | HrCreateParkingPermitStatus401
-      | HrCreateParkingPermitStatus403
-      | HrCreateParkingPermitStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateParkingPermitOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrCreateParkingPermit<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateParkingPermitStatus201,
+    ParkingPermitPublic,
     ResponseErrorConfig<
-      | HrCreateParkingPermitStatus400
-      | HrCreateParkingPermitStatus401
-      | HrCreateParkingPermitStatus403
-      | HrCreateParkingPermitStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateParkingPermitOptions,
     TContext

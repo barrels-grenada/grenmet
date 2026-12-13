@@ -9,23 +9,37 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { ticketDetailSchema } from "./ticketDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Ticket Id
+ */
 export const eventsGetMyTicketPathTicketIdSchema = z.uuid();
 
+/**
+ * TicketDetail
+ */
 export const eventsGetMyTicketStatus200Schema = ticketDetailSchema;
 
-export const eventsGetMyTicketStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetMyTicketStatus401Schema = apiErrorSchema;
 
-export const eventsGetMyTicketStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetMyTicketStatus404Schema = apiErrorSchema;
 
-export const eventsGetMyTicketStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsGetMyTicketStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetmyticket
+ */
 export const eventsGetMyTicketStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -41,5 +55,5 @@ export const eventsGetMyTicketErrorSchema = z.union([
 ]);
 
 export const eventsGetMyTicketPathSchema = z.object({
-  ticket_id: z.uuid(),
+  ticket_id: eventsGetMyTicketPathTicketIdSchema,
 });

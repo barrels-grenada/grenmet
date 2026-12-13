@@ -4,34 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ModelsCreateAccessRequestOptions,
-  ModelsCreateAccessRequestResponses,
-} from "../models/ModelsCreateAccessRequest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AccessRequestCreate } from "../models/AccessRequestCreate.js";
+import type { AccessRequestPublic } from "../models/AccessRequestPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsCreateAccessRequestResponses = {
+  "201": AccessRequestPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/models/access-requests`
  * @description Admins and owners of the organisation named in `X-Barrels-Organisation`. Staff with `gmsdash.access.review` decide the request.
  * @summary Ask GMS to enable the GMS Dashboard for the organisation
- * {@link /api/v1/models/access-requests}
  */
 export function modelsCreateAccessRequest<ThrowOnError extends boolean = true>(
-  options: Options<ModelsCreateAccessRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AccessRequestCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<ModelsCreateAccessRequestResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ModelsCreateAccessRequestResponses, ThrowOnError>
+  >(
+    apiClient<ModelsCreateAccessRequestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/models/access-requests",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ModelsCreateAccessRequestResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

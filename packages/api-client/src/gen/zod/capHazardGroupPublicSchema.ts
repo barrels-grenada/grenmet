@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { capCategorySchema } from "./capCategorySchema.js";
 
+/**
+ * CapHazardGroupPublic
+ */
 export const capHazardGroupPublicSchema = z.object({
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Categories
+   */
   categories: z.array(capCategorySchema),
+  /**
+   * Events
+   */
   events: z.array(z.string()),
 });

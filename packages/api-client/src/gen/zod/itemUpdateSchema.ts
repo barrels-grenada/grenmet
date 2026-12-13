@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * ItemUpdate
+ */
 export const itemUpdateSchema = z.object({
-  name: z.union([z.string().max(200), z.null()]).optional(),
-  category: z.union([z.string().max(100), z.null()]).optional(),
-  unit: z.union([z.string().max(30), z.null()]).optional(),
-  is_active: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string().max(200), z.null().nullable()]).optional(),
+  /**
+   * Category
+   */
+  category: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Unit
+   */
+  unit: z.union([z.string().max(30), z.null().nullable()]).optional(),
+  /**
+   * Is Active
+   */
+  is_active: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

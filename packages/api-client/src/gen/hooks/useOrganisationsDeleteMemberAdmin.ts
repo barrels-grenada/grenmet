@@ -11,15 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsDeleteMemberAdmin } from "../clients/organisationsDeleteMemberAdmin.js";
-import type {
-  OrganisationsDeleteMemberAdminOptions,
-  OrganisationsDeleteMemberAdminStatus204,
-  OrganisationsDeleteMemberAdminStatus401,
-  OrganisationsDeleteMemberAdminStatus403,
-  OrganisationsDeleteMemberAdminStatus404,
-  OrganisationsDeleteMemberAdminStatus409,
-  OrganisationsDeleteMemberAdminStatus422,
-} from "../models/OrganisationsDeleteMemberAdmin.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PlatformMemberRemove } from "../models/PlatformMemberRemove.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsDeleteMemberAdminOptions = {
+  body: PlatformMemberRemove;
+  path: {
+    organisation_id: string;
+    membership_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsDeleteMemberAdminMutationKey = () =>
   [
@@ -32,18 +36,17 @@ export function organisationsDeleteMemberAdminMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsDeleteMemberAdminMutationKey();
   return mutationOptions<
-    OrganisationsDeleteMemberAdminStatus204,
+    unknown,
     ResponseErrorConfig<
-      | OrganisationsDeleteMemberAdminStatus401
-      | OrganisationsDeleteMemberAdminStatus403
-      | OrganisationsDeleteMemberAdminStatus404
-      | OrganisationsDeleteMemberAdminStatus409
-      | OrganisationsDeleteMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsDeleteMemberAdminOptions,
     TContext
@@ -61,26 +64,31 @@ export function organisationsDeleteMemberAdminMutationOptions<
 }
 
 /**
+ * `DELETE /api/v1/organisations/{organisation_id}/admin/members/{membership_id}`
  * @description Superuser with an enrolled authenticator ends a membership. A reason is required in the body. Needs a fresh step-up (403 `step_up_required`). 409 when it would leave the organisation without an owner.
  * @summary Remove any member (audited)
- * {@link /api/v1/organisations/:organisation_id/admin/members/:membership_id}
  */
 export function useOrganisationsDeleteMemberAdmin<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsDeleteMemberAdminStatus204,
+      unknown,
       ResponseErrorConfig<
-        | OrganisationsDeleteMemberAdminStatus401
-        | OrganisationsDeleteMemberAdminStatus403
-        | OrganisationsDeleteMemberAdminStatus404
-        | OrganisationsDeleteMemberAdminStatus409
-        | OrganisationsDeleteMemberAdminStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsDeleteMemberAdminOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,26 +100,18 @@ export function useOrganisationsDeleteMemberAdmin<TContext>(
   const baseOptions = organisationsDeleteMemberAdminMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsDeleteMemberAdminStatus204,
+    unknown,
     ResponseErrorConfig<
-      | OrganisationsDeleteMemberAdminStatus401
-      | OrganisationsDeleteMemberAdminStatus403
-      | OrganisationsDeleteMemberAdminStatus404
-      | OrganisationsDeleteMemberAdminStatus409
-      | OrganisationsDeleteMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsDeleteMemberAdminOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsDeleteMemberAdminStatus204,
+    unknown,
     ResponseErrorConfig<
-      | OrganisationsDeleteMemberAdminStatus401
-      | OrganisationsDeleteMemberAdminStatus403
-      | OrganisationsDeleteMemberAdminStatus404
-      | OrganisationsDeleteMemberAdminStatus409
-      | OrganisationsDeleteMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsDeleteMemberAdminOptions,
     TContext
@@ -123,13 +123,9 @@ export function useOrganisationsDeleteMemberAdmin<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsDeleteMemberAdminStatus204,
+    unknown,
     ResponseErrorConfig<
-      | OrganisationsDeleteMemberAdminStatus401
-      | OrganisationsDeleteMemberAdminStatus403
-      | OrganisationsDeleteMemberAdminStatus404
-      | OrganisationsDeleteMemberAdminStatus409
-      | OrganisationsDeleteMemberAdminStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsDeleteMemberAdminOptions,
     TContext

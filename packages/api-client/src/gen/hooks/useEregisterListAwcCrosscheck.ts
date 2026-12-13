@@ -11,14 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterListAwcCrosscheck } from "../clients/eregisterListAwcCrosscheck.js";
-import type {
-  EregisterListAwcCrosscheckOptions,
-  EregisterListAwcCrosscheckStatus200,
-  EregisterListAwcCrosscheckStatus401,
-  EregisterListAwcCrosscheckStatus403,
-  EregisterListAwcCrosscheckStatus422,
-} from "../models/EregisterListAwcCrosscheck.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AwcCrosscheckList } from "../models/AwcCrosscheckList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterListAwcCrosscheckOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    outcome?: string | null;
+    observed_from?: string | null;
+    observed_to?: string | null;
+    limit?: number;
+    offset?: number;
+  };
+  headers?: never;
+};
 
 export const eregisterListAwcCrosscheckQueryKey = ({
   query,
@@ -28,25 +38,24 @@ export const eregisterListAwcCrosscheckQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EregisterListAwcCrosscheckQueryKey = ReturnType<
+export type EregisterListAwcCrosscheckQueryKey = ReturnType<
   typeof eregisterListAwcCrosscheckQueryKey
 >;
 
 export function eregisterListAwcCrosscheckQueryOptions(
   { query }: EregisterListAwcCrosscheckOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterListAwcCrosscheckQueryKey({ query });
   return queryOptions<
-    EregisterListAwcCrosscheckStatus200,
-    ResponseErrorConfig<
-      | EregisterListAwcCrosscheckStatus401
-      | EregisterListAwcCrosscheckStatus403
-      | EregisterListAwcCrosscheckStatus422
-    >,
-    EregisterListAwcCrosscheckStatus200,
+    AwcCrosscheckList,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    AwcCrosscheckList,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +71,13 @@ export function eregisterListAwcCrosscheckQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/awc-crosscheck`
  * @description Advisory only. For each station and UTC hour, the observer's METAR is compared with the Aviation Weather Center report for that hour (free public data, fetched every 30 minutes by the worker). `match`, `mismatch` (with each element that differs, both values shown), `missing_gms` (no observer METAR) or `missing_awc` (no AWC report yet). Filter by `outcome` and a UTC time range (`observed_from` inclusive, `observed_to` exclusive), newest hours first, with `limit`/`offset` paging. `last_failure` is the latest fetch that produced no payload. Never changes an observation or a send. Requires the register access keys.
  * @summary List METAR cross-check results against the Aviation Weather Center
- * {@link /api/v1/eregister/awc-crosscheck}
  */
 export function useEregisterListAwcCrosscheck<
-  TData = EregisterListAwcCrosscheckStatus200,
-  TQueryData = EregisterListAwcCrosscheckStatus200,
+  TData = AwcCrosscheckList,
+  TQueryData = AwcCrosscheckList,
   TQueryKey extends QueryKey = EregisterListAwcCrosscheckQueryKey,
 >(
   {
@@ -81,19 +90,24 @@ export function useEregisterListAwcCrosscheck<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EregisterListAwcCrosscheckStatus200,
-        ResponseErrorConfig<
-          | EregisterListAwcCrosscheckStatus401
-          | EregisterListAwcCrosscheckStatus403
-          | EregisterListAwcCrosscheckStatus422
-        >,
+        AwcCrosscheckList,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +129,8 @@ export function useEregisterListAwcCrosscheck<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EregisterListAwcCrosscheckStatus401
-      | EregisterListAwcCrosscheckStatus403
-      | EregisterListAwcCrosscheckStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

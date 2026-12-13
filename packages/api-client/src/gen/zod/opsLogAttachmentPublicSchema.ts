@@ -5,12 +5,29 @@
 
 import * as z from "zod";
 
-export const opsLogAttachmentPublicSchema = z
-  .object({
-    id: z.string(),
-    file_id: z.uuid(),
-    caption: z.union([z.string(), z.null()]),
-    added_by: z.uuid(),
-    created_at: z.iso.datetime(),
-  })
-  .describe("Read the photo with ``GET /storage/files/{file_id}``.");
+/**
+ * OpsLogAttachmentPublic
+ * Read the photo with ``GET /storage/files/{file_id}``.
+ */
+export const opsLogAttachmentPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * File Id
+   */
+  file_id: z.uuid(),
+  /**
+   * Caption
+   */
+  caption: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Added By
+   */
+  added_by: z.uuid(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+});

@@ -7,11 +7,25 @@ import * as z from "zod";
 import { guidanceModelPublicSchema } from "./guidanceModelPublicSchema.js";
 import { guidancePointPublicSchema } from "./guidancePointPublicSchema.js";
 
+/**
+ * GuidanceCatalogue
+ */
 export const guidanceCatalogueSchema = z.object({
-  enabled: z
-    .boolean()
-    .describe("False while the worker fetch is switched off."),
+  /**
+   * Enabled
+   * False while the worker fetch is switched off.
+   */
+  enabled: z.boolean(),
+  /**
+   * Points
+   */
   points: z.array(guidancePointPublicSchema),
+  /**
+   * Models
+   */
   models: z.array(guidanceModelPublicSchema),
+  /**
+   * Disclaimer
+   */
   disclaimer: z.string(),
 });

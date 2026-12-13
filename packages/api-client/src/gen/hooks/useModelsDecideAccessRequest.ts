@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { modelsDecideAccessRequest } from "../clients/modelsDecideAccessRequest.js";
-import type {
-  ModelsDecideAccessRequestOptions,
-  ModelsDecideAccessRequestStatus200,
-  ModelsDecideAccessRequestStatus401,
-  ModelsDecideAccessRequestStatus403,
-  ModelsDecideAccessRequestStatus404,
-  ModelsDecideAccessRequestStatus409,
-  ModelsDecideAccessRequestStatus422,
-} from "../models/ModelsDecideAccessRequest.js";
+import type { AccessRequestDecide } from "../models/AccessRequestDecide.js";
+import type { AccessRequestPublic } from "../models/AccessRequestPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsDecideAccessRequestOptions = {
+  body: AccessRequestDecide;
+  path: {
+    request_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const modelsDecideAccessRequestMutationKey = () =>
   [{ url: "/api/v1/models/access-requests/:request_id/decision" }] as const;
 
 export function modelsDecideAccessRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = modelsDecideAccessRequestMutationKey();
   return mutationOptions<
-    ModelsDecideAccessRequestStatus200,
+    AccessRequestPublic,
     ResponseErrorConfig<
-      | ModelsDecideAccessRequestStatus401
-      | ModelsDecideAccessRequestStatus403
-      | ModelsDecideAccessRequestStatus404
-      | ModelsDecideAccessRequestStatus409
-      | ModelsDecideAccessRequestStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     ModelsDecideAccessRequestOptions,
     TContext
@@ -55,26 +58,31 @@ export function modelsDecideAccessRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/models/access-requests/{request_id}/decision`
  * @description Requires `gmsdash.access.review`. Approval enables the `gmsdash` app entitlement for the organisation.
  * @summary Approve or reject an organisation access request (staff)
- * {@link /api/v1/models/access-requests/:request_id/decision}
  */
 export function useModelsDecideAccessRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ModelsDecideAccessRequestStatus200,
+      AccessRequestPublic,
       ResponseErrorConfig<
-        | ModelsDecideAccessRequestStatus401
-        | ModelsDecideAccessRequestStatus403
-        | ModelsDecideAccessRequestStatus404
-        | ModelsDecideAccessRequestStatus409
-        | ModelsDecideAccessRequestStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       ModelsDecideAccessRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useModelsDecideAccessRequest<TContext>(
   const baseOptions = modelsDecideAccessRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    ModelsDecideAccessRequestStatus200,
+    AccessRequestPublic,
     ResponseErrorConfig<
-      | ModelsDecideAccessRequestStatus401
-      | ModelsDecideAccessRequestStatus403
-      | ModelsDecideAccessRequestStatus404
-      | ModelsDecideAccessRequestStatus409
-      | ModelsDecideAccessRequestStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     ModelsDecideAccessRequestOptions,
     TContext
   >;
 
   return useMutation<
-    ModelsDecideAccessRequestStatus200,
+    AccessRequestPublic,
     ResponseErrorConfig<
-      | ModelsDecideAccessRequestStatus401
-      | ModelsDecideAccessRequestStatus403
-      | ModelsDecideAccessRequestStatus404
-      | ModelsDecideAccessRequestStatus409
-      | ModelsDecideAccessRequestStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     ModelsDecideAccessRequestOptions,
     TContext
@@ -117,13 +117,9 @@ export function useModelsDecideAccessRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ModelsDecideAccessRequestStatus200,
+    AccessRequestPublic,
     ResponseErrorConfig<
-      | ModelsDecideAccessRequestStatus401
-      | ModelsDecideAccessRequestStatus403
-      | ModelsDecideAccessRequestStatus404
-      | ModelsDecideAccessRequestStatus409
-      | ModelsDecideAccessRequestStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     ModelsDecideAccessRequestOptions,
     TContext

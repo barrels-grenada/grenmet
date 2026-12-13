@@ -5,16 +5,13 @@
 
 /**
  * @description The first password of a code-only account (#3078).
- *
  * ``email_code`` is needed only when the session did not prove the mailbox lately.
- * @type object
  */
 export type AddPassword = {
   /**
    * @description At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
    * @minLength 12
    * @maxLength 128
-   * @type string
    */
   new_password: string;
   email_code?: string | null;

@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentChecklistItemPublic
+ */
 export const incidentChecklistItemPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Category Id
+   */
   category_id: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Required
+   */
   required: z.boolean(),
+  /**
+   * Position
+   */
   position: z.int(),
-  archived_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Archived At
+   */
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

@@ -7,26 +7,21 @@ import type { BookingWaitlistWindow } from "./BookingWaitlistWindow.js";
 
 /**
  * @description A customer's request to be told when a time opens on one date.
- * @type object
  */
 export type BookingWaitlistJoin = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
    * @description The local date to wait for.
    *
    * Format: `date`
-   * @type string
    */
   wanted_on: string;
   /**
    * @description The part of the day a waitlist customer will take (local time).
    * @default 'any'
-   * @type string | undefined
    */
   window?: BookingWaitlistWindow;
   /**
@@ -36,14 +31,11 @@ export type BookingWaitlistJoin = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   customer_name: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   customer_email: string;
   customer_phone?: string | null;

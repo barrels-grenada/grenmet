@@ -7,14 +7,12 @@ import type { AddressParish } from "./AddressParish.js";
 
 /**
  * @description A postal address in Grenada. The country is always Grenada and is not sent.
- * @type object
  */
 export type GrenadaAddress = {
   /**
    * @description Street and number
    * @minLength 1
    * @maxLength 255
-   * @type string
    */
   line_1: string;
   /**
@@ -25,14 +23,12 @@ export type GrenadaAddress = {
    * @description Town or village
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   town: string;
   /**
    * @description Grenada's six parishes plus its two island dependencies, for the person's own
    * postal address (#3427). Same values as the HR address parish; auth is a platform
    * module and does not import HR.
-   * @type string
    */
   parish: AddressParish;
 };

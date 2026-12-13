@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * PayLineManualCreate
+ */
 export const payLineManualCreateSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Pay Item Id
+   */
   pay_item_id: z.uuid(),
+  /**
+   * Quantity
+   */
   quantity: z.union([z.number(), z.string()]),
+  /**
+   * Reason
+   */
   reason: z.string().min(3).max(500),
-  work_date: z.union([z.iso.date(), z.null()]).optional(),
-  adjusts_line_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Work Date
+   */
+  work_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Adjusts Line Id
+   */
+  adjusts_line_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

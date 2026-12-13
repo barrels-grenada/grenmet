@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * RoleConfiguration
+ */
 export const roleConfigurationSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Permission Keys
+   */
   permission_keys: z.array(z.string()),
 });

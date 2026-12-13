@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * JanitorialContractor
+ */
 export const janitorialContractorSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Revision
+   */
   revision: z.int(),
-  organisationId: z.union([z.string(), z.null()]),
-  organisationSlug: z.union([z.string(), z.null()]),
+  /**
+   * Organisationid
+   */
+  organisationId: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Organisationslug
+   */
+  organisationSlug: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Organisationlocked
+   */
   organisationLocked: z.boolean(),
 });

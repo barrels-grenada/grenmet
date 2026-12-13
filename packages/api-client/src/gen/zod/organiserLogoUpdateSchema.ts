@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * OrganiserLogoUpdate
+ */
 export const organiserLogoUpdateSchema = z.object({
-  file_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * File Id
+   */
+  file_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

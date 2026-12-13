@@ -7,26 +7,36 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Holiday Id
+ */
 export const hrRemoveHolidayPathHolidayIdSchema = z.uuid();
 
 export const hrRemoveHolidayStatus204Schema = z.unknown();
 
-export const hrRemoveHolidayStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRemoveHolidayStatus401Schema = apiErrorSchema;
 
-export const hrRemoveHolidayStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRemoveHolidayStatus403Schema = apiErrorSchema;
 
-export const hrRemoveHolidayStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRemoveHolidayStatus404Schema = apiErrorSchema;
 
-export const hrRemoveHolidayStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrRemoveHolidayStatus422Schema = validationErrorResponseSchema;
 
 export const hrRemoveHolidayResponseSchema = hrRemoveHolidayStatus204Schema;
 
@@ -38,5 +48,5 @@ export const hrRemoveHolidayErrorSchema = z.union([
 ]);
 
 export const hrRemoveHolidayPathSchema = z.object({
-  holiday_id: z.uuid(),
+  holiday_id: hrRemoveHolidayPathHolidayIdSchema,
 });

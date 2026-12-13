@@ -11,47 +11,61 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetCustomerNotes } from "../clients/bookingsGetCustomerNotes.js";
-import type {
-  BookingsGetCustomerNotesOptions,
-  BookingsGetCustomerNotesStatus200,
-  BookingsGetCustomerNotesStatus400,
-  BookingsGetCustomerNotesStatus401,
-  BookingsGetCustomerNotesStatus403,
-  BookingsGetCustomerNotesStatus404,
-  BookingsGetCustomerNotesStatus422,
-  BookingsGetCustomerNotesStatus429,
-} from "../models/BookingsGetCustomerNotes.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCustomerNotes } from "../models/BookingCustomerNotes.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetCustomerNotesOptions = {
+  body?: never;
+  path: {
+    customer_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type BookingsGetCustomerNotesStatus429 = ApiError | ErrorMessage;
 
 export const bookingsGetCustomerNotesQueryKey = ({
   path,
-}: Omit<BookingsGetCustomerNotesOptions, "headers">) =>
+  headers,
+}: Omit<BookingsGetCustomerNotesOptions, "headers"> & {
+  headers?: BookingsGetCustomerNotesOptions["headers"];
+}) =>
   [
     { url: "/api/v1/bookings/org/customers/:customer_id/notes", params: path },
   ] as const;
 
-type BookingsGetCustomerNotesQueryKey = ReturnType<
+export type BookingsGetCustomerNotesQueryKey = ReturnType<
   typeof bookingsGetCustomerNotesQueryKey
 >;
 
 export function bookingsGetCustomerNotesQueryOptions(
   { path, headers }: BookingsGetCustomerNotesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetCustomerNotesQueryKey({ path });
+  const queryKey = bookingsGetCustomerNotesQueryKey({ path, headers });
   return queryOptions<
-    BookingsGetCustomerNotesStatus200,
+    BookingCustomerNotes,
     ResponseErrorConfig<
-      | BookingsGetCustomerNotesStatus400
-      | BookingsGetCustomerNotesStatus401
-      | BookingsGetCustomerNotesStatus403
-      | BookingsGetCustomerNotesStatus404
-      | BookingsGetCustomerNotesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsGetCustomerNotesStatus429
     >,
-    BookingsGetCustomerNotesStatus200,
+    BookingCustomerNotes,
     typeof queryKey
   >({
     queryKey,
@@ -68,13 +82,13 @@ export function bookingsGetCustomerNotesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/customers/{customer_id}/notes`
  * @description Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).
  * @summary Read the business's private notes about a customer
- * {@link /api/v1/bookings/org/customers/:customer_id/notes}
  */
 export function useBookingsGetCustomerNotes<
-  TData = BookingsGetCustomerNotesStatus200,
-  TQueryData = BookingsGetCustomerNotesStatus200,
+  TData = BookingCustomerNotes,
+  TQueryData = BookingCustomerNotes,
   TQueryKey extends QueryKey = BookingsGetCustomerNotesQueryKey,
 >(
   {
@@ -91,13 +105,13 @@ export function useBookingsGetCustomerNotes<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetCustomerNotesStatus200,
+        BookingCustomerNotes,
         ResponseErrorConfig<
-          | BookingsGetCustomerNotesStatus400
-          | BookingsGetCustomerNotesStatus401
-          | BookingsGetCustomerNotesStatus403
-          | BookingsGetCustomerNotesStatus404
-          | BookingsGetCustomerNotesStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | BookingsGetCustomerNotesStatus429
         >,
         TData,
@@ -106,7 +120,16 @@ export function useBookingsGetCustomerNotes<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -130,16 +153,14 @@ export function useBookingsGetCustomerNotes<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetCustomerNotesStatus400
-      | BookingsGetCustomerNotesStatus401
-      | BookingsGetCustomerNotesStatus403
-      | BookingsGetCustomerNotesStatus404
-      | BookingsGetCustomerNotesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsGetCustomerNotesStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

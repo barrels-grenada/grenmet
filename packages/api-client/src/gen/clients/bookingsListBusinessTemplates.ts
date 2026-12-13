@@ -4,35 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListBusinessTemplatesOptions,
-  BookingsListBusinessTemplatesResponses,
-} from "../models/BookingsListBusinessTemplates.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStarterTemplate } from "../models/BookingStarterTemplate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListBusinessTemplatesResponses = {
+  "200": BookingStarterTemplate[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/me/business-templates`
  * @description The fixed starter templates a sign-up can name: a short list of services with a suggested price in XCD minor units for each business type. Never a deposit or a policy. Needs a signed-in account.
  * @summary Starter templates for a new business
- * {@link /api/v1/bookings/me/business-templates}
  */
 export function bookingsListBusinessTemplates<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsListBusinessTemplatesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsListBusinessTemplatesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsListBusinessTemplatesResponses, ThrowOnError>
+  >(
+    apiClient<BookingsListBusinessTemplatesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/me/business-templates",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsListBusinessTemplatesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

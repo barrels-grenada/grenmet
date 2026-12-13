@@ -7,46 +7,33 @@ import type { RosterPeriodStatus } from "./RosterPeriodStatus.js";
 
 export type RosterPeriodPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_start: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_end: string;
   status: RosterPeriodStatus;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   created_by_user_id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   /**
    * @description What this status allows: edit, publish, close. Computed from the status alone; permissions, department scope and roster rule warnings are still checked when the action is taken.
-   * @type array | undefined
    */
   allowed_actions?: string[];
 };

@@ -7,7 +7,6 @@ export type TillClose = {
   /**
    * @minimum 0
    * @maximum 1000000000
-   * @type integer
    */
   counted_minor: number;
   note?: string | null;

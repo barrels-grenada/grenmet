@@ -11,33 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authTwofaStatus } from "../clients/authTwofaStatus.js";
-import type {
-  AuthTwofaStatusStatus200,
-  AuthTwofaStatusStatus401,
-  AuthTwofaStatusStatus403,
-  AuthTwofaStatusStatus422,
-} from "../models/AuthTwofaStatus.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TwoFactorStatusPublic } from "../models/TwoFactorStatusPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authTwofaStatusQueryKey = () =>
   [{ url: "/api/v1/auth/users/me/security/2fa" }] as const;
 
-type AuthTwofaStatusQueryKey = ReturnType<typeof authTwofaStatusQueryKey>;
+export type AuthTwofaStatusQueryKey = ReturnType<
+  typeof authTwofaStatusQueryKey
+>;
 
 export function authTwofaStatusQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authTwofaStatusQueryKey();
   return queryOptions<
-    AuthTwofaStatusStatus200,
-    ResponseErrorConfig<
-      | AuthTwofaStatusStatus401
-      | AuthTwofaStatusStatus403
-      | AuthTwofaStatusStatus422
-    >,
-    AuthTwofaStatusStatus200,
+    TwoFactorStatusPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    TwoFactorStatusPublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +51,36 @@ export function authTwofaStatusQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/users/me/security/2fa`
  * @description Returns whether two-factor authentication is enabled for the current account.
  * @summary Get 2FA status
- * {@link /api/v1/auth/users/me/security/2fa}
  */
 export function useAuthTwofaStatus<
-  TData = AuthTwofaStatusStatus200,
-  TQueryData = AuthTwofaStatusStatus200,
+  TData = TwoFactorStatusPublic,
+  TQueryData = TwoFactorStatusPublic,
   TQueryKey extends QueryKey = AuthTwofaStatusQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthTwofaStatusStatus200,
-        ResponseErrorConfig<
-          | AuthTwofaStatusStatus401
-          | AuthTwofaStatusStatus403
-          | AuthTwofaStatusStatus422
-        >,
+        TwoFactorStatusPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +97,8 @@ export function useAuthTwofaStatus<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthTwofaStatusStatus401
-      | AuthTwofaStatusStatus403
-      | AuthTwofaStatusStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

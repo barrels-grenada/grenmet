@@ -4,39 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialSetSiteContractorOptions,
-  JanitorialSetSiteContractorResponses,
-} from "../models/JanitorialSetSiteContractor.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
+import type { SiteContractorSet } from "../models/SiteContractorSet.js";
+
+type JanitorialSetSiteContractorResponses = {
+  "200": JanitorialSiteLinks;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PUT /api/v1/janitorial/sites/{site_id}/contractors/{contractor_id}`
  * @description Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.
  * @summary Link a contractor to a site it serves
- * {@link /api/v1/janitorial/sites/:site_id/contractors/:contractor_id}
  */
 export function janitorialSetSiteContractor<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<JanitorialSetSiteContractorOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SiteContractorSet;
+      path: {
+        site_id: number;
+        contractor_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<JanitorialSetSiteContractorResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialSetSiteContractorResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialSetSiteContractorResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/janitorial/sites/{site_id}/contractors/{contractor_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<JanitorialSetSiteContractorResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

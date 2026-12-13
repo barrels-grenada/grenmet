@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsCreateResourceOptions,
-  IncidentsCreateResourceResponses,
-} from "../models/IncidentsCreateResource.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentResourceCreate } from "../models/IncidentResourceCreate.js";
+import type { IncidentResourcePublic } from "../models/IncidentResourcePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateResourceResponses = {
+  "201": IncidentResourcePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/resources`
  * @description A vehicle, team or piece of equipment, with optional times. Insert only.
  * @summary Record a resource used in the response
- * {@link /api/v1/incidents/org/incidents/:incident_id/resources}
  */
 export function incidentsCreateResource<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsCreateResourceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: IncidentResourceCreate;
+      path: {
+        incident_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<IncidentsCreateResourceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsCreateResourceResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsCreateResourceResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/incidents/org/incidents/{incident_id}/resources",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsCreateResourceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,12 +6,17 @@
 import * as z from "zod";
 import { appSubscriptionPublicSchema } from "./appSubscriptionPublicSchema.js";
 
+/**
+ * AppSubscriptionListPublic
+ */
 export const appSubscriptionListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(appSubscriptionPublicSchema),
-  purchasable: z
-    .array(z.string())
-    .optional()
-    .describe(
-      "Plans that can be bought now, as `plan_key:currency` (for example `bookings-monthly:XCD`). Empty while billing is not set up."
-    ),
+  /**
+   * Purchasable
+   * Plans that can be bought now, as `plan_key:currency` (for example `bookings-monthly:XCD`). Empty while billing is not set up.
+   */
+  purchasable: z.array(z.string()).optional(),
 });

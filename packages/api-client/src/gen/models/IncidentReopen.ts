@@ -7,7 +7,6 @@ export type IncidentReopen = {
   /**
    * @minLength 1
    * @maxLength 1000
-   * @type string
    */
   reason: string;
 };

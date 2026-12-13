@@ -8,33 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialStaffMemberSchema } from "./janitorialStaffMemberSchema.js";
 import { staffUpdateSchema } from "./staffUpdateSchema.js";
 
+/**
+ * Staff Id
+ */
 export const janitorialUpdateStaffPathStaffIdSchema = z.uuid();
 
+/**
+ * JanitorialStaffMember
+ */
 export const janitorialUpdateStaffStatus200Schema = janitorialStaffMemberSchema;
 
-export const janitorialUpdateStaffStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateStaffStatus401Schema = apiErrorSchema;
 
-export const janitorialUpdateStaffStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateStaffStatus403Schema = apiErrorSchema;
 
-export const janitorialUpdateStaffStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateStaffStatus404Schema = apiErrorSchema;
 
-export const janitorialUpdateStaffStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateStaffStatus409Schema = apiErrorSchema;
 
-export const janitorialUpdateStaffStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateStaffStatus422Schema = apiErrorSchema;
 
-export const janitorialUpdateStaffStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateStaffStatus503Schema = apiErrorSchema;
 
 export const janitorialUpdateStaffResponseSchema =
   janitorialUpdateStaffStatus200Schema;
@@ -48,8 +66,11 @@ export const janitorialUpdateStaffErrorSchema = z.union([
   janitorialUpdateStaffStatus503Schema,
 ]);
 
+/**
+ * StaffUpdate
+ */
 export const janitorialUpdateStaffBodySchema = staffUpdateSchema;
 
 export const janitorialUpdateStaffPathSchema = z.object({
-  staff_id: z.uuid(),
+  staff_id: janitorialUpdateStaffPathStaffIdSchema,
 });

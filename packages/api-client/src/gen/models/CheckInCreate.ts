@@ -7,7 +7,6 @@ export type CheckInCreate = {
   /**
    * @minLength 10
    * @maxLength 200
-   * @type string
    */
   token: string;
 };

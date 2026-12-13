@@ -6,16 +6,39 @@
 import * as z from "zod";
 import { bookingAgendaDaySchema } from "./bookingAgendaDaySchema.js";
 
-export const bookingAgendaSchema = z
-  .object({
-    timezone: z.string(),
-    from_date: z.iso.date(),
-    to_date: z.iso.date(),
-    total: z.int(),
-    limit: z.int(),
-    offset: z.int(),
-    days: z.array(bookingAgendaDaySchema),
-  })
-  .describe(
-    "Bookings grouped by local day. `total` counts every match so a client\ncan page with `limit` and `offset`; days arrive in order and only days with\nbookings are listed."
-  );
+/**
+ * BookingAgenda
+ * Bookings grouped by local day. `total` counts every match so a client
+ * can page with `limit` and `offset`; days arrive in order and only days with
+ * bookings are listed.
+ */
+export const bookingAgendaSchema = z.object({
+  /**
+   * Timezone
+   */
+  timezone: z.string(),
+  /**
+   * From Date
+   */
+  from_date: z.iso.date(),
+  /**
+   * To Date
+   */
+  to_date: z.iso.date(),
+  /**
+   * Total
+   */
+  total: z.int(),
+  /**
+   * Limit
+   */
+  limit: z.int(),
+  /**
+   * Offset
+   */
+  offset: z.int(),
+  /**
+   * Days
+   */
+  days: z.array(bookingAgendaDaySchema),
+});

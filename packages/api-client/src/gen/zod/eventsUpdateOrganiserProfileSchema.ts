@@ -9,29 +9,53 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { organiserProfileUpdateSchema } from "./organiserProfileUpdateSchema.js";
 import { organiserPublicSchema } from "./organiserPublicSchema.js";
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsUpdateOrganiserProfileQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * OrganiserPublic
+ */
 export const eventsUpdateOrganiserProfileStatus200Schema =
   organiserPublicSchema;
 
-export const eventsUpdateOrganiserProfileStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateOrganiserProfileStatus401Schema = apiErrorSchema;
 
-export const eventsUpdateOrganiserProfileStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateOrganiserProfileStatus403Schema = apiErrorSchema;
 
-export const eventsUpdateOrganiserProfileStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateOrganiserProfileStatus404Schema = apiErrorSchema;
 
-export const eventsUpdateOrganiserProfileStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateOrganiserProfileStatus409Schema = apiErrorSchema;
 
-export const eventsUpdateOrganiserProfileStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateOrganiserProfileStatus422Schema = apiErrorSchema;
 
+/**
+ * Response 429 Eventsupdateorganiserprofile
+ */
 export const eventsUpdateOrganiserProfileStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -49,14 +73,17 @@ export const eventsUpdateOrganiserProfileErrorSchema = z.union([
   eventsUpdateOrganiserProfileStatus429Schema,
 ]);
 
+/**
+ * OrganiserProfileUpdate
+ * Partial edit of an approved organiser's public profile: send only what changes.
+ * The slug is not editable here, so an unknown field (such as ``slug``) is a 422.
+ * Null is refused for name and bio; leave a field out to keep it. Null or blank
+ * clears ``brand_color`` and each public link. Links are stored normalised (see
+ * ``src.utils.social``), so a changed spelling of the same handle is no change.
+ */
 export const eventsUpdateOrganiserProfileBodySchema =
-  organiserProfileUpdateSchema.describe(
-    "Partial edit of an approved organiser's public profile: send only what changes.\n\nThe slug is not editable here, so an unknown field (such as ``slug``) is a 422.\nNull is refused for name and bio; leave a field out to keep it. Null or blank\nclears ``brand_color`` and each public link. Links are stored normalised (see\n``src.utils.social``), so a changed spelling of the same handle is no change."
-  );
+  organiserProfileUpdateSchema;
 
 export const eventsUpdateOrganiserProfileQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsUpdateOrganiserProfileQueryOrganiserSchema,
 });

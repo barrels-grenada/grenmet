@@ -10,27 +10,23 @@ export type TierInput = {
   /**
    * @minLength 1
    * @maxLength 60
-   * @type string
    */
   name: string;
   /**
    * @minimum 0
    * @maximum 10000000
-   * @type integer
    */
   price_minor: number;
   currency?: ListingCardPropertiesCurrencyEnum;
   /**
    * @minimum 0
    * @maximum 1000000
-   * @type integer
    */
   allocation: number;
   /**
    * @minimum 1
    * @maximum 50
    * @default 4
-   * @type integer | undefined
    */
   per_account_limit?: number;
 };

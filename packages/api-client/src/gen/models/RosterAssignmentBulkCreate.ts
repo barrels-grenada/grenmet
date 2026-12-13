@@ -7,9 +7,7 @@ import type { RosterAssignmentInput } from "./RosterAssignmentInput.js";
 
 export type RosterAssignmentBulkCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   roster_period_id: string;
   assignments?: RosterAssignmentInput[];

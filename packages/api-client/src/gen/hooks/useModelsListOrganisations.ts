@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { modelsListOrganisations } from "../clients/modelsListOrganisations.js";
-import type {
-  ModelsListOrganisationsStatus200,
-  ModelsListOrganisationsStatus401,
-  ModelsListOrganisationsStatus403,
-  ModelsListOrganisationsStatus422,
-} from "../models/ModelsListOrganisations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GuidanceOrganisationPublic } from "../models/GuidanceOrganisationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsListOrganisationsStatus200 = GuidanceOrganisationPublic[];
 
 export const modelsListOrganisationsQueryKey = () =>
   [{ url: "/api/v1/models/organisations" }] as const;
 
-type ModelsListOrganisationsQueryKey = ReturnType<
+export type ModelsListOrganisationsQueryKey = ReturnType<
   typeof modelsListOrganisationsQueryKey
 >;
 
 export function modelsListOrganisationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = modelsListOrganisationsQueryKey();
   return queryOptions<
     ModelsListOrganisationsStatus200,
-    ResponseErrorConfig<
-      | ModelsListOrganisationsStatus401
-      | ModelsListOrganisationsStatus403
-      | ModelsListOrganisationsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     ModelsListOrganisationsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function modelsListOrganisationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/models/organisations`
  * @description Active memberships of the signed-in account (GMS Dashboard or account session) with entitlement and the latest access-request status.
  * @summary The caller's organisations and their GMS Dashboard standing
- * {@link /api/v1/models/organisations}
  */
 export function useModelsListOrganisations<
   TData = ModelsListOrganisationsStatus200,
@@ -67,18 +66,23 @@ export function useModelsListOrganisations<
     query?: Partial<
       QueryObserverOptions<
         ModelsListOrganisationsStatus200,
-        ResponseErrorConfig<
-          | ModelsListOrganisationsStatus401
-          | ModelsListOrganisationsStatus403
-          | ModelsListOrganisationsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +100,8 @@ export function useModelsListOrganisations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | ModelsListOrganisationsStatus401
-      | ModelsListOrganisationsStatus403
-      | ModelsListOrganisationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

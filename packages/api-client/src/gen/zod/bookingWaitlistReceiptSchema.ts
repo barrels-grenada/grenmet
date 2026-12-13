@@ -6,12 +6,29 @@
 import * as z from "zod";
 import { bookingWaitlistWindowSchema } from "./bookingWaitlistWindowSchema.js";
 
+/**
+ * BookingWaitlistReceipt
+ */
 export const bookingWaitlistReceiptSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Service Id
+   */
   service_id: z.uuid(),
+  /**
+   * Wanted On
+   */
   wanted_on: z.iso.date(),
-  window: bookingWaitlistWindowSchema.describe(
-    "The part of the day a waitlist customer will take (local time)."
-  ),
-  provider_id: z.union([z.uuid(), z.null()]),
+  /**
+   * BookingWaitlistWindow
+   * The part of the day a waitlist customer will take (local time).
+   */
+  window: bookingWaitlistWindowSchema,
+  /**
+   * Provider Id
+   */
+  provider_id: z.union([z.uuid(), z.null().nullable()]),
 });

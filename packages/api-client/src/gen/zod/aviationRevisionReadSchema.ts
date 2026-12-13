@@ -6,16 +6,49 @@
 import * as z from "zod";
 import { aviationDraftReadPropertiesKindEnumSchema } from "./aviationDraftReadPropertiesKindEnumSchema.js";
 
+/**
+ * AviationRevisionRead
+ */
 export const aviationRevisionReadSchema = z.strictObject({
   kind: aviationDraftReadPropertiesKindEnumSchema,
+  /**
+   * Station
+   */
   station: z.string().regex(/^[A-Z]{4}$/),
+  /**
+   * Message
+   */
   message: z.string().min(1).max(6000),
-  observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_from: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_to: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid From
+   */
+  valid_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid To
+   */
+  valid_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Revision
+   */
   revision: z.int(),
+  /**
+   * Actor Id
+   */
   actor_id: z.string(),
+  /**
+   * Actor Name
+   */
   actor_name: z.string(),
+  /**
+   * Recorded At
+   */
   recorded_at: z.iso.datetime(),
 });

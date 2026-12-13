@@ -11,41 +11,52 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListOrgEvents } from "../clients/ticketingListOrgEvents.js";
-import type {
-  TicketingListOrgEventsOptions,
-  TicketingListOrgEventsStatus200,
-  TicketingListOrgEventsStatus400,
-  TicketingListOrgEventsStatus401,
-  TicketingListOrgEventsStatus403,
-  TicketingListOrgEventsStatus422,
-} from "../models/TicketingListOrgEvents.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventPage } from "../models/TicketingEventPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListOrgEventsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingListOrgEventsQueryKey = ({
   query,
-}: Omit<TicketingListOrgEventsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<TicketingListOrgEventsOptions, "headers"> & {
+  headers?: TicketingListOrgEventsOptions["headers"];
+} = {}) =>
   [{ url: "/api/v1/ticketing/org/events" }, ...(query ? [query] : [])] as const;
 
-type TicketingListOrgEventsQueryKey = ReturnType<
+export type TicketingListOrgEventsQueryKey = ReturnType<
   typeof ticketingListOrgEventsQueryKey
 >;
 
 export function ticketingListOrgEventsQueryOptions(
   { query, headers }: TicketingListOrgEventsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = ticketingListOrgEventsQueryKey({ query });
+  const queryKey = ticketingListOrgEventsQueryKey({ query, headers });
   return queryOptions<
-    TicketingListOrgEventsStatus200,
+    TicketingEventPage,
     ResponseErrorConfig<
-      | TicketingListOrgEventsStatus400
-      | TicketingListOrgEventsStatus401
-      | TicketingListOrgEventsStatus403
-      | TicketingListOrgEventsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TicketingListOrgEventsStatus200,
+    TicketingEventPage,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +73,13 @@ export function ticketingListOrgEventsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/org/events`
  * @description The events of the organisation named in X-Barrels-Organisation, newest date first. Needs ticketing.events.manage or ticketing.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.
  * @summary List my organisation's Printix events
- * {@link /api/v1/ticketing/org/events}
  */
 export function useTicketingListOrgEvents<
-  TData = TicketingListOrgEventsStatus200,
-  TQueryData = TicketingListOrgEventsStatus200,
+  TData = TicketingEventPage,
+  TQueryData = TicketingEventPage,
   TQueryKey extends QueryKey = TicketingListOrgEventsQueryKey,
 >(
   {
@@ -85,12 +96,9 @@ export function useTicketingListOrgEvents<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingListOrgEventsStatus200,
+        TicketingEventPage,
         ResponseErrorConfig<
-          | TicketingListOrgEventsStatus400
-          | TicketingListOrgEventsStatus401
-          | TicketingListOrgEventsStatus403
-          | TicketingListOrgEventsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -98,7 +106,16 @@ export function useTicketingListOrgEvents<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,14 +138,9 @@ export function useTicketingListOrgEvents<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingListOrgEventsStatus400
-      | TicketingListOrgEventsStatus401
-      | TicketingListOrgEventsStatus403
-      | TicketingListOrgEventsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -8,36 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { receivablesPublicSchema } from "./receivablesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const billingGetReceivablesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const billingGetReceivablesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * ReceivablesPublic
+ */
 export const billingGetReceivablesStatus200Schema = receivablesPublicSchema;
 
-export const billingGetReceivablesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingGetReceivablesStatus401Schema = apiErrorSchema;
 
-export const billingGetReceivablesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingGetReceivablesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingGetReceivablesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingGetReceivablesResponseSchema =
   billingGetReceivablesStatus200Schema;
@@ -49,18 +64,6 @@ export const billingGetReceivablesErrorSchema = z.union([
 ]);
 
 export const billingGetReceivablesQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: billingGetReceivablesQueryPageSchema,
+  size: billingGetReceivablesQuerySizeSchema,
 });

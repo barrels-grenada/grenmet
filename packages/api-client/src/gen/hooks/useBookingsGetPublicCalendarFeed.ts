@@ -11,14 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetPublicCalendarFeed } from "../clients/bookingsGetPublicCalendarFeed.js";
-import type {
-  BookingsGetPublicCalendarFeedOptions,
-  BookingsGetPublicCalendarFeedStatus200,
-  BookingsGetPublicCalendarFeedStatus404,
-  BookingsGetPublicCalendarFeedStatus422,
-  BookingsGetPublicCalendarFeedStatus429,
-} from "../models/BookingsGetPublicCalendarFeed.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetPublicCalendarFeedOptions = {
+  body?: never;
+  path: {
+    token: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type BookingsGetPublicCalendarFeedStatus429 = ApiError | ErrorMessage;
 
 export const bookingsGetPublicCalendarFeedQueryKey = ({
   path,
@@ -27,25 +35,28 @@ export const bookingsGetPublicCalendarFeedQueryKey = ({
     { url: "/api/v1/bookings/public/calendar/:token.ics", params: path },
   ] as const;
 
-type BookingsGetPublicCalendarFeedQueryKey = ReturnType<
+export type BookingsGetPublicCalendarFeedQueryKey = ReturnType<
   typeof bookingsGetPublicCalendarFeedQueryKey
 >;
 
 export function bookingsGetPublicCalendarFeedQueryOptions(
   { path }: BookingsGetPublicCalendarFeedOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsGetPublicCalendarFeedQueryKey({ path });
   return queryOptions<
-    BookingsGetPublicCalendarFeedStatus200,
+    string,
     ResponseErrorConfig<
-      | BookingsGetPublicCalendarFeedStatus404
-      | BookingsGetPublicCalendarFeedStatus422
+      | ApiError
+      | ValidationErrorResponse
       | BookingsGetPublicCalendarFeedStatus429
     >,
-    BookingsGetPublicCalendarFeedStatus200,
+    string,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +72,13 @@ export function bookingsGetPublicCalendarFeedQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/public/calendar/{token}.ics`
  * @description The business's private calendar feed (text/calendar): its bookings from a week ago to the booking horizon, first names only. Unknown, rotated, disabled and unentitled feeds answer one 404. Calendar apps poll it; the response may be cached privately for five minutes.
  * @summary Subscribe to a business's bookings calendar
- * {@link /api/v1/bookings/public/calendar/:token.ics}
  */
 export function useBookingsGetPublicCalendarFeed<
-  TData = BookingsGetPublicCalendarFeedStatus200,
-  TQueryData = BookingsGetPublicCalendarFeedStatus200,
+  TData = string,
+  TQueryData = string,
   TQueryKey extends QueryKey = BookingsGetPublicCalendarFeedQueryKey,
 >(
   {
@@ -80,10 +91,10 @@ export function useBookingsGetPublicCalendarFeed<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetPublicCalendarFeedStatus200,
+        string,
         ResponseErrorConfig<
-          | BookingsGetPublicCalendarFeedStatus404
-          | BookingsGetPublicCalendarFeedStatus422
+          | ApiError
+          | ValidationErrorResponse
           | BookingsGetPublicCalendarFeedStatus429
         >,
         TData,
@@ -92,7 +103,16 @@ export function useBookingsGetPublicCalendarFeed<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -113,13 +133,11 @@ export function useBookingsGetPublicCalendarFeed<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetPublicCalendarFeedStatus404
-      | BookingsGetPublicCalendarFeedStatus422
+      | ApiError
+      | ValidationErrorResponse
       | BookingsGetPublicCalendarFeedStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

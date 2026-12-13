@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { stockMovementPublicSchema } from "./stockMovementPublicSchema.js";
 
+/**
+ * StockMovementListPublic
+ */
 export const stockMovementListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(stockMovementPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { clockSitePublicSchema } from "./clockSitePublicSchema.js";
 
+/**
+ * ClockSitesPublic
+ */
 export const clockSitesPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(clockSitePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * AreaQr
+ */
 export const areaQrSchema = z.object({
+  /**
+   * Areaid
+   */
   areaId: z.int(),
+  /**
+   * Areacode
+   */
   areaCode: z.string(),
+  /**
+   * Token
+   */
   token: z.string(),
+  /**
+   * Path
+   */
   path: z.string(),
 });

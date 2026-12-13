@@ -4,35 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListInvitationsOptions,
-  OrganisationsListInvitationsResponses,
-} from "../models/OrganisationsListInvitations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvitationPublic } from "../models/InvitationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListInvitationsResponses = {
+  "200": InvitationPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/{organisation_id}/invitations`
  * @description Invitations that are not yet accepted, revoked or expired.
  * @summary List pending invitations
- * {@link /api/v1/organisations/:organisation_id/invitations}
  */
 export function organisationsListInvitations<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsListInvitationsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsListInvitationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsListInvitationsResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsListInvitationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/{organisation_id}/invitations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsListInvitationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

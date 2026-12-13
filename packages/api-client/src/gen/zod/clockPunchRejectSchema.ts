@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ClockPunchReject
+ */
 export const clockPunchRejectSchema = z.object({
+  /**
+   * Reason
+   */
   reason: z.string().min(1).max(500),
 });

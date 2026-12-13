@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrSubmitShiftSwapOptions,
-  HrSubmitShiftSwapResponses,
-} from "../models/HrSubmitShiftSwap.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRequestPublic } from "../models/ShiftSwapRequestPublic.js";
+import type { ShiftSwapSubmit } from "../models/ShiftSwapSubmit.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrSubmitShiftSwapResponses = {
+  "200": ShiftSwapRequestPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/shift-swaps/{shift_swap_id}/submit`
  * @description Submit a previously-saved DRAFT shift swap request, attaching named co-approvers. Requires shift_swap.request.create.self permission and ownership of the request.
  * @summary Submit a draft shift swap request
- * {@link /api/v1/hr/shift-swaps/:shift_swap_id/submit}
  */
 export function hrSubmitShiftSwap<ThrowOnError extends boolean = true>(
-  options: Options<HrSubmitShiftSwapOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ShiftSwapSubmit;
+      path: {
+        shift_swap_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrSubmitShiftSwapResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrSubmitShiftSwapResponses, ThrowOnError>>(
+    apiClient<HrSubmitShiftSwapResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/shift-swaps/{shift_swap_id}/submit",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrSubmitShiftSwapResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

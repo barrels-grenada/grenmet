@@ -4,31 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ModelsListAccessRequestsOptions,
-  ModelsListAccessRequestsResponses,
-} from "../models/ModelsListAccessRequests.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AccessRequestPublic } from "../models/AccessRequestPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsListAccessRequestsResponses = {
+  "200": AccessRequestPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/models/access-requests`
  * @description Requires `gmsdash.access.review`. Newest first, at most 200.
  * @summary List organisation access requests (staff)
- * {@link /api/v1/models/access-requests}
  */
 export function modelsListAccessRequests<ThrowOnError extends boolean = true>(
-  options: Options<ModelsListAccessRequestsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        status?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<ModelsListAccessRequestsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ModelsListAccessRequestsResponses, ThrowOnError>
+  >(
+    apiClient<ModelsListAccessRequestsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/models/access-requests",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<ModelsListAccessRequestsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

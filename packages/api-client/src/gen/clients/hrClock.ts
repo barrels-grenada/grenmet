@@ -4,27 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type { HrClockOptions, HrClockResponses } from "../models/HrClock.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockRequest } from "../models/ClockRequest.js";
+import type { ClockResult } from "../models/ClockResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrClockResponses = {
+  "200": ClockResult;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/attendance/clock`
  * @description Records a PENDING punch for the caller's rostered work shift (arrival, or departure when a shift is already open). The token proves presence at a department clock point. A phone punch is not attendance, hours or timesheet input until a supervisor approves it (ADR-0040). Late, early-departure and overtime minutes are informational only. An optional idempotency key makes a retried punch answer with the original result and duplicate=true instead of a second punch; the key is scoped to the caller, and a key first used at another clock point is refused with 409. Device time and location accuracy are stored as evidence only.
  * @summary Clock in or out at a clock point
- * {@link /api/v1/hr/attendance/clock}
  */
 export function hrClock<ThrowOnError extends boolean = true>(
-  options: Options<HrClockOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ClockRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrClockResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrClockResponses, ThrowOnError>>(
+    apiClient<HrClockResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/attendance/clock",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrClockResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

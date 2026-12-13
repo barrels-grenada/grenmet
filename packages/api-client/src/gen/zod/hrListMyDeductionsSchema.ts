@@ -8,32 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { myDeductionsPublicSchema } from "./myDeductionsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * MyDeductionsPublic
+ */
 export const hrListMyDeductionsStatus200Schema = myDeductionsPublicSchema;
 
-export const hrListMyDeductionsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyDeductionsStatus400Schema = apiErrorSchema;
 
-export const hrListMyDeductionsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyDeductionsStatus401Schema = apiErrorSchema;
 
-export const hrListMyDeductionsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyDeductionsStatus403Schema = apiErrorSchema;
 
-export const hrListMyDeductionsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyDeductionsStatus404Schema = apiErrorSchema;
 
-export const hrListMyDeductionsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyDeductionsStatus409Schema = apiErrorSchema;
 
-export const hrListMyDeductionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListMyDeductionsStatus422Schema = validationErrorResponseSchema;
 
 export const hrListMyDeductionsResponseSchema =
   hrListMyDeductionsStatus200Schema;

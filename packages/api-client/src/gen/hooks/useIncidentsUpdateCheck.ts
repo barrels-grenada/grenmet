@@ -11,16 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsUpdateCheck } from "../clients/incidentsUpdateCheck.js";
-import type {
-  IncidentsUpdateCheckOptions,
-  IncidentsUpdateCheckStatus200,
-  IncidentsUpdateCheckStatus400,
-  IncidentsUpdateCheckStatus401,
-  IncidentsUpdateCheckStatus403,
-  IncidentsUpdateCheckStatus404,
-  IncidentsUpdateCheckStatus409,
-  IncidentsUpdateCheckStatus422,
-} from "../models/IncidentsUpdateCheck.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCheckPublic } from "../models/IncidentCheckPublic.js";
+import type { IncidentCheckUpdate } from "../models/IncidentCheckUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsUpdateCheckOptions = {
+  body: IncidentCheckUpdate;
+  path: {
+    incident_id: string;
+    check_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsUpdateCheckMutationKey = () =>
   [
@@ -29,19 +35,22 @@ export const incidentsUpdateCheckMutationKey = () =>
 
 export function incidentsUpdateCheckMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsUpdateCheckMutationKey();
   return mutationOptions<
-    IncidentsUpdateCheckStatus200,
+    IncidentCheckPublic,
     ResponseErrorConfig<
-      | IncidentsUpdateCheckStatus400
-      | IncidentsUpdateCheckStatus401
-      | IncidentsUpdateCheckStatus403
-      | IncidentsUpdateCheckStatus404
-      | IncidentsUpdateCheckStatus409
-      | IncidentsUpdateCheckStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsUpdateCheckOptions,
     TContext
@@ -60,27 +69,36 @@ export function incidentsUpdateCheckMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/incidents/org/incidents/{incident_id}/checks/{check_id}`
  * @description Only while the incident is open.
  * @summary Tick or untick a checklist item
- * {@link /api/v1/incidents/org/incidents/:incident_id/checks/:check_id}
  */
 export function useIncidentsUpdateCheck<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsUpdateCheckStatus200,
+      IncidentCheckPublic,
       ResponseErrorConfig<
-        | IncidentsUpdateCheckStatus400
-        | IncidentsUpdateCheckStatus401
-        | IncidentsUpdateCheckStatus403
-        | IncidentsUpdateCheckStatus404
-        | IncidentsUpdateCheckStatus409
-        | IncidentsUpdateCheckStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsUpdateCheckOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +110,28 @@ export function useIncidentsUpdateCheck<TContext>(
   const baseOptions = incidentsUpdateCheckMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsUpdateCheckStatus200,
+    IncidentCheckPublic,
     ResponseErrorConfig<
-      | IncidentsUpdateCheckStatus400
-      | IncidentsUpdateCheckStatus401
-      | IncidentsUpdateCheckStatus403
-      | IncidentsUpdateCheckStatus404
-      | IncidentsUpdateCheckStatus409
-      | IncidentsUpdateCheckStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsUpdateCheckOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsUpdateCheckStatus200,
+    IncidentCheckPublic,
     ResponseErrorConfig<
-      | IncidentsUpdateCheckStatus400
-      | IncidentsUpdateCheckStatus401
-      | IncidentsUpdateCheckStatus403
-      | IncidentsUpdateCheckStatus404
-      | IncidentsUpdateCheckStatus409
-      | IncidentsUpdateCheckStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsUpdateCheckOptions,
     TContext
@@ -125,14 +143,14 @@ export function useIncidentsUpdateCheck<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsUpdateCheckStatus200,
+    IncidentCheckPublic,
     ResponseErrorConfig<
-      | IncidentsUpdateCheckStatus400
-      | IncidentsUpdateCheckStatus401
-      | IncidentsUpdateCheckStatus403
-      | IncidentsUpdateCheckStatus404
-      | IncidentsUpdateCheckStatus409
-      | IncidentsUpdateCheckStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsUpdateCheckOptions,
     TContext

@@ -8,34 +8,52 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { redemptionPublicSchema } from "./redemptionPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Redemption Id
+ */
 export const rewardsCancelRedemptionPathRedemptionIdSchema = z.uuid();
 
+/**
+ * RedemptionPublic
+ */
 export const rewardsCancelRedemptionStatus200Schema = redemptionPublicSchema;
 
-export const rewardsCancelRedemptionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCancelRedemptionStatus400Schema = apiErrorSchema;
 
-export const rewardsCancelRedemptionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCancelRedemptionStatus401Schema = apiErrorSchema;
 
-export const rewardsCancelRedemptionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCancelRedemptionStatus403Schema = apiErrorSchema;
 
-export const rewardsCancelRedemptionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCancelRedemptionStatus404Schema = apiErrorSchema;
 
-export const rewardsCancelRedemptionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsCancelRedemptionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsCancelRedemptionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsCancelRedemptionResponseSchema =
   rewardsCancelRedemptionStatus200Schema;
@@ -50,5 +68,5 @@ export const rewardsCancelRedemptionErrorSchema = z.union([
 ]);
 
 export const rewardsCancelRedemptionPathSchema = z.object({
-  redemption_id: z.uuid(),
+  redemption_id: rewardsCancelRedemptionPathRedemptionIdSchema,
 });

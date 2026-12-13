@@ -8,45 +8,67 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseAuditEntryPublicSchema } from "./paginatedResponseAuditEntryPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Entity Type
+ */
 export const auditGetHistoryPathEntityTypeSchema = z.string();
 
+/**
+ * Entity Id
+ */
 export const auditGetHistoryPathEntityIdSchema = z.string();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const auditGetHistoryQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const auditGetHistoryQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[AuditEntryPublic]
+ */
 export const auditGetHistoryStatus200Schema =
   paginatedResponseAuditEntryPublicSchema;
 
-export const auditGetHistoryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const auditGetHistoryStatus401Schema = apiErrorSchema;
 
-export const auditGetHistoryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const auditGetHistoryStatus403Schema = apiErrorSchema;
 
-export const auditGetHistoryStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const auditGetHistoryStatus404Schema = apiErrorSchema;
 
-export const auditGetHistoryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const auditGetHistoryStatus422Schema = validationErrorResponseSchema;
 
 export const auditGetHistoryResponseSchema = auditGetHistoryStatus200Schema;
 
@@ -58,23 +80,11 @@ export const auditGetHistoryErrorSchema = z.union([
 ]);
 
 export const auditGetHistoryPathSchema = z.object({
-  entity_type: z.string(),
-  entity_id: z.string(),
+  entity_type: auditGetHistoryPathEntityTypeSchema,
+  entity_id: auditGetHistoryPathEntityIdSchema,
 });
 
 export const auditGetHistoryQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: auditGetHistoryQueryPageSchema,
+  size: auditGetHistoryQuerySizeSchema,
 });

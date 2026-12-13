@@ -8,32 +8,47 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { policyPublicSchema } from "./policyPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrGetSetupPoliciesQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Response Hrgetsetuppolicies
+ */
 export const hrGetSetupPoliciesStatus200Schema = z.array(policyPublicSchema);
 
-export const hrGetSetupPoliciesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupPoliciesStatus401Schema = apiErrorSchema;
 
-export const hrGetSetupPoliciesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupPoliciesStatus403Schema = apiErrorSchema;
 
-export const hrGetSetupPoliciesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupPoliciesStatus404Schema = apiErrorSchema;
 
-export const hrGetSetupPoliciesStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupPoliciesStatus409Schema = apiErrorSchema;
 
-export const hrGetSetupPoliciesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetSetupPoliciesStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetSetupPoliciesResponseSchema =
   hrGetSetupPoliciesStatus200Schema;
@@ -47,5 +62,5 @@ export const hrGetSetupPoliciesErrorSchema = z.union([
 ]);
 
 export const hrGetSetupPoliciesQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: hrGetSetupPoliciesQueryOrganisationIdSchema,
 });

@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrTakeActionOptions,
-  HrTakeActionResponses,
-} from "../models/HrTakeAction.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowActionRequest } from "../models/WorkflowActionRequest.js";
+import type { WorkflowInstancePublic } from "../models/WorkflowInstancePublic.js";
+
+type HrTakeActionResponses = {
+  "200": WorkflowInstancePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/workflows/instances/{instance_id}/actions`
  * @description Submit, approve, reject, return, or cancel a workflow instance. Return requires comments (the reason shown to the author). Requires workflow.instance.action and step-level role. May return 400 if workflow state does not allow the action.
  * @summary Perform workflow action
- * {@link /api/v1/hr/workflows/instances/:instance_id/actions}
  */
 export function hrTakeAction<ThrowOnError extends boolean = true>(
-  options: Options<HrTakeActionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WorkflowActionRequest;
+      path: {
+        instance_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrTakeActionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrTakeActionResponses, ThrowOnError>>(
+    apiClient<HrTakeActionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/workflows/instances/{instance_id}/actions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrTakeActionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

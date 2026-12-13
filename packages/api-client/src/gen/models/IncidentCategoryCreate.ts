@@ -7,7 +7,6 @@ export type IncidentCategoryCreate = {
   /**
    * @minLength 1
    * @maxLength 80
-   * @type string
    */
   name: string;
   description?: string | null;

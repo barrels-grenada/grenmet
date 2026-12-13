@@ -7,26 +7,63 @@ import * as z from "zod";
 import { ledgerKindSchema } from "./ledgerKindSchema.js";
 import { providerKeySchema } from "./providerKeySchema.js";
 
+/**
+ * PaymentLedgerEntryPublic
+ */
 export const paymentLedgerEntryPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
-  intent_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Intent Id
+   */
+  intent_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * LedgerKind
+   */
   kind: ledgerKindSchema,
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * ProviderKey
+   */
   provider: providerKeySchema,
-  reference: z.union([z.string(), z.null()]),
-  note: z.union([z.string(), z.null()]),
-  source_type: z
-    .union([z.string(), z.null()])
-    .describe("What the payment was for, e.g. `bookings.deposit`."),
-  source_id: z
-    .union([z.string(), z.null()])
-    .describe("The id of that thing in its own domain (a booking id)."),
-  description: z
-    .union([z.string(), z.null()])
-    .describe(
-      "A short label the selling domain gave the payment, such as the service and business of a booking. Null for older payments."
-    ),
+  /**
+   * Reference
+   */
+  reference: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Source Type
+   * What the payment was for, e.g. `bookings.deposit`.
+   */
+  source_type: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Source Id
+   * The id of that thing in its own domain (a booking id).
+   */
+  source_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Description
+   * A short label the selling domain gave the payment, such as the service and business of a booking. Null for older payments.
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

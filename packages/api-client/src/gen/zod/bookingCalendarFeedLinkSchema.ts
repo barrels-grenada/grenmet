@@ -5,12 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * BookingCalendarFeedLink
+ */
 export const bookingCalendarFeedLinkSchema = z.object({
-  url: z
-    .string()
-    .describe(
-      "The private https address to subscribe to (webcal:// opens it in Apple Calendar). Returned once: keep it, rotating ends it."
-    ),
+  /**
+   * Url
+   * The private https address to subscribe to (webcal:// opens it in Apple Calendar). Returned once: keep it, rotating ends it.
+   */
+  url: z.string(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  rotated_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Rotated At
+   */
+  rotated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

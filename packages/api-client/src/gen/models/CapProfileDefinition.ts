@@ -12,13 +12,11 @@ export type CapProfileDefinition = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   family: string;
   subtypes: CapProfileSubtype[];
@@ -26,26 +24,22 @@ export type CapProfileDefinition = {
   /**
    * @maxLength 500
    * @default ''
-   * @type string | undefined
    */
   issuing_authority?: string;
   /**
    * @maxLength 500
    * @default ''
-   * @type string | undefined
    */
   reviewing_authority?: string;
   /**
    * @maxLength 500
    * @default 'meteorology@gaa.gd; 1-473-444-4142'
-   * @type string | undefined
    */
   contact?: string;
   channels?: CapProfileDefinitionPropertiesChannelsItemsEnum[];
   /**
    * @maxLength 5000
    * @default ''
-   * @type string | undefined
    */
   notes?: string;
   matrix?: CapProfileMatrix | null;

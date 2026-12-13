@@ -9,27 +9,41 @@ import { trainingArchiveInputSchema } from "./trainingArchiveInputSchema.js";
 import { trainingRecordPublicSchema } from "./trainingRecordPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Record Id
+ */
 export const hrArchiveTrainingRecordPathRecordIdSchema = z.uuid();
 
+/**
+ * TrainingRecordPublic
+ */
 export const hrArchiveTrainingRecordStatus200Schema =
   trainingRecordPublicSchema;
 
-export const hrArchiveTrainingRecordStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrArchiveTrainingRecordStatus401Schema = apiErrorSchema;
 
-export const hrArchiveTrainingRecordStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrArchiveTrainingRecordStatus403Schema = apiErrorSchema;
 
-export const hrArchiveTrainingRecordStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrArchiveTrainingRecordStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrArchiveTrainingRecordStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrArchiveTrainingRecordResponseSchema =
   hrArchiveTrainingRecordStatus200Schema;
@@ -41,8 +55,11 @@ export const hrArchiveTrainingRecordErrorSchema = z.union([
   hrArchiveTrainingRecordStatus422Schema,
 ]);
 
+/**
+ * TrainingArchiveInput
+ */
 export const hrArchiveTrainingRecordBodySchema = trainingArchiveInputSchema;
 
 export const hrArchiveTrainingRecordPathSchema = z.object({
-  record_id: z.uuid(),
+  record_id: hrArchiveTrainingRecordPathRecordIdSchema,
 });

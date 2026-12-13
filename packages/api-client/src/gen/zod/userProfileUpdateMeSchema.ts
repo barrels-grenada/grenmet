@@ -9,13 +9,18 @@ import { emergencyContactUpdateSchema } from "./emergencyContactUpdateSchema.js"
 import { profileDetailsUpdateSchema } from "./profileDetailsUpdateSchema.js";
 import { rosterPreferencesUpdateSchema } from "./rosterPreferencesUpdateSchema.js";
 
+/**
+ * UserProfileUpdateMe
+ */
 export const userProfileUpdateMeSchema = z.object({
-  profile: z.union([profileDetailsUpdateSchema, z.null()]).optional(),
-  address: z.union([addressUpdateSchema, z.null()]).optional(),
+  profile: z
+    .union([profileDetailsUpdateSchema, z.null().nullable()])
+    .optional(),
+  address: z.union([addressUpdateSchema, z.null().nullable()]).optional(),
   emergency_contact: z
-    .union([emergencyContactUpdateSchema, z.null()])
+    .union([emergencyContactUpdateSchema, z.null().nullable()])
     .optional(),
   roster_preferences: z
-    .union([rosterPreferencesUpdateSchema, z.null()])
+    .union([rosterPreferencesUpdateSchema, z.null().nullable()])
     .optional(),
 });

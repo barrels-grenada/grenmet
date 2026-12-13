@@ -5,10 +5,8 @@
 
 /**
  * @description Replaces the whole settings record (a full replacement, not a patch).
- *
  * An omitted ``standard_rate_bp`` resets to 1500 (15%), and an omitted
  * ``vat_registration_number`` clears it. Send the current values to keep them.
- * @type object
  */
 export type VatSettingsUpdate = {
   vat_registered: boolean;
@@ -16,7 +14,6 @@ export type VatSettingsUpdate = {
    * @minimum 0
    * @maximum 10000
    * @default 1500
-   * @type integer | undefined
    */
   standard_rate_bp?: number;
   vat_registration_number?: string | null;

@@ -9,24 +9,35 @@ import { invoiceDetailPublicSchema } from "./invoiceDetailPublicSchema.js";
 import { invoiceDraftWriteSchema } from "./invoiceDraftWriteSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * InvoiceDetailPublic
+ */
 export const billingCreateInvoiceStatus201Schema = invoiceDetailPublicSchema;
 
-export const billingCreateInvoiceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateInvoiceStatus401Schema = apiErrorSchema;
 
-export const billingCreateInvoiceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateInvoiceStatus403Schema = apiErrorSchema;
 
-export const billingCreateInvoiceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateInvoiceStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingCreateInvoiceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingCreateInvoiceResponseSchema =
   billingCreateInvoiceStatus201Schema;
@@ -38,4 +49,7 @@ export const billingCreateInvoiceErrorSchema = z.union([
   billingCreateInvoiceStatus422Schema,
 ]);
 
+/**
+ * InvoiceDraftWrite
+ */
 export const billingCreateInvoiceBodySchema = invoiceDraftWriteSchema;

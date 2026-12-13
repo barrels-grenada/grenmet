@@ -11,43 +11,49 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListPayItems } from "../clients/hrListPayItems.js";
-import type {
-  HrListPayItemsOptions,
-  HrListPayItemsStatus200,
-  HrListPayItemsStatus400,
-  HrListPayItemsStatus401,
-  HrListPayItemsStatus403,
-  HrListPayItemsStatus404,
-  HrListPayItemsStatus409,
-  HrListPayItemsStatus422,
-} from "../models/HrListPayItems.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayItemsPublic } from "../models/PayItemsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPayItemsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrListPayItemsQueryKey = ({
   query,
 }: Omit<HrListPayItemsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/payroll/items" }, ...(query ? [query] : [])] as const;
 
-type HrListPayItemsQueryKey = ReturnType<typeof hrListPayItemsQueryKey>;
+export type HrListPayItemsQueryKey = ReturnType<typeof hrListPayItemsQueryKey>;
 
 export function hrListPayItemsQueryOptions(
   { query }: HrListPayItemsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListPayItemsQueryKey({ query });
   return queryOptions<
-    HrListPayItemsStatus200,
+    PayItemsPublic,
     ResponseErrorConfig<
-      | HrListPayItemsStatus400
-      | HrListPayItemsStatus401
-      | HrListPayItemsStatus403
-      | HrListPayItemsStatus404
-      | HrListPayItemsStatus409
-      | HrListPayItemsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListPayItemsStatus200,
+    PayItemsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +69,13 @@ export function hrListPayItemsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/items`
  * @description The pay item catalogue: what is counted, how, and whether the rule is still provisional. No rates or amounts. A new organisation has none.
  * @summary List the organisation's pay items
- * {@link /api/v1/hr/payroll/items}
  */
 export function useHrListPayItems<
-  TData = HrListPayItemsStatus200,
-  TQueryData = HrListPayItemsStatus200,
+  TData = PayItemsPublic,
+  TQueryData = PayItemsPublic,
   TQueryKey extends QueryKey = HrListPayItemsQueryKey,
 >(
   {
@@ -82,14 +88,14 @@ export function useHrListPayItems<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListPayItemsStatus200,
+        PayItemsPublic,
         ResponseErrorConfig<
-          | HrListPayItemsStatus400
-          | HrListPayItemsStatus401
-          | HrListPayItemsStatus403
-          | HrListPayItemsStatus404
-          | HrListPayItemsStatus409
-          | HrListPayItemsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -97,7 +103,16 @@ export function useHrListPayItems<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,16 +134,14 @@ export function useHrListPayItems<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListPayItemsStatus400
-      | HrListPayItemsStatus401
-      | HrListPayItemsStatus403
-      | HrListPayItemsStatus404
-      | HrListPayItemsStatus409
-      | HrListPayItemsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

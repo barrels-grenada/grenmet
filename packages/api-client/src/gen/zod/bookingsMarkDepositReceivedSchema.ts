@@ -8,39 +8,62 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingDepositReceivedCreateSchema } from "./bookingDepositReceivedCreateSchema.js";
 import { bookingStudioDetailSchema } from "./bookingStudioDetailSchema.js";
 
-export const bookingsMarkDepositReceivedPathBookingIdSchema = z
-  .uuid()
-  .describe("The booking's id.");
+/**
+ * Booking Id
+ * The booking's id.
+ */
+export const bookingsMarkDepositReceivedPathBookingIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsMarkDepositReceivedHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingStudioDetail
+ * A booking as the business sees it, with the customer's contact details.
+ */
 export const bookingsMarkDepositReceivedStatus200Schema =
-  bookingStudioDetailSchema.describe(
-    "A booking as the business sees it, with the customer's contact details."
-  );
+  bookingStudioDetailSchema;
 
-export const bookingsMarkDepositReceivedStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsMarkDepositReceivedStatus400Schema = apiErrorSchema;
 
-export const bookingsMarkDepositReceivedStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsMarkDepositReceivedStatus401Schema = apiErrorSchema;
 
-export const bookingsMarkDepositReceivedStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsMarkDepositReceivedStatus403Schema = apiErrorSchema;
 
-export const bookingsMarkDepositReceivedStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsMarkDepositReceivedStatus404Schema = apiErrorSchema;
 
-export const bookingsMarkDepositReceivedStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsMarkDepositReceivedStatus409Schema = apiErrorSchema;
 
-export const bookingsMarkDepositReceivedStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsMarkDepositReceivedStatus422Schema = apiErrorSchema;
 
 export const bookingsMarkDepositReceivedResponseSchema =
   bookingsMarkDepositReceivedStatus200Schema;
@@ -54,20 +77,19 @@ export const bookingsMarkDepositReceivedErrorSchema = z.union([
   bookingsMarkDepositReceivedStatus422Schema,
 ]);
 
+/**
+ * BookingDepositReceivedCreate
+ * A deposit paid to the business by hand arrived. ``received_at`` defaults to
+ * now and may not be in the future.
+ */
 export const bookingsMarkDepositReceivedBodySchema =
-  bookingDepositReceivedCreateSchema.describe(
-    "A deposit paid to the business by hand arrived. ``received_at`` defaults to\nnow and may not be in the future."
-  );
+  bookingDepositReceivedCreateSchema;
 
 export const bookingsMarkDepositReceivedPathSchema = z.object({
-  booking_id: z.uuid().describe("The booking's id."),
+  booking_id: bookingsMarkDepositReceivedPathBookingIdSchema,
 });
 
 export const bookingsMarkDepositReceivedHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsMarkDepositReceivedHeaderXBarrelsOrganisationSchema,
 });

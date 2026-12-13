@@ -9,34 +9,51 @@ import { payLineManualCreateSchema } from "./payLineManualCreateSchema.js";
 import { payLinePublicSchema } from "./payLinePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrCreatePayLinePathPeriodIdSchema = z.uuid();
 
+/**
+ * PayLinePublic
+ */
 export const hrCreatePayLineStatus201Schema = payLinePublicSchema;
 
-export const hrCreatePayLineStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayLineStatus400Schema = apiErrorSchema;
 
-export const hrCreatePayLineStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayLineStatus401Schema = apiErrorSchema;
 
-export const hrCreatePayLineStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayLineStatus403Schema = apiErrorSchema;
 
-export const hrCreatePayLineStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayLineStatus404Schema = apiErrorSchema;
 
-export const hrCreatePayLineStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreatePayLineStatus409Schema = apiErrorSchema;
 
-export const hrCreatePayLineStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreatePayLineStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreatePayLineResponseSchema = hrCreatePayLineStatus201Schema;
 
@@ -49,8 +66,11 @@ export const hrCreatePayLineErrorSchema = z.union([
   hrCreatePayLineStatus422Schema,
 ]);
 
+/**
+ * PayLineManualCreate
+ */
 export const hrCreatePayLineBodySchema = payLineManualCreateSchema;
 
 export const hrCreatePayLinePathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrCreatePayLinePathPeriodIdSchema,
 });

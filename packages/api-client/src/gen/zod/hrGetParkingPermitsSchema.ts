@@ -8,40 +8,57 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { parkingPermitListPublicSchema } from "./parkingPermitListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrGetParkingPermitsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetParkingPermitsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetParkingPermitsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * ParkingPermitListPublic
+ */
 export const hrGetParkingPermitsStatus200Schema = parkingPermitListPublicSchema;
 
-export const hrGetParkingPermitsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetParkingPermitsStatus401Schema = apiErrorSchema;
 
-export const hrGetParkingPermitsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetParkingPermitsStatus403Schema = apiErrorSchema;
 
-export const hrGetParkingPermitsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetParkingPermitsStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetParkingPermitsResponseSchema =
   hrGetParkingPermitsStatus200Schema;
@@ -53,19 +70,7 @@ export const hrGetParkingPermitsErrorSchema = z.union([
 ]);
 
 export const hrGetParkingPermitsQuerySchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  department_id: hrGetParkingPermitsQueryDepartmentIdSchema,
+  page: hrGetParkingPermitsQueryPageSchema,
+  size: hrGetParkingPermitsQuerySizeSchema,
 });

@@ -9,42 +9,57 @@ import { redemptionConfirmedSchema } from "./redemptionConfirmedSchema.js";
 import { redemptionConfirmSchema } from "./redemptionConfirmSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key.
+ */
 export const rewardsConfirmRedemptionHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * RedemptionConfirmed
+ * What staff need to hand over the reward; no personal data.
+ */
 export const rewardsConfirmRedemptionStatus200Schema =
-  redemptionConfirmedSchema.describe(
-    "What staff need to hand over the reward; no personal data."
-  );
+  redemptionConfirmedSchema;
 
-export const rewardsConfirmRedemptionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsConfirmRedemptionStatus400Schema = apiErrorSchema;
 
-export const rewardsConfirmRedemptionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsConfirmRedemptionStatus401Schema = apiErrorSchema;
 
-export const rewardsConfirmRedemptionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsConfirmRedemptionStatus403Schema = apiErrorSchema;
 
-export const rewardsConfirmRedemptionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsConfirmRedemptionStatus404Schema = apiErrorSchema;
 
-export const rewardsConfirmRedemptionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsConfirmRedemptionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsConfirmRedemptionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsConfirmRedemptionResponseSchema =
   rewardsConfirmRedemptionStatus200Schema;
@@ -58,13 +73,12 @@ export const rewardsConfirmRedemptionErrorSchema = z.union([
   rewardsConfirmRedemptionStatus422Schema,
 ]);
 
+/**
+ * RedemptionConfirm
+ */
 export const rewardsConfirmRedemptionBodySchema = redemptionConfirmSchema;
 
 export const rewardsConfirmRedemptionHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or account app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    rewardsConfirmRedemptionHeaderXBarrelsOrganisationSchema,
 });

@@ -13,129 +13,188 @@ import { bookingStatusSchema } from "./bookingStatusSchema.js";
 import { bookingStudioCustomerSchema } from "./bookingStudioCustomerSchema.js";
 import { bookingStudioEventSchema } from "./bookingStudioEventSchema.js";
 
-export const bookingStudioDetailSchema = z
-  .object({
-    id: z.uuid(),
-    reference: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "The short reference, such as BBB-1001 (null before backfill)."
-      ),
-    status: bookingStatusSchema,
-    source: bookingSourceSchema,
-    service_id: z.uuid(),
-    service_name: z.string(),
-    provider_id: z.uuid(),
-    provider_name: z.string(),
-    customer: bookingStudioCustomerSchema,
-    starts_at: z.iso.datetime(),
-    ends_at: z.iso.datetime(),
-    timezone: z.string(),
-    rebook_reminder: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe("The customer asked to be emailed a reminder to book again."),
-    price_minor: z.int(),
-    price_varies: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
-      ),
-    deposit_minor: z.int(),
-    deposit_to_business_minor: z
-      .int()
-      .optional()
-      .default(0)
-      .describe(
-        "The deposit the customer was told to pay the business by hand, outside Barrels (0 = none)."
-      ),
-    deposit_non_refundable: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "This booking's deposit terms: true when a confirmed booking keeps its deposit on cancellation. Set when the booking was made; later profile changes do not change it."
-      ),
-    returning_client: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "A returning client (a confirmed or completed booking with the business) requested a new-clients-only service. Staff only; never shown to the customer."
-      ),
-    deposit_received_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe(
-        "When staff marked the deposit paid to the business as received."
-      ),
-    pay_after_acceptance: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "A request paid by card only after the business accepts it. While `status` is `pending` nothing has been asked or paid and `deposit_minor` is what becomes due when the business accepts."
-      ),
-    accepted_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe(
-        "When the business accepted the request. With `pay_after_acceptance` and `status` `pending_payment`: accepted, waiting for the customer to pay."
-      ),
-    deposit_received_method: z
-      .union([bookingDepositReceivedMethodSchema, z.null()])
-      .optional(),
-    deposit_received_reference: z.union([z.string(), z.null()]).optional(),
-    payment_kind: bookingPaymentKindSchema.describe(
-      '`deposit` when the booking asks for part of the price at booking, `payment` when it asks for all of it (full-price mode). Studio screens say "Deposit" or "Payment" by it.'
-    ),
-    balance_at_salon_minor: z
-      .int()
-      .describe(
-        "The price less the deposit: what is still to pay at the business."
-      ),
-    currency: z.string(),
-    notes: z.union([z.string(), z.null()]),
-    cancel_reason: z.union([z.string(), z.null()]),
-    cancelled_at: z.union([z.iso.datetime(), z.null()]),
-    created_at: z.iso.datetime(),
-    accepted_without_payment: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "True only in the response to Confirm on a request that was to be paid online, when online payment was off by then (the payments entitlement or the collection changed). The booking is confirmed with no payment requested; the business agrees how the deposit is paid."
-      ),
-    deposit_payment_link: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "True while the deposit has an open online checkout the customer can pay through. False for an accepted request means no pay link could be made: the business has to tell the customer how to pay."
-      ),
-    deposit_route: bookingDepositRouteSchema.describe(
-      "How this booking's deposit is taken online right now, for its currency and business: `wipay`, `stripe_test`, `payment_link` (the business's own link; staff mark the deposit received) or `none`. Read-only."
-    ),
-    deposit_intent_id: z
-      .union([z.uuid(), z.null()])
-      .describe(
-        "The payments intent for the deposit, to record a manual payment."
-      ),
-    deposit_provider: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "The provider of the deposit's payment (`wipay`, `stripe`, `manual`), when there is one. Staff record a WiPay dashboard refund only for `wipay`."
-      ),
-    deposit_captured_minor: z.int(),
-    deposit_refunded_minor: z.int(),
-    events: z.array(bookingStudioEventSchema),
-    add_ons: z.array(bookingAddOnLineSchema).optional(),
-  })
-  .describe(
-    "A booking as the business sees it, with the customer's contact details."
-  );
+/**
+ * BookingStudioDetail
+ * A booking as the business sees it, with the customer's contact details.
+ */
+export const bookingStudioDetailSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Reference
+   * The short reference, such as BBB-1001 (null before backfill).
+   */
+  reference: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * BookingStatus
+   */
+  status: bookingStatusSchema,
+  /**
+   * BookingSource
+   */
+  source: bookingSourceSchema,
+  /**
+   * Service Id
+   */
+  service_id: z.uuid(),
+  /**
+   * Service Name
+   */
+  service_name: z.string(),
+  /**
+   * Provider Id
+   */
+  provider_id: z.uuid(),
+  /**
+   * Provider Name
+   */
+  provider_name: z.string(),
+  /**
+   * BookingStudioCustomer
+   */
+  customer: bookingStudioCustomerSchema,
+  /**
+   * Starts At
+   */
+  starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
+  ends_at: z.iso.datetime(),
+  /**
+   * Timezone
+   */
+  timezone: z.string(),
+  /**
+   * Rebook Reminder
+   * The customer asked to be emailed a reminder to book again.
+   */
+  rebook_reminder: z.boolean().optional().default(false),
+  /**
+   * Price Minor
+   */
+  price_minor: z.int(),
+  /**
+   * Price Varies
+   * The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   */
+  price_varies: z.boolean().optional().default(false),
+  /**
+   * Deposit Minor
+   */
+  deposit_minor: z.int(),
+  /**
+   * Deposit To Business Minor
+   * The deposit the customer was told to pay the business by hand, outside Barrels (0 = none).
+   */
+  deposit_to_business_minor: z.int().optional().default(0),
+  /**
+   * Deposit Non Refundable
+   * This booking's deposit terms: true when a confirmed booking keeps its deposit on cancellation. Set when the booking was made; later profile changes do not change it.
+   */
+  deposit_non_refundable: z.boolean().optional().default(false),
+  /**
+   * Returning Client
+   * A returning client (a confirmed or completed booking with the business) requested a new-clients-only service. Staff only; never shown to the customer.
+   */
+  returning_client: z.boolean().optional().default(false),
+  /**
+   * Deposit Received At
+   * When staff marked the deposit paid to the business as received.
+   */
+  deposit_received_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Pay After Acceptance
+   * A request paid by card only after the business accepts it. While `status` is `pending` nothing has been asked or paid and `deposit_minor` is what becomes due when the business accepts.
+   */
+  pay_after_acceptance: z.boolean().optional().default(false),
+  /**
+   * Accepted At
+   * When the business accepted the request. With `pay_after_acceptance` and `status` `pending_payment`: accepted, waiting for the customer to pay.
+   */
+  accepted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  deposit_received_method: z
+    .union([bookingDepositReceivedMethodSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Deposit Received Reference
+   */
+  deposit_received_reference: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * BookingPaymentKind
+   * `deposit` when the booking asks for part of the price at booking, `payment` when it asks for all of it (full-price mode). Studio screens say "Deposit" or "Payment" by it.
+   */
+  payment_kind: bookingPaymentKindSchema,
+  /**
+   * Balance At Salon Minor
+   * The price less the deposit: what is still to pay at the business.
+   */
+  balance_at_salon_minor: z.int(),
+  /**
+   * Currency
+   */
+  currency: z.string(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Cancel Reason
+   */
+  cancel_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Cancelled At
+   */
+  cancelled_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Accepted Without Payment
+   * True only in the response to Confirm on a request that was to be paid online, when online payment was off by then (the payments entitlement or the collection changed). The booking is confirmed with no payment requested; the business agrees how the deposit is paid.
+   */
+  accepted_without_payment: z.boolean().optional().default(false),
+  /**
+   * Deposit Payment Link
+   * True while the deposit has an open online checkout the customer can pay through. False for an accepted request means no pay link could be made: the business has to tell the customer how to pay.
+   */
+  deposit_payment_link: z.boolean().optional().default(false),
+  /**
+   * BookingDepositRoute
+   * How this booking's deposit is taken online right now, for its currency and business: `wipay`, `stripe_test`, `payment_link` (the business's own link; staff mark the deposit received) or `none`. Read-only.
+   */
+  deposit_route: bookingDepositRouteSchema,
+  /**
+   * Deposit Intent Id
+   * The payments intent for the deposit, to record a manual payment.
+   */
+  deposit_intent_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Deposit Provider
+   * The provider of the deposit's payment (`wipay`, `stripe`, `manual`), when there is one. Staff record a WiPay dashboard refund only for `wipay`.
+   */
+  deposit_provider: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Deposit Captured Minor
+   */
+  deposit_captured_minor: z.int(),
+  /**
+   * Deposit Refunded Minor
+   */
+  deposit_refunded_minor: z.int(),
+  /**
+   * Events
+   */
+  events: z.array(bookingStudioEventSchema),
+  /**
+   * Add Ons
+   */
+  add_ons: z.array(bookingAddOnLineSchema).optional(),
+});

@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapIssueAlertUpdateOptions,
-  CapIssueAlertUpdateResponses,
-} from "../models/CapIssueAlertUpdate.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+
+type CapIssueAlertUpdateResponses = {
+  "201": CapAlertPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+};
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/updates`
  * @description Creates a draft Update that copies the published Alert or Update and references it (same status, sender and scope). It follows the normal approval; publishing it supersedes the original. Returns 200 with the existing draft when an Update of this alert is already being prepared. Imported alerts and alerts that do not follow the CAP 1.2 schema cannot be updated. Needs cap.alert.create.
  * @summary Start an Update of a published CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/updates}
  */
 export function capIssueAlertUpdate<ThrowOnError extends boolean = true>(
-  options: Options<CapIssueAlertUpdateOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        alert_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapIssueAlertUpdateResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapIssueAlertUpdateResponses, ThrowOnError>>(
+    apiClient<CapIssueAlertUpdateResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts/{alert_id}/updates",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapIssueAlertUpdateResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

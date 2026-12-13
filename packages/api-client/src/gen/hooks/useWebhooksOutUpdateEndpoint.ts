@@ -11,35 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { webhooksOutUpdateEndpoint } from "../clients/webhooksOutUpdateEndpoint.js";
-import type {
-  WebhooksOutUpdateEndpointOptions,
-  WebhooksOutUpdateEndpointStatus200,
-  WebhooksOutUpdateEndpointStatus400,
-  WebhooksOutUpdateEndpointStatus401,
-  WebhooksOutUpdateEndpointStatus403,
-  WebhooksOutUpdateEndpointStatus404,
-  WebhooksOutUpdateEndpointStatus409,
-  WebhooksOutUpdateEndpointStatus422,
-} from "../models/WebhooksOutUpdateEndpoint.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookEndpointPublic } from "../models/WebhookEndpointPublic.js";
+import type { WebhookEndpointUpdate } from "../models/WebhookEndpointUpdate.js";
+
+type WebhooksOutUpdateEndpointOptions = {
+  body: WebhookEndpointUpdate;
+  path: {
+    endpoint_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const webhooksOutUpdateEndpointMutationKey = () =>
   [{ url: "/api/v1/webhooks-out/org/endpoints/:endpoint_id" }] as const;
 
 export function webhooksOutUpdateEndpointMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = webhooksOutUpdateEndpointMutationKey();
   return mutationOptions<
-    WebhooksOutUpdateEndpointStatus200,
+    WebhookEndpointPublic,
     ResponseErrorConfig<
-      | WebhooksOutUpdateEndpointStatus400
-      | WebhooksOutUpdateEndpointStatus401
-      | WebhooksOutUpdateEndpointStatus403
-      | WebhooksOutUpdateEndpointStatus404
-      | WebhooksOutUpdateEndpointStatus409
-      | WebhooksOutUpdateEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutUpdateEndpointOptions,
     TContext
@@ -58,27 +60,31 @@ export function webhooksOutUpdateEndpointMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/webhooks-out/org/endpoints/{endpoint_id}`
  * @description Change the URL, description or subscribed events. Setting `status` to `active` re-enables a disabled endpoint and resets its failure count.
  * @summary Update a webhook endpoint
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id}
  */
 export function useWebhooksOutUpdateEndpoint<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WebhooksOutUpdateEndpointStatus200,
+      WebhookEndpointPublic,
       ResponseErrorConfig<
-        | WebhooksOutUpdateEndpointStatus400
-        | WebhooksOutUpdateEndpointStatus401
-        | WebhooksOutUpdateEndpointStatus403
-        | WebhooksOutUpdateEndpointStatus404
-        | WebhooksOutUpdateEndpointStatus409
-        | WebhooksOutUpdateEndpointStatus422
+        ApiError | ApiError | ApiError | ApiError | ApiError | unknown
       >,
       WebhooksOutUpdateEndpointOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +96,18 @@ export function useWebhooksOutUpdateEndpoint<TContext>(
   const baseOptions = webhooksOutUpdateEndpointMutationOptions(
     config
   ) as UseMutationOptions<
-    WebhooksOutUpdateEndpointStatus200,
+    WebhookEndpointPublic,
     ResponseErrorConfig<
-      | WebhooksOutUpdateEndpointStatus400
-      | WebhooksOutUpdateEndpointStatus401
-      | WebhooksOutUpdateEndpointStatus403
-      | WebhooksOutUpdateEndpointStatus404
-      | WebhooksOutUpdateEndpointStatus409
-      | WebhooksOutUpdateEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutUpdateEndpointOptions,
     TContext
   >;
 
   return useMutation<
-    WebhooksOutUpdateEndpointStatus200,
+    WebhookEndpointPublic,
     ResponseErrorConfig<
-      | WebhooksOutUpdateEndpointStatus400
-      | WebhooksOutUpdateEndpointStatus401
-      | WebhooksOutUpdateEndpointStatus403
-      | WebhooksOutUpdateEndpointStatus404
-      | WebhooksOutUpdateEndpointStatus409
-      | WebhooksOutUpdateEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutUpdateEndpointOptions,
     TContext
@@ -123,14 +119,9 @@ export function useWebhooksOutUpdateEndpoint<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WebhooksOutUpdateEndpointStatus200,
+    WebhookEndpointPublic,
     ResponseErrorConfig<
-      | WebhooksOutUpdateEndpointStatus400
-      | WebhooksOutUpdateEndpointStatus401
-      | WebhooksOutUpdateEndpointStatus403
-      | WebhooksOutUpdateEndpointStatus404
-      | WebhooksOutUpdateEndpointStatus409
-      | WebhooksOutUpdateEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutUpdateEndpointOptions,
     TContext

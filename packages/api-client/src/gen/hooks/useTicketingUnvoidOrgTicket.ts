@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingUnvoidOrgTicket } from "../clients/ticketingUnvoidOrgTicket.js";
-import type {
-  TicketingUnvoidOrgTicketOptions,
-  TicketingUnvoidOrgTicketStatus200,
-  TicketingUnvoidOrgTicketStatus400,
-  TicketingUnvoidOrgTicketStatus401,
-  TicketingUnvoidOrgTicketStatus403,
-  TicketingUnvoidOrgTicketStatus404,
-  TicketingUnvoidOrgTicketStatus409,
-  TicketingUnvoidOrgTicketStatus422,
-} from "../models/TicketingUnvoidOrgTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPublic } from "../models/TicketingTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingUnvoidOrgTicketOptions = {
+  body?: never;
+  path: {
+    ticket_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingUnvoidOrgTicketMutationKey = () =>
   [{ url: "/api/v1/ticketing/org/tickets/:ticket_id/unvoid" }] as const;
 
 export function ticketingUnvoidOrgTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingUnvoidOrgTicketMutationKey();
   return mutationOptions<
-    TicketingUnvoidOrgTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingUnvoidOrgTicketStatus400
-      | TicketingUnvoidOrgTicketStatus401
-      | TicketingUnvoidOrgTicketStatus403
-      | TicketingUnvoidOrgTicketStatus404
-      | TicketingUnvoidOrgTicketStatus409
-      | TicketingUnvoidOrgTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingUnvoidOrgTicketOptions,
     TContext
@@ -57,27 +64,36 @@ export function ticketingUnvoidOrgTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/org/tickets/{ticket_id}/unvoid`
  * @description Makes a void ticket valid again. Refused after the event closes. Needs ticketing.events.manage.
  * @summary Restore a void ticket of my organisation's event
- * {@link /api/v1/ticketing/org/tickets/:ticket_id/unvoid}
  */
 export function useTicketingUnvoidOrgTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingUnvoidOrgTicketStatus200,
+      TicketingTicketPublic,
       ResponseErrorConfig<
-        | TicketingUnvoidOrgTicketStatus400
-        | TicketingUnvoidOrgTicketStatus401
-        | TicketingUnvoidOrgTicketStatus403
-        | TicketingUnvoidOrgTicketStatus404
-        | TicketingUnvoidOrgTicketStatus409
-        | TicketingUnvoidOrgTicketStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       TicketingUnvoidOrgTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useTicketingUnvoidOrgTicket<TContext>(
   const baseOptions = ticketingUnvoidOrgTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingUnvoidOrgTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingUnvoidOrgTicketStatus400
-      | TicketingUnvoidOrgTicketStatus401
-      | TicketingUnvoidOrgTicketStatus403
-      | TicketingUnvoidOrgTicketStatus404
-      | TicketingUnvoidOrgTicketStatus409
-      | TicketingUnvoidOrgTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingUnvoidOrgTicketOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingUnvoidOrgTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingUnvoidOrgTicketStatus400
-      | TicketingUnvoidOrgTicketStatus401
-      | TicketingUnvoidOrgTicketStatus403
-      | TicketingUnvoidOrgTicketStatus404
-      | TicketingUnvoidOrgTicketStatus409
-      | TicketingUnvoidOrgTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingUnvoidOrgTicketOptions,
     TContext
@@ -122,14 +138,14 @@ export function useTicketingUnvoidOrgTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingUnvoidOrgTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingUnvoidOrgTicketStatus400
-      | TicketingUnvoidOrgTicketStatus401
-      | TicketingUnvoidOrgTicketStatus403
-      | TicketingUnvoidOrgTicketStatus404
-      | TicketingUnvoidOrgTicketStatus409
-      | TicketingUnvoidOrgTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingUnvoidOrgTicketOptions,
     TContext

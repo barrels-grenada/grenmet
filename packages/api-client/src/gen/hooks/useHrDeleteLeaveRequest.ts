@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrDeleteLeaveRequest } from "../clients/hrDeleteLeaveRequest.js";
-import type {
-  HrDeleteLeaveRequestOptions,
-  HrDeleteLeaveRequestStatus204,
-  HrDeleteLeaveRequestStatus400,
-  HrDeleteLeaveRequestStatus401,
-  HrDeleteLeaveRequestStatus403,
-  HrDeleteLeaveRequestStatus404,
-  HrDeleteLeaveRequestStatus422,
-} from "../models/HrDeleteLeaveRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteLeaveRequestOptions = {
+  body?: never;
+  path: {
+    leave_request_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrDeleteLeaveRequestMutationKey = () =>
   [{ url: "/api/v1/hr/leave-requests/:leave_request_id" }] as const;
 
 export function hrDeleteLeaveRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrDeleteLeaveRequestMutationKey();
   return mutationOptions<
-    HrDeleteLeaveRequestStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteLeaveRequestStatus400
-      | HrDeleteLeaveRequestStatus401
-      | HrDeleteLeaveRequestStatus403
-      | HrDeleteLeaveRequestStatus404
-      | HrDeleteLeaveRequestStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteLeaveRequestOptions,
     TContext
@@ -54,26 +55,31 @@ export function hrDeleteLeaveRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/leave-requests/{leave_request_id}`
  * @description Delete an own DRAFT leave request. Requires leave.request.create.self permission and ownership.
  * @summary Delete a draft leave request
- * {@link /api/v1/hr/leave-requests/:leave_request_id}
  */
 export function useHrDeleteLeaveRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrDeleteLeaveRequestStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrDeleteLeaveRequestStatus400
-        | HrDeleteLeaveRequestStatus401
-        | HrDeleteLeaveRequestStatus403
-        | HrDeleteLeaveRequestStatus404
-        | HrDeleteLeaveRequestStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrDeleteLeaveRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useHrDeleteLeaveRequest<TContext>(
   const baseOptions = hrDeleteLeaveRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    HrDeleteLeaveRequestStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteLeaveRequestStatus400
-      | HrDeleteLeaveRequestStatus401
-      | HrDeleteLeaveRequestStatus403
-      | HrDeleteLeaveRequestStatus404
-      | HrDeleteLeaveRequestStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteLeaveRequestOptions,
     TContext
   >;
 
   return useMutation<
-    HrDeleteLeaveRequestStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteLeaveRequestStatus400
-      | HrDeleteLeaveRequestStatus401
-      | HrDeleteLeaveRequestStatus403
-      | HrDeleteLeaveRequestStatus404
-      | HrDeleteLeaveRequestStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteLeaveRequestOptions,
     TContext
@@ -116,13 +114,9 @@ export function useHrDeleteLeaveRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrDeleteLeaveRequestStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteLeaveRequestStatus400
-      | HrDeleteLeaveRequestStatus401
-      | HrDeleteLeaveRequestStatus403
-      | HrDeleteLeaveRequestStatus404
-      | HrDeleteLeaveRequestStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteLeaveRequestOptions,
     TContext

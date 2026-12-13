@@ -4,34 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateRoleConfigurationOptions,
-  HrUpdateRoleConfigurationResponses,
-} from "../models/HrUpdateRoleConfiguration.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleConfiguration } from "../models/RoleConfiguration.js";
+import type { RolePermissionsInput } from "../models/RolePermissionsInput.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateRoleConfigurationResponses = {
+  "200": RoleConfiguration;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/setup/roles/{role_id}`
  * @description Edit a role permission bundle.
  * @summary Edit a role permission bundle
- * {@link /api/v1/hr/setup/roles/:role_id}
  */
 export function hrUpdateRoleConfiguration<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateRoleConfigurationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RolePermissionsInput;
+      path: {
+        role_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrUpdateRoleConfigurationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrUpdateRoleConfigurationResponses, ThrowOnError>
+  >(
+    apiClient<HrUpdateRoleConfigurationResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/setup/roles/{role_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrUpdateRoleConfigurationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

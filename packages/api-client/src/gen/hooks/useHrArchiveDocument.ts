@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrArchiveDocument } from "../clients/hrArchiveDocument.js";
-import type {
-  HrArchiveDocumentOptions,
-  HrArchiveDocumentStatus200,
-  HrArchiveDocumentStatus401,
-  HrArchiveDocumentStatus403,
-  HrArchiveDocumentStatus404,
-  HrArchiveDocumentStatus422,
-} from "../models/HrArchiveDocument.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDocumentPublic } from "../models/EmployeeDocumentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrArchiveDocumentOptions = {
+  body?: never;
+  path: {
+    document_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrArchiveDocumentMutationKey = () =>
   [{ url: "/api/v1/hr/documents/:document_id/archive" }] as const;
 
 export function hrArchiveDocumentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrArchiveDocumentMutationKey();
   return mutationOptions<
-    HrArchiveDocumentStatus200,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrArchiveDocumentStatus401
-      | HrArchiveDocumentStatus403
-      | HrArchiveDocumentStatus404
-      | HrArchiveDocumentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrArchiveDocumentOptions,
     TContext
@@ -52,25 +56,31 @@ export function hrArchiveDocumentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/documents/{document_id}/archive`
  * @description Archive a document. Requires scoped hr.document.manage, or being its subject and uploader. HR documents are never hard-deleted; the row and its file are retained.
  * @summary Archive an employee document
- * {@link /api/v1/hr/documents/:document_id/archive}
  */
 export function useHrArchiveDocument<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrArchiveDocumentStatus200,
+      EmployeeDocumentPublic,
       ResponseErrorConfig<
-        | HrArchiveDocumentStatus401
-        | HrArchiveDocumentStatus403
-        | HrArchiveDocumentStatus404
-        | HrArchiveDocumentStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrArchiveDocumentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function useHrArchiveDocument<TContext>(
   const baseOptions = hrArchiveDocumentMutationOptions(
     config
   ) as UseMutationOptions<
-    HrArchiveDocumentStatus200,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrArchiveDocumentStatus401
-      | HrArchiveDocumentStatus403
-      | HrArchiveDocumentStatus404
-      | HrArchiveDocumentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrArchiveDocumentOptions,
     TContext
   >;
 
   return useMutation<
-    HrArchiveDocumentStatus200,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrArchiveDocumentStatus401
-      | HrArchiveDocumentStatus403
-      | HrArchiveDocumentStatus404
-      | HrArchiveDocumentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrArchiveDocumentOptions,
     TContext
@@ -111,12 +115,9 @@ export function useHrArchiveDocument<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrArchiveDocumentStatus200,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrArchiveDocumentStatus401
-      | HrArchiveDocumentStatus403
-      | HrArchiveDocumentStatus404
-      | HrArchiveDocumentStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrArchiveDocumentOptions,
     TContext

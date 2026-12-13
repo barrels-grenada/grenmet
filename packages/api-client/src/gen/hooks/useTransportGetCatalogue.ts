@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { transportGetCatalogue } from "../clients/transportGetCatalogue.js";
-import type {
-  TransportGetCatalogueStatus200,
-  TransportGetCatalogueStatus401,
-  TransportGetCatalogueStatus403,
-  TransportGetCatalogueStatus422,
-  TransportGetCatalogueStatus503,
-} from "../models/TransportGetCatalogue.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportCatalogue } from "../models/TransportCatalogue.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const transportGetCatalogueQueryKey = () =>
   [{ url: "/api/v1/transport/catalogue" }] as const;
 
-type TransportGetCatalogueQueryKey = ReturnType<
+export type TransportGetCatalogueQueryKey = ReturnType<
   typeof transportGetCatalogueQueryKey
 >;
 
 export function transportGetCatalogueQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = transportGetCatalogueQueryKey();
   return queryOptions<
-    TransportGetCatalogueStatus200,
+    TransportCatalogue,
     ResponseErrorConfig<
-      | TransportGetCatalogueStatus401
-      | TransportGetCatalogueStatus403
-      | TransportGetCatalogueStatus422
-      | TransportGetCatalogueStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    TransportGetCatalogueStatus200,
+    TransportCatalogue,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function transportGetCatalogueQueryOptions(
 }
 
 /**
+ * `GET /api/v1/transport/catalogue`
  * @description Returns routes, shifts, stops (with the routes serving them today) and service calendars. Any signed-in user may read it.
  * @summary Get the transport reference registry
- * {@link /api/v1/transport/catalogue}
  */
 export function useTransportGetCatalogue<
-  TData = TransportGetCatalogueStatus200,
-  TQueryData = TransportGetCatalogueStatus200,
+  TData = TransportCatalogue,
+  TQueryData = TransportCatalogue,
   TQueryKey extends QueryKey = TransportGetCatalogueQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TransportGetCatalogueStatus200,
+        TransportCatalogue,
         ResponseErrorConfig<
-          | TransportGetCatalogueStatus401
-          | TransportGetCatalogueStatus403
-          | TransportGetCatalogueStatus422
-          | TransportGetCatalogueStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useTransportGetCatalogue<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +102,9 @@ export function useTransportGetCatalogue<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TransportGetCatalogueStatus401
-      | TransportGetCatalogueStatus403
-      | TransportGetCatalogueStatus422
-      | TransportGetCatalogueStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

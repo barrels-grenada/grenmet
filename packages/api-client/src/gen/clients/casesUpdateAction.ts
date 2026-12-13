@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CasesUpdateActionOptions,
-  CasesUpdateActionResponses,
-} from "../models/CasesUpdateAction.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseActionPublic } from "../models/CaseActionPublic.js";
+import type { CaseActionUpdate } from "../models/CaseActionUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesUpdateActionResponses = {
+  "200": CaseActionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}`
  * @description Only the fields sent change. A new owner is told.
  * @summary Change a corrective action
- * {@link /api/v1/cases/org/:programme/cases/:case_id/actions/:action_id}
  */
 export function casesUpdateAction<ThrowOnError extends boolean = true>(
-  options: Options<CasesUpdateActionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CaseActionUpdate;
+      path: {
+        case_id: string;
+        action_id: string;
+        programme: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CasesUpdateActionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CasesUpdateActionResponses, ThrowOnError>>(
+    apiClient<CasesUpdateActionResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CasesUpdateActionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

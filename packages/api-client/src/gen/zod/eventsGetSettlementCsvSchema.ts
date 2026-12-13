@@ -8,36 +8,55 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Listing Id
+ */
 export const eventsGetSettlementCsvPathListingIdSchema = z.uuid();
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsGetSettlementCsvQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
 export const eventsGetSettlementCsvStatus200Schema = z.string();
 
-export const eventsGetSettlementCsvStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetSettlementCsvStatus401Schema = apiErrorSchema;
 
-export const eventsGetSettlementCsvStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetSettlementCsvStatus403Schema = apiErrorSchema;
 
-export const eventsGetSettlementCsvStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetSettlementCsvStatus404Schema = apiErrorSchema;
 
-export const eventsGetSettlementCsvStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetSettlementCsvStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsGetSettlementCsvStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetsettlementcsv
+ */
 export const eventsGetSettlementCsvStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -56,12 +75,9 @@ export const eventsGetSettlementCsvErrorSchema = z.union([
 ]);
 
 export const eventsGetSettlementCsvPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsGetSettlementCsvPathListingIdSchema,
 });
 
 export const eventsGetSettlementCsvQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsGetSettlementCsvQueryOrganiserSchema,
 });

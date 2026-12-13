@@ -28,10 +28,6 @@ export function downloadTimedOut(): Error {
   return error;
 }
 
-function isJson(response: Response): boolean {
-  return (response.headers.get("Content-Type") ?? "").includes("json");
-}
-
 /** Reads a body, calling `onChunk` for every piece that arrives. */
 async function readText(
   response: Response,
@@ -96,20 +92,15 @@ export async function idleTimeoutTransport(
     const response = await fetch(nativeRequest);
     touch();
     const text = await readText(response, touch);
-    let data: unknown = text === "" ? undefined : text;
-    if (!response.ok && isJson(response) && text !== "") {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = text;
-      }
-    }
+    // The body is already read (that is how silence is detected), so hand the
+    // client a Response over the same text and let it decode by content type.
+    const nullBody = [101, 204, 205, 304].includes(response.status);
     return {
-      data,
-      status: response.status,
-      statusText: response.statusText,
-      headers: response.headers,
-      contentType: response.headers.get("Content-Type") ?? undefined,
+      webResponse: new Response(nullBody || text === "" ? null : text, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      }),
       request: nativeRequest,
       response,
     };

@@ -6,9 +6,17 @@
 import * as z from "zod";
 import { contactConsentPublicSchema } from "./contactConsentPublicSchema.js";
 
-export const contactConsentHistoryPublicSchema = z
-  .object({
-    current: z.array(contactConsentPublicSchema),
-    history: z.array(contactConsentPublicSchema),
-  })
-  .describe("Current decision per purpose, then every decision oldest first.");
+/**
+ * ContactConsentHistoryPublic
+ * Current decision per purpose, then every decision oldest first.
+ */
+export const contactConsentHistoryPublicSchema = z.object({
+  /**
+   * Current
+   */
+  current: z.array(contactConsentPublicSchema),
+  /**
+   * History
+   */
+  history: z.array(contactConsentPublicSchema),
+});

@@ -10,35 +10,54 @@ import { shiftSwapActionSchema } from "./shiftSwapActionSchema.js";
 import { shiftSwapRequestPublicSchema } from "./shiftSwapRequestPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Shift Swap Id
+ */
 export const hrActionShiftSwapPathShiftSwapIdSchema = z.uuid();
 
+/**
+ * ShiftSwapRequestPublic
+ */
 export const hrActionShiftSwapStatus200Schema = shiftSwapRequestPublicSchema;
 
-export const hrActionShiftSwapStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrActionShiftSwapStatus400Schema = apiErrorSchema;
 
-export const hrActionShiftSwapStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrActionShiftSwapStatus401Schema = apiErrorSchema;
 
-export const hrActionShiftSwapStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrActionShiftSwapStatus403Schema = apiErrorSchema;
 
-export const hrActionShiftSwapStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrActionShiftSwapStatus404Schema = apiErrorSchema;
 
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
 export const hrActionShiftSwapStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+  rosterRuleWarningsErrorPublicSchema;
 
-export const hrActionShiftSwapStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrActionShiftSwapStatus422Schema = validationErrorResponseSchema;
 
 export const hrActionShiftSwapResponseSchema = hrActionShiftSwapStatus200Schema;
 
@@ -51,8 +70,11 @@ export const hrActionShiftSwapErrorSchema = z.union([
   hrActionShiftSwapStatus422Schema,
 ]);
 
+/**
+ * ShiftSwapAction
+ */
 export const hrActionShiftSwapBodySchema = shiftSwapActionSchema;
 
 export const hrActionShiftSwapPathSchema = z.object({
-  shift_swap_id: z.uuid(),
+  shift_swap_id: hrActionShiftSwapPathShiftSwapIdSchema,
 });

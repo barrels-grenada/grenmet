@@ -11,16 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsClearProviderOffer } from "../clients/bookingsClearProviderOffer.js";
-import type {
-  BookingsClearProviderOfferOptions,
-  BookingsClearProviderOfferStatus204,
-  BookingsClearProviderOfferStatus400,
-  BookingsClearProviderOfferStatus401,
-  BookingsClearProviderOfferStatus403,
-  BookingsClearProviderOfferStatus404,
-  BookingsClearProviderOfferStatus409,
-  BookingsClearProviderOfferStatus422,
-} from "../models/BookingsClearProviderOffer.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsClearProviderOfferOptions = {
+  body?: never;
+  path: {
+    provider_id: string;
+    service_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsClearProviderOfferMutationKey = () =>
   [
@@ -31,19 +35,22 @@ export const bookingsClearProviderOfferMutationKey = () =>
 
 export function bookingsClearProviderOfferMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsClearProviderOfferMutationKey();
   return mutationOptions<
-    BookingsClearProviderOfferStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsClearProviderOfferStatus400
-      | BookingsClearProviderOfferStatus401
-      | BookingsClearProviderOfferStatus403
-      | BookingsClearProviderOfferStatus404
-      | BookingsClearProviderOfferStatus409
-      | BookingsClearProviderOfferStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsClearProviderOfferOptions,
     TContext
@@ -61,27 +68,36 @@ export function bookingsClearProviderOfferMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/bookings/org/providers/{provider_id}/services/{service_id}/offer`
  * @description The service's own price and length apply to this provider again. A member needs `bookings.provider_offers.clear` (owners and admins hold it).
  * @summary Clear a provider's own price and length for a service
- * {@link /api/v1/bookings/org/providers/:provider_id/services/:service_id/offer}
  */
 export function useBookingsClearProviderOffer<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsClearProviderOfferStatus204,
+      unknown,
       ResponseErrorConfig<
-        | BookingsClearProviderOfferStatus400
-        | BookingsClearProviderOfferStatus401
-        | BookingsClearProviderOfferStatus403
-        | BookingsClearProviderOfferStatus404
-        | BookingsClearProviderOfferStatus409
-        | BookingsClearProviderOfferStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsClearProviderOfferOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,28 +109,28 @@ export function useBookingsClearProviderOffer<TContext>(
   const baseOptions = bookingsClearProviderOfferMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsClearProviderOfferStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsClearProviderOfferStatus400
-      | BookingsClearProviderOfferStatus401
-      | BookingsClearProviderOfferStatus403
-      | BookingsClearProviderOfferStatus404
-      | BookingsClearProviderOfferStatus409
-      | BookingsClearProviderOfferStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsClearProviderOfferOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsClearProviderOfferStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsClearProviderOfferStatus400
-      | BookingsClearProviderOfferStatus401
-      | BookingsClearProviderOfferStatus403
-      | BookingsClearProviderOfferStatus404
-      | BookingsClearProviderOfferStatus409
-      | BookingsClearProviderOfferStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsClearProviderOfferOptions,
     TContext
@@ -126,14 +142,14 @@ export function useBookingsClearProviderOffer<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsClearProviderOfferStatus204,
+    unknown,
     ResponseErrorConfig<
-      | BookingsClearProviderOfferStatus400
-      | BookingsClearProviderOfferStatus401
-      | BookingsClearProviderOfferStatus403
-      | BookingsClearProviderOfferStatus404
-      | BookingsClearProviderOfferStatus409
-      | BookingsClearProviderOfferStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsClearProviderOfferOptions,
     TContext

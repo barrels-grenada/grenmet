@@ -9,35 +9,49 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 import { warningCreateSchema } from "./warningCreateSchema.js";
 import { warningDetailSchema } from "./warningDetailSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const aviationmetCreateWarningHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * WarningDetail
+ */
 export const aviationmetCreateWarningStatus201Schema = warningDetailSchema;
 
-export const aviationmetCreateWarningStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCreateWarningStatus400Schema = apiErrorSchema;
 
-export const aviationmetCreateWarningStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCreateWarningStatus401Schema = apiErrorSchema;
 
-export const aviationmetCreateWarningStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCreateWarningStatus403Schema = apiErrorSchema;
 
-export const aviationmetCreateWarningStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const aviationmetCreateWarningStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const aviationmetCreateWarningStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const aviationmetCreateWarningResponseSchema =
   aviationmetCreateWarningStatus201Schema;
@@ -50,13 +64,12 @@ export const aviationmetCreateWarningErrorSchema = z.union([
   aviationmetCreateWarningStatus422Schema,
 ]);
 
+/**
+ * WarningCreate
+ */
 export const aviationmetCreateWarningBodySchema = warningCreateSchema;
 
 export const aviationmetCreateWarningHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    aviationmetCreateWarningHeaderXBarrelsOrganisationSchema,
 });

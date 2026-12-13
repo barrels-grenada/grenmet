@@ -8,31 +8,55 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialShiftPatternSchema } from "./janitorialShiftPatternSchema.js";
 import { shiftPatternUpdateSchema } from "./shiftPatternUpdateSchema.js";
 
+/**
+ * Pattern Id
+ */
 export const janitorialUpdateShiftPatternPathPatternIdSchema = z
   .int()
   .min(1)
   .max(2147483647);
 
+/**
+ * JanitorialShiftPattern
+ */
 export const janitorialUpdateShiftPatternStatus200Schema =
   janitorialShiftPatternSchema;
 
-export const janitorialUpdateShiftPatternStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftPatternStatus401Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftPatternStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftPatternStatus403Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftPatternStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftPatternStatus404Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftPatternStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftPatternStatus409Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftPatternStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftPatternStatus422Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftPatternStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftPatternStatus503Schema = apiErrorSchema;
 
 export const janitorialUpdateShiftPatternResponseSchema =
   janitorialUpdateShiftPatternStatus200Schema;
@@ -46,8 +70,11 @@ export const janitorialUpdateShiftPatternErrorSchema = z.union([
   janitorialUpdateShiftPatternStatus503Schema,
 ]);
 
+/**
+ * ShiftPatternUpdate
+ */
 export const janitorialUpdateShiftPatternBodySchema = shiftPatternUpdateSchema;
 
 export const janitorialUpdateShiftPatternPathSchema = z.object({
-  pattern_id: z.int().min(1).max(2147483647),
+  pattern_id: janitorialUpdateShiftPatternPathPatternIdSchema,
 });

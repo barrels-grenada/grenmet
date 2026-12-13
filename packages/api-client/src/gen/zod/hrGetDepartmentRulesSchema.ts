@@ -8,22 +8,34 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rosterRulesPublicSchema } from "./rosterRulesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrGetDepartmentRulesPathDepartmentIdSchema = z.string();
 
+/**
+ * RosterRulesPublic
+ */
 export const hrGetDepartmentRulesStatus200Schema = rosterRulesPublicSchema;
 
-export const hrGetDepartmentRulesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDepartmentRulesStatus401Schema = apiErrorSchema;
 
-export const hrGetDepartmentRulesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDepartmentRulesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetDepartmentRulesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetDepartmentRulesResponseSchema =
   hrGetDepartmentRulesStatus200Schema;
@@ -35,5 +47,5 @@ export const hrGetDepartmentRulesErrorSchema = z.union([
 ]);
 
 export const hrGetDepartmentRulesPathSchema = z.object({
-  department_id: z.string(),
+  department_id: hrGetDepartmentRulesPathDepartmentIdSchema,
 });

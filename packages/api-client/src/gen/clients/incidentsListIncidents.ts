@@ -4,29 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  IncidentsListIncidentsOptions,
-  IncidentsListIncidentsResponses,
-} from "../models/IncidentsListIncidents.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentPage } from "../models/IncidentPage.js";
+import type { IncidentStatus } from "../models/IncidentStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsListIncidentsResponses = {
+  "200": IncidentPage;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/incidents/org/incidents`
  * @description Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out.
  * @summary List incidents
- * {@link /api/v1/incidents/org/incidents}
  */
 export function incidentsListIncidents<ThrowOnError extends boolean = true>(
-  options: Options<IncidentsListIncidentsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        status?: IncidentStatus | null;
+        category_id?: string | null;
+        exercise?: boolean | null;
+        q?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<IncidentsListIncidentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<IncidentsListIncidentsResponses, ThrowOnError>
+  >(
+    apiClient<IncidentsListIncidentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/incidents/org/incidents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<IncidentsListIncidentsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

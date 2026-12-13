@@ -5,16 +5,30 @@
 
 import * as z from "zod";
 
-export const guidanceOrganisationPublicSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    role: z.string(),
-    entitled: z.boolean(),
-    request_status: z
-      .union([z.string(), z.null()])
-      .describe("Status of the organisation's latest access request, if any."),
-  })
-  .describe(
-    "An organisation the caller belongs to, with its GMS Dashboard standing."
-  );
+/**
+ * GuidanceOrganisationPublic
+ * An organisation the caller belongs to, with its GMS Dashboard standing.
+ */
+export const guidanceOrganisationPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Role
+   */
+  role: z.string(),
+  /**
+   * Entitled
+   */
+  entitled: z.boolean(),
+  /**
+   * Request Status
+   * Status of the organisation's latest access request, if any.
+   */
+  request_status: z.union([z.string(), z.null().nullable()]),
+});

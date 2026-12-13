@@ -8,16 +8,22 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { transportAccessSchema } from "./transportAccessSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TransportAccess
+ */
 export const transportGetAccessStatus200Schema = transportAccessSchema;
 
-export const transportGetAccessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetAccessStatus401Schema = apiErrorSchema;
 
-export const transportGetAccessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const transportGetAccessStatus422Schema = validationErrorResponseSchema;
 
 export const transportGetAccessResponseSchema =
   transportGetAccessStatus200Schema;

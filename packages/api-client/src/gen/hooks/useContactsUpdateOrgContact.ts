@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { contactsUpdateOrgContact } from "../clients/contactsUpdateOrgContact.js";
-import type {
-  ContactsUpdateOrgContactOptions,
-  ContactsUpdateOrgContactStatus200,
-  ContactsUpdateOrgContactStatus400,
-  ContactsUpdateOrgContactStatus401,
-  ContactsUpdateOrgContactStatus403,
-  ContactsUpdateOrgContactStatus404,
-  ContactsUpdateOrgContactStatus409,
-  ContactsUpdateOrgContactStatus422,
-} from "../models/ContactsUpdateOrgContact.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ContactUpdate } from "../models/ContactUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsUpdateOrgContactOptions = {
+  body: ContactUpdate;
+  path: {
+    contact_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const contactsUpdateOrgContactMutationKey = () =>
   [{ url: "/api/v1/contacts/org/contacts/:contact_id" }] as const;
 
 export function contactsUpdateOrgContactMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = contactsUpdateOrgContactMutationKey();
   return mutationOptions<
-    ContactsUpdateOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsUpdateOrgContactStatus400
-      | ContactsUpdateOrgContactStatus401
-      | ContactsUpdateOrgContactStatus403
-      | ContactsUpdateOrgContactStatus404
-      | ContactsUpdateOrgContactStatus409
-      | ContactsUpdateOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsUpdateOrgContactOptions,
     TContext
@@ -58,27 +66,36 @@ export function contactsUpdateOrgContactMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/contacts/org/contacts/{contact_id}`
  * @description Change the name or phone. The email address is the identity.
  * @summary Update a contact
- * {@link /api/v1/contacts/org/contacts/:contact_id}
  */
 export function useContactsUpdateOrgContact<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ContactsUpdateOrgContactStatus200,
+      ContactDetailPublic,
       ResponseErrorConfig<
-        | ContactsUpdateOrgContactStatus400
-        | ContactsUpdateOrgContactStatus401
-        | ContactsUpdateOrgContactStatus403
-        | ContactsUpdateOrgContactStatus404
-        | ContactsUpdateOrgContactStatus409
-        | ContactsUpdateOrgContactStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       ContactsUpdateOrgContactOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useContactsUpdateOrgContact<TContext>(
   const baseOptions = contactsUpdateOrgContactMutationOptions(
     config
   ) as UseMutationOptions<
-    ContactsUpdateOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsUpdateOrgContactStatus400
-      | ContactsUpdateOrgContactStatus401
-      | ContactsUpdateOrgContactStatus403
-      | ContactsUpdateOrgContactStatus404
-      | ContactsUpdateOrgContactStatus409
-      | ContactsUpdateOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsUpdateOrgContactOptions,
     TContext
   >;
 
   return useMutation<
-    ContactsUpdateOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsUpdateOrgContactStatus400
-      | ContactsUpdateOrgContactStatus401
-      | ContactsUpdateOrgContactStatus403
-      | ContactsUpdateOrgContactStatus404
-      | ContactsUpdateOrgContactStatus409
-      | ContactsUpdateOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsUpdateOrgContactOptions,
     TContext
@@ -123,14 +140,14 @@ export function useContactsUpdateOrgContact<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ContactsUpdateOrgContactStatus200,
+    ContactDetailPublic,
     ResponseErrorConfig<
-      | ContactsUpdateOrgContactStatus400
-      | ContactsUpdateOrgContactStatus401
-      | ContactsUpdateOrgContactStatus403
-      | ContactsUpdateOrgContactStatus404
-      | ContactsUpdateOrgContactStatus409
-      | ContactsUpdateOrgContactStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     ContactsUpdateOrgContactOptions,
     TContext

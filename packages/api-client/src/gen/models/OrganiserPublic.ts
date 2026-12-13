@@ -5,9 +5,7 @@
 
 export type OrganiserPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   slug: string;

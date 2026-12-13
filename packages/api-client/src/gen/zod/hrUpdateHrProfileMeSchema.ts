@@ -9,28 +9,40 @@ import { userProfilePublicSchema } from "./userProfilePublicSchema.js";
 import { userProfileUpdateMeSchema } from "./userProfileUpdateMeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * UserProfilePublic
+ */
 export const hrUpdateHrProfileMeStatus200Schema = userProfilePublicSchema;
 
-export const hrUpdateHrProfileMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateHrProfileMeStatus401Schema = apiErrorSchema;
 
-export const hrUpdateHrProfileMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateHrProfileMeStatus403Schema = apiErrorSchema;
 
-export const hrUpdateHrProfileMeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateHrProfileMeStatus404Schema = apiErrorSchema;
 
-export const hrUpdateHrProfileMeStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateHrProfileMeStatus409Schema = apiErrorSchema;
 
-export const hrUpdateHrProfileMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrUpdateHrProfileMeStatus422Schema = validationErrorResponseSchema;
 
 export const hrUpdateHrProfileMeResponseSchema =
   hrUpdateHrProfileMeStatus200Schema;
@@ -43,4 +55,7 @@ export const hrUpdateHrProfileMeErrorSchema = z.union([
   hrUpdateHrProfileMeStatus422Schema,
 ]);
 
+/**
+ * UserProfileUpdateMe
+ */
 export const hrUpdateHrProfileMeBodySchema = userProfileUpdateMeSchema;

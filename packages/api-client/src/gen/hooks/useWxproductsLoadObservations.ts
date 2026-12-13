@@ -11,14 +11,25 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsLoadObservations } from "../clients/wxproductsLoadObservations.js";
-import type {
-  WxproductsLoadObservationsOptions,
-  WxproductsLoadObservationsStatus200,
-  WxproductsLoadObservationsStatus401,
-  WxproductsLoadObservationsStatus403,
-  WxproductsLoadObservationsStatus422,
-} from "../models/WxproductsLoadObservations.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ObservationList } from "../models/ObservationList.js";
+import type { ObservationRecordPropertiesKindEnum } from "../models/ObservationRecordPropertiesKindEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsLoadObservationsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    kind: ObservationRecordPropertiesKindEnum;
+    station?: string | null;
+    start?: string | null;
+    end?: string | null;
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const wxproductsLoadObservationsQueryKey = ({
   query,
@@ -28,25 +39,26 @@ export const wxproductsLoadObservationsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxproductsLoadObservationsQueryKey = ReturnType<
+export type WxproductsLoadObservationsQueryKey = ReturnType<
   typeof wxproductsLoadObservationsQueryKey
 >;
 
 export function wxproductsLoadObservationsQueryOptions(
   { query }: WxproductsLoadObservationsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsLoadObservationsQueryKey({ query });
   return queryOptions<
-    WxproductsLoadObservationsStatus200,
+    ObservationList,
     ResponseErrorConfig<
-      | WxproductsLoadObservationsStatus401
-      | WxproductsLoadObservationsStatus403
-      | WxproductsLoadObservationsStatus422
+      AuthoringError | AuthoringError | ValidationErrorResponse
     >,
-    WxproductsLoadObservationsStatus200,
+    ObservationList,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +74,13 @@ export function wxproductsLoadObservationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/observations`
  * @description Read-only compatibility view for SYNOP, METAR and SPECI. Original payloads and representation provenance are preserved.
  * @summary List time-aligned meteorological observations
- * {@link /api/v1/wxproducts/observations}
  */
 export function useWxproductsLoadObservations<
-  TData = WxproductsLoadObservationsStatus200,
-  TQueryData = WxproductsLoadObservationsStatus200,
+  TData = ObservationList,
+  TQueryData = ObservationList,
   TQueryKey extends QueryKey = WxproductsLoadObservationsQueryKey,
 >(
   {
@@ -81,11 +93,9 @@ export function useWxproductsLoadObservations<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsLoadObservationsStatus200,
+        ObservationList,
         ResponseErrorConfig<
-          | WxproductsLoadObservationsStatus401
-          | WxproductsLoadObservationsStatus403
-          | WxproductsLoadObservationsStatus422
+          AuthoringError | AuthoringError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -93,7 +103,16 @@ export function useWxproductsLoadObservations<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,13 +135,9 @@ export function useWxproductsLoadObservations<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsLoadObservationsStatus401
-      | WxproductsLoadObservationsStatus403
-      | WxproductsLoadObservationsStatus422
+      AuthoringError | AuthoringError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

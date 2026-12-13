@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsResubmitOrganiserOptions,
-  EventsResubmitOrganiserResponses,
-} from "../models/EventsResubmitOrganiser.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsResubmitOrganiserResponses = {
+  "200": OrganiserPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/organiser/resubmit`
  * @description Owners and admins of an organiser whose verification was rejected put it back in the moderation queue (pending). 409 unless it is rejected.
  * @summary Resubmit a rejected organiser for review
- * {@link /api/v1/events/manage/organiser/resubmit}
  */
 export function eventsResubmitOrganiser<ThrowOnError extends boolean = true>(
-  options: Options<EventsResubmitOrganiserOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EventsResubmitOrganiserResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsResubmitOrganiserResponses, ThrowOnError>
+  >(
+    apiClient<EventsResubmitOrganiserResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/organiser/resubmit",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsResubmitOrganiserResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,12 +6,18 @@
 import * as z from "zod";
 import { capProfileCellTextPropertiesImpactEnumSchema } from "./capProfileCellTextPropertiesImpactEnumSchema.js";
 
-export const capProfileImpactLevelSchema = z
-  .object({
-    impact: capProfileCellTextPropertiesImpactEnumSchema,
-    impacts: z.array(z.string()).max(50).optional(),
-    thresholds: z.array(z.string()).max(20).optional(),
-  })
-  .describe(
-    "What one impact level looks like for a hazard, and where it starts."
-  );
+/**
+ * CapProfileImpactLevel
+ * What one impact level looks like for a hazard, and where it starts.
+ */
+export const capProfileImpactLevelSchema = z.object({
+  impact: capProfileCellTextPropertiesImpactEnumSchema,
+  /**
+   * Impacts
+   */
+  impacts: z.array(z.string()).max(50).optional(),
+  /**
+   * Thresholds
+   */
+  thresholds: z.array(z.string()).max(20).optional(),
+});

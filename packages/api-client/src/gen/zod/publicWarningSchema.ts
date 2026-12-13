@@ -9,18 +9,51 @@ import { capSeveritySchema } from "./capSeveritySchema.js";
 import { capStatusSchema } from "./capStatusSchema.js";
 import { publicWarningPropertiesColourAnyOfEnumSchema } from "./publicWarningPropertiesColourAnyOfEnumSchema.js";
 
+/**
+ * PublicWarning
+ */
 export const publicWarningSchema = z.object({
+  /**
+   * Identifier
+   */
   identifier: z.string(),
+  /**
+   * Event
+   */
   event: z.string(),
+  /**
+   * Headline
+   */
   headline: z.string(),
+  /**
+   * Areas
+   */
   areas: z.array(z.string()),
-  expires: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Expires
+   */
+  expires: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * CapSeverity
+   */
   severity: capSeveritySchema,
+  /**
+   * CapStatus
+   */
   status: capStatusSchema,
+  /**
+   * Product
+   */
   product: z
-    .union([capProfileDraftRequestPropertiesLevelEnumSchema, z.null()])
+    .union([
+      capProfileDraftRequestPropertiesLevelEnumSchema,
+      z.null().nullable(),
+    ])
     .optional(),
+  /**
+   * Colour
+   */
   colour: z
-    .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null()])
+    .union([publicWarningPropertiesColourAnyOfEnumSchema, z.null().nullable()])
     .optional(),
 });

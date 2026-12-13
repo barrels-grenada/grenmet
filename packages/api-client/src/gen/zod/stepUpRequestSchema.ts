@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
-export const stepUpRequestSchema = z
-  .object({
-    code: z.string().min(6).max(10),
-  })
-  .describe(
-    "An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070)."
-  );
+/**
+ * StepUpRequest
+ * An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070).
+ */
+export const stepUpRequestSchema = z.object({
+  /**
+   * Code
+   */
+  code: z.string().min(6).max(10),
+});

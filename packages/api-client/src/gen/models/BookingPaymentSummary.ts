@@ -8,29 +8,24 @@ import type { BookingPaymentStatus } from "./BookingPaymentStatus.js";
 
 /**
  * @description What the customer paid when booking, as they see it.
- * @type object
  */
 export type BookingPaymentSummary = {
   /**
    * @description `due`: the slot is held until the payment arrives. `paid`: received (`refunded_minor` may show a partial refund). `refunded`: handed back in full. `unpaid`: the booking closed without a payment.
-   * @type string
    */
   status: BookingPaymentStatus;
   /**
    * @description What was due at booking.
-   * @type integer
    */
   amount_minor: number;
   /**
    * @description `deposit` when `amount_minor` is part of the price, `payment` when it is the full price. Clients say "Pay your deposit" or "Pay now" by it.
-   * @type string
    */
   payment_kind: BookingPaymentKind;
   paid_minor: number;
   refunded_minor: number;
   /**
    * @description What is still to pay at the business once the deposit is paid: the service price less the deposit. 0 when the whole price was paid online.
-   * @type integer
    */
   balance_at_salon_minor: number;
   currency: string;

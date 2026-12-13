@@ -11,34 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsCreateManagedListing } from "../clients/eventsCreateManagedListing.js";
-import type {
-  EventsCreateManagedListingOptions,
-  EventsCreateManagedListingStatus201,
-  EventsCreateManagedListingStatus401,
-  EventsCreateManagedListingStatus403,
-  EventsCreateManagedListingStatus404,
-  EventsCreateManagedListingStatus409,
-  EventsCreateManagedListingStatus422,
-  EventsCreateManagedListingStatus429,
-} from "../models/EventsCreateManagedListing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ListingUpsert } from "../models/ListingUpsert.js";
+import type { ManagedListing } from "../models/ManagedListing.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCreateManagedListingStatus429 = ApiError | ErrorMessage;
+
+type EventsCreateManagedListingOptions = {
+  body: ListingUpsert;
+  path?: never;
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsCreateManagedListingMutationKey = () =>
   [{ url: "/api/v1/events/manage/listings" }] as const;
 
 export function eventsCreateManagedListingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsCreateManagedListingMutationKey();
   return mutationOptions<
-    EventsCreateManagedListingStatus201,
+    ManagedListing,
     ResponseErrorConfig<
-      | EventsCreateManagedListingStatus401
-      | EventsCreateManagedListingStatus403
-      | EventsCreateManagedListingStatus404
-      | EventsCreateManagedListingStatus409
-      | EventsCreateManagedListingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCreateManagedListingStatus429
     >,
     EventsCreateManagedListingOptions,
@@ -57,27 +66,36 @@ export function eventsCreateManagedListingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/listings`
  * @description Create a draft or published listing for my organiser, with ticket tiers.
  * @summary Create an event listing
- * {@link /api/v1/events/manage/listings}
  */
 export function useEventsCreateManagedListing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsCreateManagedListingStatus201,
+      ManagedListing,
       ResponseErrorConfig<
-        | EventsCreateManagedListingStatus401
-        | EventsCreateManagedListingStatus403
-        | EventsCreateManagedListingStatus404
-        | EventsCreateManagedListingStatus409
-        | EventsCreateManagedListingStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsCreateManagedListingStatus429
       >,
       EventsCreateManagedListingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,13 +107,13 @@ export function useEventsCreateManagedListing<TContext>(
   const baseOptions = eventsCreateManagedListingMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsCreateManagedListingStatus201,
+    ManagedListing,
     ResponseErrorConfig<
-      | EventsCreateManagedListingStatus401
-      | EventsCreateManagedListingStatus403
-      | EventsCreateManagedListingStatus404
-      | EventsCreateManagedListingStatus409
-      | EventsCreateManagedListingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCreateManagedListingStatus429
     >,
     EventsCreateManagedListingOptions,
@@ -103,13 +121,13 @@ export function useEventsCreateManagedListing<TContext>(
   >;
 
   return useMutation<
-    EventsCreateManagedListingStatus201,
+    ManagedListing,
     ResponseErrorConfig<
-      | EventsCreateManagedListingStatus401
-      | EventsCreateManagedListingStatus403
-      | EventsCreateManagedListingStatus404
-      | EventsCreateManagedListingStatus409
-      | EventsCreateManagedListingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCreateManagedListingStatus429
     >,
     EventsCreateManagedListingOptions,
@@ -122,13 +140,13 @@ export function useEventsCreateManagedListing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsCreateManagedListingStatus201,
+    ManagedListing,
     ResponseErrorConfig<
-      | EventsCreateManagedListingStatus401
-      | EventsCreateManagedListingStatus403
-      | EventsCreateManagedListingStatus404
-      | EventsCreateManagedListingStatus409
-      | EventsCreateManagedListingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsCreateManagedListingStatus429
     >,
     EventsCreateManagedListingOptions,

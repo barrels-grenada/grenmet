@@ -5,9 +5,7 @@
 
 export type RunResult = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
 };

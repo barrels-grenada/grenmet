@@ -12,7 +12,6 @@ export type RewardsLeaderboardPublic = {
   scope_id: string;
   /**
    * @description Real-world action counts only. Never an amount of money.
-   * @type string
    */
   metric: ChallengeMetric;
   available: boolean;

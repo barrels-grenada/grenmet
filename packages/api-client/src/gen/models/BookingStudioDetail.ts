@@ -14,13 +14,10 @@ import type { BookingStudioEvent } from "./BookingStudioEvent.js";
 
 /**
  * @description A booking as the business sees it, with the customer's contact details.
- * @type object
  */
 export type BookingStudioDetail = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
@@ -30,63 +27,50 @@ export type BookingStudioDetail = {
   status: BookingStatus;
   source: BookingSource;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   service_name: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   provider_name: string;
   customer: BookingStudioCustomer;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   timezone: string;
   /**
    * @description The customer asked to be emailed a reminder to book again.
    * @default false
-   * @type boolean | undefined
    */
   rebook_reminder?: boolean;
   price_minor: number;
   /**
    * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
    * @default false
-   * @type boolean | undefined
    */
   price_varies?: boolean;
   deposit_minor: number;
   /**
    * @description The deposit the customer was told to pay the business by hand, outside Barrels (0 = none).
    * @default 0
-   * @type integer | undefined
    */
   deposit_to_business_minor?: number;
   /**
    * @description This booking's deposit terms: true when a confirmed booking keeps its deposit on cancellation. Set when the booking was made; later profile changes do not change it.
    * @default false
-   * @type boolean | undefined
    */
   deposit_non_refundable?: boolean;
   /**
    * @description A returning client (a confirmed or completed booking with the business) requested a new-clients-only service. Staff only; never shown to the customer.
    * @default false
-   * @type boolean | undefined
    */
   returning_client?: boolean;
   /**
@@ -96,7 +80,6 @@ export type BookingStudioDetail = {
   /**
    * @description A request paid by card only after the business accepts it. While `status` is `pending` nothing has been asked or paid and `deposit_minor` is what becomes due when the business accepts.
    * @default false
-   * @type boolean | undefined
    */
   pay_after_acceptance?: boolean;
   /**
@@ -107,12 +90,10 @@ export type BookingStudioDetail = {
   deposit_received_reference?: string | null;
   /**
    * @description `deposit` when the booking asks for part of the price at booking, `payment` when it asks for all of it (full-price mode). Studio screens say "Deposit" or "Payment" by it.
-   * @type string
    */
   payment_kind: BookingPaymentKind;
   /**
    * @description The price less the deposit: what is still to pay at the business.
-   * @type integer
    */
   balance_at_salon_minor: number;
   currency: string;
@@ -120,26 +101,21 @@ export type BookingStudioDetail = {
   cancel_reason: string | null;
   cancelled_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
    * @description True only in the response to Confirm on a request that was to be paid online, when online payment was off by then (the payments entitlement or the collection changed). The booking is confirmed with no payment requested; the business agrees how the deposit is paid.
    * @default false
-   * @type boolean | undefined
    */
   accepted_without_payment?: boolean;
   /**
    * @description True while the deposit has an open online checkout the customer can pay through. False for an accepted request means no pay link could be made: the business has to tell the customer how to pay.
    * @default false
-   * @type boolean | undefined
    */
   deposit_payment_link?: boolean;
   /**
    * @description How this booking's deposit is taken online right now, for its currency and business: `wipay`, `stripe_test`, `payment_link` (the business's own link; staff mark the deposit received) or `none`. Read-only.
-   * @type string
    */
   deposit_route: BookingDepositRoute;
   /**

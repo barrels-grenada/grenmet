@@ -9,33 +9,48 @@ import { stockMovementCreateSchema } from "./stockMovementCreateSchema.js";
 import { stockMovementPublicSchema } from "./stockMovementPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * StockMovementPublic
+ */
 export const storesCreateStockMovementStatus201Schema =
   stockMovementPublicSchema;
 
-export const storesCreateStockMovementStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateStockMovementStatus400Schema = apiErrorSchema;
 
-export const storesCreateStockMovementStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateStockMovementStatus401Schema = apiErrorSchema;
 
-export const storesCreateStockMovementStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateStockMovementStatus403Schema = apiErrorSchema;
 
-export const storesCreateStockMovementStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateStockMovementStatus404Schema = apiErrorSchema;
 
-export const storesCreateStockMovementStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateStockMovementStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const storesCreateStockMovementStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const storesCreateStockMovementResponseSchema =
   storesCreateStockMovementStatus201Schema;
@@ -49,7 +64,8 @@ export const storesCreateStockMovementErrorSchema = z.union([
   storesCreateStockMovementStatus422Schema,
 ]);
 
-export const storesCreateStockMovementBodySchema =
-  stockMovementCreateSchema.describe(
-    "RECEIPT adds ``quantity``; ISSUE removes it; ADJUSTMENT sets the counted level."
-  );
+/**
+ * StockMovementCreate
+ * RECEIPT adds ``quantity``; ISSUE removes it; ADJUSTMENT sets the counted level.
+ */
+export const storesCreateStockMovementBodySchema = stockMovementCreateSchema;

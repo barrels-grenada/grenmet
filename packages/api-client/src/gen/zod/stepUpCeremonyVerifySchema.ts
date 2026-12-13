@@ -5,10 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * StepUpCeremonyVerify
+ */
 export const stepUpCeremonyVerifySchema = z.object({
+  /**
+   * Ceremony Token
+   */
   ceremony_token: z.string().min(32).max(256),
-  credential: z
-    .looseObject({})
-    .describe("The credential the browser returned from credentials.get()."),
+  /**
+   * Credential
+   * The credential the browser returned from credentials.get().
+   */
+  credential: z.looseObject({}),
+  /**
+   * Request Id
+   */
   request_id: z.string().min(32).max(256),
 });

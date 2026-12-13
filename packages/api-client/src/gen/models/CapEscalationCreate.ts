@@ -7,19 +7,15 @@ import type { CapEscalationCreatePropertiesAwarenessLevelEnum } from "./CapEscal
 
 /**
  * @description Raise a saved GMS alert revision to a CAP warning (ADR-0051).
- * @type object
  */
 export type CapEscalationCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   /**
    * @minimum 1
    * @maximum 1000000
-   * @type integer
    */
   revision: number;
   awareness_level: CapEscalationCreatePropertiesAwarenessLevelEnum;

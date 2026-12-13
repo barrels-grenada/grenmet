@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { paymentIntentPublicSchema } from "./paymentIntentPublicSchema.js";
 
+/**
+ * PaymentIntentListPublic
+ */
 export const paymentIntentListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(paymentIntentPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

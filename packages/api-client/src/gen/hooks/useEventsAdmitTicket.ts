@@ -11,34 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsAdmitTicket } from "../clients/eventsAdmitTicket.js";
-import type {
-  EventsAdmitTicketOptions,
-  EventsAdmitTicketStatus200,
-  EventsAdmitTicketStatus401,
-  EventsAdmitTicketStatus403,
-  EventsAdmitTicketStatus404,
-  EventsAdmitTicketStatus409,
-  EventsAdmitTicketStatus422,
-  EventsAdmitTicketStatus429,
-} from "../models/EventsAdmitTicket.js";
+import type { AdmissionCreate } from "../models/AdmissionCreate.js";
+import type { AdmissionPublic } from "../models/AdmissionPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsAdmitTicketStatus429 = ApiError | ErrorMessage;
+
+type EventsAdmitTicketOptions = {
+  body: AdmissionCreate;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsAdmitTicketMutationKey = () =>
   [{ url: "/api/v1/events/manage/:listing_id/admissions" }] as const;
 
 export function eventsAdmitTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsAdmitTicketMutationKey();
   return mutationOptions<
-    EventsAdmitTicketStatus200,
+    AdmissionPublic,
     ResponseErrorConfig<
-      | EventsAdmitTicketStatus401
-      | EventsAdmitTicketStatus403
-      | EventsAdmitTicketStatus404
-      | EventsAdmitTicketStatus409
-      | EventsAdmitTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsAdmitTicketStatus429
     >,
     EventsAdmitTicketOptions,
@@ -58,27 +69,36 @@ export function eventsAdmitTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/admissions`
  * @description Scan a ticket's QR token or enter its code. A ticket is admitted once; a second scan is refused with who admitted it and when, unless it repeats the same idempotency key.
  * @summary Admit a ticket at the door
- * {@link /api/v1/events/manage/:listing_id/admissions}
  */
 export function useEventsAdmitTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsAdmitTicketStatus200,
+      AdmissionPublic,
       ResponseErrorConfig<
-        | EventsAdmitTicketStatus401
-        | EventsAdmitTicketStatus403
-        | EventsAdmitTicketStatus404
-        | EventsAdmitTicketStatus409
-        | EventsAdmitTicketStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsAdmitTicketStatus429
       >,
       EventsAdmitTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,13 +110,13 @@ export function useEventsAdmitTicket<TContext>(
   const baseOptions = eventsAdmitTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsAdmitTicketStatus200,
+    AdmissionPublic,
     ResponseErrorConfig<
-      | EventsAdmitTicketStatus401
-      | EventsAdmitTicketStatus403
-      | EventsAdmitTicketStatus404
-      | EventsAdmitTicketStatus409
-      | EventsAdmitTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsAdmitTicketStatus429
     >,
     EventsAdmitTicketOptions,
@@ -104,13 +124,13 @@ export function useEventsAdmitTicket<TContext>(
   >;
 
   return useMutation<
-    EventsAdmitTicketStatus200,
+    AdmissionPublic,
     ResponseErrorConfig<
-      | EventsAdmitTicketStatus401
-      | EventsAdmitTicketStatus403
-      | EventsAdmitTicketStatus404
-      | EventsAdmitTicketStatus409
-      | EventsAdmitTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsAdmitTicketStatus429
     >,
     EventsAdmitTicketOptions,
@@ -123,13 +143,13 @@ export function useEventsAdmitTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsAdmitTicketStatus200,
+    AdmissionPublic,
     ResponseErrorConfig<
-      | EventsAdmitTicketStatus401
-      | EventsAdmitTicketStatus403
-      | EventsAdmitTicketStatus404
-      | EventsAdmitTicketStatus409
-      | EventsAdmitTicketStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsAdmitTicketStatus429
     >,
     EventsAdmitTicketOptions,

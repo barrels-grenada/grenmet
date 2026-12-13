@@ -9,30 +9,49 @@ import { adminUsernameResultSchema } from "./adminUsernameResultSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminChangeUsernamePathUserIdSchema = z.uuid();
 
+/**
+ * AdminUsernameResult
+ */
 export const authAdminChangeUsernameStatus200Schema = adminUsernameResultSchema;
 
-export const authAdminChangeUsernameStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminChangeUsernameStatus401Schema = apiErrorSchema;
 
-export const authAdminChangeUsernameStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminChangeUsernameStatus403Schema = apiErrorSchema;
 
-export const authAdminChangeUsernameStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminChangeUsernameStatus404Schema = apiErrorSchema;
 
-export const authAdminChangeUsernameStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminChangeUsernameStatus409Schema = apiErrorSchema;
 
-export const authAdminChangeUsernameStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminChangeUsernameStatus422Schema = apiErrorSchema;
 
+/**
+ * Response 429 Authadminchangeusername
+ */
 export const authAdminChangeUsernameStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -50,8 +69,11 @@ export const authAdminChangeUsernameErrorSchema = z.union([
   authAdminChangeUsernameStatus429Schema,
 ]);
 
+/**
+ * AdminUsernameChange
+ */
 export const authAdminChangeUsernameBodySchema = adminUsernameChangeSchema;
 
 export const authAdminChangeUsernamePathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminChangeUsernamePathUserIdSchema,
 });

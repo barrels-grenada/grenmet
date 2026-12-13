@@ -8,16 +8,49 @@ import { areaCreatePropertiesSpaceTypeAnyOfEnumSchema } from "./areaCreateProper
 import { janitorialBundleSchema } from "./janitorialBundleSchema.js";
 import { janitorialTaskSchema } from "./janitorialTaskSchema.js";
 
+/**
+ * JanitorialArea
+ */
 export const janitorialAreaSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
-  sectionId: z.union([z.int(), z.null()]),
+  /**
+   * Sectionid
+   */
+  sectionId: z.union([z.int(), z.null().nullable()]),
   spaceType: areaCreatePropertiesSpaceTypeAnyOfEnumSchema,
-  cleanlinessLevel: z.union([z.int(), z.null()]),
+  /**
+   * Cleanlinesslevel
+   */
+  cleanlinessLevel: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Quantity
+   */
   quantity: z.int(),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Revision
+   */
   revision: z.int(),
+  /**
+   * Tasks
+   */
   tasks: z.array(janitorialTaskSchema),
+  /**
+   * Bundles
+   */
   bundles: z.array(janitorialBundleSchema),
 });

@@ -8,15 +8,41 @@ import { payItemUnitSchema } from "./payItemUnitSchema.js";
 import { payRunKindSchema } from "./payRunKindSchema.js";
 import { ruleStateSchema } from "./ruleStateSchema.js";
 
+/**
+ * PayItemTotal
+ */
 export const payItemTotalSchema = z.object({
+  /**
+   * Pay Item Id
+   */
   pay_item_id: z.uuid(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * PayItemUnit
+   */
   unit: payItemUnitSchema,
-  rule_state: ruleStateSchema.describe(
-    "PROVISIONAL until the organisation confirms the rule in writing."
-  ),
+  /**
+   * RuleState
+   * PROVISIONAL until the organisation confirms the rule in writing.
+   */
+  rule_state: ruleStateSchema,
+  /**
+   * PayRunKind
+   */
   run_kind: payRunKindSchema,
+  /**
+   * Quantity
+   */
   quantity: z.string(),
+  /**
+   * Line Count
+   */
   line_count: z.int(),
 });

@@ -4,45 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterOverrideRegisterObservationBufrOptions,
-  EregisterOverrideRegisterObservationBufrResponses,
-} from "../models/EregisterOverrideRegisterObservationBufr.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BufrOverrideRequest } from "../models/BufrOverrideRequest.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterOverrideRegisterObservationBufrResponses = {
+  "200": RegisterObservationRead;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError | ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/eregister/observations/{observation_id}/bufr-override`
  * @description Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.bufr.override`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.
  * @summary Let a failed BUFR check be sent anyway (reviewer override)
- * {@link /api/v1/eregister/observations/:observation_id/bufr-override}
  */
 export function eregisterOverrideRegisterObservationBufr<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    EregisterOverrideRegisterObservationBufrOptions,
+    {
+      body: BufrOverrideRequest;
+      path: {
+        observation_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
     ThrowOnError
   >
 ): Unwrappable<
   RequestResult<EregisterOverrideRegisterObservationBufrResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<
+      EregisterOverrideRegisterObservationBufrResponses,
+      ThrowOnError
+    >
+  >(
+    apiClient<EregisterOverrideRegisterObservationBufrResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/eregister/observations/{observation_id}/bufr-override",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        EregisterOverrideRegisterObservationBufrResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

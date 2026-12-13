@@ -7,7 +7,16 @@ import * as z from "zod";
 import { capAlertPublicSchema } from "./capAlertPublicSchema.js";
 import { capSnapshotPublicSchema } from "./capSnapshotPublicSchema.js";
 
+/**
+ * CapPublishPublic
+ */
 export const capPublishPublicSchema = z.object({
+  /**
+   * CapAlertPublic
+   */
   alert: capAlertPublicSchema,
+  /**
+   * CapSnapshotPublic
+   */
   snapshot: capSnapshotPublicSchema,
 });

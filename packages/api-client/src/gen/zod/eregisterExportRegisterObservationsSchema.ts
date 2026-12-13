@@ -8,16 +8,25 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { exportFormatSchema } from "./exportFormatSchema.js";
 
-export const eregisterExportRegisterObservationsQueryStartSchema = z.iso
-  .datetime()
-  .describe("Inclusive start (with time zone)");
+/**
+ * Start
+ * Inclusive start (with time zone)
+ */
+export const eregisterExportRegisterObservationsQueryStartSchema =
+  z.iso.datetime();
 
-export const eregisterExportRegisterObservationsQueryEndSchema = z.iso
-  .datetime()
-  .describe("Exclusive end (with time zone)");
+/**
+ * End
+ * Exclusive end (with time zone)
+ */
+export const eregisterExportRegisterObservationsQueryEndSchema =
+  z.iso.datetime();
 
+/**
+ * Station Id
+ */
 export const eregisterExportRegisterObservationsQueryStationIdSchema = z
-  .union([z.string().max(64), z.null()])
+  .union([z.string().max(64), z.null().nullable()])
   .optional();
 
 export const eregisterExportRegisterObservationsQueryFormatSchema =
@@ -34,18 +43,37 @@ export const eregisterExportRegisterObservationsStatus200Schema = z.union([
   eregisterExportRegisterObservationsStatus200SchemaCsv,
 ]);
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterExportRegisterObservationsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterExportRegisterObservationsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterExportRegisterObservationsStatus413Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const eregisterExportRegisterObservationsStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * Response 429 Eregisterexportregisterobservations
+ */
 export const eregisterExportRegisterObservationsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -63,8 +91,8 @@ export const eregisterExportRegisterObservationsErrorSchema = z.union([
 ]);
 
 export const eregisterExportRegisterObservationsQuerySchema = z.object({
-  start: z.iso.datetime().describe("Inclusive start (with time zone)"),
-  end: z.iso.datetime().describe("Exclusive end (with time zone)"),
-  station_id: z.union([z.string().max(64), z.null()]).optional(),
-  format: exportFormatSchema.optional().default("csv"),
+  start: eregisterExportRegisterObservationsQueryStartSchema,
+  end: eregisterExportRegisterObservationsQueryEndSchema,
+  station_id: eregisterExportRegisterObservationsQueryStationIdSchema,
+  format: eregisterExportRegisterObservationsQueryFormatSchema,
 });

@@ -12,28 +12,100 @@ import { capResourcePublicSchema } from "./capResourcePublicSchema.js";
 import { capSeveritySchema } from "./capSeveritySchema.js";
 import { capUrgencySchema } from "./capUrgencySchema.js";
 
+/**
+ * CapInfoPublic
+ */
 export const capInfoPublicSchema = z.object({
+  /**
+   * Language
+   */
   language: z.string().min(2).max(35).optional().default("en"),
+  /**
+   * Categories
+   */
   categories: z.array(capCategorySchema).optional(),
+  /**
+   * Event
+   */
   event: z.string().min(1).max(255),
+  /**
+   * Event Codes
+   */
   event_codes: z.array(capNameValueSchema).optional(),
+  /**
+   * Response Types
+   */
   response_types: z.array(z.string()).optional(),
+  /**
+   * CapUrgency
+   */
   urgency: capUrgencySchema.optional().default("Expected"),
+  /**
+   * CapSeverity
+   */
   severity: capSeveritySchema.optional().default("Moderate"),
+  /**
+   * CapCertainty
+   */
   certainty: capCertaintySchema.optional().default("Likely"),
-  audience: z.union([z.string().max(500), z.null()]).optional(),
-  effective: z.union([z.iso.datetime(), z.null()]).optional(),
-  onset: z.union([z.iso.datetime(), z.null()]).optional(),
-  expires: z.union([z.iso.datetime(), z.null()]).optional(),
-  sender_name: z.union([z.string().max(255), z.null()]).optional(),
+  /**
+   * Audience
+   */
+  audience: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Effective
+   */
+  effective: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Onset
+   */
+  onset: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Expires
+   */
+  expires: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Sender Name
+   */
+  sender_name: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Headline
+   */
   headline: z.string().min(1).max(255),
+  /**
+   * Description
+   */
   description: z.string().min(1).max(4000),
-  instruction: z.union([z.string().max(4000), z.null()]).optional(),
-  web: z.union([z.string().max(500), z.null()]).optional(),
-  contact: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Instruction
+   */
+  instruction: z.union([z.string().max(4000), z.null().nullable()]).optional(),
+  /**
+   * Web
+   */
+  web: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Contact
+   */
+  contact: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Parameters
+   */
   parameters: z.array(capNameValueSchema).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Sequence
+   */
   sequence: z.int(),
+  /**
+   * Resources
+   */
   resources: z.array(capResourcePublicSchema).optional(),
+  /**
+   * Areas
+   */
   areas: z.array(capAreaPublicSchema).optional(),
 });

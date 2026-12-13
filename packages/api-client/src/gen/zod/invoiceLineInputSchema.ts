@@ -5,12 +5,27 @@
 
 import * as z from "zod";
 
+/**
+ * InvoiceLineInput
+ */
 export const invoiceLineInputSchema = z.object({
+  /**
+   * Description
+   */
   description: z.string().min(1).max(500),
+  /**
+   * Quantity
+   */
   quantity: z.number().max(1000000000).gt(0),
+  /**
+   * Unit Price Minor
+   */
   unit_price_minor: z.int().min(0).max(1000000000000),
+  /**
+   * Tax Rate
+   * VAT percent; the configured default when omitted
+   */
   tax_rate: z
-    .union([z.number().min(0).max(100), z.null()])
-    .optional()
-    .describe("VAT percent; the configured default when omitted"),
+    .union([z.number().min(0).max(100), z.null().nullable()])
+    .optional(),
 });

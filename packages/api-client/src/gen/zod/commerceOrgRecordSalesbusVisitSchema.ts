@@ -9,39 +9,63 @@ import { salesbusVisitCreateSchema } from "./salesbusVisitCreateSchema.js";
 import { salesbusVisitPublicSchema } from "./salesbusVisitPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Run Id
+ */
 export const commerceOrgRecordSalesbusVisitPathRunIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgRecordSalesbusVisitHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
 export const commerceOrgRecordSalesbusVisitStatus200Schema = z.unknown();
 
+/**
+ * SalesbusVisitPublic
+ */
 export const commerceOrgRecordSalesbusVisitStatus201Schema =
   salesbusVisitPublicSchema;
 
-export const commerceOrgRecordSalesbusVisitStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgRecordSalesbusVisitStatus400Schema = apiErrorSchema;
 
-export const commerceOrgRecordSalesbusVisitStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgRecordSalesbusVisitStatus401Schema = apiErrorSchema;
 
-export const commerceOrgRecordSalesbusVisitStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgRecordSalesbusVisitStatus403Schema = apiErrorSchema;
 
-export const commerceOrgRecordSalesbusVisitStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgRecordSalesbusVisitStatus404Schema = apiErrorSchema;
 
-export const commerceOrgRecordSalesbusVisitStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgRecordSalesbusVisitStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgRecordSalesbusVisitStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgRecordSalesbusVisitResponseSchema = z.union([
   commerceOrgRecordSalesbusVisitStatus200Schema,
@@ -57,18 +81,17 @@ export const commerceOrgRecordSalesbusVisitErrorSchema = z.union([
   commerceOrgRecordSalesbusVisitStatus422Schema,
 ]);
 
+/**
+ * SalesbusVisitCreate
+ */
 export const commerceOrgRecordSalesbusVisitBodySchema =
   salesbusVisitCreateSchema;
 
 export const commerceOrgRecordSalesbusVisitPathSchema = z.object({
-  run_id: z.uuid(),
+  run_id: commerceOrgRecordSalesbusVisitPathRunIdSchema,
 });
 
 export const commerceOrgRecordSalesbusVisitHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgRecordSalesbusVisitHeaderXBarrelsOrganisationSchema,
 });

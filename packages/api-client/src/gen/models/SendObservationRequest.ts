@@ -7,7 +7,6 @@ export type SendObservationRequest = {
   /**
    * @description Send again although this observation already went to the same target.
    * @default false
-   * @type boolean | undefined
    */
   resend?: boolean;
 };

@@ -7,7 +7,6 @@ export type UsernameChoose = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   username: string;
 };

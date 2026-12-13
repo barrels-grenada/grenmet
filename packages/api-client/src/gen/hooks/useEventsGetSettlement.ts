@@ -11,17 +11,25 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetSettlement } from "../clients/eventsGetSettlement.js";
-import type {
-  EventsGetSettlementOptions,
-  EventsGetSettlementStatus200,
-  EventsGetSettlementStatus401,
-  EventsGetSettlementStatus403,
-  EventsGetSettlementStatus404,
-  EventsGetSettlementStatus409,
-  EventsGetSettlementStatus422,
-  EventsGetSettlementStatus429,
-} from "../models/EventsGetSettlement.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Settlement } from "../models/Settlement.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetSettlementOptions = {
+  body?: never;
+  path: {
+    listing_id: string;
+  };
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
+
+type EventsGetSettlementStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetSettlementQueryKey = ({
   path,
@@ -32,28 +40,31 @@ export const eventsGetSettlementQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EventsGetSettlementQueryKey = ReturnType<
+export type EventsGetSettlementQueryKey = ReturnType<
   typeof eventsGetSettlementQueryKey
 >;
 
 export function eventsGetSettlementQueryOptions(
   { path, query }: EventsGetSettlementOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetSettlementQueryKey({ path, query });
   return queryOptions<
-    EventsGetSettlementStatus200,
+    Settlement,
     ResponseErrorConfig<
-      | EventsGetSettlementStatus401
-      | EventsGetSettlementStatus403
-      | EventsGetSettlementStatus404
-      | EventsGetSettlementStatus409
-      | EventsGetSettlementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetSettlementStatus429
     >,
-    EventsGetSettlementStatus200,
+    Settlement,
     typeof queryKey
   >({
     queryKey,
@@ -70,13 +81,13 @@ export function eventsGetSettlementQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/settlement`
  * @description Issued vs claimed vs admitted vs cancelled by channel, per-tier stock, and cash expected vs counted per till, with discrepancies listed.
  * @summary Get an event's settlement report
- * {@link /api/v1/events/manage/:listing_id/settlement}
  */
 export function useEventsGetSettlement<
-  TData = EventsGetSettlementStatus200,
-  TQueryData = EventsGetSettlementStatus200,
+  TData = Settlement,
+  TQueryData = Settlement,
   TQueryKey extends QueryKey = EventsGetSettlementQueryKey,
 >(
   {
@@ -93,13 +104,13 @@ export function useEventsGetSettlement<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetSettlementStatus200,
+        Settlement,
         ResponseErrorConfig<
-          | EventsGetSettlementStatus401
-          | EventsGetSettlementStatus403
-          | EventsGetSettlementStatus404
-          | EventsGetSettlementStatus409
-          | EventsGetSettlementStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetSettlementStatus429
         >,
         TData,
@@ -108,7 +119,16 @@ export function useEventsGetSettlement<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -131,16 +151,14 @@ export function useEventsGetSettlement<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetSettlementStatus401
-      | EventsGetSettlementStatus403
-      | EventsGetSettlementStatus404
-      | EventsGetSettlementStatus409
-      | EventsGetSettlementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsGetSettlementStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

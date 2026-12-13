@@ -9,23 +9,37 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { orderPublicSchema } from "./orderPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Order Id
+ */
 export const eventsGetMyOrderPathOrderIdSchema = z.uuid();
 
+/**
+ * OrderPublic
+ */
 export const eventsGetMyOrderStatus200Schema = orderPublicSchema;
 
-export const eventsGetMyOrderStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetMyOrderStatus401Schema = apiErrorSchema;
 
-export const eventsGetMyOrderStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetMyOrderStatus404Schema = apiErrorSchema;
 
-export const eventsGetMyOrderStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsGetMyOrderStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetmyorder
+ */
 export const eventsGetMyOrderStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -41,5 +55,5 @@ export const eventsGetMyOrderErrorSchema = z.union([
 ]);
 
 export const eventsGetMyOrderPathSchema = z.object({
-  order_id: z.uuid(),
+  order_id: eventsGetMyOrderPathOrderIdSchema,
 });

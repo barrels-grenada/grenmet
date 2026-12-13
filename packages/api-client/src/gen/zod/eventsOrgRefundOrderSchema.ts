@@ -9,48 +9,68 @@ import { orgOrderDetailSchema } from "./orgOrderDetailSchema.js";
 import { orgOrderRefundCreateSchema } from "./orgOrderRefundCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Order Id
+ */
 export const eventsOrgRefundOrderPathOrderIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgRefundOrderHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const eventsOrgRefundOrderHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * OrgOrderDetail
+ */
 export const eventsOrgRefundOrderStatus201Schema = orgOrderDetailSchema;
 
-export const eventsOrgRefundOrderStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRefundOrderStatus400Schema = apiErrorSchema;
 
-export const eventsOrgRefundOrderStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRefundOrderStatus401Schema = apiErrorSchema;
 
-export const eventsOrgRefundOrderStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRefundOrderStatus403Schema = apiErrorSchema;
 
-export const eventsOrgRefundOrderStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRefundOrderStatus404Schema = apiErrorSchema;
 
-export const eventsOrgRefundOrderStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgRefundOrderStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsOrgRefundOrderStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eventsOrgRefundOrderResponseSchema =
   eventsOrgRefundOrderStatus201Schema;
@@ -64,23 +84,17 @@ export const eventsOrgRefundOrderErrorSchema = z.union([
   eventsOrgRefundOrderStatus422Schema,
 ]);
 
+/**
+ * OrgOrderRefundCreate
+ */
 export const eventsOrgRefundOrderBodySchema = orgOrderRefundCreateSchema;
 
 export const eventsOrgRefundOrderPathSchema = z.object({
-  order_id: z.uuid(),
+  order_id: eventsOrgRefundOrderPathOrderIdSchema,
 });
 
 export const eventsOrgRefundOrderHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    eventsOrgRefundOrderHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": eventsOrgRefundOrderHeaderIdempotencyKeySchema,
 });

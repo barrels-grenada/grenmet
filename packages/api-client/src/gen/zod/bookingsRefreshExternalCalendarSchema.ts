@@ -8,39 +8,62 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { externalCalendarFeedPublicSchema } from "./externalCalendarFeedPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Feed Id
+ */
 export const bookingsRefreshExternalCalendarPathFeedIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsRefreshExternalCalendarHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ExternalCalendarFeedPublic
+ * Studio's view of a feed. The address shows its host only.
+ */
 export const bookingsRefreshExternalCalendarStatus200Schema =
-  externalCalendarFeedPublicSchema.describe(
-    "Studio's view of a feed. The address shows its host only."
-  );
+  externalCalendarFeedPublicSchema;
 
-export const bookingsRefreshExternalCalendarStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRefreshExternalCalendarStatus400Schema = apiErrorSchema;
 
-export const bookingsRefreshExternalCalendarStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRefreshExternalCalendarStatus401Schema = apiErrorSchema;
 
-export const bookingsRefreshExternalCalendarStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRefreshExternalCalendarStatus403Schema = apiErrorSchema;
 
-export const bookingsRefreshExternalCalendarStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRefreshExternalCalendarStatus404Schema = apiErrorSchema;
 
-export const bookingsRefreshExternalCalendarStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRefreshExternalCalendarStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsRefreshExternalCalendarStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsRefreshExternalCalendarResponseSchema =
   bookingsRefreshExternalCalendarStatus200Schema;
@@ -55,14 +78,10 @@ export const bookingsRefreshExternalCalendarErrorSchema = z.union([
 ]);
 
 export const bookingsRefreshExternalCalendarPathSchema = z.object({
-  feed_id: z.uuid(),
+  feed_id: bookingsRefreshExternalCalendarPathFeedIdSchema,
 });
 
 export const bookingsRefreshExternalCalendarHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsRefreshExternalCalendarHeaderXBarrelsOrganisationSchema,
 });

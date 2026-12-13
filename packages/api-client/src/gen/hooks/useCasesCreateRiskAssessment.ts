@@ -11,16 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesCreateRiskAssessment } from "../clients/casesCreateRiskAssessment.js";
-import type {
-  CasesCreateRiskAssessmentOptions,
-  CasesCreateRiskAssessmentStatus201,
-  CasesCreateRiskAssessmentStatus400,
-  CasesCreateRiskAssessmentStatus401,
-  CasesCreateRiskAssessmentStatus403,
-  CasesCreateRiskAssessmentStatus404,
-  CasesCreateRiskAssessmentStatus409,
-  CasesCreateRiskAssessmentStatus422,
-} from "../models/CasesCreateRiskAssessment.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseRiskAssessmentCreate } from "../models/CaseRiskAssessmentCreate.js";
+import type { CaseRiskAssessmentPublic } from "../models/CaseRiskAssessmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesCreateRiskAssessmentOptions = {
+  body: CaseRiskAssessmentCreate;
+  path: {
+    case_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesCreateRiskAssessmentMutationKey = () =>
   [
@@ -29,19 +35,22 @@ export const casesCreateRiskAssessmentMutationKey = () =>
 
 export function casesCreateRiskAssessmentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesCreateRiskAssessmentMutationKey();
   return mutationOptions<
-    CasesCreateRiskAssessmentStatus201,
+    CaseRiskAssessmentPublic,
     ResponseErrorConfig<
-      | CasesCreateRiskAssessmentStatus400
-      | CasesCreateRiskAssessmentStatus401
-      | CasesCreateRiskAssessmentStatus403
-      | CasesCreateRiskAssessmentStatus404
-      | CasesCreateRiskAssessmentStatus409
-      | CasesCreateRiskAssessmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateRiskAssessmentOptions,
     TContext
@@ -60,27 +69,36 @@ export function casesCreateRiskAssessmentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/risk-assessments`
  * @description `initial` before controls, `residual` after them. The band comes from the programme's grid. Assessments are never changed; assess again instead.
  * @summary Assess the risk of a case
- * {@link /api/v1/cases/org/:programme/cases/:case_id/risk-assessments}
  */
 export function useCasesCreateRiskAssessment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesCreateRiskAssessmentStatus201,
+      CaseRiskAssessmentPublic,
       ResponseErrorConfig<
-        | CasesCreateRiskAssessmentStatus400
-        | CasesCreateRiskAssessmentStatus401
-        | CasesCreateRiskAssessmentStatus403
-        | CasesCreateRiskAssessmentStatus404
-        | CasesCreateRiskAssessmentStatus409
-        | CasesCreateRiskAssessmentStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesCreateRiskAssessmentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +110,28 @@ export function useCasesCreateRiskAssessment<TContext>(
   const baseOptions = casesCreateRiskAssessmentMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesCreateRiskAssessmentStatus201,
+    CaseRiskAssessmentPublic,
     ResponseErrorConfig<
-      | CasesCreateRiskAssessmentStatus400
-      | CasesCreateRiskAssessmentStatus401
-      | CasesCreateRiskAssessmentStatus403
-      | CasesCreateRiskAssessmentStatus404
-      | CasesCreateRiskAssessmentStatus409
-      | CasesCreateRiskAssessmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateRiskAssessmentOptions,
     TContext
   >;
 
   return useMutation<
-    CasesCreateRiskAssessmentStatus201,
+    CaseRiskAssessmentPublic,
     ResponseErrorConfig<
-      | CasesCreateRiskAssessmentStatus400
-      | CasesCreateRiskAssessmentStatus401
-      | CasesCreateRiskAssessmentStatus403
-      | CasesCreateRiskAssessmentStatus404
-      | CasesCreateRiskAssessmentStatus409
-      | CasesCreateRiskAssessmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateRiskAssessmentOptions,
     TContext
@@ -125,14 +143,14 @@ export function useCasesCreateRiskAssessment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesCreateRiskAssessmentStatus201,
+    CaseRiskAssessmentPublic,
     ResponseErrorConfig<
-      | CasesCreateRiskAssessmentStatus400
-      | CasesCreateRiskAssessmentStatus401
-      | CasesCreateRiskAssessmentStatus403
-      | CasesCreateRiskAssessmentStatus404
-      | CasesCreateRiskAssessmentStatus409
-      | CasesCreateRiskAssessmentStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateRiskAssessmentOptions,
     TContext

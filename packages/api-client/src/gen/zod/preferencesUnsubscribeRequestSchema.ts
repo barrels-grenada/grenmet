@@ -5,13 +5,21 @@
 
 import * as z from "zod";
 
-export const preferencesUnsubscribeRequestSchema = z
-  .object({
-    token: z.string().max(2048),
-    list_key: z
-      .string()
-      .min(1)
-      .max(40)
-      .regex(/^[a-z0-9-]+$/),
-  })
-  .describe("The signed token from a mail, and the one list to stop.");
+/**
+ * PreferencesUnsubscribeRequest
+ * The signed token from a mail, and the one list to stop.
+ */
+export const preferencesUnsubscribeRequestSchema = z.object({
+  /**
+   * Token
+   */
+  token: z.string().max(2048),
+  /**
+   * List Key
+   */
+  list_key: z
+    .string()
+    .min(1)
+    .max(40)
+    .regex(/^[a-z0-9-]+$/),
+});

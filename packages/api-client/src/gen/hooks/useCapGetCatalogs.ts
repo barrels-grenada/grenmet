@@ -11,33 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetCatalogs } from "../clients/capGetCatalogs.js";
-import type {
-  CapGetCatalogsStatus200,
-  CapGetCatalogsStatus401,
-  CapGetCatalogsStatus403,
-  CapGetCatalogsStatus422,
-} from "../models/CapGetCatalogs.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapCatalogsPublic } from "../models/CapCatalogsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const capGetCatalogsQueryKey = () =>
   [{ url: "/api/v1/cap/catalogs" }] as const;
 
-type CapGetCatalogsQueryKey = ReturnType<typeof capGetCatalogsQueryKey>;
+export type CapGetCatalogsQueryKey = ReturnType<typeof capGetCatalogsQueryKey>;
 
 export function capGetCatalogsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetCatalogsQueryKey();
   return queryOptions<
-    CapGetCatalogsStatus200,
-    ResponseErrorConfig<
-      | CapGetCatalogsStatus401
-      | CapGetCatalogsStatus403
-      | CapGetCatalogsStatus422
-    >,
-    CapGetCatalogsStatus200,
+    CapCatalogsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    CapCatalogsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -52,31 +49,36 @@ export function capGetCatalogsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/catalogs`
  * @description Returns the controlled CAP values available to the current user when composing or reviewing an alert.
  * @summary List CAP catalogues
- * {@link /api/v1/cap/catalogs}
  */
 export function useCapGetCatalogs<
-  TData = CapGetCatalogsStatus200,
-  TQueryData = CapGetCatalogsStatus200,
+  TData = CapCatalogsPublic,
+  TQueryData = CapCatalogsPublic,
   TQueryKey extends QueryKey = CapGetCatalogsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetCatalogsStatus200,
-        ResponseErrorConfig<
-          | CapGetCatalogsStatus401
-          | CapGetCatalogsStatus403
-          | CapGetCatalogsStatus422
-        >,
+        CapCatalogsPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +95,8 @@ export function useCapGetCatalogs<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetCatalogsStatus401
-      | CapGetCatalogsStatus403
-      | CapGetCatalogsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

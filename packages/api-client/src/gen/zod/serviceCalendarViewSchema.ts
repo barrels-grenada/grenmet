@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { transportWeekdaySchema } from "./transportWeekdaySchema.js";
 
+/**
+ * ServiceCalendarView
+ */
 export const serviceCalendarViewSchema = z.object({
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Days
+   */
   days: z.array(transportWeekdaySchema),
+  /**
+   * Runsonpublicholidays
+   */
   runsOnPublicHolidays: z.boolean(),
 });

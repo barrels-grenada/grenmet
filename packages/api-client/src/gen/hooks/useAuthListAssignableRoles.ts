@@ -11,39 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authListAssignableRoles } from "../clients/authListAssignableRoles.js";
-import type {
-  AuthListAssignableRolesOptions,
-  AuthListAssignableRolesStatus200,
-  AuthListAssignableRolesStatus401,
-  AuthListAssignableRolesStatus403,
-  AuthListAssignableRolesStatus422,
-} from "../models/AuthListAssignableRoles.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RolesPublic } from "../models/RolesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthListAssignableRolesOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    organisation_id: string;
+  };
+  headers?: never;
+};
 
 export const authListAssignableRolesQueryKey = ({
   query,
 }: Omit<AuthListAssignableRolesOptions, "headers">) =>
   [{ url: "/api/v1/auth/org/roles" }, ...(query ? [query] : [])] as const;
 
-type AuthListAssignableRolesQueryKey = ReturnType<
+export type AuthListAssignableRolesQueryKey = ReturnType<
   typeof authListAssignableRolesQueryKey
 >;
 
 export function authListAssignableRolesQueryOptions(
   { query }: AuthListAssignableRolesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authListAssignableRolesQueryKey({ query });
   return queryOptions<
-    AuthListAssignableRolesStatus200,
-    ResponseErrorConfig<
-      | AuthListAssignableRolesStatus401
-      | AuthListAssignableRolesStatus403
-      | AuthListAssignableRolesStatus422
-    >,
-    AuthListAssignableRolesStatus200,
+    RolesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RolesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +64,13 @@ export function authListAssignableRolesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/org/roles`
  * @description Needs `auth.roles.read` for the organisation (403 otherwise). Lists only ordinary roles within the caller's own delegation ceiling there, the same rule a role assignment is checked against, so it never shows a role the caller could not grant. Superusers see every ordinary role.
  * @summary List the roles you may assign in an organisation
- * {@link /api/v1/auth/org/roles}
  */
 export function useAuthListAssignableRoles<
-  TData = AuthListAssignableRolesStatus200,
-  TQueryData = AuthListAssignableRolesStatus200,
+  TData = RolesPublic,
+  TQueryData = RolesPublic,
   TQueryKey extends QueryKey = AuthListAssignableRolesQueryKey,
 >(
   {
@@ -78,19 +83,24 @@ export function useAuthListAssignableRoles<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthListAssignableRolesStatus200,
-        ResponseErrorConfig<
-          | AuthListAssignableRolesStatus401
-          | AuthListAssignableRolesStatus403
-          | AuthListAssignableRolesStatus422
-        >,
+        RolesPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,14 +122,8 @@ export function useAuthListAssignableRoles<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthListAssignableRolesStatus401
-      | AuthListAssignableRolesStatus403
-      | AuthListAssignableRolesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

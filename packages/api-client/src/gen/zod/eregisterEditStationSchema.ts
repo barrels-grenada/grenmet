@@ -8,27 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { stationRecordSchema } from "./stationRecordSchema.js";
 import { stationUpdateSchema } from "./stationUpdateSchema.js";
 
+/**
+ * Station Id
+ */
 export const eregisterEditStationPathStationIdSchema = z.string();
 
-export const eregisterEditStationStatus200Schema = stationRecordSchema.describe(
-  "One station in the observation station registry (ADR-0032)."
-);
+/**
+ * StationRecord
+ * One station in the observation station registry (ADR-0032).
+ */
+export const eregisterEditStationStatus200Schema = stationRecordSchema;
 
-export const eregisterEditStationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterEditStationStatus401Schema = apiErrorSchema;
 
-export const eregisterEditStationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterEditStationStatus403Schema = apiErrorSchema;
 
-export const eregisterEditStationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterEditStationStatus404Schema = apiErrorSchema;
 
-export const eregisterEditStationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterEditStationStatus409Schema = apiErrorSchema;
 
 export const eregisterEditStationStatus422Schema = z.unknown();
 
@@ -43,10 +56,12 @@ export const eregisterEditStationErrorSchema = z.union([
   eregisterEditStationStatus422Schema,
 ]);
 
-export const eregisterEditStationBodySchema = stationUpdateSchema.describe(
-  "Change a station; omitted keys stay as they are. `station_id` is fixed."
-);
+/**
+ * StationUpdate
+ * Change a station; omitted keys stay as they are. `station_id` is fixed.
+ */
+export const eregisterEditStationBodySchema = stationUpdateSchema;
 
 export const eregisterEditStationPathSchema = z.object({
-  station_id: z.string(),
+  station_id: eregisterEditStationPathStationIdSchema,
 });

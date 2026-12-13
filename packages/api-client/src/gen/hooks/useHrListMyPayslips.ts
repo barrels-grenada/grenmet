@@ -11,39 +11,39 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListMyPayslips } from "../clients/hrListMyPayslips.js";
-import type {
-  HrListMyPayslipsStatus200,
-  HrListMyPayslipsStatus400,
-  HrListMyPayslipsStatus401,
-  HrListMyPayslipsStatus403,
-  HrListMyPayslipsStatus404,
-  HrListMyPayslipsStatus409,
-  HrListMyPayslipsStatus422,
-} from "../models/HrListMyPayslips.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayslipsPublic } from "../models/PayslipsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const hrListMyPayslipsQueryKey = () =>
   [{ url: "/api/v1/hr/payroll/me/payslips" }] as const;
 
-type HrListMyPayslipsQueryKey = ReturnType<typeof hrListMyPayslipsQueryKey>;
+export type HrListMyPayslipsQueryKey = ReturnType<
+  typeof hrListMyPayslipsQueryKey
+>;
 
 export function hrListMyPayslipsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListMyPayslipsQueryKey();
   return queryOptions<
-    HrListMyPayslipsStatus200,
+    PayslipsPublic,
     ResponseErrorConfig<
-      | HrListMyPayslipsStatus400
-      | HrListMyPayslipsStatus401
-      | HrListMyPayslipsStatus403
-      | HrListMyPayslipsStatus404
-      | HrListMyPayslipsStatus409
-      | HrListMyPayslipsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListMyPayslipsStatus200,
+    PayslipsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -58,26 +58,26 @@ export function hrListMyPayslipsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/me/payslips`
  * @description The caller's own issued payslips. Needs hr.payroll.read.self and a session verified with two-step verification.
  * @summary List my payslips
- * {@link /api/v1/hr/payroll/me/payslips}
  */
 export function useHrListMyPayslips<
-  TData = HrListMyPayslipsStatus200,
-  TQueryData = HrListMyPayslipsStatus200,
+  TData = PayslipsPublic,
+  TQueryData = PayslipsPublic,
   TQueryKey extends QueryKey = HrListMyPayslipsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListMyPayslipsStatus200,
+        PayslipsPublic,
         ResponseErrorConfig<
-          | HrListMyPayslipsStatus400
-          | HrListMyPayslipsStatus401
-          | HrListMyPayslipsStatus403
-          | HrListMyPayslipsStatus404
-          | HrListMyPayslipsStatus409
-          | HrListMyPayslipsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -85,7 +85,16 @@ export function useHrListMyPayslips<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,16 +112,14 @@ export function useHrListMyPayslips<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListMyPayslipsStatus400
-      | HrListMyPayslipsStatus401
-      | HrListMyPayslipsStatus403
-      | HrListMyPayslipsStatus404
-      | HrListMyPayslipsStatus409
-      | HrListMyPayslipsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

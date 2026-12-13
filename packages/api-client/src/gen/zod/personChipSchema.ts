@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * PersonChip
+ */
 export const personChipSchema = z.object({
+  /**
+   * Handle
+   */
   handle: z.string(),
+  /**
+   * Display Name
+   */
   display_name: z.string(),
 });

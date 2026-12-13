@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresCancelRequisitionOptions,
-  StoresCancelRequisitionResponses,
-} from "../models/StoresCancelRequisition.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCancelRequisitionResponses = {
+  "200": RequisitionPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/requisitions/{requisition_id}/cancel`
  * @description Requester only.
  * @summary Cancel a draft or submitted requisition
- * {@link /api/v1/stores/requisitions/:requisition_id/cancel}
  */
 export function storesCancelRequisition<ThrowOnError extends boolean = true>(
-  options: Options<StoresCancelRequisitionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        requisition_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresCancelRequisitionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<StoresCancelRequisitionResponses, ThrowOnError>
+  >(
+    apiClient<StoresCancelRequisitionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/requisitions/{requisition_id}/cancel",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresCancelRequisitionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

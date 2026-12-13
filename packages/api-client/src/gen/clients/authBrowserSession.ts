@@ -4,29 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthBrowserSessionOptions,
-  AuthBrowserSessionResponses,
-} from "../models/AuthBrowserSession.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BrowserSession } from "../models/BrowserSession.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthBrowserSessionResponses = {
+  "200": BrowserSession;
+  "401": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/browser/session`
  * @description Validate the cookie and return a session-bound CSRF token, never the session secret.
  * @summary Browser Session
- * {@link /api/v1/auth/browser/session}
  */
 export function authBrowserSession<ThrowOnError extends boolean = true>(
-  options: Options<AuthBrowserSessionOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthBrowserSessionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthBrowserSessionResponses, ThrowOnError>>(
+    apiClient<AuthBrowserSessionResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/browser/session",
-      security: [{ type: "apiKey", name: "admin_session", in: "cookie" }],
+      security: [securitySchemes.APIKeyCookie],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthBrowserSessionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

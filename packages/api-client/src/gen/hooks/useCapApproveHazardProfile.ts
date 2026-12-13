@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capApproveHazardProfile } from "../clients/capApproveHazardProfile.js";
-import type {
-  CapApproveHazardProfileOptions,
-  CapApproveHazardProfileStatus200,
-  CapApproveHazardProfileStatus401,
-  CapApproveHazardProfileStatus403,
-  CapApproveHazardProfileStatus404,
-  CapApproveHazardProfileStatus422,
-} from "../models/CapApproveHazardProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapProfilePublic } from "../models/CapProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapApproveHazardProfileOptions = {
+  body?: never;
+  path: {
+    profile_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capApproveHazardProfileMutationKey = () =>
   [{ url: "/api/v1/cap/hazard-profiles/:profile_id/approve" }] as const;
 
 export function capApproveHazardProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capApproveHazardProfileMutationKey();
   return mutationOptions<
-    CapApproveHazardProfileStatus200,
+    CapProfilePublic,
     ResponseErrorConfig<
-      | CapApproveHazardProfileStatus401
-      | CapApproveHazardProfileStatus403
-      | CapApproveHazardProfileStatus404
-      | CapApproveHazardProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapApproveHazardProfileOptions,
     TContext
@@ -52,25 +56,31 @@ export function capApproveHazardProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/hazard-profiles/{profile_id}/approve`
  * @description Approves a reviewed CAP hazard profile version so it can be used to create alerts.
  * @summary Approve a CAP hazard profile
- * {@link /api/v1/cap/hazard-profiles/:profile_id/approve}
  */
 export function useCapApproveHazardProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapApproveHazardProfileStatus200,
+      CapProfilePublic,
       ResponseErrorConfig<
-        | CapApproveHazardProfileStatus401
-        | CapApproveHazardProfileStatus403
-        | CapApproveHazardProfileStatus404
-        | CapApproveHazardProfileStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapApproveHazardProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function useCapApproveHazardProfile<TContext>(
   const baseOptions = capApproveHazardProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    CapApproveHazardProfileStatus200,
+    CapProfilePublic,
     ResponseErrorConfig<
-      | CapApproveHazardProfileStatus401
-      | CapApproveHazardProfileStatus403
-      | CapApproveHazardProfileStatus404
-      | CapApproveHazardProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapApproveHazardProfileOptions,
     TContext
   >;
 
   return useMutation<
-    CapApproveHazardProfileStatus200,
+    CapProfilePublic,
     ResponseErrorConfig<
-      | CapApproveHazardProfileStatus401
-      | CapApproveHazardProfileStatus403
-      | CapApproveHazardProfileStatus404
-      | CapApproveHazardProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapApproveHazardProfileOptions,
     TContext
@@ -111,12 +115,9 @@ export function useCapApproveHazardProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapApproveHazardProfileStatus200,
+    CapProfilePublic,
     ResponseErrorConfig<
-      | CapApproveHazardProfileStatus401
-      | CapApproveHazardProfileStatus403
-      | CapApproveHazardProfileStatus404
-      | CapApproveHazardProfileStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapApproveHazardProfileOptions,
     TContext

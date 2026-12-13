@@ -4,34 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListPublicBusinessesOptions,
-  BookingsListPublicBusinessesResponses,
-} from "../models/BookingsListPublicBusinesses.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingBusinessType } from "../models/BookingBusinessType.js";
+import type { BookingPublicBusinessPage } from "../models/BookingPublicBusinessPage.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListPublicBusinessesResponses = {
+  "200": BookingPublicBusinessPage;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/bookings/public/businesses`
  * @description Businesses that opted in to the home page and are open for booking, 24 to a page. `q` searches the name, category, description and city; `category` keeps one category; `type` keeps one business type (a fixed list, 422 for anything else). Each card has public fields only. `categories` lists the filter chips and `types_available` the business types on offer. Needs no sign-in.
  * @summary List businesses on the Barrels Bookings home page
- * {@link /api/v1/bookings/public/businesses}
  */
 export function bookingsListPublicBusinesses<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsListPublicBusinessesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        q?: string | null;
+        category?: string | null;
+        type?: BookingBusinessType | null;
+        page?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsListPublicBusinessesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsListPublicBusinessesResponses, ThrowOnError>
+  >(
+    apiClient<BookingsListPublicBusinessesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/public/businesses",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsListPublicBusinessesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

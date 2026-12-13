@@ -11,45 +11,53 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingOrgEventSummary } from "../clients/ticketingOrgEventSummary.js";
-import type {
-  TicketingOrgEventSummaryOptions,
-  TicketingOrgEventSummaryStatus200,
-  TicketingOrgEventSummaryStatus400,
-  TicketingOrgEventSummaryStatus401,
-  TicketingOrgEventSummaryStatus403,
-  TicketingOrgEventSummaryStatus404,
-  TicketingOrgEventSummaryStatus422,
-} from "../models/TicketingOrgEventSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventSummary } from "../models/TicketingEventSummary.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingOrgEventSummaryOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingOrgEventSummaryQueryKey = ({
   path,
-}: Omit<TicketingOrgEventSummaryOptions, "headers">) =>
+  headers,
+}: Omit<TicketingOrgEventSummaryOptions, "headers"> & {
+  headers?: TicketingOrgEventSummaryOptions["headers"];
+}) =>
   [
     { url: "/api/v1/ticketing/org/events/:event_id/summary", params: path },
   ] as const;
 
-type TicketingOrgEventSummaryQueryKey = ReturnType<
+export type TicketingOrgEventSummaryQueryKey = ReturnType<
   typeof ticketingOrgEventSummaryQueryKey
 >;
 
 export function ticketingOrgEventSummaryQueryOptions(
   { path, headers }: TicketingOrgEventSummaryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = ticketingOrgEventSummaryQueryKey({ path });
+  const queryKey = ticketingOrgEventSummaryQueryKey({ path, headers });
   return queryOptions<
-    TicketingOrgEventSummaryStatus200,
+    TicketingEventSummary,
     ResponseErrorConfig<
-      | TicketingOrgEventSummaryStatus400
-      | TicketingOrgEventSummaryStatus401
-      | TicketingOrgEventSummaryStatus403
-      | TicketingOrgEventSummaryStatus404
-      | TicketingOrgEventSummaryStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    TicketingOrgEventSummaryStatus200,
+    TicketingEventSummary,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +74,13 @@ export function ticketingOrgEventSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/summary`
  * @description The same summary as the administrator route, for an event of the organisation named in X-Barrels-Organisation. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.
  * @summary Printix event summary for my organisation
- * {@link /api/v1/ticketing/org/events/:event_id/summary}
  */
 export function useTicketingOrgEventSummary<
-  TData = TicketingOrgEventSummaryStatus200,
-  TQueryData = TicketingOrgEventSummaryStatus200,
+  TData = TicketingEventSummary,
+  TQueryData = TicketingEventSummary,
   TQueryKey extends QueryKey = TicketingOrgEventSummaryQueryKey,
 >(
   {
@@ -89,13 +97,9 @@ export function useTicketingOrgEventSummary<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingOrgEventSummaryStatus200,
+        TicketingEventSummary,
         ResponseErrorConfig<
-          | TicketingOrgEventSummaryStatus400
-          | TicketingOrgEventSummaryStatus401
-          | TicketingOrgEventSummaryStatus403
-          | TicketingOrgEventSummaryStatus404
-          | TicketingOrgEventSummaryStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -103,7 +107,16 @@ export function useTicketingOrgEventSummary<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -127,15 +140,9 @@ export function useTicketingOrgEventSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingOrgEventSummaryStatus400
-      | TicketingOrgEventSummaryStatus401
-      | TicketingOrgEventSummaryStatus403
-      | TicketingOrgEventSummaryStatus404
-      | TicketingOrgEventSummaryStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { employeeDocumentPublicSchema } from "./employeeDocumentPublicSchema.js";
 
+/**
+ * EmployeeDocumentListPublic
+ */
 export const employeeDocumentListPublicSchema = z.object({
+  /**
+   * Can Upload
+   */
   can_upload: z.boolean().optional().default(false),
+  /**
+   * Data
+   */
   data: z.array(employeeDocumentPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
 });

@@ -5,15 +5,48 @@
 
 import * as z from "zod";
 
+/**
+ * PayslipPublic
+ */
 export const payslipPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Period Id
+   */
   period_id: z.uuid(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Period Start
+   */
   period_start: z.iso.date(),
+  /**
+   * Period End
+   */
   period_end: z.iso.date(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
+  /**
+   * Net Minor
+   */
   net_minor: z.int(),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Sha256
+   */
   sha256: z.string(),
+  /**
+   * Issued At
+   */
   issued_at: z.iso.datetime(),
 });

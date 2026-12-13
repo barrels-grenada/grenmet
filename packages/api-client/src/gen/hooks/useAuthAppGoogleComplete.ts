@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppGoogleComplete } from "../clients/authAppGoogleComplete.js";
-import type {
-  AuthAppGoogleCompleteOptions,
-  AuthAppGoogleCompleteStatus200,
-  AuthAppGoogleCompleteStatus400,
-  AuthAppGoogleCompleteStatus403,
-  AuthAppGoogleCompleteStatus404,
-  AuthAppGoogleCompleteStatus422,
-  AuthAppGoogleCompleteStatus429,
-  AuthAppGoogleCompleteStatus503,
-} from "../models/AuthAppGoogleComplete.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { GoogleChallengePublic } from "../models/GoogleChallengePublic.js";
+import type { GoogleComplete } from "../models/GoogleComplete.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppGoogleCompleteStatus429 = ApiError | ErrorMessage;
+
+type AuthAppGoogleCompleteOptions = {
+  body: GoogleComplete;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppGoogleCompleteMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/google/complete" }] as const;
 
 export function authAppGoogleCompleteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppGoogleCompleteMutationKey();
   return mutationOptions<
-    AuthAppGoogleCompleteStatus200,
+    GoogleChallengePublic,
     ResponseErrorConfig<
-      | AuthAppGoogleCompleteStatus400
-      | AuthAppGoogleCompleteStatus403
-      | AuthAppGoogleCompleteStatus404
-      | AuthAppGoogleCompleteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppGoogleCompleteStatus429
-      | AuthAppGoogleCompleteStatus503
+      | unknown
     >,
     AuthAppGoogleCompleteOptions,
     TContext
@@ -57,27 +66,36 @@ export function authAppGoogleCompleteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/google/complete`
  * @description Verify Google's callback and return a short-lived challenge to finish sign-in.
  * @summary Verify the Google callback for an app
- * {@link /api/v1/auth/apps/:app/google/complete}
  */
 export function useAuthAppGoogleComplete<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppGoogleCompleteStatus200,
+      GoogleChallengePublic,
       ResponseErrorConfig<
-        | AuthAppGoogleCompleteStatus400
-        | AuthAppGoogleCompleteStatus403
-        | AuthAppGoogleCompleteStatus404
-        | AuthAppGoogleCompleteStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppGoogleCompleteStatus429
-        | AuthAppGoogleCompleteStatus503
+        | unknown
       >,
       AuthAppGoogleCompleteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +107,28 @@ export function useAuthAppGoogleComplete<TContext>(
   const baseOptions = authAppGoogleCompleteMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppGoogleCompleteStatus200,
+    GoogleChallengePublic,
     ResponseErrorConfig<
-      | AuthAppGoogleCompleteStatus400
-      | AuthAppGoogleCompleteStatus403
-      | AuthAppGoogleCompleteStatus404
-      | AuthAppGoogleCompleteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppGoogleCompleteStatus429
-      | AuthAppGoogleCompleteStatus503
+      | unknown
     >,
     AuthAppGoogleCompleteOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppGoogleCompleteStatus200,
+    GoogleChallengePublic,
     ResponseErrorConfig<
-      | AuthAppGoogleCompleteStatus400
-      | AuthAppGoogleCompleteStatus403
-      | AuthAppGoogleCompleteStatus404
-      | AuthAppGoogleCompleteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppGoogleCompleteStatus429
-      | AuthAppGoogleCompleteStatus503
+      | unknown
     >,
     AuthAppGoogleCompleteOptions,
     TContext
@@ -122,14 +140,14 @@ export function useAuthAppGoogleComplete<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppGoogleCompleteStatus200,
+    GoogleChallengePublic,
     ResponseErrorConfig<
-      | AuthAppGoogleCompleteStatus400
-      | AuthAppGoogleCompleteStatus403
-      | AuthAppGoogleCompleteStatus404
-      | AuthAppGoogleCompleteStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppGoogleCompleteStatus429
-      | AuthAppGoogleCompleteStatus503
+      | unknown
     >,
     AuthAppGoogleCompleteOptions,
     TContext

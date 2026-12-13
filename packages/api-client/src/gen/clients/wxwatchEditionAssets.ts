@@ -4,32 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchEditionAssetsOptions,
-  WxwatchEditionAssetsResponses,
-} from "../models/WxwatchEditionAssets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EditionAsset } from "../models/EditionAsset.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchEditionAssetsResponses = {
+  "200": EditionAsset[];
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/wxwatch/archive/{edition_id}/assets`
  * @description Returns the image and supporting assets associated with one archived weather-image edition.
  * @summary List edition assets
- * {@link /api/v1/wxwatch/archive/:edition_id/assets}
  */
 export function wxwatchEditionAssets<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchEditionAssetsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        edition_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchEditionAssetsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchEditionAssetsResponses, ThrowOnError>>(
+    apiClient<WxwatchEditionAssetsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/archive/{edition_id}/assets",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchEditionAssetsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

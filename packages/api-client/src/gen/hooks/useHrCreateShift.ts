@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateShift } from "../clients/hrCreateShift.js";
-import type {
-  HrCreateShiftOptions,
-  HrCreateShiftStatus201,
-  HrCreateShiftStatus400,
-  HrCreateShiftStatus401,
-  HrCreateShiftStatus403,
-  HrCreateShiftStatus422,
-} from "../models/HrCreateShift.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftCatalogCreate } from "../models/ShiftCatalogCreate.js";
+import type { ShiftCatalogPublic } from "../models/ShiftCatalogPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateShiftOptions = {
+  body: ShiftCatalogCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateShiftMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/shifts" }] as const;
 
 export function hrCreateShiftMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateShiftMutationKey();
   return mutationOptions<
-    HrCreateShiftStatus201,
+    ShiftCatalogPublic,
     ResponseErrorConfig<
-      | HrCreateShiftStatus400
-      | HrCreateShiftStatus401
-      | HrCreateShiftStatus403
-      | HrCreateShiftStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateShiftOptions,
     TContext
@@ -48,25 +51,31 @@ export function hrCreateShiftMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/shifts`
  * @description Create a shift catalog entry. Requires roster.manage permission.
  * @summary Create shift type
- * {@link /api/v1/hr/rosters/shifts}
  */
 export function useHrCreateShift<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateShiftStatus201,
+      ShiftCatalogPublic,
       ResponseErrorConfig<
-        | HrCreateShiftStatus400
-        | HrCreateShiftStatus401
-        | HrCreateShiftStatus403
-        | HrCreateShiftStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateShiftOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -77,24 +86,18 @@ export function useHrCreateShift<TContext>(
   const baseOptions = hrCreateShiftMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateShiftStatus201,
+    ShiftCatalogPublic,
     ResponseErrorConfig<
-      | HrCreateShiftStatus400
-      | HrCreateShiftStatus401
-      | HrCreateShiftStatus403
-      | HrCreateShiftStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateShiftOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateShiftStatus201,
+    ShiftCatalogPublic,
     ResponseErrorConfig<
-      | HrCreateShiftStatus400
-      | HrCreateShiftStatus401
-      | HrCreateShiftStatus403
-      | HrCreateShiftStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateShiftOptions,
     TContext
@@ -106,12 +109,9 @@ export function useHrCreateShift<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateShiftStatus201,
+    ShiftCatalogPublic,
     ResponseErrorConfig<
-      | HrCreateShiftStatus400
-      | HrCreateShiftStatus401
-      | HrCreateShiftStatus403
-      | HrCreateShiftStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateShiftOptions,
     TContext

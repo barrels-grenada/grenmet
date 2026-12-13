@@ -9,7 +9,6 @@ import type { BookingServicePublic } from "./BookingServicePublic.js";
 
 /**
  * @description Everything the settings screen renders, in one call.
- * @type object
  */
 export type BookingSettings = {
   /**
@@ -19,20 +18,17 @@ export type BookingSettings = {
   /**
    * @description The waitlist switch for a fully booked day (off by default; set with `PUT /bookings/org/waitlist/settings`).
    * @default false
-   * @type boolean | undefined
    */
   waitlist_enabled?: boolean;
   services: BookingServicePublic[];
   providers: BookingProviderSettings[];
   /**
    * @description False when the organisation lacks the `payments` entitlement: a service deposit is stored but not collected.
-   * @type boolean
    */
   deposits_available: boolean;
   /**
    * @description True when the platform takes card payments online (Stripe, test mode only). Without it `payment_at_booking: full_price` acts as `deposit`.
    * @default false
-   * @type boolean | undefined
    */
   card_payments_available?: boolean;
 };

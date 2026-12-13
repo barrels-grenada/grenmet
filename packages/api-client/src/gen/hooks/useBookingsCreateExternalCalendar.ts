@@ -11,16 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCreateExternalCalendar } from "../clients/bookingsCreateExternalCalendar.js";
-import type {
-  BookingsCreateExternalCalendarOptions,
-  BookingsCreateExternalCalendarStatus201,
-  BookingsCreateExternalCalendarStatus400,
-  BookingsCreateExternalCalendarStatus401,
-  BookingsCreateExternalCalendarStatus403,
-  BookingsCreateExternalCalendarStatus404,
-  BookingsCreateExternalCalendarStatus409,
-  BookingsCreateExternalCalendarStatus422,
-} from "../models/BookingsCreateExternalCalendar.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ExternalCalendarFeedCreate } from "../models/ExternalCalendarFeedCreate.js";
+import type { ExternalCalendarFeedPublic } from "../models/ExternalCalendarFeedPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateExternalCalendarOptions = {
+  body: ExternalCalendarFeedCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsCreateExternalCalendarMutationKey = () =>
   [{ url: "/api/v1/bookings/org/external-calendars" }] as const;
@@ -29,19 +32,22 @@ export function bookingsCreateExternalCalendarMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCreateExternalCalendarMutationKey();
   return mutationOptions<
-    BookingsCreateExternalCalendarStatus201,
+    ExternalCalendarFeedPublic,
     ResponseErrorConfig<
-      | BookingsCreateExternalCalendarStatus400
-      | BookingsCreateExternalCalendarStatus401
-      | BookingsCreateExternalCalendarStatus403
-      | BookingsCreateExternalCalendarStatus404
-      | BookingsCreateExternalCalendarStatus409
-      | BookingsCreateExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateExternalCalendarOptions,
     TContext
@@ -59,27 +65,36 @@ export function bookingsCreateExternalCalendarMutationOptions<
 }
 
 /**
+ * `POST /api/v1/bookings/org/external-calendars`
  * @description Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists. A member needs `bookings.external_calendars.create` (owners and admins hold it).
  * @summary Add an external calendar
- * {@link /api/v1/bookings/org/external-calendars}
  */
 export function useBookingsCreateExternalCalendar<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCreateExternalCalendarStatus201,
+      ExternalCalendarFeedPublic,
       ResponseErrorConfig<
-        | BookingsCreateExternalCalendarStatus400
-        | BookingsCreateExternalCalendarStatus401
-        | BookingsCreateExternalCalendarStatus403
-        | BookingsCreateExternalCalendarStatus404
-        | BookingsCreateExternalCalendarStatus409
-        | BookingsCreateExternalCalendarStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsCreateExternalCalendarOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,28 +106,28 @@ export function useBookingsCreateExternalCalendar<TContext>(
   const baseOptions = bookingsCreateExternalCalendarMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCreateExternalCalendarStatus201,
+    ExternalCalendarFeedPublic,
     ResponseErrorConfig<
-      | BookingsCreateExternalCalendarStatus400
-      | BookingsCreateExternalCalendarStatus401
-      | BookingsCreateExternalCalendarStatus403
-      | BookingsCreateExternalCalendarStatus404
-      | BookingsCreateExternalCalendarStatus409
-      | BookingsCreateExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateExternalCalendarOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsCreateExternalCalendarStatus201,
+    ExternalCalendarFeedPublic,
     ResponseErrorConfig<
-      | BookingsCreateExternalCalendarStatus400
-      | BookingsCreateExternalCalendarStatus401
-      | BookingsCreateExternalCalendarStatus403
-      | BookingsCreateExternalCalendarStatus404
-      | BookingsCreateExternalCalendarStatus409
-      | BookingsCreateExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateExternalCalendarOptions,
     TContext
@@ -124,14 +139,14 @@ export function useBookingsCreateExternalCalendar<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCreateExternalCalendarStatus201,
+    ExternalCalendarFeedPublic,
     ResponseErrorConfig<
-      | BookingsCreateExternalCalendarStatus400
-      | BookingsCreateExternalCalendarStatus401
-      | BookingsCreateExternalCalendarStatus403
-      | BookingsCreateExternalCalendarStatus404
-      | BookingsCreateExternalCalendarStatus409
-      | BookingsCreateExternalCalendarStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateExternalCalendarOptions,
     TContext

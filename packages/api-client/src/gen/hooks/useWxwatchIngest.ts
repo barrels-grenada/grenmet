@@ -11,24 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxwatchIngest } from "../clients/wxwatchIngest.js";
-import type {
-  WxwatchIngestOptions,
-  WxwatchIngestStatus200,
-  WxwatchIngestStatus422,
-} from "../models/WxwatchIngest.js";
+import type { ImageInput } from "../models/ImageInput.js";
+import type { ImageResult } from "../models/ImageResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchIngestOptions = {
+  body: ImageInput;
+  path?: never;
+  query?: never;
+  headers?: {
+    authorization?: string | null;
+  };
+};
 
 export const wxwatchIngestMutationKey = () =>
   [{ url: "/api/v1/wxwatch/ingest" }] as const;
 
 export function wxwatchIngestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxwatchIngestMutationKey();
   return mutationOptions<
-    WxwatchIngestStatus200,
-    ResponseErrorConfig<WxwatchIngestStatus422>,
+    ImageResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchIngestOptions,
     TContext
   >({
@@ -45,20 +55,29 @@ export function wxwatchIngestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxwatch/ingest`
  * @description Stores or updates one weather image and its source metadata as part of an authenticated ingestion run.
  * @summary Ingest a weather image
- * {@link /api/v1/wxwatch/ingest}
  */
 export function useWxwatchIngest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxwatchIngestStatus200,
-      ResponseErrorConfig<WxwatchIngestStatus422>,
+      ImageResult,
+      ResponseErrorConfig<ValidationErrorResponse>,
       WxwatchIngestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -69,15 +88,15 @@ export function useWxwatchIngest<TContext>(
   const baseOptions = wxwatchIngestMutationOptions(
     config
   ) as UseMutationOptions<
-    WxwatchIngestStatus200,
-    ResponseErrorConfig<WxwatchIngestStatus422>,
+    ImageResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchIngestOptions,
     TContext
   >;
 
   return useMutation<
-    WxwatchIngestStatus200,
-    ResponseErrorConfig<WxwatchIngestStatus422>,
+    ImageResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchIngestOptions,
     TContext
   >(
@@ -88,8 +107,8 @@ export function useWxwatchIngest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxwatchIngestStatus200,
-    ResponseErrorConfig<WxwatchIngestStatus422>,
+    ImageResult,
+    ResponseErrorConfig<ValidationErrorResponse>,
     WxwatchIngestOptions,
     TContext
   >;

@@ -11,14 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsAdminListOrganisers } from "../clients/eventsAdminListOrganisers.js";
-import type {
-  EventsAdminListOrganisersOptions,
-  EventsAdminListOrganisersStatus200,
-  EventsAdminListOrganisersStatus401,
-  EventsAdminListOrganisersStatus403,
-  EventsAdminListOrganisersStatus422,
-} from "../models/EventsAdminListOrganisers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseStaffOrganiserRow } from "../models/PaginatedResponseStaffOrganiserRow.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsAdminListOrganisersOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const eventsAdminListOrganisersQueryKey = ({
   query,
@@ -28,25 +36,24 @@ export const eventsAdminListOrganisersQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type EventsAdminListOrganisersQueryKey = ReturnType<
+export type EventsAdminListOrganisersQueryKey = ReturnType<
   typeof eventsAdminListOrganisersQueryKey
 >;
 
 export function eventsAdminListOrganisersQueryOptions(
   { query }: EventsAdminListOrganisersOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsAdminListOrganisersQueryKey({ query });
   return queryOptions<
-    EventsAdminListOrganisersStatus200,
-    ResponseErrorConfig<
-      | EventsAdminListOrganisersStatus401
-      | EventsAdminListOrganisersStatus403
-      | EventsAdminListOrganisersStatus422
-    >,
-    EventsAdminListOrganisersStatus200,
+    PaginatedResponseStaffOrganiserRow,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaginatedResponseStaffOrganiserRow,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +69,13 @@ export function eventsAdminListOrganisersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/admin/organisers`
  * @description Organisers linked to an organisation, by name, optionally filtered by `q`.
  * @summary Find an organiser (staff)
- * {@link /api/v1/events/admin/organisers}
  */
 export function useEventsAdminListOrganisers<
-  TData = EventsAdminListOrganisersStatus200,
-  TQueryData = EventsAdminListOrganisersStatus200,
+  TData = PaginatedResponseStaffOrganiserRow,
+  TQueryData = PaginatedResponseStaffOrganiserRow,
   TQueryKey extends QueryKey = EventsAdminListOrganisersQueryKey,
 >(
   {
@@ -81,19 +88,24 @@ export function useEventsAdminListOrganisers<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsAdminListOrganisersStatus200,
-        ResponseErrorConfig<
-          | EventsAdminListOrganisersStatus401
-          | EventsAdminListOrganisersStatus403
-          | EventsAdminListOrganisersStatus422
-        >,
+        PaginatedResponseStaffOrganiserRow,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +127,8 @@ export function useEventsAdminListOrganisers<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EventsAdminListOrganisersStatus401
-      | EventsAdminListOrganisersStatus403
-      | EventsAdminListOrganisersStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

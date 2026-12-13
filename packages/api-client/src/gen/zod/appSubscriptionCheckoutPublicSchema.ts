@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * AppSubscriptionCheckoutPublic
+ */
 export const appSubscriptionCheckoutPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Url
+   */
   url: z.url().min(1).max(2083),
 });

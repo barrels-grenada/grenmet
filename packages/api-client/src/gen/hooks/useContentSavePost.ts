@@ -11,30 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { contentSavePost } from "../clients/contentSavePost.js";
-import type {
-  ContentSavePostOptions,
-  ContentSavePostStatus202,
-  ContentSavePostStatus401,
-  ContentSavePostStatus422,
-  ContentSavePostStatus503,
-} from "../models/ContentSavePost.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PostAccepted } from "../models/PostAccepted.js";
+import type { PostIn } from "../models/PostIn.js";
+
+type ContentSavePostOptions = {
+  body: PostIn;
+  path?: never;
+  query?: never;
+  headers?: {
+    "x-cms-secret"?: string | null;
+  };
+};
 
 export const contentSavePostMutationKey = () =>
   [{ url: "/api/v1/content-distribution/internal/posts" }] as const;
 
 export function contentSavePostMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = contentSavePostMutationKey();
   return mutationOptions<
-    ContentSavePostStatus202,
-    ResponseErrorConfig<
-      | ContentSavePostStatus401
-      | ContentSavePostStatus422
-      | ContentSavePostStatus503
-    >,
+    PostAccepted,
+    ResponseErrorConfig<ApiError | unknown | unknown>,
     ContentSavePostOptions,
     TContext
   >({
@@ -51,24 +55,29 @@ export function contentSavePostMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/content-distribution/internal/posts`
  * @description Called by the CMS when an editor approves a post for social. Authenticated by the X-CMS-Secret header, not a user session. Idempotent per collection, slug and platform: a pending post is updated, a sent post is never reposted. Official warnings are refused (422), and so is a link or image on a host that is not approved in the server settings. Live posting is off unless its feature flag and the Meta settings are set.
  * @summary Save a post for social sharing (CMS hook)
- * {@link /api/v1/content-distribution/internal/posts}
  */
 export function useContentSavePost<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ContentSavePostStatus202,
-      ResponseErrorConfig<
-        | ContentSavePostStatus401
-        | ContentSavePostStatus422
-        | ContentSavePostStatus503
-      >,
+      PostAccepted,
+      ResponseErrorConfig<ApiError | unknown | unknown>,
       ContentSavePostOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,23 +89,15 @@ export function useContentSavePost<TContext>(
   const baseOptions = contentSavePostMutationOptions(
     config
   ) as UseMutationOptions<
-    ContentSavePostStatus202,
-    ResponseErrorConfig<
-      | ContentSavePostStatus401
-      | ContentSavePostStatus422
-      | ContentSavePostStatus503
-    >,
+    PostAccepted,
+    ResponseErrorConfig<ApiError | unknown | unknown>,
     ContentSavePostOptions,
     TContext
   >;
 
   return useMutation<
-    ContentSavePostStatus202,
-    ResponseErrorConfig<
-      | ContentSavePostStatus401
-      | ContentSavePostStatus422
-      | ContentSavePostStatus503
-    >,
+    PostAccepted,
+    ResponseErrorConfig<ApiError | unknown | unknown>,
     ContentSavePostOptions,
     TContext
   >(
@@ -107,12 +108,8 @@ export function useContentSavePost<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ContentSavePostStatus202,
-    ResponseErrorConfig<
-      | ContentSavePostStatus401
-      | ContentSavePostStatus422
-      | ContentSavePostStatus503
-    >,
+    PostAccepted,
+    ResponseErrorConfig<ApiError | unknown | unknown>,
     ContentSavePostOptions,
     TContext
   >;

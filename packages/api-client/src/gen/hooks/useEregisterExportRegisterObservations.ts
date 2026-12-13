@@ -11,40 +11,54 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterExportRegisterObservations } from "../clients/eregisterExportRegisterObservations.js";
-import type {
-  EregisterExportRegisterObservationsOptions,
-  EregisterExportRegisterObservationsStatus200,
-  EregisterExportRegisterObservationsStatus401,
-  EregisterExportRegisterObservationsStatus403,
-  EregisterExportRegisterObservationsStatus413,
-  EregisterExportRegisterObservationsStatus422,
-  EregisterExportRegisterObservationsStatus429,
-} from "../models/EregisterExportRegisterObservations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ExportFormat } from "../models/ExportFormat.js";
+
+type EregisterExportRegisterObservationsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    start: string;
+    end: string;
+    station_id?: string | null;
+    format?: ExportFormat;
+  };
+  headers?: never;
+};
+
+type EregisterExportRegisterObservationsStatus200 = unknown[] | string;
+
+type EregisterExportRegisterObservationsStatus429 = ApiError | ErrorMessage;
 
 export const eregisterExportRegisterObservationsQueryKey = ({
   query,
 }: Omit<EregisterExportRegisterObservationsOptions, "headers">) =>
   [{ url: "/api/v1/eregister/export" }, ...(query ? [query] : [])] as const;
 
-type EregisterExportRegisterObservationsQueryKey = ReturnType<
+export type EregisterExportRegisterObservationsQueryKey = ReturnType<
   typeof eregisterExportRegisterObservationsQueryKey
 >;
 
 export function eregisterExportRegisterObservationsQueryOptions(
   { query }: EregisterExportRegisterObservationsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterExportRegisterObservationsQueryKey({ query });
   return queryOptions<
     EregisterExportRegisterObservationsStatus200,
     ResponseErrorConfig<
-      | EregisterExportRegisterObservationsStatus401
-      | EregisterExportRegisterObservationsStatus403
-      | EregisterExportRegisterObservationsStatus413
-      | EregisterExportRegisterObservationsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterExportRegisterObservationsStatus429
     >,
     EregisterExportRegisterObservationsStatus200,
@@ -63,9 +77,9 @@ export function eregisterExportRegisterObservationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/export`
  * @description Streams every QC-accepted register observation observed in `start` (inclusive) to `end` (exclusive), at most 366 days, optionally for one station, as CSV or JSON with the same columns: id, station, name, kind, observation time, state, review time and the coded fields. Observer initials, user ids and free-text entries are left out. Read-only; needs `eregister.observations.export`. Each export writes an audit entry when it starts and an `export_done` entry when it finishes; a file with no finish entry was cut short.
  * @summary Export register observations
- * {@link /api/v1/eregister/export}
  */
 export function useEregisterExportRegisterObservations<
   TData = EregisterExportRegisterObservationsStatus200,
@@ -84,10 +98,10 @@ export function useEregisterExportRegisterObservations<
       QueryObserverOptions<
         EregisterExportRegisterObservationsStatus200,
         ResponseErrorConfig<
-          | EregisterExportRegisterObservationsStatus401
-          | EregisterExportRegisterObservationsStatus403
-          | EregisterExportRegisterObservationsStatus413
-          | EregisterExportRegisterObservationsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
           | EregisterExportRegisterObservationsStatus429
         >,
         TData,
@@ -96,7 +110,16 @@ export function useEregisterExportRegisterObservations<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +145,13 @@ export function useEregisterExportRegisterObservations<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EregisterExportRegisterObservationsStatus401
-      | EregisterExportRegisterObservationsStatus403
-      | EregisterExportRegisterObservationsStatus413
-      | EregisterExportRegisterObservationsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterExportRegisterObservationsStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -9,58 +9,83 @@ import { orderPublicPropertiesStatusEnumSchema } from "./orderPublicPropertiesSt
 import { paginatedResponseOrgOrderRowSchema } from "./paginatedResponseOrgOrderRowSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Listing Id
+ */
 export const eventsOrgListOrdersPathListingIdSchema = z.uuid();
 
+/**
+ * Status
+ */
 export const eventsOrgListOrdersQueryStatusSchema = z
-  .union([orderPublicPropertiesStatusEnumSchema, z.null()])
+  .union([orderPublicPropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const eventsOrgListOrdersQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const eventsOrgListOrdersQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgListOrdersHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaginatedResponse[OrgOrderRow]
+ */
 export const eventsOrgListOrdersStatus200Schema =
   paginatedResponseOrgOrderRowSchema;
 
-export const eventsOrgListOrdersStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgListOrdersStatus400Schema = apiErrorSchema;
 
-export const eventsOrgListOrdersStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgListOrdersStatus401Schema = apiErrorSchema;
 
-export const eventsOrgListOrdersStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgListOrdersStatus403Schema = apiErrorSchema;
 
-export const eventsOrgListOrdersStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgListOrdersStatus404Schema = apiErrorSchema;
 
-export const eventsOrgListOrdersStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsOrgListOrdersStatus422Schema = validationErrorResponseSchema;
 
 export const eventsOrgListOrdersResponseSchema =
   eventsOrgListOrdersStatus200Schema;
@@ -74,32 +99,15 @@ export const eventsOrgListOrdersErrorSchema = z.union([
 ]);
 
 export const eventsOrgListOrdersPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsOrgListOrdersPathListingIdSchema,
 });
 
 export const eventsOrgListOrdersQuerySchema = z.object({
-  status: z.union([orderPublicPropertiesStatusEnumSchema, z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: eventsOrgListOrdersQueryStatusSchema,
+  page: eventsOrgListOrdersQueryPageSchema,
+  size: eventsOrgListOrdersQuerySizeSchema,
 });
 
 export const eventsOrgListOrdersHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
+  "X-Barrels-Organisation": eventsOrgListOrdersHeaderXBarrelsOrganisationSchema,
 });

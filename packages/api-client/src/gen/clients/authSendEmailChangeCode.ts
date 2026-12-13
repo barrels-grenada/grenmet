@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthSendEmailChangeCodeOptions,
-  AuthSendEmailChangeCodeResponses,
-} from "../models/AuthSendEmailChangeCode.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmailChangeCodeRequest } from "../models/EmailChangeCodeRequest.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSendEmailChangeCodeResponses = {
+  "200": Message;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/email-change/code`
  * @description Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "Confirm it's you" (403 `recent_sign_in_required`). Send the code back as email_code with PATCH /auth/users/me; the address changes only then. The reply is the same for an address another account uses or a mailbox that was just sent a code (nothing is sent). Counts toward 10 email-change attempts an hour (429).
  * @summary Send a code to change the email address
- * {@link /api/v1/auth/users/me/email-change/code}
  */
 export function authSendEmailChangeCode<ThrowOnError extends boolean = true>(
-  options: Options<AuthSendEmailChangeCodeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmailChangeCodeRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthSendEmailChangeCodeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthSendEmailChangeCodeResponses, ThrowOnError>
+  >(
+    apiClient<AuthSendEmailChangeCodeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/email-change/code",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthSendEmailChangeCodeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

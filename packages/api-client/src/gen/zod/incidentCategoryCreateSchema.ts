@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentCategoryCreate
+ */
 export const incidentCategoryCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(80),
-  description: z.union([z.string().max(500), z.null()]).optional(),
-  manager_user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Manager User Id
+   */
+  manager_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

@@ -9,11 +9,17 @@ import { bookingCustomerListSchema } from "./bookingCustomerListSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Q
+ * Part of a name, email or phone.
+ */
 export const bookingsListCustomersQueryQSchema = z
-  .union([z.string().max(100), z.null()])
-  .optional()
-  .describe("Part of a name, email or phone.");
+  .union([z.string().max(100), z.null().nullable()])
+  .optional();
 
+/**
+ * Limit
+ */
 export const bookingsListCustomersQueryLimitSchema = z
   .int()
   .min(1)
@@ -21,6 +27,9 @@ export const bookingsListCustomersQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * Offset
+ */
 export const bookingsListCustomersQueryOffsetSchema = z
   .int()
   .min(0)
@@ -28,39 +37,55 @@ export const bookingsListCustomersQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsListCustomersHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const bookingsListCustomersStatus200Schema =
-  bookingCustomerListSchema.describe(
-    "One page of the business's customers. `total` counts every match so a\nclient can page with `limit` and `offset`."
-  );
+/**
+ * BookingCustomerList
+ * One page of the business's customers. `total` counts every match so a
+ * client can page with `limit` and `offset`.
+ */
+export const bookingsListCustomersStatus200Schema = bookingCustomerListSchema;
 
-export const bookingsListCustomersStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListCustomersStatus400Schema = apiErrorSchema;
 
-export const bookingsListCustomersStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListCustomersStatus401Schema = apiErrorSchema;
 
-export const bookingsListCustomersStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListCustomersStatus403Schema = apiErrorSchema;
 
-export const bookingsListCustomersStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListCustomersStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsListCustomersStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingslistcustomers
+ */
 export const bookingsListCustomersStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -79,19 +104,12 @@ export const bookingsListCustomersErrorSchema = z.union([
 ]);
 
 export const bookingsListCustomersQuerySchema = z.object({
-  q: z
-    .union([z.string().max(100), z.null()])
-    .optional()
-    .describe("Part of a name, email or phone."),
-  limit: z.int().min(1).max(200).optional().default(50),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  q: bookingsListCustomersQueryQSchema,
+  limit: bookingsListCustomersQueryLimitSchema,
+  offset: bookingsListCustomersQueryOffsetSchema,
 });
 
 export const bookingsListCustomersHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    bookingsListCustomersHeaderXBarrelsOrganisationSchema,
 });

@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { statusStaffingEntrySchema } from "./statusStaffingEntrySchema.js";
 
+/**
+ * StatusStaffingPublic
+ */
 export const statusStaffingPublicSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Report Date
+   */
   report_date: z.iso.date(),
+  /**
+   * Shift Code
+   */
   shift_code: z.string(),
+  /**
+   * Entries
+   */
   entries: z.array(statusStaffingEntrySchema),
 });

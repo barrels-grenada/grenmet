@@ -11,35 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsRotateCalendarFeed } from "../clients/bookingsRotateCalendarFeed.js";
-import type {
-  BookingsRotateCalendarFeedOptions,
-  BookingsRotateCalendarFeedStatus200,
-  BookingsRotateCalendarFeedStatus400,
-  BookingsRotateCalendarFeedStatus401,
-  BookingsRotateCalendarFeedStatus403,
-  BookingsRotateCalendarFeedStatus404,
-  BookingsRotateCalendarFeedStatus409,
-  BookingsRotateCalendarFeedStatus422,
-} from "../models/BookingsRotateCalendarFeed.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCalendarFeedLink } from "../models/BookingCalendarFeedLink.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRotateCalendarFeedOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsRotateCalendarFeedMutationKey = () =>
   [{ url: "/api/v1/bookings/org/calendar-feed/rotate" }] as const;
 
 export function bookingsRotateCalendarFeedMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsRotateCalendarFeedMutationKey();
   return mutationOptions<
-    BookingsRotateCalendarFeedStatus200,
+    BookingCalendarFeedLink,
     ResponseErrorConfig<
-      | BookingsRotateCalendarFeedStatus400
-      | BookingsRotateCalendarFeedStatus401
-      | BookingsRotateCalendarFeedStatus403
-      | BookingsRotateCalendarFeedStatus404
-      | BookingsRotateCalendarFeedStatus409
-      | BookingsRotateCalendarFeedStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRotateCalendarFeedOptions,
     TContext
@@ -56,27 +61,36 @@ export function bookingsRotateCalendarFeedMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/calendar-feed/rotate`
  * @description Replaces the feed's address and returns the new one once. The old address stops working at once; subscribers must add the new one. A member needs `bookings.calendar_feed.rotate` (owners and admins hold it).
  * @summary Rotate my calendar feed address
- * {@link /api/v1/bookings/org/calendar-feed/rotate}
  */
 export function useBookingsRotateCalendarFeed<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsRotateCalendarFeedStatus200,
+      BookingCalendarFeedLink,
       ResponseErrorConfig<
-        | BookingsRotateCalendarFeedStatus400
-        | BookingsRotateCalendarFeedStatus401
-        | BookingsRotateCalendarFeedStatus403
-        | BookingsRotateCalendarFeedStatus404
-        | BookingsRotateCalendarFeedStatus409
-        | BookingsRotateCalendarFeedStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsRotateCalendarFeedOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +102,28 @@ export function useBookingsRotateCalendarFeed<TContext>(
   const baseOptions = bookingsRotateCalendarFeedMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsRotateCalendarFeedStatus200,
+    BookingCalendarFeedLink,
     ResponseErrorConfig<
-      | BookingsRotateCalendarFeedStatus400
-      | BookingsRotateCalendarFeedStatus401
-      | BookingsRotateCalendarFeedStatus403
-      | BookingsRotateCalendarFeedStatus404
-      | BookingsRotateCalendarFeedStatus409
-      | BookingsRotateCalendarFeedStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRotateCalendarFeedOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsRotateCalendarFeedStatus200,
+    BookingCalendarFeedLink,
     ResponseErrorConfig<
-      | BookingsRotateCalendarFeedStatus400
-      | BookingsRotateCalendarFeedStatus401
-      | BookingsRotateCalendarFeedStatus403
-      | BookingsRotateCalendarFeedStatus404
-      | BookingsRotateCalendarFeedStatus409
-      | BookingsRotateCalendarFeedStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRotateCalendarFeedOptions,
     TContext
@@ -121,14 +135,14 @@ export function useBookingsRotateCalendarFeed<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsRotateCalendarFeedStatus200,
+    BookingCalendarFeedLink,
     ResponseErrorConfig<
-      | BookingsRotateCalendarFeedStatus400
-      | BookingsRotateCalendarFeedStatus401
-      | BookingsRotateCalendarFeedStatus403
-      | BookingsRotateCalendarFeedStatus404
-      | BookingsRotateCalendarFeedStatus409
-      | BookingsRotateCalendarFeedStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRotateCalendarFeedOptions,
     TContext

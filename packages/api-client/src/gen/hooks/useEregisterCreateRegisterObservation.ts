@@ -11,15 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterCreateRegisterObservation } from "../clients/eregisterCreateRegisterObservation.js";
-import type {
-  EregisterCreateRegisterObservationOptions,
-  EregisterCreateRegisterObservationStatus200,
-  EregisterCreateRegisterObservationStatus201,
-  EregisterCreateRegisterObservationStatus401,
-  EregisterCreateRegisterObservationStatus403,
-  EregisterCreateRegisterObservationStatus409,
-  EregisterCreateRegisterObservationStatus422,
-} from "../models/EregisterCreateRegisterObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EregisterValidationError } from "../models/EregisterValidationError.js";
+import type { RegisterObservationCreate } from "../models/RegisterObservationCreate.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterCreateRegisterObservationStatus422 =
+  | EregisterValidationError
+  | ValidationErrorResponse;
+
+type EregisterCreateRegisterObservationOptions = {
+  body: RegisterObservationCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterCreateRegisterObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations" }] as const;
@@ -28,17 +35,19 @@ export function eregisterCreateRegisterObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterCreateRegisterObservationMutationKey();
   return mutationOptions<
-    | EregisterCreateRegisterObservationStatus200
-    | EregisterCreateRegisterObservationStatus201,
+    RegisterObservationRead | RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterCreateRegisterObservationStatus401
-      | EregisterCreateRegisterObservationStatus403
-      | EregisterCreateRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterCreateRegisterObservationStatus422
     >,
     EregisterCreateRegisterObservationOptions,
@@ -56,26 +65,34 @@ export function eregisterCreateRegisterObservationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/eregister/observations`
  * @description Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint). Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site as provisional.
  * @summary Create a register observation
- * {@link /api/v1/eregister/observations}
  */
 export function useEregisterCreateRegisterObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      | EregisterCreateRegisterObservationStatus200
-      | EregisterCreateRegisterObservationStatus201,
+      RegisterObservationRead | RegisterObservationRead,
       ResponseErrorConfig<
-        | EregisterCreateRegisterObservationStatus401
-        | EregisterCreateRegisterObservationStatus403
-        | EregisterCreateRegisterObservationStatus409
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterCreateRegisterObservationStatus422
       >,
       EregisterCreateRegisterObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,12 +105,11 @@ export function useEregisterCreateRegisterObservation<TContext>(
   const baseOptions = eregisterCreateRegisterObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    | EregisterCreateRegisterObservationStatus200
-    | EregisterCreateRegisterObservationStatus201,
+    RegisterObservationRead | RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterCreateRegisterObservationStatus401
-      | EregisterCreateRegisterObservationStatus403
-      | EregisterCreateRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterCreateRegisterObservationStatus422
     >,
     EregisterCreateRegisterObservationOptions,
@@ -101,12 +117,11 @@ export function useEregisterCreateRegisterObservation<TContext>(
   >;
 
   return useMutation<
-    | EregisterCreateRegisterObservationStatus200
-    | EregisterCreateRegisterObservationStatus201,
+    RegisterObservationRead | RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterCreateRegisterObservationStatus401
-      | EregisterCreateRegisterObservationStatus403
-      | EregisterCreateRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterCreateRegisterObservationStatus422
     >,
     EregisterCreateRegisterObservationOptions,
@@ -119,12 +134,11 @@ export function useEregisterCreateRegisterObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    | EregisterCreateRegisterObservationStatus200
-    | EregisterCreateRegisterObservationStatus201,
+    RegisterObservationRead | RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterCreateRegisterObservationStatus401
-      | EregisterCreateRegisterObservationStatus403
-      | EregisterCreateRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterCreateRegisterObservationStatus422
     >,
     EregisterCreateRegisterObservationOptions,

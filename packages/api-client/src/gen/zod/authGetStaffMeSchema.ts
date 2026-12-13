@@ -8,22 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { staffMePublicSchema } from "./staffMePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authGetStaffMeStatus200Schema = staffMePublicSchema.describe(
-  "``GET /auth/staff/me``: the signed-in staff account and its admin console keys."
-);
+/**
+ * StaffMePublic
+ * ``GET /auth/staff/me``: the signed-in staff account and its admin console keys.
+ */
+export const authGetStaffMeStatus200Schema = staffMePublicSchema;
 
-export const authGetStaffMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetStaffMeStatus401Schema = apiErrorSchema;
 
-export const authGetStaffMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetStaffMeStatus403Schema = apiErrorSchema;
 
-export const authGetStaffMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGetStaffMeStatus422Schema = validationErrorResponseSchema;
 
 export const authGetStaffMeResponseSchema = authGetStaffMeStatus200Schema;
 

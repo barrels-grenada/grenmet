@@ -21,9 +21,7 @@ export type MerchantAccountPublic = {
    */
   live_approved_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
 };

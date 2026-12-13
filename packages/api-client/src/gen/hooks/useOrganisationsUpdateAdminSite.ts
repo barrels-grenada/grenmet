@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsUpdateAdminSite } from "../clients/organisationsUpdateAdminSite.js";
-import type {
-  OrganisationsUpdateAdminSiteOptions,
-  OrganisationsUpdateAdminSiteStatus200,
-  OrganisationsUpdateAdminSiteStatus401,
-  OrganisationsUpdateAdminSiteStatus403,
-  OrganisationsUpdateAdminSiteStatus404,
-  OrganisationsUpdateAdminSiteStatus422,
-} from "../models/OrganisationsUpdateAdminSite.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicSiteAdmin } from "../models/PublicSiteAdmin.js";
+import type { PublicSiteUpdate } from "../models/PublicSiteUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsUpdateAdminSiteOptions = {
+  body: PublicSiteUpdate;
+  path: {
+    site_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsUpdateAdminSiteMutationKey = () =>
   [{ url: "/api/v1/organisations/admin/sites/:site_id" }] as const;
 
 export function organisationsUpdateAdminSiteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsUpdateAdminSiteMutationKey();
   return mutationOptions<
-    OrganisationsUpdateAdminSiteStatus200,
+    PublicSiteAdmin,
     ResponseErrorConfig<
-      | OrganisationsUpdateAdminSiteStatus401
-      | OrganisationsUpdateAdminSiteStatus403
-      | OrganisationsUpdateAdminSiteStatus404
-      | OrganisationsUpdateAdminSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateAdminSiteOptions,
     TContext
@@ -53,25 +58,31 @@ export function organisationsUpdateAdminSiteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/organisations/admin/sites/{site_id}`
  * @description Control plane, superuser only. Only the fields sent change; `null` clears a nullable setting, including the Turnstile secret.
  * @summary Update a public site
- * {@link /api/v1/organisations/admin/sites/:site_id}
  */
 export function useOrganisationsUpdateAdminSite<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsUpdateAdminSiteStatus200,
+      PublicSiteAdmin,
       ResponseErrorConfig<
-        | OrganisationsUpdateAdminSiteStatus401
-        | OrganisationsUpdateAdminSiteStatus403
-        | OrganisationsUpdateAdminSiteStatus404
-        | OrganisationsUpdateAdminSiteStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsUpdateAdminSiteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useOrganisationsUpdateAdminSite<TContext>(
   const baseOptions = organisationsUpdateAdminSiteMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsUpdateAdminSiteStatus200,
+    PublicSiteAdmin,
     ResponseErrorConfig<
-      | OrganisationsUpdateAdminSiteStatus401
-      | OrganisationsUpdateAdminSiteStatus403
-      | OrganisationsUpdateAdminSiteStatus404
-      | OrganisationsUpdateAdminSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateAdminSiteOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsUpdateAdminSiteStatus200,
+    PublicSiteAdmin,
     ResponseErrorConfig<
-      | OrganisationsUpdateAdminSiteStatus401
-      | OrganisationsUpdateAdminSiteStatus403
-      | OrganisationsUpdateAdminSiteStatus404
-      | OrganisationsUpdateAdminSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateAdminSiteOptions,
     TContext
@@ -112,12 +117,9 @@ export function useOrganisationsUpdateAdminSite<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsUpdateAdminSiteStatus200,
+    PublicSiteAdmin,
     ResponseErrorConfig<
-      | OrganisationsUpdateAdminSiteStatus401
-      | OrganisationsUpdateAdminSiteStatus403
-      | OrganisationsUpdateAdminSiteStatus404
-      | OrganisationsUpdateAdminSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsUpdateAdminSiteOptions,
     TContext

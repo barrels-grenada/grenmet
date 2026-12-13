@@ -4,33 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingGetOrgScansExportOptions,
-  TicketingGetOrgScansExportResponses,
-} from "../models/TicketingGetOrgScansExport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingScanExportPublic } from "../models/TicketingScanExportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingGetOrgScansExportResponses = {
+  "200": TicketingScanExportPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/ticketing/org/events/{event_id}/scans/exports/{export_id}`
  * @description The status of an export started for my organisation's event. When it is ready, `download_url` is a link that works for `download_url_expires_in` seconds (at most five minutes); each call makes a new one. The file is deleted an hour after it is built, then the status is `expired`. Another organisation's export is 404. Cache-Control no-store.
  * @summary Read a background scans export and get its download link
- * {@link /api/v1/ticketing/org/events/:event_id/scans/exports/:export_id}
  */
 export function ticketingGetOrgScansExport<ThrowOnError extends boolean = true>(
-  options: Options<TicketingGetOrgScansExportOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+        export_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TicketingGetOrgScansExportResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingGetOrgScansExportResponses, ThrowOnError>
+  >(
+    apiClient<TicketingGetOrgScansExportResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/ticketing/org/events/{event_id}/scans/exports/{export_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingGetOrgScansExportResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,22 +6,52 @@
 import * as z from "zod";
 import { featureFlagAudienceSchema } from "./featureFlagAudienceSchema.js";
 
+/**
+ * FeatureFlagCreate
+ */
 export const featureFlagCreateSchema = z.object({
+  /**
+   * Key
+   */
   key: z
     .string()
     .min(1)
     .max(80)
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  /**
+   * Description
+   */
   description: z.string().max(2000).optional().default(""),
+  /**
+   * Enabled
+   */
   enabled: z.boolean().optional().default(false),
+  /**
+   * Exposed
+   */
   exposed: z.boolean().optional().default(false),
-  audience: featureFlagAudienceSchema
-    .optional()
-    .describe(
-      "Who a flag is on for. Any matching rule includes the subject; the\nenvironment allowlist (when not empty) gates all of them."
-    ),
-  success_metric: z.union([z.string().max(4000), z.null()]).optional(),
-  owner: z.union([z.string().max(255), z.null()]).optional(),
-  expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  review_by: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * FeatureFlagAudience
+   * Who a flag is on for. Any matching rule includes the subject; the
+   * environment allowlist (when not empty) gates all of them.
+   */
+  audience: featureFlagAudienceSchema.optional(),
+  /**
+   * Success Metric
+   */
+  success_metric: z
+    .union([z.string().max(4000), z.null().nullable()])
+    .optional(),
+  /**
+   * Owner
+   */
+  owner: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Review By
+   */
+  review_by: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

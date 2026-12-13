@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * AdmissionPublic
+ */
 export const admissionPublicSchema = z.object({
+  /**
+   * Ticket Id
+   */
   ticket_id: z.uuid(),
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Tier Name
+   */
   tier_name: z.string(),
-  holder_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Holder Name
+   */
+  holder_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Admitted At
+   */
   admitted_at: z.iso.datetime(),
-  admitted_by_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Admitted By Name
+   */
+  admitted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Repeat
+   */
   repeat: z.boolean().optional().default(false),
 });

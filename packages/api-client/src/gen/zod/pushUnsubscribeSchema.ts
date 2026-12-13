@@ -9,16 +9,22 @@ import { pushAcceptedSchema } from "./pushAcceptedSchema.js";
 import { pushUnsubscribeRequestSchema } from "./pushUnsubscribeRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PushAccepted
+ */
 export const pushUnsubscribeStatus200Schema = pushAcceptedSchema;
 
-export const pushUnsubscribeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const pushUnsubscribeStatus400Schema = apiErrorSchema;
 
-export const pushUnsubscribeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const pushUnsubscribeStatus422Schema = validationErrorResponseSchema;
 
 export const pushUnsubscribeResponseSchema = pushUnsubscribeStatus200Schema;
 
@@ -27,4 +33,7 @@ export const pushUnsubscribeErrorSchema = z.union([
   pushUnsubscribeStatus422Schema,
 ]);
 
+/**
+ * PushUnsubscribeRequest
+ */
 export const pushUnsubscribeBodySchema = pushUnsubscribeRequestSchema;

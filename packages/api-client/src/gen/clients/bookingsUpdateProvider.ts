@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsUpdateProviderOptions,
-  BookingsUpdateProviderResponses,
-} from "../models/BookingsUpdateProvider.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProviderPublic } from "../models/BookingProviderPublic.js";
+import type { BookingProviderUpdate } from "../models/BookingProviderUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsUpdateProviderResponses = {
+  "200": BookingProviderPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/bookings/org/providers/{provider_id}`
  * @description Rename, deactivate, or replace the services a provider performs. A member needs `bookings.providers.update` (owners and admins hold it).
  * @summary Update a provider
- * {@link /api/v1/bookings/org/providers/:provider_id}
  */
 export function bookingsUpdateProvider<ThrowOnError extends boolean = true>(
-  options: Options<BookingsUpdateProviderOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingProviderUpdate;
+      path: {
+        provider_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsUpdateProviderResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsUpdateProviderResponses, ThrowOnError>
+  >(
+    apiClient<BookingsUpdateProviderResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/bookings/org/providers/{provider_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsUpdateProviderResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

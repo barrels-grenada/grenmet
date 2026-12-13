@@ -10,6 +10,9 @@ import { capProfileCellTextPropertiesLikelihoodEnumSchema } from "./capProfileCe
 import { ibfSuggestionSchema } from "./ibfSuggestionSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Kind
+ */
 export const capSuggestIbfQueryKindSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,39}$/);
@@ -20,26 +23,36 @@ export const capSuggestIbfQueryLikelihoodSchema =
 export const capSuggestIbfQueryImpactSchema =
   capProfileCellTextPropertiesImpactEnumSchema;
 
+/**
+ * Subtype
+ */
 export const capSuggestIbfQuerySubtypeSchema = z
-  .union([z.string().max(200), z.null()])
+  .union([z.string().max(200), z.null().nullable()])
   .optional();
 
-export const capSuggestIbfStatus200Schema = ibfSuggestionSchema.describe(
-  "The colour and starting wording for one likelihood and impact."
-);
+/**
+ * IbfSuggestion
+ * The colour and starting wording for one likelihood and impact.
+ */
+export const capSuggestIbfStatus200Schema = ibfSuggestionSchema;
 
-export const capSuggestIbfStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capSuggestIbfStatus401Schema = apiErrorSchema;
 
-export const capSuggestIbfStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capSuggestIbfStatus403Schema = apiErrorSchema;
 
-export const capSuggestIbfStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capSuggestIbfStatus422Schema = validationErrorResponseSchema;
 
 export const capSuggestIbfResponseSchema = capSuggestIbfStatus200Schema;
 
@@ -50,8 +63,8 @@ export const capSuggestIbfErrorSchema = z.union([
 ]);
 
 export const capSuggestIbfQuerySchema = z.object({
-  kind: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
-  likelihood: capProfileCellTextPropertiesLikelihoodEnumSchema,
-  impact: capProfileCellTextPropertiesImpactEnumSchema,
-  subtype: z.union([z.string().max(200), z.null()]).optional(),
+  kind: capSuggestIbfQueryKindSchema,
+  likelihood: capSuggestIbfQueryLikelihoodSchema,
+  impact: capSuggestIbfQueryImpactSchema,
+  subtype: capSuggestIbfQuerySubtypeSchema,
 });

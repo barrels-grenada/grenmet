@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthUpdateUserMeOptions,
-  AuthUpdateUserMeResponses,
-} from "../models/AuthUpdateUserMe.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { UserUpdateMe } from "../models/UserUpdateMe.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateUserMeResponses = {
+  "200": UserPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError;
+};
 
 /**
+ * `PATCH /api/v1/auth/users/me`
  * @description Update profile fields for the currently authenticated user. Changing the email needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`); this session stays signed in, every other session ends, and the new address must be confirmed.
  * @summary Update current user
- * {@link /api/v1/auth/users/me}
  */
 export function authUpdateUserMe<ThrowOnError extends boolean = true>(
-  options: Options<AuthUpdateUserMeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UserUpdateMe;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthUpdateUserMeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthUpdateUserMeResponses, ThrowOnError>>(
+    apiClient<AuthUpdateUserMeResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/auth/users/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthUpdateUserMeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

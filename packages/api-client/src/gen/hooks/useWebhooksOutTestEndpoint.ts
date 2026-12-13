@@ -11,35 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { webhooksOutTestEndpoint } from "../clients/webhooksOutTestEndpoint.js";
-import type {
-  WebhooksOutTestEndpointOptions,
-  WebhooksOutTestEndpointStatus200,
-  WebhooksOutTestEndpointStatus400,
-  WebhooksOutTestEndpointStatus401,
-  WebhooksOutTestEndpointStatus403,
-  WebhooksOutTestEndpointStatus404,
-  WebhooksOutTestEndpointStatus409,
-  WebhooksOutTestEndpointStatus422,
-} from "../models/WebhooksOutTestEndpoint.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { WebhookTestResult } from "../models/WebhookTestResult.js";
+
+type WebhooksOutTestEndpointOptions = {
+  body?: never;
+  path: {
+    endpoint_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const webhooksOutTestEndpointMutationKey = () =>
   [{ url: "/api/v1/webhooks-out/org/endpoints/:endpoint_id/test" }] as const;
 
 export function webhooksOutTestEndpointMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = webhooksOutTestEndpointMutationKey();
   return mutationOptions<
-    WebhooksOutTestEndpointStatus200,
+    WebhookTestResult,
     ResponseErrorConfig<
-      | WebhooksOutTestEndpointStatus400
-      | WebhooksOutTestEndpointStatus401
-      | WebhooksOutTestEndpointStatus403
-      | WebhooksOutTestEndpointStatus404
-      | WebhooksOutTestEndpointStatus409
-      | WebhooksOutTestEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutTestEndpointOptions,
     TContext
@@ -57,27 +58,31 @@ export function webhooksOutTestEndpointMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/webhooks-out/org/endpoints/{endpoint_id}/test`
  * @description Sends a signed `ping` event now and reports the receiver's answer. A failed test does not count towards automatic disabling.
  * @summary Send a test event
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id/test}
  */
 export function useWebhooksOutTestEndpoint<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WebhooksOutTestEndpointStatus200,
+      WebhookTestResult,
       ResponseErrorConfig<
-        | WebhooksOutTestEndpointStatus400
-        | WebhooksOutTestEndpointStatus401
-        | WebhooksOutTestEndpointStatus403
-        | WebhooksOutTestEndpointStatus404
-        | WebhooksOutTestEndpointStatus409
-        | WebhooksOutTestEndpointStatus422
+        ApiError | ApiError | ApiError | ApiError | ApiError | unknown
       >,
       WebhooksOutTestEndpointOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +94,18 @@ export function useWebhooksOutTestEndpoint<TContext>(
   const baseOptions = webhooksOutTestEndpointMutationOptions(
     config
   ) as UseMutationOptions<
-    WebhooksOutTestEndpointStatus200,
+    WebhookTestResult,
     ResponseErrorConfig<
-      | WebhooksOutTestEndpointStatus400
-      | WebhooksOutTestEndpointStatus401
-      | WebhooksOutTestEndpointStatus403
-      | WebhooksOutTestEndpointStatus404
-      | WebhooksOutTestEndpointStatus409
-      | WebhooksOutTestEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutTestEndpointOptions,
     TContext
   >;
 
   return useMutation<
-    WebhooksOutTestEndpointStatus200,
+    WebhookTestResult,
     ResponseErrorConfig<
-      | WebhooksOutTestEndpointStatus400
-      | WebhooksOutTestEndpointStatus401
-      | WebhooksOutTestEndpointStatus403
-      | WebhooksOutTestEndpointStatus404
-      | WebhooksOutTestEndpointStatus409
-      | WebhooksOutTestEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutTestEndpointOptions,
     TContext
@@ -122,14 +117,9 @@ export function useWebhooksOutTestEndpoint<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WebhooksOutTestEndpointStatus200,
+    WebhookTestResult,
     ResponseErrorConfig<
-      | WebhooksOutTestEndpointStatus400
-      | WebhooksOutTestEndpointStatus401
-      | WebhooksOutTestEndpointStatus403
-      | WebhooksOutTestEndpointStatus404
-      | WebhooksOutTestEndpointStatus409
-      | WebhooksOutTestEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ApiError | unknown
     >,
     WebhooksOutTestEndpointOptions,
     TContext

@@ -11,36 +11,46 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsSetCustomerNotes } from "../clients/bookingsSetCustomerNotes.js";
-import type {
-  BookingsSetCustomerNotesOptions,
-  BookingsSetCustomerNotesStatus200,
-  BookingsSetCustomerNotesStatus400,
-  BookingsSetCustomerNotesStatus401,
-  BookingsSetCustomerNotesStatus403,
-  BookingsSetCustomerNotesStatus404,
-  BookingsSetCustomerNotesStatus409,
-  BookingsSetCustomerNotesStatus422,
-  BookingsSetCustomerNotesStatus429,
-} from "../models/BookingsSetCustomerNotes.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCustomerNotes } from "../models/BookingCustomerNotes.js";
+import type { BookingCustomerNotesUpdate } from "../models/BookingCustomerNotesUpdate.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsSetCustomerNotesStatus429 = ApiError | ErrorMessage;
+
+type BookingsSetCustomerNotesOptions = {
+  body: BookingCustomerNotesUpdate;
+  path: {
+    customer_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const bookingsSetCustomerNotesMutationKey = () =>
   [{ url: "/api/v1/bookings/org/customers/:customer_id/notes" }] as const;
 
 export function bookingsSetCustomerNotesMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsSetCustomerNotesMutationKey();
   return mutationOptions<
-    BookingsSetCustomerNotesStatus200,
+    BookingCustomerNotes,
     ResponseErrorConfig<
-      | BookingsSetCustomerNotesStatus400
-      | BookingsSetCustomerNotesStatus401
-      | BookingsSetCustomerNotesStatus403
-      | BookingsSetCustomerNotesStatus404
-      | BookingsSetCustomerNotesStatus409
-      | BookingsSetCustomerNotesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsSetCustomerNotesStatus429
     >,
     BookingsSetCustomerNotesOptions,
@@ -60,28 +70,37 @@ export function bookingsSetCustomerNotesMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/bookings/org/customers/{customer_id}/notes`
  * @description Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute. Needs `bookings.notes.write` (owners, admins and members given the Customer notes role).
  * @summary Replace the business's private notes about a customer
- * {@link /api/v1/bookings/org/customers/:customer_id/notes}
  */
 export function useBookingsSetCustomerNotes<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsSetCustomerNotesStatus200,
+      BookingCustomerNotes,
       ResponseErrorConfig<
-        | BookingsSetCustomerNotesStatus400
-        | BookingsSetCustomerNotesStatus401
-        | BookingsSetCustomerNotesStatus403
-        | BookingsSetCustomerNotesStatus404
-        | BookingsSetCustomerNotesStatus409
-        | BookingsSetCustomerNotesStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | BookingsSetCustomerNotesStatus429
       >,
       BookingsSetCustomerNotesOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +112,14 @@ export function useBookingsSetCustomerNotes<TContext>(
   const baseOptions = bookingsSetCustomerNotesMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsSetCustomerNotesStatus200,
+    BookingCustomerNotes,
     ResponseErrorConfig<
-      | BookingsSetCustomerNotesStatus400
-      | BookingsSetCustomerNotesStatus401
-      | BookingsSetCustomerNotesStatus403
-      | BookingsSetCustomerNotesStatus404
-      | BookingsSetCustomerNotesStatus409
-      | BookingsSetCustomerNotesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsSetCustomerNotesStatus429
     >,
     BookingsSetCustomerNotesOptions,
@@ -108,14 +127,14 @@ export function useBookingsSetCustomerNotes<TContext>(
   >;
 
   return useMutation<
-    BookingsSetCustomerNotesStatus200,
+    BookingCustomerNotes,
     ResponseErrorConfig<
-      | BookingsSetCustomerNotesStatus400
-      | BookingsSetCustomerNotesStatus401
-      | BookingsSetCustomerNotesStatus403
-      | BookingsSetCustomerNotesStatus404
-      | BookingsSetCustomerNotesStatus409
-      | BookingsSetCustomerNotesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsSetCustomerNotesStatus429
     >,
     BookingsSetCustomerNotesOptions,
@@ -128,14 +147,14 @@ export function useBookingsSetCustomerNotes<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsSetCustomerNotesStatus200,
+    BookingCustomerNotes,
     ResponseErrorConfig<
-      | BookingsSetCustomerNotesStatus400
-      | BookingsSetCustomerNotesStatus401
-      | BookingsSetCustomerNotesStatus403
-      | BookingsSetCustomerNotesStatus404
-      | BookingsSetCustomerNotesStatus409
-      | BookingsSetCustomerNotesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsSetCustomerNotesStatus429
     >,
     BookingsSetCustomerNotesOptions,

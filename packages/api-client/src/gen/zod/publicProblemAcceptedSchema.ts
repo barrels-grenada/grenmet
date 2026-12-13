@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PublicProblemAccepted
+ */
 export const publicProblemAcceptedSchema = z.object({
+  /**
+   * Received
+   */
   received: z.boolean(),
 });

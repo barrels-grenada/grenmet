@@ -11,32 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsGetPassport } from "../clients/rewardsGetPassport.js";
-import type {
-  RewardsGetPassportStatus200,
-  RewardsGetPassportStatus401,
-  RewardsGetPassportStatus403,
-  RewardsGetPassportStatus422,
-} from "../models/RewardsGetPassport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PassportTrailPublic } from "../models/PassportTrailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsGetPassportStatus200 = PassportTrailPublic[];
 
 export const rewardsGetPassportQueryKey = () =>
   [{ url: "/api/v1/rewards/me/passport" }] as const;
 
-type RewardsGetPassportQueryKey = ReturnType<typeof rewardsGetPassportQueryKey>;
+export type RewardsGetPassportQueryKey = ReturnType<
+  typeof rewardsGetPassportQueryKey
+>;
 
 export function rewardsGetPassportQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = rewardsGetPassportQueryKey();
   return queryOptions<
     RewardsGetPassportStatus200,
-    ResponseErrorConfig<
-      | RewardsGetPassportStatus401
-      | RewardsGetPassportStatus403
-      | RewardsGetPassportStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     RewardsGetPassportStatus200,
     typeof queryKey
   >({
@@ -52,9 +53,9 @@ export function rewardsGetPassportQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/me/passport`
  * @description Trails with the stops the account has stamped, derived from check-ins.
  * @summary My passport
- * {@link /api/v1/rewards/me/passport}
  */
 export function useRewardsGetPassport<
   TData = RewardsGetPassportStatus200,
@@ -65,18 +66,23 @@ export function useRewardsGetPassport<
     query?: Partial<
       QueryObserverOptions<
         RewardsGetPassportStatus200,
-        ResponseErrorConfig<
-          | RewardsGetPassportStatus401
-          | RewardsGetPassportStatus403
-          | RewardsGetPassportStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,14 +99,8 @@ export function useRewardsGetPassport<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | RewardsGetPassportStatus401
-      | RewardsGetPassportStatus403
-      | RewardsGetPassportStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

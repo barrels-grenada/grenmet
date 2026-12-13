@@ -11,30 +11,55 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxproductsPreviewProduct } from "../clients/wxproductsPreviewProduct.js";
-import type {
-  WxproductsPreviewProductOptions,
-  WxproductsPreviewProductStatus200,
-  WxproductsPreviewProductStatus401,
-  WxproductsPreviewProductStatus403,
-  WxproductsPreviewProductStatus422,
-} from "../models/WxproductsPreviewProduct.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { LegacyProductPreview } from "../models/LegacyProductPreview.js";
+import type { OutlookProductPreview } from "../models/OutlookProductPreview.js";
+import type { ProductPreviewBody } from "../models/ProductPreviewBody.js";
+
+type WxproductsPreviewProductStatus200 =
+  | (OutlookProductPreview & {
+      kind: "outlook";
+    })
+  | (LegacyProductPreview & {
+      kind:
+        | "morning"
+        | "midday"
+        | "evening"
+        | "marine-forecast"
+        | "climate-bulletin"
+        | "cyclone"
+        | "marine"
+        | "flood"
+        | "thunderstorm"
+        | "wind"
+        | "heat"
+        | "dust"
+        | "coastal"
+        | "tsunami";
+    });
+
+type WxproductsPreviewProductOptions = {
+  body: ProductPreviewBody;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsPreviewProductMutationKey = () =>
   [{ url: "/api/v1/wxproducts/products/preview" }] as const;
 
 export function wxproductsPreviewProductMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxproductsPreviewProductMutationKey();
   return mutationOptions<
     WxproductsPreviewProductStatus200,
-    ResponseErrorConfig<
-      | WxproductsPreviewProductStatus401
-      | WxproductsPreviewProductStatus403
-      | WxproductsPreviewProductStatus422
-    >,
+    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
     WxproductsPreviewProductOptions,
     TContext
   >({
@@ -50,24 +75,29 @@ export function wxproductsPreviewProductMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxproducts/products/preview`
  * @description Normalizes the schedule and checks publication content without saving. Publication still requires review and revalidation.
  * @summary Validate and preview a weather product
- * {@link /api/v1/wxproducts/products/preview}
  */
 export function useWxproductsPreviewProduct<TContext>(
   options: {
     mutation?: UseMutationOptions<
       WxproductsPreviewProductStatus200,
-      ResponseErrorConfig<
-        | WxproductsPreviewProductStatus401
-        | WxproductsPreviewProductStatus403
-        | WxproductsPreviewProductStatus422
-      >,
+      ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
       WxproductsPreviewProductOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,22 +110,14 @@ export function useWxproductsPreviewProduct<TContext>(
     config
   ) as UseMutationOptions<
     WxproductsPreviewProductStatus200,
-    ResponseErrorConfig<
-      | WxproductsPreviewProductStatus401
-      | WxproductsPreviewProductStatus403
-      | WxproductsPreviewProductStatus422
-    >,
+    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
     WxproductsPreviewProductOptions,
     TContext
   >;
 
   return useMutation<
     WxproductsPreviewProductStatus200,
-    ResponseErrorConfig<
-      | WxproductsPreviewProductStatus401
-      | WxproductsPreviewProductStatus403
-      | WxproductsPreviewProductStatus422
-    >,
+    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
     WxproductsPreviewProductOptions,
     TContext
   >(
@@ -107,11 +129,7 @@ export function useWxproductsPreviewProduct<TContext>(
     queryClient
   ) as UseMutationResult<
     WxproductsPreviewProductStatus200,
-    ResponseErrorConfig<
-      | WxproductsPreviewProductStatus401
-      | WxproductsPreviewProductStatus403
-      | WxproductsPreviewProductStatus422
-    >,
+    ResponseErrorConfig<AuthoringError | AuthoringError | AuthoringError>,
     WxproductsPreviewProductOptions,
     TContext
   >;

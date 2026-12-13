@@ -4,33 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsAdminListOrganisersOptions,
-  EventsAdminListOrganisersResponses,
-} from "../models/EventsAdminListOrganisers.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseStaffOrganiserRow } from "../models/PaginatedResponseStaffOrganiserRow.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsAdminListOrganisersResponses = {
+  "200": PaginatedResponseStaffOrganiserRow;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/admin/organisers`
  * @description Organisers linked to an organisation, by name, optionally filtered by `q`.
  * @summary Find an organiser (staff)
- * {@link /api/v1/events/admin/organisers}
  */
 export function eventsAdminListOrganisers<ThrowOnError extends boolean = true>(
-  options: Options<EventsAdminListOrganisersOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        q?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EventsAdminListOrganisersResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsAdminListOrganisersResponses, ThrowOnError>
+  >(
+    apiClient<EventsAdminListOrganisersResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/admin/organisers",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EventsAdminListOrganisersResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

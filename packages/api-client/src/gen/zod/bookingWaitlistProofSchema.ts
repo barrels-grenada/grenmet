@@ -5,13 +5,19 @@
 
 import * as z from "zod";
 
-export const bookingWaitlistProofSchema = z
-  .object({
-    proof: z
-      .string()
-      .describe("Send as `email_proof` in the join request. Single use."),
-    expires_in_seconds: z
-      .int()
-      .describe("How long the proof can be used (15 minutes)."),
-  })
-  .describe("The exchanged code: the proof to send when joining.");
+/**
+ * BookingWaitlistProof
+ * The exchanged code: the proof to send when joining.
+ */
+export const bookingWaitlistProofSchema = z.object({
+  /**
+   * Proof
+   * Send as `email_proof` in the join request. Single use.
+   */
+  proof: z.string(),
+  /**
+   * Expires In Seconds
+   * How long the proof can be used (15 minutes).
+   */
+  expires_in_seconds: z.int(),
+});

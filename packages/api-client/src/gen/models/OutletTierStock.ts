@@ -7,9 +7,7 @@ import type { ListingCardPropertiesCurrencyEnum } from "./ListingCardPropertiesC
 
 export type OutletTierStock = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;

@@ -4,33 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialStartVisitOptions,
-  JanitorialStartVisitResponses,
-} from "../models/JanitorialStartVisit.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerVisit } from "../models/CleanerVisit.js";
+import type { VisitStart } from "../models/VisitStart.js";
+
+type JanitorialStartVisitResponses = {
+  "201": CleanerVisit;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/janitorial/me/visits`
  * @description Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409.
  * @summary Start an area visit
- * {@link /api/v1/janitorial/me/visits}
  */
 export function janitorialStartVisit<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialStartVisitOptions, ThrowOnError>
+  options: Options<
+    {
+      body: VisitStart;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialStartVisitResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<JanitorialStartVisitResponses, ThrowOnError>>(
+    apiClient<JanitorialStartVisitResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/janitorial/me/visits",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialStartVisitResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

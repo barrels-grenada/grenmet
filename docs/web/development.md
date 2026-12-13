@@ -286,7 +286,7 @@ rather than from this page. At the time of writing:
 | --- | --- | --- |
 | Biome | `"@biomejs/biome": "2.6.10"` | Exact; a new release can add or change rules. |
 | Ultracite | `ultracite: "8.2.1"` | Exact. `biome.jsonc` extends `ultracite/biome/core`, `/react` and `/next`, so a new Ultracite version changes the rule set. Ultracite 8.1 needs Biome 2.6.2 or newer. |
-| Kubb (API client generator) | `kubb`, `@kubb/adapter-oas` and `@kubb/parser-ts` at 5.18.0; `@kubb/plugin-fetch` 5.13.2, `@kubb/plugin-react-query` 5.9.1, `@kubb/plugin-ts` 5.4.2, `@kubb/plugin-zod` 5.8.3 | Exact, so `packages/api-client/src/gen/` only changes when a version is bumped on purpose. The plugins version independently of Kubb core, so each keeps its own number. |
+| Kubb (API client generator) | `kubb`, `@kubb/adapter-oas` and `@kubb/parser-ts` at 5.41.5; `@kubb/plugin-fetch` 6.8.4, `@kubb/plugin-react-query` 5.14.12, `@kubb/plugin-ts` 6.0.14, `@kubb/plugin-zod` 5.14.2 | Exact, so `packages/api-client/src/gen/` only changes when a version is bumped on purpose. The plugins version independently of Kubb core, so each keeps its own number. |
 
 Biome must stay at 2.6 or newer: `biome.jsonc` has a top-level `yaml` key (YAML
 formatting is switched off), which older Biome versions reject.

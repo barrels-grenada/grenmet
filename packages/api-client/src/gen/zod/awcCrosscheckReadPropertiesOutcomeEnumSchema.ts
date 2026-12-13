@@ -5,8 +5,12 @@
 
 import * as z from "zod";
 
-export const awcCrosscheckReadPropertiesOutcomeEnumSchema = z
-  .enum(["match", "mismatch", "missing_gms", "missing_awc"])
-  .describe(
-    "match, mismatch, missing_gms (no observer METAR) or missing_awc (no AWC report)."
-  );
+/**
+ * match, mismatch, missing_gms (no observer METAR) or missing_awc (no AWC report).
+ */
+export const awcCrosscheckReadPropertiesOutcomeEnumSchema = z.enum([
+  "match",
+  "mismatch",
+  "missing_gms",
+  "missing_awc",
+]);

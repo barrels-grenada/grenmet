@@ -8,20 +8,28 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { routeViewSchema } from "./routeViewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Transportspec
+ */
 export const transportSpecStatus200Schema = z.array(routeViewSchema);
 
-export const transportSpecStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportSpecStatus401Schema = apiErrorSchema;
 
-export const transportSpecStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportSpecStatus403Schema = apiErrorSchema;
 
-export const transportSpecStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const transportSpecStatus422Schema = validationErrorResponseSchema;
 
 export const transportSpecResponseSchema = transportSpecStatus200Schema;
 

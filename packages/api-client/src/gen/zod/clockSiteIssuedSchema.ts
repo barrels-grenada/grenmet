@@ -5,13 +5,33 @@
 
 import * as z from "zod";
 
-export const clockSiteIssuedSchema = z
-  .object({
-    id: z.uuid(),
-    department_id: z.string(),
-    name: z.string(),
-    is_active: z.boolean(),
-    created_at: z.iso.datetime(),
-    token: z.string(),
-  })
-  .describe("Returned only when a site is created or its token rotated.");
+/**
+ * ClockSiteIssued
+ * Returned only when a site is created or its token rotated.
+ */
+export const clockSiteIssuedSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Department Id
+   */
+  department_id: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Is Active
+   */
+  is_active: z.boolean(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Token
+   */
+  token: z.string(),
+});

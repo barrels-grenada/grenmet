@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * CaseSourcePublic
+ */
 export const caseSourcePublicSchema = z.object({
+  /**
+   * Kind
+   */
   kind: z.string(),
+  /**
+   * Id
+   */
   id: z.string(),
-  title: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Title
+   */
+  title: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Available
+   */
   available: z.boolean().optional().default(false),
 });

@@ -4,35 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListAdminApiKeysOptions,
-  OrganisationsListAdminApiKeysResponses,
-} from "../models/OrganisationsListAdminApiKeys.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyListPublic } from "../models/ApiKeyListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListAdminApiKeysResponses = {
+  "200": ApiKeyListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/admin/api-keys`
  * @description Control plane, superuser only. Filter with `organisation_id`. Never returns secrets.
  * @summary List API keys across organisations
- * {@link /api/v1/organisations/admin/api-keys}
  */
 export function organisationsListAdminApiKeys<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsListAdminApiKeysOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<OrganisationsListAdminApiKeysResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsListAdminApiKeysResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsListAdminApiKeysResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/admin/api-keys",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsListAdminApiKeysResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

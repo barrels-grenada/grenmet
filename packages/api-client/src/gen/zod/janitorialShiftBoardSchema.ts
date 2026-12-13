@@ -8,8 +8,20 @@ import { janitorialShiftAssignmentSchema } from "./janitorialShiftAssignmentSche
 import { janitorialShiftPatternSchema } from "./janitorialShiftPatternSchema.js";
 import { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 
+/**
+ * JanitorialShiftBoard
+ */
 export const janitorialShiftBoardSchema = z.object({
+  /**
+   * Patterns
+   */
   patterns: z.array(janitorialShiftPatternSchema),
+  /**
+   * Zones
+   */
   zones: z.array(janitorialZoneSchema),
+  /**
+   * Assignments
+   */
   assignments: z.array(janitorialShiftAssignmentSchema),
 });

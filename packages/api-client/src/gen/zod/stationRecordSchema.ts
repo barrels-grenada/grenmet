@@ -7,25 +7,44 @@ import * as z from "zod";
 import { stationCreatePropertiesSourceKindEnumSchema } from "./stationCreatePropertiesSourceKindEnumSchema.js";
 import { stationRecordPropertiesScheduleEnumSchema } from "./stationRecordPropertiesScheduleEnumSchema.js";
 
-export const stationRecordSchema = z
-  .object({
-    station_id: z.string(),
-    name: z.union([z.string(), z.null()]).optional(),
-    wigos_id: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe("WIGOS identifier, for example 0-20000-0-78958."),
-    source_kind: stationCreatePropertiesSourceKindEnumSchema,
-    schedule: stationRecordPropertiesScheduleEnumSchema.describe(
-      "Derived publish schedule: `manual` (all 24 hours), `hybrid` (some hours) or `automatic`."
-    ),
-    manual_hours_utc: z
-      .array(z.int())
-      .describe(
-        "UTC hours (0-23) the observer publishes; empty for automatic."
-      ),
-    active: z.boolean(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime(),
-  })
-  .describe("One station in the observation station registry (ADR-0032).");
+/**
+ * StationRecord
+ * One station in the observation station registry (ADR-0032).
+ */
+export const stationRecordSchema = z.object({
+  /**
+   * Station Id
+   */
+  station_id: z.string(),
+  /**
+   * Name
+   */
+  name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Wigos Id
+   * WIGOS identifier, for example 0-20000-0-78958.
+   */
+  wigos_id: z.union([z.string(), z.null().nullable()]).optional(),
+  source_kind: stationCreatePropertiesSourceKindEnumSchema,
+  /**
+   * Derived publish schedule: `manual` (all 24 hours), `hybrid` (some hours) or `automatic`.
+   */
+  schedule: stationRecordPropertiesScheduleEnumSchema,
+  /**
+   * Manual Hours Utc
+   * UTC hours (0-23) the observer publishes; empty for automatic.
+   */
+  manual_hours_utc: z.array(z.int()),
+  /**
+   * Active
+   */
+  active: z.boolean(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+});

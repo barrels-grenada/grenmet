@@ -5,7 +5,6 @@
 
 /**
  * @description An app in the registry that an entitlement can be set for.
- * @type object
  */
 export type AppOptionPublic = {
   key: string;

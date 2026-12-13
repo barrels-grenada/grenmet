@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * WarningStatus
+ */
 export const warningStatusSchema = z.enum([
   "draft",
   "checked",

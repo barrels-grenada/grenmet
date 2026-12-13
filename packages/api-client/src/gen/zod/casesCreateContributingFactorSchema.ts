@@ -9,43 +9,68 @@ import { contributingFactorCreateSchema } from "./contributingFactorCreateSchema
 import { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesCreateContributingFactorPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesCreateContributingFactorHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ContributingFactorPublic
+ * A factor on the programme's list. Before anything is written, the list shows
+ * the starting suggestions: they have no ``id``, cannot be chosen, and carry
+ * ``is_default_suggestion`` true. Writing any factor or investigation stores them.
+ */
 export const casesCreateContributingFactorStatus201Schema =
-  contributingFactorPublicSchema.describe(
-    "A factor on the programme's list. Before anything is written, the list shows\nthe starting suggestions: they have no ``id``, cannot be chosen, and carry\n``is_default_suggestion`` true. Writing any factor or investigation stores them."
-  );
+  contributingFactorPublicSchema;
 
-export const casesCreateContributingFactorStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesCreateContributingFactorStatus400Schema = apiErrorSchema;
 
-export const casesCreateContributingFactorStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesCreateContributingFactorStatus401Schema = apiErrorSchema;
 
-export const casesCreateContributingFactorStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesCreateContributingFactorStatus403Schema = apiErrorSchema;
 
-export const casesCreateContributingFactorStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesCreateContributingFactorStatus404Schema = apiErrorSchema;
 
-export const casesCreateContributingFactorStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesCreateContributingFactorStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const casesCreateContributingFactorStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const casesCreateContributingFactorResponseSchema =
   casesCreateContributingFactorStatus201Schema;
@@ -59,22 +84,17 @@ export const casesCreateContributingFactorErrorSchema = z.union([
   casesCreateContributingFactorStatus422Schema,
 ]);
 
+/**
+ * ContributingFactorCreate
+ */
 export const casesCreateContributingFactorBodySchema =
   contributingFactorCreateSchema;
 
 export const casesCreateContributingFactorPathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesCreateContributingFactorPathProgrammeSchema,
 });
 
 export const casesCreateContributingFactorHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesCreateContributingFactorHeaderXBarrelsOrganisationSchema,
 });

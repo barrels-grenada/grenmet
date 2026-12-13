@@ -5,9 +5,7 @@
 
 export type MarineRow = {
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   time: string;
   /**

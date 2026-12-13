@@ -8,11 +8,32 @@ import { transmissionActionSchema } from "./transmissionActionSchema.js";
 import { transmissionChannelSchema } from "./transmissionChannelSchema.js";
 import { transmissionResultSchema } from "./transmissionResultSchema.js";
 
+/**
+ * TransmissionPublic
+ */
 export const transmissionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * TransmissionAction
+   */
   action: transmissionActionSchema,
+  /**
+   * TransmissionChannel
+   */
   channel: transmissionChannelSchema,
+  /**
+   * Sent At
+   */
   sent_at: z.iso.datetime(),
+  /**
+   * TransmissionResult
+   */
   result: transmissionResultSchema,
-  detail: z.union([z.string(), z.null()]),
+  /**
+   * Detail
+   */
+  detail: z.union([z.string(), z.null().nullable()]),
 });

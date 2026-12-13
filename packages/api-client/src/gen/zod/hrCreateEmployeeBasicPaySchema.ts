@@ -9,33 +9,48 @@ import { employeeBasicPayCreateSchema } from "./employeeBasicPayCreateSchema.js"
 import { employeeBasicPayPublicSchema } from "./employeeBasicPayPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * EmployeeBasicPayPublic
+ */
 export const hrCreateEmployeeBasicPayStatus201Schema =
   employeeBasicPayPublicSchema;
 
-export const hrCreateEmployeeBasicPayStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeBasicPayStatus400Schema = apiErrorSchema;
 
-export const hrCreateEmployeeBasicPayStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeBasicPayStatus401Schema = apiErrorSchema;
 
-export const hrCreateEmployeeBasicPayStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeBasicPayStatus403Schema = apiErrorSchema;
 
-export const hrCreateEmployeeBasicPayStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeBasicPayStatus404Schema = apiErrorSchema;
 
-export const hrCreateEmployeeBasicPayStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeBasicPayStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateEmployeeBasicPayStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateEmployeeBasicPayResponseSchema =
   hrCreateEmployeeBasicPayStatus201Schema;
@@ -49,4 +64,7 @@ export const hrCreateEmployeeBasicPayErrorSchema = z.union([
   hrCreateEmployeeBasicPayStatus422Schema,
 ]);
 
+/**
+ * EmployeeBasicPayCreate
+ */
 export const hrCreateEmployeeBasicPayBodySchema = employeeBasicPayCreateSchema;

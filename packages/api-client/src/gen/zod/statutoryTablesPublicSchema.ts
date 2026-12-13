@@ -8,8 +8,20 @@ import { deductionTypePublicSchema } from "./deductionTypePublicSchema.js";
 import { socialInsuranceSchemePublicSchema } from "./socialInsuranceSchemePublicSchema.js";
 import { taxTablePublicSchema } from "./taxTablePublicSchema.js";
 
+/**
+ * StatutoryTablesPublic
+ */
 export const statutoryTablesPublicSchema = z.object({
+  /**
+   * Tax Tables
+   */
   tax_tables: z.array(taxTablePublicSchema),
+  /**
+   * Social Insurance
+   */
   social_insurance: z.array(socialInsuranceSchemePublicSchema),
+  /**
+   * Deduction Types
+   */
   deduction_types: z.array(deductionTypePublicSchema),
 });

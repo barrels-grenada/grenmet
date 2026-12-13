@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsGrantMemberRole } from "../clients/organisationsGrantMemberRole.js";
-import type {
-  OrganisationsGrantMemberRoleOptions,
-  OrganisationsGrantMemberRoleStatus201,
-  OrganisationsGrantMemberRoleStatus400,
-  OrganisationsGrantMemberRoleStatus401,
-  OrganisationsGrantMemberRoleStatus403,
-  OrganisationsGrantMemberRoleStatus404,
-  OrganisationsGrantMemberRoleStatus409,
-  OrganisationsGrantMemberRoleStatus422,
-} from "../models/OrganisationsGrantMemberRole.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MembershipGrantCreate } from "../models/MembershipGrantCreate.js";
+import type { MembershipGrantPublic } from "../models/MembershipGrantPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsGrantMemberRoleOptions = {
+  body: MembershipGrantCreate;
+  path: {
+    membership_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const organisationsGrantMemberRoleMutationKey = () =>
   [{ url: "/api/v1/organisations/org/members/:membership_id/grants" }] as const;
 
 export function organisationsGrantMemberRoleMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsGrantMemberRoleMutationKey();
   return mutationOptions<
-    OrganisationsGrantMemberRoleStatus201,
+    MembershipGrantPublic,
     ResponseErrorConfig<
-      | OrganisationsGrantMemberRoleStatus400
-      | OrganisationsGrantMemberRoleStatus401
-      | OrganisationsGrantMemberRoleStatus403
-      | OrganisationsGrantMemberRoleStatus404
-      | OrganisationsGrantMemberRoleStatus409
-      | OrganisationsGrantMemberRoleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsGrantMemberRoleOptions,
     TContext
@@ -58,27 +66,36 @@ export function organisationsGrantMemberRoleMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/organisations/org/members/{membership_id}/grants`
  * @description You must hold every permission in the bundle and its product's team-manage permission, you cannot change your own roles (403), and the grant cannot outlast your own access (422). `expires_at` is UTC and must be in the future. 409 when the member already holds the role or another request changed it at the same time.
  * @summary Grant a role bundle to a member
- * {@link /api/v1/organisations/org/members/:membership_id/grants}
  */
 export function useOrganisationsGrantMemberRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsGrantMemberRoleStatus201,
+      MembershipGrantPublic,
       ResponseErrorConfig<
-        | OrganisationsGrantMemberRoleStatus400
-        | OrganisationsGrantMemberRoleStatus401
-        | OrganisationsGrantMemberRoleStatus403
-        | OrganisationsGrantMemberRoleStatus404
-        | OrganisationsGrantMemberRoleStatus409
-        | OrganisationsGrantMemberRoleStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OrganisationsGrantMemberRoleOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useOrganisationsGrantMemberRole<TContext>(
   const baseOptions = organisationsGrantMemberRoleMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsGrantMemberRoleStatus201,
+    MembershipGrantPublic,
     ResponseErrorConfig<
-      | OrganisationsGrantMemberRoleStatus400
-      | OrganisationsGrantMemberRoleStatus401
-      | OrganisationsGrantMemberRoleStatus403
-      | OrganisationsGrantMemberRoleStatus404
-      | OrganisationsGrantMemberRoleStatus409
-      | OrganisationsGrantMemberRoleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsGrantMemberRoleOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsGrantMemberRoleStatus201,
+    MembershipGrantPublic,
     ResponseErrorConfig<
-      | OrganisationsGrantMemberRoleStatus400
-      | OrganisationsGrantMemberRoleStatus401
-      | OrganisationsGrantMemberRoleStatus403
-      | OrganisationsGrantMemberRoleStatus404
-      | OrganisationsGrantMemberRoleStatus409
-      | OrganisationsGrantMemberRoleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsGrantMemberRoleOptions,
     TContext
@@ -123,14 +140,14 @@ export function useOrganisationsGrantMemberRole<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsGrantMemberRoleStatus201,
+    MembershipGrantPublic,
     ResponseErrorConfig<
-      | OrganisationsGrantMemberRoleStatus400
-      | OrganisationsGrantMemberRoleStatus401
-      | OrganisationsGrantMemberRoleStatus403
-      | OrganisationsGrantMemberRoleStatus404
-      | OrganisationsGrantMemberRoleStatus409
-      | OrganisationsGrantMemberRoleStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsGrantMemberRoleOptions,
     TContext

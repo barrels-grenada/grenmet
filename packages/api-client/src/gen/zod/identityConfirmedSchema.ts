@@ -5,8 +5,13 @@
 
 import * as z from "zod";
 
-export const identityConfirmedSchema = z
-  .object({
-    expires_at: z.iso.datetime(),
-  })
-  .describe("This session is confirmed until ``expires_at``.");
+/**
+ * IdentityConfirmed
+ * This session is confirmed until ``expires_at``.
+ */
+export const identityConfirmedSchema = z.object({
+  /**
+   * Expires At
+   */
+  expires_at: z.iso.datetime(),
+});

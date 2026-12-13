@@ -4,33 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrDeleteDepartmentRuleSetOptions,
-  HrDeleteDepartmentRuleSetResponses,
-} from "../models/HrDeleteDepartmentRuleSet.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteDepartmentRuleSetResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/hr/rosters/departments/{department_id}/rule-set`
  * @description Remove the department's own rule set so the organisation default applies again. Requires roster.rules.manage within the department scope.
  * @summary Return a department to the organisation's roster rules
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-set}
  */
 export function hrDeleteDepartmentRuleSet<ThrowOnError extends boolean = true>(
-  options: Options<HrDeleteDepartmentRuleSetOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        department_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrDeleteDepartmentRuleSetResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrDeleteDepartmentRuleSetResponses, ThrowOnError>
+  >(
+    apiClient<HrDeleteDepartmentRuleSetResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/hr/rosters/departments/{department_id}/rule-set",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrDeleteDepartmentRuleSetResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

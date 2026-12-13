@@ -4,7 +4,6 @@
  */
 
 /**
- * @description
  * Format: `binary`
  */
 export type BinaryFile = Blob;

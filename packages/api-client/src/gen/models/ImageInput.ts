@@ -9,46 +9,37 @@ import type { JsonValue } from "./JsonValue.js";
 export type ImageInput = {
   /**
    * @default 'legacy_unknown'
-   * @type string | undefined
    */
   time_basis?: ImageInputPropertiesTimeBasisEnum;
   raw_metadata?: {
     [key: string]: JsonValue;
   };
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   run_id: string;
   /**
    * @minLength 1
    * @maxLength 1500
-   * @type string
    */
   storage_path: string;
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   name: string;
   /**
    * @minLength 1
    * @maxLength 3000
-   * @type string
    */
   image_url: string;
   /**
    * @minLength 1
    * @maxLength 128
-   * @type string
    */
   checksum: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   fetched_at: string;
   observation_time?: string | null;

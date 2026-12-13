@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { billingListAppSubscriptions } from "../clients/billingListAppSubscriptions.js";
-import type {
-  BillingListAppSubscriptionsOptions,
-  BillingListAppSubscriptionsStatus200,
-  BillingListAppSubscriptionsStatus400,
-  BillingListAppSubscriptionsStatus401,
-  BillingListAppSubscriptionsStatus403,
-  BillingListAppSubscriptionsStatus404,
-  BillingListAppSubscriptionsStatus422,
-} from "../models/BillingListAppSubscriptions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppSubscriptionListPublic } from "../models/AppSubscriptionListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const billingListAppSubscriptionsQueryKey = () =>
-  [{ url: "/api/v1/billing/org/subscriptions" }] as const;
+type BillingListAppSubscriptionsOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type BillingListAppSubscriptionsQueryKey = ReturnType<
+export const billingListAppSubscriptionsQueryKey = ({
+  headers,
+}: Omit<BillingListAppSubscriptionsOptions, "headers"> & {
+  headers?: BillingListAppSubscriptionsOptions["headers"];
+} = {}) => [{ url: "/api/v1/billing/org/subscriptions" }] as const;
+
+export type BillingListAppSubscriptionsQueryKey = ReturnType<
   typeof billingListAppSubscriptionsQueryKey
 >;
 
 export function billingListAppSubscriptionsQueryOptions(
   { headers }: BillingListAppSubscriptionsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = billingListAppSubscriptionsQueryKey();
+  const queryKey = billingListAppSubscriptionsQueryKey({ headers });
   return queryOptions<
-    BillingListAppSubscriptionsStatus200,
+    AppSubscriptionListPublic,
     ResponseErrorConfig<
-      | BillingListAppSubscriptionsStatus400
-      | BillingListAppSubscriptionsStatus401
-      | BillingListAppSubscriptionsStatus403
-      | BillingListAppSubscriptionsStatus404
-      | BillingListAppSubscriptionsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BillingListAppSubscriptionsStatus200,
+    AppSubscriptionListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function billingListAppSubscriptionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/billing/org/subscriptions`
  * @description Barrels app subscriptions of the organisation the request acts for, newest first, with each plan's amount in XCD minor units (ADR-0065). Organisation admins and owners only, signed in with an account or the bookings studio session. Needs no app entitlement: the plan screen is how it is bought. `purchasable` lists the plans a checkout can start for now.
  * @summary List the organisation's app subscriptions
- * {@link /api/v1/billing/org/subscriptions}
  */
 export function useBillingListAppSubscriptions<
-  TData = BillingListAppSubscriptionsStatus200,
-  TQueryData = BillingListAppSubscriptionsStatus200,
+  TData = AppSubscriptionListPublic,
+  TQueryData = AppSubscriptionListPublic,
   TQueryKey extends QueryKey = BillingListAppSubscriptionsQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useBillingListAppSubscriptions<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BillingListAppSubscriptionsStatus200,
+        AppSubscriptionListPublic,
         ResponseErrorConfig<
-          | BillingListAppSubscriptionsStatus400
-          | BillingListAppSubscriptionsStatus401
-          | BillingListAppSubscriptionsStatus403
-          | BillingListAppSubscriptionsStatus404
-          | BillingListAppSubscriptionsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useBillingListAppSubscriptions<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useBillingListAppSubscriptions<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? billingListAppSubscriptionsQueryKey();
+    resolvedOptions?.queryKey ??
+    billingListAppSubscriptionsQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useBillingListAppSubscriptions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BillingListAppSubscriptionsStatus400
-      | BillingListAppSubscriptionsStatus401
-      | BillingListAppSubscriptionsStatus403
-      | BillingListAppSubscriptionsStatus404
-      | BillingListAppSubscriptionsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

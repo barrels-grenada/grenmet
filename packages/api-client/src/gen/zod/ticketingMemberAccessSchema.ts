@@ -7,21 +7,44 @@ import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 import { ticketingAccessSchema } from "./ticketingAccessSchema.js";
 
-export const ticketingMemberAccessSchema = z
-  .object({
-    membership_id: z.string(),
-    user_id: z.uuid(),
-    email: z.string(),
-    full_name: z.string(),
-    role: membershipRoleSchema,
-    access: ticketingAccessSchema.describe(
-      "The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access."
-    ),
-    full_access: z
-      .boolean()
-      .describe("True for owners and admins, who need no Printix bundle."),
-    can_sign_in: z
-      .boolean()
-      .describe("True when the account may sign in to the Printix app now."),
-  })
-  .describe("One member of an organisation and what they can do in Printix.");
+/**
+ * TicketingMemberAccess
+ * One member of an organisation and what they can do in Printix.
+ */
+export const ticketingMemberAccessSchema = z.object({
+  /**
+   * Membership Id
+   */
+  membership_id: z.string(),
+  /**
+   * User Id
+   */
+  user_id: z.uuid(),
+  /**
+   * Email
+   */
+  email: z.string(),
+  /**
+   * Full Name
+   */
+  full_name: z.string(),
+  /**
+   * MembershipRole
+   */
+  role: membershipRoleSchema,
+  /**
+   * TicketingAccess
+   * The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access.
+   */
+  access: ticketingAccessSchema,
+  /**
+   * Full Access
+   * True for owners and admins, who need no Printix bundle.
+   */
+  full_access: z.boolean(),
+  /**
+   * Can Sign In
+   * True when the account may sign in to the Printix app now.
+   */
+  can_sign_in: z.boolean(),
+});

@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ArchiveBulletin
+ */
 export const archiveBulletinSchema = z.object({
+  /**
+   * Edition Id
+   */
   edition_id: z.string(),
+  /**
+   * Text
+   */
   text: z.string(),
 });

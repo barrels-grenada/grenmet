@@ -6,13 +6,11 @@
 export type TransportStopInput = {
   /**
    * @pattern ^[A-Z0-9][A-Z0-9-]{0,31}$
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   landmark?: string | null;
@@ -20,7 +18,6 @@ export type TransportStopInput = {
   longitude?: number | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   active?: boolean;
 };

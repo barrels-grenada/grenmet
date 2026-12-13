@@ -11,13 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { subscriptionsNotifyWhenAppOpens } from "../clients/subscriptionsNotifyWhenAppOpens.js";
-import type {
-  SubscriptionsNotifyWhenAppOpensOptions,
-  SubscriptionsNotifyWhenAppOpensStatus202,
-  SubscriptionsNotifyWhenAppOpensStatus400,
-  SubscriptionsNotifyWhenAppOpensStatus404,
-  SubscriptionsNotifyWhenAppOpensStatus422,
-} from "../models/SubscriptionsNotifyWhenAppOpens.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SiteSubscribeRequest } from "../models/SiteSubscribeRequest.js";
+import type { SubscribeAccepted } from "../models/SubscribeAccepted.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsNotifyWhenAppOpensOptions = {
+  body: SiteSubscribeRequest;
+  path: {
+    app_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const subscriptionsNotifyWhenAppOpensMutationKey = () =>
   [{ url: "/api/v1/subscriptions/public/apps/:app_id/notify" }] as const;
@@ -26,17 +32,16 @@ export function subscriptionsNotifyWhenAppOpensMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = subscriptionsNotifyWhenAppOpensMutationKey();
   return mutationOptions<
-    SubscriptionsNotifyWhenAppOpensStatus202,
-    ResponseErrorConfig<
-      | SubscriptionsNotifyWhenAppOpensStatus400
-      | SubscriptionsNotifyWhenAppOpensStatus404
-      | SubscriptionsNotifyWhenAppOpensStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     SubscriptionsNotifyWhenAppOpensOptions,
     TContext
   >({
@@ -53,24 +58,29 @@ export function subscriptionsNotifyWhenAppOpensMutationOptions<
 }
 
 /**
+ * `POST /api/v1/subscriptions/public/apps/{app_id}/notify`
  * @description Starts a double opt-in sign-up to the notify list of one coming-soon Barrels app and emails a confirmation link. Only apps the catalogue marks coming soon are accepted: a live, hidden or unknown `app_id` gets 404. Applies the store's Turnstile policy. The reply is identical whether or not the address is already known, suppressed or over its sign-up cap.
  * @summary Notify me when a coming-soon app opens
- * {@link /api/v1/subscriptions/public/apps/:app_id/notify}
  */
 export function useSubscriptionsNotifyWhenAppOpens<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      SubscriptionsNotifyWhenAppOpensStatus202,
-      ResponseErrorConfig<
-        | SubscriptionsNotifyWhenAppOpensStatus400
-        | SubscriptionsNotifyWhenAppOpensStatus404
-        | SubscriptionsNotifyWhenAppOpensStatus422
-      >,
+      SubscribeAccepted,
+      ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
       SubscriptionsNotifyWhenAppOpensOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,23 +92,15 @@ export function useSubscriptionsNotifyWhenAppOpens<TContext>(
   const baseOptions = subscriptionsNotifyWhenAppOpensMutationOptions(
     config
   ) as UseMutationOptions<
-    SubscriptionsNotifyWhenAppOpensStatus202,
-    ResponseErrorConfig<
-      | SubscriptionsNotifyWhenAppOpensStatus400
-      | SubscriptionsNotifyWhenAppOpensStatus404
-      | SubscriptionsNotifyWhenAppOpensStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     SubscriptionsNotifyWhenAppOpensOptions,
     TContext
   >;
 
   return useMutation<
-    SubscriptionsNotifyWhenAppOpensStatus202,
-    ResponseErrorConfig<
-      | SubscriptionsNotifyWhenAppOpensStatus400
-      | SubscriptionsNotifyWhenAppOpensStatus404
-      | SubscriptionsNotifyWhenAppOpensStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     SubscriptionsNotifyWhenAppOpensOptions,
     TContext
   >(
@@ -109,12 +111,8 @@ export function useSubscriptionsNotifyWhenAppOpens<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    SubscriptionsNotifyWhenAppOpensStatus202,
-    ResponseErrorConfig<
-      | SubscriptionsNotifyWhenAppOpensStatus400
-      | SubscriptionsNotifyWhenAppOpensStatus404
-      | SubscriptionsNotifyWhenAppOpensStatus422
-    >,
+    SubscribeAccepted,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     SubscriptionsNotifyWhenAppOpensOptions,
     TContext
   >;

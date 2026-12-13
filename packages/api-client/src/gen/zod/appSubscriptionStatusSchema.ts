@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * AppSubscriptionStatus
+ */
 export const appSubscriptionStatusSchema = z.enum([
   "incomplete",
   "active",

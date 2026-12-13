@@ -10,13 +10,10 @@ import type { AdminPersonRoleLink } from "./AdminPersonRoleLink.js";
 
 /**
  * @description One person with the plain role links and live assignments behind role_names.
- * @type object
  */
 export type AdminPersonDetail = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   full_name: string;
@@ -26,9 +23,7 @@ export type AdminPersonDetail = {
   organisations?: AdminPersonOrganisation[];
   role_names?: string[];
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   last_login_at?: string | null;

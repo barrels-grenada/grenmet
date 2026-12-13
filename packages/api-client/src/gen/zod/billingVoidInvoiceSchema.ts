@@ -9,30 +9,45 @@ import { invoiceDetailPublicSchema } from "./invoiceDetailPublicSchema.js";
 import { invoiceVoidSchema } from "./invoiceVoidSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Invoice Id
+ */
 export const billingVoidInvoicePathInvoiceIdSchema = z.uuid();
 
+/**
+ * InvoiceDetailPublic
+ */
 export const billingVoidInvoiceStatus200Schema = invoiceDetailPublicSchema;
 
-export const billingVoidInvoiceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingVoidInvoiceStatus401Schema = apiErrorSchema;
 
-export const billingVoidInvoiceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingVoidInvoiceStatus403Schema = apiErrorSchema;
 
-export const billingVoidInvoiceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingVoidInvoiceStatus404Schema = apiErrorSchema;
 
-export const billingVoidInvoiceStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingVoidInvoiceStatus409Schema = apiErrorSchema;
 
-export const billingVoidInvoiceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const billingVoidInvoiceStatus422Schema = validationErrorResponseSchema;
 
 export const billingVoidInvoiceResponseSchema =
   billingVoidInvoiceStatus200Schema;
@@ -45,8 +60,11 @@ export const billingVoidInvoiceErrorSchema = z.union([
   billingVoidInvoiceStatus422Schema,
 ]);
 
+/**
+ * InvoiceVoid
+ */
 export const billingVoidInvoiceBodySchema = invoiceVoidSchema;
 
 export const billingVoidInvoicePathSchema = z.object({
-  invoice_id: z.uuid(),
+  invoice_id: billingVoidInvoicePathInvoiceIdSchema,
 });

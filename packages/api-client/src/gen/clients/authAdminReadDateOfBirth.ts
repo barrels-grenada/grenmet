@@ -4,31 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminReadDateOfBirthOptions,
-  AuthAdminReadDateOfBirthResponses,
-} from "../models/AuthAdminReadDateOfBirth.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DateOfBirthStaffView } from "../models/DateOfBirthStaffView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminReadDateOfBirthResponses = {
+  "200": DateOfBirthStaffView;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/auth/admin/people/{user_id}/date-of-birth`
  * @description Needs the `user.date_of_birth.read` permission and a fresh step-up sign-in. Each view is audited, without the date. Not available for the caller's own account, an erased account or a superuser (unless the caller is one). At most 20 a minute (429).
  * @summary View a person's date of birth (support)
- * {@link /api/v1/auth/admin/people/:user_id/date-of-birth}
  */
 export function authAdminReadDateOfBirth<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminReadDateOfBirthOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminReadDateOfBirthResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminReadDateOfBirthResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminReadDateOfBirthResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/admin/people/{user_id}/date-of-birth",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAdminReadDateOfBirthResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

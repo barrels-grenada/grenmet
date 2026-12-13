@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsStartWipayTestCheckoutOptions,
-  PaymentsStartWipayTestCheckoutResponses,
-} from "../models/PaymentsStartWipayTestCheckout.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentCheckoutPublic } from "../models/PaymentCheckoutPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsStartWipayTestCheckoutResponses = {
+  "201": PaymentCheckoutPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/payments/org/merchant-accounts/wipay/test-checkout`
  * @description Creates a sandbox checkout of 1.00 XCD with no booking or customer. Its verified success records the sandbox proof that live approval needs. The account must be set to sandbox and enabled.
  * @summary Start the business's WiPay sandbox test checkout
- * {@link /api/v1/payments/org/merchant-accounts/wipay/test-checkout}
  */
 export function paymentsStartWipayTestCheckout<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<PaymentsStartWipayTestCheckoutOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<PaymentsStartWipayTestCheckoutResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsStartWipayTestCheckoutResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsStartWipayTestCheckoutResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/org/merchant-accounts/wipay/test-checkout",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsStartWipayTestCheckoutResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

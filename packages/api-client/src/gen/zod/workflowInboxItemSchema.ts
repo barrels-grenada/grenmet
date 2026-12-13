@@ -6,19 +6,64 @@
 import * as z from "zod";
 import { workflowTypeSchema } from "./workflowTypeSchema.js";
 
+/**
+ * WorkflowInboxItem
+ */
 export const workflowInboxItemSchema = z.object({
+  /**
+   * Instance Id
+   */
   instance_id: z.uuid(),
+  /**
+   * WorkflowType
+   */
   workflow_type: workflowTypeSchema,
+  /**
+   * Entity Type
+   */
   entity_type: z.string(),
+  /**
+   * Entity Id
+   */
   entity_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Requested By User Id
+   */
   requested_by_user_id: z.uuid(),
-  requester_name: z.union([z.string(), z.null()]).optional(),
-  submitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Requester Name
+   */
+  requester_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Submitted At
+   */
+  submitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Current Step Order
+   */
   current_step_order: z.int(),
+  /**
+   * Step Is Named
+   */
   step_is_named: z.boolean(),
-  step_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Step Id
+   */
+  step_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Is Required
+   */
   is_required: z.boolean().optional().default(true),
+  /**
+   * Purpose
+   */
   purpose: z.string().optional().default("APPROVAL"),
+  /**
+   * Label
+   */
   label: z.string().optional().default("Approval"),
 });

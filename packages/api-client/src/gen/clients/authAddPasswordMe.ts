@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAddPasswordMeOptions,
-  AuthAddPasswordMeResponses,
-} from "../models/AuthAddPasswordMe.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AddPassword } from "../models/AddPassword.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAddPasswordMeResponses = {
+  "200": Message;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/password`
  * @description Add a password to an account that has none (it signs in with emailed codes). No current password is needed, only fresh proof of the mailbox: the session was opened by an emailed code or the person confirmed their identity within AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit code from `/me/password/code`. An older session without a code gets 403 with `code: password_proof_required`. An account with an authenticator also needs a session that passed it. This session stays signed in; every other session ends, and the account is emailed a notice. An account that already has a password is refused (400): use change password.
  * @summary Add a first password
- * {@link /api/v1/auth/users/me/password}
  */
 export function authAddPasswordMe<ThrowOnError extends boolean = true>(
-  options: Options<AuthAddPasswordMeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AddPassword;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAddPasswordMeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAddPasswordMeResponses, ThrowOnError>>(
+    apiClient<AuthAddPasswordMeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/password",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAddPasswordMeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,19 +6,16 @@
 export type GoogleComplete = {
   /**
    * @pattern ^[a-f0-9]{64}$
-   * @type string
    */
   browser_binding: string;
   /**
    * @minLength 1
    * @maxLength 4096
-   * @type string
    */
   code: string;
   /**
    * @minLength 32
    * @maxLength 256
-   * @type string
    */
   state: string;
 };

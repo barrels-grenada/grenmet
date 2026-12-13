@@ -6,22 +6,64 @@
 import * as z from "zod";
 import { calendarEventKindSchema } from "./calendarEventKindSchema.js";
 
-export const calendarEventPublicSchema = z
-  .object({
-    id: z.uuid(),
-    department_id: z.string(),
-    title: z.string(),
-    description: z.union([z.string(), z.null()]).optional(),
-    kind: calendarEventKindSchema,
-    starts_at_local: z.string(),
-    ends_at_local: z.string(),
-    all_day: z.boolean(),
-    location: z.union([z.string(), z.null()]).optional(),
-    is_cancelled: z.boolean(),
-    created_by_user_id: z.uuid(),
-    created_by_name: z.union([z.string(), z.null()]).optional(),
-    created_at: z.iso.datetime(),
-  })
-  .describe(
-    "A department calendar entry.\n\n`starts_at_local`/`ends_at_local` are ISO-8601 without an offset — the same\ndepartment-local wall clock the roster feed uses, so both layers of the\ncalendar read on one time base. `created_at` is a real timestamp and is UTC."
-  );
+/**
+ * CalendarEventPublic
+ * A department calendar entry.
+ * `starts_at_local`/`ends_at_local` are ISO-8601 without an offset — the same
+ * department-local wall clock the roster feed uses, so both layers of the
+ * calendar read on one time base. `created_at` is a real timestamp and is UTC.
+ */
+export const calendarEventPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Department Id
+   */
+  department_id: z.string(),
+  /**
+   * Title
+   */
+  title: z.string(),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * CalendarEventKind
+   */
+  kind: calendarEventKindSchema,
+  /**
+   * Starts At Local
+   */
+  starts_at_local: z.string(),
+  /**
+   * Ends At Local
+   */
+  ends_at_local: z.string(),
+  /**
+   * All Day
+   */
+  all_day: z.boolean(),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Is Cancelled
+   */
+  is_cancelled: z.boolean(),
+  /**
+   * Created By User Id
+   */
+  created_by_user_id: z.uuid(),
+  /**
+   * Created By Name
+   */
+  created_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+});

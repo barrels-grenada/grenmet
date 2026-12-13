@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * BrowserSession
+ */
 export const browserSessionSchema = z.object({
+  /**
+   * Userid
+   */
   userId: z.uuid(),
+  /**
+   * Csrftoken
+   */
   csrfToken: z.string(),
 });

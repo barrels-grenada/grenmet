@@ -5,12 +5,21 @@
 
 import * as z from "zod";
 
-export const capStatisticsBucketSchema = z
-  .object({
-    key: z.string(),
-    label: z.string(),
-    count: z.int().min(0),
-  })
-  .describe(
-    "One row of a warning statistics table: a stable key, a label and a count."
-  );
+/**
+ * CapStatisticsBucket
+ * One row of a warning statistics table: a stable key, a label and a count.
+ */
+export const capStatisticsBucketSchema = z.object({
+  /**
+   * Key
+   */
+  key: z.string(),
+  /**
+   * Label
+   */
+  label: z.string(),
+  /**
+   * Count
+   */
+  count: z.int().min(0),
+});

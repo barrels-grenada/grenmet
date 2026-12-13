@@ -8,28 +8,40 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { productAccessCurrentSchema } from "./productAccessCurrentSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ProductAccessCurrent
+ */
 export const hrGetProductAccessStatus200Schema = productAccessCurrentSchema;
 
-export const hrGetProductAccessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetProductAccessStatus401Schema = apiErrorSchema;
 
-export const hrGetProductAccessStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetProductAccessStatus403Schema = apiErrorSchema;
 
-export const hrGetProductAccessStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetProductAccessStatus404Schema = apiErrorSchema;
 
-export const hrGetProductAccessStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetProductAccessStatus409Schema = apiErrorSchema;
 
-export const hrGetProductAccessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetProductAccessStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetProductAccessResponseSchema =
   hrGetProductAccessStatus200Schema;

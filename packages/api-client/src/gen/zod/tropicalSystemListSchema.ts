@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { tropicalSystemReadSchema } from "./tropicalSystemReadSchema.js";
 
+/**
+ * TropicalSystemList
+ */
 export const tropicalSystemListSchema = z.object({
+  /**
+   * Systems
+   */
   systems: z.array(tropicalSystemReadSchema),
 });

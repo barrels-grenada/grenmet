@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capUpdateAlert } from "../clients/capUpdateAlert.js";
-import type {
-  CapUpdateAlertOptions,
-  CapUpdateAlertStatus200,
-  CapUpdateAlertStatus401,
-  CapUpdateAlertStatus403,
-  CapUpdateAlertStatus404,
-  CapUpdateAlertStatus422,
-} from "../models/CapUpdateAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { CapAlertUpdate } from "../models/CapAlertUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapUpdateAlertOptions = {
+  body: CapAlertUpdate;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capUpdateAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id" }] as const;
 
 export function capUpdateAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capUpdateAlertMutationKey();
   return mutationOptions<
-    CapUpdateAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapUpdateAlertStatus401
-      | CapUpdateAlertStatus403
-      | CapUpdateAlertStatus404
-      | CapUpdateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdateAlertOptions,
     TContext
@@ -53,25 +58,31 @@ export function capUpdateAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/cap/alerts/{alert_id}`
  * @description Updates editable fields on a CAP alert before it reaches a terminal publication state.
  * @summary Update a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id}
  */
 export function useCapUpdateAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapUpdateAlertStatus200,
+      CapAlertPublic,
       ResponseErrorConfig<
-        | CapUpdateAlertStatus401
-        | CapUpdateAlertStatus403
-        | CapUpdateAlertStatus404
-        | CapUpdateAlertStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapUpdateAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useCapUpdateAlert<TContext>(
   const baseOptions = capUpdateAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapUpdateAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapUpdateAlertStatus401
-      | CapUpdateAlertStatus403
-      | CapUpdateAlertStatus404
-      | CapUpdateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdateAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapUpdateAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapUpdateAlertStatus401
-      | CapUpdateAlertStatus403
-      | CapUpdateAlertStatus404
-      | CapUpdateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdateAlertOptions,
     TContext
@@ -112,12 +117,9 @@ export function useCapUpdateAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapUpdateAlertStatus200,
+    CapAlertPublic,
     ResponseErrorConfig<
-      | CapUpdateAlertStatus401
-      | CapUpdateAlertStatus403
-      | CapUpdateAlertStatus404
-      | CapUpdateAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapUpdateAlertOptions,
     TContext

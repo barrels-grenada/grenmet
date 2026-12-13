@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetDepartmentRuleSet } from "../clients/hrGetDepartmentRuleSet.js";
-import type {
-  HrGetDepartmentRuleSetOptions,
-  HrGetDepartmentRuleSetStatus200,
-  HrGetDepartmentRuleSetStatus401,
-  HrGetDepartmentRuleSetStatus403,
-  HrGetDepartmentRuleSetStatus422,
-} from "../models/HrGetDepartmentRuleSet.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleSetPublic } from "../models/RosterRuleSetPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDepartmentRuleSetOptions = {
+  body?: never;
+  path: {
+    department_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetDepartmentRuleSetQueryKey = ({
   path,
@@ -30,25 +36,24 @@ export const hrGetDepartmentRuleSetQueryKey = ({
     },
   ] as const;
 
-type HrGetDepartmentRuleSetQueryKey = ReturnType<
+export type HrGetDepartmentRuleSetQueryKey = ReturnType<
   typeof hrGetDepartmentRuleSetQueryKey
 >;
 
 export function hrGetDepartmentRuleSetQueryOptions(
   { path }: HrGetDepartmentRuleSetOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetDepartmentRuleSetQueryKey({ path });
   return queryOptions<
-    HrGetDepartmentRuleSetStatus200,
-    ResponseErrorConfig<
-      | HrGetDepartmentRuleSetStatus401
-      | HrGetDepartmentRuleSetStatus403
-      | HrGetDepartmentRuleSetStatus422
-    >,
-    HrGetDepartmentRuleSetStatus200,
+    RosterRuleSetPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RosterRuleSetPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +69,13 @@ export function hrGetDepartmentRuleSetQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/departments/{department_id}/rule-set`
  * @description Return the rules that apply to a department: its own rule set, else the organisation default, else the built-in defaults (see source). Requires roster.view within the department scope.
  * @summary Read a department's effective roster rules
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-set}
  */
 export function useHrGetDepartmentRuleSet<
-  TData = HrGetDepartmentRuleSetStatus200,
-  TQueryData = HrGetDepartmentRuleSetStatus200,
+  TData = RosterRuleSetPublic,
+  TQueryData = RosterRuleSetPublic,
   TQueryKey extends QueryKey = HrGetDepartmentRuleSetQueryKey,
 >(
   {
@@ -83,19 +88,24 @@ export function useHrGetDepartmentRuleSet<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetDepartmentRuleSetStatus200,
-        ResponseErrorConfig<
-          | HrGetDepartmentRuleSetStatus401
-          | HrGetDepartmentRuleSetStatus403
-          | HrGetDepartmentRuleSetStatus422
-        >,
+        RosterRuleSetPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +124,8 @@ export function useHrGetDepartmentRuleSet<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetDepartmentRuleSetStatus401
-      | HrGetDepartmentRuleSetStatus403
-      | HrGetDepartmentRuleSetStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

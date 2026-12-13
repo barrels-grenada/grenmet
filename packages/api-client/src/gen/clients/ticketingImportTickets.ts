@@ -4,30 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingImportTicketsOptions,
-  TicketingImportTicketsResponses,
-} from "../models/TicketingImportTickets.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyTicketingImportTickets } from "../models/BodyTicketingImportTickets.js";
+import type { TicketingImportReport } from "../models/TicketingImportReport.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingImportTicketsResponses = {
+  "200": TicketingImportReport;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "413": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/ticketing/admin/events/{event_id}/tickets/import`
  * @description Uploads the printer's CSV (a number column and an optional barcode column). With dry_run (the default) it only checks the file and reports every problem with its line, plus warnings. Without dry_run it writes every row, or nothing when any row has a problem. Refused for a closed event.
  * @summary Import the printer's ticket list
- * {@link /api/v1/ticketing/admin/events/:event_id/tickets/import}
  */
 export function ticketingImportTickets<ThrowOnError extends boolean = true>(
-  options: Options<TicketingImportTicketsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BodyTicketingImportTickets;
+      path: {
+        event_id: string;
+      };
+      query?: {
+        dry_run?: boolean;
+        allow_number_as_barcode?: boolean;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<TicketingImportTicketsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingImportTicketsResponses, ThrowOnError>
+  >(
+    apiClient<TicketingImportTicketsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/admin/events/{event_id}/tickets/import",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "multipart/form-data" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<TicketingImportTicketsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * PayrollDepartmentSettingUpdate
+ */
 export const payrollDepartmentSettingUpdateSchema = z.object({
+  /**
+   * Shift Worker Default
+   */
   shift_worker_default: z.boolean(),
 });

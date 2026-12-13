@@ -9,37 +9,55 @@ import { bookingClaimableListSchema } from "./bookingClaimableListSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const bookingsListClaimableQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const bookingsListClaimableQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * BookingClaimableList
+ */
 export const bookingsListClaimableStatus200Schema = bookingClaimableListSchema;
 
-export const bookingsListClaimableStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListClaimableStatus401Schema = apiErrorSchema;
 
-export const bookingsListClaimableStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListClaimableStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsListClaimableStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingslistclaimable
+ */
 export const bookingsListClaimableStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -56,18 +74,6 @@ export const bookingsListClaimableErrorSchema = z.union([
 ]);
 
 export const bookingsListClaimableQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: bookingsListClaimableQueryPageSchema,
+  size: bookingsListClaimableQuerySizeSchema,
 });

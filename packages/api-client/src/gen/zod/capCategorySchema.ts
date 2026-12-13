@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapCategory
+ */
 export const capCategorySchema = z.enum([
   "Geo",
   "Met",

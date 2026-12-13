@@ -4,35 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthExchangeSessionForAccessTokenOptions,
-  AuthExchangeSessionForAccessTokenResponses,
-} from "../models/AuthExchangeSessionForAccessToken.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { SessionAccessTokenResponse } from "../models/SessionAccessTokenResponse.js";
+import type { SessionTokenRequest } from "../models/SessionTokenRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthExchangeSessionForAccessTokenResponses = {
+  "200": SessionAccessTokenResponse;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/sessions/access-token`
  * @description Validate a persisted session and mint a fresh access token for server-side API calls. A session past its absolute lifetime or idle timeout is refused with 401.
  * @summary Exchange a session secret for a short-lived access token
- * {@link /api/v1/auth/sessions/access-token}
  */
 export function authExchangeSessionForAccessToken<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthExchangeSessionForAccessTokenOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SessionTokenRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthExchangeSessionForAccessTokenResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthExchangeSessionForAccessTokenResponses, ThrowOnError>
+  >(
+    apiClient<AuthExchangeSessionForAccessTokenResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/sessions/access-token",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthExchangeSessionForAccessTokenResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

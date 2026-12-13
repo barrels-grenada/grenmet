@@ -8,23 +8,34 @@ import { almanacGetAstronomyParametersSchemaEnumSchema } from "./almanacGetAstro
 import { astronomyResponseSchema } from "./astronomyResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Location key
+ */
 export const almanacGetAstronomyQueryLocationSchema =
-  almanacGetAstronomyParametersSchemaEnumSchema.describe("Location key");
+  almanacGetAstronomyParametersSchemaEnumSchema;
 
-export const almanacGetAstronomyQueryFromSchema = z.iso
-  .date()
-  .describe("First local date");
+/**
+ * From
+ * First local date
+ */
+export const almanacGetAstronomyQueryFromSchema = z.iso.date();
 
-export const almanacGetAstronomyQueryToSchema = z.iso
-  .date()
-  .describe("Last local date (inclusive)");
+/**
+ * To
+ * Last local date (inclusive)
+ */
+export const almanacGetAstronomyQueryToSchema = z.iso.date();
 
+/**
+ * AstronomyResponse
+ */
 export const almanacGetAstronomyStatus200Schema = astronomyResponseSchema;
 
-export const almanacGetAstronomyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const almanacGetAstronomyStatus422Schema = validationErrorResponseSchema;
 
 export const almanacGetAstronomyResponseSchema =
   almanacGetAstronomyStatus200Schema;
@@ -33,8 +44,7 @@ export const almanacGetAstronomyErrorSchema =
   almanacGetAstronomyStatus422Schema;
 
 export const almanacGetAstronomyQuerySchema = z.object({
-  location:
-    almanacGetAstronomyParametersSchemaEnumSchema.describe("Location key"),
-  from: z.iso.date().describe("First local date"),
-  to: z.iso.date().describe("Last local date (inclusive)"),
+  location: almanacGetAstronomyQueryLocationSchema,
+  from: almanacGetAstronomyQueryFromSchema,
+  to: almanacGetAstronomyQueryToSchema,
 });

@@ -5,34 +5,47 @@
 
 import * as z from "zod";
 
-export const bookingCustomerListItemSchema = z
-  .object({
-    id: z.uuid(),
-    name: z
-      .string()
-      .describe("As the contact book holds it; empty when unknown."),
-    email: z.union([z.string(), z.null()]).optional(),
-    phone: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe("As it was typed when booking; not normalised."),
-    bookings_count: z
-      .int()
-      .describe("Every booking of this customer except cancelled ones."),
-    last_visit_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe(
-        "Start of the latest past booking that was kept (`confirmed` or `completed`). Null before the first visit."
-      ),
-    next_booking_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe(
-        "Start of the next booking still to come (`pending_payment`, `pending` or `confirmed`). Null when nothing is booked."
-      ),
-    returning: z
-      .boolean()
-      .describe("True when the customer has more than one counted booking."),
-  })
-  .describe("One customer of the business, with the facts its bookings give.");
+/**
+ * BookingCustomerListItem
+ * One customer of the business, with the facts its bookings give.
+ */
+export const bookingCustomerListItemSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Name
+   * As the contact book holds it; empty when unknown.
+   */
+  name: z.string(),
+  /**
+   * Email
+   */
+  email: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Phone
+   * As it was typed when booking; not normalised.
+   */
+  phone: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Bookings Count
+   * Every booking of this customer except cancelled ones.
+   */
+  bookings_count: z.int(),
+  /**
+   * Last Visit At
+   * Start of the latest past booking that was kept (`confirmed` or `completed`). Null before the first visit.
+   */
+  last_visit_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Next Booking At
+   * Start of the next booking still to come (`pending_payment`, `pending` or `confirmed`). Null when nothing is booked.
+   */
+  next_booking_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Returning
+   * True when the customer has more than one counted booking.
+   */
+  returning: z.boolean(),
+});

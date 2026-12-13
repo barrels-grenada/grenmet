@@ -8,14 +8,12 @@ export type PushKeys = {
    * @minLength 8
    * @maxLength 255
    * @pattern ^[A-Za-z0-9_-]+=*$
-   * @type string
    */
   p256dh: string;
   /**
    * @minLength 8
    * @maxLength 255
    * @pattern ^[A-Za-z0-9_-]+=*$
-   * @type string
    */
   auth: string;
 };

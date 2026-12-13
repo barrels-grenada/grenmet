@@ -8,33 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardsAchievementDefinitionPublicSchema } from "./rewardsAchievementDefinitionPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgListAchievementsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Response Rewardsorglistachievements
+ */
 export const rewardsOrgListAchievementsStatus200Schema = z.array(
   rewardsAchievementDefinitionPublicSchema
 );
 
-export const rewardsOrgListAchievementsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListAchievementsStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgListAchievementsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListAchievementsStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgListAchievementsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListAchievementsStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgListAchievementsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgListAchievementsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgListAchievementsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgListAchievementsResponseSchema =
   rewardsOrgListAchievementsStatus200Schema;
@@ -48,10 +66,6 @@ export const rewardsOrgListAchievementsErrorSchema = z.union([
 ]);
 
 export const rewardsOrgListAchievementsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgListAchievementsHeaderXBarrelsOrganisationSchema,
 });

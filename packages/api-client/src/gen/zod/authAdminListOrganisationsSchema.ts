@@ -8,39 +8,59 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseAdminOrganisationOptionSchema } from "./paginatedResponseAdminOrganisationOptionSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Search
+ */
 export const authAdminListOrganisationsQuerySearchSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const authAdminListOrganisationsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const authAdminListOrganisationsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[AdminOrganisationOption]
+ */
 export const authAdminListOrganisationsStatus200Schema =
   paginatedResponseAdminOrganisationOptionSchema;
 
-export const authAdminListOrganisationsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListOrganisationsStatus401Schema = apiErrorSchema;
 
-export const authAdminListOrganisationsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminListOrganisationsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAdminListOrganisationsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authAdminListOrganisationsResponseSchema =
   authAdminListOrganisationsStatus200Schema;
@@ -52,19 +72,7 @@ export const authAdminListOrganisationsErrorSchema = z.union([
 ]);
 
 export const authAdminListOrganisationsQuerySchema = z.object({
-  search: z.union([z.string().max(100), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  search: authAdminListOrganisationsQuerySearchSchema,
+  page: authAdminListOrganisationsQueryPageSchema,
+  size: authAdminListOrganisationsQuerySizeSchema,
 });

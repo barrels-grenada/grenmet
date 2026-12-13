@@ -6,14 +6,41 @@
 import * as z from "zod";
 import { aviationDraftReadPropertiesKindEnumSchema } from "./aviationDraftReadPropertiesKindEnumSchema.js";
 
+/**
+ * AviationDraftWrite
+ */
 export const aviationDraftWriteSchema = z.strictObject({
   kind: aviationDraftReadPropertiesKindEnumSchema,
+  /**
+   * Station
+   */
   station: z.string().regex(/^[A-Z]{4}$/),
+  /**
+   * Message
+   */
   message: z.string().min(1).max(6000),
-  observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_from: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_to: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid From
+   */
+  valid_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid To
+   */
+  valid_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Expected Revision
+   */
   expected_revision: z.int().min(0),
 });

@@ -7,9 +7,7 @@ export type TaxBandPublic = {
   width_minor?: number | null;
   rate: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   sort_order: number;

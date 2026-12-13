@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminUpdateRoleOptions,
-  AuthAdminUpdateRoleResponses,
-} from "../models/AuthAdminUpdateRole.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminRolePublic } from "../models/AdminRolePublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RoleUpdate } from "../models/RoleUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminUpdateRoleResponses = {
+  "200": AdminRolePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/auth/admin/roles/{role_id}`
  * @description Rename a role or change its description. Superuser with an authenticator only. Audited as role_update.
  * @summary Update a role definition
- * {@link /api/v1/auth/admin/roles/:role_id}
  */
 export function authAdminUpdateRole<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminUpdateRoleOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RoleUpdate;
+      path: {
+        role_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminUpdateRoleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAdminUpdateRoleResponses, ThrowOnError>>(
+    apiClient<AuthAdminUpdateRoleResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/auth/admin/roles/{role_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminUpdateRoleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

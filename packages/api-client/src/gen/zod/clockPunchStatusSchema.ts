@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * ClockPunchStatus
+ */
 export const clockPunchStatusSchema = z.enum([
   "PENDING",
   "APPROVED",

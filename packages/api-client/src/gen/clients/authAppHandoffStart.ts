@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppHandoffStartOptions,
-  AuthAppHandoffStartResponses,
-} from "../models/AuthAppHandoffStart.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppHandoffCode } from "../models/AppHandoffCode.js";
+import type { AppHandoffStart } from "../models/AppHandoffStart.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppHandoffStartResponses = {
+  "200": AppHandoffCode;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/handoff`
  * @description Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.
  * @summary Start single sign-on into an app
- * {@link /api/v1/auth/apps/:app/handoff}
  */
 export function authAppHandoffStart<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppHandoffStartOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppHandoffStart;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppHandoffStartResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAppHandoffStartResponses, ThrowOnError>>(
+    apiClient<AuthAppHandoffStartResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/handoff",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppHandoffStartResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

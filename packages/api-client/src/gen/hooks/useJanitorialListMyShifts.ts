@@ -11,15 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialListMyShifts } from "../clients/janitorialListMyShifts.js";
-import type {
-  JanitorialListMyShiftsOptions,
-  JanitorialListMyShiftsStatus200,
-  JanitorialListMyShiftsStatus401,
-  JanitorialListMyShiftsStatus403,
-  JanitorialListMyShiftsStatus422,
-  JanitorialListMyShiftsStatus503,
-} from "../models/JanitorialListMyShifts.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerShift } from "../models/CleanerShift.js";
+
+type JanitorialListMyShiftsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    from?: string | null;
+    to?: string | null;
+  };
+  headers?: never;
+};
+
+type JanitorialListMyShiftsStatus200 = CleanerShift[];
 
 export const janitorialListMyShiftsQueryKey = ({
   query,
@@ -29,25 +36,23 @@ export const janitorialListMyShiftsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type JanitorialListMyShiftsQueryKey = ReturnType<
+export type JanitorialListMyShiftsQueryKey = ReturnType<
   typeof janitorialListMyShiftsQueryKey
 >;
 
 export function janitorialListMyShiftsQueryOptions(
   { query }: JanitorialListMyShiftsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialListMyShiftsQueryKey({ query });
   return queryOptions<
     JanitorialListMyShiftsStatus200,
-    ResponseErrorConfig<
-      | JanitorialListMyShiftsStatus401
-      | JanitorialListMyShiftsStatus403
-      | JanitorialListMyShiftsStatus422
-      | JanitorialListMyShiftsStatus503
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
     JanitorialListMyShiftsStatus200,
     typeof queryKey
   >({
@@ -64,9 +69,9 @@ export function janitorialListMyShiftsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/me/shift-assignments`
  * @description Returns the signed-in cleaner's own scheduled shifts with the zone and areas to clean, from today for a week by default (at most 31 days). Cancelled shifts are left out.
  * @summary List my shifts
- * {@link /api/v1/janitorial/me/shift-assignments}
  */
 export function useJanitorialListMyShifts<
   TData = JanitorialListMyShiftsStatus200,
@@ -84,19 +89,23 @@ export function useJanitorialListMyShifts<
     query?: Partial<
       QueryObserverOptions<
         JanitorialListMyShiftsStatus200,
-        ResponseErrorConfig<
-          | JanitorialListMyShiftsStatus401
-          | JanitorialListMyShiftsStatus403
-          | JanitorialListMyShiftsStatus422
-          | JanitorialListMyShiftsStatus503
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -117,15 +126,8 @@ export function useJanitorialListMyShifts<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | JanitorialListMyShiftsStatus401
-      | JanitorialListMyShiftsStatus403
-      | JanitorialListMyShiftsStatus422
-      | JanitorialListMyShiftsStatus503
-    >
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

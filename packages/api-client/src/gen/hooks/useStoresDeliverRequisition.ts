@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storesDeliverRequisition } from "../clients/storesDeliverRequisition.js";
-import type {
-  StoresDeliverRequisitionOptions,
-  StoresDeliverRequisitionStatus200,
-  StoresDeliverRequisitionStatus400,
-  StoresDeliverRequisitionStatus401,
-  StoresDeliverRequisitionStatus403,
-  StoresDeliverRequisitionStatus404,
-  StoresDeliverRequisitionStatus409,
-  StoresDeliverRequisitionStatus422,
-} from "../models/StoresDeliverRequisition.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RequisitionDeliver } from "../models/RequisitionDeliver.js";
+import type { RequisitionPublic } from "../models/RequisitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresDeliverRequisitionOptions = {
+  body: RequisitionDeliver;
+  path: {
+    requisition_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const storesDeliverRequisitionMutationKey = () =>
   [{ url: "/api/v1/stores/requisitions/:requisition_id/deliver" }] as const;
 
 export function storesDeliverRequisitionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storesDeliverRequisitionMutationKey();
   return mutationOptions<
-    StoresDeliverRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresDeliverRequisitionStatus400
-      | StoresDeliverRequisitionStatus401
-      | StoresDeliverRequisitionStatus403
-      | StoresDeliverRequisitionStatus404
-      | StoresDeliverRequisitionStatus409
-      | StoresDeliverRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresDeliverRequisitionOptions,
     TContext
@@ -57,27 +63,36 @@ export function storesDeliverRequisitionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/stores/requisitions/{requisition_id}/deliver`
  * @description Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery.
  * @summary Deliver approved quantities from a store location
- * {@link /api/v1/stores/requisitions/:requisition_id/deliver}
  */
 export function useStoresDeliverRequisition<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StoresDeliverRequisitionStatus200,
+      RequisitionPublic,
       ResponseErrorConfig<
-        | StoresDeliverRequisitionStatus400
-        | StoresDeliverRequisitionStatus401
-        | StoresDeliverRequisitionStatus403
-        | StoresDeliverRequisitionStatus404
-        | StoresDeliverRequisitionStatus409
-        | StoresDeliverRequisitionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       StoresDeliverRequisitionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useStoresDeliverRequisition<TContext>(
   const baseOptions = storesDeliverRequisitionMutationOptions(
     config
   ) as UseMutationOptions<
-    StoresDeliverRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresDeliverRequisitionStatus400
-      | StoresDeliverRequisitionStatus401
-      | StoresDeliverRequisitionStatus403
-      | StoresDeliverRequisitionStatus404
-      | StoresDeliverRequisitionStatus409
-      | StoresDeliverRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresDeliverRequisitionOptions,
     TContext
   >;
 
   return useMutation<
-    StoresDeliverRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresDeliverRequisitionStatus400
-      | StoresDeliverRequisitionStatus401
-      | StoresDeliverRequisitionStatus403
-      | StoresDeliverRequisitionStatus404
-      | StoresDeliverRequisitionStatus409
-      | StoresDeliverRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresDeliverRequisitionOptions,
     TContext
@@ -122,14 +137,14 @@ export function useStoresDeliverRequisition<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StoresDeliverRequisitionStatus200,
+    RequisitionPublic,
     ResponseErrorConfig<
-      | StoresDeliverRequisitionStatus400
-      | StoresDeliverRequisitionStatus401
-      | StoresDeliverRequisitionStatus403
-      | StoresDeliverRequisitionStatus404
-      | StoresDeliverRequisitionStatus409
-      | StoresDeliverRequisitionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     StoresDeliverRequisitionOptions,
     TContext

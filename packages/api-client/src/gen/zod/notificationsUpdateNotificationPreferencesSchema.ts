@@ -9,22 +9,39 @@ import { notificationPreferencePublicSchema } from "./notificationPreferencePubl
 import { notificationPreferenceUpdateListSchema } from "./notificationPreferenceUpdateListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Notificationsupdatenotificationpreferences
+ */
 export const notificationsUpdateNotificationPreferencesStatus200Schema =
   z.array(notificationPreferencePublicSchema);
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsUpdateNotificationPreferencesStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsUpdateNotificationPreferencesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const notificationsUpdateNotificationPreferencesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const notificationsUpdateNotificationPreferencesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const notificationsUpdateNotificationPreferencesResponseSchema =
   notificationsUpdateNotificationPreferencesStatus200Schema;
@@ -36,7 +53,9 @@ export const notificationsUpdateNotificationPreferencesErrorSchema = z.union([
   notificationsUpdateNotificationPreferencesStatus422Schema,
 ]);
 
+/**
+ * NotificationPreferenceUpdateList
+ * The bare JSON array of preference changes (the wire format is unchanged).
+ */
 export const notificationsUpdateNotificationPreferencesBodySchema =
-  notificationPreferenceUpdateListSchema.describe(
-    "The bare JSON array of preference changes (the wire format is unchanged)."
-  );
+  notificationPreferenceUpdateListSchema;

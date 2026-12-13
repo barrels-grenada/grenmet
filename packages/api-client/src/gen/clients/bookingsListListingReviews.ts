@@ -4,33 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListListingReviewsOptions,
-  BookingsListListingReviewsResponses,
-} from "../models/BookingsListListingReviews.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingListingQueue } from "../models/BookingListingQueue.js";
+import type { BookingListingReviewList } from "../models/BookingListingReviewList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListListingReviewsResponses = {
+  "200": BookingListingReviewList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/admin/listing-reviews`
  * @description Businesses by review state, oldest business first. `queue=pending` (the default) lists businesses that asked for the home page listing and wait for approval; `approved` lists approved ones; `flagged` lists businesses whose owner left or whose sign-up name was refused for email; `all` lists every business. Page with `page` and `size`.
  * @summary List business listings for review (Barrels staff)
- * {@link /api/v1/bookings/admin/listing-reviews}
  */
 export function bookingsListListingReviews<ThrowOnError extends boolean = true>(
-  options: Options<BookingsListListingReviewsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        queue?: BookingListingQueue;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsListListingReviewsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsListListingReviewsResponses, ThrowOnError>
+  >(
+    apiClient<BookingsListListingReviewsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/admin/listing-reviews",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsListListingReviewsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

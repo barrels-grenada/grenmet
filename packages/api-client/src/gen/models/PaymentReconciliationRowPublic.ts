@@ -16,7 +16,6 @@ export type PaymentReconciliationRowPublic = {
   intents_succeeded: number;
   /**
    * @description Succeeded intents in the period with no charge in the ledger.
-   * @type integer
    */
   unmatched_intents: number;
 };

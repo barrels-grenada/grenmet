@@ -5,23 +5,28 @@
 
 import * as z from "zod";
 
-export const bookingSlotOfferSchema = z
-  .object({
-    provider_id: z.uuid(),
-    ends_at: z.iso
-      .datetime()
-      .describe(
-        "When this provider's appointment would end (add-ons included)."
-      ),
-    price_minor: z
-      .int()
-      .describe(
-        "This provider's price for the main service, in minor units, before any add-ons. Add-on prices are added at booking."
-      ),
-    duration_min: z
-      .int()
-      .describe("This provider's length for the main service, before add-ons."),
-  })
-  .describe(
-    "One provider who can take the slot, with their own price and length (#2054)."
-  );
+/**
+ * BookingSlotOffer
+ * One provider who can take the slot, with their own price and length (#2054).
+ */
+export const bookingSlotOfferSchema = z.object({
+  /**
+   * Provider Id
+   */
+  provider_id: z.uuid(),
+  /**
+   * Ends At
+   * When this provider's appointment would end (add-ons included).
+   */
+  ends_at: z.iso.datetime(),
+  /**
+   * Price Minor
+   * This provider's price for the main service, in minor units, before any add-ons. Add-on prices are added at booking.
+   */
+  price_minor: z.int(),
+  /**
+   * Duration Min
+   * This provider's length for the main service, before add-ons.
+   */
+  duration_min: z.int(),
+});

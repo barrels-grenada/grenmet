@@ -5,8 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * BookingStarterTemplateService
+ */
 export const bookingStarterTemplateServiceSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Duration Min
+   */
   duration_min: z.int(),
-  price_minor: z.int().describe("Suggested price in XCD minor units (cents)."),
+  /**
+   * Price Minor
+   * Suggested price in XCD minor units (cents).
+   */
+  price_minor: z.int(),
 });

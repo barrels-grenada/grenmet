@@ -11,9 +11,7 @@ export type IncidentResourcePublic = {
   ended_at: string | null;
   notes: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

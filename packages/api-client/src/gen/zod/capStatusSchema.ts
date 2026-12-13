@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * CapStatus
+ */
 export const capStatusSchema = z.enum([
   "Actual",
   "Exercise",

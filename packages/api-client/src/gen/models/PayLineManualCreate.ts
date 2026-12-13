@@ -5,22 +5,17 @@
 
 export type PayLineManualCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   pay_item_id: string;
   quantity: number | string;
   /**
    * @minLength 3
    * @maxLength 500
-   * @type string
    */
   reason: string;
   work_date?: string | null;

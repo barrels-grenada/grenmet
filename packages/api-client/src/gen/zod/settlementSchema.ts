@@ -15,26 +15,63 @@ import { settlementOnlinePaymentsSchema } from "./settlementOnlinePaymentsSchema
 import { settlementTierSchema } from "./settlementTierSchema.js";
 import { tillPublicSchema } from "./tillPublicSchema.js";
 
+/**
+ * Settlement
+ */
 export const settlementSchema = z.object({
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
+  /**
+   * Title
+   */
   title: z.string(),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
   status: listingUpsertPropertiesStatusEnumSchema.default("draft"),
   currency: listingCardPropertiesCurrencyEnumSchema,
+  /**
+   * Generated At
+   */
   generated_at: z.iso.datetime(),
-  totals: settlementCountsSchema.describe(
-    "Ticket counts. ``claimed`` is issued minus cancelled and refunded."
-  ),
+  /**
+   * SettlementCounts
+   * Ticket counts. ``claimed`` is issued minus cancelled and refunded.
+   */
+  totals: settlementCountsSchema,
+  /**
+   * Channels
+   */
   channels: z.array(settlementChannelSchema),
+  /**
+   * Tiers
+   */
   tiers: z.array(settlementTierSchema),
+  /**
+   * Tills
+   */
   tills: z.array(tillPublicSchema),
-  cash: settlementCashSchema.describe(
-    "Cash across every till. Difference counts closed tills only."
-  ),
+  /**
+   * SettlementCash
+   * Cash across every till. Difference counts closed tills only.
+   */
+  cash: settlementCashSchema,
+  /**
+   * Discrepancies
+   */
   discrepancies: z.array(settlementIssueSchema),
+  /**
+   * Refunds
+   */
   refunds: z.array(refundPublicSchema),
   online_payments: z
-    .union([settlementOnlinePaymentsSchema, z.null()])
+    .union([settlementOnlinePaymentsSchema, z.null().nullable()])
     .optional(),
 });

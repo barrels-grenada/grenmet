@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { rosterRuleProfilePublicSchema } from "./rosterRuleProfilePublicSchema.js";
 
+/**
+ * RosterRuleProfilesPublic
+ */
 export const rosterRuleProfilesPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(rosterRuleProfilePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

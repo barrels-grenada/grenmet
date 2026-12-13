@@ -7,11 +7,26 @@ import * as z from "zod";
 import { reportCreatePropertiesSubjectTypeEnumSchema } from "./reportCreatePropertiesSubjectTypeEnumSchema.js";
 import { reportPublicPropertiesStatusEnumSchema } from "./reportPublicPropertiesStatusEnumSchema.js";
 
+/**
+ * ReportPublic
+ */
 export const reportPublicSchema = z.object({
   subject_type: reportCreatePropertiesSubjectTypeEnumSchema,
+  /**
+   * Subject Id
+   */
   subject_id: z.string().min(1).max(100),
+  /**
+   * Reason
+   */
   reason: z.string().min(3).max(1000),
+  /**
+   * Id
+   */
   id: z.uuid(),
   status: reportPublicPropertiesStatusEnumSchema,
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

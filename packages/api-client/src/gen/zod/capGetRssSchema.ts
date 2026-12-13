@@ -8,9 +8,11 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const capGetRssStatus200Schema = z.instanceof(Blob);
 
-export const capGetRssStatus422Schema = validationErrorResponseSchema.describe(
-  "Validation error envelope returned for malformed requests."
-);
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetRssStatus422Schema = validationErrorResponseSchema;
 
 export const capGetRssResponseSchema = capGetRssStatus200Schema;
 

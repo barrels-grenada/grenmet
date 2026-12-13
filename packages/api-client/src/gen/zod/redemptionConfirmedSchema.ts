@@ -5,11 +5,25 @@
 
 import * as z from "zod";
 
-export const redemptionConfirmedSchema = z
-  .object({
-    program_name: z.string(),
-    reward_description: z.string(),
-    stamps: z.int(),
-    confirmed_at: z.iso.datetime(),
-  })
-  .describe("What staff need to hand over the reward; no personal data.");
+/**
+ * RedemptionConfirmed
+ * What staff need to hand over the reward; no personal data.
+ */
+export const redemptionConfirmedSchema = z.object({
+  /**
+   * Program Name
+   */
+  program_name: z.string(),
+  /**
+   * Reward Description
+   */
+  reward_description: z.string(),
+  /**
+   * Stamps
+   */
+  stamps: z.int(),
+  /**
+   * Confirmed At
+   */
+  confirmed_at: z.iso.datetime(),
+});

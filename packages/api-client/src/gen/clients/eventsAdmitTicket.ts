@@ -4,30 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsAdmitTicketOptions,
-  EventsAdmitTicketResponses,
-} from "../models/EventsAdmitTicket.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdmissionCreate } from "../models/AdmissionCreate.js";
+import type { AdmissionPublic } from "../models/AdmissionPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsAdmitTicketResponses = {
+  "200": AdmissionPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/manage/{listing_id}/admissions`
  * @description Scan a ticket's QR token or enter its code. A ticket is admitted once; a second scan is refused with who admitted it and when, unless it repeats the same idempotency key.
  * @summary Admit a ticket at the door
- * {@link /api/v1/events/manage/:listing_id/admissions}
  */
 export function eventsAdmitTicket<ThrowOnError extends boolean = true>(
-  options: Options<EventsAdmitTicketOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AdmissionCreate;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsAdmitTicketResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsAdmitTicketResponses, ThrowOnError>>(
+    apiClient<EventsAdmitTicketResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/manage/{listing_id}/admissions",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsAdmitTicketResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

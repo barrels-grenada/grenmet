@@ -8,23 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { gmsCataloguePublicSchema } from "./gmsCataloguePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const capGetGmsCatalogueStatus200Schema =
-  gmsCataloguePublicSchema.describe(
-    "GMS warning catalogue: hazard list, parish geocodes, product and colour rules."
-  );
+/**
+ * GmsCataloguePublic
+ * GMS warning catalogue: hazard list, parish geocodes, product and colour rules.
+ */
+export const capGetGmsCatalogueStatus200Schema = gmsCataloguePublicSchema;
 
-export const capGetGmsCatalogueStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetGmsCatalogueStatus401Schema = apiErrorSchema;
 
-export const capGetGmsCatalogueStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetGmsCatalogueStatus403Schema = apiErrorSchema;
 
-export const capGetGmsCatalogueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetGmsCatalogueStatus422Schema = validationErrorResponseSchema;
 
 export const capGetGmsCatalogueResponseSchema =
   capGetGmsCatalogueStatus200Schema;

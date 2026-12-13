@@ -7,7 +7,6 @@ export type PushUnsubscribeRequest = {
   /**
    * @minLength 10
    * @maxLength 2048
-   * @type string
    */
   endpoint: string;
 };

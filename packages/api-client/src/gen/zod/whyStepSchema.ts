@@ -5,11 +5,18 @@
 
 import * as z from "zod";
 
-export const whyStepSchema = z
-  .object({
-    question: z.string().min(1).max(500),
-    answer: z.string().max(2000).optional().default(""),
-  })
-  .describe(
-    'One step of the "5 whys". ``answer`` may be empty while the investigation\nis a draft; submitting needs every step answered.'
-  );
+/**
+ * WhyStep
+ * One step of the "5 whys". ``answer`` may be empty while the investigation
+ * is a draft; submitting needs every step answered.
+ */
+export const whyStepSchema = z.object({
+  /**
+   * Question
+   */
+  question: z.string().min(1).max(500),
+  /**
+   * Answer
+   */
+  answer: z.string().max(2000).optional().default(""),
+});

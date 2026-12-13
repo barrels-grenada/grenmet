@@ -7,18 +7,24 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Identifier
+ */
 export const capGetCapXmlPathIdentifierSchema = z.string();
 
 export const capGetCapXmlStatus200Schema = z.instanceof(Blob);
 
-export const capGetCapXmlStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetCapXmlStatus404Schema = apiErrorSchema;
 
-export const capGetCapXmlStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetCapXmlStatus422Schema = validationErrorResponseSchema;
 
 export const capGetCapXmlResponseSchema = capGetCapXmlStatus200Schema;
 
@@ -28,5 +34,5 @@ export const capGetCapXmlErrorSchema = z.union([
 ]);
 
 export const capGetCapXmlPathSchema = z.object({
-  identifier: z.string(),
+  identifier: capGetCapXmlPathIdentifierSchema,
 });

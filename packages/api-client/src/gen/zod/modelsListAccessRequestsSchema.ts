@@ -8,26 +8,41 @@ import { accessRequestPublicSchema } from "./accessRequestPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Status
+ */
 export const modelsListAccessRequestsQueryStatusSchema = z
-  .union([z.string().regex(/^(pending|approved|rejected)$/), z.null()])
+  .union([
+    z.string().regex(/^(pending|approved|rejected)$/),
+    z.null().nullable(),
+  ])
   .optional();
 
+/**
+ * Response Modelslistaccessrequests
+ */
 export const modelsListAccessRequestsStatus200Schema = z.array(
   accessRequestPublicSchema
 );
 
-export const modelsListAccessRequestsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsListAccessRequestsStatus401Schema = apiErrorSchema;
 
-export const modelsListAccessRequestsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsListAccessRequestsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const modelsListAccessRequestsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const modelsListAccessRequestsResponseSchema =
   modelsListAccessRequestsStatus200Schema;
@@ -39,7 +54,5 @@ export const modelsListAccessRequestsErrorSchema = z.union([
 ]);
 
 export const modelsListAccessRequestsQuerySchema = z.object({
-  status: z
-    .union([z.string().regex(/^(pending|approved|rejected)$/), z.null()])
-    .optional(),
+  status: modelsListAccessRequestsQueryStatusSchema,
 });

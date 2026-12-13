@@ -11,15 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingSetMemberAccess } from "../clients/ticketingSetMemberAccess.js";
-import type {
-  TicketingSetMemberAccessOptions,
-  TicketingSetMemberAccessStatus200,
-  TicketingSetMemberAccessStatus401,
-  TicketingSetMemberAccessStatus403,
-  TicketingSetMemberAccessStatus404,
-  TicketingSetMemberAccessStatus409,
-  TicketingSetMemberAccessStatus422,
-} from "../models/TicketingSetMemberAccess.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingMemberAccess } from "../models/TicketingMemberAccess.js";
+import type { TicketingMemberAccessUpdate } from "../models/TicketingMemberAccessUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingSetMemberAccessOptions = {
+  body: TicketingMemberAccessUpdate;
+  path: {
+    organisation_id: string;
+    membership_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingSetMemberAccessMutationKey = () =>
   [
@@ -30,18 +35,17 @@ export const ticketingSetMemberAccessMutationKey = () =>
 
 export function ticketingSetMemberAccessMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingSetMemberAccessMutationKey();
   return mutationOptions<
-    TicketingSetMemberAccessStatus200,
+    TicketingMemberAccess,
     ResponseErrorConfig<
-      | TicketingSetMemberAccessStatus401
-      | TicketingSetMemberAccessStatus403
-      | TicketingSetMemberAccessStatus404
-      | TicketingSetMemberAccessStatus409
-      | TicketingSetMemberAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingSetMemberAccessOptions,
     TContext
@@ -59,26 +63,31 @@ export function ticketingSetMemberAccessMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/ticketing/admin/organisations/{organisation_id}/members/{membership_id}/access`
  * @description Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).
  * @summary Set a member's Printix access (audited)
- * {@link /api/v1/ticketing/admin/organisations/:organisation_id/members/:membership_id/access}
  */
 export function useTicketingSetMemberAccess<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingSetMemberAccessStatus200,
+      TicketingMemberAccess,
       ResponseErrorConfig<
-        | TicketingSetMemberAccessStatus401
-        | TicketingSetMemberAccessStatus403
-        | TicketingSetMemberAccessStatus404
-        | TicketingSetMemberAccessStatus409
-        | TicketingSetMemberAccessStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingSetMemberAccessOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,26 +99,18 @@ export function useTicketingSetMemberAccess<TContext>(
   const baseOptions = ticketingSetMemberAccessMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingSetMemberAccessStatus200,
+    TicketingMemberAccess,
     ResponseErrorConfig<
-      | TicketingSetMemberAccessStatus401
-      | TicketingSetMemberAccessStatus403
-      | TicketingSetMemberAccessStatus404
-      | TicketingSetMemberAccessStatus409
-      | TicketingSetMemberAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingSetMemberAccessOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingSetMemberAccessStatus200,
+    TicketingMemberAccess,
     ResponseErrorConfig<
-      | TicketingSetMemberAccessStatus401
-      | TicketingSetMemberAccessStatus403
-      | TicketingSetMemberAccessStatus404
-      | TicketingSetMemberAccessStatus409
-      | TicketingSetMemberAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingSetMemberAccessOptions,
     TContext
@@ -121,13 +122,9 @@ export function useTicketingSetMemberAccess<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingSetMemberAccessStatus200,
+    TicketingMemberAccess,
     ResponseErrorConfig<
-      | TicketingSetMemberAccessStatus401
-      | TicketingSetMemberAccessStatus403
-      | TicketingSetMemberAccessStatus404
-      | TicketingSetMemberAccessStatus409
-      | TicketingSetMemberAccessStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingSetMemberAccessOptions,
     TContext

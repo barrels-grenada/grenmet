@@ -9,24 +9,35 @@ import { trainingRecordInputSchema } from "./trainingRecordInputSchema.js";
 import { trainingRecordPublicSchema } from "./trainingRecordPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TrainingRecordPublic
+ */
 export const hrCreateTrainingRecordStatus201Schema = trainingRecordPublicSchema;
 
-export const hrCreateTrainingRecordStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTrainingRecordStatus400Schema = apiErrorSchema;
 
-export const hrCreateTrainingRecordStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTrainingRecordStatus401Schema = apiErrorSchema;
 
-export const hrCreateTrainingRecordStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateTrainingRecordStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateTrainingRecordStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateTrainingRecordResponseSchema =
   hrCreateTrainingRecordStatus201Schema;
@@ -38,4 +49,7 @@ export const hrCreateTrainingRecordErrorSchema = z.union([
   hrCreateTrainingRecordStatus422Schema,
 ]);
 
+/**
+ * TrainingRecordInput
+ */
 export const hrCreateTrainingRecordBodySchema = trainingRecordInputSchema;

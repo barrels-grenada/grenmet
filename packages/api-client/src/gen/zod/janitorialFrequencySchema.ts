@@ -6,8 +6,17 @@
 import * as z from "zod";
 import { janitorialFrequencyPropertiesPeriodUnitEnumSchema } from "./janitorialFrequencyPropertiesPeriodUnitEnumSchema.js";
 
+/**
+ * JanitorialFrequency
+ */
 export const janitorialFrequencySchema = z.object({
+  /**
+   * Count
+   */
   count: z.int().min(1).max(1440),
+  /**
+   * Periodvalue
+   */
   periodValue: z.int().min(1).max(3650),
   periodUnit: janitorialFrequencyPropertiesPeriodUnitEnumSchema,
 });

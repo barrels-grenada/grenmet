@@ -6,17 +6,63 @@
 import * as z from "zod";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 
+/**
+ * StaffInput
+ */
 export const staffInputSchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Grade Id
+   */
   grade_id: z.string(),
-  employee_number: z.union([z.string().min(1).max(50), z.null()]).optional(),
-  employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
-  mailbox_ready: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Employee Number
+   */
+  employee_number: z
+    .union([z.string().min(1).max(50), z.null().nullable()])
+    .optional(),
+  employment_type: z
+    .union([employmentTypeSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Start Date
+   */
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Continuous Service Date
+   */
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Probation End Date
+   */
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Probation Completed Date
+   */
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Service Details Source
+   */
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  /**
+   * Supervisor Id
+   */
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Mailbox Ready
+   */
+  mailbox_ready: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

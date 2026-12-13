@@ -7,7 +7,6 @@ export type ZoneUpdate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   name: string;
   areaIds: number[];
@@ -15,7 +14,6 @@ export type ZoneUpdate = {
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   expectedRevision: number;
 };

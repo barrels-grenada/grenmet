@@ -9,24 +9,35 @@ import { absenteeReportPublicSchema } from "./absenteeReportPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * AbsenteeReportPublic
+ */
 export const hrCreateAbsenteeReportStatus201Schema = absenteeReportPublicSchema;
 
-export const hrCreateAbsenteeReportStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateAbsenteeReportStatus400Schema = apiErrorSchema;
 
-export const hrCreateAbsenteeReportStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateAbsenteeReportStatus401Schema = apiErrorSchema;
 
-export const hrCreateAbsenteeReportStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateAbsenteeReportStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateAbsenteeReportStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateAbsenteeReportResponseSchema =
   hrCreateAbsenteeReportStatus201Schema;
@@ -38,4 +49,7 @@ export const hrCreateAbsenteeReportErrorSchema = z.union([
   hrCreateAbsenteeReportStatus422Schema,
 ]);
 
+/**
+ * AbsenteeReportCreate
+ */
 export const hrCreateAbsenteeReportBodySchema = absenteeReportCreateSchema;

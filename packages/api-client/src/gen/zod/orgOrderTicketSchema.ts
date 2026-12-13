@@ -6,10 +6,25 @@
 import * as z from "zod";
 import { orgAttendeePropertiesStatusEnumSchema } from "./orgAttendeePropertiesStatusEnumSchema.js";
 
+/**
+ * OrgOrderTicket
+ */
 export const orgOrderTicketSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Code
+   */
   code: z.string(),
   status: orgAttendeePropertiesStatusEnumSchema,
+  /**
+   * Tier Name
+   */
   tier_name: z.string(),
-  admitted_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Admitted At
+   */
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

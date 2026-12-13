@@ -9,23 +9,37 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { threadDetailSchema } from "./threadDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Thread Id
+ */
 export const eventsGetThreadPathThreadIdSchema = z.uuid();
 
+/**
+ * ThreadDetail
+ */
 export const eventsGetThreadStatus200Schema = threadDetailSchema;
 
-export const eventsGetThreadStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetThreadStatus401Schema = apiErrorSchema;
 
-export const eventsGetThreadStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetThreadStatus404Schema = apiErrorSchema;
 
-export const eventsGetThreadStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsGetThreadStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetthread
+ */
 export const eventsGetThreadStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -41,5 +55,5 @@ export const eventsGetThreadErrorSchema = z.union([
 ]);
 
 export const eventsGetThreadPathSchema = z.object({
-  thread_id: z.uuid(),
+  thread_id: eventsGetThreadPathThreadIdSchema,
 });

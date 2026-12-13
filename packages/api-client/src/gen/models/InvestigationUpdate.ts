@@ -8,7 +8,6 @@ import type { WhyStep } from "./WhyStep.js";
 /**
  * @description Only the fields sent change. ``why_steps`` and ``contributing_factor_ids``
  * replace the whole list when sent. Only a draft changes.
- * @type object
  */
 export type InvestigationUpdate = {
   what_happened?: string | null;

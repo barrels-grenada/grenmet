@@ -5,14 +5,14 @@
 
 import * as z from "zod";
 
-export const appOpenRequestSchema = z
-  .object({
-    dry_run: z
-      .boolean()
-      .optional()
-      .default(true)
-      .describe("When true, only report the counts. Nothing is queued."),
-  })
-  .describe(
-    'Now open" mail for a launched app. Defaults to a dry run (counts only).'
-  );
+/**
+ * AppOpenRequest
+ * Now open" mail for a launched app. Defaults to a dry run (counts only).
+ */
+export const appOpenRequestSchema = z.object({
+  /**
+   * Dry Run
+   * When true, only report the counts. Nothing is queued.
+   */
+  dry_run: z.boolean().optional().default(true),
+});

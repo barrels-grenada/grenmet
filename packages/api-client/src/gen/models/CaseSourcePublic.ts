@@ -9,7 +9,6 @@ export type CaseSourcePublic = {
   title?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   available?: boolean;
 };

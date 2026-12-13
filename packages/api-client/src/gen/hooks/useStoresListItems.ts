@@ -11,37 +11,48 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { storesListItems } from "../clients/storesListItems.js";
-import type {
-  StoresListItemsOptions,
-  StoresListItemsStatus200,
-  StoresListItemsStatus401,
-  StoresListItemsStatus403,
-  StoresListItemsStatus422,
-} from "../models/StoresListItems.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ItemListPublic } from "../models/ItemListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresListItemsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string | null;
+    category?: string | null;
+    active?: boolean | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const storesListItemsQueryKey = ({
   query,
 }: Omit<StoresListItemsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/stores/items" }, ...(query ? [query] : [])] as const;
 
-type StoresListItemsQueryKey = ReturnType<typeof storesListItemsQueryKey>;
+export type StoresListItemsQueryKey = ReturnType<
+  typeof storesListItemsQueryKey
+>;
 
 export function storesListItemsQueryOptions(
   { query }: StoresListItemsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = storesListItemsQueryKey({ query });
   return queryOptions<
-    StoresListItemsStatus200,
-    ResponseErrorConfig<
-      | StoresListItemsStatus401
-      | StoresListItemsStatus403
-      | StoresListItemsStatus422
-    >,
-    StoresListItemsStatus200,
+    ItemListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ItemListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +68,13 @@ export function storesListItemsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/stores/items`
  * @description Catalogue of the caller's organisation with total on-hand. Requires stores.view.
  * @summary List stock items
- * {@link /api/v1/stores/items}
  */
 export function useStoresListItems<
-  TData = StoresListItemsStatus200,
-  TQueryData = StoresListItemsStatus200,
+  TData = ItemListPublic,
+  TQueryData = ItemListPublic,
   TQueryKey extends QueryKey = StoresListItemsQueryKey,
 >(
   {
@@ -76,19 +87,24 @@ export function useStoresListItems<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        StoresListItemsStatus200,
-        ResponseErrorConfig<
-          | StoresListItemsStatus401
-          | StoresListItemsStatus403
-          | StoresListItemsStatus422
-        >,
+        ItemListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +125,8 @@ export function useStoresListItems<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | StoresListItemsStatus401
-      | StoresListItemsStatus403
-      | StoresListItemsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

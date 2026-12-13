@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authConfirmIdentityMe } from "../clients/authConfirmIdentityMe.js";
-import type {
-  AuthConfirmIdentityMeOptions,
-  AuthConfirmIdentityMeStatus200,
-  AuthConfirmIdentityMeStatus400,
-  AuthConfirmIdentityMeStatus401,
-  AuthConfirmIdentityMeStatus403,
-  AuthConfirmIdentityMeStatus422,
-  AuthConfirmIdentityMeStatus429,
-} from "../models/AuthConfirmIdentityMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConfirmIdentity } from "../models/ConfirmIdentity.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { IdentityConfirmed } from "../models/IdentityConfirmed.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthConfirmIdentityMeStatus429 = ApiError | ErrorMessage;
+
+type AuthConfirmIdentityMeOptions = {
+  body: ConfirmIdentity;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authConfirmIdentityMeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/confirm" }] as const;
 
 export function authConfirmIdentityMeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authConfirmIdentityMeMutationKey();
   return mutationOptions<
-    AuthConfirmIdentityMeStatus200,
+    IdentityConfirmed,
     ResponseErrorConfig<
-      | AuthConfirmIdentityMeStatus400
-      | AuthConfirmIdentityMeStatus401
-      | AuthConfirmIdentityMeStatus403
-      | AuthConfirmIdentityMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthConfirmIdentityMeStatus429
     >,
     AuthConfirmIdentityMeOptions,
@@ -54,26 +62,35 @@ export function authConfirmIdentityMeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/confirm`
  * @description Prove it is the account owner without signing in again: the password, or the emailed `email_code` when the account has none, plus an authenticator `code` when two-step is on (recovery codes are not accepted). This session then counts as confirmed for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), which `DELETE /auth/users/me` accepts in place of a recent sign-in. Other sessions are not changed and this one stays signed in.
  * @summary Confirm it's you before a sensitive action
- * {@link /api/v1/auth/users/me/confirm}
  */
 export function useAuthConfirmIdentityMe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthConfirmIdentityMeStatus200,
+      IdentityConfirmed,
       ResponseErrorConfig<
-        | AuthConfirmIdentityMeStatus400
-        | AuthConfirmIdentityMeStatus401
-        | AuthConfirmIdentityMeStatus403
-        | AuthConfirmIdentityMeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthConfirmIdentityMeStatus429
       >,
       AuthConfirmIdentityMeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useAuthConfirmIdentityMe<TContext>(
   const baseOptions = authConfirmIdentityMeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthConfirmIdentityMeStatus200,
+    IdentityConfirmed,
     ResponseErrorConfig<
-      | AuthConfirmIdentityMeStatus400
-      | AuthConfirmIdentityMeStatus401
-      | AuthConfirmIdentityMeStatus403
-      | AuthConfirmIdentityMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthConfirmIdentityMeStatus429
     >,
     AuthConfirmIdentityMeOptions,
@@ -98,12 +115,12 @@ export function useAuthConfirmIdentityMe<TContext>(
   >;
 
   return useMutation<
-    AuthConfirmIdentityMeStatus200,
+    IdentityConfirmed,
     ResponseErrorConfig<
-      | AuthConfirmIdentityMeStatus400
-      | AuthConfirmIdentityMeStatus401
-      | AuthConfirmIdentityMeStatus403
-      | AuthConfirmIdentityMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthConfirmIdentityMeStatus429
     >,
     AuthConfirmIdentityMeOptions,
@@ -116,12 +133,12 @@ export function useAuthConfirmIdentityMe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthConfirmIdentityMeStatus200,
+    IdentityConfirmed,
     ResponseErrorConfig<
-      | AuthConfirmIdentityMeStatus400
-      | AuthConfirmIdentityMeStatus401
-      | AuthConfirmIdentityMeStatus403
-      | AuthConfirmIdentityMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthConfirmIdentityMeStatus429
     >,
     AuthConfirmIdentityMeOptions,

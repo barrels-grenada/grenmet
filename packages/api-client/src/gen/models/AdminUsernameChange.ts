@@ -7,13 +7,11 @@ export type AdminUsernameChange = {
   /**
    * @minLength 1
    * @maxLength 64
-   * @type string
    */
   username: string;
   /**
    * @minLength 3
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

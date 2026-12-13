@@ -6,11 +6,17 @@
 import * as z from "zod";
 import { capCategorySchema } from "./capCategorySchema.js";
 
-export const capCategoryLabelPublicSchema = z
-  .object({
-    key: capCategorySchema,
-    label: z.string(),
-  })
-  .describe(
-    "One CAP category and the name the desk shows for it (a closed set)."
-  );
+/**
+ * CapCategoryLabelPublic
+ * One CAP category and the name the desk shows for it (a closed set).
+ */
+export const capCategoryLabelPublicSchema = z.object({
+  /**
+   * CapCategory
+   */
+  key: capCategorySchema,
+  /**
+   * Label
+   */
+  label: z.string(),
+});

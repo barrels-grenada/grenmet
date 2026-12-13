@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetWorkingDays } from "../clients/hrGetWorkingDays.js";
-import type {
-  HrGetWorkingDaysOptions,
-  HrGetWorkingDaysStatus200,
-  HrGetWorkingDaysStatus400,
-  HrGetWorkingDaysStatus401,
-  HrGetWorkingDaysStatus403,
-  HrGetWorkingDaysStatus422,
-} from "../models/HrGetWorkingDays.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveType } from "../models/LeaveType.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkingDaysPublic } from "../models/WorkingDaysPublic.js";
+
+type HrGetWorkingDaysOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    start: string;
+    end: string;
+    leave_type?: LeaveType | null;
+  };
+  headers?: never;
+};
 
 export const hrGetWorkingDaysQueryKey = ({
   query,
@@ -29,24 +37,26 @@ export const hrGetWorkingDaysQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrGetWorkingDaysQueryKey = ReturnType<typeof hrGetWorkingDaysQueryKey>;
+export type HrGetWorkingDaysQueryKey = ReturnType<
+  typeof hrGetWorkingDaysQueryKey
+>;
 
 export function hrGetWorkingDaysQueryOptions(
   { query }: HrGetWorkingDaysOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetWorkingDaysQueryKey({ query });
   return queryOptions<
-    HrGetWorkingDaysStatus200,
+    WorkingDaysPublic,
     ResponseErrorConfig<
-      | HrGetWorkingDaysStatus400
-      | HrGetWorkingDaysStatus401
-      | HrGetWorkingDaysStatus403
-      | HrGetWorkingDaysStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetWorkingDaysStatus200,
+    WorkingDaysPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +72,13 @@ export function hrGetWorkingDaysQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/leave/working-days`
  * @description Suggest the days requested for a leave range: the caller's published roster work shifts when it covers the whole range, otherwise Monday to Friday, excluding public holidays. Holidays from the provisional list are flagged. For an annual vacation (leave_type=VACATION) it also returns a provisional suggested_extra_days count for holidays that fall on would-be working days; it is advice for HR and never posts to a balance. Requires leave.request.create.self.
  * @summary Working days between two dates
- * {@link /api/v1/hr/leave/working-days}
  */
 export function useHrGetWorkingDays<
-  TData = HrGetWorkingDaysStatus200,
-  TQueryData = HrGetWorkingDaysStatus200,
+  TData = WorkingDaysPublic,
+  TQueryData = WorkingDaysPublic,
   TQueryKey extends QueryKey = HrGetWorkingDaysQueryKey,
 >(
   {
@@ -81,12 +91,9 @@ export function useHrGetWorkingDays<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetWorkingDaysStatus200,
+        WorkingDaysPublic,
         ResponseErrorConfig<
-          | HrGetWorkingDaysStatus400
-          | HrGetWorkingDaysStatus401
-          | HrGetWorkingDaysStatus403
-          | HrGetWorkingDaysStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +101,16 @@ export function useHrGetWorkingDays<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,14 +132,9 @@ export function useHrGetWorkingDays<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetWorkingDaysStatus400
-      | HrGetWorkingDaysStatus401
-      | HrGetWorkingDaysStatus403
-      | HrGetWorkingDaysStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

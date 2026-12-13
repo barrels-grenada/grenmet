@@ -10,38 +10,61 @@ import { bookingSignupReceiptSchema } from "./bookingSignupReceiptSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const bookingsCreateMyOrganisationHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingSignupReceipt
+ * What a sign-up created. ``name_flagged`` means staff will review the name.
+ */
 export const bookingsCreateMyOrganisationStatus201Schema =
-  bookingSignupReceiptSchema.describe(
-    "What a sign-up created. ``name_flagged`` means staff will review the name."
-  );
+  bookingSignupReceiptSchema;
 
-export const bookingsCreateMyOrganisationStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateMyOrganisationStatus400Schema = apiErrorSchema;
 
-export const bookingsCreateMyOrganisationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateMyOrganisationStatus401Schema = apiErrorSchema;
 
-export const bookingsCreateMyOrganisationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateMyOrganisationStatus403Schema = apiErrorSchema;
 
-export const bookingsCreateMyOrganisationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateMyOrganisationStatus404Schema = apiErrorSchema;
 
-export const bookingsCreateMyOrganisationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsCreateMyOrganisationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsCreateMyOrganisationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Bookingscreatemyorganisation
+ */
 export const bookingsCreateMyOrganisationStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -60,16 +83,12 @@ export const bookingsCreateMyOrganisationErrorSchema = z.union([
   bookingsCreateMyOrganisationStatus429Schema,
 ]);
 
-export const bookingsCreateMyOrganisationBodySchema =
-  bookingSignupCreateSchema.describe(
-    "A business signs itself up (ADR-0066): it starts closed and unlisted, on a trial."
-  );
+/**
+ * BookingSignupCreate
+ * A business signs itself up (ADR-0066): it starts closed and unlisted, on a trial.
+ */
+export const bookingsCreateMyOrganisationBodySchema = bookingSignupCreateSchema;
 
 export const bookingsCreateMyOrganisationHeadersSchema = z.object({
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "Idempotency-Key": bookingsCreateMyOrganisationHeaderIdempotencyKeySchema,
 });

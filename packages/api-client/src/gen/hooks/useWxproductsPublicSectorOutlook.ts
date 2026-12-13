@@ -11,12 +11,19 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsPublicSectorOutlook } from "../clients/wxproductsPublicSectorOutlook.js";
-import type {
-  WxproductsPublicSectorOutlookOptions,
-  WxproductsPublicSectorOutlookStatus200,
-  WxproductsPublicSectorOutlookStatus422,
-} from "../models/WxproductsPublicSectorOutlook.js";
+import type { SectorOutlook } from "../models/SectorOutlook.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsPublicSectorOutlookOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    days?: number;
+  };
+  headers?: never;
+};
 
 export const wxproductsPublicSectorOutlookQueryKey = ({
   query,
@@ -26,21 +33,24 @@ export const wxproductsPublicSectorOutlookQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxproductsPublicSectorOutlookQueryKey = ReturnType<
+export type WxproductsPublicSectorOutlookQueryKey = ReturnType<
   typeof wxproductsPublicSectorOutlookQueryKey
 >;
 
 export function wxproductsPublicSectorOutlookQueryOptions(
   { query }: WxproductsPublicSectorOutlookOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsPublicSectorOutlookQueryKey({ query });
   return queryOptions<
-    WxproductsPublicSectorOutlookStatus200,
-    ResponseErrorConfig<WxproductsPublicSectorOutlookStatus422>,
-    WxproductsPublicSectorOutlookStatus200,
+    SectorOutlook,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    SectorOutlook,
     typeof queryKey
   >({
     queryKey,
@@ -56,13 +66,13 @@ export function wxproductsPublicSectorOutlookQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/public/sector-outlook`
  * @description GMS alerts and CAP warnings in force from today for the requested number of days, each with the sectors it affects. An item with no sectors affects everyone. `complete` is false when a source could not be read.
  * @summary Alerts and warnings for the coming days, by sector
- * {@link /api/v1/wxproducts/public/sector-outlook}
  */
 export function useWxproductsPublicSectorOutlook<
-  TData = WxproductsPublicSectorOutlookStatus200,
-  TQueryData = WxproductsPublicSectorOutlookStatus200,
+  TData = SectorOutlook,
+  TQueryData = SectorOutlook,
   TQueryKey extends QueryKey = WxproductsPublicSectorOutlookQueryKey,
 >(
   {
@@ -75,15 +85,24 @@ export function useWxproductsPublicSectorOutlook<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsPublicSectorOutlookStatus200,
-        ResponseErrorConfig<WxproductsPublicSectorOutlookStatus422>,
+        SectorOutlook,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,12 +122,9 @@ export function useWxproductsPublicSectorOutlook<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<WxproductsPublicSectorOutlookStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

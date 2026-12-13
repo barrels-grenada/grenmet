@@ -8,30 +8,108 @@ import { invoiceLinePublicSchema } from "./invoiceLinePublicSchema.js";
 import { invoiceStatusSchema } from "./invoiceStatusSchema.js";
 import { paymentPublicSchema } from "./paymentPublicSchema.js";
 
+/**
+ * InvoiceDetailPublic
+ */
 export const invoiceDetailPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
-  number: z.union([z.string(), z.null()]),
+  /**
+   * Number
+   */
+  number: z.union([z.string(), z.null().nullable()]),
+  /**
+   * InvoiceStatus
+   */
   status: invoiceStatusSchema,
+  /**
+   * Customer Id
+   */
   customer_id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Customer Name
+   */
   customer_name: z.string(),
-  issue_date: z.union([z.iso.date(), z.null()]),
-  due_date: z.union([z.iso.date(), z.null()]),
+  /**
+   * Issue Date
+   */
+  issue_date: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Due Date
+   */
+  due_date: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Total Minor
+   */
   total_minor: z.int(),
+  /**
+   * Paid Minor
+   */
   paid_minor: z.int(),
+  /**
+   * Outstanding Minor
+   */
   outstanding_minor: z.int(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Billing Email
+   */
   billing_email: z.string(),
-  address: z.union([z.string(), z.null()]),
-  legal_entity_name: z.union([z.string(), z.null()]),
+  /**
+   * Address
+   */
+  address: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Legal Entity Name
+   */
+  legal_entity_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Subtotal Minor
+   */
   subtotal_minor: z.int(),
+  /**
+   * Tax Minor
+   */
   tax_minor: z.int(),
-  notes: z.union([z.string(), z.null()]),
-  void_reason: z.union([z.string(), z.null()]),
-  voided_at: z.union([z.iso.datetime(), z.null()]),
-  issued_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Void Reason
+   */
+  void_reason: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Voided At
+   */
+  voided_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Pdf Stored
+   */
   pdf_stored: z.boolean(),
+  /**
+   * Lines
+   */
   lines: z.array(invoiceLinePublicSchema),
+  /**
+   * Payments
+   */
   payments: z.array(paymentPublicSchema),
 });

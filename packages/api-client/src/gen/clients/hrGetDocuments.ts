@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetDocumentsOptions,
-  HrGetDocumentsResponses,
-} from "../models/HrGetDocuments.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DocumentCategory } from "../models/DocumentCategory.js";
+import type { EmployeeDocumentListPublic } from "../models/EmployeeDocumentListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDocumentsResponses = {
+  "200": EmployeeDocumentListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/documents`
  * @description List documents (own by default). A user_id or department_id filter requires scoped authority over the target. Supervisors see credentials only; scoped document managers see personnel documents. Deferred categories are omitted.
  * @summary List employee documents
- * {@link /api/v1/hr/documents}
  */
 export function hrGetDocuments<ThrowOnError extends boolean = true>(
-  options: Options<HrGetDocumentsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        user_id?: string | null;
+        department_id?: string | null;
+        organisation_id?: string | null;
+        category?: DocumentCategory | null;
+        include_archived?: boolean;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetDocumentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetDocumentsResponses, ThrowOnError>>(
+    apiClient<HrGetDocumentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/documents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetDocumentsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

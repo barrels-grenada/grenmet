@@ -5,22 +5,16 @@
 
 export type ProofPhoto = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   fileId: string;
   organisationId: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   createdAt: string;
 };

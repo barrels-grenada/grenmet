@@ -6,13 +6,10 @@
 export type BookingCalendarFeedLink = {
   /**
    * @description The private https address to subscribe to (webcal:// opens it in Apple Calendar). Returned once: keep it, rotating ends it.
-   * @type string
    */
   url: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   rotated_at?: string | null;

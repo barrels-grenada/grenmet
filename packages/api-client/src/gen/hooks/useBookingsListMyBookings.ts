@@ -11,41 +11,55 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsListMyBookings } from "../clients/bookingsListMyBookings.js";
-import type {
-  BookingsListMyBookingsOptions,
-  BookingsListMyBookingsStatus200,
-  BookingsListMyBookingsStatus401,
-  BookingsListMyBookingsStatus403,
-  BookingsListMyBookingsStatus422,
-  BookingsListMyBookingsStatus429,
-} from "../models/BookingsListMyBookings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingMyBookingList } from "../models/BookingMyBookingList.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListMyBookingsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    upcoming?: boolean | null;
+    cancelled?: boolean | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
+
+type BookingsListMyBookingsStatus429 = ApiError | ErrorMessage;
 
 export const bookingsListMyBookingsQueryKey = ({
   query,
 }: Omit<BookingsListMyBookingsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/bookings/me/bookings" }, ...(query ? [query] : [])] as const;
 
-type BookingsListMyBookingsQueryKey = ReturnType<
+export type BookingsListMyBookingsQueryKey = ReturnType<
   typeof bookingsListMyBookingsQueryKey
 >;
 
 export function bookingsListMyBookingsQueryOptions(
   { query }: BookingsListMyBookingsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsListMyBookingsQueryKey({ query });
   return queryOptions<
-    BookingsListMyBookingsStatus200,
+    BookingMyBookingList,
     ResponseErrorConfig<
-      | BookingsListMyBookingsStatus401
-      | BookingsListMyBookingsStatus403
-      | BookingsListMyBookingsStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsListMyBookingsStatus429
     >,
-    BookingsListMyBookingsStatus200,
+    BookingMyBookingList,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +75,13 @@ export function bookingsListMyBookingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/me/bookings`
  * @description The signed-in person's bookings with every business. `upcoming=true` lists soonest first; `upcoming=false` and no filter list newest first. A booking is listed when its business contact is linked to the account (a signed-in booking with a verified matching email, ADR-0058). Accepts a full account token or the account app's session; other apps' tokens get 401. Page with `page` and `size`.
  * @summary My bookings across businesses
- * {@link /api/v1/bookings/me/bookings}
  */
 export function useBookingsListMyBookings<
-  TData = BookingsListMyBookingsStatus200,
-  TQueryData = BookingsListMyBookingsStatus200,
+  TData = BookingMyBookingList,
+  TQueryData = BookingMyBookingList,
   TQueryKey extends QueryKey = BookingsListMyBookingsQueryKey,
 >(
   {
@@ -80,11 +94,11 @@ export function useBookingsListMyBookings<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsListMyBookingsStatus200,
+        BookingMyBookingList,
         ResponseErrorConfig<
-          | BookingsListMyBookingsStatus401
-          | BookingsListMyBookingsStatus403
-          | BookingsListMyBookingsStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | BookingsListMyBookingsStatus429
         >,
         TData,
@@ -93,7 +107,16 @@ export function useBookingsListMyBookings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +138,12 @@ export function useBookingsListMyBookings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsListMyBookingsStatus401
-      | BookingsListMyBookingsStatus403
-      | BookingsListMyBookingsStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsListMyBookingsStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

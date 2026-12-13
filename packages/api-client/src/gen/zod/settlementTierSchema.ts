@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * SettlementTier
+ */
 export const settlementTierSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Price Minor
+   */
   price_minor: z.int(),
+  /**
+   * Allocation
+   */
   allocation: z.int(),
+  /**
+   * Online
+   */
   online: z.int(),
+  /**
+   * Outlet
+   */
   outlet: z.int(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
+  /**
+   * Remaining
+   */
   remaining: z.int(),
 });

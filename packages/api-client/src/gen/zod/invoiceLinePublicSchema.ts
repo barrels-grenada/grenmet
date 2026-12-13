@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * InvoiceLinePublic
+ */
 export const invoiceLinePublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Position
+   */
   position: z.int(),
+  /**
+   * Description
+   */
   description: z.string(),
+  /**
+   * Quantity
+   */
   quantity: z.number(),
+  /**
+   * Unit Price Minor
+   */
   unit_price_minor: z.int(),
+  /**
+   * Tax Rate
+   */
   tax_rate: z.number(),
+  /**
+   * Subtotal Minor
+   */
   subtotal_minor: z.int(),
+  /**
+   * Tax Minor
+   */
   tax_minor: z.int(),
 });

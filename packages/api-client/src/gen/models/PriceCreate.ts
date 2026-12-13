@@ -9,13 +9,11 @@ export type PriceCreate = {
   /**
    * @minimum 0
    * @maximum 10000000000
-   * @type integer
    */
   amount_minor: number;
   /**
    * @description ISO codes the commerce money columns accept. XCD first (ADR-0063, section 3).
    * @default 'XCD'
-   * @type string | undefined
    */
   currency?: Currency;
   effective_from?: string | null;

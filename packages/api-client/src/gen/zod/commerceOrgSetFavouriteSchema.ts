@@ -9,37 +9,54 @@ import { favouriteSetSchema } from "./favouriteSetSchema.js";
 import { productPublicSchema } from "./productPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const commerceOrgSetFavouritePathProductIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgSetFavouriteHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ProductPublic
+ */
 export const commerceOrgSetFavouriteStatus200Schema = productPublicSchema;
 
-export const commerceOrgSetFavouriteStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgSetFavouriteStatus400Schema = apiErrorSchema;
 
-export const commerceOrgSetFavouriteStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgSetFavouriteStatus401Schema = apiErrorSchema;
 
-export const commerceOrgSetFavouriteStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgSetFavouriteStatus403Schema = apiErrorSchema;
 
-export const commerceOrgSetFavouriteStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgSetFavouriteStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgSetFavouriteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgSetFavouriteResponseSchema =
   commerceOrgSetFavouriteStatus200Schema;
@@ -52,17 +69,16 @@ export const commerceOrgSetFavouriteErrorSchema = z.union([
   commerceOrgSetFavouriteStatus422Schema,
 ]);
 
+/**
+ * FavouriteSet
+ */
 export const commerceOrgSetFavouriteBodySchema = favouriteSetSchema;
 
 export const commerceOrgSetFavouritePathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: commerceOrgSetFavouritePathProductIdSchema,
 });
 
 export const commerceOrgSetFavouriteHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgSetFavouriteHeaderXBarrelsOrganisationSchema,
 });

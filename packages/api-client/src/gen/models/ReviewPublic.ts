@@ -5,35 +5,25 @@
 
 export type ReviewPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   assignment_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   subject_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   reviewer_id: string;
   decision: string;
   reason: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

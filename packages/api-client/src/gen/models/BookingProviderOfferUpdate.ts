@@ -6,7 +6,6 @@
 /**
  * @description A provider's own price and length for one service (#2054). A null field uses
  * the service's own value; both null clears the offer.
- * @type object
  */
 export type BookingProviderOfferUpdate = {
   /**

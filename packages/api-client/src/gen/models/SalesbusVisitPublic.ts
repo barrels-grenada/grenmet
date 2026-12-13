@@ -8,28 +8,20 @@ import type { VisitOutcome } from "./VisitOutcome.js";
 
 export type SalesbusVisitPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   run_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   stop_id: string;
   outcome: VisitOutcome;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   arrived_at: string;
   lines: SalesbusVisitLinePublic[];
@@ -38,9 +30,7 @@ export type SalesbusVisitPublic = {
   skip_reason: string | null;
   recorded_by: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

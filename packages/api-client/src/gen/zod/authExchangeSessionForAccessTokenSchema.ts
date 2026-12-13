@@ -7,13 +7,18 @@ import { sessionAccessTokenResponseSchema } from "./sessionAccessTokenResponseSc
 import { sessionTokenRequestSchema } from "./sessionTokenRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SessionAccessTokenResponse
+ */
 export const authExchangeSessionForAccessTokenStatus200Schema =
   sessionAccessTokenResponseSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authExchangeSessionForAccessTokenStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authExchangeSessionForAccessTokenResponseSchema =
   authExchangeSessionForAccessTokenStatus200Schema;
@@ -21,5 +26,8 @@ export const authExchangeSessionForAccessTokenResponseSchema =
 export const authExchangeSessionForAccessTokenErrorSchema =
   authExchangeSessionForAccessTokenStatus422Schema;
 
+/**
+ * SessionTokenRequest
+ */
 export const authExchangeSessionForAccessTokenBodySchema =
   sessionTokenRequestSchema;

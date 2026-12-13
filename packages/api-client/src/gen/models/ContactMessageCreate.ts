@@ -7,38 +7,31 @@ import type { ContactSite } from "./ContactSite.js";
 
 /**
  * @description Deprecated body for ``POST /contact/messages``: the site is a body field.
- * @type object
  */
 export type ContactMessageCreate = {
   /**
    * @minLength 2
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
-   * @description
    * Format: `email`
    * @maxLength 254
-   * @type string
    */
   email: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   subject: string;
   /**
    * @minLength 10
    * @maxLength 4000
-   * @type string
    */
   message: string;
   turnstile_token?: string | null;
   /**
    * @default 'mbia'
-   * @type string | undefined
    */
   site?: ContactSite;
 };

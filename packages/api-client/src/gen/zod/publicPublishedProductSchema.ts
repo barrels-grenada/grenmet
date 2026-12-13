@@ -6,12 +6,26 @@
 import * as z from "zod";
 import { forecastSourcePropertiesKindEnumSchema } from "./forecastSourcePropertiesKindEnumSchema.js";
 
-export const publicPublishedProductSchema = z
-  .object({
-    id: z.uuid(),
-    revision: z.int().gt(0),
-    publishedAt: z.iso.datetime(),
-    kind: forecastSourcePropertiesKindEnumSchema,
-    values: z.record(z.string(), z.string()),
-  })
-  .describe("Compatibility response shape for anonymous public consumers.");
+/**
+ * PublicPublishedProduct
+ * Compatibility response shape for anonymous public consumers.
+ */
+export const publicPublishedProductSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Revision
+   */
+  revision: z.int().gt(0),
+  /**
+   * Publishedat
+   */
+  publishedAt: z.iso.datetime(),
+  kind: forecastSourcePropertiesKindEnumSchema,
+  /**
+   * Values
+   */
+  values: z.record(z.string(), z.string()),
+});

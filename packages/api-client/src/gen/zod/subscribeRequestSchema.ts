@@ -5,13 +5,27 @@
 
 import * as z from "zod";
 
+/**
+ * SubscribeRequest
+ */
 export const subscribeRequestSchema = z.object({
+  /**
+   * List Key
+   * Mailing list key, e.g. 'signal'.
+   */
   list_key: z
     .string()
     .min(1)
     .max(40)
-    .regex(/^[a-z0-9-]+$/)
-    .describe("Mailing list key, e.g. 'signal'."),
+    .regex(/^[a-z0-9-]+$/),
+  /**
+   * Email
+   */
   email: z.email().max(254),
-  turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
 });

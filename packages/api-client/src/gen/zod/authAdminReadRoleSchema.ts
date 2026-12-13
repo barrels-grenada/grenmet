@@ -8,28 +8,40 @@ import { adminRolePublicSchema } from "./adminRolePublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Role Id
+ */
 export const authAdminReadRolePathRoleIdSchema = z.uuid();
 
-export const authAdminReadRoleStatus200Schema = adminRolePublicSchema.describe(
-  "A role definition with what the roles screen shows beside it."
-);
+/**
+ * AdminRolePublic
+ * A role definition with what the roles screen shows beside it.
+ */
+export const authAdminReadRoleStatus200Schema = adminRolePublicSchema;
 
-export const authAdminReadRoleStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadRoleStatus401Schema = apiErrorSchema;
 
-export const authAdminReadRoleStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadRoleStatus403Schema = apiErrorSchema;
 
-export const authAdminReadRoleStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadRoleStatus404Schema = apiErrorSchema;
 
-export const authAdminReadRoleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAdminReadRoleStatus422Schema = validationErrorResponseSchema;
 
 export const authAdminReadRoleResponseSchema = authAdminReadRoleStatus200Schema;
 
@@ -41,5 +53,5 @@ export const authAdminReadRoleErrorSchema = z.union([
 ]);
 
 export const authAdminReadRolePathSchema = z.object({
-  role_id: z.uuid(),
+  role_id: authAdminReadRolePathRoleIdSchema,
 });

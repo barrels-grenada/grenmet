@@ -7,17 +7,50 @@ import * as z from "zod";
 import { groupDetailPropertiesParishEnumSchema } from "./groupDetailPropertiesParishEnumSchema.js";
 import { orgAttendeePropertiesStatusEnumSchema } from "./orgAttendeePropertiesStatusEnumSchema.js";
 
+/**
+ * TicketSummary
+ */
 export const ticketSummarySchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Code
+   */
   code: z.string(),
   status: orgAttendeePropertiesStatusEnumSchema,
+  /**
+   * Tier Name
+   */
   tier_name: z.string(),
+  /**
+   * Listing Slug
+   */
   listing_slug: z.string(),
+  /**
+   * Listing Title
+   */
   listing_title: z.string(),
+  /**
+   * Venue
+   */
   venue: z.string(),
   parish: groupDetailPropertiesParishEnumSchema,
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Ends At
+   */
   ends_at: z.iso.datetime(),
+  /**
+   * Can Cancel
+   */
   can_cancel: z.boolean(),
-  admitted_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Admitted At
+   */
+  admitted_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

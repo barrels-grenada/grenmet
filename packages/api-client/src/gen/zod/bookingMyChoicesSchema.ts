@@ -6,19 +6,20 @@
 import * as z from "zod";
 import { bookingMyChoiceSchema } from "./bookingMyChoiceSchema.js";
 
-export const bookingMyChoicesSchema = z
-  .object({
-    phone: z
-      .union([z.string(), z.null()])
-      .describe(
-        "The phone number this business has on record for the caller, else the one on their account; null when neither exists. When more than one contact record is linked, the most recently booked one with a number wins."
-      ),
-    recent: z
-      .array(bookingMyChoiceSchema)
-      .describe(
-        "Up to three distinct services, most recently booked first, each with the provider used for it last. Only pending, confirmed and completed bookings count: cancelled (which includes declined and expired), no-show and unpaid-deposit ones are left out."
-      ),
-  })
-  .describe(
-    "What the caller's own earlier bookings with one business suggest for the\nnext one. Built only from bookings whose contact is linked to the caller."
-  );
+/**
+ * BookingMyChoices
+ * What the caller's own earlier bookings with one business suggest for the
+ * next one. Built only from bookings whose contact is linked to the caller.
+ */
+export const bookingMyChoicesSchema = z.object({
+  /**
+   * Phone
+   * The phone number this business has on record for the caller, else the one on their account; null when neither exists. When more than one contact record is linked, the most recently booked one with a number wins.
+   */
+  phone: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Recent
+   * Up to three distinct services, most recently booked first, each with the provider used for it last. Only pending, confirmed and completed bookings count: cancelled (which includes declined and expired), no-show and unpaid-deposit ones are left out.
+   */
+  recent: z.array(bookingMyChoiceSchema),
+});

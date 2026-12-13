@@ -7,12 +7,10 @@ export type ApiKeyCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @description Scopes such as `bookings.read`; see the scope catalogue.
-   * @type array
    */
   scopes: string[];
   /**
@@ -20,7 +18,6 @@ export type ApiKeyCreate = {
    * @minimum 1
    * @maximum 365
    * @default 90
-   * @type integer | undefined
    */
   expires_in_days?: number;
 };

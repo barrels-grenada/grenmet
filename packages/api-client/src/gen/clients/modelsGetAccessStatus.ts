@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ModelsGetAccessStatusOptions,
-  ModelsGetAccessStatusResponses,
-} from "../models/ModelsGetAccessStatus.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AccessStatusPublic } from "../models/AccessStatusPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ModelsGetAccessStatusResponses = {
+  "200": AccessStatusPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/models/access`
  * @description Any active member of the organisation named in `X-Barrels-Organisation`.
  * @summary Whether the organisation has GMS Dashboard access, and its latest request
- * {@link /api/v1/models/access}
  */
 export function modelsGetAccessStatus<ThrowOnError extends boolean = true>(
-  options: Options<ModelsGetAccessStatusOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<ModelsGetAccessStatusResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ModelsGetAccessStatusResponses, ThrowOnError>
+  >(
+    apiClient<ModelsGetAccessStatusResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/models/access",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ModelsGetAccessStatusResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -8,41 +8,34 @@ import type { CapProfileRulePropertiesOperatorEnum } from "./CapProfileRulePrope
 
 export type CapProfileRule = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string | undefined
    */
   id?: string;
   level?: CapProfileDraftRequestPropertiesLevelEnum;
   /**
    * @maxLength 200
    * @default ''
-   * @type string | undefined
    */
   metric?: string;
   /**
    * @default '>='
-   * @type string | undefined
    */
   operator?: CapProfileRulePropertiesOperatorEnum;
   threshold?: number | null;
   /**
    * @maxLength 50
    * @default ''
-   * @type string | undefined
    */
   unit?: string;
   duration_minutes?: number | null;
   /**
    * @maxLength 1000
    * @default ''
-   * @type string | undefined
    */
   area?: string;
   /**
    * @maxLength 2000
    * @default ''
-   * @type string | undefined
    */
   evidence?: string;
 };

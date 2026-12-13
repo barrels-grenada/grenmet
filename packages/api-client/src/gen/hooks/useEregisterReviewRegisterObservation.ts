@@ -11,15 +11,23 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterReviewRegisterObservation } from "../clients/eregisterReviewRegisterObservation.js";
-import type {
-  EregisterReviewRegisterObservationOptions,
-  EregisterReviewRegisterObservationStatus200,
-  EregisterReviewRegisterObservationStatus401,
-  EregisterReviewRegisterObservationStatus403,
-  EregisterReviewRegisterObservationStatus404,
-  EregisterReviewRegisterObservationStatus409,
-  EregisterReviewRegisterObservationStatus422,
-} from "../models/EregisterReviewRegisterObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ReviewRequest } from "../models/ReviewRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterReviewRegisterObservationStatus422 =
+  | ApiError
+  | ValidationErrorResponse;
+
+type EregisterReviewRegisterObservationOptions = {
+  body: ReviewRequest;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterReviewRegisterObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/:observation_id/review" }] as const;
@@ -28,17 +36,20 @@ export function eregisterReviewRegisterObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterReviewRegisterObservationMutationKey();
   return mutationOptions<
-    EregisterReviewRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterReviewRegisterObservationStatus401
-      | EregisterReviewRegisterObservationStatus403
-      | EregisterReviewRegisterObservationStatus404
-      | EregisterReviewRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterReviewRegisterObservationStatus422
     >,
     EregisterReviewRegisterObservationOptions,
@@ -57,26 +68,35 @@ export function eregisterReviewRegisterObservationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/eregister/observations/{observation_id}/review`
  * @description Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.
  * @summary Record a review of a register observation
- * {@link /api/v1/eregister/observations/:observation_id/review}
  */
 export function useEregisterReviewRegisterObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterReviewRegisterObservationStatus200,
+      RegisterObservationRead,
       ResponseErrorConfig<
-        | EregisterReviewRegisterObservationStatus401
-        | EregisterReviewRegisterObservationStatus403
-        | EregisterReviewRegisterObservationStatus404
-        | EregisterReviewRegisterObservationStatus409
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterReviewRegisterObservationStatus422
       >,
       EregisterReviewRegisterObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,12 +109,12 @@ export function useEregisterReviewRegisterObservation<TContext>(
   const baseOptions = eregisterReviewRegisterObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterReviewRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterReviewRegisterObservationStatus401
-      | EregisterReviewRegisterObservationStatus403
-      | EregisterReviewRegisterObservationStatus404
-      | EregisterReviewRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterReviewRegisterObservationStatus422
     >,
     EregisterReviewRegisterObservationOptions,
@@ -102,12 +122,12 @@ export function useEregisterReviewRegisterObservation<TContext>(
   >;
 
   return useMutation<
-    EregisterReviewRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterReviewRegisterObservationStatus401
-      | EregisterReviewRegisterObservationStatus403
-      | EregisterReviewRegisterObservationStatus404
-      | EregisterReviewRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterReviewRegisterObservationStatus422
     >,
     EregisterReviewRegisterObservationOptions,
@@ -120,12 +140,12 @@ export function useEregisterReviewRegisterObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterReviewRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterReviewRegisterObservationStatus401
-      | EregisterReviewRegisterObservationStatus403
-      | EregisterReviewRegisterObservationStatus404
-      | EregisterReviewRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterReviewRegisterObservationStatus422
     >,
     EregisterReviewRegisterObservationOptions,

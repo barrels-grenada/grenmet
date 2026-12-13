@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
 
+/**
+ * UserRoleAssignmentCreate
+ */
 export const userRoleAssignmentCreateSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Role Id
+   */
   role_id: z.uuid(),
+  /**
+   * RoleAssignmentScope
+   */
   scope: roleAssignmentScopeSchema.optional().default("SELF"),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  effective_to: z.union([z.iso.datetime(), z.null()]).optional(),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Department Id
+   */
+  department_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
 });

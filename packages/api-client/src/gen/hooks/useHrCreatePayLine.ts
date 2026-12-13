@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreatePayLine } from "../clients/hrCreatePayLine.js";
-import type {
-  HrCreatePayLineOptions,
-  HrCreatePayLineStatus201,
-  HrCreatePayLineStatus400,
-  HrCreatePayLineStatus401,
-  HrCreatePayLineStatus403,
-  HrCreatePayLineStatus404,
-  HrCreatePayLineStatus409,
-  HrCreatePayLineStatus422,
-} from "../models/HrCreatePayLine.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayLineManualCreate } from "../models/PayLineManualCreate.js";
+import type { PayLinePublic } from "../models/PayLinePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePayLineOptions = {
+  body: PayLineManualCreate;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreatePayLineMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/periods/:period_id/lines" }] as const;
 
 export function hrCreatePayLineMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreatePayLineMutationKey();
   return mutationOptions<
-    HrCreatePayLineStatus201,
+    PayLinePublic,
     ResponseErrorConfig<
-      | HrCreatePayLineStatus400
-      | HrCreatePayLineStatus401
-      | HrCreatePayLineStatus403
-      | HrCreatePayLineStatus404
-      | HrCreatePayLineStatus409
-      | HrCreatePayLineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayLineOptions,
     TContext
@@ -57,27 +63,36 @@ export function hrCreatePayLineMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/lines`
  * @description For manual pay items such as call-out, and overtime bands until the roster rules engine provides them. A reason is required. With adjusts_line_id the line corrects an approved period and may be negative.
  * @summary Add a pay line by hand
- * {@link /api/v1/hr/payroll/periods/:period_id/lines}
  */
 export function useHrCreatePayLine<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreatePayLineStatus201,
+      PayLinePublic,
       ResponseErrorConfig<
-        | HrCreatePayLineStatus400
-        | HrCreatePayLineStatus401
-        | HrCreatePayLineStatus403
-        | HrCreatePayLineStatus404
-        | HrCreatePayLineStatus409
-        | HrCreatePayLineStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreatePayLineOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useHrCreatePayLine<TContext>(
   const baseOptions = hrCreatePayLineMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreatePayLineStatus201,
+    PayLinePublic,
     ResponseErrorConfig<
-      | HrCreatePayLineStatus400
-      | HrCreatePayLineStatus401
-      | HrCreatePayLineStatus403
-      | HrCreatePayLineStatus404
-      | HrCreatePayLineStatus409
-      | HrCreatePayLineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayLineOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreatePayLineStatus201,
+    PayLinePublic,
     ResponseErrorConfig<
-      | HrCreatePayLineStatus400
-      | HrCreatePayLineStatus401
-      | HrCreatePayLineStatus403
-      | HrCreatePayLineStatus404
-      | HrCreatePayLineStatus409
-      | HrCreatePayLineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayLineOptions,
     TContext
@@ -122,14 +137,14 @@ export function useHrCreatePayLine<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreatePayLineStatus201,
+    PayLinePublic,
     ResponseErrorConfig<
-      | HrCreatePayLineStatus400
-      | HrCreatePayLineStatus401
-      | HrCreatePayLineStatus403
-      | HrCreatePayLineStatus404
-      | HrCreatePayLineStatus409
-      | HrCreatePayLineStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreatePayLineOptions,
     TContext

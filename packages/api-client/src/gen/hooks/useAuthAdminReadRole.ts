@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authAdminReadRole } from "../clients/authAdminReadRole.js";
-import type {
-  AuthAdminReadRoleOptions,
-  AuthAdminReadRoleStatus200,
-  AuthAdminReadRoleStatus401,
-  AuthAdminReadRoleStatus403,
-  AuthAdminReadRoleStatus404,
-  AuthAdminReadRoleStatus422,
-} from "../models/AuthAdminReadRole.js";
+import type { AdminRolePublic } from "../models/AdminRolePublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminReadRoleOptions = {
+  body?: never;
+  path: {
+    role_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminReadRoleQueryKey = ({
   path,
 }: Omit<AuthAdminReadRoleOptions, "headers">) =>
   [{ url: "/api/v1/auth/admin/roles/:role_id", params: path }] as const;
 
-type AuthAdminReadRoleQueryKey = ReturnType<typeof authAdminReadRoleQueryKey>;
+export type AuthAdminReadRoleQueryKey = ReturnType<
+  typeof authAdminReadRoleQueryKey
+>;
 
 export function authAdminReadRoleQueryOptions(
   { path }: AuthAdminReadRoleOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authAdminReadRoleQueryKey({ path });
   return queryOptions<
-    AuthAdminReadRoleStatus200,
+    AdminRolePublic,
     ResponseErrorConfig<
-      | AuthAdminReadRoleStatus401
-      | AuthAdminReadRoleStatus403
-      | AuthAdminReadRoleStatus404
-      | AuthAdminReadRoleStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthAdminReadRoleStatus200,
+    AdminRolePublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +66,13 @@ export function authAdminReadRoleQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/admin/roles/{role_id}`
  * @description One role with its permission keys and holder count. Superusers only.
  * @summary Get a role definition
- * {@link /api/v1/auth/admin/roles/:role_id}
  */
 export function useAuthAdminReadRole<
-  TData = AuthAdminReadRoleStatus200,
-  TQueryData = AuthAdminReadRoleStatus200,
+  TData = AdminRolePublic,
+  TQueryData = AdminRolePublic,
   TQueryKey extends QueryKey = AuthAdminReadRoleQueryKey,
 >(
   {
@@ -78,12 +85,9 @@ export function useAuthAdminReadRole<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthAdminReadRoleStatus200,
+        AdminRolePublic,
         ResponseErrorConfig<
-          | AuthAdminReadRoleStatus401
-          | AuthAdminReadRoleStatus403
-          | AuthAdminReadRoleStatus404
-          | AuthAdminReadRoleStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +95,16 @@ export function useAuthAdminReadRole<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +124,9 @@ export function useAuthAdminReadRole<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthAdminReadRoleStatus401
-      | AuthAdminReadRoleStatus403
-      | AuthAdminReadRoleStatus404
-      | AuthAdminReadRoleStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

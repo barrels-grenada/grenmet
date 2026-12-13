@@ -8,15 +8,23 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { postAcceptedSchema } from "./postAcceptedSchema.js";
 import { postInSchema } from "./postInSchema.js";
 
+/**
+ * X-Cms-Secret
+ */
 export const contentSavePostHeaderXCmsSecretSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * PostAccepted
+ */
 export const contentSavePostStatus202Schema = postAcceptedSchema;
 
-export const contentSavePostStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contentSavePostStatus401Schema = apiErrorSchema;
 
 export const contentSavePostStatus422Schema = z.unknown();
 
@@ -30,10 +38,12 @@ export const contentSavePostErrorSchema = z.union([
   contentSavePostStatus503Schema,
 ]);
 
-export const contentSavePostBodySchema = postInSchema.describe(
-  "What the CMS sends when an editor approves a post for social."
-);
+/**
+ * PostIn
+ * What the CMS sends when an editor approves a post for social.
+ */
+export const contentSavePostBodySchema = postInSchema;
 
 export const contentSavePostHeadersSchema = z.object({
-  "x-cms-secret": z.union([z.string(), z.null()]).optional(),
+  "x-cms-secret": contentSavePostHeaderXCmsSecretSchema,
 });

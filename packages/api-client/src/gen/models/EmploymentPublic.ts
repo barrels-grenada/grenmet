@@ -14,7 +14,6 @@ export type EmploymentPublic = {
   supervisor_name?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   details_complete?: boolean;
   employee_number?: string | null;

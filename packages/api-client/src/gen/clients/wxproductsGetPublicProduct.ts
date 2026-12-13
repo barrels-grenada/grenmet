@@ -4,32 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsGetPublicProductOptions,
-  WxproductsGetPublicProductResponses,
-} from "../models/WxproductsGetPublicProduct.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { PublicProductDetail } from "../models/PublicProductDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsGetPublicProductResponses = {
+  "200": PublicProductDetail;
+  "404": ProductFeedError;
+  "422": ValidationErrorResponse;
+  "503": ProductFeedError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/public/products/{product_id}`
  * @description Anonymous read of one published snapshot for editorial links. Stays readable after it expires (`current` is false); withdrawn or unknown products are 404.
  * @summary Get one published weather product
- * {@link /api/v1/wxproducts/public/products/:product_id}
  */
 export function wxproductsGetPublicProduct<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsGetPublicProductOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        product_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsGetPublicProductResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsGetPublicProductResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsGetPublicProductResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/public/products/{product_id}",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsGetPublicProductResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

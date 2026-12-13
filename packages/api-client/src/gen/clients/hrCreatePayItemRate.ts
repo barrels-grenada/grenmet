@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreatePayItemRateOptions,
-  HrCreatePayItemRateResponses,
-} from "../models/HrCreatePayItemRate.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayItemRateCreate } from "../models/PayItemRateCreate.js";
+import type { PayItemRatePublic } from "../models/PayItemRatePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreatePayItemRateResponses = {
+  "201": PayItemRatePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/rates`
  * @description Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. An open-ended earlier rate ends the day before.
  * @summary Add a dated pay item rate
- * {@link /api/v1/hr/payroll/rates}
  */
 export function hrCreatePayItemRate<ThrowOnError extends boolean = true>(
-  options: Options<HrCreatePayItemRateOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PayItemRateCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreatePayItemRateResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreatePayItemRateResponses, ThrowOnError>>(
+    apiClient<HrCreatePayItemRateResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/rates",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreatePayItemRateResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

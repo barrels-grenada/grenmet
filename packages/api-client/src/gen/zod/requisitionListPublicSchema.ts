@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { requisitionPublicSchema } from "./requisitionPublicSchema.js";
 
+/**
+ * RequisitionListPublic
+ */
 export const requisitionListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(requisitionPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

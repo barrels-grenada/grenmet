@@ -7,35 +7,52 @@ import * as z from "zod";
 import { ticketingScanExportFailureSchema } from "./ticketingScanExportFailureSchema.js";
 import { ticketingScanExportStatusSchema } from "./ticketingScanExportStatusSchema.js";
 
-export const ticketingScanExportPublicSchema = z
-  .object({
-    id: z.uuid(),
-    event_id: z.uuid(),
-    status: ticketingScanExportStatusSchema.describe(
-      "queued and building: wait and ask again. ready: download_url is set. failed: see failure, then ask for a new export. expired: the file is gone."
-    ),
-    failure: z
-      .union([ticketingScanExportFailureSchema, z.null()])
-      .optional()
-      .describe("Why a failed export failed."),
-    requested_at: z.iso.datetime(),
-    row_count: z
-      .union([z.int(), z.null()])
-      .optional()
-      .describe("Scans in the file, once it is ready."),
-    expires_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe("When the stored file stops being offered."),
-    download_url: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "A link to the CSV, only while the export is ready. It stops working after download_url_expires_in seconds: ask again for a new one."
-      ),
-    download_url_expires_in: z
-      .union([z.int(), z.null()])
-      .optional()
-      .describe("Seconds the link works for."),
-  })
-  .describe("A scans export built in the background (#3061).");
+/**
+ * TicketingScanExportPublic
+ * A scans export built in the background (#3061).
+ */
+export const ticketingScanExportPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Event Id
+   */
+  event_id: z.uuid(),
+  /**
+   * TicketingScanExportStatus
+   * queued and building: wait and ask again. ready: download_url is set. failed: see failure, then ask for a new export. expired: the file is gone.
+   */
+  status: ticketingScanExportStatusSchema,
+  /**
+   * Why a failed export failed.
+   */
+  failure: z
+    .union([ticketingScanExportFailureSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Requested At
+   */
+  requested_at: z.iso.datetime(),
+  /**
+   * Row Count
+   * Scans in the file, once it is ready.
+   */
+  row_count: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Expires At
+   * When the stored file stops being offered.
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Download Url
+   * A link to the CSV, only while the export is ready. It stops working after download_url_expires_in seconds: ask again for a new one.
+   */
+  download_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Download Url Expires In
+   * Seconds the link works for.
+   */
+  download_url_expires_in: z.union([z.int(), z.null().nullable()]).optional(),
+});

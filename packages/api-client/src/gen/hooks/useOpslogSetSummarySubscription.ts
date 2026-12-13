@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { opslogSetSummarySubscription } from "../clients/opslogSetSummarySubscription.js";
-import type {
-  OpslogSetSummarySubscriptionOptions,
-  OpslogSetSummarySubscriptionStatus200,
-  OpslogSetSummarySubscriptionStatus400,
-  OpslogSetSummarySubscriptionStatus401,
-  OpslogSetSummarySubscriptionStatus403,
-  OpslogSetSummarySubscriptionStatus404,
-  OpslogSetSummarySubscriptionStatus409,
-  OpslogSetSummarySubscriptionStatus422,
-} from "../models/OpslogSetSummarySubscription.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogSummarySubscription } from "../models/OpsLogSummarySubscription.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogSetSummarySubscriptionOptions = {
+  body: OpsLogSummarySubscription;
+  path: {
+    log_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogSetSummarySubscriptionMutationKey = () =>
   [{ url: "/api/v1/opslog/org/logs/:log_id/summary-subscription" }] as const;
 
 export function opslogSetSummarySubscriptionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = opslogSetSummarySubscriptionMutationKey();
   return mutationOptions<
-    OpslogSetSummarySubscriptionStatus200,
+    OpsLogSummarySubscription,
     ResponseErrorConfig<
-      | OpslogSetSummarySubscriptionStatus400
-      | OpslogSetSummarySubscriptionStatus401
-      | OpslogSetSummarySubscriptionStatus403
-      | OpslogSetSummarySubscriptionStatus404
-      | OpslogSetSummarySubscriptionStatus409
-      | OpslogSetSummarySubscriptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogSetSummarySubscriptionOptions,
     TContext
@@ -58,27 +65,36 @@ export function opslogSetSummarySubscriptionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/opslog/org/logs/{log_id}/summary-subscription`
  * @description Once a day you are told how many entries were written in the last 24 hours, the busiest categories and the latest lines. Private entries are never included.
  * @summary Start or stop my daily summary of this log
- * {@link /api/v1/opslog/org/logs/:log_id/summary-subscription}
  */
 export function useOpslogSetSummarySubscription<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OpslogSetSummarySubscriptionStatus200,
+      OpsLogSummarySubscription,
       ResponseErrorConfig<
-        | OpslogSetSummarySubscriptionStatus400
-        | OpslogSetSummarySubscriptionStatus401
-        | OpslogSetSummarySubscriptionStatus403
-        | OpslogSetSummarySubscriptionStatus404
-        | OpslogSetSummarySubscriptionStatus409
-        | OpslogSetSummarySubscriptionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       OpslogSetSummarySubscriptionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +106,28 @@ export function useOpslogSetSummarySubscription<TContext>(
   const baseOptions = opslogSetSummarySubscriptionMutationOptions(
     config
   ) as UseMutationOptions<
-    OpslogSetSummarySubscriptionStatus200,
+    OpsLogSummarySubscription,
     ResponseErrorConfig<
-      | OpslogSetSummarySubscriptionStatus400
-      | OpslogSetSummarySubscriptionStatus401
-      | OpslogSetSummarySubscriptionStatus403
-      | OpslogSetSummarySubscriptionStatus404
-      | OpslogSetSummarySubscriptionStatus409
-      | OpslogSetSummarySubscriptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogSetSummarySubscriptionOptions,
     TContext
   >;
 
   return useMutation<
-    OpslogSetSummarySubscriptionStatus200,
+    OpsLogSummarySubscription,
     ResponseErrorConfig<
-      | OpslogSetSummarySubscriptionStatus400
-      | OpslogSetSummarySubscriptionStatus401
-      | OpslogSetSummarySubscriptionStatus403
-      | OpslogSetSummarySubscriptionStatus404
-      | OpslogSetSummarySubscriptionStatus409
-      | OpslogSetSummarySubscriptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogSetSummarySubscriptionOptions,
     TContext
@@ -123,14 +139,14 @@ export function useOpslogSetSummarySubscription<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OpslogSetSummarySubscriptionStatus200,
+    OpsLogSummarySubscription,
     ResponseErrorConfig<
-      | OpslogSetSummarySubscriptionStatus400
-      | OpslogSetSummarySubscriptionStatus401
-      | OpslogSetSummarySubscriptionStatus403
-      | OpslogSetSummarySubscriptionStatus404
-      | OpslogSetSummarySubscriptionStatus409
-      | OpslogSetSummarySubscriptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OpslogSetSummarySubscriptionOptions,
     TContext

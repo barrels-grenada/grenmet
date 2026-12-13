@@ -8,34 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payPeriodDetailSchema } from "./payPeriodDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrSubmitPayPeriodPathPeriodIdSchema = z.uuid();
 
+/**
+ * PayPeriodDetail
+ */
 export const hrSubmitPayPeriodStatus200Schema = payPeriodDetailSchema;
 
-export const hrSubmitPayPeriodStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitPayPeriodStatus400Schema = apiErrorSchema;
 
-export const hrSubmitPayPeriodStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitPayPeriodStatus401Schema = apiErrorSchema;
 
-export const hrSubmitPayPeriodStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitPayPeriodStatus403Schema = apiErrorSchema;
 
-export const hrSubmitPayPeriodStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitPayPeriodStatus404Schema = apiErrorSchema;
 
-export const hrSubmitPayPeriodStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitPayPeriodStatus409Schema = apiErrorSchema;
 
-export const hrSubmitPayPeriodStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrSubmitPayPeriodStatus422Schema = validationErrorResponseSchema;
 
 export const hrSubmitPayPeriodResponseSchema = hrSubmitPayPeriodStatus200Schema;
 
@@ -49,5 +66,5 @@ export const hrSubmitPayPeriodErrorSchema = z.union([
 ]);
 
 export const hrSubmitPayPeriodPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrSubmitPayPeriodPathPeriodIdSchema,
 });

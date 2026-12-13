@@ -5,6 +5,13 @@
 
 import * as z from "zod";
 
-export const bookingListingQueueSchema = z
-  .enum(["pending", "approved", "flagged", "all"])
-  .describe("Which listings the staff list shows.");
+/**
+ * BookingListingQueue
+ * Which listings the staff list shows.
+ */
+export const bookingListingQueueSchema = z.enum([
+  "pending",
+  "approved",
+  "flagged",
+  "all",
+]);

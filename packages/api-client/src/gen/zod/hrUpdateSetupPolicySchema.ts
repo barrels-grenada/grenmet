@@ -9,30 +9,45 @@ import { policyInputSchema } from "./policyInputSchema.js";
 import { policyPublicSchema } from "./policyPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Key
+ */
 export const hrUpdateSetupPolicyPathKeySchema = z.string();
 
+/**
+ * PolicyPublic
+ */
 export const hrUpdateSetupPolicyStatus200Schema = policyPublicSchema;
 
-export const hrUpdateSetupPolicyStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateSetupPolicyStatus401Schema = apiErrorSchema;
 
-export const hrUpdateSetupPolicyStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateSetupPolicyStatus403Schema = apiErrorSchema;
 
-export const hrUpdateSetupPolicyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateSetupPolicyStatus404Schema = apiErrorSchema;
 
-export const hrUpdateSetupPolicyStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateSetupPolicyStatus409Schema = apiErrorSchema;
 
-export const hrUpdateSetupPolicyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrUpdateSetupPolicyStatus422Schema = validationErrorResponseSchema;
 
 export const hrUpdateSetupPolicyResponseSchema =
   hrUpdateSetupPolicyStatus200Schema;
@@ -45,8 +60,11 @@ export const hrUpdateSetupPolicyErrorSchema = z.union([
   hrUpdateSetupPolicyStatus422Schema,
 ]);
 
+/**
+ * PolicyInput
+ */
 export const hrUpdateSetupPolicyBodySchema = policyInputSchema;
 
 export const hrUpdateSetupPolicyPathSchema = z.object({
-  key: z.string(),
+  key: hrUpdateSetupPolicyPathKeySchema,
 });

@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ClockSiteCreate
+ */
 export const clockSiteCreateSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
 });

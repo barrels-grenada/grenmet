@@ -6,31 +6,23 @@
 /**
  * @description A booking the business enters itself: phone, walk-in or a re-entered
  * appointment. Sent with an `Idempotency-Key` header.
- * @type object
  */
 export type BookingStudioCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   customer_name: string;
   customer_email?: string | null;
@@ -39,7 +31,6 @@ export type BookingStudioCreate = {
   /**
    * @description Email the customer a confirmation with a manage link. Needs `customer_email`; off by default so re-entering existing appointments does not mail anyone.
    * @default false
-   * @type boolean | undefined
    */
   send_confirmation?: boolean;
 };

@@ -8,24 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { profileImagePublicSchema } from "./profileImagePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ProfileImagePublic
+ */
 export const profileImagesGetMineStatus200Schema = profileImagePublicSchema;
 
-export const profileImagesGetMineStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesGetMineStatus401Schema = apiErrorSchema;
 
-export const profileImagesGetMineStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesGetMineStatus403Schema = apiErrorSchema;
 
-export const profileImagesGetMineStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesGetMineStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const profileImagesGetMineStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const profileImagesGetMineResponseSchema =
   profileImagesGetMineStatus200Schema;

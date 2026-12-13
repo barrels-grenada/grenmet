@@ -7,11 +7,25 @@ import * as z from "zod";
 import { bookingSetupItemKeySchema } from "./bookingSetupItemKeySchema.js";
 import { bookingSetupItemSchema } from "./bookingSetupItemSchema.js";
 
-export const bookingSetupChecklistSchema = z
-  .object({
-    items: z.array(bookingSetupItemSchema),
-    missing: z.array(bookingSetupItemKeySchema),
-    ready: z.boolean(),
-    live: z.boolean(),
-  })
-  .describe("What a business still needs before it can open online booking.");
+/**
+ * BookingSetupChecklist
+ * What a business still needs before it can open online booking.
+ */
+export const bookingSetupChecklistSchema = z.object({
+  /**
+   * Items
+   */
+  items: z.array(bookingSetupItemSchema),
+  /**
+   * Missing
+   */
+  missing: z.array(bookingSetupItemKeySchema),
+  /**
+   * Ready
+   */
+  ready: z.boolean(),
+  /**
+   * Live
+   */
+  live: z.boolean(),
+});

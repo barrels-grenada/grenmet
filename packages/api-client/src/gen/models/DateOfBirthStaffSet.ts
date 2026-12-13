@@ -5,19 +5,15 @@
 
 /**
  * @description Staff set a date on someone's behalf (earlier date or re-add).
- * @type object
  */
 export type DateOfBirthStaffSet = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   date_of_birth: string;
   /**
    * @minLength 3
    * @maxLength 500
-   * @type string
    */
   reason: string;
 };

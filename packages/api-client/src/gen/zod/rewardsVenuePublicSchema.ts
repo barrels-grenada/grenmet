@@ -5,11 +5,25 @@
 
 import * as z from "zod";
 
-export const rewardsVenuePublicSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    active: z.boolean(),
-    created_at: z.iso.datetime(),
-  })
-  .describe("A venue. The signing secret is never returned.");
+/**
+ * RewardsVenuePublic
+ * A venue. The signing secret is never returned.
+ */
+export const rewardsVenuePublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Active
+   */
+  active: z.boolean(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+});

@@ -5,9 +5,7 @@
 
 export type PhotoAttach = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   fileId: string;
 };

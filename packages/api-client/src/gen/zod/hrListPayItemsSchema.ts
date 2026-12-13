@@ -8,36 +8,53 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payItemsPublicSchema } from "./payItemsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListPayItemsQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * PayItemsPublic
+ */
 export const hrListPayItemsStatus200Schema = payItemsPublicSchema;
 
-export const hrListPayItemsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemsStatus400Schema = apiErrorSchema;
 
-export const hrListPayItemsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemsStatus401Schema = apiErrorSchema;
 
-export const hrListPayItemsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemsStatus403Schema = apiErrorSchema;
 
-export const hrListPayItemsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemsStatus404Schema = apiErrorSchema;
 
-export const hrListPayItemsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPayItemsStatus409Schema = apiErrorSchema;
 
-export const hrListPayItemsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListPayItemsStatus422Schema = validationErrorResponseSchema;
 
 export const hrListPayItemsResponseSchema = hrListPayItemsStatus200Schema;
 
@@ -51,5 +68,5 @@ export const hrListPayItemsErrorSchema = z.union([
 ]);
 
 export const hrListPayItemsQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
+  organisation_id: hrListPayItemsQueryOrganisationIdSchema,
 });

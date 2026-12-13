@@ -7,7 +7,16 @@ import * as z from "zod";
 import { workflowInstancePublicSchema } from "./workflowInstancePublicSchema.js";
 import { workflowStepInstancePublicSchema } from "./workflowStepInstancePublicSchema.js";
 
+/**
+ * WorkflowInstanceDetails
+ */
 export const workflowInstanceDetailsSchema = z.object({
+  /**
+   * WorkflowInstancePublic
+   */
   instance: workflowInstancePublicSchema,
+  /**
+   * Steps
+   */
   steps: z.array(workflowStepInstancePublicSchema),
 });

@@ -5,12 +5,21 @@
 
 import * as z from "zod";
 
-export const bookingCalendarFeedStatusSchema = z
-  .object({
-    enabled: z.boolean(),
-    created_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    rotated_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  })
-  .describe(
-    "Whether the business has a calendar feed. The URL is never shown again."
-  );
+/**
+ * BookingCalendarFeedStatus
+ * Whether the business has a calendar feed. The URL is never shown again.
+ */
+export const bookingCalendarFeedStatusSchema = z.object({
+  /**
+   * Enabled
+   */
+  enabled: z.boolean(),
+  /**
+   * Created At
+   */
+  created_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Rotated At
+   */
+  rotated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

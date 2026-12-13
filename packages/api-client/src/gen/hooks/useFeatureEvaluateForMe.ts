@@ -11,35 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { featureEvaluateForMe } from "../clients/featureEvaluateForMe.js";
-import type {
-  FeatureEvaluateForMeStatus200,
-  FeatureEvaluateForMeStatus401,
-  FeatureEvaluateForMeStatus403,
-  FeatureEvaluateForMeStatus422,
-} from "../models/FeatureEvaluateForMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagEvaluation } from "../models/FeatureFlagEvaluation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const featureEvaluateForMeQueryKey = () =>
   [{ url: "/api/v1/feature-flags/me/evaluate" }] as const;
 
-type FeatureEvaluateForMeQueryKey = ReturnType<
+export type FeatureEvaluateForMeQueryKey = ReturnType<
   typeof featureEvaluateForMeQueryKey
 >;
 
 export function featureEvaluateForMeQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = featureEvaluateForMeQueryKey();
   return queryOptions<
-    FeatureEvaluateForMeStatus200,
-    ResponseErrorConfig<
-      | FeatureEvaluateForMeStatus401
-      | FeatureEvaluateForMeStatus403
-      | FeatureEvaluateForMeStatus422
-    >,
-    FeatureEvaluateForMeStatus200,
+    FeatureFlagEvaluation,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    FeatureFlagEvaluation,
     typeof queryKey
   >({
     queryKey,
@@ -54,31 +51,36 @@ export function featureEvaluateForMeQueryOptions(
 }
 
 /**
+ * `GET /api/v1/feature-flags/me/evaluate`
  * @description Flag key to on/off for the signed-in user, without an organisation. Only flags marked exposed are returned.
  * @summary Evaluate client-visible flags for me
- * {@link /api/v1/feature-flags/me/evaluate}
  */
 export function useFeatureEvaluateForMe<
-  TData = FeatureEvaluateForMeStatus200,
-  TQueryData = FeatureEvaluateForMeStatus200,
+  TData = FeatureFlagEvaluation,
+  TQueryData = FeatureFlagEvaluation,
   TQueryKey extends QueryKey = FeatureEvaluateForMeQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        FeatureEvaluateForMeStatus200,
-        ResponseErrorConfig<
-          | FeatureEvaluateForMeStatus401
-          | FeatureEvaluateForMeStatus403
-          | FeatureEvaluateForMeStatus422
-        >,
+        FeatureFlagEvaluation,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +97,8 @@ export function useFeatureEvaluateForMe<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | FeatureEvaluateForMeStatus401
-      | FeatureEvaluateForMeStatus403
-      | FeatureEvaluateForMeStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

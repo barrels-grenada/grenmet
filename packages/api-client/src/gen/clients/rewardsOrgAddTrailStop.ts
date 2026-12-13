@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgAddTrailStopOptions,
-  RewardsOrgAddTrailStopResponses,
-} from "../models/RewardsOrgAddTrailStop.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsTrailStopCreate } from "../models/RewardsTrailStopCreate.js";
+import type { RewardsTrailStopPublic } from "../models/RewardsTrailStopPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgAddTrailStopResponses = {
+  "201": RewardsTrailStopPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/org/trails/{trail_id}/stops`
  * @description Appends a stop after the existing ones.
  * @summary Add a stop to a trail
- * {@link /api/v1/rewards/org/trails/:trail_id/stops}
  */
 export function rewardsOrgAddTrailStop<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgAddTrailStopOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RewardsTrailStopCreate;
+      path: {
+        trail_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsOrgAddTrailStopResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgAddTrailStopResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgAddTrailStopResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/org/trails/{trail_id}/stops",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsOrgAddTrailStopResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

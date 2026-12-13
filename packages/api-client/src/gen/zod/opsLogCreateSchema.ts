@@ -6,15 +6,31 @@
 import * as z from "zod";
 import { opsLogEditRuleSchema } from "./opsLogEditRuleSchema.js";
 
+/**
+ * OpsLogCreate
+ */
 export const opsLogCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(80),
-  description: z.union([z.string().max(500), z.null()]).optional(),
-  edit_rule: opsLogEditRuleSchema
-    .optional()
-    .default("open")
-    .describe("What may change after an entry is written."),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * OpsLogEditRule
+   * What may change after an entry is written.
+   */
+  edit_rule: opsLogEditRuleSchema.optional().default("open"),
+  /**
+   * Edit Window Minutes
+   */
   edit_window_minutes: z
-    .union([z.int().min(1).max(10080), z.null()])
+    .union([z.int().min(1).max(10080), z.null().nullable()])
     .optional(),
+  /**
+   * Automatic Entries
+   */
   automatic_entries: z.boolean().optional().default(true),
 });

@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { webhooksOutDeleteEndpoint } from "../clients/webhooksOutDeleteEndpoint.js";
-import type {
-  WebhooksOutDeleteEndpointOptions,
-  WebhooksOutDeleteEndpointStatus204,
-  WebhooksOutDeleteEndpointStatus400,
-  WebhooksOutDeleteEndpointStatus401,
-  WebhooksOutDeleteEndpointStatus403,
-  WebhooksOutDeleteEndpointStatus404,
-  WebhooksOutDeleteEndpointStatus422,
-} from "../models/WebhooksOutDeleteEndpoint.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WebhooksOutDeleteEndpointOptions = {
+  body?: never;
+  path: {
+    endpoint_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const webhooksOutDeleteEndpointMutationKey = () =>
   [{ url: "/api/v1/webhooks-out/org/endpoints/:endpoint_id" }] as const;
 
 export function webhooksOutDeleteEndpointMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = webhooksOutDeleteEndpointMutationKey();
   return mutationOptions<
-    WebhooksOutDeleteEndpointStatus204,
+    unknown,
     ResponseErrorConfig<
-      | WebhooksOutDeleteEndpointStatus400
-      | WebhooksOutDeleteEndpointStatus401
-      | WebhooksOutDeleteEndpointStatus403
-      | WebhooksOutDeleteEndpointStatus404
-      | WebhooksOutDeleteEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     WebhooksOutDeleteEndpointOptions,
     TContext
@@ -55,26 +58,31 @@ export function webhooksOutDeleteEndpointMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/webhooks-out/org/endpoints/{endpoint_id}`
  * @description Removes the endpoint and its delivery history; queued events are dropped.
  * @summary Delete a webhook endpoint
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id}
  */
 export function useWebhooksOutDeleteEndpoint<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WebhooksOutDeleteEndpointStatus204,
+      unknown,
       ResponseErrorConfig<
-        | WebhooksOutDeleteEndpointStatus400
-        | WebhooksOutDeleteEndpointStatus401
-        | WebhooksOutDeleteEndpointStatus403
-        | WebhooksOutDeleteEndpointStatus404
-        | WebhooksOutDeleteEndpointStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       WebhooksOutDeleteEndpointOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useWebhooksOutDeleteEndpoint<TContext>(
   const baseOptions = webhooksOutDeleteEndpointMutationOptions(
     config
   ) as UseMutationOptions<
-    WebhooksOutDeleteEndpointStatus204,
+    unknown,
     ResponseErrorConfig<
-      | WebhooksOutDeleteEndpointStatus400
-      | WebhooksOutDeleteEndpointStatus401
-      | WebhooksOutDeleteEndpointStatus403
-      | WebhooksOutDeleteEndpointStatus404
-      | WebhooksOutDeleteEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     WebhooksOutDeleteEndpointOptions,
     TContext
   >;
 
   return useMutation<
-    WebhooksOutDeleteEndpointStatus204,
+    unknown,
     ResponseErrorConfig<
-      | WebhooksOutDeleteEndpointStatus400
-      | WebhooksOutDeleteEndpointStatus401
-      | WebhooksOutDeleteEndpointStatus403
-      | WebhooksOutDeleteEndpointStatus404
-      | WebhooksOutDeleteEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     WebhooksOutDeleteEndpointOptions,
     TContext
@@ -117,13 +117,9 @@ export function useWebhooksOutDeleteEndpoint<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WebhooksOutDeleteEndpointStatus204,
+    unknown,
     ResponseErrorConfig<
-      | WebhooksOutDeleteEndpointStatus400
-      | WebhooksOutDeleteEndpointStatus401
-      | WebhooksOutDeleteEndpointStatus403
-      | WebhooksOutDeleteEndpointStatus404
-      | WebhooksOutDeleteEndpointStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     WebhooksOutDeleteEndpointOptions,
     TContext

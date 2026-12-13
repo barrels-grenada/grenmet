@@ -4,39 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  NotificationsCreateNotificationSnoozeOptions,
-  NotificationsCreateNotificationSnoozeResponses,
-} from "../models/NotificationsCreateNotificationSnooze.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationSnoozeCreate } from "../models/NotificationSnoozeCreate.js";
+import type { NotificationSnoozePublic } from "../models/NotificationSnoozePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsCreateNotificationSnoozeResponses = {
+  "201": NotificationSnoozePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/notifications/snoozes`
  * @description Silence a notification, or one entity of it, until a set time, e.g. during planned work. Requires notifications.manage.
  * @summary Snooze a notification
- * {@link /api/v1/notifications/snoozes}
  */
 export function notificationsCreateNotificationSnooze<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<NotificationsCreateNotificationSnoozeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: NotificationSnoozeCreate;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<NotificationsCreateNotificationSnoozeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<NotificationsCreateNotificationSnoozeResponses, ThrowOnError>
+  >(
+    apiClient<NotificationsCreateNotificationSnoozeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/notifications/snoozes",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<
-        NotificationsCreateNotificationSnoozeResponses,
-        ThrowOnError
-      >
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

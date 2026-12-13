@@ -2,7 +2,6 @@
 
 import {
   type ProfileImagePublic,
-  type ProfileImagesSetMineOptions,
   useProfileImagesRemoveMine,
   useProfileImagesSetMine,
 } from "@barrelsgd/api-client";
@@ -46,6 +45,10 @@ interface Notice {
   readonly text: string;
   readonly tone: "error" | "success";
 }
+
+type ProfileImagesSetMineOptions = Parameters<
+  ReturnType<typeof useProfileImagesSetMine>["mutate"]
+>[0];
 
 /** The upload body, with the Content-Type literal the generated types require. */
 function uploadVariables(

@@ -9,14 +9,23 @@ import { cleanerProblemPropertiesStatusEnumSchema } from "./cleanerProblemProper
 import { supervisorProblemSchema } from "./supervisorProblemSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Status
+ */
 export const janitorialListProblemsQueryStatusSchema = z
-  .union([cleanerProblemPropertiesStatusEnumSchema, z.null()])
+  .union([cleanerProblemPropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Buildingid
+ */
 export const janitorialListProblemsQueryBuildingIdSchema = z
-  .union([z.int().min(1).max(2147483647), z.null()])
+  .union([z.int().min(1).max(2147483647), z.null().nullable()])
   .optional();
 
+/**
+ * Limit
+ */
 export const janitorialListProblemsQueryLimitSchema = z
   .int()
   .min(1)
@@ -24,6 +33,9 @@ export const janitorialListProblemsQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * Offset
+ */
 export const janitorialListProblemsQueryOffsetSchema = z
   .int()
   .min(0)
@@ -31,26 +43,37 @@ export const janitorialListProblemsQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * Response Janitoriallistproblems
+ */
 export const janitorialListProblemsStatus200Schema = z.array(
   supervisorProblemSchema
 );
 
-export const janitorialListProblemsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListProblemsStatus401Schema = apiErrorSchema;
 
-export const janitorialListProblemsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListProblemsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialListProblemsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialListProblemsStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListProblemsStatus503Schema = apiErrorSchema;
 
 export const janitorialListProblemsResponseSchema =
   janitorialListProblemsStatus200Schema;
@@ -63,10 +86,8 @@ export const janitorialListProblemsErrorSchema = z.union([
 ]);
 
 export const janitorialListProblemsQuerySchema = z.object({
-  status: z
-    .union([cleanerProblemPropertiesStatusEnumSchema, z.null()])
-    .optional(),
-  buildingId: z.union([z.int().min(1).max(2147483647), z.null()]).optional(),
-  limit: z.int().min(1).max(200).optional().default(50),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  status: janitorialListProblemsQueryStatusSchema,
+  buildingId: janitorialListProblemsQueryBuildingIdSchema,
+  limit: janitorialListProblemsQueryLimitSchema,
+  offset: janitorialListProblemsQueryOffsetSchema,
 });

@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * RosterAssignmentInput
+ */
 export const rosterAssignmentInputSchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Assignment Date
+   */
   assignment_date: z.iso.date(),
+  /**
+   * Shift Code
+   */
   shift_code: z.string(),
-  remarks: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Remarks
+   */
+  remarks: z.union([z.string(), z.null().nullable()]).optional(),
 });

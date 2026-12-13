@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * CheckoutSessionPublic
+ */
 export const checkoutSessionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Url
+   */
   url: z.url().min(1).max(2083),
 });

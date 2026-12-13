@@ -4,35 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TicketingRequestOrgScansExportOptions,
-  TicketingRequestOrgScansExportResponses,
-} from "../models/TicketingRequestOrgScansExport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingScanExportPublic } from "../models/TicketingScanExportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingRequestOrgScansExportResponses = {
+  "202": TicketingScanExportPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "413": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `POST /api/v1/ticketing/org/events/{event_id}/scans/exports`
  * @description For events too large to download in one request (the edge cuts a response after about two minutes). Queues a job in the worker that builds the same CSV as the download route, then answer with the export. Poll `GET /events/{event_id}/scans/exports/{export_id}` until it is ready, then use its short-lived link. An export already waiting for this event is returned instead of a second. At most two waiting per organiser (429). Needs ticketing.events.manage or ticketing.gates.manage.
  * @summary Start a background export of my organisation's event scans
- * {@link /api/v1/ticketing/org/events/:event_id/scans/exports}
  */
 export function ticketingRequestOrgScansExport<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<TicketingRequestOrgScansExportOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        event_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TicketingRequestOrgScansExportResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TicketingRequestOrgScansExportResponses, ThrowOnError>
+  >(
+    apiClient<TicketingRequestOrgScansExportResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/ticketing/org/events/{event_id}/scans/exports",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TicketingRequestOrgScansExportResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

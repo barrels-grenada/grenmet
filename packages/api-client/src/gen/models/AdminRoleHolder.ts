@@ -6,13 +6,10 @@
 /**
  * @description One holder of a role. ``assignment_id`` and the organisation are set for
  * organisation assignments; a plain link has neither and no recorded date.
- * @type object
  */
 export type AdminRoleHolder = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   full_name: string;

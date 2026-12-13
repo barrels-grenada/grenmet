@@ -11,36 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetStorefront } from "../clients/bookingsGetStorefront.js";
-import type {
-  BookingsGetStorefrontOptions,
-  BookingsGetStorefrontStatus200,
-  BookingsGetStorefrontStatus404,
-  BookingsGetStorefrontStatus422,
-} from "../models/BookingsGetStorefront.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStorefront } from "../models/BookingStorefront.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetStorefrontOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsGetStorefrontQueryKey = ({
   path,
 }: Omit<BookingsGetStorefrontOptions, "headers">) =>
   [{ url: "/api/v1/bookings/public/:slug", params: path }] as const;
 
-type BookingsGetStorefrontQueryKey = ReturnType<
+export type BookingsGetStorefrontQueryKey = ReturnType<
   typeof bookingsGetStorefrontQueryKey
 >;
 
 export function bookingsGetStorefrontQueryOptions(
   { path }: BookingsGetStorefrontOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsGetStorefrontQueryKey({ path });
   return queryOptions<
-    BookingsGetStorefrontStatus200,
-    ResponseErrorConfig<
-      BookingsGetStorefrontStatus404 | BookingsGetStorefrontStatus422
-    >,
-    BookingsGetStorefrontStatus200,
+    BookingStorefront,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    BookingStorefront,
     typeof queryKey
   >({
     queryKey,
@@ -56,13 +64,13 @@ export function bookingsGetStorefrontQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/public/{slug}`
  * @description Active services and providers for a public booking page. Unknown and disabled pages both answer 404. A business's old address, for 90 days after it moved, answers with its current page: `slug` is the new address, so redirect to it. A paused business answers 200 with `accepting_bookings: false`, its contact details and nothing to book.
  * @summary Get a business's booking page
- * {@link /api/v1/bookings/public/:slug}
  */
 export function useBookingsGetStorefront<
-  TData = BookingsGetStorefrontStatus200,
-  TQueryData = BookingsGetStorefrontStatus200,
+  TData = BookingStorefront,
+  TQueryData = BookingStorefront,
   TQueryKey extends QueryKey = BookingsGetStorefrontQueryKey,
 >(
   {
@@ -75,17 +83,24 @@ export function useBookingsGetStorefront<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetStorefrontStatus200,
-        ResponseErrorConfig<
-          BookingsGetStorefrontStatus404 | BookingsGetStorefrontStatus422
-        >,
+        BookingStorefront,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,12 +119,8 @@ export function useBookingsGetStorefront<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      BookingsGetStorefrontStatus404 | BookingsGetStorefrontStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

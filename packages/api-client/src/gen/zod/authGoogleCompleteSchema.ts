@@ -9,20 +9,28 @@ import { googleChallengePublicSchema } from "./googleChallengePublicSchema.js";
 import { googleCompleteSchema } from "./googleCompleteSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * GoogleChallengePublic
+ */
 export const authGoogleCompleteStatus200Schema = googleChallengePublicSchema;
 
-export const authGoogleCompleteStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGoogleCompleteStatus400Schema = apiErrorSchema;
 
-export const authGoogleCompleteStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGoogleCompleteStatus403Schema = apiErrorSchema;
 
-export const authGoogleCompleteStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGoogleCompleteStatus422Schema = validationErrorResponseSchema;
 
 export const authGoogleCompleteResponseSchema =
   authGoogleCompleteStatus200Schema;
@@ -33,4 +41,7 @@ export const authGoogleCompleteErrorSchema = z.union([
   authGoogleCompleteStatus422Schema,
 ]);
 
+/**
+ * GoogleComplete
+ */
 export const authGoogleCompleteBodySchema = googleCompleteSchema;

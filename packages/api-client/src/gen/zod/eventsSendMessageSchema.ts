@@ -10,27 +10,43 @@ import { messageCreateSchema } from "./messageCreateSchema.js";
 import { messagePublicSchema } from "./messagePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Thread Id
+ */
 export const eventsSendMessagePathThreadIdSchema = z.uuid();
 
+/**
+ * MessagePublic
+ */
 export const eventsSendMessageStatus201Schema = messagePublicSchema;
 
-export const eventsSendMessageStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsSendMessageStatus401Schema = apiErrorSchema;
 
-export const eventsSendMessageStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsSendMessageStatus403Schema = apiErrorSchema;
 
-export const eventsSendMessageStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsSendMessageStatus404Schema = apiErrorSchema;
 
-export const eventsSendMessageStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsSendMessageStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventssendmessage
+ */
 export const eventsSendMessageStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -46,8 +62,11 @@ export const eventsSendMessageErrorSchema = z.union([
   eventsSendMessageStatus429Schema,
 ]);
 
+/**
+ * MessageCreate
+ */
 export const eventsSendMessageBodySchema = messageCreateSchema;
 
 export const eventsSendMessagePathSchema = z.object({
-  thread_id: z.uuid(),
+  thread_id: eventsSendMessagePathThreadIdSchema,
 });

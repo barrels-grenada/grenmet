@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsGrantMemberRoleOptions,
-  OrganisationsGrantMemberRoleResponses,
-} from "../models/OrganisationsGrantMemberRole.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MembershipGrantCreate } from "../models/MembershipGrantCreate.js";
+import type { MembershipGrantPublic } from "../models/MembershipGrantPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsGrantMemberRoleResponses = {
+  "201": MembershipGrantPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/organisations/org/members/{membership_id}/grants`
  * @description You must hold every permission in the bundle and its product's team-manage permission, you cannot change your own roles (403), and the grant cannot outlast your own access (422). `expires_at` is UTC and must be in the future. 409 when the member already holds the role or another request changed it at the same time.
  * @summary Grant a role bundle to a member
- * {@link /api/v1/organisations/org/members/:membership_id/grants}
  */
 export function organisationsGrantMemberRole<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsGrantMemberRoleOptions, ThrowOnError>
+  options: Options<
+    {
+      body: MembershipGrantCreate;
+      path: {
+        membership_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsGrantMemberRoleResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsGrantMemberRoleResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsGrantMemberRoleResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations/org/members/{membership_id}/grants",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsGrantMemberRoleResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

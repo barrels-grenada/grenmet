@@ -4,36 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsUpdateAdminSiteOptions,
-  OrganisationsUpdateAdminSiteResponses,
-} from "../models/OrganisationsUpdateAdminSite.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PublicSiteAdmin } from "../models/PublicSiteAdmin.js";
+import type { PublicSiteUpdate } from "../models/PublicSiteUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsUpdateAdminSiteResponses = {
+  "200": PublicSiteAdmin;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/organisations/admin/sites/{site_id}`
  * @description Control plane, superuser only. Only the fields sent change; `null` clears a nullable setting, including the Turnstile secret.
  * @summary Update a public site
- * {@link /api/v1/organisations/admin/sites/:site_id}
  */
 export function organisationsUpdateAdminSite<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsUpdateAdminSiteOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PublicSiteUpdate;
+      path: {
+        site_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsUpdateAdminSiteResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsUpdateAdminSiteResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsUpdateAdminSiteResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/organisations/admin/sites/{site_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsUpdateAdminSiteResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

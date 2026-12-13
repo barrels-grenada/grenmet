@@ -11,15 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListPairings } from "../clients/ticketingListPairings.js";
-import type {
-  TicketingListPairingsOptions,
-  TicketingListPairingsStatus200,
-  TicketingListPairingsStatus401,
-  TicketingListPairingsStatus403,
-  TicketingListPairingsStatus404,
-  TicketingListPairingsStatus422,
-} from "../models/TicketingListPairings.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingPairingPublic } from "../models/TicketingPairingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListPairingsOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type TicketingListPairingsStatus200 = TicketingPairingPublic[];
 
 export const ticketingListPairingsQueryKey = ({
   path,
@@ -28,24 +35,24 @@ export const ticketingListPairingsQueryKey = ({
     { url: "/api/v1/ticketing/admin/events/:event_id/pairings", params: path },
   ] as const;
 
-type TicketingListPairingsQueryKey = ReturnType<
+export type TicketingListPairingsQueryKey = ReturnType<
   typeof ticketingListPairingsQueryKey
 >;
 
 export function ticketingListPairingsQueryOptions(
   { path }: TicketingListPairingsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = ticketingListPairingsQueryKey({ path });
   return queryOptions<
     TicketingListPairingsStatus200,
     ResponseErrorConfig<
-      | TicketingListPairingsStatus401
-      | TicketingListPairingsStatus403
-      | TicketingListPairingsStatus404
-      | TicketingListPairingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingListPairingsStatus200,
     typeof queryKey
@@ -63,9 +70,9 @@ export function ticketingListPairingsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/admin/events/{event_id}/pairings`
  * @description Every pairing of one event, newest first. Secrets are never returned here.
  * @summary List gate pairings
- * {@link /api/v1/ticketing/admin/events/:event_id/pairings}
  */
 export function useTicketingListPairings<
   TData = TicketingListPairingsStatus200,
@@ -84,10 +91,7 @@ export function useTicketingListPairings<
       QueryObserverOptions<
         TicketingListPairingsStatus200,
         ResponseErrorConfig<
-          | TicketingListPairingsStatus401
-          | TicketingListPairingsStatus403
-          | TicketingListPairingsStatus404
-          | TicketingListPairingsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +99,16 @@ export function useTicketingListPairings<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +128,9 @@ export function useTicketingListPairings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingListPairingsStatus401
-      | TicketingListPairingsStatus403
-      | TicketingListPairingsStatus404
-      | TicketingListPairingsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

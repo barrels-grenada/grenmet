@@ -4,29 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchStartRunOptions,
-  WxwatchStartRunResponses,
-} from "../models/WxwatchStartRun.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { RunInput } from "../models/RunInput.js";
+import type { RunResult } from "../models/RunResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchStartRunResponses = {
+  "200": RunResult;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/wxwatch/runs`
  * @description Opens an authenticated worker ingestion run for a configured weather-image source.
  * @summary Start an archive ingestion run
- * {@link /api/v1/wxwatch/runs}
  */
 export function wxwatchStartRun<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchStartRunOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RunInput;
+      path?: never;
+      query?: never;
+      headers?: {
+        authorization?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchStartRunResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchStartRunResponses, ThrowOnError>>(
+    apiClient<WxwatchStartRunResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxwatch/runs",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchStartRunResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -7,40 +7,57 @@ import * as z from "zod";
 import { bookingBusinessTypeSchema } from "./bookingBusinessTypeSchema.js";
 import { bookingFeaturedServiceSchema } from "./bookingFeaturedServiceSchema.js";
 
-export const bookingPublicBusinessSchema = z
-  .object({
-    slug: z.string().describe("The business's booking page is /<slug>."),
-    name: z.string(),
-    category: z.union([z.string(), z.null()]),
-    short_description: z.union([z.string(), z.null()]),
-    city: z.union([z.string(), z.null()]),
-    brand_color: z
-      .union([z.string(), z.null()])
-      .describe("The business's accent as `#rrggbb`, or null."),
-    logo_url: z
-      .union([z.string(), z.null()])
-      .describe(
-        "Public https address of the logo, or null when there is no finished logo upload or no public API address is configured. Load it as an image."
-      ),
-    cover_url: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "Public https address of the cover photo, or null when there is no finished booking-cover upload or no public API address is configured."
-      ),
-    business_type: z
-      .union([bookingBusinessTypeSchema, z.null()])
-      .optional()
-      .describe(
-        "The business's type (the `type` filter), or null when not chosen."
-      ),
-    featured_services: z
-      .array(bookingFeaturedServiceSchema)
-      .optional()
-      .describe(
-        "Up to three bookable services (active, not add-ons) in the order the business's booking page lists them; empty when it has none."
-      ),
-  })
-  .describe(
-    "One card on the Barrels Bookings home page. Public fields only: no contact\ndetails, owner data or emails."
-  );
+/**
+ * BookingPublicBusiness
+ * One card on the Barrels Bookings home page. Public fields only: no contact
+ * details, owner data or emails.
+ */
+export const bookingPublicBusinessSchema = z.object({
+  /**
+   * Slug
+   * The business's booking page is /<slug>.
+   */
+  slug: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Category
+   */
+  category: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Short Description
+   */
+  short_description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * City
+   */
+  city: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Brand Color
+   * The business's accent as `#rrggbb`, or null.
+   */
+  brand_color: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Logo Url
+   * Public https address of the logo, or null when there is no finished logo upload or no public API address is configured. Load it as an image.
+   */
+  logo_url: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Cover Url
+   * Public https address of the cover photo, or null when there is no finished booking-cover upload or no public API address is configured.
+   */
+  cover_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * The business's type (the `type` filter), or null when not chosen.
+   */
+  business_type: z
+    .union([bookingBusinessTypeSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Featured Services
+   * Up to three bookable services (active, not add-ons) in the order the business's booking page lists them; empty when it has none.
+   */
+  featured_services: z.array(bookingFeaturedServiceSchema).optional(),
+});

@@ -5,13 +5,28 @@
 
 import * as z from "zod";
 
-export const bookingWaitlistCodeRequestSchema = z
-  .object({
-    service_id: z.uuid(),
-    wanted_on: z.iso.date().describe("The local date to wait for."),
-    customer_email: z.email().max(254),
-    turnstile_token: z.union([z.string().max(2048), z.null()]).optional(),
-  })
-  .describe(
-    "Ask for the code that proves the address before joining the waitlist."
-  );
+/**
+ * BookingWaitlistCodeRequest
+ * Ask for the code that proves the address before joining the waitlist.
+ */
+export const bookingWaitlistCodeRequestSchema = z.object({
+  /**
+   * Service Id
+   */
+  service_id: z.uuid(),
+  /**
+   * Wanted On
+   * The local date to wait for.
+   */
+  wanted_on: z.iso.date(),
+  /**
+   * Customer Email
+   */
+  customer_email: z.email().max(254),
+  /**
+   * Turnstile Token
+   */
+  turnstile_token: z
+    .union([z.string().max(2048), z.null().nullable()])
+    .optional(),
+});

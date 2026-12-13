@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * DeliveryStatus
+ */
 export const deliveryStatusSchema = z.enum([
   "pending",
   "succeeded",

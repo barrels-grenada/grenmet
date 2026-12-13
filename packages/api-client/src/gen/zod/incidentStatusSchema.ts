@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentStatus
+ */
 export const incidentStatusSchema = z.enum(["draft", "open", "closed"]);

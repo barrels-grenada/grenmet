@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAdminActivateAccount } from "../clients/authAdminActivateAccount.js";
-import type {
-  AuthAdminActivateAccountOptions,
-  AuthAdminActivateAccountStatus200,
-  AuthAdminActivateAccountStatus401,
-  AuthAdminActivateAccountStatus403,
-  AuthAdminActivateAccountStatus404,
-  AuthAdminActivateAccountStatus409,
-  AuthAdminActivateAccountStatus422,
-} from "../models/AuthAdminActivateAccount.js";
+import type { AdminActivation } from "../models/AdminActivation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OnboardingStatus } from "../models/OnboardingStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminActivateAccountOptions = {
+  body: AdminActivation;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAdminActivateAccountMutationKey = () =>
   [{ url: "/api/v1/auth/onboarding/:user_id/admin-activate" }] as const;
 
 export function authAdminActivateAccountMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAdminActivateAccountMutationKey();
   return mutationOptions<
-    AuthAdminActivateAccountStatus200,
+    OnboardingStatus,
     ResponseErrorConfig<
-      | AuthAdminActivateAccountStatus401
-      | AuthAdminActivateAccountStatus403
-      | AuthAdminActivateAccountStatus404
-      | AuthAdminActivateAccountStatus409
-      | AuthAdminActivateAccountStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminActivateAccountOptions,
     TContext
@@ -55,26 +58,31 @@ export function authAdminActivateAccountMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/onboarding/{user_id}/admin-activate`
  * @description Superuser with an enrolled authenticator vouches for an existing account whose email cannot be verified. Unlocks staff roles and owner/admin memberships (`require_verified_or_admin_activated`); does not set `email_verified_at` and does not clear the strict deposit and organiser-request gate. A reason is required and audited. Idempotent. Body also carries `expected_email`, which must match the account's address (409 otherwise) and is stored in the audit entry. Inactive and superuser accounts are refused (409).
  * @summary Vouch for an account (roles and memberships only)
- * {@link /api/v1/auth/onboarding/:user_id/admin-activate}
  */
 export function useAuthAdminActivateAccount<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAdminActivateAccountStatus200,
+      OnboardingStatus,
       ResponseErrorConfig<
-        | AuthAdminActivateAccountStatus401
-        | AuthAdminActivateAccountStatus403
-        | AuthAdminActivateAccountStatus404
-        | AuthAdminActivateAccountStatus409
-        | AuthAdminActivateAccountStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       AuthAdminActivateAccountOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,26 +94,18 @@ export function useAuthAdminActivateAccount<TContext>(
   const baseOptions = authAdminActivateAccountMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAdminActivateAccountStatus200,
+    OnboardingStatus,
     ResponseErrorConfig<
-      | AuthAdminActivateAccountStatus401
-      | AuthAdminActivateAccountStatus403
-      | AuthAdminActivateAccountStatus404
-      | AuthAdminActivateAccountStatus409
-      | AuthAdminActivateAccountStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminActivateAccountOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAdminActivateAccountStatus200,
+    OnboardingStatus,
     ResponseErrorConfig<
-      | AuthAdminActivateAccountStatus401
-      | AuthAdminActivateAccountStatus403
-      | AuthAdminActivateAccountStatus404
-      | AuthAdminActivateAccountStatus409
-      | AuthAdminActivateAccountStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminActivateAccountOptions,
     TContext
@@ -117,13 +117,9 @@ export function useAuthAdminActivateAccount<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAdminActivateAccountStatus200,
+    OnboardingStatus,
     ResponseErrorConfig<
-      | AuthAdminActivateAccountStatus401
-      | AuthAdminActivateAccountStatus403
-      | AuthAdminActivateAccountStatus404
-      | AuthAdminActivateAccountStatus409
-      | AuthAdminActivateAccountStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     AuthAdminActivateAccountOptions,
     TContext

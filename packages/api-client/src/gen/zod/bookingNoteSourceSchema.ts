@@ -5,6 +5,8 @@
 
 import * as z from "zod";
 
-export const bookingNoteSourceSchema = z
-  .enum(["edit", "merge"])
-  .describe("How a version of a customer's notes came about.");
+/**
+ * BookingNoteSource
+ * How a version of a customer's notes came about.
+ */
+export const bookingNoteSourceSchema = z.enum(["edit", "merge"]);

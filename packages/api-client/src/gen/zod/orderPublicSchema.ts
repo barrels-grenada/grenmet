@@ -8,15 +8,44 @@ import { listingCardPropertiesCurrencyEnumSchema } from "./listingCardProperties
 import { orderPublicPropertiesStatusEnumSchema } from "./orderPublicPropertiesStatusEnumSchema.js";
 import { ticketSummarySchema } from "./ticketSummarySchema.js";
 
+/**
+ * OrderPublic
+ */
 export const orderPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Listing Slug
+   */
   listing_slug: z.string(),
+  /**
+   * Total Minor
+   */
   total_minor: z.int(),
   currency: listingCardPropertiesCurrencyEnumSchema,
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Tickets
+   */
   tickets: z.array(ticketSummarySchema),
   status: orderPublicPropertiesStatusEnumSchema.optional().default("confirmed"),
+  /**
+   * Payment Required
+   */
   payment_required: z.boolean().optional().default(false),
-  checkout_url: z.union([z.string(), z.null()]).optional(),
-  payment_expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Checkout Url
+   */
+  checkout_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Payment Expires At
+   */
+  payment_expires_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
 });

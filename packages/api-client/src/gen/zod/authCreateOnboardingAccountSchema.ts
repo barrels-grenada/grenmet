@@ -9,21 +9,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { userPublicSchema } from "./userPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * UserPublic
+ */
 export const authCreateOnboardingAccountStatus201Schema = userPublicSchema;
 
-export const authCreateOnboardingAccountStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateOnboardingAccountStatus401Schema = apiErrorSchema;
 
-export const authCreateOnboardingAccountStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateOnboardingAccountStatus403Schema = apiErrorSchema;
 
-export const authCreateOnboardingAccountStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreateOnboardingAccountStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authCreateOnboardingAccountStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authCreateOnboardingAccountResponseSchema =
   authCreateOnboardingAccountStatus201Schema;
@@ -35,5 +49,8 @@ export const authCreateOnboardingAccountErrorSchema = z.union([
   authCreateOnboardingAccountStatus422Schema,
 ]);
 
+/**
+ * ActivationAccountCreate
+ */
 export const authCreateOnboardingAccountBodySchema =
   activationAccountCreateSchema;

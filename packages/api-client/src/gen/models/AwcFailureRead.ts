@@ -8,9 +8,7 @@ import type { AwcFailureReadPropertiesOutcomeEnum } from "./AwcFailureReadProper
 export type AwcFailureRead = {
   station_icao: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   failed_at: string;
   outcome: AwcFailureReadPropertiesOutcomeEnum;

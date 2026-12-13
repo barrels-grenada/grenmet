@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * LeaveType
+ */
 export const leaveTypeSchema = z.enum([
   "VACATION",
   "SICK",

@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsCreateSuggestionOptions,
-  EventsCreateSuggestionResponses,
-} from "../models/EventsCreateSuggestion.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { SuggestionCreate } from "../models/SuggestionCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsCreateSuggestionResponses = {
+  "201": Message;
+  "401": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/suggestions`
  * @description Anyone may suggest an event; suggestions are reviewed before anything is published.
  * @summary Suggest a missing event
- * {@link /api/v1/events/suggestions}
  */
 export function eventsCreateSuggestion<ThrowOnError extends boolean = true>(
-  options: Options<EventsCreateSuggestionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SuggestionCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsCreateSuggestionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsCreateSuggestionResponses, ThrowOnError>
+  >(
+    apiClient<EventsCreateSuggestionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/suggestions",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsCreateSuggestionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

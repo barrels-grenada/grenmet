@@ -11,33 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrImportCsv } from "../clients/hrImportCsv.js";
-import type {
-  HrImportCsvOptions,
-  HrImportCsvStatus200,
-  HrImportCsvStatus400,
-  HrImportCsvStatus401,
-  HrImportCsvStatus403,
-  HrImportCsvStatus409,
-  HrImportCsvStatus422,
-} from "../models/HrImportCsv.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterCsvImportResponse } from "../models/RosterCsvImportResponse.js";
+import type { RosterCsvValidationRequest } from "../models/RosterCsvValidationRequest.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrImportCsvOptions = {
+  body: RosterCsvValidationRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrImportCsvMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/import-csv" }] as const;
 
 export function hrImportCsvMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrImportCsvMutationKey();
   return mutationOptions<
-    HrImportCsvStatus200,
+    RosterCsvImportResponse,
     ResponseErrorConfig<
-      | HrImportCsvStatus400
-      | HrImportCsvStatus401
-      | HrImportCsvStatus403
-      | HrImportCsvStatus409
-      | HrImportCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrImportCsvOptions,
     TContext
@@ -50,26 +56,35 @@ export function hrImportCsvMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/rosters/import-csv`
  * @description Create roster import job and optionally apply valid rows. Requires roster.import permission.
  * @summary Import roster from CSV
- * {@link /api/v1/hr/rosters/import-csv}
  */
 export function useHrImportCsv<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrImportCsvStatus200,
+      RosterCsvImportResponse,
       ResponseErrorConfig<
-        | HrImportCsvStatus400
-        | HrImportCsvStatus401
-        | HrImportCsvStatus403
-        | HrImportCsvStatus409
-        | HrImportCsvStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrImportCsvOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,26 +93,26 @@ export function useHrImportCsv<TContext>(
   const mutationKey = mutationOptions.mutationKey ?? hrImportCsvMutationKey();
 
   const baseOptions = hrImportCsvMutationOptions(config) as UseMutationOptions<
-    HrImportCsvStatus200,
+    RosterCsvImportResponse,
     ResponseErrorConfig<
-      | HrImportCsvStatus400
-      | HrImportCsvStatus401
-      | HrImportCsvStatus403
-      | HrImportCsvStatus409
-      | HrImportCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrImportCsvOptions,
     TContext
   >;
 
   return useMutation<
-    HrImportCsvStatus200,
+    RosterCsvImportResponse,
     ResponseErrorConfig<
-      | HrImportCsvStatus400
-      | HrImportCsvStatus401
-      | HrImportCsvStatus403
-      | HrImportCsvStatus409
-      | HrImportCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrImportCsvOptions,
     TContext
@@ -109,13 +124,13 @@ export function useHrImportCsv<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrImportCsvStatus200,
+    RosterCsvImportResponse,
     ResponseErrorConfig<
-      | HrImportCsvStatus400
-      | HrImportCsvStatus401
-      | HrImportCsvStatus403
-      | HrImportCsvStatus409
-      | HrImportCsvStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrImportCsvOptions,
     TContext

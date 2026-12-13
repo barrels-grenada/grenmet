@@ -8,32 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payslipsPublicSchema } from "./payslipsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PayslipsPublic
+ */
 export const hrListMyPayslipsStatus200Schema = payslipsPublicSchema;
 
-export const hrListMyPayslipsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyPayslipsStatus400Schema = apiErrorSchema;
 
-export const hrListMyPayslipsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyPayslipsStatus401Schema = apiErrorSchema;
 
-export const hrListMyPayslipsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyPayslipsStatus403Schema = apiErrorSchema;
 
-export const hrListMyPayslipsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyPayslipsStatus404Schema = apiErrorSchema;
 
-export const hrListMyPayslipsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListMyPayslipsStatus409Schema = apiErrorSchema;
 
-export const hrListMyPayslipsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListMyPayslipsStatus422Schema = validationErrorResponseSchema;
 
 export const hrListMyPayslipsResponseSchema = hrListMyPayslipsStatus200Schema;
 

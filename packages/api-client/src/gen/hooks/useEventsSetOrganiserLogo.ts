@@ -11,34 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsSetOrganiserLogo } from "../clients/eventsSetOrganiserLogo.js";
-import type {
-  EventsSetOrganiserLogoOptions,
-  EventsSetOrganiserLogoStatus200,
-  EventsSetOrganiserLogoStatus401,
-  EventsSetOrganiserLogoStatus403,
-  EventsSetOrganiserLogoStatus404,
-  EventsSetOrganiserLogoStatus409,
-  EventsSetOrganiserLogoStatus422,
-  EventsSetOrganiserLogoStatus429,
-} from "../models/EventsSetOrganiserLogo.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrganiserLogoUpdate } from "../models/OrganiserLogoUpdate.js";
+import type { OrganiserPublic } from "../models/OrganiserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsSetOrganiserLogoStatus429 = ApiError | ErrorMessage;
+
+type EventsSetOrganiserLogoOptions = {
+  body: OrganiserLogoUpdate;
+  path?: never;
+  query?: {
+    organiser?: string | null;
+  };
+  headers?: never;
+};
 
 export const eventsSetOrganiserLogoMutationKey = () =>
   [{ url: "/api/v1/events/manage/organiser/logo" }] as const;
 
 export function eventsSetOrganiserLogoMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsSetOrganiserLogoMutationKey();
   return mutationOptions<
-    EventsSetOrganiserLogoStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsSetOrganiserLogoStatus401
-      | EventsSetOrganiserLogoStatus403
-      | EventsSetOrganiserLogoStatus404
-      | EventsSetOrganiserLogoStatus409
-      | EventsSetOrganiserLogoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSetOrganiserLogoStatus429
     >,
     EventsSetOrganiserLogoOptions,
@@ -57,27 +66,36 @@ export function eventsSetOrganiserLogoMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/events/manage/organiser/logo`
  * @description Attach a completed `organiser-logo` upload of the organiser's organisation (see `POST /storage/uploads`), or send null to clear it.
  * @summary Set the organiser logo
- * {@link /api/v1/events/manage/organiser/logo}
  */
 export function useEventsSetOrganiserLogo<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsSetOrganiserLogoStatus200,
+      OrganiserPublic,
       ResponseErrorConfig<
-        | EventsSetOrganiserLogoStatus401
-        | EventsSetOrganiserLogoStatus403
-        | EventsSetOrganiserLogoStatus404
-        | EventsSetOrganiserLogoStatus409
-        | EventsSetOrganiserLogoStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsSetOrganiserLogoStatus429
       >,
       EventsSetOrganiserLogoOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,13 +107,13 @@ export function useEventsSetOrganiserLogo<TContext>(
   const baseOptions = eventsSetOrganiserLogoMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsSetOrganiserLogoStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsSetOrganiserLogoStatus401
-      | EventsSetOrganiserLogoStatus403
-      | EventsSetOrganiserLogoStatus404
-      | EventsSetOrganiserLogoStatus409
-      | EventsSetOrganiserLogoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSetOrganiserLogoStatus429
     >,
     EventsSetOrganiserLogoOptions,
@@ -103,13 +121,13 @@ export function useEventsSetOrganiserLogo<TContext>(
   >;
 
   return useMutation<
-    EventsSetOrganiserLogoStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsSetOrganiserLogoStatus401
-      | EventsSetOrganiserLogoStatus403
-      | EventsSetOrganiserLogoStatus404
-      | EventsSetOrganiserLogoStatus409
-      | EventsSetOrganiserLogoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSetOrganiserLogoStatus429
     >,
     EventsSetOrganiserLogoOptions,
@@ -122,13 +140,13 @@ export function useEventsSetOrganiserLogo<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsSetOrganiserLogoStatus200,
+    OrganiserPublic,
     ResponseErrorConfig<
-      | EventsSetOrganiserLogoStatus401
-      | EventsSetOrganiserLogoStatus403
-      | EventsSetOrganiserLogoStatus404
-      | EventsSetOrganiserLogoStatus409
-      | EventsSetOrganiserLogoStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsSetOrganiserLogoStatus429
     >,
     EventsSetOrganiserLogoOptions,

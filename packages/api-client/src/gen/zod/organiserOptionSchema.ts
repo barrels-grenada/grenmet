@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * OrganiserOption
+ */
 export const organiserOptionSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Verified
+   */
   verified: z.boolean().optional().default(false),
 });

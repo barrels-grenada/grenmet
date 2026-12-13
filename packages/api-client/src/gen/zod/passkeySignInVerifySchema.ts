@@ -5,15 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * PasskeySignInVerify
+ */
 export const passkeySignInVerifySchema = z.object({
+  /**
+   * Ceremony Token
+   */
   ceremony_token: z.string().min(32).max(256),
-  credential: z
-    .looseObject({})
-    .describe("The credential the browser returned from credentials.get()."),
-  totp_code: z
-    .union([z.string().max(32), z.null()])
-    .optional()
-    .describe(
-      "An authenticator or recovery code, for an account with two-step verification on whose passkey does not stand in for it."
-    ),
+  /**
+   * Credential
+   * The credential the browser returned from credentials.get().
+   */
+  credential: z.looseObject({}),
+  /**
+   * Totp Code
+   * An authenticator or recovery code, for an account with two-step verification on whose passkey does not stand in for it.
+   */
+  totp_code: z.union([z.string().max(32), z.null().nullable()]).optional(),
 });

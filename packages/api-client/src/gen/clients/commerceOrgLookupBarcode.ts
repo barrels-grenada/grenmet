@@ -4,31 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgLookupBarcodeOptions,
-  CommerceOrgLookupBarcodeResponses,
-} from "../models/CommerceOrgLookupBarcode.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BarcodeLookupPublic } from "../models/BarcodeLookupPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgLookupBarcodeResponses = {
+  "200": BarcodeLookupPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/commerce/org/barcodes/{barcode}`
  * @description The product and unit that carry the barcode in this organisation.
  * @summary Look up barcode
- * {@link /api/v1/commerce/org/barcodes/:barcode}
  */
 export function commerceOrgLookupBarcode<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgLookupBarcodeOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        barcode: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgLookupBarcodeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgLookupBarcodeResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgLookupBarcodeResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/commerce/org/barcodes/{barcode}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgLookupBarcodeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

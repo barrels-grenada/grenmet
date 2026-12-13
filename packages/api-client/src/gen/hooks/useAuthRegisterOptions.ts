@@ -11,33 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRegisterOptions } from "../clients/authRegisterOptions.js";
-import type {
-  AuthRegisterOptionsStatus200,
-  AuthRegisterOptionsStatus400,
-  AuthRegisterOptionsStatus401,
-  AuthRegisterOptionsStatus403,
-  AuthRegisterOptionsStatus404,
-  AuthRegisterOptionsStatus422,
-  AuthRegisterOptionsStatus429,
-} from "../models/AuthRegisterOptions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyOptionsPublic } from "../models/PasskeyOptionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRegisterOptionsStatus429 = ApiError | ErrorMessage;
 
 export const authRegisterOptionsMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/register/options" }] as const;
 
 export function authRegisterOptionsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRegisterOptionsMutationKey();
   return mutationOptions<
-    AuthRegisterOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthRegisterOptionsStatus400
-      | AuthRegisterOptionsStatus401
-      | AuthRegisterOptionsStatus403
-      | AuthRegisterOptionsStatus404
-      | AuthRegisterOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRegisterOptionsStatus429
     >,
     undefined,
@@ -51,27 +51,36 @@ export function authRegisterOptionsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/register/options`
  * @description Returns the options for navigator.credentials.create (discoverable credential and user verification required, attestation none, existing passkeys excluded) and a ceremony token bound to this session. Needs a sign-in from the last 10 minutes (403 recent_sign_in_required). Where two-step is required and the account has a second factor, the session must have passed it (403 two_step_session_required). The first passkey of a privileged account needs a session opened by an emailed code (403 mailbox_proof_required).
  * @summary Start adding a passkey
- * {@link /api/v1/auth/passkeys/register/options}
  */
 export function useAuthRegisterOptions<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRegisterOptionsStatus200,
+      PasskeyOptionsPublic,
       ResponseErrorConfig<
-        | AuthRegisterOptionsStatus400
-        | AuthRegisterOptionsStatus401
-        | AuthRegisterOptionsStatus403
-        | AuthRegisterOptionsStatus404
-        | AuthRegisterOptionsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthRegisterOptionsStatus429
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,13 +92,13 @@ export function useAuthRegisterOptions<TContext>(
   const baseOptions = authRegisterOptionsMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRegisterOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthRegisterOptionsStatus400
-      | AuthRegisterOptionsStatus401
-      | AuthRegisterOptionsStatus403
-      | AuthRegisterOptionsStatus404
-      | AuthRegisterOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRegisterOptionsStatus429
     >,
     undefined,
@@ -97,13 +106,13 @@ export function useAuthRegisterOptions<TContext>(
   >;
 
   return useMutation<
-    AuthRegisterOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthRegisterOptionsStatus400
-      | AuthRegisterOptionsStatus401
-      | AuthRegisterOptionsStatus403
-      | AuthRegisterOptionsStatus404
-      | AuthRegisterOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRegisterOptionsStatus429
     >,
     undefined,
@@ -116,13 +125,13 @@ export function useAuthRegisterOptions<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRegisterOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthRegisterOptionsStatus400
-      | AuthRegisterOptionsStatus401
-      | AuthRegisterOptionsStatus403
-      | AuthRegisterOptionsStatus404
-      | AuthRegisterOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthRegisterOptionsStatus429
     >,
     undefined,

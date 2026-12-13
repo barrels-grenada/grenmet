@@ -8,9 +8,7 @@ import type { OrgAttendeePropertiesStatusEnum } from "./OrgAttendeePropertiesSta
 
 export type TicketDetail = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   code: string;
@@ -21,15 +19,11 @@ export type TicketDetail = {
   venue: string;
   parish: GroupDetailPropertiesParishEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   can_cancel: boolean;

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * SalesbusRunStart
+ */
 export const salesbusRunStartSchema = z.object({
+  /**
+   * Route Id
+   */
   route_id: z.uuid(),
 });

@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * PermissionPublic
+ */
 export const permissionPublicSchema = z.object({
-  key: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Key
+   */
+  key: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Action
+   */
   action: z.string(),
+  /**
+   * Entity
+   */
   entity: z.string(),
+  /**
+   * Access
+   */
   access: z.string(),
+  /**
+   * Description
+   */
   description: z.string().optional().default(""),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

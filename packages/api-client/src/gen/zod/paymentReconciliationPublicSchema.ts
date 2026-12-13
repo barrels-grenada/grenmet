@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { paymentReconciliationRowPublicSchema } from "./paymentReconciliationRowPublicSchema.js";
 
+/**
+ * PaymentReconciliationPublic
+ */
 export const paymentReconciliationPublicSchema = z.object({
+  /**
+   * Start Date
+   */
   start_date: z.iso.date(),
+  /**
+   * End Date
+   */
   end_date: z.iso.date(),
+  /**
+   * Generated At
+   */
   generated_at: z.iso.datetime(),
+  /**
+   * Rows
+   */
   rows: z.array(paymentReconciliationRowPublicSchema),
 });

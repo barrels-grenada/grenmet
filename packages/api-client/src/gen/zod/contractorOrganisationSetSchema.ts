@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ContractorOrganisationSet
+ */
 export const contractorOrganisationSetSchema = z.object({
+  /**
+   * Organisationslug
+   */
   organisationSlug: z.string().min(1).max(100),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(1).max(2147483647),
 });

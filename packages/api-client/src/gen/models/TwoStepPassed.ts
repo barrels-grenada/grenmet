@@ -5,18 +5,14 @@
 
 /**
  * @description The session now counts as two-step verified.
- * @type object
  */
 export type TwoStepPassed = {
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   mfa_verified_at: string;
   /**
    * @description passkey, or totp for a recovery code (the stamp of the authenticator app path).
-   * @type string
    */
   method: string;
 };

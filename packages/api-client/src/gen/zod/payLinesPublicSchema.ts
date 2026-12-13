@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { payLinePublicSchema } from "./payLinePublicSchema.js";
 
+/**
+ * PayLinesPublic
+ */
 export const payLinesPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(payLinePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

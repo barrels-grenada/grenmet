@@ -4,32 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapEmergencyPublishAlertOptions,
-  CapEmergencyPublishAlertResponses,
-} from "../models/CapEmergencyPublishAlert.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapEmergencyPublish } from "../models/CapEmergencyPublish.js";
+import type { CapPublishPublic } from "../models/CapPublishPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapEmergencyPublishAlertResponses = {
+  "200": CapPublishPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/emergency-publish`
  * @description Duty-supervisor only (cap.alert.publish_emergency). Publishes a draft, submitted or approved alert without approval. A reason is mandatory and the action is always audited as emergency_publish.
  * @summary Emergency-publish a CAP alert without approval
- * {@link /api/v1/cap/alerts/:alert_id/emergency-publish}
  */
 export function capEmergencyPublishAlert<ThrowOnError extends boolean = true>(
-  options: Options<CapEmergencyPublishAlertOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapEmergencyPublish;
+      path: {
+        alert_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapEmergencyPublishAlertResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapEmergencyPublishAlertResponses, ThrowOnError>
+  >(
+    apiClient<CapEmergencyPublishAlertResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts/{alert_id}/emergency-publish",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CapEmergencyPublishAlertResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

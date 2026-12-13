@@ -6,28 +6,87 @@
 import * as z from "zod";
 import { tableStateSchema } from "./tableStateSchema.js";
 
+/**
+ * SocialInsuranceSchemePublic
+ */
 export const socialInsuranceSchemePublicSchema = z.object({
-  rule_state: tableStateSchema.describe(
-    "PROVISIONAL tables can be previewed but never approved for issue."
-  ),
-  created_by_user_id: z.union([z.uuid(), z.null()]),
-  created_by_name: z.union([z.string(), z.null()]),
-  confirmed_by_user_id: z.union([z.uuid(), z.null()]),
-  confirmed_by_name: z.union([z.string(), z.null()]),
-  confirmed_at: z.union([z.iso.datetime(), z.null()]),
-  confirmation_note: z.union([z.string(), z.null()]),
+  /**
+   * TableState
+   * PROVISIONAL tables can be previewed but never approved for issue.
+   */
+  rule_state: tableStateSchema,
+  /**
+   * Created By User Id
+   */
+  created_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created By Name
+   */
+  created_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Confirmed By User Id
+   */
+  confirmed_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Confirmed By Name
+   */
+  confirmed_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Confirmed At
+   */
+  confirmed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Confirmation Note
+   */
+  confirmation_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Code
+   */
   code: z.string().min(1).max(40),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * Employee Rate
+   */
   employee_rate: z.string(),
+  /**
+   * Employer Rate
+   */
   employer_rate: z.string(),
+  /**
+   * Monthly Ceiling Minor
+   */
   monthly_ceiling_minor: z.int().min(0).max(10000000000),
+  /**
+   * Weekly Ceiling Minor
+   */
   weekly_ceiling_minor: z.int().min(0).max(10000000000),
+  /**
+   * Fortnightly Ceiling Minor
+   */
   fortnightly_ceiling_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
-  source_note: z.union([z.string().max(500), z.null()]).optional(),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Source Note
+   */
+  source_note: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
 });

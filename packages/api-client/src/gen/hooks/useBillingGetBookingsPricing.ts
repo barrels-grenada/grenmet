@@ -11,12 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { billingGetBookingsPricing } from "../clients/billingGetBookingsPricing.js";
-import type {
-  BillingGetBookingsPricingOptions,
-  BillingGetBookingsPricingStatus200,
-  BillingGetBookingsPricingStatus422,
-} from "../models/BillingGetBookingsPricing.js";
+import type { BookingsPricing } from "../models/BookingsPricing.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingGetBookingsPricingOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    staff_logins?: number | null;
+    premium?: boolean;
+  };
+  headers?: never;
+};
 
 export const billingGetBookingsPricingQueryKey = ({
   query,
@@ -26,21 +34,24 @@ export const billingGetBookingsPricingQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type BillingGetBookingsPricingQueryKey = ReturnType<
+export type BillingGetBookingsPricingQueryKey = ReturnType<
   typeof billingGetBookingsPricingQueryKey
 >;
 
 export function billingGetBookingsPricingQueryOptions(
   { query }: BillingGetBookingsPricingOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = billingGetBookingsPricingQueryKey({ query });
   return queryOptions<
-    BillingGetBookingsPricingStatus200,
-    ResponseErrorConfig<BillingGetBookingsPricingStatus422>,
-    BillingGetBookingsPricingStatus200,
+    BookingsPricing,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    BookingsPricing,
     typeof queryKey
   >({
     queryKey,
@@ -56,13 +67,13 @@ export function billingGetBookingsPricingQueryOptions(
 }
 
 /**
+ * `GET /api/v1/billing/public/plans/bookings`
  * @description The one source of the Bookings price in XCD minor units (#2898, ADR-0065 amendment): the base plan, each staff login beyond the first, and the flat Premium add-on with its included messages. Public. Give `staff_logins` (1 to 100) to get a worked monthly `quote`, with `premium` to include the add-on; `premium` without `staff_logins` is 422. Cacheable.
  * @summary The Bookings price list
- * {@link /api/v1/billing/public/plans/bookings}
  */
 export function useBillingGetBookingsPricing<
-  TData = BillingGetBookingsPricingStatus200,
-  TQueryData = BillingGetBookingsPricingStatus200,
+  TData = BookingsPricing,
+  TQueryData = BookingsPricing,
   TQueryKey extends QueryKey = BillingGetBookingsPricingQueryKey,
 >(
   {
@@ -75,15 +86,24 @@ export function useBillingGetBookingsPricing<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BillingGetBookingsPricingStatus200,
-        ResponseErrorConfig<BillingGetBookingsPricingStatus422>,
+        BookingsPricing,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,12 +123,9 @@ export function useBillingGetBookingsPricing<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<BillingGetBookingsPricingStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

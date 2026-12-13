@@ -6,11 +6,14 @@
 import * as z from "zod";
 import { capReviewRecordPropertiesOutcomeEnumSchema } from "./capReviewRecordPropertiesOutcomeEnumSchema.js";
 
-export const capReviewRecordSchema = z
-  .object({
-    outcome: capReviewRecordPropertiesOutcomeEnumSchema,
-    note: z.union([z.string().max(2000), z.null()]).optional(),
-  })
-  .describe(
-    "An optional colleague review (owner decision 2026-10-23); never blocks."
-  );
+/**
+ * CapReviewRecord
+ * An optional colleague review (owner decision 2026-10-23); never blocks.
+ */
+export const capReviewRecordSchema = z.object({
+  outcome: capReviewRecordPropertiesOutcomeEnumSchema,
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+});

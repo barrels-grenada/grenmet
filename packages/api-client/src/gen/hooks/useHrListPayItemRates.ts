@@ -11,43 +11,51 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListPayItemRates } from "../clients/hrListPayItemRates.js";
-import type {
-  HrListPayItemRatesOptions,
-  HrListPayItemRatesStatus200,
-  HrListPayItemRatesStatus400,
-  HrListPayItemRatesStatus401,
-  HrListPayItemRatesStatus403,
-  HrListPayItemRatesStatus404,
-  HrListPayItemRatesStatus409,
-  HrListPayItemRatesStatus422,
-} from "../models/HrListPayItemRates.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayItemRatesPublic } from "../models/PayItemRatesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPayItemRatesOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    organisation_id: string;
+  };
+  headers?: never;
+};
 
 export const hrListPayItemRatesQueryKey = ({
   query,
 }: Omit<HrListPayItemRatesOptions, "headers">) =>
   [{ url: "/api/v1/hr/payroll/rates" }, ...(query ? [query] : [])] as const;
 
-type HrListPayItemRatesQueryKey = ReturnType<typeof hrListPayItemRatesQueryKey>;
+export type HrListPayItemRatesQueryKey = ReturnType<
+  typeof hrListPayItemRatesQueryKey
+>;
 
 export function hrListPayItemRatesQueryOptions(
   { query }: HrListPayItemRatesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListPayItemRatesQueryKey({ query });
   return queryOptions<
-    HrListPayItemRatesStatus200,
+    PayItemRatesPublic,
     ResponseErrorConfig<
-      | HrListPayItemRatesStatus400
-      | HrListPayItemRatesStatus401
-      | HrListPayItemRatesStatus403
-      | HrListPayItemRatesStatus404
-      | HrListPayItemRatesStatus409
-      | HrListPayItemRatesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrListPayItemRatesStatus200,
+    PayItemRatesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +71,13 @@ export function hrListPayItemRatesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/rates`
  * @description Dated multipliers and fixed amounts. Needs organisation-wide hr.payroll.read.amounts or hr.payroll.rates.manage.
  * @summary List pay item rates
- * {@link /api/v1/hr/payroll/rates}
  */
 export function useHrListPayItemRates<
-  TData = HrListPayItemRatesStatus200,
-  TQueryData = HrListPayItemRatesStatus200,
+  TData = PayItemRatesPublic,
+  TQueryData = PayItemRatesPublic,
   TQueryKey extends QueryKey = HrListPayItemRatesQueryKey,
 >(
   {
@@ -82,14 +90,14 @@ export function useHrListPayItemRates<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListPayItemRatesStatus200,
+        PayItemRatesPublic,
         ResponseErrorConfig<
-          | HrListPayItemRatesStatus400
-          | HrListPayItemRatesStatus401
-          | HrListPayItemRatesStatus403
-          | HrListPayItemRatesStatus404
-          | HrListPayItemRatesStatus409
-          | HrListPayItemRatesStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -97,7 +105,16 @@ export function useHrListPayItemRates<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,16 +136,14 @@ export function useHrListPayItemRates<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrListPayItemRatesStatus400
-      | HrListPayItemRatesStatus401
-      | HrListPayItemRatesStatus403
-      | HrListPayItemRatesStatus404
-      | HrListPayItemRatesStatus409
-      | HrListPayItemRatesStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

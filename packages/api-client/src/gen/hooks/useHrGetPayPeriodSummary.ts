@@ -11,17 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetPayPeriodSummary } from "../clients/hrGetPayPeriodSummary.js";
-import type {
-  HrGetPayPeriodSummaryOptions,
-  HrGetPayPeriodSummaryStatus200,
-  HrGetPayPeriodSummaryStatus400,
-  HrGetPayPeriodSummaryStatus401,
-  HrGetPayPeriodSummaryStatus403,
-  HrGetPayPeriodSummaryStatus404,
-  HrGetPayPeriodSummaryStatus409,
-  HrGetPayPeriodSummaryStatus422,
-} from "../models/HrGetPayPeriodSummary.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaySummaryPublic } from "../models/PaySummaryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPayPeriodSummaryOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetPayPeriodSummaryQueryKey = ({
   path,
@@ -30,28 +33,31 @@ export const hrGetPayPeriodSummaryQueryKey = ({
     { url: "/api/v1/hr/payroll/periods/:period_id/pay-summary", params: path },
   ] as const;
 
-type HrGetPayPeriodSummaryQueryKey = ReturnType<
+export type HrGetPayPeriodSummaryQueryKey = ReturnType<
   typeof hrGetPayPeriodSummaryQueryKey
 >;
 
 export function hrGetPayPeriodSummaryQueryOptions(
   { path }: HrGetPayPeriodSummaryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetPayPeriodSummaryQueryKey({ path });
   return queryOptions<
-    HrGetPayPeriodSummaryStatus200,
+    PaySummaryPublic,
     ResponseErrorConfig<
-      | HrGetPayPeriodSummaryStatus400
-      | HrGetPayPeriodSummaryStatus401
-      | HrGetPayPeriodSummaryStatus403
-      | HrGetPayPeriodSummaryStatus404
-      | HrGetPayPeriodSummaryStatus409
-      | HrGetPayPeriodSummaryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
-    HrGetPayPeriodSummaryStatus200,
+    PaySummaryPublic,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +73,13 @@ export function hrGetPayPeriodSummaryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/payroll/periods/{period_id}/pay-summary`
  * @description Per employee. Needs organisation-wide hr.payroll.read.amounts. Marked 'Provisional figures' while an income tax or social insurance table used is provisional.
  * @summary Preview gross, deductions and net pay
- * {@link /api/v1/hr/payroll/periods/:period_id/pay-summary}
  */
 export function useHrGetPayPeriodSummary<
-  TData = HrGetPayPeriodSummaryStatus200,
-  TQueryData = HrGetPayPeriodSummaryStatus200,
+  TData = PaySummaryPublic,
+  TQueryData = PaySummaryPublic,
   TQueryKey extends QueryKey = HrGetPayPeriodSummaryQueryKey,
 >(
   {
@@ -86,14 +92,14 @@ export function useHrGetPayPeriodSummary<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetPayPeriodSummaryStatus200,
+        PaySummaryPublic,
         ResponseErrorConfig<
-          | HrGetPayPeriodSummaryStatus400
-          | HrGetPayPeriodSummaryStatus401
-          | HrGetPayPeriodSummaryStatus403
-          | HrGetPayPeriodSummaryStatus404
-          | HrGetPayPeriodSummaryStatus409
-          | HrGetPayPeriodSummaryStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -101,7 +107,16 @@ export function useHrGetPayPeriodSummary<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -121,16 +136,14 @@ export function useHrGetPayPeriodSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetPayPeriodSummaryStatus400
-      | HrGetPayPeriodSummaryStatus401
-      | HrGetPayPeriodSummaryStatus403
-      | HrGetPayPeriodSummaryStatus404
-      | HrGetPayPeriodSummaryStatus409
-      | HrGetPayPeriodSummaryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

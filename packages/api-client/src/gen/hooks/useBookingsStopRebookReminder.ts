@@ -11,27 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsStopRebookReminder } from "../clients/bookingsStopRebookReminder.js";
-import type {
-  BookingsStopRebookReminderOptions,
-  BookingsStopRebookReminderStatus204,
-  BookingsStopRebookReminderStatus404,
-  BookingsStopRebookReminderStatus422,
-} from "../models/BookingsStopRebookReminder.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsStopRebookReminderOptions = {
+  body?: never;
+  path: {
+    token: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsStopRebookReminderMutationKey = () =>
   [{ url: "/api/v1/bookings/public/rebook-reminders/:token/stop" }] as const;
 
 export function bookingsStopRebookReminderMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsStopRebookReminderMutationKey();
   return mutationOptions<
-    BookingsStopRebookReminderStatus204,
-    ResponseErrorConfig<
-      BookingsStopRebookReminderStatus404 | BookingsStopRebookReminderStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     BookingsStopRebookReminderOptions,
     TContext
   >({
@@ -47,23 +53,29 @@ export function bookingsStopRebookReminderMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/public/rebook-reminders/{token}/stop`
  * @description Switches off the one reminder to book again that the customer asked for (`rebook_reminder`). `token` is the stop link from that reminder mail (also its one-click `List-Unsubscribe` target, RFC 8058, so any body is accepted) or the booking's manage token. Stopping twice is harmless. Unknown or expired tokens answer 404.
  * @summary Stop the reminder to book again
- * {@link /api/v1/bookings/public/rebook-reminders/:token/stop}
  */
 export function useBookingsStopRebookReminder<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsStopRebookReminderStatus204,
-      ResponseErrorConfig<
-        | BookingsStopRebookReminderStatus404
-        | BookingsStopRebookReminderStatus422
-      >,
+      unknown,
+      ResponseErrorConfig<ApiError | ValidationErrorResponse>,
       BookingsStopRebookReminderOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -75,19 +87,15 @@ export function useBookingsStopRebookReminder<TContext>(
   const baseOptions = bookingsStopRebookReminderMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsStopRebookReminderStatus204,
-    ResponseErrorConfig<
-      BookingsStopRebookReminderStatus404 | BookingsStopRebookReminderStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     BookingsStopRebookReminderOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsStopRebookReminderStatus204,
-    ResponseErrorConfig<
-      BookingsStopRebookReminderStatus404 | BookingsStopRebookReminderStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     BookingsStopRebookReminderOptions,
     TContext
   >(
@@ -98,10 +106,8 @@ export function useBookingsStopRebookReminder<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsStopRebookReminderStatus204,
-    ResponseErrorConfig<
-      BookingsStopRebookReminderStatus404 | BookingsStopRebookReminderStatus422
-    >,
+    unknown,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
     BookingsStopRebookReminderOptions,
     TContext
   >;

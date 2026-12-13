@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsDeleteExceptionOptions,
-  BookingsDeleteExceptionResponses,
-} from "../models/BookingsDeleteException.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsDeleteExceptionResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/bookings/org/exceptions/{exception_id}`
  * @description Delete one dated exception. A member needs `bookings.exceptions.delete` (owners and admins hold it).
  * @summary Remove time off or extra hours
- * {@link /api/v1/bookings/org/exceptions/:exception_id}
  */
 export function bookingsDeleteException<ThrowOnError extends boolean = true>(
-  options: Options<BookingsDeleteExceptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        exception_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsDeleteExceptionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsDeleteExceptionResponses, ThrowOnError>
+  >(
+    apiClient<BookingsDeleteExceptionResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/bookings/org/exceptions/{exception_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsDeleteExceptionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

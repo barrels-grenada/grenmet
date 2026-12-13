@@ -4,36 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminResendVerificationOptions,
-  AuthAdminResendVerificationResponses,
-} from "../models/AuthAdminResendVerification.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SuperuserActionReason } from "../models/SuperuserActionReason.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VerificationResend } from "../models/VerificationResend.js";
+
+type AuthAdminResendVerificationResponses = {
+  "200": VerificationResend;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/onboarding/{user_id}/resend-verification`
  * @description Superuser with an enrolled authenticator re-sends the verification link. Reports `delivered: false` when mail is not configured or fails. A reason is required and audited.
  * @summary Send an existing account its verification email again
- * {@link /api/v1/auth/onboarding/:user_id/resend-verification}
  */
 export function authAdminResendVerification<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthAdminResendVerificationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SuperuserActionReason;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthAdminResendVerificationResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminResendVerificationResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminResendVerificationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/onboarding/{user_id}/resend-verification",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAdminResendVerificationResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

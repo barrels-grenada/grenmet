@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUploadDocument } from "../clients/hrUploadDocument.js";
-import type {
-  HrUploadDocumentOptions,
-  HrUploadDocumentStatus201,
-  HrUploadDocumentStatus400,
-  HrUploadDocumentStatus401,
-  HrUploadDocumentStatus403,
-  HrUploadDocumentStatus422,
-  HrUploadDocumentStatus503,
-} from "../models/HrUploadDocument.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyHrUploadDocument } from "../models/BodyHrUploadDocument.js";
+import type { EmployeeDocumentPublic } from "../models/EmployeeDocumentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUploadDocumentOptions = {
+  body: BodyHrUploadDocument;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrUploadDocumentMutationKey = () =>
   [{ url: "/api/v1/hr/documents" }] as const;
 
 export function hrUploadDocumentMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUploadDocumentMutationKey();
   return mutationOptions<
-    HrUploadDocumentStatus201,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrUploadDocumentStatus400
-      | HrUploadDocumentStatus401
-      | HrUploadDocumentStatus403
-      | HrUploadDocumentStatus422
-      | HrUploadDocumentStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     HrUploadDocumentOptions,
     TContext
@@ -50,26 +51,31 @@ export function hrUploadDocumentMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/documents`
  * @description Upload a document against a person as multipart/form-data. Requires hr.document.create; filing against another person additionally requires scoped hr.document.manage over them. Only the six launch categories are accepted; confidential categories and form attachments are deferred.
  * @summary Upload an employee document
- * {@link /api/v1/hr/documents}
  */
 export function useHrUploadDocument<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUploadDocumentStatus201,
+      EmployeeDocumentPublic,
       ResponseErrorConfig<
-        | HrUploadDocumentStatus400
-        | HrUploadDocumentStatus401
-        | HrUploadDocumentStatus403
-        | HrUploadDocumentStatus422
-        | HrUploadDocumentStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
       >,
       HrUploadDocumentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,26 +87,18 @@ export function useHrUploadDocument<TContext>(
   const baseOptions = hrUploadDocumentMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUploadDocumentStatus201,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrUploadDocumentStatus400
-      | HrUploadDocumentStatus401
-      | HrUploadDocumentStatus403
-      | HrUploadDocumentStatus422
-      | HrUploadDocumentStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     HrUploadDocumentOptions,
     TContext
   >;
 
   return useMutation<
-    HrUploadDocumentStatus201,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrUploadDocumentStatus400
-      | HrUploadDocumentStatus401
-      | HrUploadDocumentStatus403
-      | HrUploadDocumentStatus422
-      | HrUploadDocumentStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     HrUploadDocumentOptions,
     TContext
@@ -112,13 +110,9 @@ export function useHrUploadDocument<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUploadDocumentStatus201,
+    EmployeeDocumentPublic,
     ResponseErrorConfig<
-      | HrUploadDocumentStatus400
-      | HrUploadDocumentStatus401
-      | HrUploadDocumentStatus403
-      | HrUploadDocumentStatus422
-      | HrUploadDocumentStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     HrUploadDocumentOptions,
     TContext

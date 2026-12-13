@@ -6,22 +6,41 @@
 import * as z from "zod";
 import { aviationDraftReadPropertiesKindEnumSchema } from "./aviationDraftReadPropertiesKindEnumSchema.js";
 
-export const aviationValidationRequestSchema = z
-  .strictObject({
-    kind: aviationDraftReadPropertiesKindEnumSchema,
-    station: z.string().regex(/^[A-Z]{4}$/),
-    message: z.string().min(1).max(6000),
-    observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    valid_from: z.union([z.iso.datetime(), z.null()]).optional(),
-    valid_to: z.union([z.iso.datetime(), z.null()]).optional(),
-    previous_message: z
-      .union([z.string().max(6000), z.null()])
-      .optional()
-      .describe(
-        "The preceding METAR or SPECI. For a SPECI it is compared with the Annex 3 App. 3 2.3 criteria (advisory warnings)."
-      ),
-  })
-  .describe(
-    "A coded message to check; same fields as a draft, nothing is saved."
-  );
+/**
+ * AviationValidationRequest
+ * A coded message to check; same fields as a draft, nothing is saved.
+ */
+export const aviationValidationRequestSchema = z.strictObject({
+  kind: aviationDraftReadPropertiesKindEnumSchema,
+  /**
+   * Station
+   */
+  station: z.string().regex(/^[A-Z]{4}$/),
+  /**
+   * Message
+   */
+  message: z.string().min(1).max(6000),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid From
+   */
+  valid_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid To
+   */
+  valid_to: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Previous Message
+   * The preceding METAR or SPECI. For a SPECI it is compared with the Annex 3 App. 3 2.3 criteria (advisory warnings).
+   */
+  previous_message: z
+    .union([z.string().max(6000), z.null().nullable()])
+    .optional(),
+});

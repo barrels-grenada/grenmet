@@ -8,15 +8,41 @@ import { terminalImportErrorPublicSchema } from "./terminalImportErrorPublicSche
 import { terminalOutcomeCountsSchema } from "./terminalOutcomeCountsSchema.js";
 import { terminalPunchPublicSchema } from "./terminalPunchPublicSchema.js";
 
+/**
+ * TerminalImportPublic
+ */
 export const terminalImportPublicSchema = z.object({
+  /**
+   * Import Id
+   */
   import_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Terminal
+   */
   terminal: z.string(),
+  /**
+   * New Punches
+   */
   new_punches: z.int(),
+  /**
+   * Duplicates
+   */
   duplicates: z.int(),
+  /**
+   * Errors
+   */
   errors: z.array(terminalImportErrorPublicSchema),
-  outcomes: terminalOutcomeCountsSchema.describe(
-    "How many punches ended in each outcome. Zero when none did."
-  ),
+  /**
+   * TerminalOutcomeCounts
+   * How many punches ended in each outcome. Zero when none did.
+   */
+  outcomes: terminalOutcomeCountsSchema,
+  /**
+   * Rows
+   */
   rows: z.array(terminalPunchPublicSchema),
 });

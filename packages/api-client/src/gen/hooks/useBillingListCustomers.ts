@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { billingListCustomers } from "../clients/billingListCustomers.js";
-import type {
-  BillingListCustomersOptions,
-  BillingListCustomersStatus200,
-  BillingListCustomersStatus401,
-  BillingListCustomersStatus403,
-  BillingListCustomersStatus422,
-} from "../models/BillingListCustomers.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CustomerListPublic } from "../models/CustomerListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingListCustomersOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    q?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const billingListCustomersQueryKey = ({
   query,
 }: Omit<BillingListCustomersOptions, "headers"> = {}) =>
   [{ url: "/api/v1/billing/customers" }, ...(query ? [query] : [])] as const;
 
-type BillingListCustomersQueryKey = ReturnType<
+export type BillingListCustomersQueryKey = ReturnType<
   typeof billingListCustomersQueryKey
 >;
 
 export function billingListCustomersQueryOptions(
   { query }: BillingListCustomersOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = billingListCustomersQueryKey({ query });
   return queryOptions<
-    BillingListCustomersStatus200,
-    ResponseErrorConfig<
-      | BillingListCustomersStatus401
-      | BillingListCustomersStatus403
-      | BillingListCustomersStatus422
-    >,
-    BillingListCustomersStatus200,
+    CustomerListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    CustomerListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +66,13 @@ export function billingListCustomersQueryOptions(
 }
 
 /**
+ * `GET /api/v1/billing/customers`
  * @description Billing customers (platform organisations Barrels invoices), paginated.
  * @summary List billing customers
- * {@link /api/v1/billing/customers}
  */
 export function useBillingListCustomers<
-  TData = BillingListCustomersStatus200,
-  TQueryData = BillingListCustomersStatus200,
+  TData = CustomerListPublic,
+  TQueryData = CustomerListPublic,
   TQueryKey extends QueryKey = BillingListCustomersQueryKey,
 >(
   {
@@ -78,19 +85,24 @@ export function useBillingListCustomers<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BillingListCustomersStatus200,
-        ResponseErrorConfig<
-          | BillingListCustomersStatus401
-          | BillingListCustomersStatus403
-          | BillingListCustomersStatus422
-        >,
+        CustomerListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +123,8 @@ export function useBillingListCustomers<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | BillingListCustomersStatus401
-      | BillingListCustomersStatus403
-      | BillingListCustomersStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

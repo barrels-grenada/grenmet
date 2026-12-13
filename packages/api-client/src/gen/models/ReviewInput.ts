@@ -10,7 +10,6 @@ export type ReviewInput = {
   /**
    * @minLength 5
    * @maxLength 1000
-   * @type string
    */
   reason: string;
 };

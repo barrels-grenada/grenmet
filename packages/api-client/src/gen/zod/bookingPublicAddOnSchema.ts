@@ -5,17 +5,36 @@
 
 import * as z from "zod";
 
-export const bookingPublicAddOnSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    description: z.union([z.string(), z.null()]),
-    duration_min: z.int().describe("Minutes added to the main service."),
-    price_minor: z.int().describe("Added to the main service's price."),
-    service_ids: z
-      .array(z.uuid())
-      .describe("The main services this add-on can be booked with."),
-  })
-  .describe(
-    "An add-on a customer can add to one of the main services it follows."
-  );
+/**
+ * BookingPublicAddOn
+ * An add-on a customer can add to one of the main services it follows.
+ */
+export const bookingPublicAddOnSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Duration Min
+   * Minutes added to the main service.
+   */
+  duration_min: z.int(),
+  /**
+   * Price Minor
+   * Added to the main service's price.
+   */
+  price_minor: z.int(),
+  /**
+   * Service Ids
+   * The main services this add-on can be booked with.
+   */
+  service_ids: z.array(z.uuid()),
+});

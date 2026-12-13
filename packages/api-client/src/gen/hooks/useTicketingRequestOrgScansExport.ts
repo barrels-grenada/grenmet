@@ -11,18 +11,20 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingRequestOrgScansExport } from "../clients/ticketingRequestOrgScansExport.js";
-import type {
-  TicketingRequestOrgScansExportOptions,
-  TicketingRequestOrgScansExportStatus202,
-  TicketingRequestOrgScansExportStatus400,
-  TicketingRequestOrgScansExportStatus401,
-  TicketingRequestOrgScansExportStatus403,
-  TicketingRequestOrgScansExportStatus404,
-  TicketingRequestOrgScansExportStatus413,
-  TicketingRequestOrgScansExportStatus422,
-  TicketingRequestOrgScansExportStatus429,
-  TicketingRequestOrgScansExportStatus503,
-} from "../models/TicketingRequestOrgScansExport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingScanExportPublic } from "../models/TicketingScanExportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingRequestOrgScansExportOptions = {
+  body?: never;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingRequestOrgScansExportMutationKey = () =>
   [{ url: "/api/v1/ticketing/org/events/:event_id/scans/exports" }] as const;
@@ -31,21 +33,24 @@ export function ticketingRequestOrgScansExportMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingRequestOrgScansExportMutationKey();
   return mutationOptions<
-    TicketingRequestOrgScansExportStatus202,
+    TicketingScanExportPublic,
     ResponseErrorConfig<
-      | TicketingRequestOrgScansExportStatus400
-      | TicketingRequestOrgScansExportStatus401
-      | TicketingRequestOrgScansExportStatus403
-      | TicketingRequestOrgScansExportStatus404
-      | TicketingRequestOrgScansExportStatus413
-      | TicketingRequestOrgScansExportStatus422
-      | TicketingRequestOrgScansExportStatus429
-      | TicketingRequestOrgScansExportStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
+      | ApiError
     >,
     TicketingRequestOrgScansExportOptions,
     TContext
@@ -63,29 +68,38 @@ export function ticketingRequestOrgScansExportMutationOptions<
 }
 
 /**
+ * `POST /api/v1/ticketing/org/events/{event_id}/scans/exports`
  * @description For events too large to download in one request (the edge cuts a response after about two minutes). Queues a job in the worker that builds the same CSV as the download route, then answer with the export. Poll `GET /events/{event_id}/scans/exports/{export_id}` until it is ready, then use its short-lived link. An export already waiting for this event is returned instead of a second. At most two waiting per organiser (429). Needs ticketing.events.manage or ticketing.gates.manage.
  * @summary Start a background export of my organisation's event scans
- * {@link /api/v1/ticketing/org/events/:event_id/scans/exports}
  */
 export function useTicketingRequestOrgScansExport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingRequestOrgScansExportStatus202,
+      TicketingScanExportPublic,
       ResponseErrorConfig<
-        | TicketingRequestOrgScansExportStatus400
-        | TicketingRequestOrgScansExportStatus401
-        | TicketingRequestOrgScansExportStatus403
-        | TicketingRequestOrgScansExportStatus404
-        | TicketingRequestOrgScansExportStatus413
-        | TicketingRequestOrgScansExportStatus422
-        | TicketingRequestOrgScansExportStatus429
-        | TicketingRequestOrgScansExportStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | ApiError
+        | ApiError
       >,
       TicketingRequestOrgScansExportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,32 +111,32 @@ export function useTicketingRequestOrgScansExport<TContext>(
   const baseOptions = ticketingRequestOrgScansExportMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingRequestOrgScansExportStatus202,
+    TicketingScanExportPublic,
     ResponseErrorConfig<
-      | TicketingRequestOrgScansExportStatus400
-      | TicketingRequestOrgScansExportStatus401
-      | TicketingRequestOrgScansExportStatus403
-      | TicketingRequestOrgScansExportStatus404
-      | TicketingRequestOrgScansExportStatus413
-      | TicketingRequestOrgScansExportStatus422
-      | TicketingRequestOrgScansExportStatus429
-      | TicketingRequestOrgScansExportStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
+      | ApiError
     >,
     TicketingRequestOrgScansExportOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingRequestOrgScansExportStatus202,
+    TicketingScanExportPublic,
     ResponseErrorConfig<
-      | TicketingRequestOrgScansExportStatus400
-      | TicketingRequestOrgScansExportStatus401
-      | TicketingRequestOrgScansExportStatus403
-      | TicketingRequestOrgScansExportStatus404
-      | TicketingRequestOrgScansExportStatus413
-      | TicketingRequestOrgScansExportStatus422
-      | TicketingRequestOrgScansExportStatus429
-      | TicketingRequestOrgScansExportStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
+      | ApiError
     >,
     TicketingRequestOrgScansExportOptions,
     TContext
@@ -134,16 +148,16 @@ export function useTicketingRequestOrgScansExport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingRequestOrgScansExportStatus202,
+    TicketingScanExportPublic,
     ResponseErrorConfig<
-      | TicketingRequestOrgScansExportStatus400
-      | TicketingRequestOrgScansExportStatus401
-      | TicketingRequestOrgScansExportStatus403
-      | TicketingRequestOrgScansExportStatus404
-      | TicketingRequestOrgScansExportStatus413
-      | TicketingRequestOrgScansExportStatus422
-      | TicketingRequestOrgScansExportStatus429
-      | TicketingRequestOrgScansExportStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
+      | ApiError
     >,
     TicketingRequestOrgScansExportOptions,
     TContext

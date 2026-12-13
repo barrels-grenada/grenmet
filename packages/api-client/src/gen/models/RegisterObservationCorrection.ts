@@ -5,7 +5,6 @@
 
 /**
  * @description The replacement for an observation; station, kind and time are kept.
- * @type object
  */
 export type RegisterObservationCorrection = {
   body: {

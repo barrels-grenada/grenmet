@@ -5,14 +5,26 @@
 
 import * as z from "zod";
 
+/**
+ * OrganisationCreate
+ */
 export const organisationCreateSchema = z.object({
+  /**
+   * Id
+   */
   id: z
     .string()
     .max(100)
     .regex(/^[a-z][a-z0-9_-]*$/),
+  /**
+   * Code
+   */
   code: z
     .string()
     .max(100)
     .regex(/^[A-Z][A-Z0-9_-]*$/),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(255),
 });

@@ -4,30 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsCreateRefundOptions,
-  PaymentsCreateRefundResponses,
-} from "../models/PaymentsCreateRefund.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentRefundCreate } from "../models/PaymentRefundCreate.js";
+import type { PaymentRefundPublic } from "../models/PaymentRefundPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsCreateRefundResponses = {
+  "201": PaymentRefundPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "502": unknown;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/payments/org/intents/{intent_id}/refunds`
  * @description Hand money back. The total refunded cannot exceed what was collected (422 when it would). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true`, the same key with another body is 409. The refund's id comes from the key, so a retry after a lost answer never refunds twice; after a provider refusal, refund again with a new key. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: refund it through that product.
  * @summary Refund a payment
- * {@link /api/v1/payments/org/intents/:intent_id/refunds}
  */
 export function paymentsCreateRefund<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsCreateRefundOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PaymentRefundCreate;
+      path: {
+        intent_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<PaymentsCreateRefundResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PaymentsCreateRefundResponses, ThrowOnError>>(
+    apiClient<PaymentsCreateRefundResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/org/intents/{intent_id}/refunds",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PaymentsCreateRefundResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,7 +6,6 @@
 export type StepUpCompleted = {
   /**
    * @description Where the auth page sends the person back, stored when the request was made.
-   * @type string
    */
   return_url: string;
 };

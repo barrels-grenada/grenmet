@@ -6,20 +6,26 @@
 import * as z from "zod";
 import { bookingDepositReceivedMethodSchema } from "./bookingDepositReceivedMethodSchema.js";
 
-export const bookingDepositReceivedCreateSchema = z
-  .object({
-    method: bookingDepositReceivedMethodSchema.describe(
-      "How a deposit paid to the business by hand arrived (staff record it; no money\nmoves through Barrels)."
-    ),
-    reference: z
-      .union([z.string().max(100), z.null()])
-      .optional()
-      .describe("An optional receipt or transfer reference. Staff only."),
-    received_at: z
-      .union([z.iso.datetime(), z.null()])
-      .optional()
-      .describe("When it arrived; defaults to now. Must not be in the future."),
-  })
-  .describe(
-    "A deposit paid to the business by hand arrived. ``received_at`` defaults to\nnow and may not be in the future."
-  );
+/**
+ * BookingDepositReceivedCreate
+ * A deposit paid to the business by hand arrived. ``received_at`` defaults to
+ * now and may not be in the future.
+ */
+export const bookingDepositReceivedCreateSchema = z.object({
+  /**
+   * BookingDepositReceivedMethod
+   * How a deposit paid to the business by hand arrived (staff record it; no money
+   * moves through Barrels).
+   */
+  method: bookingDepositReceivedMethodSchema,
+  /**
+   * Reference
+   * An optional receipt or transfer reference. Staff only.
+   */
+  reference: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Received At
+   * When it arrived; defaults to now. Must not be in the future.
+   */
+  received_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+});

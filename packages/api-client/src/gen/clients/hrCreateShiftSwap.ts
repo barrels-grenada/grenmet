@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateShiftSwapOptions,
-  HrCreateShiftSwapResponses,
-} from "../models/HrCreateShiftSwap.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRequestCreate } from "../models/ShiftSwapRequestCreate.js";
+import type { ShiftSwapRequestPublic } from "../models/ShiftSwapRequestPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateShiftSwapResponses = {
+  "201": ShiftSwapRequestPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/shift-swaps`
  * @description Create a shift swap request. Requires shift_swap.request.create.self permission.
  * @summary Create shift swap request
- * {@link /api/v1/hr/shift-swaps}
  */
 export function hrCreateShiftSwap<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateShiftSwapOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ShiftSwapRequestCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateShiftSwapResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateShiftSwapResponses, ThrowOnError>>(
+    apiClient<HrCreateShiftSwapResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/shift-swaps",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateShiftSwapResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

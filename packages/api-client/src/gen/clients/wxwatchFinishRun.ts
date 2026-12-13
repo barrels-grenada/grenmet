@@ -4,29 +4,47 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchFinishRunOptions,
-  WxwatchFinishRunResponses,
-} from "../models/WxwatchFinishRun.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RunFinish } from "../models/RunFinish.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchFinishRunResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/wxwatch/runs/{run_id}/finish`
  * @description Closes an active ingestion run with a finished or failed status.
  * @summary Finish an archive ingestion run
- * {@link /api/v1/wxwatch/runs/:run_id/finish}
  */
 export function wxwatchFinishRun<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchFinishRunOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RunFinish;
+      path: {
+        run_id: string;
+      };
+      query?: never;
+      headers?: {
+        authorization?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchFinishRunResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchFinishRunResponses, ThrowOnError>>(
+    apiClient<WxwatchFinishRunResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxwatch/runs/{run_id}/finish",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchFinishRunResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

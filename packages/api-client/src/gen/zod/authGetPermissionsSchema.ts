@@ -8,37 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponsePermissionPublicSchema } from "./paginatedResponsePermissionPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const authGetPermissionsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const authGetPermissionsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[PermissionPublic]
+ */
 export const authGetPermissionsStatus200Schema =
   paginatedResponsePermissionPublicSchema;
 
-export const authGetPermissionsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetPermissionsStatus401Schema = apiErrorSchema;
 
-export const authGetPermissionsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetPermissionsStatus403Schema = apiErrorSchema;
 
-export const authGetPermissionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGetPermissionsStatus422Schema = validationErrorResponseSchema;
 
 export const authGetPermissionsResponseSchema =
   authGetPermissionsStatus200Schema;
@@ -50,18 +64,6 @@ export const authGetPermissionsErrorSchema = z.union([
 ]);
 
 export const authGetPermissionsQuerySchema = z.object({
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  page: authGetPermissionsQueryPageSchema,
+  size: authGetPermissionsQuerySizeSchema,
 });

@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * BookingSource
+ */
 export const bookingSourceSchema = z.enum(["online", "studio"]);

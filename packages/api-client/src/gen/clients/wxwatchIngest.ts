@@ -4,29 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchIngestOptions,
-  WxwatchIngestResponses,
-} from "../models/WxwatchIngest.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ImageInput } from "../models/ImageInput.js";
+import type { ImageResult } from "../models/ImageResult.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchIngestResponses = {
+  "200": ImageResult;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/wxwatch/ingest`
  * @description Stores or updates one weather image and its source metadata as part of an authenticated ingestion run.
  * @summary Ingest a weather image
- * {@link /api/v1/wxwatch/ingest}
  */
 export function wxwatchIngest<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchIngestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ImageInput;
+      path?: never;
+      query?: never;
+      headers?: {
+        authorization?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchIngestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchIngestResponses, ThrowOnError>>(
+    apiClient<WxwatchIngestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxwatch/ingest",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchIngestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

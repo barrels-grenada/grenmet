@@ -8,22 +8,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { storesAccessPublicSchema } from "./storesAccessPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const storesGetAccessStatus200Schema = storesAccessPublicSchema.describe(
-  "UI hint: the API still enforces every permission."
-);
+/**
+ * StoresAccessPublic
+ * UI hint: the API still enforces every permission.
+ */
+export const storesGetAccessStatus200Schema = storesAccessPublicSchema;
 
-export const storesGetAccessStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesGetAccessStatus401Schema = apiErrorSchema;
 
-export const storesGetAccessStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesGetAccessStatus403Schema = apiErrorSchema;
 
-export const storesGetAccessStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const storesGetAccessStatus422Schema = validationErrorResponseSchema;
 
 export const storesGetAccessResponseSchema = storesGetAccessStatus200Schema;
 

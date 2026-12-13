@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * SwapType
+ */
 export const swapTypeSchema = z.enum(["TEMPORARY", "PERMANENT"]);

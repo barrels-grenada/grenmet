@@ -8,21 +8,35 @@ import { productFeedErrorSchema } from "./productFeedErrorSchema.js";
 import { publishedProductsSchema } from "./publishedProductsSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Kind
+ */
 export const wxproductsListPublicProductsQueryKindSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * PublishedProducts
+ */
 export const wxproductsListPublicProductsStatus200Schema =
   publishedProductsSchema;
 
+/**
+ * ProductFeedError
+ */
 export const wxproductsListPublicProductsStatus400Schema =
   productFeedErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsListPublicProductsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * ProductFeedError
+ */
 export const wxproductsListPublicProductsStatus503Schema =
   productFeedErrorSchema;
 
@@ -36,5 +50,5 @@ export const wxproductsListPublicProductsErrorSchema = z.union([
 ]);
 
 export const wxproductsListPublicProductsQuerySchema = z.object({
-  kind: z.union([z.string(), z.null()]).optional(),
+  kind: wxproductsListPublicProductsQueryKindSchema,
 });

@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsReplaceWorkingHoursOptions,
-  BookingsReplaceWorkingHoursResponses,
-} from "../models/BookingsReplaceWorkingHours.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWorkingHoursUpdate } from "../models/BookingWorkingHoursUpdate.js";
+import type { BookingWorkingPeriodPublic } from "../models/BookingWorkingPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsReplaceWorkingHoursResponses = {
+  "200": BookingWorkingPeriodPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/bookings/org/providers/{provider_id}/hours`
  * @description Send the whole week. Several periods on one day make breaks between them; a day with no periods is a day off. A member needs `bookings.hours.replace` (owners and admins hold it).
  * @summary Replace a provider's weekly hours
- * {@link /api/v1/bookings/org/providers/:provider_id/hours}
  */
 export function bookingsReplaceWorkingHours<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsReplaceWorkingHoursOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingWorkingHoursUpdate;
+      path: {
+        provider_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsReplaceWorkingHoursResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsReplaceWorkingHoursResponses, ThrowOnError>
+  >(
+    apiClient<BookingsReplaceWorkingHoursResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/bookings/org/providers/{provider_id}/hours",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsReplaceWorkingHoursResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

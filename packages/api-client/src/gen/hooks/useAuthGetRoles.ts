@@ -11,35 +11,43 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetRoles } from "../clients/authGetRoles.js";
-import type {
-  AuthGetRolesOptions,
-  AuthGetRolesStatus200,
-  AuthGetRolesStatus401,
-  AuthGetRolesStatus403,
-  AuthGetRolesStatus422,
-} from "../models/AuthGetRoles.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseRolePublic } from "../models/PaginatedResponseRolePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetRolesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const authGetRolesQueryKey = ({
   query,
 }: Omit<AuthGetRolesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/auth/roles" }, ...(query ? [query] : [])] as const;
 
-type AuthGetRolesQueryKey = ReturnType<typeof authGetRolesQueryKey>;
+export type AuthGetRolesQueryKey = ReturnType<typeof authGetRolesQueryKey>;
 
 export function authGetRolesQueryOptions(
   { query }: AuthGetRolesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetRolesQueryKey({ query });
   return queryOptions<
-    AuthGetRolesStatus200,
-    ResponseErrorConfig<
-      AuthGetRolesStatus401 | AuthGetRolesStatus403 | AuthGetRolesStatus422
-    >,
-    AuthGetRolesStatus200,
+    PaginatedResponseRolePublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaginatedResponseRolePublic,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +63,13 @@ export function authGetRolesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/roles`
  * @description Superusers list all role definitions. Scoped user managers list only ordinary roles eligible for bounded delegation.
  * @summary List roles
- * {@link /api/v1/auth/roles}
  */
 export function useAuthGetRoles<
-  TData = AuthGetRolesStatus200,
-  TQueryData = AuthGetRolesStatus200,
+  TData = PaginatedResponseRolePublic,
+  TQueryData = PaginatedResponseRolePublic,
   TQueryKey extends QueryKey = AuthGetRolesQueryKey,
 >(
   {
@@ -72,17 +80,24 @@ export function useAuthGetRoles<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetRolesStatus200,
-        ResponseErrorConfig<
-          AuthGetRolesStatus401 | AuthGetRolesStatus403 | AuthGetRolesStatus422
-        >,
+        PaginatedResponseRolePublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,12 +118,8 @@ export function useAuthGetRoles<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      AuthGetRolesStatus401 | AuthGetRolesStatus403 | AuthGetRolesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

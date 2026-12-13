@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const rewardsLeaderboardOptInCreateSchema = z
-  .object({
-    display_alias: z.union([z.string().max(40), z.null()]).optional(),
-    show_name: z.boolean().optional().default(false),
-  })
-  .describe(
-    "Consent to appear on one board. Names stay hidden unless ``show_name``."
-  );
+/**
+ * RewardsLeaderboardOptInCreate
+ * Consent to appear on one board. Names stay hidden unless ``show_name``.
+ */
+export const rewardsLeaderboardOptInCreateSchema = z.object({
+  /**
+   * Display Alias
+   */
+  display_alias: z.union([z.string().max(40), z.null().nullable()]).optional(),
+  /**
+   * Show Name
+   */
+  show_name: z.boolean().optional().default(false),
+});

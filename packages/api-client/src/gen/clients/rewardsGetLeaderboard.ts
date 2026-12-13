@@ -4,29 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsGetLeaderboardOptions,
-  RewardsGetLeaderboardResponses,
-} from "../models/RewardsGetLeaderboard.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ChallengeMetric } from "../models/ChallengeMetric.js";
+import type { RewardsLeaderboardPublic } from "../models/RewardsLeaderboardPublic.js";
+import type { ScopeKind } from "../models/ScopeKind.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsGetLeaderboardResponses = {
+  "200": RewardsLeaderboardPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/me/leaderboards/{scope_kind}/{scope_id}`
  * @description Opted-in people ranked by a count of real-world actions (venue visits, trail stops, events attended), never by money. Up to 50 rows plus my own rank. Fewer than 10 opted-in people gives an empty board with a reason. Answers 404 while its feature flag is off.
  * @summary A leaderboard
- * {@link /api/v1/rewards/me/leaderboards/:scope_kind/:scope_id}
  */
 export function rewardsGetLeaderboard<ThrowOnError extends boolean = true>(
-  options: Options<RewardsGetLeaderboardOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        scope_kind: ScopeKind;
+        scope_id: string;
+      };
+      query?: {
+        metric?: ChallengeMetric;
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsGetLeaderboardResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsGetLeaderboardResponses, ThrowOnError>
+  >(
+    apiClient<RewardsGetLeaderboardResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/me/leaderboards/{scope_kind}/{scope_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsGetLeaderboardResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

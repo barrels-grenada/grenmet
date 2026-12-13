@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListRuleProfiles } from "../clients/hrListRuleProfiles.js";
-import type {
-  HrListRuleProfilesOptions,
-  HrListRuleProfilesStatus200,
-  HrListRuleProfilesStatus401,
-  HrListRuleProfilesStatus403,
-  HrListRuleProfilesStatus422,
-} from "../models/HrListRuleProfiles.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleProfilesPublic } from "../models/RosterRuleProfilesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListRuleProfilesOptions = {
+  body?: never;
+  path: {
+    department_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrListRuleProfilesQueryKey = ({
   path,
@@ -30,23 +36,24 @@ export const hrListRuleProfilesQueryKey = ({
     },
   ] as const;
 
-type HrListRuleProfilesQueryKey = ReturnType<typeof hrListRuleProfilesQueryKey>;
+export type HrListRuleProfilesQueryKey = ReturnType<
+  typeof hrListRuleProfilesQueryKey
+>;
 
 export function hrListRuleProfilesQueryOptions(
   { path }: HrListRuleProfilesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListRuleProfilesQueryKey({ path });
   return queryOptions<
-    HrListRuleProfilesStatus200,
-    ResponseErrorConfig<
-      | HrListRuleProfilesStatus401
-      | HrListRuleProfilesStatus403
-      | HrListRuleProfilesStatus422
-    >,
-    HrListRuleProfilesStatus200,
+    RosterRuleProfilesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RosterRuleProfilesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +69,13 @@ export function hrListRuleProfilesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/departments/{department_id}/rule-profiles`
  * @description Return each department member's union coverage flag and worker type for the roster rules. Requires roster.rules.manage within the department scope.
  * @summary List staff union coverage and worker type
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-profiles}
  */
 export function useHrListRuleProfiles<
-  TData = HrListRuleProfilesStatus200,
-  TQueryData = HrListRuleProfilesStatus200,
+  TData = RosterRuleProfilesPublic,
+  TQueryData = RosterRuleProfilesPublic,
   TQueryKey extends QueryKey = HrListRuleProfilesQueryKey,
 >(
   {
@@ -81,19 +88,24 @@ export function useHrListRuleProfiles<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListRuleProfilesStatus200,
-        ResponseErrorConfig<
-          | HrListRuleProfilesStatus401
-          | HrListRuleProfilesStatus403
-          | HrListRuleProfilesStatus422
-        >,
+        RosterRuleProfilesPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,14 +124,8 @@ export function useHrListRuleProfiles<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrListRuleProfilesStatus401
-      | HrListRuleProfilesStatus403
-      | HrListRuleProfilesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

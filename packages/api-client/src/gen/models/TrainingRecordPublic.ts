@@ -9,60 +9,46 @@ export type TrainingRecordPublic = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   course_name: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   provider: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   completed_on: string;
   result: TrainingRecordInputPropertiesResultEnum;
   expires_on?: string | null;
   notes?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   created_by: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   archived_at?: string | null;
   archive_reason?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   can_manage?: boolean;
 };

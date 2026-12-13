@@ -11,15 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListMembersAdmin } from "../clients/organisationsListMembersAdmin.js";
-import type {
-  OrganisationsListMembersAdminOptions,
-  OrganisationsListMembersAdminStatus200,
-  OrganisationsListMembersAdminStatus401,
-  OrganisationsListMembersAdminStatus403,
-  OrganisationsListMembersAdminStatus404,
-  OrganisationsListMembersAdminStatus422,
-} from "../models/OrganisationsListMembersAdmin.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MemberListPublic } from "../models/MemberListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListMembersAdminOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const organisationsListMembersAdminQueryKey = ({
   path,
@@ -33,26 +41,26 @@ export const organisationsListMembersAdminQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type OrganisationsListMembersAdminQueryKey = ReturnType<
+export type OrganisationsListMembersAdminQueryKey = ReturnType<
   typeof organisationsListMembersAdminQueryKey
 >;
 
 export function organisationsListMembersAdminQueryOptions(
   { path, query }: OrganisationsListMembersAdminOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = organisationsListMembersAdminQueryKey({ path, query });
   return queryOptions<
-    OrganisationsListMembersAdminStatus200,
+    MemberListPublic,
     ResponseErrorConfig<
-      | OrganisationsListMembersAdminStatus401
-      | OrganisationsListMembersAdminStatus403
-      | OrganisationsListMembersAdminStatus404
-      | OrganisationsListMembersAdminStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OrganisationsListMembersAdminStatus200,
+    MemberListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +77,13 @@ export function organisationsListMembersAdminQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/{organisation_id}/admin/members`
  * @description Superuser only. Active members of any organisation, without needing a membership. The organisation-scoped roster stays admin and owner only.
  * @summary List any organisation's members
- * {@link /api/v1/organisations/:organisation_id/admin/members}
  */
 export function useOrganisationsListMembersAdmin<
-  TData = OrganisationsListMembersAdminStatus200,
-  TQueryData = OrganisationsListMembersAdminStatus200,
+  TData = MemberListPublic,
+  TQueryData = MemberListPublic,
   TQueryKey extends QueryKey = OrganisationsListMembersAdminQueryKey,
 >(
   {
@@ -92,12 +100,9 @@ export function useOrganisationsListMembersAdmin<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OrganisationsListMembersAdminStatus200,
+        MemberListPublic,
         ResponseErrorConfig<
-          | OrganisationsListMembersAdminStatus401
-          | OrganisationsListMembersAdminStatus403
-          | OrganisationsListMembersAdminStatus404
-          | OrganisationsListMembersAdminStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -105,7 +110,16 @@ export function useOrganisationsListMembersAdmin<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -129,14 +143,9 @@ export function useOrganisationsListMembersAdmin<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsListMembersAdminStatus401
-      | OrganisationsListMembersAdminStatus403
-      | OrganisationsListMembersAdminStatus404
-      | OrganisationsListMembersAdminStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,15 +5,11 @@
 
 export type StepUpPublic = {
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   step_up_verified_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   expires_at: string;
 };

@@ -11,37 +11,45 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppHandoffStart } from "../clients/authAppHandoffStart.js";
-import type {
-  AuthAppHandoffStartOptions,
-  AuthAppHandoffStartStatus200,
-  AuthAppHandoffStartStatus401,
-  AuthAppHandoffStartStatus403,
-  AuthAppHandoffStartStatus404,
-  AuthAppHandoffStartStatus409,
-  AuthAppHandoffStartStatus422,
-  AuthAppHandoffStartStatus429,
-  AuthAppHandoffStartStatus503,
-} from "../models/AuthAppHandoffStart.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppHandoffCode } from "../models/AppHandoffCode.js";
+import type { AppHandoffStart } from "../models/AppHandoffStart.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppHandoffStartStatus429 = ApiError | ErrorMessage;
+
+type AuthAppHandoffStartOptions = {
+  body: AppHandoffStart;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppHandoffStartMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/handoff" }] as const;
 
 export function authAppHandoffStartMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppHandoffStartMutationKey();
   return mutationOptions<
-    AuthAppHandoffStartStatus200,
+    AppHandoffCode,
     ResponseErrorConfig<
-      | AuthAppHandoffStartStatus401
-      | AuthAppHandoffStartStatus403
-      | AuthAppHandoffStartStatus404
-      | AuthAppHandoffStartStatus409
-      | AuthAppHandoffStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppHandoffStartStatus429
-      | AuthAppHandoffStartStatus503
+      | ApiError
     >,
     AuthAppHandoffStartOptions,
     TContext
@@ -59,28 +67,37 @@ export function authAppHandoffStartMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/handoff`
  * @description Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.
  * @summary Start single sign-on into an app
- * {@link /api/v1/auth/apps/:app/handoff}
  */
 export function useAuthAppHandoffStart<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppHandoffStartStatus200,
+      AppHandoffCode,
       ResponseErrorConfig<
-        | AuthAppHandoffStartStatus401
-        | AuthAppHandoffStartStatus403
-        | AuthAppHandoffStartStatus404
-        | AuthAppHandoffStartStatus409
-        | AuthAppHandoffStartStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppHandoffStartStatus429
-        | AuthAppHandoffStartStatus503
+        | ApiError
       >,
       AuthAppHandoffStartOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,30 +109,30 @@ export function useAuthAppHandoffStart<TContext>(
   const baseOptions = authAppHandoffStartMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppHandoffStartStatus200,
+    AppHandoffCode,
     ResponseErrorConfig<
-      | AuthAppHandoffStartStatus401
-      | AuthAppHandoffStartStatus403
-      | AuthAppHandoffStartStatus404
-      | AuthAppHandoffStartStatus409
-      | AuthAppHandoffStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppHandoffStartStatus429
-      | AuthAppHandoffStartStatus503
+      | ApiError
     >,
     AuthAppHandoffStartOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppHandoffStartStatus200,
+    AppHandoffCode,
     ResponseErrorConfig<
-      | AuthAppHandoffStartStatus401
-      | AuthAppHandoffStartStatus403
-      | AuthAppHandoffStartStatus404
-      | AuthAppHandoffStartStatus409
-      | AuthAppHandoffStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppHandoffStartStatus429
-      | AuthAppHandoffStartStatus503
+      | ApiError
     >,
     AuthAppHandoffStartOptions,
     TContext
@@ -127,15 +144,15 @@ export function useAuthAppHandoffStart<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppHandoffStartStatus200,
+    AppHandoffCode,
     ResponseErrorConfig<
-      | AuthAppHandoffStartStatus401
-      | AuthAppHandoffStartStatus403
-      | AuthAppHandoffStartStatus404
-      | AuthAppHandoffStartStatus409
-      | AuthAppHandoffStartStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppHandoffStartStatus429
-      | AuthAppHandoffStartStatus503
+      | ApiError
     >,
     AuthAppHandoffStartOptions,
     TContext

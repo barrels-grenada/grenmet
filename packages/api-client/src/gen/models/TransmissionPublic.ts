@@ -12,9 +12,7 @@ export type TransmissionPublic = {
   action: TransmissionAction;
   channel: TransmissionChannel;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   sent_at: string;
   result: TransmissionResult;

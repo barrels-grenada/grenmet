@@ -5,18 +5,14 @@
 
 /**
  * @description One customer of the business, with the facts its bookings give.
- * @type object
  */
 export type BookingCustomerListItem = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description As the contact book holds it; empty when unknown.
-   * @type string
    */
   name: string;
   email?: string | null;
@@ -26,7 +22,6 @@ export type BookingCustomerListItem = {
   phone?: string | null;
   /**
    * @description Every booking of this customer except cancelled ones.
-   * @type integer
    */
   bookings_count: number;
   /**
@@ -39,7 +34,6 @@ export type BookingCustomerListItem = {
   next_booking_at?: string | null;
   /**
    * @description True when the customer has more than one counted booking.
-   * @type boolean
    */
   returning: boolean;
 };

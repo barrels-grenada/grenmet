@@ -8,14 +8,22 @@ import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { tropicalSystemPublicListSchema } from "./tropicalSystemPublicListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TropicalSystemPublicList
+ */
 export const wxproductsListPublicTropicalSystemsStatus200Schema =
   tropicalSystemPublicListSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsListPublicTropicalSystemsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsListPublicTropicalSystemsStatus503Schema =
   authoringErrorSchema;
 

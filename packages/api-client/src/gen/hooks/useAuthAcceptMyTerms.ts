@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAcceptMyTerms } from "../clients/authAcceptMyTerms.js";
-import type {
-  AuthAcceptMyTermsOptions,
-  AuthAcceptMyTermsStatus200,
-  AuthAcceptMyTermsStatus401,
-  AuthAcceptMyTermsStatus403,
-  AuthAcceptMyTermsStatus409,
-  AuthAcceptMyTermsStatus422,
-  AuthAcceptMyTermsStatus429,
-} from "../models/AuthAcceptMyTerms.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TermsAccept } from "../models/TermsAccept.js";
+import type { TermsStatus } from "../models/TermsStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAcceptMyTermsStatus429 = ApiError | ErrorMessage;
+
+type AuthAcceptMyTermsOptions = {
+  body: TermsAccept;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authAcceptMyTermsMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/terms" }] as const;
 
 export function authAcceptMyTermsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAcceptMyTermsMutationKey();
   return mutationOptions<
-    AuthAcceptMyTermsStatus200,
+    TermsStatus,
     ResponseErrorConfig<
-      | AuthAcceptMyTermsStatus401
-      | AuthAcceptMyTermsStatus403
-      | AuthAcceptMyTermsStatus409
-      | AuthAcceptMyTermsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAcceptMyTermsStatus429
     >,
     AuthAcceptMyTermsOptions,
@@ -54,26 +62,35 @@ export function authAcceptMyTermsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/terms`
  * @description Record that the signed-in person agrees to the current Terms and Privacy Notice. The body names the versions the screen showed; they must be the current ones, otherwise 409 (the page changed while it was open: reload and agree again). Agreeing again to the versions already agreed to records nothing new. Needs an account sign-in; a registration awaiting staff approval is fine.
  * @summary Agree to the current Terms and Privacy Notice
- * {@link /api/v1/auth/users/me/terms}
  */
 export function useAuthAcceptMyTerms<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAcceptMyTermsStatus200,
+      TermsStatus,
       ResponseErrorConfig<
-        | AuthAcceptMyTermsStatus401
-        | AuthAcceptMyTermsStatus403
-        | AuthAcceptMyTermsStatus409
-        | AuthAcceptMyTermsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAcceptMyTermsStatus429
       >,
       AuthAcceptMyTermsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useAuthAcceptMyTerms<TContext>(
   const baseOptions = authAcceptMyTermsMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAcceptMyTermsStatus200,
+    TermsStatus,
     ResponseErrorConfig<
-      | AuthAcceptMyTermsStatus401
-      | AuthAcceptMyTermsStatus403
-      | AuthAcceptMyTermsStatus409
-      | AuthAcceptMyTermsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAcceptMyTermsStatus429
     >,
     AuthAcceptMyTermsOptions,
@@ -98,12 +115,12 @@ export function useAuthAcceptMyTerms<TContext>(
   >;
 
   return useMutation<
-    AuthAcceptMyTermsStatus200,
+    TermsStatus,
     ResponseErrorConfig<
-      | AuthAcceptMyTermsStatus401
-      | AuthAcceptMyTermsStatus403
-      | AuthAcceptMyTermsStatus409
-      | AuthAcceptMyTermsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAcceptMyTermsStatus429
     >,
     AuthAcceptMyTermsOptions,
@@ -116,12 +133,12 @@ export function useAuthAcceptMyTerms<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAcceptMyTermsStatus200,
+    TermsStatus,
     ResponseErrorConfig<
-      | AuthAcceptMyTermsStatus401
-      | AuthAcceptMyTermsStatus403
-      | AuthAcceptMyTermsStatus409
-      | AuthAcceptMyTermsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAcceptMyTermsStatus429
     >,
     AuthAcceptMyTermsOptions,

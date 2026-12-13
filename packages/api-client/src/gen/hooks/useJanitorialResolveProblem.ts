@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialResolveProblem } from "../clients/janitorialResolveProblem.js";
-import type {
-  JanitorialResolveProblemOptions,
-  JanitorialResolveProblemStatus200,
-  JanitorialResolveProblemStatus401,
-  JanitorialResolveProblemStatus403,
-  JanitorialResolveProblemStatus404,
-  JanitorialResolveProblemStatus409,
-  JanitorialResolveProblemStatus422,
-  JanitorialResolveProblemStatus503,
-} from "../models/JanitorialResolveProblem.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProblemResolve } from "../models/ProblemResolve.js";
+import type { SupervisorProblem } from "../models/SupervisorProblem.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialResolveProblemOptions = {
+  body: ProblemResolve;
+  path: {
+    problem_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialResolveProblemMutationKey = () =>
   [{ url: "/api/v1/janitorial/problems/:problem_id/resolve" }] as const;
 
 export function janitorialResolveProblemMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialResolveProblemMutationKey();
   return mutationOptions<
-    JanitorialResolveProblemStatus200,
+    SupervisorProblem,
     ResponseErrorConfig<
-      | JanitorialResolveProblemStatus401
-      | JanitorialResolveProblemStatus403
-      | JanitorialResolveProblemStatus404
-      | JanitorialResolveProblemStatus409
-      | JanitorialResolveProblemStatus422
-      | JanitorialResolveProblemStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     JanitorialResolveProblemOptions,
     TContext
@@ -57,27 +63,36 @@ export function janitorialResolveProblemMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/problems/{problem_id}/resolve`
  * @description Marks an open problem resolved at the server time, with an optional note of up to 500 characters. Needs janitorial.shifts.manage and the area's building in scope (out of scope is a 404). A problem already resolved is a 409.
  * @summary Resolve a problem report
- * {@link /api/v1/janitorial/problems/:problem_id/resolve}
  */
 export function useJanitorialResolveProblem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialResolveProblemStatus200,
+      SupervisorProblem,
       ResponseErrorConfig<
-        | JanitorialResolveProblemStatus401
-        | JanitorialResolveProblemStatus403
-        | JanitorialResolveProblemStatus404
-        | JanitorialResolveProblemStatus409
-        | JanitorialResolveProblemStatus422
-        | JanitorialResolveProblemStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | ApiError
       >,
       JanitorialResolveProblemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useJanitorialResolveProblem<TContext>(
   const baseOptions = janitorialResolveProblemMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialResolveProblemStatus200,
+    SupervisorProblem,
     ResponseErrorConfig<
-      | JanitorialResolveProblemStatus401
-      | JanitorialResolveProblemStatus403
-      | JanitorialResolveProblemStatus404
-      | JanitorialResolveProblemStatus409
-      | JanitorialResolveProblemStatus422
-      | JanitorialResolveProblemStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     JanitorialResolveProblemOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialResolveProblemStatus200,
+    SupervisorProblem,
     ResponseErrorConfig<
-      | JanitorialResolveProblemStatus401
-      | JanitorialResolveProblemStatus403
-      | JanitorialResolveProblemStatus404
-      | JanitorialResolveProblemStatus409
-      | JanitorialResolveProblemStatus422
-      | JanitorialResolveProblemStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     JanitorialResolveProblemOptions,
     TContext
@@ -122,14 +137,14 @@ export function useJanitorialResolveProblem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialResolveProblemStatus200,
+    SupervisorProblem,
     ResponseErrorConfig<
-      | JanitorialResolveProblemStatus401
-      | JanitorialResolveProblemStatus403
-      | JanitorialResolveProblemStatus404
-      | JanitorialResolveProblemStatus409
-      | JanitorialResolveProblemStatus422
-      | JanitorialResolveProblemStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     JanitorialResolveProblemOptions,
     TContext

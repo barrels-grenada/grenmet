@@ -8,24 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { publicHolidaysPublicSchema } from "./publicHolidaysPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Year
+ */
 export const hrListHolidaysQueryYearSchema = z
-  .union([z.int().min(2000).max(2100), z.null()])
+  .union([z.int().min(2000).max(2100), z.null().nullable()])
   .optional();
 
+/**
+ * PublicHolidaysPublic
+ */
 export const hrListHolidaysStatus200Schema = publicHolidaysPublicSchema;
 
-export const hrListHolidaysStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListHolidaysStatus401Schema = apiErrorSchema;
 
-export const hrListHolidaysStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListHolidaysStatus403Schema = apiErrorSchema;
 
-export const hrListHolidaysStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListHolidaysStatus422Schema = validationErrorResponseSchema;
 
 export const hrListHolidaysResponseSchema = hrListHolidaysStatus200Schema;
 
@@ -36,5 +47,5 @@ export const hrListHolidaysErrorSchema = z.union([
 ]);
 
 export const hrListHolidaysQuerySchema = z.object({
-  year: z.union([z.int().min(2000).max(2100), z.null()]).optional(),
+  year: hrListHolidaysQueryYearSchema,
 });

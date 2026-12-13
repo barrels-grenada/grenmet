@@ -4,35 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsConfirmWaitlistCodeOptions,
-  BookingsConfirmWaitlistCodeResponses,
-} from "../models/BookingsConfirmWaitlistCode.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistCodeConfirm } from "../models/BookingWaitlistCodeConfirm.js";
+import type { BookingWaitlistProof } from "../models/BookingWaitlistProof.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsConfirmWaitlistCodeResponses = {
+  "200": BookingWaitlistProof;
+  "400": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/waitlist/email-code/confirm`
  * @description Checks the code from `waitlist/email-code`. A correct code is single use and returns a proof to send as `email_proof` when joining, valid 15 minutes. A wrong or expired code is 400; five wrong answers lock the email for 15 minutes.
  * @summary Exchange the waitlist code for a proof
- * {@link /api/v1/bookings/public/:slug/waitlist/email-code/confirm}
  */
 export function bookingsConfirmWaitlistCode<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsConfirmWaitlistCodeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingWaitlistCodeConfirm;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsConfirmWaitlistCodeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsConfirmWaitlistCodeResponses, ThrowOnError>
+  >(
+    apiClient<BookingsConfirmWaitlistCodeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/{slug}/waitlist/email-code/confirm",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsConfirmWaitlistCodeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

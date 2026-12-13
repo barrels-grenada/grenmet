@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportCreateRouteEntry } from "../clients/transportCreateRouteEntry.js";
-import type {
-  TransportCreateRouteEntryOptions,
-  TransportCreateRouteEntryStatus201,
-  TransportCreateRouteEntryStatus401,
-  TransportCreateRouteEntryStatus403,
-  TransportCreateRouteEntryStatus409,
-  TransportCreateRouteEntryStatus422,
-  TransportCreateRouteEntryStatus503,
-} from "../models/TransportCreateRouteEntry.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TransportRoute } from "../models/TransportRoute.js";
+import type { TransportRouteInput } from "../models/TransportRouteInput.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportCreateRouteEntryOptions = {
+  body: TransportRouteInput;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const transportCreateRouteEntryMutationKey = () =>
   [{ url: "/api/v1/transport/routes" }] as const;
 
 export function transportCreateRouteEntryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = transportCreateRouteEntryMutationKey();
   return mutationOptions<
-    TransportCreateRouteEntryStatus201,
+    TransportRoute,
     ResponseErrorConfig<
-      | TransportCreateRouteEntryStatus401
-      | TransportCreateRouteEntryStatus403
-      | TransportCreateRouteEntryStatus409
-      | TransportCreateRouteEntryStatus422
-      | TransportCreateRouteEntryStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportCreateRouteEntryOptions,
     TContext
@@ -54,26 +55,31 @@ export function transportCreateRouteEntryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/transport/routes`
  * @description Adds a route to the registry. Route numbers are unique.
  * @summary Create a route
- * {@link /api/v1/transport/routes}
  */
 export function useTransportCreateRouteEntry<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TransportCreateRouteEntryStatus201,
+      TransportRoute,
       ResponseErrorConfig<
-        | TransportCreateRouteEntryStatus401
-        | TransportCreateRouteEntryStatus403
-        | TransportCreateRouteEntryStatus409
-        | TransportCreateRouteEntryStatus422
-        | TransportCreateRouteEntryStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       TransportCreateRouteEntryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useTransportCreateRouteEntry<TContext>(
   const baseOptions = transportCreateRouteEntryMutationOptions(
     config
   ) as UseMutationOptions<
-    TransportCreateRouteEntryStatus201,
+    TransportRoute,
     ResponseErrorConfig<
-      | TransportCreateRouteEntryStatus401
-      | TransportCreateRouteEntryStatus403
-      | TransportCreateRouteEntryStatus409
-      | TransportCreateRouteEntryStatus422
-      | TransportCreateRouteEntryStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportCreateRouteEntryOptions,
     TContext
   >;
 
   return useMutation<
-    TransportCreateRouteEntryStatus201,
+    TransportRoute,
     ResponseErrorConfig<
-      | TransportCreateRouteEntryStatus401
-      | TransportCreateRouteEntryStatus403
-      | TransportCreateRouteEntryStatus409
-      | TransportCreateRouteEntryStatus422
-      | TransportCreateRouteEntryStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportCreateRouteEntryOptions,
     TContext
@@ -116,13 +114,9 @@ export function useTransportCreateRouteEntry<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TransportCreateRouteEntryStatus201,
+    TransportRoute,
     ResponseErrorConfig<
-      | TransportCreateRouteEntryStatus401
-      | TransportCreateRouteEntryStatus403
-      | TransportCreateRouteEntryStatus409
-      | TransportCreateRouteEntryStatus422
-      | TransportCreateRouteEntryStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     TransportCreateRouteEntryOptions,
     TContext

@@ -6,21 +6,15 @@
 export type RuleViolationPublic = {
   code: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   start_date: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   end_date: string;
   observed: string;

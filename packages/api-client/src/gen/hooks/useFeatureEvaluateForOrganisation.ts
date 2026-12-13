@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { featureEvaluateForOrganisation } from "../clients/featureEvaluateForOrganisation.js";
-import type {
-  FeatureEvaluateForOrganisationOptions,
-  FeatureEvaluateForOrganisationStatus200,
-  FeatureEvaluateForOrganisationStatus400,
-  FeatureEvaluateForOrganisationStatus401,
-  FeatureEvaluateForOrganisationStatus403,
-  FeatureEvaluateForOrganisationStatus404,
-  FeatureEvaluateForOrganisationStatus422,
-} from "../models/FeatureEvaluateForOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagEvaluation } from "../models/FeatureFlagEvaluation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const featureEvaluateForOrganisationQueryKey = () =>
-  [{ url: "/api/v1/feature-flags/org/evaluate" }] as const;
+type FeatureEvaluateForOrganisationOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type FeatureEvaluateForOrganisationQueryKey = ReturnType<
+export const featureEvaluateForOrganisationQueryKey = ({
+  headers,
+}: Omit<FeatureEvaluateForOrganisationOptions, "headers"> & {
+  headers?: FeatureEvaluateForOrganisationOptions["headers"];
+} = {}) => [{ url: "/api/v1/feature-flags/org/evaluate" }] as const;
+
+export type FeatureEvaluateForOrganisationQueryKey = ReturnType<
   typeof featureEvaluateForOrganisationQueryKey
 >;
 
 export function featureEvaluateForOrganisationQueryOptions(
   { headers }: FeatureEvaluateForOrganisationOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = featureEvaluateForOrganisationQueryKey();
+  const queryKey = featureEvaluateForOrganisationQueryKey({ headers });
   return queryOptions<
-    FeatureEvaluateForOrganisationStatus200,
+    FeatureFlagEvaluation,
     ResponseErrorConfig<
-      | FeatureEvaluateForOrganisationStatus400
-      | FeatureEvaluateForOrganisationStatus401
-      | FeatureEvaluateForOrganisationStatus403
-      | FeatureEvaluateForOrganisationStatus404
-      | FeatureEvaluateForOrganisationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    FeatureEvaluateForOrganisationStatus200,
+    FeatureFlagEvaluation,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function featureEvaluateForOrganisationQueryOptions(
 }
 
 /**
+ * `GET /api/v1/feature-flags/org/evaluate`
  * @description Flag key to on/off for the organisation in X-Barrels-Organisation and the signed-in user. Only flags marked exposed are returned.
  * @summary Evaluate client-visible flags for my organisation
- * {@link /api/v1/feature-flags/org/evaluate}
  */
 export function useFeatureEvaluateForOrganisation<
-  TData = FeatureEvaluateForOrganisationStatus200,
-  TQueryData = FeatureEvaluateForOrganisationStatus200,
+  TData = FeatureFlagEvaluation,
+  TQueryData = FeatureFlagEvaluation,
   TQueryKey extends QueryKey = FeatureEvaluateForOrganisationQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useFeatureEvaluateForOrganisation<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        FeatureEvaluateForOrganisationStatus200,
+        FeatureFlagEvaluation,
         ResponseErrorConfig<
-          | FeatureEvaluateForOrganisationStatus400
-          | FeatureEvaluateForOrganisationStatus401
-          | FeatureEvaluateForOrganisationStatus403
-          | FeatureEvaluateForOrganisationStatus404
-          | FeatureEvaluateForOrganisationStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useFeatureEvaluateForOrganisation<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useFeatureEvaluateForOrganisation<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? featureEvaluateForOrganisationQueryKey();
+    resolvedOptions?.queryKey ??
+    featureEvaluateForOrganisationQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useFeatureEvaluateForOrganisation<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | FeatureEvaluateForOrganisationStatus400
-      | FeatureEvaluateForOrganisationStatus401
-      | FeatureEvaluateForOrganisationStatus403
-      | FeatureEvaluateForOrganisationStatus404
-      | FeatureEvaluateForOrganisationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

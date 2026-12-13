@@ -5,20 +5,68 @@
 
 import * as z from "zod";
 
+/**
+ * GuidanceGridSample
+ */
 export const guidanceGridSampleSchema = z.strictObject({
+  /**
+   * Job Id
+   */
   job_id: z.uuid(),
+  /**
+   * Record Index
+   */
   record_index: z.int().min(0),
+  /**
+   * Requested Latitude
+   */
   requested_latitude: z.number().min(-90).max(90),
+  /**
+   * Requested Longitude
+   */
   requested_longitude: z.number().min(-180).max(180),
+  /**
+   * Cell Latitude
+   */
   cell_latitude: z.number().min(-90).max(90),
+  /**
+   * Cell Longitude
+   */
   cell_longitude: z.number().min(-180).max(180),
+  /**
+   * Distance Km
+   */
   distance_km: z.number().min(0),
+  /**
+   * Source Value
+   */
   source_value: z.number(),
+  /**
+   * Parameter
+   */
   parameter: z.string(),
+  /**
+   * Units
+   */
   units: z.string(),
+  /**
+   * Data Date
+   */
   data_date: z.string(),
+  /**
+   * Data Time
+   */
   data_time: z.string(),
+  /**
+   * Validity Date
+   */
   validity_date: z.string(),
+  /**
+   * Validity Time
+   */
   validity_time: z.string(),
+  /**
+   * Step Range
+   */
   step_range: z.string(),
 });

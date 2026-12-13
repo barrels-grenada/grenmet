@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authUpdateUserMe } from "../clients/authUpdateUserMe.js";
-import type {
-  AuthUpdateUserMeOptions,
-  AuthUpdateUserMeStatus200,
-  AuthUpdateUserMeStatus400,
-  AuthUpdateUserMeStatus401,
-  AuthUpdateUserMeStatus403,
-  AuthUpdateUserMeStatus409,
-  AuthUpdateUserMeStatus422,
-  AuthUpdateUserMeStatus429,
-} from "../models/AuthUpdateUserMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { UserUpdateMe } from "../models/UserUpdateMe.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthUpdateUserMeOptions = {
+  body: UserUpdateMe;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authUpdateUserMeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me" }] as const;
 
 export function authUpdateUserMeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authUpdateUserMeMutationKey();
   return mutationOptions<
-    AuthUpdateUserMeStatus200,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthUpdateUserMeStatus400
-      | AuthUpdateUserMeStatus401
-      | AuthUpdateUserMeStatus403
-      | AuthUpdateUserMeStatus409
-      | AuthUpdateUserMeStatus422
-      | AuthUpdateUserMeStatus429
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     AuthUpdateUserMeOptions,
     TContext
@@ -52,27 +56,36 @@ export function authUpdateUserMeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/auth/users/me`
  * @description Update profile fields for the currently authenticated user. Changing the email needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`); this session stays signed in, every other session ends, and the new address must be confirmed.
  * @summary Update current user
- * {@link /api/v1/auth/users/me}
  */
 export function useAuthUpdateUserMe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthUpdateUserMeStatus200,
+      UserPublic,
       ResponseErrorConfig<
-        | AuthUpdateUserMeStatus400
-        | AuthUpdateUserMeStatus401
-        | AuthUpdateUserMeStatus403
-        | AuthUpdateUserMeStatus409
-        | AuthUpdateUserMeStatus422
-        | AuthUpdateUserMeStatus429
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | ApiError
       >,
       AuthUpdateUserMeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,28 +97,28 @@ export function useAuthUpdateUserMe<TContext>(
   const baseOptions = authUpdateUserMeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthUpdateUserMeStatus200,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthUpdateUserMeStatus400
-      | AuthUpdateUserMeStatus401
-      | AuthUpdateUserMeStatus403
-      | AuthUpdateUserMeStatus409
-      | AuthUpdateUserMeStatus422
-      | AuthUpdateUserMeStatus429
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     AuthUpdateUserMeOptions,
     TContext
   >;
 
   return useMutation<
-    AuthUpdateUserMeStatus200,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthUpdateUserMeStatus400
-      | AuthUpdateUserMeStatus401
-      | AuthUpdateUserMeStatus403
-      | AuthUpdateUserMeStatus409
-      | AuthUpdateUserMeStatus422
-      | AuthUpdateUserMeStatus429
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     AuthUpdateUserMeOptions,
     TContext
@@ -117,14 +130,14 @@ export function useAuthUpdateUserMe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthUpdateUserMeStatus200,
+    UserPublic,
     ResponseErrorConfig<
-      | AuthUpdateUserMeStatus400
-      | AuthUpdateUserMeStatus401
-      | AuthUpdateUserMeStatus403
-      | AuthUpdateUserMeStatus409
-      | AuthUpdateUserMeStatus422
-      | AuthUpdateUserMeStatus429
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | ApiError
     >,
     AuthUpdateUserMeOptions,
     TContext

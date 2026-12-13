@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetMySignedDocumentsOptions,
-  HrGetMySignedDocumentsResponses,
-} from "../models/HrGetMySignedDocuments.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SignedDocumentList } from "../models/SignedDocumentList.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMySignedDocumentsResponses = {
+  "200": SignedDocumentList;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/signed-documents/me`
  * @description Lists permanent signed submissions you signed or that concern you.
  * @summary List my signed documents
- * {@link /api/v1/hr/signed-documents/me}
  */
 export function hrGetMySignedDocuments<ThrowOnError extends boolean = true>(
-  options: Options<HrGetMySignedDocumentsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        entity_type?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetMySignedDocumentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetMySignedDocumentsResponses, ThrowOnError>
+  >(
+    apiClient<HrGetMySignedDocumentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/signed-documents/me",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetMySignedDocumentsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

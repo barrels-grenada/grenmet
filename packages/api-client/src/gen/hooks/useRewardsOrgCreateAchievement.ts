@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOrgCreateAchievement } from "../clients/rewardsOrgCreateAchievement.js";
-import type {
-  RewardsOrgCreateAchievementOptions,
-  RewardsOrgCreateAchievementStatus201,
-  RewardsOrgCreateAchievementStatus400,
-  RewardsOrgCreateAchievementStatus401,
-  RewardsOrgCreateAchievementStatus403,
-  RewardsOrgCreateAchievementStatus404,
-  RewardsOrgCreateAchievementStatus409,
-  RewardsOrgCreateAchievementStatus422,
-} from "../models/RewardsOrgCreateAchievement.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsAchievementCreate } from "../models/RewardsAchievementCreate.js";
+import type { RewardsAchievementDefinitionPublic } from "../models/RewardsAchievementDefinitionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgCreateAchievementOptions = {
+  body: RewardsAchievementCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgCreateAchievementMutationKey = () =>
   [{ url: "/api/v1/rewards/org/achievements" }] as const;
 
 export function rewardsOrgCreateAchievementMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOrgCreateAchievementMutationKey();
   return mutationOptions<
-    RewardsOrgCreateAchievementStatus201,
+    RewardsAchievementDefinitionPublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateAchievementStatus400
-      | RewardsOrgCreateAchievementStatus401
-      | RewardsOrgCreateAchievementStatus403
-      | RewardsOrgCreateAchievementStatus404
-      | RewardsOrgCreateAchievementStatus409
-      | RewardsOrgCreateAchievementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateAchievementOptions,
     TContext
@@ -57,27 +63,36 @@ export function rewardsOrgCreateAchievementMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/org/achievements`
  * @description Rule types: attended_n_events {n}, visited_all_stops_of_trail {trail_id}, streak_days {days}. Achievements are awarded from records, never bought or granted by hand.
  * @summary Create an achievement definition
- * {@link /api/v1/rewards/org/achievements}
  */
 export function useRewardsOrgCreateAchievement<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOrgCreateAchievementStatus201,
+      RewardsAchievementDefinitionPublic,
       ResponseErrorConfig<
-        | RewardsOrgCreateAchievementStatus400
-        | RewardsOrgCreateAchievementStatus401
-        | RewardsOrgCreateAchievementStatus403
-        | RewardsOrgCreateAchievementStatus404
-        | RewardsOrgCreateAchievementStatus409
-        | RewardsOrgCreateAchievementStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsOrgCreateAchievementOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useRewardsOrgCreateAchievement<TContext>(
   const baseOptions = rewardsOrgCreateAchievementMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOrgCreateAchievementStatus201,
+    RewardsAchievementDefinitionPublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateAchievementStatus400
-      | RewardsOrgCreateAchievementStatus401
-      | RewardsOrgCreateAchievementStatus403
-      | RewardsOrgCreateAchievementStatus404
-      | RewardsOrgCreateAchievementStatus409
-      | RewardsOrgCreateAchievementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateAchievementOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOrgCreateAchievementStatus201,
+    RewardsAchievementDefinitionPublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateAchievementStatus400
-      | RewardsOrgCreateAchievementStatus401
-      | RewardsOrgCreateAchievementStatus403
-      | RewardsOrgCreateAchievementStatus404
-      | RewardsOrgCreateAchievementStatus409
-      | RewardsOrgCreateAchievementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateAchievementOptions,
     TContext
@@ -122,14 +137,14 @@ export function useRewardsOrgCreateAchievement<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOrgCreateAchievementStatus201,
+    RewardsAchievementDefinitionPublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateAchievementStatus400
-      | RewardsOrgCreateAchievementStatus401
-      | RewardsOrgCreateAchievementStatus403
-      | RewardsOrgCreateAchievementStatus404
-      | RewardsOrgCreateAchievementStatus409
-      | RewardsOrgCreateAchievementStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgCreateAchievementOptions,
     TContext

@@ -8,33 +8,48 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { areaQrSchema } from "./areaQrSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Area Id
+ */
 export const janitorialGetAreaQrPathAreaIdSchema = z
   .int()
   .min(1)
   .max(2147483647);
 
+/**
+ * AreaQr
+ */
 export const janitorialGetAreaQrStatus200Schema = areaQrSchema;
 
-export const janitorialGetAreaQrStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetAreaQrStatus401Schema = apiErrorSchema;
 
-export const janitorialGetAreaQrStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetAreaQrStatus403Schema = apiErrorSchema;
 
-export const janitorialGetAreaQrStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetAreaQrStatus404Schema = apiErrorSchema;
 
-export const janitorialGetAreaQrStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const janitorialGetAreaQrStatus422Schema = validationErrorResponseSchema;
 
-export const janitorialGetAreaQrStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialGetAreaQrStatus503Schema = apiErrorSchema;
 
 export const janitorialGetAreaQrResponseSchema =
   janitorialGetAreaQrStatus200Schema;
@@ -48,5 +63,5 @@ export const janitorialGetAreaQrErrorSchema = z.union([
 ]);
 
 export const janitorialGetAreaQrPathSchema = z.object({
-  area_id: z.int().min(1).max(2147483647),
+  area_id: janitorialGetAreaQrPathAreaIdSchema,
 });

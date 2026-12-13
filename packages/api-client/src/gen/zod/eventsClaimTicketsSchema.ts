@@ -10,46 +10,69 @@ import { orderCreateSchema } from "./orderCreateSchema.js";
 import { orderPublicSchema } from "./orderPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Slug
+ */
 export const eventsClaimTicketsPathSlugSchema = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{1,79}$/);
 
+/**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
 export const eventsClaimTicketsHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe("Client-chosen key that makes a retried request safe.");
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * OrderPublic
+ */
 export const eventsClaimTicketsStatus201Schema = orderPublicSchema;
 
-export const eventsClaimTicketsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsClaimTicketsStatus400Schema = apiErrorSchema;
 
-export const eventsClaimTicketsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsClaimTicketsStatus401Schema = apiErrorSchema;
 
-export const eventsClaimTicketsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsClaimTicketsStatus404Schema = apiErrorSchema;
 
-export const eventsClaimTicketsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsClaimTicketsStatus409Schema = apiErrorSchema;
 
-export const eventsClaimTicketsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsClaimTicketsStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsclaimtickets
+ */
 export const eventsClaimTicketsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
 ]);
 
-export const eventsClaimTicketsStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsClaimTicketsStatus503Schema = apiErrorSchema;
 
 export const eventsClaimTicketsResponseSchema =
   eventsClaimTicketsStatus201Schema;
@@ -64,15 +87,15 @@ export const eventsClaimTicketsErrorSchema = z.union([
   eventsClaimTicketsStatus503Schema,
 ]);
 
+/**
+ * OrderCreate
+ */
 export const eventsClaimTicketsBodySchema = orderCreateSchema;
 
 export const eventsClaimTicketsPathSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/),
+  slug: eventsClaimTicketsPathSlugSchema,
 });
 
 export const eventsClaimTicketsHeadersSchema = z.object({
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe("Client-chosen key that makes a retried request safe."),
+  "Idempotency-Key": eventsClaimTicketsHeaderIdempotencyKeySchema,
 });

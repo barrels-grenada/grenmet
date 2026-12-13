@@ -4,32 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchRetrievalsOptions,
-  WxwatchRetrievalsResponses,
-} from "../models/WxwatchRetrievals.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ArchiveHistory } from "../models/ArchiveHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchRetrievalsResponses = {
+  "200": ArchiveHistory;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/wxwatch/archive/{edition_id}/retrievals`
  * @description Returns paginated retrieval history for one archived weather-image edition.
  * @summary List archive retrieval history
- * {@link /api/v1/wxwatch/archive/:edition_id/retrievals}
  */
 export function wxwatchRetrievals<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchRetrievalsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        edition_id: string;
+      };
+      query?: {
+        offset?: number;
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchRetrievalsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchRetrievalsResponses, ThrowOnError>>(
+    apiClient<WxwatchRetrievalsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/archive/{edition_id}/retrievals",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchRetrievalsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

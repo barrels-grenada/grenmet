@@ -8,24 +8,19 @@ import type { PricePublic } from "./PricePublic.js";
 
 export type ProductPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   name: string;
   /**
    * @description The unit a product is counted in. Quantities arrive with the stock slice.
-   * @type string
    */
   base_unit: BaseUnit;
   current_price: PricePublic | null;
   zero_rated: boolean;
   favourite_position: number | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

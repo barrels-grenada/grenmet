@@ -8,23 +8,34 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { cleanerProblemSchema } from "./cleanerProblemSchema.js";
 import { problemCreateSchema } from "./problemCreateSchema.js";
 
+/**
+ * CleanerProblem
+ */
 export const janitorialReportProblemStatus201Schema = cleanerProblemSchema;
 
-export const janitorialReportProblemStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialReportProblemStatus401Schema = apiErrorSchema;
 
-export const janitorialReportProblemStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialReportProblemStatus403Schema = apiErrorSchema;
 
-export const janitorialReportProblemStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialReportProblemStatus422Schema = apiErrorSchema;
 
-export const janitorialReportProblemStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialReportProblemStatus503Schema = apiErrorSchema;
 
 export const janitorialReportProblemResponseSchema =
   janitorialReportProblemStatus201Schema;
@@ -36,4 +47,7 @@ export const janitorialReportProblemErrorSchema = z.union([
   janitorialReportProblemStatus503Schema,
 ]);
 
+/**
+ * ProblemCreate
+ */
 export const janitorialReportProblemBodySchema = problemCreateSchema;

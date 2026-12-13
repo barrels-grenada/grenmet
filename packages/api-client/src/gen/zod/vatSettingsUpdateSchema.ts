@@ -5,14 +5,25 @@
 
 import * as z from "zod";
 
-export const vatSettingsUpdateSchema = z
-  .object({
-    vat_registered: z.boolean(),
-    standard_rate_bp: z.int().min(0).max(10000).optional().default(1500),
-    vat_registration_number: z
-      .union([z.string().min(1).max(40), z.null()])
-      .optional(),
-  })
-  .describe(
-    "Replaces the whole settings record (a full replacement, not a patch).\n\nAn omitted ``standard_rate_bp`` resets to 1500 (15%), and an omitted\n``vat_registration_number`` clears it. Send the current values to keep them."
-  );
+/**
+ * VatSettingsUpdate
+ * Replaces the whole settings record (a full replacement, not a patch).
+ * An omitted ``standard_rate_bp`` resets to 1500 (15%), and an omitted
+ * ``vat_registration_number`` clears it. Send the current values to keep them.
+ */
+export const vatSettingsUpdateSchema = z.object({
+  /**
+   * Vat Registered
+   */
+  vat_registered: z.boolean(),
+  /**
+   * Standard Rate Bp
+   */
+  standard_rate_bp: z.int().min(0).max(10000).optional().default(1500),
+  /**
+   * Vat Registration Number
+   */
+  vat_registration_number: z
+    .union([z.string().min(1).max(40), z.null().nullable()])
+    .optional(),
+});

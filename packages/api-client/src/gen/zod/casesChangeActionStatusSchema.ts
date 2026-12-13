@@ -9,49 +9,74 @@ import { caseActionPublicSchema } from "./caseActionPublicSchema.js";
 import { caseActionStatusChangeSchema } from "./caseActionStatusChangeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Case Id
+ */
 export const casesChangeActionStatusPathCaseIdSchema = z.string();
 
+/**
+ * Action Id
+ */
 export const casesChangeActionStatusPathActionIdSchema = z.string();
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesChangeActionStatusPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesChangeActionStatusHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * CaseActionPublic
+ */
 export const casesChangeActionStatusStatus200Schema = caseActionPublicSchema;
 
-export const casesChangeActionStatusStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeActionStatusStatus400Schema = apiErrorSchema;
 
-export const casesChangeActionStatusStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeActionStatusStatus401Schema = apiErrorSchema;
 
-export const casesChangeActionStatusStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeActionStatusStatus403Schema = apiErrorSchema;
 
-export const casesChangeActionStatusStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeActionStatusStatus404Schema = apiErrorSchema;
 
-export const casesChangeActionStatusStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesChangeActionStatusStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const casesChangeActionStatusStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const casesChangeActionStatusResponseSchema =
   casesChangeActionStatusStatus200Schema;
@@ -65,23 +90,18 @@ export const casesChangeActionStatusErrorSchema = z.union([
   casesChangeActionStatusStatus422Schema,
 ]);
 
+/**
+ * CaseActionStatusChange
+ */
 export const casesChangeActionStatusBodySchema = caseActionStatusChangeSchema;
 
 export const casesChangeActionStatusPathSchema = z.object({
-  case_id: z.string(),
-  action_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesChangeActionStatusPathCaseIdSchema,
+  action_id: casesChangeActionStatusPathActionIdSchema,
+  programme: casesChangeActionStatusPathProgrammeSchema,
 });
 
 export const casesChangeActionStatusHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesChangeActionStatusHeaderXBarrelsOrganisationSchema,
 });

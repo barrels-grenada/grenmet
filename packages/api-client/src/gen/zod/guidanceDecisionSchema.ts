@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * GuidanceDecision
+ */
 export const guidanceDecisionSchema = z.enum(["approve", "reject"]);

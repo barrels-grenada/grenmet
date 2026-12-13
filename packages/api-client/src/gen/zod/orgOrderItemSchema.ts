@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * OrgOrderItem
+ */
 export const orgOrderItemSchema = z.object({
+  /**
+   * Tier Id
+   */
   tier_id: z.uuid(),
+  /**
+   * Tier Name
+   */
   tier_name: z.string(),
+  /**
+   * Quantity
+   */
   quantity: z.int(),
+  /**
+   * Unit Price Minor
+   */
   unit_price_minor: z.int(),
 });

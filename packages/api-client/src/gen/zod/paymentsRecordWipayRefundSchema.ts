@@ -9,42 +9,61 @@ import { paymentRefundPublicSchema } from "./paymentRefundPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { wiPayRefundRecordSchema } from "./wiPayRefundRecordSchema.js";
 
+/**
+ * Intent Id
+ */
 export const paymentsRecordWipayRefundPathIntentIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const paymentsRecordWipayRefundHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaymentRefundPublic
+ */
 export const paymentsRecordWipayRefundStatus201Schema =
   paymentRefundPublicSchema;
 
-export const paymentsRecordWipayRefundStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordWipayRefundStatus400Schema = apiErrorSchema;
 
-export const paymentsRecordWipayRefundStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordWipayRefundStatus401Schema = apiErrorSchema;
 
-export const paymentsRecordWipayRefundStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordWipayRefundStatus403Schema = apiErrorSchema;
 
-export const paymentsRecordWipayRefundStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordWipayRefundStatus404Schema = apiErrorSchema;
 
-export const paymentsRecordWipayRefundStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsRecordWipayRefundStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsRecordWipayRefundStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsRecordWipayRefundResponseSchema =
   paymentsRecordWipayRefundStatus201Schema;
@@ -58,20 +77,18 @@ export const paymentsRecordWipayRefundErrorSchema = z.union([
   paymentsRecordWipayRefundStatus422Schema,
 ]);
 
-export const paymentsRecordWipayRefundBodySchema =
-  wiPayRefundRecordSchema.describe(
-    "A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.\nThe same WiPay reference is the same refund: a repeat is answered with the first."
-  );
+/**
+ * WiPayRefundRecord
+ * A refund made in the WiPay dashboard (WiPay has no refund API), recorded here.
+ * The same WiPay reference is the same refund: a repeat is answered with the first.
+ */
+export const paymentsRecordWipayRefundBodySchema = wiPayRefundRecordSchema;
 
 export const paymentsRecordWipayRefundPathSchema = z.object({
-  intent_id: z.uuid(),
+  intent_id: paymentsRecordWipayRefundPathIntentIdSchema,
 });
 
 export const paymentsRecordWipayRefundHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    paymentsRecordWipayRefundHeaderXBarrelsOrganisationSchema,
 });

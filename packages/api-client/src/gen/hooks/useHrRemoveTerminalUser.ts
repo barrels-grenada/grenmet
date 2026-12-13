@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrRemoveTerminalUser } from "../clients/hrRemoveTerminalUser.js";
-import type {
-  HrRemoveTerminalUserOptions,
-  HrRemoveTerminalUserStatus204,
-  HrRemoveTerminalUserStatus401,
-  HrRemoveTerminalUserStatus403,
-  HrRemoveTerminalUserStatus404,
-  HrRemoveTerminalUserStatus422,
-} from "../models/HrRemoveTerminalUser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRemoveTerminalUserOptions = {
+  body?: never;
+  path: {
+    terminal_user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrRemoveTerminalUserMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/terminal-users/:terminal_user_id" }] as const;
 
 export function hrRemoveTerminalUserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrRemoveTerminalUserMutationKey();
   return mutationOptions<
-    HrRemoveTerminalUserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrRemoveTerminalUserStatus401
-      | HrRemoveTerminalUserStatus403
-      | HrRemoveTerminalUserStatus404
-      | HrRemoveTerminalUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRemoveTerminalUserOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrRemoveTerminalUserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/attendance/terminal-users/{terminal_user_id}`
  * @description Punches already decided keep their outcome; run reprocess to decide held punches again. Requires roster.manage in the department scope.
  * @summary Remove a terminal user mapping
- * {@link /api/v1/hr/attendance/terminal-users/:terminal_user_id}
  */
 export function useHrRemoveTerminalUser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrRemoveTerminalUserStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrRemoveTerminalUserStatus401
-        | HrRemoveTerminalUserStatus403
-        | HrRemoveTerminalUserStatus404
-        | HrRemoveTerminalUserStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrRemoveTerminalUserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrRemoveTerminalUser<TContext>(
   const baseOptions = hrRemoveTerminalUserMutationOptions(
     config
   ) as UseMutationOptions<
-    HrRemoveTerminalUserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrRemoveTerminalUserStatus401
-      | HrRemoveTerminalUserStatus403
-      | HrRemoveTerminalUserStatus404
-      | HrRemoveTerminalUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRemoveTerminalUserOptions,
     TContext
   >;
 
   return useMutation<
-    HrRemoveTerminalUserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrRemoveTerminalUserStatus401
-      | HrRemoveTerminalUserStatus403
-      | HrRemoveTerminalUserStatus404
-      | HrRemoveTerminalUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRemoveTerminalUserOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrRemoveTerminalUser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrRemoveTerminalUserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrRemoveTerminalUserStatus401
-      | HrRemoveTerminalUserStatus403
-      | HrRemoveTerminalUserStatus404
-      | HrRemoveTerminalUserStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRemoveTerminalUserOptions,
     TContext

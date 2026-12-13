@@ -21,7 +21,6 @@ export type ObservationProvenance = {
   wis2_message_id?: string | null;
   /**
    * @default 'unknown'
-   * @type string | undefined
    */
   publication_state?: ObservationProvenancePropertiesPublicationStateEnum;
 };

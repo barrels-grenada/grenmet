@@ -5,79 +5,94 @@
 
 import * as z from "zod";
 
+/**
+ * BookingPublicService
+ */
 export const bookingPublicServiceSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
-  category: z.union([z.string(), z.null()]),
-  description: z.union([z.string(), z.null()]),
-  duration_min: z
-    .int()
-    .describe("The shortest length, or the only one (see `duration_max_min`)."),
-  duration_max_min: z
-    .union([z.int(), z.null()])
-    .optional()
-    .describe("The longest length when the providers differ, else null."),
-  duration_varies: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      'The length differs between providers: show it as "From <length>". `duration_min` is the shortest.'
-    ),
-  price_minor: z
-    .int()
-    .describe("The lowest price across the providers, or the only price."),
-  price_max_minor: z
-    .union([z.int(), z.null()])
-    .optional()
-    .describe("The highest price when the providers differ, else null."),
-  price_varies: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      'The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.'
-    ),
+  /**
+   * Category
+   */
+  category: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Description
+   */
+  description: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Duration Min
+   * The shortest length, or the only one (see `duration_max_min`).
+   */
+  duration_min: z.int(),
+  /**
+   * Duration Max Min
+   * The longest length when the providers differ, else null.
+   */
+  duration_max_min: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Duration Varies
+   * The length differs between providers: show it as "From <length>". `duration_min` is the shortest.
+   */
+  duration_varies: z.boolean().optional().default(false),
+  /**
+   * Price Minor
+   * The lowest price across the providers, or the only price.
+   */
+  price_minor: z.int(),
+  /**
+   * Price Max Minor
+   * The highest price when the providers differ, else null.
+   */
+  price_max_minor: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Price Varies
+   * The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
+   */
+  price_varies: z.boolean().optional().default(false),
+  /**
+   * Deposit Minor
+   */
   deposit_minor: z.int(),
-  deposit_to_business_minor: z
-    .int()
-    .optional()
-    .default(0)
-    .describe(
-      "With `deposit_collection` `business`: the deposit the customer pays the business by hand for this service (0 = none). Always 0 otherwise."
-    ),
-  due_at_booking_minor: z
-    .int()
-    .optional()
-    .default(0)
-    .describe(
-      "What an online booking of this service pays when it is made: the deposit, the full price (business setting, card payments on), or 0. More than 0 means the emailed-code step comes first."
-    ),
-  new_clients_only: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "First-time clients only: every booking of it is a request the business confirms."
-    ),
-  pay_after_acceptance: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "A booking of this service is a request the business accepts by hand, and any payment (`due_at_booking_minor` by card, or `deposit_to_business_minor` to the business) is made only after it accepts: nothing is asked when the request is made."
-    ),
-  first_visit_lead_days: z
-    .union([z.int(), z.null()])
-    .optional()
-    .describe(
-      "With `new_clients_only`: book at least this many days before the first appointment in `first_visit_categories`. Informational."
-    ),
-  first_visit_categories: z.union([z.array(z.string()), z.null()]).optional(),
-  rebook_after_days: z
-    .union([z.int(), z.null()])
-    .optional()
-    .describe(
-      "Set when the business offers a reminder to book again: the booking form shows an unticked box (`rebook_reminder`) for an email this many days after the visit."
-    ),
+  /**
+   * Deposit To Business Minor
+   * With `deposit_collection` `business`: the deposit the customer pays the business by hand for this service (0 = none). Always 0 otherwise.
+   */
+  deposit_to_business_minor: z.int().optional().default(0),
+  /**
+   * Due At Booking Minor
+   * What an online booking of this service pays when it is made: the deposit, the full price (business setting, card payments on), or 0. More than 0 means the emailed-code step comes first.
+   */
+  due_at_booking_minor: z.int().optional().default(0),
+  /**
+   * New Clients Only
+   * First-time clients only: every booking of it is a request the business confirms.
+   */
+  new_clients_only: z.boolean().optional().default(false),
+  /**
+   * Pay After Acceptance
+   * A booking of this service is a request the business accepts by hand, and any payment (`due_at_booking_minor` by card, or `deposit_to_business_minor` to the business) is made only after it accepts: nothing is asked when the request is made.
+   */
+  pay_after_acceptance: z.boolean().optional().default(false),
+  /**
+   * First Visit Lead Days
+   * With `new_clients_only`: book at least this many days before the first appointment in `first_visit_categories`. Informational.
+   */
+  first_visit_lead_days: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * First Visit Categories
+   */
+  first_visit_categories: z
+    .union([z.array(z.string()), z.null().nullable()])
+    .optional(),
+  /**
+   * Rebook After Days
+   * Set when the business offers a reminder to book again: the booking form shows an unticked box (`rebook_reminder`) for an email this many days after the visit.
+   */
+  rebook_after_days: z.union([z.int(), z.null().nullable()]).optional(),
 });

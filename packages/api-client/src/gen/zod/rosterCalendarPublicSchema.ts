@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { rosterCalendarEntrySchema } from "./rosterCalendarEntrySchema.js";
 
+/**
+ * RosterCalendarPublic
+ */
 export const rosterCalendarPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(rosterCalendarEntrySchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

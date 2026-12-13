@@ -6,17 +6,27 @@
 import * as z from "zod";
 import { bookingNoteSourceSchema } from "./bookingNoteSourceSchema.js";
 
+/**
+ * BookingCustomerNoteVersion
+ */
 export const bookingCustomerNoteVersionSchema = z.object({
-  staff_notes: z
-    .union([z.string(), z.null()])
-    .describe("The text as saved; null when the notes were cleared."),
-  source: bookingNoteSourceSchema.describe(
-    "`edit`: a team member saved it. `merge`: two customers were joined."
-  ),
-  changed_by_name: z
-    .union([z.string(), z.null()])
-    .describe(
-      "Who saved it; null for a merge, or a deleted or unnamed account."
-    ),
+  /**
+   * Staff Notes
+   * The text as saved; null when the notes were cleared.
+   */
+  staff_notes: z.union([z.string(), z.null().nullable()]),
+  /**
+   * BookingNoteSource
+   * `edit`: a team member saved it. `merge`: two customers were joined.
+   */
+  source: bookingNoteSourceSchema,
+  /**
+   * Changed By Name
+   * Who saved it; null for a merge, or a deleted or unnamed account.
+   */
+  changed_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Changed At
+   */
   changed_at: z.iso.datetime(),
 });

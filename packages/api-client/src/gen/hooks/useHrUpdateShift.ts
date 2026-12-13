@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateShift } from "../clients/hrUpdateShift.js";
-import type {
-  HrUpdateShiftOptions,
-  HrUpdateShiftStatus200,
-  HrUpdateShiftStatus401,
-  HrUpdateShiftStatus403,
-  HrUpdateShiftStatus404,
-  HrUpdateShiftStatus422,
-} from "../models/HrUpdateShift.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftCatalogPublic } from "../models/ShiftCatalogPublic.js";
+import type { ShiftCatalogUpdate } from "../models/ShiftCatalogUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateShiftOptions = {
+  body: ShiftCatalogUpdate;
+  path: {
+    code: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateShiftMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/shifts/:code" }] as const;
 
 export function hrUpdateShiftMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateShiftMutationKey();
   return mutationOptions<
-    HrUpdateShiftStatus200,
+    ShiftCatalogPublic,
     ResponseErrorConfig<
-      | HrUpdateShiftStatus401
-      | HrUpdateShiftStatus403
-      | HrUpdateShiftStatus404
-      | HrUpdateShiftStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateShiftOptions,
     TContext
@@ -53,25 +58,31 @@ export function hrUpdateShiftMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/rosters/shifts/{code}`
  * @description Update a shift catalog entry; set is_active=false to deactivate it (historical rosters are preserved). Requires roster.manage permission.
  * @summary Update or deactivate shift type
- * {@link /api/v1/hr/rosters/shifts/:code}
  */
 export function useHrUpdateShift<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateShiftStatus200,
+      ShiftCatalogPublic,
       ResponseErrorConfig<
-        | HrUpdateShiftStatus401
-        | HrUpdateShiftStatus403
-        | HrUpdateShiftStatus404
-        | HrUpdateShiftStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrUpdateShiftOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +93,18 @@ export function useHrUpdateShift<TContext>(
   const baseOptions = hrUpdateShiftMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateShiftStatus200,
+    ShiftCatalogPublic,
     ResponseErrorConfig<
-      | HrUpdateShiftStatus401
-      | HrUpdateShiftStatus403
-      | HrUpdateShiftStatus404
-      | HrUpdateShiftStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateShiftOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateShiftStatus200,
+    ShiftCatalogPublic,
     ResponseErrorConfig<
-      | HrUpdateShiftStatus401
-      | HrUpdateShiftStatus403
-      | HrUpdateShiftStatus404
-      | HrUpdateShiftStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateShiftOptions,
     TContext
@@ -111,12 +116,9 @@ export function useHrUpdateShift<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateShiftStatus200,
+    ShiftCatalogPublic,
     ResponseErrorConfig<
-      | HrUpdateShiftStatus401
-      | HrUpdateShiftStatus403
-      | HrUpdateShiftStatus404
-      | HrUpdateShiftStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrUpdateShiftOptions,
     TContext

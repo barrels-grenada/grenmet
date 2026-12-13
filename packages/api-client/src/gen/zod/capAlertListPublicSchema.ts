@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { capAlertPublicSchema } from "./capAlertPublicSchema.js";
 
+/**
+ * CapAlertListPublic
+ */
 export const capAlertListPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(capAlertPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int().optional().default(1),
+  /**
+   * Size
+   */
   size: z.int().optional().default(100),
 });

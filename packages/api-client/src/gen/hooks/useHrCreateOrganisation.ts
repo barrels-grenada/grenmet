@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateOrganisation } from "../clients/hrCreateOrganisation.js";
-import type {
-  HrCreateOrganisationOptions,
-  HrCreateOrganisationStatus201,
-  HrCreateOrganisationStatus401,
-  HrCreateOrganisationStatus403,
-  HrCreateOrganisationStatus409,
-  HrCreateOrganisationStatus422,
-} from "../models/HrCreateOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationCreate } from "../models/OrganisationCreate.js";
+import type { OrganisationPublic } from "../models/OrganisationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateOrganisationOptions = {
+  body: OrganisationCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateOrganisationMutationKey = () =>
   [{ url: "/api/v1/hr/organisations" }] as const;
 
 export function hrCreateOrganisationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateOrganisationMutationKey();
   return mutationOptions<
-    HrCreateOrganisationStatus201,
+    OrganisationPublic,
     ResponseErrorConfig<
-      | HrCreateOrganisationStatus401
-      | HrCreateOrganisationStatus403
-      | HrCreateOrganisationStatus409
-      | HrCreateOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateOrganisationOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrCreateOrganisationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/organisations`
  * @description Registration of an employer identity; needs `hr.organisations.create` (superusers hold it). Does not grant membership, app access or enable other modules.
  * @summary Register an HR organisation
- * {@link /api/v1/hr/organisations}
  */
 export function useHrCreateOrganisation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateOrganisationStatus201,
+      OrganisationPublic,
       ResponseErrorConfig<
-        | HrCreateOrganisationStatus401
-        | HrCreateOrganisationStatus403
-        | HrCreateOrganisationStatus409
-        | HrCreateOrganisationStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateOrganisationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrCreateOrganisation<TContext>(
   const baseOptions = hrCreateOrganisationMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateOrganisationStatus201,
+    OrganisationPublic,
     ResponseErrorConfig<
-      | HrCreateOrganisationStatus401
-      | HrCreateOrganisationStatus403
-      | HrCreateOrganisationStatus409
-      | HrCreateOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateOrganisationOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateOrganisationStatus201,
+    OrganisationPublic,
     ResponseErrorConfig<
-      | HrCreateOrganisationStatus401
-      | HrCreateOrganisationStatus403
-      | HrCreateOrganisationStatus409
-      | HrCreateOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateOrganisationOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrCreateOrganisation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateOrganisationStatus201,
+    OrganisationPublic,
     ResponseErrorConfig<
-      | HrCreateOrganisationStatus401
-      | HrCreateOrganisationStatus403
-      | HrCreateOrganisationStatus409
-      | HrCreateOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateOrganisationOptions,
     TContext

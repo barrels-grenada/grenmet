@@ -11,32 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capUpdateWebhook } from "../clients/capUpdateWebhook.js";
-import type {
-  CapUpdateWebhookOptions,
-  CapUpdateWebhookStatus200,
-  CapUpdateWebhookStatus401,
-  CapUpdateWebhookStatus403,
-  CapUpdateWebhookStatus404,
-  CapUpdateWebhookStatus422,
-} from "../models/CapUpdateWebhook.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapWebhookPublic } from "../models/CapWebhookPublic.js";
+import type { CapWebhookUpdate } from "../models/CapWebhookUpdate.js";
+
+type CapUpdateWebhookOptions = {
+  body: CapWebhookUpdate;
+  path: {
+    webhook_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capUpdateWebhookMutationKey = () =>
   [{ url: "/api/v1/cap/webhooks/:webhook_id" }] as const;
 
 export function capUpdateWebhookMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capUpdateWebhookMutationKey();
   return mutationOptions<
-    CapUpdateWebhookStatus200,
-    ResponseErrorConfig<
-      | CapUpdateWebhookStatus401
-      | CapUpdateWebhookStatus403
-      | CapUpdateWebhookStatus404
-      | CapUpdateWebhookStatus422
-    >,
+    CapWebhookPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     CapUpdateWebhookOptions,
     TContext
   >({
@@ -53,25 +55,29 @@ export function capUpdateWebhookMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/cap/webhooks/{webhook_id}`
  * @description Renames or retargets a webhook, or disables it with status INACTIVE. The signing secret is never changed or returned here. Needs `cap.webhooks.manage`.
  * @summary Update a CAP webhook
- * {@link /api/v1/cap/webhooks/:webhook_id}
  */
 export function useCapUpdateWebhook<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapUpdateWebhookStatus200,
-      ResponseErrorConfig<
-        | CapUpdateWebhookStatus401
-        | CapUpdateWebhookStatus403
-        | CapUpdateWebhookStatus404
-        | CapUpdateWebhookStatus422
-      >,
+      CapWebhookPublic,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
       CapUpdateWebhookOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,25 +89,15 @@ export function useCapUpdateWebhook<TContext>(
   const baseOptions = capUpdateWebhookMutationOptions(
     config
   ) as UseMutationOptions<
-    CapUpdateWebhookStatus200,
-    ResponseErrorConfig<
-      | CapUpdateWebhookStatus401
-      | CapUpdateWebhookStatus403
-      | CapUpdateWebhookStatus404
-      | CapUpdateWebhookStatus422
-    >,
+    CapWebhookPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     CapUpdateWebhookOptions,
     TContext
   >;
 
   return useMutation<
-    CapUpdateWebhookStatus200,
-    ResponseErrorConfig<
-      | CapUpdateWebhookStatus401
-      | CapUpdateWebhookStatus403
-      | CapUpdateWebhookStatus404
-      | CapUpdateWebhookStatus422
-    >,
+    CapWebhookPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     CapUpdateWebhookOptions,
     TContext
   >(
@@ -112,13 +108,8 @@ export function useCapUpdateWebhook<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapUpdateWebhookStatus200,
-    ResponseErrorConfig<
-      | CapUpdateWebhookStatus401
-      | CapUpdateWebhookStatus403
-      | CapUpdateWebhookStatus404
-      | CapUpdateWebhookStatus422
-    >,
+    CapWebhookPublic,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     CapUpdateWebhookOptions,
     TContext
   >;

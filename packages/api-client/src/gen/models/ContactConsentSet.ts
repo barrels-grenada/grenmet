@@ -8,11 +8,4 @@ import type { ConsentPurpose } from "./ConsentPurpose.js";
 export type ContactConsentSet = {
   purpose: ConsentPurpose;
   granted: boolean;
-  /**
-   * @minLength 1
-   * @maxLength 40
-   * @default 'manual'
-   * @type string | undefined
-   */
-  source?: string;
 };

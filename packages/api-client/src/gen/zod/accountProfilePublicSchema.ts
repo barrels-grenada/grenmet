@@ -20,6 +20,8 @@ export const accountProfilePublicSchema = z
     kid_safe_defaults: z.boolean().optional().default(true),
     date_of_birth_ever_set: z.boolean().optional().default(false),
     address: z.union([grenadaAddressSchema, z.null()]).optional(),
+    preferred_name: z.union([z.string(), z.null()]).optional(),
+    onboarding_skipped: z.boolean().optional().default(false),
   })
   .describe(
     "The signed-in person's own profile fields, for the account app's checklist."

@@ -39,7 +39,7 @@ IMAGES = "/api/v1/wxwatch/images"
 def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStore]:
     fake = FakeStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 @pytest.fixture

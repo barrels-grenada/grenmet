@@ -62,8 +62,10 @@ def test_upgrade_creates_the_table_and_downgrade_drops_it(before_migration):
         "ARRAY['bookings.read'], now())"
     )
     connection.execute(insert, {"id": "key_1", "hash": "h" * 64})
-    with pytest.raises(IntegrityError, match="api_key_key_hash_key"):
-        with connection.begin_nested():
-            connection.execute(insert, {"id": "key_2", "hash": "h" * 64})
+    with (
+        pytest.raises(IntegrityError, match="api_key_key_hash_key"),
+        connection.begin_nested(),
+    ):
+        connection.execute(insert, {"id": "key_2", "hash": "h" * 64})
     migration.downgrade()
     assert not _exists(connection)

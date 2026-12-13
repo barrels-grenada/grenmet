@@ -16,6 +16,7 @@ from lxml import etree
 from src.cap.models import CapMessageType
 from src.cap.schemas import CapReferencePublic
 from src.cap.xml import _format_cap_datetime, alert_to_cap_xml
+from tests.naive_time import naive_utc
 
 from .test_validation_xml_geo import _alert
 
@@ -87,7 +88,7 @@ def test_times_have_whole_seconds_and_a_numeric_offset(
 
 def test_format_treats_naive_values_as_utc() -> None:
     assert (
-        _format_cap_datetime(datetime(2026, 10, 24, 1, 2, 3, 999999))
+        _format_cap_datetime(naive_utc(2026, 10, 24, 1, 2, 3, 999999))
         == "2026-10-24T01:02:03-00:00"
     )
     assert (

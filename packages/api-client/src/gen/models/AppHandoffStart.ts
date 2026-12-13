@@ -21,4 +21,7 @@ export type AppHandoffStart = {
    * @type boolean | undefined
    */
   join?: boolean;
+  code_challenge?: string | null;
+  code_challenge_method?: "S256" | null;
+  redirect_uri?: string | null;
 };

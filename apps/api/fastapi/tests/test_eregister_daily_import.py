@@ -276,7 +276,8 @@ def test_a_gust_is_coded_with_the_entrys_unit_when_merged() -> None:
     (metric,) = daily_import.plan_merge([report], {at: live(wind_indicator="1")})
     assert metric.added == {"wind_gust": "14"}
     (unknown,) = daily_import.plan_merge([report], {at: live(wind_indicator="")})
-    assert unknown.action == "skip" and "wind indicator" in unknown.reason
+    assert unknown.action == "skip"
+    assert "wind indicator" in unknown.reason
 
 
 def test_a_gust_below_the_mean_wind_is_listed_as_a_warning() -> None:
@@ -284,7 +285,8 @@ def test_a_gust_below_the_mean_wind_is_listed_as_a_warning() -> None:
     at = next(iter(report.gusts))
     (plan,) = daily_import.plan_merge([report], {at: live(wind_speed="15")})
     assert plan.action == "update"
-    assert len(plan.warnings) == 1 and "below the mean wind" in plan.warnings[0]
+    assert len(plan.warnings) == 1
+    assert "below the mean wind" in plan.warnings[0]
 
 
 def test_a_gust_already_in_the_910_group_is_not_sent_twice() -> None:
@@ -293,13 +295,15 @@ def test_a_gust_already_in_the_910_group_is_not_sent_twice() -> None:
     (plan,) = daily_import.plan_merge(
         [report], {at: live(s3_special_phenomena="91028")}
     )
-    assert plan.action == "skip" and "910 group" in plan.reason
+    assert plan.action == "skip"
+    assert "910 group" in plan.reason
 
 
 def test_values_already_there_are_kept_and_never_replaced() -> None:
     report = row(rainfall_24h_mm="12.3")
     (same,) = daily_import.plan_merge([report], {NOON: live(s3_rainfall_24h="0123")})
-    assert same.action == "unchanged" and same.body is None
+    assert same.action == "unchanged"
+    assert same.body is None
     (different,) = daily_import.plan_merge(
         [report], {NOON: live(s3_rainfall_24h="0050")}
     )
@@ -319,7 +323,8 @@ def test_only_an_unreviewed_imported_draft_is_ever_changed(
     existing: daily_import.LiveRow,
 ) -> None:
     (plan,) = daily_import.plan_merge([row(rainfall_24h_mm="1.0")], {NOON: existing})
-    assert plan.action == "skip" and plan.body is None
+    assert plan.action == "skip"
+    assert plan.body is None
 
 
 def test_an_hour_with_no_entry_is_listed_not_created() -> None:
@@ -353,7 +358,8 @@ def test_a_fresh_plan_for_the_same_hour_agrees_with_the_first() -> None:
     again = daily_import.plan_hour(
         daily_import.Planned(NOON, [2], "skip"), plan.wanted, live()
     )
-    assert again.action == "update" and again.body == plan.body
+    assert again.action == "update"
+    assert again.body == plan.body
     reviewed = daily_import.LiveRow("draft", DRAFT["notes"], "accept", {})
     stale = daily_import.plan_hour(
         daily_import.Planned(NOON, [2], "skip"), plan.wanted, reviewed
@@ -395,7 +401,9 @@ async def test_values_are_saved_into_the_draft_through_the_api(
 ) -> None:
     register_client, _user = send_client
     (hour,) = hourly.check([hourly.cells(c2=5, c3=8)])  # 08:00 local on the 5th
-    assert hour.status == "ready" and hour.observed_at == NOON and hour.workbook
+    assert hour.status == "ready"
+    assert hour.observed_at == NOON
+    assert hour.workbook
     record = {
         "station_id": cl1_import.STATION_ID,
         "kind": "SYNOP",
@@ -418,7 +426,8 @@ async def test_values_are_saved_into_the_draft_through_the_api(
             )
         },
     )
-    assert plan.action == "update" and plan.body is not None
+    assert plan.action == "update"
+    assert plan.body is not None
     second = await register_client.post(
         "/api/v1/eregister/observations", json={**record, "body": plan.body}
     )

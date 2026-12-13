@@ -48,7 +48,7 @@ UPLOADS = "/api/v1/storage/uploads"
 def byte_store(monkeypatch: pytest.MonkeyPatch) -> Iterator[ByteStore]:
     fake = ByteStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 async def _file(

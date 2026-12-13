@@ -16,6 +16,7 @@ from src.environmental.config import EnvironmentalConfig, environmental_settings
 from src.environmental.models import EnvironmentSeries
 from src.environmental.points import POINT_IDS, POINTS, get_point
 from src.environmental.schemas import MarineResponse
+from tests.naive_time import naive_utc
 
 START = datetime(2026, 10, 18, 0, 0, tzinfo=UTC)
 LATS = np.array([11.9, 12.0, 12.1, 12.2, 12.5, 12.6])
@@ -270,7 +271,8 @@ async def test_refresh_then_endpoints_serve_stored_series(
     assert body["is_gms_product"] is False
     assert body["provenance"]["status"] == "external"
     assert body["provenance"]["source"].startswith("Copernicus Marine")
-    assert body["provenance"]["issued_at"] and body["provenance"]["fetched_at"]
+    assert body["provenance"]["issued_at"]
+    assert body["provenance"]["fetched_at"]
     assert body["series"][0]["wave_height_m"] == 1.5
     assert body["latest"]["sea_surface_temp_c"] == 28.46
     assert "s-maxage" in marine.headers["cache-control"]
@@ -290,7 +292,7 @@ async def test_stale_flag_and_latest_selection(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _enabled(monkeypatch)
-    old = datetime(2026, 10, 17, 6, 0)
+    old = naive_utc(2026, 10, 17, 6, 0)
     db_async.add(
         EnvironmentSeries(
             kind="marine",

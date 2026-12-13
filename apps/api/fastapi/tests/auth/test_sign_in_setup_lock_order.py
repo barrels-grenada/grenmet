@@ -68,7 +68,8 @@ async def test_issue_and_deactivate_do_not_deadlock(db_async: AsyncSession) -> N
                 )
             except AppException as exc:
                 # The account was deactivated first: refused, not deadlocked.
-                assert exc.status_code == 409
+                refused_status = exc.status_code
+                assert refused_status == 409
                 return "refused"
             return "issued"
 

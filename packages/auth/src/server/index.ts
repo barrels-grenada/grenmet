@@ -20,6 +20,7 @@ export {
   getRequestOrigin,
   getSafeLocalReturnTo,
 } from "./auth-redirect";
+export { isCloudflareWorker } from "./cloudflare-worker";
 export {
   createSession,
   exchangeSessionForAccessToken,

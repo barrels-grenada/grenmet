@@ -27,6 +27,7 @@ export type AppSubscriptionPublic = {
    * @type boolean | undefined
    */
   premium?: boolean;
+  bought_logins?: number | null;
   /**
    * @description
    * Format: `date-time`

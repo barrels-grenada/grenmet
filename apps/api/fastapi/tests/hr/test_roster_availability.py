@@ -135,8 +135,10 @@ async def test_supervisor_approval_updates_roster_calendar_and_timesheet_reads(
     )
     assert grid.status_code == 200, grid.text
     row = grid.json()["assignments"][0]
-    assert row["shift_code"] == "N" and row["availability"] == "ABSENT"
-    assert "reason" not in row and "notes" not in row
+    assert row["shift_code"] == "N"
+    assert row["availability"] == "ABSENT"
+    assert "reason" not in row
+    assert "notes" not in row
     calendar = await async_client.get(
         "/api/v1/hr/rosters/assignments",
         headers=headers,
@@ -157,7 +159,7 @@ async def test_supervisor_approval_updates_roster_calendar_and_timesheet_reads(
 
 
 @pytest.mark.parametrize(
-    "status,expected",
+    ("status", "expected"),
     [
         (RequestStatus.SUBMITTED, "SCHEDULED"),
         (RequestStatus.DRAFT, "SCHEDULED"),

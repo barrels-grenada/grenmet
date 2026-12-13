@@ -9,7 +9,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
-  // 09:17 and 17:17 in Grenada (UTC-4).
-  "triggers": { "crons": ["17 13 * * *", "17 21 * * *"] }
+  // Hourly :17 from 08:17 to 17:17 in Grenada (UTC-4), Monday to Friday. Named days
+  // because Cloudflare numbers weekdays differently from GitHub (1 = Sunday).
+  "triggers": { "crons": ["17 12-21 * * MON-FRI"] }
   // Secret GITHUB_DISPATCH_TOKEN is set with `wrangler secret put`, never here.
 }

@@ -11,7 +11,7 @@ import type {
 } from "../models/PaymentsAdminListLedger.js";
 
 /**
- * @description The append-only ledger, newest first.
+ * @description Needs `payments.admin.read` (superusers hold it). The append-only ledger, newest first.
  * @summary List ledger entries
  * {@link /api/v1/payments/admin/ledger}
  */

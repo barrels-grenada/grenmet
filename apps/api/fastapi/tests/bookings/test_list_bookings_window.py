@@ -5,7 +5,7 @@ any window that held a booking. Its tests only ever asked about an empty 2027 wi
 checked the status code, so no item was ever serialised.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import httpx
 from sqlalchemy import select
@@ -19,10 +19,11 @@ from tests.bookings.test_deposits import (
     _paid_booking,
 )
 from tests.bookings.test_public_bookings import API, Studio, _book, _slots, _studio
+from tests.naive_time import naive_utc
 
 
 def _stamp(day: date) -> str:
-    return datetime(day.year, day.month, day.day).isoformat() + "Z"
+    return naive_utc(day.year, day.month, day.day).isoformat() + "Z"
 
 
 async def _window(

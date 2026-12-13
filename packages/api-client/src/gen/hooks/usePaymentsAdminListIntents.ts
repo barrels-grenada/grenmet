@@ -62,7 +62,7 @@ export function paymentsAdminListIntentsQueryOptions(
 }
 
 /**
- * @description Superusers see all organisations' payments, optionally for one.
+ * @description Needs `payments.admin.read` (superusers hold it). All organisations' payments, optionally for one.
  * @summary List every payment
  * {@link /api/v1/payments/admin/intents}
  */

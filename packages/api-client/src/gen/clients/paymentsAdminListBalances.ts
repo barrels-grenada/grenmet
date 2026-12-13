@@ -11,7 +11,7 @@ import type {
 } from "../models/PaymentsAdminListBalances.js";
 
 /**
- * @description Ledger balances per organisation and currency.
+ * @description Needs `payments.admin.read` (superusers hold it). Ledger balances per organisation and currency.
  * @summary What Barrels holds for each organisation
  * {@link /api/v1/payments/admin/balances}
  */

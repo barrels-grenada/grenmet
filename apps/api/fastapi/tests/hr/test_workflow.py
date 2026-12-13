@@ -594,7 +594,7 @@ async def test_missing_policy_allows_draft_but_blocks_submission(db_async):
     assert draft.status == RequestStatus.DRAFT
 
 
-@pytest.mark.parametrize("order,required", [(1, False), (2, True)])
+@pytest.mark.parametrize(("order", "required"), [(1, False), (2, True)])
 async def test_invalid_required_chain_blocks_submission(db_async, order, required):
     from src.hr.exceptions import HRValidationError
     from src.hr.workflow.models import WorkflowStepTemplate

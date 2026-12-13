@@ -166,7 +166,8 @@ async def test_catalogue_sightings_times_corrections_and_atomic_failure(
         "checksum": hashlib.sha256(corrected.read_bytes()).hexdigest(),
     }
     response = await async_client.post(url, json=correction, headers=HEADERS)
-    assert response.status_code == 200 and response.json()["created"] is True
+    assert response.status_code == 200
+    assert response.json()["created"] is True
     # A valid new file cannot replace an existing immutable replica path.
     path.write_bytes(corrected.read_bytes())
     conflict = await async_client.post(

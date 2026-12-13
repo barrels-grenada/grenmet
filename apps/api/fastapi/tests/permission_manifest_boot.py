@@ -89,7 +89,8 @@ def report(switched_off: Sequence[str], org_key: str) -> dict[str, object]:
     unbound = AsyncSession()
 
     async def granted(session: AsyncSession, user: User) -> list[str]:
-        assert session is unbound and user is staff
+        assert session is unbound
+        assert user is staff
         return list(keys)
 
     access.all_scope_permission_keys = granted

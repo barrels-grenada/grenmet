@@ -1,6 +1,7 @@
 import { test as setup } from "@playwright/test";
 import { accountPool } from "./accounts";
 import { processEnv } from "./env";
+import { requireJourneyStack } from "./journey-guard";
 import { signInViaApi, storageStatePath, writeStorageState } from "./session";
 import { declinedConsent, sessionStorageState } from "./storage-state";
 
@@ -28,6 +29,8 @@ export function defineSignInSetup(options: SignInSetupOptions): void {
   const pool = accountPool(processEnv).slice(0, options.accounts);
   for (const [index, account] of pool.entries()) {
     setup(`sign in account ${index} through the API`, async () => {
+      // Refuse before any credential is sent: only the journey stack may sign in.
+      await requireJourneyStack(apiUrl);
       const session = await signInViaApi(apiUrl, account);
       await writeStorageState(
         storageStatePath(index),

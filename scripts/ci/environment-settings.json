@@ -71,6 +71,8 @@
       "secrets": {
         "ADMINER_BASIC_AUTH_USERS": "Staging-only Adminer gate (render-env.py STAGING_ONLY_SECRETS).",
         "AUTH_TURNSTILE_SECRET_KEY": "Sign-in bot check (#959): the owner decided on 21 Nov to turn it on in production too. Move to shared once production has it.",
+        "CF_ACCESS_CLIENT_ID": "Cloudflare Access service token for events.staging.barrels.gd (#3429); deploy.yml passes it to the smoke check on staging only. Optional.",
+        "CF_ACCESS_CLIENT_SECRET": "Cloudflare Access service token for events.staging.barrels.gd (#3429); deploy.yml passes it to the smoke check on staging only. Optional.",
         "SENTRY_DSN_STAGING": "Sentry DSNs are named per environment (deploy.yml, build-web-images.yml).",
         "STAGING_BASIC_AUTH_USERS": "Staging basic-auth gate (render-env.py STAGING_ONLY_SECRETS).",
         "STAGING_PROBE_CREDENTIALS": "Synthetic probe login through the staging gate; deploy.yml passes it on staging only."

@@ -569,8 +569,8 @@ async def test_a_failed_apply_never_leaves_the_bypass_or_tenant_in_the_session(
         monkeypatch.setattr(rls, "_apply_now", working)
         assert await _count(session, "bookings.customer") == 0
         await rls.set_tenant(session, "org-2")
+        monkeypatch.setattr(rls, "_apply_now", broken)
         with pytest.raises(type(failure)):
-            monkeypatch.setattr(rls, "_apply_now", broken)
             await rls.set_tenant(session, "org-3")
         assert rls.tenant(session) == "org-2"
 

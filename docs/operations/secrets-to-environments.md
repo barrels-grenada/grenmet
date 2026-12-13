@@ -166,7 +166,7 @@ prompt for each value, so no secret enters shell history.
    | --- | --- | --- |
    | `environment-settings-drift.yml` | `gh workflow run environment-settings-drift.yml --ref main`; the `check` job passes | `gh secret delete ENVIRONMENT_SETTINGS_TOKEN` |
    | `live-contract.yml` | `gh workflow run live-contract.yml --ref main`; the `sweep` job signs in as member and staff (it now fails, not skips, if either is missing) | the `STAGING_CONTRACT_*` secrets |
-   | `staging-smoke.yml` | no dispatch exists; wait for the next fresh Staging Pipeline run on `staging` (the 09:17 or 17:17 cut). `smoke` and `journeys` must pass with zero skipped tests; they now fail when a secret is empty | `STAGING_BASIC_AUTH`, `STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`, `STAGING_E2E_TOTP_SECRET` |
+   | `staging-smoke.yml` | no dispatch exists; wait for the next fresh Staging Pipeline run on `staging` (the next hourly weekday cut). `smoke` and `journeys` must pass with zero skipped tests; they now fail when a secret is empty | `STAGING_BASIC_AUTH`, `STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`, `STAGING_E2E_TOTP_SECRET` |
    | `image-scan-daily.yml` | `gh workflow run image-scan-daily.yml --ref main`; `publish` only runs when a fix is needed, so if it is skipped keep the repository copy until the first real fix PR succeeds | `IMAGE_FIX_APP_PRIVATE_KEY` |
    | `mirror-base-images.yml` | `gh workflow run mirror-base-images.yml --ref main`; the `mirror` job shows `base-mirror` and passes (until step 7 it pushes with the `GITHUB_TOKEN` fallback, so a red run here is not expected). Proof of closure is step 7, not this run | nothing (the token is new) |
    | `smokeshow.yml` | the next CI run on `main`; skip if you do not use the key | nothing |

@@ -15,4 +15,11 @@ export const reviewDayResultSchema = z.object({
   skipped_already: z
     .int()
     .describe("Left alone: already reviewed (reviewed or query)."),
+  skipped_changed: z
+    .int()
+    .optional()
+    .default(0)
+    .describe(
+      "Left alone: saved or added after the reviewer loaded the day (only when `seen` was sent); open the day again to review them."
+    ),
 });

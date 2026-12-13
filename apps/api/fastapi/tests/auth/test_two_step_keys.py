@@ -19,6 +19,7 @@ from tests.organisations.support import make_org
 # slice S6, with its own review, and updates this list on purpose.
 TWO_STEP_KEYS = {
     "janitorial.scope.manage",  # elevated for #2926 (the organisation link)
+    "janitorial.visit_photos.open",  # elevated: opens cleaners' visit photos
     "user.manage",
     "cap.alert.approve",
     "cap.alert.review",
@@ -30,6 +31,20 @@ TWO_STEP_KEYS = {
     "app.barrels-admin.access",
     "user.date_of_birth.read",  # privileged for #3425 (ADR-0085 s8)
     "user.date_of_birth.override",
+    "webhooks.admin.read",  # elevated for #3424 (was superuser-only)
+    "webhooks.admin.disable",
+    "hr.organisations.create",  # elevated for #3424 (was superuser-only)
+    "contacts.admin.read",  # elevated for #3424 (was superuser-only)
+    "events.organisers.approve",  # elevated for #3424 (was superuser-only)
+    "app_waitlists.app_open.send",
+    "payments.admin.read",  # elevated for #3424 B5 (was superuser-only)
+    "payments.payouts.create",
+    # Split from user.manage for #3424 D2, copying its risk (no requirement drops).
+    "user.accounts.create",
+    "user.accounts.deactivate",
+    "user.roles.assign",
+    "user.sign_in_setup.issue",
+    "hr.departments.manage",
 }
 
 
@@ -54,8 +69,22 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "cap.alert.publish_emergency": "elevated",
         "cap.library.manage": "elevated",
         "janitorial.scope.manage": "elevated",
+        "janitorial.visit_photos.open": "elevated",
         "user.date_of_birth.read": "privileged",
         "user.date_of_birth.override": "privileged",
+        "webhooks.admin.read": "elevated",
+        "webhooks.admin.disable": "elevated",
+        "hr.organisations.create": "elevated",
+        "contacts.admin.read": "elevated",
+        "events.organisers.approve": "elevated",
+        "app_waitlists.app_open.send": "elevated",
+        "payments.admin.read": "elevated",
+        "payments.payouts.create": "elevated",
+        "user.accounts.create": "privileged",
+        "user.accounts.deactivate": "privileged",
+        "user.roles.assign": "privileged",
+        "user.sign_in_setup.issue": "privileged",
+        "hr.departments.manage": "privileged",
     }
 
 

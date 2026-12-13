@@ -109,7 +109,8 @@ async def test_webhook_job_succeeds(db_async: AsyncSession) -> None:
     await db_async.refresh(job)
     assert job.status == CapJobStatus.SUCCEEDED
     assert job.attempts == 1
-    assert job.result is not None and job.result.get("count") == 1
+    assert job.result is not None
+    assert job.result.get("count") == 1
 
 
 async def test_webhook_job_fails_on_5xx(db_async: AsyncSession) -> None:
@@ -124,7 +125,8 @@ async def test_webhook_job_fails_on_5xx(db_async: AsyncSession) -> None:
 
     await db_async.refresh(job)
     assert job.status == CapJobStatus.FAILED
-    assert job.result is not None and "failures" in job.result
+    assert job.result is not None
+    assert "failures" in job.result
 
 
 async def test_unknown_kind_fails(db_async: AsyncSession) -> None:
@@ -252,7 +254,8 @@ async def test_webhook_retry_is_idempotent_per_hook(db_async: AsyncSession) -> N
     assert second_calls == ["bad.test"]
     await db_async.refresh(job)
     assert job.status == CapJobStatus.SUCCEEDED
-    assert job.result is not None and job.result.get("count") == 2
+    assert job.result is not None
+    assert job.result.get("count") == 2
 
 
 async def test_pdf_job_without_alert_id_fails(db_async: AsyncSession) -> None:
@@ -269,7 +272,8 @@ async def test_pdf_job_without_alert_id_fails(db_async: AsyncSession) -> None:
 
     await db_async.refresh(job)
     assert job.status == CapJobStatus.FAILED
-    assert job.result is not None and "alert_id" in str(job.result)
+    assert job.result is not None
+    assert "alert_id" in str(job.result)
 
 
 async def test_no_jobs_returns_zero(db_async: AsyncSession) -> None:
@@ -424,9 +428,8 @@ async def test_two_concurrent_runs_deliver_a_slow_job_once(
     job = await _add_job(db_async, "publish.webhooks")
 
     async def run() -> int:
-        async with async_session_factory() as session:
-            async with _client(slow) as client:
-                return await process_due_jobs(session=session, http_client=client)
+        async with async_session_factory() as session, _client(slow) as client:
+            return await process_due_jobs(session=session, http_client=client)
 
     first = asyncio.create_task(run())
     await asyncio.sleep(0.2)  # the first run is now inside the slow send
@@ -462,7 +465,8 @@ async def test_retry_after_unexpected_error_skips_recipients_already_sent(
         await process_due_jobs(session=db_async, http_client=client)
     await db_async.refresh(job)
     assert job.status == CapJobStatus.FAILED
-    assert job.result is not None and job.result["delivered"] == ["a"]
+    assert job.result is not None
+    assert job.result["delivered"] == ["a"]
 
 
 async def test_running_job_is_not_picked_up_but_a_stale_one_is(

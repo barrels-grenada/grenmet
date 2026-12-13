@@ -106,7 +106,8 @@ async def test_a_changed_api_key_clears_the_proof_and_the_approval(
     )
     assert response.status_code == 200, response.text
     row = await _row(db_async, org.id)
-    assert row.sandbox_verified_at is None and row.live_approved_at is None
+    assert row.sandbox_verified_at is None
+    assert row.live_approved_at is None
 
 
 # --- 2: intents are pinned to the configuration that created them -----------------------

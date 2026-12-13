@@ -249,7 +249,8 @@ async def test_scoped_managers_cannot_mutate_shared_roster_definitions(
         await delete_public_holiday(
             session=db_async, current_user=manager, holiday_id=holiday.id
         )
-    assert existing.label == "Shared definition" and existing.is_active
+    assert existing.label == "Shared definition"
+    assert existing.is_active
     assert await db_async.get(ShiftCatalog, "DENIED") is None
     assert await db_async.get(PublicHoliday, holiday.id) is not None
 
@@ -276,7 +277,8 @@ async def test_preserved_legacy_global_authority_can_update_shared_definitions(
         code=shift.code,
         shift_in=ShiftCatalogUpdate(label="Updated legacy", is_active=False),
     )
-    assert shift.label == "Updated legacy" and not shift.is_active
+    assert shift.label == "Updated legacy"
+    assert not shift.is_active
     holiday = await create_public_holiday(
         session=db_async,
         current_user=actor,

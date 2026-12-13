@@ -7,14 +7,20 @@
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { checkResult } from "./pr-queue.mjs";
+import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { checkResult } from "./pr-queue.mjs";
 
 const DEFAULT_REPO = GRENMET_REPO;
 const SHORT = 7;
+const MAX_BUFFER = 67_108_864;
+const PR_ARG = /^#?\d+$/u;
 
 export function defaultGh(args) {
-  const done = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 1 << 26 });
+  const done = spawnSync("gh", args, {
+    encoding: "utf8",
+    maxBuffer: MAX_BUFFER,
+  });
   return { status: done.status ?? 1, stdout: done.stdout ?? "" };
 }
 
@@ -22,16 +28,17 @@ export function parseArgs(argv) {
   const out = { numbers: [], repo: DEFAULT_REPO };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--repo") out.repo = argv[++i];
-    else if (/^#?\d+$/u.test(argv[i])) out.numbers.push(argv[i].replace("#", ""));
+    else if (PR_ARG.test(argv[i])) out.numbers.push(argv[i].replace("#", ""));
     else return { error: `unknown argument ${argv[i]}` };
   }
-  if (out.numbers.length === 0 || !out.repo) return { error: "usage: pr-status.mjs <pr>... [--repo owner/name]" };
+  if (out.numbers.length === 0 || !out.repo)
+    return { error: "usage: pr-status.mjs <pr>... [--repo owner/name]" };
   return out;
 }
 
 export function countChecks(rollup) {
   const counts = { fail: 0, pass: 0, pending: 0 };
-  for (const check of rollup ?? []) {
+  for (const check of newestChecks(rollup ?? [])) {
     const result = checkResult(check);
     if (result in counts) counts[result] += 1;
   }
@@ -40,7 +47,12 @@ export function countChecks(rollup) {
 
 export function statusLine(gh, repo, number) {
   const view = gh([
-    "pr", "view", number, "--repo", repo, "--json",
+    "pr",
+    "view",
+    number,
+    "--repo",
+    repo,
+    "--json",
     "state,mergeStateStatus,headRefOid,statusCheckRollup",
   ]);
   if (view.status !== 0) return `#${number} unreadable`;
@@ -65,5 +77,8 @@ export function run(argv, gh = defaultGh, out = (line) => console.log(line)) {
   return 0;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+)
   process.exit(run(process.argv.slice(2)));

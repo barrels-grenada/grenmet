@@ -10,9 +10,9 @@ Recorded 2026-09-10. Status: source inventory extracted; proposed delivery slice
 
 ## Source and extraction
 
-Source: `temp-files/Masterlist draft table 21 Aug.docx`, supplied by the user. SHA-256: `f6358da417df3a7baba0219a0e81be95a3a13a7c093e81e08b5bc11c6077c346`.
+Source: a masterlist draft table of 21 August 2026, supplied by the user and kept privately by the owner.
 
-The [CSV inventory](gms-document-masterlist.csv) contains all 85 titled entries: Forecasting 19, Climatology 5, Observation 7, Instruments 3, Administration 11, Management and QMS 29, Training/Competency 11. These are source sections, not validated domain assignments: the final section also contains continuity, complaints and data-management procedures.
+The source inventory (a CSV with the client's document numbers and internal storage locations, removed from this repository on 2026-12-12 and kept privately by the owner) contains all 85 titled entries: Forecasting 19, Climatology 5, Observation 7, Instruments 3, Administration 11, Management and QMS 29, Training/Competency 11. These are source sections, not validated domain assignments: the final section also contains continuity, complaints and data-management procedures.
 
 Each entry retains the ten source columns plus its one-based table/row locator, original cell count and preceding section heading. Paragraph boundaries remain newlines; spelling, whitespace, ambiguous dates, duplicate titles and blank values are retained. One nine-cell row (AMF competency) has an empty trailing remarks field in the CSV; `source_cell_count` preserves that distinction. Blank/layout rows and headings are excluded. All ten fields were compared with the extracted source after CSV round-trip. Source row locators are not permanent document identifiers.
 

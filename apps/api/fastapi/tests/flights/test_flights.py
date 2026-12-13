@@ -161,12 +161,14 @@ async def test_worker_cron_is_noop_when_flag_off(
 _URL = "/api/v1/flights/board"
 
 
-async def test_the_board_may_be_cached_for_five_minutes(
+async def test_the_board_may_be_cached_by_browser_and_edge(
     async_client: httpx.AsyncClient,
 ) -> None:
     response = await async_client.get(_URL, params={"board": "arrivals"})
     assert response.status_code == 200
-    assert response.headers["cache-control"] == "public, max-age=300"
+    assert response.headers["cache-control"] == (
+        "public, max-age=300, s-maxage=120, stale-while-revalidate=300"
+    )
 
 
 async def test_endpoint_unavailable_when_flag_off(
@@ -219,3 +221,28 @@ async def test_endpoint_rejects_unsupported_airport(
 ) -> None:
     response = await async_client.get(_URL, params={"airport": "KJFK"})
     assert response.status_code == 422
+
+
+def test_a_cross_origin_board_answer_varies_on_origin() -> None:
+    """The edge caches the board per Origin (cloudflare-cache-rules.py), so the API must
+    send ``Vary: Origin`` and echo only an allowed origin, as the mounted CORS stack does."""
+    from starlette.applications import Starlette
+    from starlette.middleware import Middleware
+    from starlette.middleware.cors import CORSMiddleware
+    from starlette.responses import PlainTextResponse
+    from starlette.routing import Route
+    from starlette.testclient import TestClient
+
+    from src.main import cors_options
+
+    allowed = "https://mbia.barrels.gd"
+    app = Starlette(
+        routes=[Route(_URL, lambda _request: PlainTextResponse("board"))],
+        middleware=[Middleware(CORSMiddleware, **cors_options([allowed]))],
+    )
+    client = TestClient(app)
+    ok = client.get(_URL, headers={"Origin": allowed})
+    assert ok.headers["access-control-allow-origin"] == allowed
+    assert "Origin" in ok.headers["vary"]
+    other = client.get(_URL, headers={"Origin": "https://elsewhere.example"})
+    assert "access-control-allow-origin" not in other.headers

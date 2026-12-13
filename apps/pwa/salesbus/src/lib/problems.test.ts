@@ -4,11 +4,12 @@ import { ERROR_REPORT_EVENT } from "@barrelsgd/pwa-kit/lib/report-error";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { invalidResponse, problemMessage, problemOf } from "@/lib/problems";
 
-function httpError(status: number, retryAfter?: string): Error {
+function httpError(status: number, retryAfter?: string, data?: unknown): Error {
   const error = new Error("http");
   error.name = "ResponseError";
   Object.assign(error, {
     status,
+    data,
     response: new Response(null, {
       status,
       headers: retryAfter ? { "Retry-After": retryAfter } : {},
@@ -90,5 +91,39 @@ describe("problemMessage", () => {
     expect(problemMessage({ kind: "failed" })).toBe(
       "Something went wrong. Try again."
     );
+  });
+});
+
+const RE_AUTHENTICATOR_APP = /authenticator app/u;
+
+describe("two-step sign-in", () => {
+  it("tells a missing authenticator code apart from a wrong emailed code", () => {
+    const needed = httpError(400, undefined, {
+      detail: "Two-factor authentication code required or invalid",
+    });
+    expect(problemOf(needed, "t")).toEqual({ kind: "authenticator-needed" });
+    expect(problemMessage({ kind: "authenticator-needed" })).toMatch(
+      RE_AUTHENTICATOR_APP
+    );
+    expect(
+      problemOf(
+        httpError(400, undefined, {
+          detail: "That code is wrong or has expired. Request a new one.",
+        }),
+        "t"
+      )
+    ).toEqual({ kind: "wrong-code" });
+  });
+});
+
+describe("sign-in refusal", () => {
+  it("tells an account with no access to Salesbus apart from a refused action", () => {
+    expect(problemOf(httpError(403), "t", "verify")).toEqual({
+      kind: "no-access",
+    });
+    expect(problemMessage({ kind: "no-access" })).toBe(
+      "This account doesn't have access to Salesbus yet. Ask the business owner to add you."
+    );
+    expect(problemOf(httpError(403), "t")).toEqual({ kind: "forbidden" });
   });
 });

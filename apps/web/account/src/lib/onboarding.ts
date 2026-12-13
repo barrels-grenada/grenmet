@@ -9,6 +9,7 @@ import {
 /** The steps of the first-sign-in profile flow (#3427), in order. */
 export const ONBOARDING_STEPS = [
   "name",
+  "preferred",
   "phone",
   "address",
   "dob",
@@ -101,18 +102,26 @@ export function profilePercent(
 
 /**
  * A brand-new account is one whose name is still the sign-up stand-in. Home
- * sends it to the flow once per device, until it skips or finishes.
+ * sends it to the flow until it skips or finishes: the skip is stored on the
+ * account (every device), with the device cookie as a fallback.
  */
 export function shouldStartOnboarding(
   profile: AccountProfilePublic,
   dismissed: boolean
 ): boolean {
-  return profile.name_is_placeholder && !dismissed;
+  return (
+    profile.name_is_placeholder && !dismissed && !profile.onboarding_skipped
+  );
 }
 
 export const STEP_COPY: Readonly<
   Record<OnboardingStep, { purpose: string; title: string }>
 > = {
+  preferred: {
+    purpose:
+      "Optional. What we call you when we greet you in your account. Only you see it; businesses see your name.",
+    title: "What should we call you day to day?",
+  },
   name: {
     purpose:
       "Used on your bookings, receipts and tickets. Businesses you book with see it; nobody else does.",

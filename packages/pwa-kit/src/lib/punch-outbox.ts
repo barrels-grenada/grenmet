@@ -133,12 +133,11 @@ export function localStorageOutboxStore(
       }
     },
     save(punches) {
-      if (memory) {
-        memory = punches;
-        return;
-      }
       try {
+        // Always try storage first, also after an earlier failure, so punches
+        // sent from memory are removed from localStorage and not re-sent.
         storage?.setItem(storageKey, JSON.stringify(punches));
+        memory = storage ? null : punches;
       } catch {
         // A phone that refuses storage keeps the queue in memory only.
         memory = punches;
@@ -147,7 +146,14 @@ export function localStorageOutboxStore(
   };
 }
 
-/** Removes every person's stored punches. Hosts call it on sign-out. */
+/**
+ * Removes every person's stored punches. Hosts call it on sign-out.
+ *
+ * It reaches localStorage only. A queue held in memory after a storage failure
+ * is out of its reach, so on sign-out a host must also call `outbox.clear()`
+ * and stop the outbox (the function `start()` returned), or one person's
+ * queued punches could be sent under the next person's session.
+ */
 export function clearAllPunchOutboxes(
   storage: Pick<
     Storage,
@@ -390,6 +396,8 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
       rerun = false;
       progressed = await run();
     } while (rerun && progressed && !stopped);
+    // A flush that asked for another pass without progress is not owed one.
+    rerun = false;
     scheduleWake();
   }
 
@@ -399,6 +407,8 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
     } else {
       running = drain().finally(() => {
         running = null;
+        // A flush may land after the drain loop's last check: run again then.
+        return rerun && !stopped ? flush() : undefined;
       });
     }
     return running;

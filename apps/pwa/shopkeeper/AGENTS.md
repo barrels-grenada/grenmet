@@ -12,18 +12,28 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 
 ## What exists (slice 9, #2522; till screens #2668)
 
-- **Sign in** (`src/components/sign-in-screen.tsx`, `src/lib/shop-api.ts`): an
-  emailed code through `/auth/apps/shopkeeper/email-code/start` and `/verify`.
-  The app is browser-only with no client secret and no authenticator step.
-- **Session** (`src/lib/session.ts`, `ShopSession`): the same rules as the Printix
-  organiser (`apps/pwa/printix/src/organiser/session.ts`, ADR-0061). The access
-  token is in memory and renewed before it ends; the session token is in
-  `sessionStorage` under `shopkeeper.session`; a refresh replaces it; a refresh
-  the server refuses returns to sign-in. Sign-out revokes on the server, then clears
-  the tab even if that call fails.
+- **Sign in** (`src/components/sign-in-screen.tsx`, `src/components/shop-app.tsx`,
+  `src/lib/shop-api.ts`): one "Sign in with Barrels" button that starts the
+  PKCE handoff to `auth.barrels.gd` (ADR-0086, #3750) through `startSignIn` in
+  `packages/pwa-kit`. The app is a public client with no secret; its return address is
+  its own origin plus `/` and nothing else. The app has no email, code or authenticator
+  fields of its own: the second step happens at `auth.barrels.gd`.
+  - **The return address is scrubbed** (`readCallback` with a `replaceUrl` callback) before
+    any request or error report: `code`, `state`, `error` and `error_description` are removed
+    from the history entry on every return, valid or not. A return is redeemed only when this
+    tab holds a sign-in attempt whose state matches (checked and cleared once); a crafted or
+    replayed link (no attempt, wrong state, or a member already signed in) makes no request,
+    signs nobody in and is only cleaned. Tests in `shop-app.test.tsx` ("a crafted sign-in link").
+  - **Sign out** ends the app session, then (online) opens `auth.barrels.gd/signed-out?app=shopkeeper&device=1`
+    so the person can end this phone's Barrels account session; `shopkeeper.fresh-sign-in`
+    (a not-secret flag in `localStorage`) makes the next sign-in send `prompt=login` until a
+    sign-in lands, which is the offline fallback.
+  - **Session length:** the API ends a Shop Keeper session 24 hours after sign-in at
+    the latest and after 4 hours unused (`max_session_hours`, `max_idle_minutes` in
+    `src/auth/apps.py`; owner decision on #3630, ADR-0086).
 - **Businesses** (`src/components/business-picker.tsx`): `GET /api/v1/commerce/me/organisations`
   (the person's own memberships, with role). The chosen business id is kept in
-  `sessionStorage` under `shopkeeper.business` and reopens on a reload.
+  `localStorage` under `shopkeeper.business` and reopens on a reload.
 - **Till** (`src/components/till.tsx`): the signed-in business's Sell and Today tabs. The
   basket (`src/lib/cart.ts`, pure) and the sale in flight live in `Till`, so switching tab
   loses neither. Calls are in `src/lib/sales-api.ts` (generated client, schema-checked).
@@ -77,12 +87,14 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 
 ## Rules
 
-- **Storage: only `sessionStorage`,** with one exception: the install hint's own record
-  (`pwa-kit.install.shopkeeper` in `localStorage`: a yes or no, two counts and two times;
-  written first when a sale completes, never at sign-in; a snooze must outlive the tab).
-  Nothing else in `localStorage`, and nothing in IndexedDB, a
-  service-worker cache or a URL. `src/components/shop-app.test.tsx` proves a full
-  sign-in writes nothing to `localStorage` or IndexedDB. Stock and device data (later
+- **Storage (ADR-0086):** `localStorage` holds the session token, the chosen business id,
+  the not-secret fresh-sign-in flag and the install hint's own record
+  (`pwa-kit.install.shopkeeper`: a yes or no, two counts and two times; written first when a
+  sale completes, never at sign-in; a snooze must outlive the tab). `sessionStorage` holds
+  the sign-in attempt (verifier, state) for the round trip only and the possibly-recorded
+  sale. The access token stays in memory. Nothing in IndexedDB, a
+  service-worker cache or a URL. `src/components/shop-app.test.tsx` covers the storage split.
+  `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`). Stock and device data (later
   slices) need their own decision before they are stored on the phone. The one selling exception is the
   possibly-recorded sale above (tab-only `sessionStorage`).
 - Everything stays static: no server actions, no route handlers, no API

@@ -306,7 +306,8 @@ async def test_sensitive_values_are_masked_without_view_sensitive(
     resp = await _get(async_client, reader, entity_type=etype)
     changes = {c["field"]: c for c in resp.json()["data"][0]["changes"]}
     assert changes["notes"]["masked"] is True
-    assert changes["notes"]["old"] is None and changes["notes"]["new"] is None
+    assert changes["notes"]["old"] is None
+    assert changes["notes"]["new"] is None
     assert changes["provider"]["masked"] is False
     assert changes["provider"]["old"] == "Red"
 

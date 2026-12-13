@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { buildPlan } from "../ci/ui-smoke/plan.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import {
   ciRound,
   cleanWorktree,
@@ -22,7 +23,6 @@ import {
   waitForDev,
 } from "./land-flow.mjs";
 import { formatRecord, parseRecords } from "./run-record.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const NEEDS_NUMBER = /number is needed/u;
 const TAKES_REASON = /takes a reason/u;
@@ -95,6 +95,7 @@ function fakeGh({
   inline = [],
   commits = [HEAD, H1, H2],
   commentFails = false,
+  laterCommits = null,
   userFails = false,
   secondHead,
   files = ["docs/note.md"],
@@ -135,8 +136,14 @@ function fakeGh({
     if (group === "api" && action.includes("/commits"))
       return ok([commits.map((sha) => ({ sha }))]);
     if (group === "run" && action === "view") return ok(LOG);
-    if (group === "run" && action === "list")
+    if (group === "api" && action.includes("/compare/"))
+      return laterCommits === null
+        ? { status: 1, stderr: "404", stdout: "" }
+        : ok({ commits: laterCommits.map((sha) => ({ sha })) });
+    if (group === "run" && action === "list") {
+      if (laterCommits && !args.includes(laterCommits.at(-1))) return ok([]);
       return ok(devRuns[Math.min(counters.dev++, devRuns.length - 1)]);
+    }
     if (group === "api" && action.includes("/issues/"))
       return ok([issueComments]);
     if (
@@ -491,6 +498,19 @@ test("waitForDev waits for completion", () => {
     }
   );
   assert.equal(result.state, "pass");
+});
+
+test("waitForDev uses the first later dev commit when a queued PR has no run of its own", () => {
+  const later = "c".repeat(40);
+  const { gh, calls } = fakeGh({ laterCommits: [later] });
+  const result = waitForDev(
+    gh,
+    { pollSeconds: 10, repo: REPO, waitMinutes: 5 },
+    MERGE_SHA,
+    { now: () => 0, wait: () => undefined }
+  );
+  assert.equal(result.state, "pass");
+  assert.ok(calls.some((args) => args.includes(later)));
 });
 
 test("cleanWorktree removes only in a linked, clean worktree", () => {
@@ -981,4 +1001,28 @@ test("nothing is recorded for a dry run or a blocked merge", () => {
   const blocked = harness({}, { land: () => EXIT.BLOCKED });
   blocked.code(["7"]);
   assert.equal(blocked.posts.length, 0);
+});
+
+test("a PR still in the merge queue stops with QUEUED: no record, no dev wait, no clean", () => {
+  let cleaned = false;
+  const h = harness(
+    {},
+    {
+      cleaner: () => {
+        cleaned = true;
+        return { removed: [], why: "" };
+      },
+      land: (_a, deps) => {
+        deps.log(
+          "Verdict\nGate: PASS (review-gate exit 0)\nQUEUED: the PR is still in the merge queue after 9 min"
+        );
+        return EXIT.WAIT;
+      },
+    }
+  );
+  assert.equal(h.code(["7"]), EXIT.WAIT);
+  assert.ok(has(h.out, "[merge] QUEUED"));
+  assert.ok(has(h.out, "outcome=queued"));
+  assert.equal(h.posts.length, 0);
+  assert.equal(cleaned, false);
 });

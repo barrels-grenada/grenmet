@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthUpdateRoleAssignment.js";
 
 /**
- * @description Update a user-role assignment (within active user.manage scope).
+ * @description Update a user-role assignment (within active user.roles.assign scope).
  * @summary Update role assignment
  * {@link /api/v1/auth/role-assignments/:assignment_id}
  */

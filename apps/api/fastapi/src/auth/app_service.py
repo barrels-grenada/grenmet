@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import modern_service, otp, placeholders, service, usernames
+from src.auth import modern_service, otp, placeholders, service, terms, usernames
 from src.auth.account_security import (
     record_factor_failure,
     record_security,
@@ -29,6 +29,7 @@ from src.auth.account_security import (
 )
 from src.auth.app_schemas import (
     AccountAppPublic,
+    AccountEmailCodeStart,
     AppEmailCodeStart,
     AppEmailCodeVerify,
     AppHandoffCode,
@@ -561,7 +562,13 @@ async def revoke_access_material(session: AsyncSession, user: User) -> None:
     and revokes the API keys the account created. Shared by the squatting retirement
     and by sign-in setup confirmation (#984). Callers decide about the password,
     the authenticator and the recovery codes; this helper leaves them alone.
+
+    Lock order for every auth path: account, then credential, then session. The
+    account lock comes first here (a no-op when the caller holds it), so a passkey
+    ceremony that locks the account before the credential and session cannot
+    deadlock with this delete (#3357).
     """
+    await session.execute(select(User.id).where(User.id == user.id).with_for_update())
     user.known_device_keys = []
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
     await session.execute(
@@ -593,14 +600,37 @@ async def _code_request_allowed(client_ip: str | None, mailbox_key: str) -> bool
     return await email_code_send_limit.allow(mailbox_key)
 
 
+class OwnPagesSignInRetiredError(AppException):
+    """410: a phone app's own email-code sign-in was removed (ADR-0086 step 5)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This sign-in has moved. Update the app and sign in with your Barrels account.",
+            410,
+        )
+
+
+def _require_own_pages_sign_in(app: AppDefinition) -> None:
+    """Refuse a phone app's own email-code routes once the setting is off.
+
+    Public clients now sign in through the handoff (ADR-0086). Checked before the
+    method, the limits and the code store, so a refused call sends no mail, spends no
+    code and never says whether an address exists. Confidential apps are untouched.
+    """
+    if app.public_client and not auth_settings.PUBLIC_CLIENT_EMAIL_CODE_ENABLED:
+        raise OwnPagesSignInRetiredError()
+
+
 async def email_code_start(
     *,
     session: AsyncSession,
     app: AppDefinition,
     body: AppEmailCodeStart,
     client_ip: str | None = None,
+    agreement: terms.Agreement | None = None,
 ) -> Message:
     """Send a code. New addresses get an account only after verifying it."""
+    _require_own_pages_sign_in(app)
     require_method(app, "email_code")
     email = str(body.email).lower()
     # Past any limit the reply is the same generic one as for an unknown address,
@@ -620,6 +650,20 @@ async def email_code_start(
         extra={
             "first_name": (body.first_name or "").strip()[:100],
             "last_name": (body.last_name or "").strip()[:100],
+            # What the person agreed to on the button (#3419); read again when the
+            # code creates the account.
+            **(
+                {
+                    "terms_version": (agreement.terms_version or "")
+                    if agreement.is_given()
+                    else "",
+                    "privacy_version": (agreement.privacy_version or "")
+                    if agreement.is_given()
+                    else "",
+                }
+                if agreement
+                else {}
+            ),
         },
     )
     await session.commit()
@@ -645,9 +689,15 @@ async def email_code_verify(
     app: AppDefinition,
     body: AppEmailCodeVerify,
 ) -> SessionLoginResponse:
+    _require_own_pages_sign_in(app)
     require_method(app, "email_code")
     email = str(body.email).lower()
     challenge = await _verify_sign_in_code(session, app, email, body.code)
+    agreement = terms.Agreement(
+        challenge.data.get("terms_version") or None,
+        challenge.data.get("privacy_version") or None,
+    )
+    created = False
     user = await service.get_user_by_email(session=session, email=email)
     if user is None:
         if not app.self_signup:
@@ -663,10 +713,14 @@ async def email_code_verify(
             first_name=challenge.data.get("first_name") or None,
             last_name=challenge.data.get("last_name") or None,
         )
+        created = True
     if not user.is_active:
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
     await _retire_unverified_password(session, user)
     await _require_totp(session, user, body.totp_code)
+    # Only now is the sign-in complete (second factor passed): record the agreement
+    # the form sent, if any (#3444). Same helper as the account's own sign-up.
+    await terms.record_given(session, user.id, agreement, created=created)
     await session.delete(challenge)
     if user.email_verified_at is None:
         user.email_verified_at = utc_now()
@@ -1007,6 +1061,24 @@ async def _staff_app_request(
     raise AppException(STAFF_REQUEST_PENDING, 403)
 
 
+def _public_client_binding(app: AppDefinition, body: AppHandoffStart) -> dict[str, str]:
+    """What a public client's code is bound to (ADR-0086): redirect URI and challenge.
+
+    The redirect URI must be one the registry holds, compared exactly, and the
+    challenge must be S256 (the schema refuses any other method).
+    """
+    if body.code_challenge is None or body.code_challenge_method != "S256":
+        raise AppException("This app signs in with PKCE (S256).", 400)
+    if body.redirect_uri is None or body.redirect_uri not in app.redirect_uris:
+        raise AppException("That return address is not registered for this app.", 400)
+    return {"code_challenge": body.code_challenge, "redirect_uri": body.redirect_uri}
+
+
+def _pkce_challenge(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
 async def handoff_start(
     *, session: AsyncSession, app: AppDefinition, body: AppHandoffStart
 ) -> AppHandoffCode:
@@ -1016,6 +1088,9 @@ async def handoff_start(
     session) may start a handoff, so no app session can mint access to another.
     """
     _require_sso(app)
+    pkce: dict[str, str] = {}
+    if app.public_client:
+        pkce = _public_client_binding(app, body)
     account, user = await _account_session_user(session, body.session_token)
     join_on_redeem = False
     if app.scope == "staff":
@@ -1063,11 +1138,14 @@ async def handoff_start(
             "state": modern_service.digest(body.state),
             "source_session_id": str(account.id),
             **({"join": True} if join_on_redeem else {}),
+            **pkce,
         },
         minutes=HANDOFF_TTL_MINUTES,
     )
     await session.commit()
-    return AppHandoffCode(code=code, callback_url=app.callback_url)
+    return AppHandoffCode(
+        code=code, callback_url=pkce.get("redirect_uri", app.callback_url)
+    )
 
 
 async def handoff_redeem(
@@ -1081,7 +1159,13 @@ async def handoff_redeem(
     from src.dependencies import OWN_ACCOUNT_APPS
 
     _require_sso(app)
-    if not secrets.compare_digest(
+    if app.public_client:
+        # No secret to present: the verifier proves this is the app that started
+        # the sign-in. Missing is refused before the code is touched, like a wrong
+        # secret, so a stranger can't spend it; a wrong one spends it below.
+        if body.code_verifier is None or body.redirect_uri is None:
+            raise AppException(HANDOFF_EXPIRED, 400)
+    elif body.client_secret is None or not secrets.compare_digest(
         body.client_secret.encode(), app.client_secret.encode()
     ):
         raise AppException("Unknown app credentials", 401)
@@ -1095,6 +1179,22 @@ async def handoff_redeem(
     matches = data.get("app") == app.key and secrets.compare_digest(
         str(data.get("state", "")), modern_service.digest(body.state)
     )
+    if not app.public_client and "code_challenge" in data:
+        # A code issued to a public client never redeems with a secret alone, even
+        # if the registry has since made this app confidential.
+        matches = False
+    if app.public_client and matches:
+        matches = (
+            body.code_verifier is not None
+            and body.redirect_uri is not None
+            and secrets.compare_digest(
+                str(data.get("code_challenge", "")).encode(),
+                _pkce_challenge(body.code_verifier).encode(),
+            )
+            and secrets.compare_digest(
+                str(data.get("redirect_uri", "")).encode(), body.redirect_uri.encode()
+            )
+        )
     if not matches or user_id is None:
         raise AppException(HANDOFF_EXPIRED, 400)
     user = await service.get_user_by_id(session=session, user_id=user_id)
@@ -1167,10 +1267,14 @@ def _account() -> AppDefinition:
 
 
 async def account_email_code_start(
-    *, session: AsyncSession, body: AppEmailCodeStart, client_ip: str | None = None
+    *, session: AsyncSession, body: AccountEmailCodeStart, client_ip: str | None = None
 ) -> Message:
     return await email_code_start(
-        session=session, app=_account(), body=body, client_ip=client_ip
+        session=session,
+        app=_account(),
+        body=body,
+        client_ip=client_ip,
+        agreement=terms.Agreement(body.terms_version, body.privacy_version),
     )
 
 
@@ -1181,20 +1285,31 @@ async def account_email_code_verify(
     account = _account()
     email = str(body.email).lower()
     challenge = await _verify_sign_in_code(session, account, email, body.code)
+    agreement = terms.Agreement(
+        challenge.data.get("terms_version") or None,
+        challenge.data.get("privacy_version") or None,
+    )
     user = await service.get_user_by_email(session=session, email=email)
+    created = False
     if user is None:
         if not account.self_signup:
             raise AppException("Registration is currently closed", 403)
+        # The code is still unspent when this refuses (#3419): no account, no
+        # spent code, and the person can agree and try again.
+        terms.require_given(agreement)
         user = await _create_member(
             session,
             email=email,
             first_name=challenge.data.get("first_name") or None,
             last_name=challenge.data.get("last_name") or None,
         )
+        created = True
     if not user.is_active:
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
     await _retire_unverified_password(session, user)
     await _require_totp(session, user, body.totp_code)
+    # Only now is the sign-in complete (second factor passed): record the agreement.
+    await terms.record_given(session, user.id, agreement, created=created)
     await session.delete(challenge)
     if user.email_verified_at is None:
         user.email_verified_at = utc_now()

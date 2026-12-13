@@ -26,6 +26,9 @@ const OTHER = "user-other";
 const ID = "11111111-1111-4111-8111-111111111111";
 
 const REVIEWER = {
+  data: { is_superuser: false, permission_keys: ["eregister.bufr.override"] },
+};
+const QC_ONLY = {
   data: { is_superuser: false, permission_keys: ["eregister.qc"] },
 };
 const SENDER_ONLY = {
@@ -137,7 +140,7 @@ describe("BufrCheck", () => {
     expect(screen.getByRole("status")).toHaveTextContent(MISMATCH);
   });
 
-  it("offers the override to a QC reviewer who is not the observer", () => {
+  it("offers the override to an override key holder who is not the observer", () => {
     render(
       <BufrCheck
         observation={observation({})}
@@ -160,7 +163,7 @@ describe("BufrCheck", () => {
     expect(screen.getByRole("button", { name: ACTION })).toBeInTheDocument();
   });
 
-  it("hides it from the observer, even with QC", () => {
+  it("hides it from the observer, even with the override key", () => {
     render(
       <BufrCheck
         observation={observation({ actor_id: ME })}
@@ -171,7 +174,19 @@ describe("BufrCheck", () => {
     expect(screen.queryByRole("button", { name: ACTION })).toBeNull();
   });
 
-  it("hides it from staff without the QC permission", () => {
+  it("hides it from QC without the override key (#3424)", () => {
+    mocks.access.mockReturnValue(QC_ONLY);
+    render(
+      <BufrCheck
+        observation={observation({})}
+        onOverridden={vi.fn()}
+        userId={ME}
+      />
+    );
+    expect(screen.queryByRole("button", { name: ACTION })).toBeNull();
+  });
+
+  it("hides it from staff without the override key", () => {
     mocks.access.mockReturnValue(SENDER_ONLY);
     render(
       <BufrCheck

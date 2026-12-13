@@ -3,7 +3,7 @@ close or reopen, verify an action. Each route needs its own key; default bundles
 keep every holder of the old key."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
 
 import httpx
@@ -131,7 +131,7 @@ async def test_closing_and_verifying_need_their_own_keys(
         json={
             "title": "Repair",
             "owner_user_id": str(crew.people["old"].id),
-            "due_date": (date.today() + timedelta(days=30)).isoformat(),
+            "due_date": (datetime.now(UTC).date() + timedelta(days=30)).isoformat(),
         },
     )
     assert action.status_code == 201, action.text

@@ -93,7 +93,8 @@ def test_batch_preserves_editions_deduplicates_bytes_and_is_repeatable(
                 "SELECT observed_at,nominal_time,coverage,source_metadata FROM archive_editions LIMIT 1"
             )
         ).one()
-        assert edition.observed_at is None and edition.nominal_time is not None
+        assert edition.observed_at is None
+        assert edition.nominal_time is not None
         assert edition.coverage is None
         assert edition.source_metadata["product_key"] == "old-key"
         assert (

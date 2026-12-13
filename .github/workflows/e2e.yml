@@ -41,7 +41,7 @@ jobs:
     outputs:
       journeys: ${{ steps.select.outputs.journeys }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
@@ -134,7 +134,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Redis and PDF system libraries
         # Redis comes from the runner's package archive, not a service container:
@@ -205,8 +205,9 @@ jobs:
 
       - name: Start the API
         env:
-          # The gate scanner app (served on :3064, below) calls the API from the browser.
-          BACKEND_CORS_ORIGINS: http://localhost:3064
+          # The gate scanner app (served on :3064, below) and the Janitor app (its dev
+          # server on :3061, Today journey) call the API from the browser.
+          BACKEND_CORS_ORIGINS: http://localhost:3064,http://localhost:3061
         run: |
           nohup bash scripts/verification/e2e-api.sh serve > "$RUNNER_TEMP/api.log" 2>&1 &
           for attempt in $(seq 1 60); do
@@ -266,31 +267,85 @@ jobs:
         id: ready
         run: echo "The API, the builds and the browser are in place"
 
+      # Which apps' journeys this run needs (#3067, scripts/ci/select-journeys.mjs).
+      # A pull request runs only the `@smoke` journeys of the apps its diff can
+      # affect (the same app mapping as the image selection); every other event
+      # runs every app's whole set. An error here selects every app.
+      - name: Select the journeys
+        id: journeys
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        # bash with pipefail: a failed file list must fail the step, not select nothing.
+        shell: bash
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' \
+              | node scripts/ci/select-journeys.mjs
+          else
+            : | node scripts/ci/select-journeys.mjs
+          fi
+
       # One step per app, each run even when an earlier journey failed (but not
       # when the set-up above did), so one run reports every broken journey.
-      # Playwright starts and stops each app.
+      # Playwright starts and stops each app. SMOKE_ARGS narrows a pull request
+      # to the journeys tagged `@smoke`; an app with none passes (--pass-with-no-tests)
+      # instead of failing the pull request with "No tests found".
       - name: Journeys - auth (sign-in)
-        run: pnpm --filter @barrelsgd/web-auth run test:e2e
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',auth,') }}
+        env:
+          SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
+        run: pnpm --filter @barrelsgd/web-auth run test:e2e $SMOKE_ARGS
 
       - name: Journeys - bookings (book and manage)
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: pnpm --filter @barrelsgd/web-bookings run test:e2e
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',bookings,') }}
+        env:
+          SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
+        run: pnpm --filter @barrelsgd/web-bookings run test:e2e $SMOKE_ARGS
 
       - name: Journeys - cap (desk caching)
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: pnpm --filter @barrelsgd/web-cap run test:e2e
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',cap,') }}
+        env:
+          SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
+        run: pnpm --filter @barrelsgd/web-cap run test:e2e $SMOKE_ARGS
 
       - name: Journeys - gaa-admin (sign-in redirect)
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: pnpm --filter @barrelsgd/web-gaa-admin run test:e2e
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',gaa-admin,') }}
+        env:
+          SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
+        run: pnpm --filter @barrelsgd/web-gaa-admin run test:e2e $SMOKE_ARGS
 
       - name: Journeys - gms (public pages)
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: pnpm --filter @barrelsgd/web-gms run test:e2e
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',gms,') }}
+        env:
+          SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
+        run: pnpm --filter @barrelsgd/web-gms run test:e2e $SMOKE_ARGS
 
       - name: Journeys - events scanner (scan twice)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',printix,') }}
+        env:
+          SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
+        run: pnpm --filter @barrelsgd/pwa-printix run test:e2e $SMOKE_ARGS
+
+      - name: Journeys - salesbus (driver's day)
+        # Never ran before #3067. The API is answered by the test, so it needs no stack.
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(format(',{0},', steps.journeys.outputs.apps), ',salesbus,') }}
+        env:
+          SMOKE_ARGS: ${{ steps.journeys.outputs.smoke == 'true' && '--grep @smoke --pass-with-no-tests' || '' }}
+        run: pnpm --filter @barrelsgd/pwa-salesbus run test:e2e $SMOKE_ARGS
+
+      - name: Journeys - account (profile name)
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: pnpm --filter @barrelsgd/pwa-printix run test:e2e
+        run: pnpm exec playwright test -c tests/journeys/account/playwright.config.ts
+
+      - name: Journeys - janitor (Today)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        # The app has no production preview (static export), so Playwright starts
+        # its dev server. The seeded cleaner and shift: scripts/seed_e2e_janitor.py.
+        env:
+          E2E_WEB_SERVER: dev
+        run: pnpm exec playwright test -c tests/journeys/janitor/playwright.config.ts
 
       # UI smoke (#2760): the pages a pull request touches, opened in a real
       # browser at phone and desktop width, light and dark, against the build

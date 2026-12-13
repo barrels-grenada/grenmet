@@ -19,7 +19,6 @@ class ContactConsentPublic(BaseModel):
 class ContactConsentSet(BaseModel):
     purpose: ConsentPurpose
     granted: bool
-    source: str = Field(default="manual", min_length=1, max_length=40)
 
 
 class ContactConsentHistoryPublic(BaseModel):

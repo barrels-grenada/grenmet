@@ -1,4 +1,11 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import {
+  isStagingDomain,
+  SIGNED_IN_ARTIFACTS,
+  signedInSpecMatchers,
+} from "./journey-policy";
 import { parseNetworkProfile } from "./network-profile";
 import type { StagingOptions } from "./staging";
 
@@ -10,6 +17,13 @@ function basicAuth(): { username: string; password: string } | undefined {
   return { username: value.slice(0, index), password: value.slice(index + 1) };
 }
 
+/** The Cloudflare Access service token for the Events site; unset sends nothing. */
+function cloudflareAccess(): StagingOptions["cloudflareAccess"] {
+  const clientId = process.env.CF_ACCESS_CLIENT_ID;
+  const clientSecret = process.env.CF_ACCESS_CLIENT_SECRET;
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+
 function account(): StagingOptions["account"] {
   const email = process.env.STAGING_E2E_EMAIL;
   const password = process.env.STAGING_E2E_PASSWORD;
@@ -18,17 +32,24 @@ function account(): StagingOptions["account"] {
   return email && password ? { email, password, totpSecret } : undefined;
 }
 
+/** The admin console test account (#2902); unset until the owner adds the secrets. */
+function adminAccount(): StagingOptions["adminAccount"] {
+  const email = process.env.STAGING_ADMIN_EMAIL;
+  const password = process.env.STAGING_ADMIN_PASSWORD;
+  const totpSecret = process.env.STAGING_ADMIN_TOTP_SECRET || undefined;
+  return email && password ? { email, password, totpSecret } : undefined;
+}
+
 function printixRehearsal(): StagingOptions["printixRehearsal"] {
-  const emailCodeFile = process.env.PRINTIX_EMAIL_CODE_FILE;
   const totpFile = process.env.PRINTIX_TOTP_FILE;
-  if (process.env.PRINTIX_REHEARSAL !== "1" || !emailCodeFile || !totpFile) {
+  if (process.env.PRINTIX_REHEARSAL !== "1" || !totpFile) {
     return undefined;
   }
   const secondGateBrowser =
     process.env.PRINTIX_SECOND_GATE_BROWSER === "chromium"
       ? "chromium"
       : "webkit";
-  return { emailCodeFile, totpFile, secondGateBrowser };
+  return { totpFile, secondGateBrowser };
 }
 
 const productionOnly = process.env.SITE_SMOKE === "production";
@@ -49,6 +70,28 @@ const SKIP_LOCALLY = productionOnly ? undefined : PRODUCTION_SITE;
 const networkProfile = parseNetworkProfile(process.env.NETWORK_PROFILE);
 
 const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
+// Refuse before any journey runs: these tests sign in with real test accounts.
+if (!isStagingDomain(stagingDomain)) {
+  throw new Error(
+    `STAGING_DOMAIN must be staging.barrels.gd or a subdomain of it, not "${stagingDomain}"`
+  );
+}
+
+/**
+ * Signed-in specs, decided by their own source (journey-policy.ts). The
+ * scripts run from the repository root, so the spec folder is taken from there
+ * (the config loads as CommonJS, where import.meta is not available).
+ */
+const SPEC_DIR = join(process.cwd(), "tests/staging");
+const SPEC_FILE = /\.spec\.(?:ts|mts|js|mjs)$/u;
+const signedInSpecs = signedInSpecMatchers(
+  readdirSync(SPEC_DIR, { recursive: true, encoding: "utf8" })
+    .filter((name) => SPEC_FILE.test(name))
+    .map((name) => ({
+      name,
+      source: readFileSync(join(SPEC_DIR, name), "utf8"),
+    }))
+);
 
 /**
  * Journeys against the deployed staging stack (owner decision, 11 Nov 2026):
@@ -87,9 +130,11 @@ export default defineConfig<StagingOptions>({
   forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
+    adminAccount: adminAccount(),
     requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
     stagingDomain,
     basicAuth: basicAuth(),
+    cloudflareAccess: cloudflareAccess(),
     printixRehearsal: printixRehearsal(),
     // The privacy prompt (#2703) has its own tests. These journeys start with
     // the choice already made for every staging site (the staging cookie of
@@ -138,12 +183,23 @@ export default defineConfig<StagingOptions>({
           },
         ]
       : [
-          { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+          {
+            name: "desktop",
+            use: { ...devices["Desktop Chrome"] },
+            testIgnore: signedInSpecs,
+          },
           {
             name: "phone",
             use: { ...devices["Pixel 7"] },
             // Layout on a phone matters for the public site only.
             testMatch: /public\.spec\.ts/u,
+          },
+          {
+            // Every spec that signs in: no traces, screenshots or video (they
+            // would capture passwords, codes and page content on failure).
+            name: "signed-in",
+            use: { ...devices["Desktop Chrome"], ...SIGNED_IN_ARTIFACTS },
+            testMatch: signedInSpecs,
           },
         ],
 });

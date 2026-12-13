@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-20
+**Last updated:** 2026-12-12
 
 Everything agents (Claude Code, Codex and scheduled routines) and the people who
 direct them need beyond the root `AGENTS.md`.
@@ -17,6 +17,12 @@ direct them need beyond the root `AGENTS.md`.
 | [primitives.md](primitives.md) | Reuse shared helpers before writing new ones. |
 | [engineering-principles.md](engineering-principles.md) | Choose between options, with the gate behind each principle. |
 | [routines.md](routines.md) | Run or edit unattended agent routines and their shared rules. |
+| [review-worker.md](review-worker.md) | See what runs on a schedule and where, and run or recover the advisory review worker. |
+| [advisory-audit.md](advisory-audit.md) | Read the standing advisory auditor's timers, checks and issue publishing. |
+| [code-conventions.md](code-conventions.md) | Follow frontend, backend, error and telemetry conventions. |
+| [skill-standard.md](skill-standard.md) | Write or change a skill to the repository standard. |
+| [worktree-cleanup.md](worktree-cleanup.md) | Remove finished worktrees safely, and see which cleanup is automatic. |
+| [where-to-look.md](where-to-look.md) | Find the doc for anything not listed here. |
 | [run-records.md](run-records.md) | Record and measure every agent run. |
 | [benchmarks/](benchmarks/README.md) | Compare agents on twenty-five fixed tasks, including whether they follow AGENTS.md, and replay merged issues before and after a harness change. |
 | [journal.md](journal.md) | See what each phase of the factory taught. |

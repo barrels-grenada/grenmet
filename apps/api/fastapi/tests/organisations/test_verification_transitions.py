@@ -69,7 +69,7 @@ def test_move_from_every_state_keeps_verified_at_in_step(
 
 
 def test_approve_needs_the_time_it_was_approved() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Approving needs the time it was approved"):
         vt.move_verification(_org(_P), "approve")
 
 

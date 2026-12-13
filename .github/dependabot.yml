@@ -7,11 +7,31 @@ version: 2
 # target-branch and open against main; the dependabot-retarget workflow moves them
 # to dev (docs/operations/release-runbook.md → Dependabot pull requests).
 #
-# groups: collapse routine minor/patch bumps into one PR per ecosystem. Majors stay
-# ungrouped so each gets its own review — they are the ones that break things.
+# Weekly rhythm (owner decision, 11 Dec 2026): every version-update entry runs Monday
+# 06:00 Grenada time. Routine minor/patch bumps collapse into one grouped PR per
+# ecosystem (github-actions, uv, npm). Docker and Docker Compose entries share one
+# multi-ecosystem group, "docker-images", so base-image digest bumps open ONE PR a
+# week instead of one per Dockerfile. Majors of npm, uv and GitHub
+# Actions stay ungrouped so each gets its own review (kubb 6, motion 15 and similar).
+# Docker image majors that the ignore holds below allow DO ride in the weekly
+# docker-images pull request (its group has no update-types filter, because digest
+# bumps are not semver).
+# Security updates are separate: they ignore schedule, groups and the limits below,
+# and open straight away (docs/operations/release-runbook.md → Dependabot pull requests).
 #
 # ignore: pins that are deliberate and must not be bumped by a bot. Each carries the
 # reason and the condition for lifting it.
+multi-ecosystem-groups:
+  docker-images:
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Grenada
+    target-branch: dev
+    commit-message:
+      prefix: ⬆
+
 updates:
   # GitHub Actions
   - package-ecosystem: github-actions
@@ -24,6 +44,9 @@ updates:
     open-pull-requests-limit: 2
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Grenada
     commit-message:
       prefix: ⬆
     groups:
@@ -38,8 +61,12 @@ updates:
   - package-ecosystem: uv
     directory: /
     target-branch: dev
+    open-pull-requests-limit: 5
     schedule:
-      interval: daily
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Grenada
     commit-message:
       prefix: ⬆
     groups:
@@ -85,11 +112,9 @@ updates:
   # Docker (API)
   - package-ecosystem: docker
     directory: /apps/api/fastapi
-    target-branch: dev
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
     ignore:
       # The interpreter is standardized on 3.14 across the uv workspace (root
       # pyproject.toml, .python-version, uv.lock). A bot bump here would silently
@@ -108,11 +133,9 @@ updates:
   - package-ecosystem: docker
     directories:
       - /apps/web/*
-    target-branch: dev
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
     ignore:
       # Node stays on 24. Node 26 is held until #1437 (toolchain upgrades) lands,
       # which replaces Corepack first. Digest and minor refreshes of node:24-alpine
@@ -127,12 +150,9 @@ updates:
   # Docker (weather collectors image — same Python as the API)
   - package-ecosystem: docker
     directory: /infra/weather
-    target-branch: dev
-    open-pull-requests-limit: 2
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
     ignore:
       # Standardized on the uv workspace interpreter; see the API image above.
       - dependency-name: python
@@ -147,12 +167,9 @@ updates:
   # Docker (devcontainer image)
   - package-ecosystem: docker
     directory: /.devcontainer
-    target-branch: dev
-    open-pull-requests-limit: 2
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
     ignore:
       # Same Node hold as the web images (#1437).
       - dependency-name: node
@@ -169,12 +186,9 @@ updates:
       - /surface
       - /surface/api
       - /surface/nginx
-    target-branch: dev
-    open-pull-requests-limit: 2
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
     ignore:
       - dependency-name: python
         update-types:
@@ -197,12 +211,9 @@ updates:
   # (Elasticsearch 8, Loki 2, Prometheus 2, Traefik v2): no major bumps by bot.
   - package-ecosystem: docker-compose
     directory: /wis2box
-    target-branch: dev
-    open-pull-requests-limit: 2
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
     ignore:
       - dependency-name: "*"
         update-types:
@@ -214,12 +225,9 @@ updates:
       - /infra/weather
       - /surface
       - /scripts/verification
-    target-branch: dev
-    open-pull-requests-limit: 2
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
     ignore:
       # PostgreSQL majors are planned by hand (#2650, #2588).
       - dependency-name: postgres
@@ -243,6 +251,9 @@ updates:
     open-pull-requests-limit: 2
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Grenada
     commit-message:
       prefix: ⬆
 
@@ -253,17 +264,18 @@ updates:
     open-pull-requests-limit: 2
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Grenada
     commit-message:
       prefix: ⬆
 
   # Docker Compose (API)
   - package-ecosystem: docker-compose
     directory: /apps/api/fastapi
-    target-branch: dev
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
 
   # SURFACE's pip-compiled requirements (vendored). Version updates are off
   # (limit 0): the file is regenerated when upstream is reconciled (VENDORED.md).
@@ -273,6 +285,9 @@ updates:
     target-branch: dev
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Grenada
     open-pull-requests-limit: 0
     commit-message:
       prefix: ⬆
@@ -280,19 +295,21 @@ updates:
   # Docker Compose (infra — postgres, traefik, adminer)
   - package-ecosystem: docker-compose
     directory: /infra/docker
-    target-branch: dev
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: ⬆
+    multi-ecosystem-group: docker-images
+    patterns:
+      - "*"
 
   # pnpm (monorepo root — covers all workspace packages: apps/web/*, packages/*)
   # Dependabot uses the "npm" ecosystem for pnpm; it detects pnpm-lock.yaml automatically.
   - package-ecosystem: npm
     directory: /
     target-branch: dev
+    open-pull-requests-limit: 5
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Grenada
     commit-message:
       prefix: ⬆
     ignore:
@@ -324,6 +341,10 @@ updates:
       npm-minor-patch:
         patterns:
           - "*"
+        # Biome and Ultracite move with their config and fixes (#2716): own pull request.
+        exclude-patterns:
+          - "@biomejs/*"
+          - ultracite
         update-types:
           - minor
           - patch

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09 (needs-shaping, idea and tracking added with the backlog refinement)
+**Last updated:** 2026-12-12
 
 The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
 
@@ -34,14 +34,49 @@ returns anything below `write` (`none`, `read` or `triage`). Bot pull requests (
 | `tracking`                               | A tracker (epic) that groups other issues as sub-issues; nothing to build or decide on it directly |
 | `friction`                               | Something an agent worked around; filed by the `file-friction` skill     |
 | `agent-claimed`                          | An agent is working on it now; others skip it (see `routines.md`)        |
-| `risk:low`, `risk:standard`, `risk:high` | PR risk tier from `scripts/guardrails/risk-tier.mjs`, set by the Labeler workflow on every PR push (never by hand); high needs a clean `security-reviewer` pass (cross-family review is advisory); an enforcement-file PR goes to the owner to merge |
-| `flaky` | A browser or API test that passed only after a retry; one issue per test, from `scripts/testing/flaky-report.mjs` (ADR-0081 step 7) |
+| `risk:low`, `risk:standard`, `risk:high` | PR risk tier computed by `scripts/guardrails/risk-tier.mjs` and applied by `pr-open.mjs` and the Labeler workflow, never typed by hand; every PR needs a clean `security-reviewer` pass, and `high` names it in the body (cross-family review is advisory); an enforcement-file PR goes to the owner to merge |
+| `flaky` | **Not created yet.** Planned for a browser or API test that passed only after a retry (one issue per test, from `scripts/testing/flaky-report.mjs`, ADR-0081 step 7); create it before the report files issues |
 | `breaking-change`                        | PR intentionally breaks the API contract; lets `api-breaking-changes` pass |
+
+## Sprint and planning labels
+
+The sprint rules are in [scrum.md](../scrum.md). Milestones are sprints only;
+everything else about planning is a label.
+
+| Label | Meaning |
+| --- | --- |
+| `horizon:next` | Not in a sprint yet; likely in the next sprint or two. Ordered at planning |
+| `horizon:later` | Not scheduled; revisit at refinement |
+| `size:S`, `size:M`, `size:L` | Under half a day, about a day, two or three days. Bigger is split. Capacity weights them S = 1, M = 2, L = 4; tracking issues and owner jobs are not counted (`docs/scrum.md`) |
+| `area:web`, `area:api`, `area:docs`, `area:ci`, `area:infra`, `area:security` | One area per ready issue. `area:ci`, `area:infra` and `area:security` are human work or owner-merge |
+| `stretch` | In the sprint but outside the commitment; never blocks the goal |
+| `needs-owner-review` | A visible design change: the owner reviews it on staging before and after the merge |
+| `incident` | A production incident (a release failed or was rolled back); may jump the sprint queue |
+
+The `lane:*` labels (lanes 1 to 5) are retired; the order of work lives in the
+milestone order. Existing `lane:*` labels on old issues are history only.
+
+## Automation and report labels
+
+Set by workflows or routines; do not apply them by hand unless a skill says so.
+
+| Label | Meaning |
+| --- | --- |
+| `staging-smoke` | Staging smoke test results |
+| `ci-health` | Weekly CI health report |
+| `live-contract` | Live API contract check results |
+| `codex-audit` | Automated advisory audit finding; the audit never merges or blocks |
+| `factory-landed` | The open issue that receives factory phone alerts |
+| `ci:full` | On a pull request: run every CI check |
+| `staging-check` | Legacy: merged to `dev`, to be checked in a browser on staging. No longer part of Done (the nightly staging journeys verify staging); see `scrum.md` |
 
 ## Who may apply `ready-for-agent`
 
 - The owner, on any issue.
-- An agent, only on an issue it created itself from a trusted source: a
+- An agent, on an issue not opened by an outsider that is inside the current sprint goal and meets the
+  Definition of Ready in [scrum.md](../scrum.md) (type, one area, size,
+  acceptance check, why). Anything outside the goal needs the owner at planning.
+- An agent, also on an issue it created itself from a trusted source: a
   failure (red CI on `dev`, the staging smoke test), an alert (Sentry,
   security), the roadmap, or friction it hit during its own task. It applies
   the label when it files the issue, with one `area:` label, and builds the

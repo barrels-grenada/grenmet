@@ -119,7 +119,7 @@ def test_subscription_rules() -> None:
         "booking.created"
     ]
     assert events.validate_subscription(["booking.created", "*"]) == ["*"]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Unknown event types: ping"):
         events.validate_subscription(["ping"])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Unknown event types: nope\.nope"):
         events.validate_subscription(["nope.nope"])

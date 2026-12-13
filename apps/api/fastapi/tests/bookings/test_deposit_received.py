@@ -270,7 +270,8 @@ async def test_the_calendar_sequence_does_not_change(
             .execution_options(populate_existing=True)
         )
     )
-    assert len(notes) == 1 and notes[0].staff_note is True
+    assert len(notes) == 1
+    assert notes[0].staff_note is True
 
 
 async def test_a_completed_booking_takes_its_deposit(

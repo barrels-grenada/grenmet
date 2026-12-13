@@ -57,7 +57,7 @@ export function bookingsCreateClosureMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Closes local days for every provider (both ends inclusive, at most a year). The response lists the active bookings inside the closure, first name only, for the studio to follow up. Existing bookings are not cancelled.
+ * @description Closes local days for every provider (both ends inclusive, at most a year). The response lists the active bookings inside the closure, first name only, for the studio to follow up. Existing bookings are not cancelled. A member needs `bookings.closures.create` (owners and admins hold it).
  * @summary Close the business for whole days
  * {@link /api/v1/bookings/org/closures}
  */

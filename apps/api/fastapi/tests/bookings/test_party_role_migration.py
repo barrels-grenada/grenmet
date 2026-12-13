@@ -2,7 +2,7 @@
 
 import os
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from alembic.config import Config
@@ -133,7 +133,7 @@ def test_upgrade_deletes_unlinked_customers_and_their_bookings(before_migration)
         ),
         {"id": customer_id, "o": org},
     )
-    start = datetime(2027, 1, 4, 14, 0)
+    start = datetime(2027, 1, 4, 14, 0, tzinfo=UTC)
     end = start + timedelta(hours=1)
     connection.execute(
         text(

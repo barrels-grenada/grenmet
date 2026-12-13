@@ -87,6 +87,10 @@ ALLOWED: dict[tuple[str, str], str] = {
         "/auth/email-code/verify",
     ): "sign-in: the request carries its own proof (password, code, token or Google state)",
     (
+        "GET",
+        "/auth/terms/current",
+    ): "public and the same for everyone: the Terms and Privacy Notice versions in force",
+    (
         "POST",
         "/auth/google/start",
     ): "sign-in: the request carries its own proof (password, code, token or Google state)",

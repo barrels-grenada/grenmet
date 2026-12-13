@@ -1,7 +1,9 @@
 # account (`@barrelsgd/web-account`)
 
-A person's Barrels account at `account.barrels.gd`: their name, email and profile
-photo, with the security and organisation pages to follow (ADR-0057). Everyone
+A person's Barrels account at `account.barrels.gd` (ADR-0057). Pages under
+`src/app/`: profile (name, email, photo), security, organisations, apps,
+notifications, appearance, access and staff access, bookings, tickets, rewards,
+and account deletion. Everyone
 with a Barrels account signs in here through `auth.barrels.gd`. Port **3018**.
 
 ## Development
@@ -28,7 +30,15 @@ pnpm exec tsc --noEmit -p apps/web/account
 
 ## Deployment
 
-The container image is `barrelsgd-web-account` (see
-[`docs/web/deployment.md`](../../../docs/web/deployment.md)). Compose routes
-`account.<domain>` to port 3018. The production monitor and DNS record are
-separate steps (ADR-0057).
+Two paths, while ADR-0073 phase 4 is in progress:
+
+- **Docker (live origin until the cutover):** the container image is
+  `barrelsgd-web-account` (see
+  [`docs/web/deployment.md`](../../../docs/web/deployment.md)). Compose routes
+  `account.<domain>` to port 3018.
+- **Cloudflare Workers:** `wrangler.jsonc` and `deploy-account-workers.yml`
+  deploy the staging Worker when `staging` moves. The production Worker and the
+  custom domain are owner steps; see
+  [`docs/operations/account-on-workers.md`](../../../docs/operations/account-on-workers.md).
+
+The production monitor and DNS record are separate steps (ADR-0057).

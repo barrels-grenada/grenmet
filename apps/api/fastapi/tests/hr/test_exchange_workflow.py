@@ -123,7 +123,8 @@ async def test_mandatory_agreement_approval_changes_roster_once_and_cancellation
         await action(db_async, manager, request, WorkflowAction.APPROVE)
     await action(db_async, counterpart, request, WorkflowAction.APPROVE)
     await db_async.refresh(request)
-    assert request.counterpart_agreed and request.counterpart_agreed_at
+    assert request.counterpart_agreed
+    assert request.counterpart_agreed_at
     assert request.status == RequestStatus.SUBMITTED
     await action(db_async, manager, request, WorkflowAction.APPROVE)
     await db_async.refresh(request)
@@ -284,11 +285,13 @@ async def test_saturday_night_exchange_keeps_shift_start_date(db_async: AsyncSes
     await action(db_async, counterpart, request, WorkflowAction.APPROVE)
     await action(db_async, manager, request, WorkflowAction.APPROVE)
     await db_async.refresh(rows[1])
-    assert rows[1].shift_code == "N" and rows[1].assignment_date == date(2026, 9, 26)
+    assert rows[1].shift_code == "N"
+    assert rows[1].assignment_date == date(2026, 9, 26)
     start, end = expand_shift(
         rows[1].assignment_date, await db_async.get(ShiftCatalog, "N")
     )
-    assert start.date() == date(2026, 9, 26) and end.date() == date(2026, 9, 27)
+    assert start.date() == date(2026, 9, 26)
+    assert end.date() == date(2026, 9, 27)
 
 
 async def test_actual_timesheet_hours_block_exchange(db_async: AsyncSession):
@@ -335,10 +338,8 @@ async def test_preview_http_requires_real_authenticated_scoped_actor(
         client=async_client, email=requester.email, password="password123"
     )
     response = await async_client.post(path, headers=headers, json=payload)
-    assert (
-        response.status_code == 200
-        and response.headers["content-type"] == "application/pdf"
-    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
     assert response.headers["cache-control"] == "private, no-store"
     assert response.content.startswith(b"%PDF")
 

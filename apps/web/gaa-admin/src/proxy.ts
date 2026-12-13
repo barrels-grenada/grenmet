@@ -1,4 +1,9 @@
 import { startAppSignIn } from "@barrelsgd/auth/server";
+import {
+  contentSecurityPolicyNonceHeaders,
+  generateNonce,
+  noTransformCacheControl,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
@@ -8,7 +13,7 @@ import {
   getSessionCookieName,
 } from "@/lib/auth-config";
 import { capDeskDestination } from "@/lib/cap-desk-paths";
-import { getCapDeskCutoverUrl } from "@/lib/env";
+import { env, getCapDeskCutoverUrl } from "@/lib/env";
 
 /** Request header the proxy sets so server layouts know where to return to. */
 export const RETURN_TO_HEADER = "x-return-to";
@@ -20,7 +25,24 @@ const PUBLIC_PATHS = [
   "/auth/callback",
   "/auth/logout",
   "/auth/logout-all",
+  // Browsers post CSP violation reports here without a session (#3462).
+  "/csp-report",
 ];
+
+/**
+ * Route handlers that set their own caching or redirect: the proxy keeps out
+ * of their Cache-Control. Listed explicitly, never guessed from the path shape.
+ */
+const HANDLER_PATHS: ReadonlySet<string> = new Set(["/csp-report"]);
+
+function isHandlerPath(pathname: string): boolean {
+  return (
+    HANDLER_PATHS.has(pathname) ||
+    pathname === "/api" ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/auth/")
+  );
+}
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(
@@ -28,9 +50,88 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+/**
+ * Routing, and the app's CSP for each request (#2348, NONCE_APPS). Every answer
+ * carries the same nonce, including redirects and rewrites, and no-transform
+ * stops Cloudflare's HTML rewrites (their scripts carry no nonce).
+ */
 export function proxy(request: NextRequest) {
+  const csp = contentSecurityPolicyNonceHeaders({
+    app: "gaa-admin",
+    dsn: env.NEXT_PUBLIC_SENTRY_DSN,
+    environment: env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+    isProduction: env.NODE_ENV === "production",
+    nonce: generateNonce(),
+  });
+  const requestHeaders = new Headers(request.headers);
+  // A client-sent CSP request header must never reach Next or pick the nonce.
+  requestHeaders.delete("content-security-policy");
+  requestHeaders.delete("content-security-policy-report-only");
+  // Next reads the nonce from the request's CSP header (enforcing, or
+  // Report-Only while the app is not enforced) and puts it on its own scripts.
+  const forwarded = csp[0];
+  if (forwarded) {
+    requestHeaders.set(forwarded.key, forwarded.value);
+  }
+  const response = route(request, requestHeaders);
+  // A rewrite answers the API proxy's data (JSON, archive files), not a page:
+  // it keeps its own headers and carries no policy.
+  if (response.headers.has("x-middleware-rewrite")) {
+    return response;
+  }
+  for (const { key, value } of csp) {
+    response.headers.set(key, value);
+  }
+  // Route handlers keep the Cache-Control they set (see isHandlerPath).
+  if (csp.length > 0 && !isHandlerPath(request.nextUrl.pathname)) {
+    response.headers.set(
+      "Cache-Control",
+      noTransformCacheControl(response.headers.get("Cache-Control"))
+    );
+  }
+  return response;
+}
+
+/**
+ * True when Next's router (not a browser navigation) is asking: the `RSC`
+ * header (soft navigation, prefetch) or the `_rsc` query parameter.
+ */
+function isClientFetch(request: NextRequest): boolean {
+  return request.headers.has("rsc") || request.nextUrl.searchParams.has("_rsc");
+}
+
+/**
+ * A client fetch of an address that ends in a redirect to another origin
+ * (auth.barrels.gd, or the CAP desk after the cutover) gets a plain, non-RSC
+ * answer. Next's router then loads the address as a full page, so the
+ * cross-origin hop is a navigation and connect-src never sees it. Same fix as
+ * bookings (#2611); GRENMET-PRODUCTION-1S, #2348.
+ */
+function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
+  const crossOrigin =
+    (path === "/signin" &&
+      request.nextUrl.searchParams.get("sign_in") !== "expired") ||
+    path === "/auth/start" ||
+    capDeskDestination(path, getCapDeskCutoverUrl()) !== null;
+  if (!(crossOrigin && isClientFetch(request))) {
+    return null;
+  }
+  return new NextResponse("Load this address as a full page.", {
+    status: 200,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "text/plain; charset=utf-8",
+    },
+  });
+}
+
+function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   const { pathname, search } = request.nextUrl;
   const path = pathname === "" ? "/" : pathname;
+  const fullPage = fullPageOnly(request, path);
+  if (fullPage) {
+    return fullPage;
+  }
   const desk = capDeskDestination(path, getCapDeskCutoverUrl());
   if (desk) {
     desk.search = search;
@@ -63,13 +164,13 @@ export function proxy(request: NextRequest) {
   // did not finish" instead of redirecting again (that would loop).
   if (path === "/signin") {
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
-      return NextResponse.next();
+      return NextResponse.next({ request: { headers: requestHeaders } });
     }
     return startAppSignIn(getAuthConfig(), request);
   }
 
   if (isPublicPath(path)) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   if (!sessionToken) {
@@ -81,9 +182,8 @@ export function proxy(request: NextRequest) {
   // The layout cannot see the address. When the session turns out to be over
   // (absolute lifetime or idle timeout, #2915) it sends the person to sign in
   // and back to this page, using this header.
-  const forwarded = new Headers(request.headers);
-  forwarded.set(RETURN_TO_HEADER, `${path}${search}`);
-  return NextResponse.next({ request: { headers: forwarded } });
+  requestHeaders.set(RETURN_TO_HEADER, `${path}${search}`);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 /**

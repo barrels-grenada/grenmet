@@ -393,8 +393,8 @@ async def test_the_agenda_shows_when_each_request_expires(
 
 
 def test_expiry_is_the_start_when_there_is_no_window_or_it_ends_later() -> None:
-    start = datetime(2027, 1, 4, 14, 0)
-    made = datetime(2027, 1, 4, 9, 0)
+    start = datetime(2027, 1, 4, 14, 0, tzinfo=UTC)
+    made = datetime(2027, 1, 4, 9, 0, tzinfo=UTC)
     booking = Booking(
         status=BookingStatus.PENDING.value, starts_at=start, created_at=made
     )

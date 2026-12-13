@@ -16,8 +16,16 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from src import idempotency
+from src.auth.models import User
 from src.auth.policy import require_permission
-from src.dependencies import AdminUser, CurrentUser, SessionDep, StepUpAdminUser
+from src.dependencies import (
+    CurrentUser,
+    SessionDep,
+    StepUpAdminUser,
+    TokenDep,
+    require_global_permission,
+    require_global_permission_step_up,
+)
 from src.feature_flags.dependencies import require_org_flag
 from src.feature_flags.keys import PAYMENTS_STRIPE_CONNECT
 from src.models import ApiError
@@ -31,14 +39,12 @@ from src.openapi_responses import (
 )
 from src.organisations.dependencies import (
     OrgContext,
-    require_org_app,
     require_org_permission,
 )
-from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
 from src.rate_limit import account_address, limiter, remember_account
 
-from . import merchant_accounts, schemas, service
+from . import confirmation, merchant_accounts, schemas, service
 from .connect import accounts as connect_accounts
 from .connect import disputes as connect_disputes
 from .connect import webhook as connect_webhook
@@ -50,15 +56,42 @@ MerchantProvider = Literal["wipay"]
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
-# Organisation routes require the "payments" entitlement (org.organisation_app).
-PaymentsOrgAdmin = Annotated[
-    OrgContext, Depends(require_org_app("payments", MembershipRole.ADMIN))
+# Organisation routes require the "payments" entitlement and one key per action
+# (#3424). Owners and admins hold every organisation key through the role rule, so
+# today's admins keep their access; an organisation can grant a single key to a
+# member. The ``payments.read`` / ``payments.write`` API-key scopes are not these keys.
+PaymentsIntentCreator = Annotated[
+    OrgContext, Depends(require_org_permission("payments.intents.create"))
+]
+PaymentsIntentReader = Annotated[
+    OrgContext, Depends(require_org_permission("payments.intents.read"))
+]
+PaymentsBalanceReader = Annotated[
+    OrgContext, Depends(require_org_permission("payments.balance.read"))
+]
+PaymentsManualRecorder = Annotated[
+    OrgContext, Depends(require_org_permission("payments.manual.record"))
+]
+PaymentsRefunder = Annotated[
+    OrgContext, Depends(require_org_permission("payments.refunds.create"))
 ]
 # The business's WiPay account, read and set from Bookings Studio: the bookings app's
-# own session is accepted too (same owner/admin rule and payments entitlement).
-PaymentsOrgAdminFromStudio = Annotated[
+# own session is accepted too (same payments entitlement).
+PaymentsMerchantReader = Annotated[
     OrgContext,
-    Depends(require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")),
+    Depends(require_org_permission("payments.merchant.read", session_app="bookings")),
+]
+PaymentsMerchantManager = Annotated[
+    OrgContext,
+    Depends(require_org_permission("payments.merchant.manage", session_app="bookings")),
+]
+PaymentsMerchantTester = Annotated[
+    OrgContext,
+    Depends(
+        require_org_permission(
+            "payments.merchant.test_checkout", session_app="bookings"
+        )
+    ),
 ]
 # Recording a refund made in WiPay's dashboard: the org-bound key (owners and admins hold
 # it), from Bookings Studio (its session) or the payments app.
@@ -69,6 +102,15 @@ WiPayRefundOrgManager = Annotated[
 # Stripe Connect set-up for the business: owners and admins hold the key by default.
 ConnectOrgManager = Annotated[
     OrgContext, Depends(require_org_permission("payments.connect.manage"))
+]
+
+
+# Platform-wide routes: one global key each; a superuser holds every global key (#3424).
+PaymentsAdminReader = Annotated[
+    User, Depends(require_global_permission("payments.admin.read"))
+]
+PaymentsPayoutCreator = Annotated[
+    User, Depends(require_global_permission_step_up("payments.payouts.create"))
 ]
 
 
@@ -117,7 +159,10 @@ _BAD_GATEWAY: ResponseMap = {
     responses={**WRITE_ERRORS, **_UNAVAILABLE, **_BAD_GATEWAY},
 )
 async def create_intent(
-    *, session: SessionDep, org: PaymentsOrgAdmin, payload: schemas.PaymentIntentCreate
+    *,
+    session: SessionDep,
+    org: PaymentsIntentCreator,
+    payload: schemas.PaymentIntentCreate,
 ) -> Any:
     service.reject_reserved_source(payload.source_type)
     if payload.provider is ProviderKey.WIPAY:
@@ -143,7 +188,7 @@ async def create_intent(
 async def list_intents(
     *,
     session: SessionDep,
-    org: PaymentsOrgAdmin,
+    org: PaymentsIntentReader,
     pagination: PaginationDep,
     status_filter: Annotated[IntentStatus | None, Query(alias="status")] = None,
     source_type: Annotated[str | None, Query(max_length=60)] = None,
@@ -171,7 +216,7 @@ async def list_intents(
     operation_id="paymentsGetBalance",
     responses={**AUTHENTICATED},
 )
-async def get_balance(*, session: SessionDep, org: PaymentsOrgAdmin) -> Any:
+async def get_balance(*, session: SessionDep, org: PaymentsBalanceReader) -> Any:
     return schemas.PaymentBalanceListPublic(
         data=await service.balances(session, org.organisation_id)
     )
@@ -219,7 +264,7 @@ async def record_wipay_refund(
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def get_intent(
-    *, session: SessionDep, org: PaymentsOrgAdmin, intent_id: uuid.UUID
+    *, session: SessionDep, org: PaymentsIntentReader, intent_id: uuid.UUID
 ) -> Any:
     return await service.get_intent_detail(session, org.organisation_id, intent_id)
 
@@ -229,17 +274,22 @@ async def get_intent(
     response_model=schemas.PaymentIntentPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Record a cash, bank or cheque payment",
-    description="Staff confirm money received outside the card rail; the payment succeeds now.",
+    description=(
+        "Staff confirm money received outside the card rail; the payment succeeds now. "
+        "A payment owned by a product (`bookings.deposit`, `events.order`) is refused "
+        "with 409: record it through that product."
+    ),
     operation_id="paymentsRecordManualPayment",
     responses={**WRITE_ERRORS},
 )
 async def record_manual_payment(
     *,
     session: SessionDep,
-    org: PaymentsOrgAdmin,
+    org: PaymentsManualRecorder,
     intent_id: uuid.UUID,
     payload: schemas.ManualPaymentCreate,
 ) -> Any:
+    await service.require_generic_intent(session, org.organisation_id, intent_id)
     result = await service.record_manual_payment(
         session,
         organisation_id=org.organisation_id,
@@ -262,7 +312,9 @@ async def record_manual_payment(
         "and body replays the first answer with `Idempotency-Replayed: true`, the "
         "same key with another body is 409. The refund's id comes from the key, so "
         "a retry after a lost answer never refunds twice; after a provider refusal, "
-        "refund again with a new key."
+        "refund again with a new key. A payment owned by a product "
+        "(`bookings.deposit`, `events.order`) is refused with 409: refund it through "
+        "that product."
     ),
     operation_id="paymentsCreateRefund",
     responses={**WRITE_ERRORS, **_UNAVAILABLE, **_BAD_GATEWAY},
@@ -271,12 +323,14 @@ async def create_refund(
     *,
     response: Response,
     session: SessionDep,
-    org: PaymentsOrgAdmin,
+    org: PaymentsRefunder,
     intent_id: uuid.UUID,
     payload: schemas.PaymentRefundCreate,
     idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
     async def refund_once() -> tuple[int, dict[str, Any]]:
+        # Inside the idempotent run: a key reused for another payment keeps its 409.
+        await service.require_generic_intent(session, org.organisation_id, intent_id)
         refund = await service.refund_intent(
             session,
             organisation_id=org.organisation_id,
@@ -324,7 +378,7 @@ def _refund_id_for(organisation_id: str, key: str) -> uuid.UUID:
     responses={**AUTHENTICATED},
 )
 async def list_merchant_accounts(
-    *, session: SessionDep, org: PaymentsOrgAdminFromStudio
+    *, session: SessionDep, org: PaymentsMerchantReader
 ) -> Any:
     return schemas.MerchantAccountListPublic(
         data=await merchant_accounts.list_accounts(session, org.organisation_id)
@@ -338,7 +392,10 @@ async def list_merchant_accounts(
     description=(
         "Stores the business's WiPay account number, API key and webhook secret, "
         "encrypted. A blank secret keeps the stored one. 503 while the platform has no "
-        "secret keys. Live payments need the owner's approval before a checkout starts."
+        "secret keys. Live payments need the owner's approval before a checkout starts. "
+        'Needs a fresh "Confirm it\'s you" on the session '
+        "(`POST /auth/users/me/confirm`, within AUTH_STEP_UP_MAX_AGE_MINUTES); "
+        "403 `recent_sign_in_required` otherwise."
     ),
     operation_id="paymentsSaveMerchantAccount",
     responses={**WRITE_ERRORS, **_UNAVAILABLE},
@@ -346,11 +403,14 @@ async def list_merchant_accounts(
 async def save_merchant_account(
     *,
     session: SessionDep,
-    org: PaymentsOrgAdminFromStudio,
+    org: PaymentsMerchantManager,
     provider: MerchantProvider,
     payload: schemas.MerchantAccountUpsert,
+    token: TokenDep,
 ) -> Any:
     del provider  # the path names the provider; WiPay is the only one
+    # Where the business is paid: a fresh "Confirm it's you" first (#3672).
+    await confirmation.require_merchant_account_confirmation(session, org.user, token)
     result = await merchant_accounts.save(
         session, organisation_id=org.organisation_id, actor=org.user, payload=payload
     )
@@ -372,7 +432,7 @@ async def save_merchant_account(
     responses={**WRITE_ERRORS, **_UNAVAILABLE},
 )
 async def start_wipay_test_checkout(
-    *, session: SessionDep, org: PaymentsOrgAdminFromStudio
+    *, session: SessionDep, org: PaymentsMerchantTester
 ) -> Any:
     result = await merchant_accounts.start_test_checkout(
         session, organisation_id=org.organisation_id, actor=org.user
@@ -610,14 +670,17 @@ async def admin_set_live_approval(
     "/admin/intents",
     response_model=schemas.PaymentIntentListPublic,
     summary="List every payment",
-    description="Superusers see all organisations' payments, optionally for one.",
+    description=(
+        "Needs `payments.admin.read` (superusers hold it). All organisations' payments, "
+        "optionally for one."
+    ),
     operation_id="paymentsAdminListIntents",
     responses={**AUTHENTICATED},
 )
 async def admin_list_intents(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PaymentsAdminReader,
     pagination: PaginationDep,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
     status_filter: Annotated[IntentStatus | None, Query(alias="status")] = None,
@@ -640,14 +703,14 @@ async def admin_list_intents(
     "/admin/ledger",
     response_model=schemas.PaymentLedgerListPublic,
     summary="List ledger entries",
-    description="The append-only ledger, newest first.",
+    description="Needs `payments.admin.read` (superusers hold it). The append-only ledger, newest first.",
     operation_id="paymentsAdminListLedger",
     responses={**AUTHENTICATED},
 )
 async def admin_list_ledger(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PaymentsAdminReader,
     pagination: PaginationDep,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
     kind: LedgerKind | None = None,
@@ -668,11 +731,13 @@ async def admin_list_ledger(
     "/admin/balances",
     response_model=schemas.PaymentBalanceListPublic,
     summary="What Barrels holds for each organisation",
-    description="Ledger balances per organisation and currency.",
+    description="Needs `payments.admin.read` (superusers hold it). Ledger balances per organisation and currency.",
     operation_id="paymentsAdminListBalances",
     responses={**AUTHENTICATED},
 )
-async def admin_list_balances(*, session: SessionDep, _admin: AdminUser) -> Any:
+async def admin_list_balances(
+    *, session: SessionDep, _admin: PaymentsAdminReader
+) -> Any:
     return schemas.PaymentBalanceListPublic(data=await service.balances(session, None))
 
 
@@ -716,14 +781,18 @@ async def admin_set_platform_fee(
     status_code=status.HTTP_201_CREATED,
     summary="Record a payout to an organisation",
     description=(
-        "Appends a payout entry after Barrels has paid the organisation. It "
-        "cannot exceed what the organisation is owed."
+        "Needs `payments.payouts.create` (superusers hold it), an MFA session and a "
+        "fresh step-up (403 `step_up_required`). Appends a payout entry after Barrels "
+        "has paid the organisation. It cannot exceed what the organisation is owed."
     ),
     operation_id="paymentsAdminCreatePayout",
     responses={**WRITE_ERRORS},
 )
 async def admin_create_payout(
-    *, session: SessionDep, admin: StepUpAdminUser, payload: schemas.PaymentPayoutCreate
+    *,
+    session: SessionDep,
+    admin: PaymentsPayoutCreator,
+    payload: schemas.PaymentPayoutCreate,
 ) -> Any:
     result = await service.create_payout(session, actor=admin, payload=payload)
     await session.commit()
@@ -735,6 +804,7 @@ async def admin_create_payout(
     response_model=schemas.PaymentReconciliationPublic,
     summary="Reconcile the ledger for a period",
     description=(
+        "Needs `payments.admin.read` (superusers hold it). "
         "Per organisation and currency: opening balance, charges, refunds, fees, "
         "adjustments, payouts and closing balance for Grenada days start to end "
         "inclusive."
@@ -745,7 +815,7 @@ async def admin_create_payout(
 async def admin_get_reconciliation(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PaymentsAdminReader,
     start_date: date,
     end_date: date,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
@@ -763,7 +833,10 @@ async def admin_get_reconciliation(
     response_class=Response,
     status_code=status.HTTP_200_OK,
     summary="Export the reconciliation as CSV",
-    description="The reconciliation report as a spreadsheet-ready CSV download.",
+    description=(
+        "Needs `payments.admin.read` (superusers hold it). The reconciliation report as "
+        "a spreadsheet-ready CSV download."
+    ),
     operation_id="paymentsAdminGetReconciliationCsv",
     responses={
         **AUTHENTICATED,
@@ -773,7 +846,7 @@ async def admin_get_reconciliation(
 async def admin_get_reconciliation_csv(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: PaymentsAdminReader,
     start_date: date,
     end_date: date,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,

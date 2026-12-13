@@ -260,13 +260,13 @@ def test_worker_modules_load_the_webhook_handler() -> None:
 
 def test_a_job_outside_its_domain_fails() -> None:
     stray = Domain("extra", jobs=(WorkerJob("src.flights.jobs:poll_flights"),))
-    with pytest.raises(ValueError, match="must live in src.extra"):
+    with pytest.raises(ValueError, match=r"must live in src\.extra"):
         worker_jobs((stray,))
 
 
 def test_a_job_name_used_twice_fails() -> None:
+    flights = next(domain for domain in DOMAINS if domain.name == "flights")
     with pytest.raises(ValueError, match="registered twice"):
-        flights = next(domain for domain in DOMAINS if domain.name == "flights")
         worker_jobs((*DOMAINS, Domain("flights", jobs=flights.jobs)))
 
 
@@ -305,7 +305,7 @@ def test_an_upload_reference_outside_its_module_fails() -> None:
     stray = Domain(
         "extra", upload_references=("src.bookings.models:GalleryPhoto.file_id",)
     )
-    with pytest.raises(ValueError, match="src.extra.models"):
+    with pytest.raises(ValueError, match=r"src\.extra\.models"):
         upload_reference_columns((stray,))
 
 
@@ -364,7 +364,7 @@ def test_a_schedule_outside_its_domain_fails() -> None:
             ),
         ),
     )
-    with pytest.raises(ValueError, match="must live in src.cap"):
+    with pytest.raises(ValueError, match=r"must live in src\.cap"):
         worker_jobs((stray,))
 
 
@@ -404,7 +404,7 @@ def test_a_sweep_outside_its_domain_fails() -> None:
     from src.domains import notification_sweeps
 
     stray = Domain("cap", notification_sweeps=("src.wxwatch.gms_sweeps:run",))
-    with pytest.raises(ValueError, match="must live in src.cap"):
+    with pytest.raises(ValueError, match=r"must live in src\.cap"):
         notification_sweeps((stray,))
 
 
@@ -430,5 +430,5 @@ def test_an_account_deletion_step_outside_its_domain_fails() -> None:
     stray = Domain(
         "hr", account_deletion=("src.bookings.owner_leaves:on_account_deleted",)
     )
-    with pytest.raises(ValueError, match="must live in src.hr"):
+    with pytest.raises(ValueError, match=r"must live in src\.hr"):
         account_deletion_steps((stray,))

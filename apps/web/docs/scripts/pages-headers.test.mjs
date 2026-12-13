@@ -11,6 +11,9 @@ const baseText = readFileSync(
   new URL("../public/_headers", import.meta.url),
   "utf8"
 );
+const PERMISSIONS_POLICY = /headers\.permissionsPolicy=([^"]+)"/u;
+const STS_SUBDOMAINS = /headers\.stsIncludeSubdomains=true/u;
+const STS_SECONDS = /headers\.stsSeconds=31536000/u;
 const DSN = "https://examplekey@sentry.example.test/42";
 const REPORT_URI_PATTERN =
   /report-uri https:\/\/sentry\.example\.test\/api\/42\/security/u;
@@ -58,4 +61,34 @@ test("the Sentry DSN adds report-uri, the reporting endpoint and the ingest orig
     )
   );
   assert.ok(lines.includes("  X-Frame-Options: DENY"));
+});
+
+test("docs, Signal and MBIA send the same HSTS and Permissions-Policy as Traefik", () => {
+  const compose = readFileSync(
+    new URL(
+      "../../../../infra/docker/docker-compose.deploy.yml",
+      import.meta.url
+    ),
+    "utf8"
+  );
+  const policy = compose.match(PERMISSIONS_POLICY)?.[1];
+  assert.ok(policy?.includes("usb=()"));
+  assert.match(compose, STS_SUBDOMAINS);
+  assert.match(compose, STS_SECONDS);
+  for (const app of ["docs", "signal", "mbia"]) {
+    const lines = readFileSync(
+      new URL(`../../${app}/public/_headers`, import.meta.url),
+      "utf8"
+    ).split("\n");
+    assert.ok(
+      lines.includes(`  Permissions-Policy: ${policy}`),
+      `${app} Permissions-Policy`
+    );
+    assert.ok(
+      lines.includes(
+        "  Strict-Transport-Security: max-age=31536000; includeSubDomains"
+      ),
+      `${app} HSTS`
+    );
+  }
 });

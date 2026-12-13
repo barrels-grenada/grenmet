@@ -358,7 +358,7 @@ async def bookings_exception(w: World) -> Params:
 
 
 async def bookings_closure(w: World) -> Params:
-    today = date.today()
+    today = datetime.now(UTC).date()
     row = BusinessClosure(
         organisation_id=w.a.org_id,
         starts_on=today + timedelta(days=10),
@@ -417,7 +417,7 @@ async def bookings_waitlist(w: World) -> Params:
     contact = await contacts_service.create_without_email(
         w.db, w.a.org_id, name="Waiting client", source="test"
     )
-    wanted = date.today() + timedelta(days=5)
+    wanted = datetime.now(UTC).date() + timedelta(days=5)
     row = WaitlistEntry(
         organisation_id=w.a.org_id,
         service_id=uuid.UUID(service_id),
@@ -1213,7 +1213,7 @@ AW = "/aviationmet/org/warnings/{warning_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
-DUE = (date.today() + timedelta(days=30)).isoformat()
+DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
 
 CASES: list[Case] = [
@@ -1370,7 +1370,7 @@ CASES: list[Case] = [
         {
             "amount_minor": 100,
             "wipay_reference": "MATRIX-1",
-            "refunded_on": date.today().isoformat(),
+            "refunded_on": datetime.now(UTC).date().isoformat(),
             "reason": "Matrix probe",
         },
         control_ok=False,

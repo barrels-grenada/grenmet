@@ -11,7 +11,7 @@ import re
 import sys
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from types import ModuleType
 from typing import NamedTuple
 
@@ -279,7 +279,7 @@ def test_names_are_trimmed_and_a_clash_keeps_the_older_account(
             user_id=renamed_before,
             original_username=" Hal",
             renamed_to=" Hal_1a2b3c4d",
-            created_at=datetime(2026, 12, 4),
+            created_at=datetime(2026, 12, 4, tzinfo=UTC),
         )
     )
     _name(connection, first_of_three, " zed", days_old=9)
@@ -287,7 +287,7 @@ def test_names_are_trimmed_and_a_clash_keeps_the_older_account(
     _name(connection, third_of_three, "ZED", days_old=7)
     # The same age: the lower id keeps the name.
     tie_keeper, tie_loser = sorted([tie_a, tie_b])
-    same_moment = datetime(2026, 1, 1)
+    same_moment = datetime(2026, 1, 1, tzinfo=UTC)
     for user_id, name in ((tie_keeper, "tie "), (tie_loser, " tie")):
         connection.execute(
             update(User)
@@ -493,7 +493,7 @@ def test_a_held_name_goes_to_the_older_account(rehearsal: Rehearsal) -> None:
     _name(connection, lapsed_holder, "lapsed.holder", days_old=10)
     _hold(connection, "carol", lapsed_holder, days=-1)
     # The same age: the lower id is the older account, as in the clash rule.
-    same_moment = datetime(2026, 1, 1)
+    same_moment = datetime(2026, 1, 1, tzinfo=UTC)
     low_a, high_a = sorted(ids[7:9])
     low_b, high_b = sorted(ids[9:11])
     for user_id, name in (
@@ -567,7 +567,7 @@ def test_the_log_rows_of_deleted_accounts_are_removed(rehearsal: Rehearsal) -> N
                 user_id=user_id,
                 original_username=original,
                 renamed_to=renamed_to,
-                created_at=datetime(2026, 12, 4),
+                created_at=datetime(2026, 12, 4, tzinfo=UTC),
             )
         )
 

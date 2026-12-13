@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from src.bookings import availability, offers
 from src.bookings.models import ProviderService, Service
 from tests.bookings.booking_day import MONDAY
+from tests.naive_time import naive_utc
 
 GRENADA = ZoneInfo("America/Grenada")
 
@@ -76,7 +77,7 @@ def test_each_provider_gets_slots_of_their_own_length() -> None:
         step=timedelta(minutes=30),
         horizon=timedelta(days=365),
     )
-    now = datetime(2026, 11, 30, 12, 0)
+    now = naive_utc(2026, 11, 30, 12, 0)
 
     slots = availability.open_slots(
         list(calendar_for.values()),

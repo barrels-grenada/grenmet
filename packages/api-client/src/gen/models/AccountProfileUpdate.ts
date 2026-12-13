@@ -29,4 +29,12 @@ export type AccountProfileUpdate = {
    * @description Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said.
    */
   address?: GrenadaAddress | null;
+  /**
+   * @description Optional: what the account app greets the person by. Blank or null removes it.
+   */
+  preferred_name?: string | null;
+  /**
+   * @description True records that the person skipped the profile set-up, on every device; false brings it back. Null leaves it unchanged.
+   */
+  onboarding_skipped?: boolean | null;
 };

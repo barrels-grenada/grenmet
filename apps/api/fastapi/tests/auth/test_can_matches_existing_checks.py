@@ -322,9 +322,11 @@ async def test_an_organisation_scoped_question_matches(db_async: AsyncSession) -
             )
             allowed = True
         except AppException as refused:
-            assert refused.status_code == 403
-            assert refused.message == "Insufficient scope for this organisation"
+            refused_status = refused.status_code
+            refused_message = refused.message
             allowed = False
+            assert refused_status == 403
+            assert refused_message == "Insufficient scope for this organisation"
         assert allowed == expected
     assert seen == {True, False}, "the matrix must contain both answers"
 

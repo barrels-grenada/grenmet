@@ -290,14 +290,17 @@ async def test_refunds_beyond_a_truncated_webhook_list_are_recorded_once(
 
     check = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
     assert check is not None
-    assert check.changed and check.complete and not check.mismatch
+    assert check.changed
+    assert check.complete
+    assert not check.mismatch
     rows = await _rows(db_async, intent_id)
     assert [row.provider_ref for row in rows] == [f"re_{n:04d}" for n in range(1, 13)]
     assert sorted(await _refund_ledger(db_async, intent_id)) == [-100] * 12
 
     again = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
     assert again is not None
-    assert not again.changed and not again.mismatch
+    assert not again.changed
+    assert not again.mismatch
     assert len(await _rows(db_async, intent_id)) == 12
     assert len(await _refund_ledger(db_async, intent_id)) == 12
 
@@ -318,7 +321,8 @@ async def test_our_own_refund_is_matched_by_our_id_and_not_recorded_twice(
 
     check = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
     assert check is not None
-    assert not check.changed and not check.mismatch
+    assert not check.changed
+    assert not check.mismatch
     rows = await _rows(db_async, intent_id)
     assert [(row.id, row.amount_minor) for row in rows] == [(made.id, 2000)]
     assert await _refund_ledger(db_async, intent_id) == [-2000]
@@ -342,7 +346,9 @@ async def test_a_refund_lost_before_commit_is_recorded_under_our_id_then_the_ret
     assert await _rows(db_async, intent_id) == []
 
     check = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
-    assert check is not None and check.changed and not check.mismatch
+    assert check is not None
+    assert check.changed
+    assert not check.mismatch
     assert [row.id for row in await _rows(db_async, intent_id)] == [refund_id]
 
     retried = await service.refund_intent(
@@ -378,7 +384,9 @@ async def test_a_pending_refund_the_provider_settled_moves_to_succeeded(
     await db_async.commit()
 
     check = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
-    assert check is not None and check.changed and not check.mismatch
+    assert check is not None
+    assert check.changed
+    assert not check.mismatch
     assert [r.status for r in await _rows(db_async, intent_id)] == ["succeeded"]
 
 
@@ -402,7 +410,8 @@ async def test_a_settled_refund_the_provider_lists_as_failed_is_alerted_not_move
     log = MagicMock()
     monkeypatch.setattr(service, "logger", log)
     check = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
-    assert check is not None and check.mismatch
+    assert check is not None
+    assert check.mismatch
     messages = [call.args[0] for call in log.error.call_args_list]
     assert any("refund reconciliation mismatch" in m for m in messages)
     # Settled money is never moved back by a later report.
@@ -424,14 +433,16 @@ async def test_a_recorded_refund_the_provider_does_not_list_is_alerted_after_the
     fake_stripe.refunds[PAYMENT].clear()
 
     soon = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
-    assert soon is not None and not soon.mismatch
+    assert soon is not None
+    assert not soon.mismatch
 
     later = await service.reconcile_refunds(
         db_async,
         uuid.UUID(intent_id),
         now=utc_now() + service.REFUND_CHECK_GRACE + timedelta(minutes=1),
     )
-    assert later is not None and later.mismatch
+    assert later is not None
+    assert later.mismatch
     assert len(await _rows(db_async, intent_id)) == 1
 
 
@@ -488,7 +499,8 @@ async def test_the_daily_run_does_nothing_while_stripe_is_off(
     before = len(fake_stripe.requests)
     monkeypatch.setattr(payments_settings, "STRIPE_SECRET_KEY", None)
     run = await service.reconcile_recent_refunds(db_async)
-    assert run.provider_off and run.checked == 0
+    assert run.provider_off
+    assert run.checked == 0
     assert len(fake_stripe.requests) == before
 
 
@@ -517,7 +529,8 @@ def test_the_job_is_registered_and_scheduled_daily() -> None:
         if job.coroutine is worker_main.reconcile_provider_refunds
     ]
     assert len(jobs) == 1
-    assert jobs[0].hour == 4 and jobs[0].minute == 40
+    assert jobs[0].hour == 4
+    assert jobs[0].minute == 40
 
 
 # --- review follow-ups: legacy rows, isolation, echoes, budget, rotation ---------------
@@ -578,7 +591,9 @@ async def test_a_mixed_payment_writes_nothing_but_still_alerts_on_totals(
 
     check = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
     assert check is not None
-    assert check.skipped_legacy and not check.changed and check.mismatch
+    assert check.skipped_legacy
+    assert not check.changed
+    assert check.mismatch
     assert len(await _rows(db_async, intent_id)) == 1
     assert await _refund_ledger(db_async, intent_id) == [-500]
     warning = log.warning.call_args_list[0]
@@ -629,7 +644,8 @@ async def test_a_listed_refund_for_another_payment_or_currency_is_skipped(
     assert [refund.amount_minor for refund in listing.refunds] == [100]
 
     check = await service.reconcile_refunds(db_async, uuid.UUID(intent_id))
-    assert check is not None and check.changed
+    assert check is not None
+    assert check.changed
     assert [r.amount_minor for r in await _rows(db_async, intent_id)] == [100]
 
 

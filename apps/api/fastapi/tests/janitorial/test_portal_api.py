@@ -1025,4 +1025,4 @@ async def orgs(
             yield value
 
     app.dependency_overrides[get_db] = main
-    yield made
+    return made

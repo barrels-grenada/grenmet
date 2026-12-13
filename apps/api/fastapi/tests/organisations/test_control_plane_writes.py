@@ -301,3 +301,43 @@ async def test_superuser_lists_members_of_any_organisation(
             f"{URL}/org_missing/admin/members", headers=headers_for(admin)
         )
     ).status_code == 404
+
+
+async def test_commerce_is_offered_in_the_app_access_list(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    admin, _, org = await _actors(db_async)
+    detail = await async_client.get(f"{URL}/{org.id}", headers=headers_for(admin))
+    assert {"key": "commerce", "label": "Barrels Commerce"} in detail.json()[
+        "available_apps"
+    ]
+
+
+@pytest.mark.parametrize("app_key", ["salesbus", "shopkeeper"])
+async def test_enabling_a_shop_app_also_enables_commerce_with_audit(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, app_key: str
+):
+    admin, _, org = await _actors(db_async)
+    on = await async_client.put(
+        f"{URL}/{org.id}/apps/{app_key}",
+        json={"enabled": True},
+        headers=headers_for(admin),
+    )
+    assert on.status_code == 200, on.text
+    assert {"app_key": app_key, "enabled": True} in on.json()["apps"]
+    assert {"app_key": "commerce", "enabled": True} in on.json()["apps"]
+    entries = [
+        e
+        for e in await _entries(db_async, org.id)
+        if e.record_type == "organisation_app"
+    ]
+    assert len(entries) == 2
+    assert all(e.actor_user_id == admin.id for e in entries)
+
+    # Switching the app off leaves commerce alone (it is sold on its own).
+    off = await async_client.put(
+        f"{URL}/{org.id}/apps/{app_key}",
+        json={"enabled": False},
+        headers=headers_for(admin),
+    )
+    assert {"app_key": "commerce", "enabled": True} in off.json()["apps"]

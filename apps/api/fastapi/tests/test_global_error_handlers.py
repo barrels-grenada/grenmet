@@ -155,7 +155,8 @@ async def test_real_unique_violation_is_409(
     """The asyncpg driver error carries the SQLSTATE the handler reads."""
     email = f"dup-{uuid.uuid4()}@example.com"
     await make_user(db_async, email=email)
-    with pytest.raises(IntegrityError) as caught:
+
+    async def insert_duplicate() -> None:
         # Straight to the table: make_user answers a clash with its own 409 (#2680).
         db_async.add(
             User(
@@ -167,6 +168,9 @@ async def test_real_unique_violation_is_409(
             )
         )
         await db_async.flush()
+
+    with pytest.raises(IntegrityError) as caught:
+        await insert_duplicate()
     await db_async.rollback()
     _REAL_ERRORS.append(caught.value)
     assert _integrity_details(caught.value)[0] == "23505"

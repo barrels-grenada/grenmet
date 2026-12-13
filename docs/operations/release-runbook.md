@@ -7,8 +7,8 @@
 How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
-(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the 09:17
-and 17:17 cuts (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
+(owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
+weekday cuts (08:17 to 17:17 Grenada) (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
 train). Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
 with the automation off or held. Staging is checked the same evening and the
@@ -115,9 +115,9 @@ skip.
   `pnpm check:ci` or `pnpm type-check` locally (promotion reuses dev's results when
   the tree matches; a local full run is killed by the memory cap, use
   `turbo run <task> --concurrency=2` if one is ever needed).
-- Every merge into `dev` restarts dev CI and changes an open promotion PR. Land the
-  last PRs back to back, open the promotion PR, and hold further merges into `dev`
-  until the owner has merged staging.
+- Merges into `dev` carry on at any time; the automatic cuts take whatever is on
+  `dev` at each hourly cut (`docs/scrum.md` → Release). In a manual promotion,
+  land the last PRs back to back before opening the promotion PR.
 - Run the `land` skill's pre-merge checklist (types, lint, Docker names, env drift, API-client
   sync, Actions pinning). Fix findings before promoting.
 - `git status` clean, `dev` pushed.
@@ -138,7 +138,7 @@ skip.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every day at 09:17 and 17:17
+  creates or updates the `dev` to `staging` PR every weekday hour at :17 from 08:17 to 17:17
   Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:
@@ -174,7 +174,7 @@ Production receives a commit only if the `Staging Smoke` run for it passed both
 the smoke and the journeys jobs (the end-to-end testing decision (#3077), owner decision 9 Dec 2026). Only the
 final `verify` job of that run adds `staging-journeys-verified-tree-<tree>`, so a red or
 aborted run leaves the tree unverified and `promote production` fails with "no
-staging-journeys-verified-tree digests". It never blocks the next 09:17 or 17:17 staging
+staging-journeys-verified-tree digests". It never blocks the next hourly staging
 cut: the next tree is verified on its own run. Residual risk: the journeys test the
 commit staging serves (checked by the ready `release` field), not a recorded list of
 digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
@@ -220,7 +220,7 @@ job and nothing writes the new tag. To let that release through:
    (read-only):
 
    ```bash
-   GITHUB_REPOSITORY_OWNER=Marcus100 GITHUB_REPOSITORY=Marcus100/grenmet \
+   GITHUB_REPOSITORY_OWNER=barrels-grenada GITHUB_REPOSITORY=barrels-grenada/grenmet \
      node scripts/ci/promote-images.mjs list-legacy-verified
    ```
 
@@ -251,8 +251,8 @@ job and nothing writes the new tag. To let that release through:
 - Tag convention: `vX.Y.Z`, strictly increasing (v1.0.0, v1.0.1, …). Releases
   before v1.0.0 used `vN.M` (up to v0.31). The tag IS the image tag — it must be new.
 - Easiest: run the **Draft Release** workflow (`gh workflow run draft-release.yml`).
-  It picks the next `vX.Y.Z` (patch plus one; pass `-f tag=vX.Y.Z` for a minor or
-  major release), creates a **draft** release on `main` with notes
+  It picks the next `vX.Y.Z` (patch plus one, also for a nightly release; the
+  owner passes `-f tag=vX.Y.Z` for a minor or major release, `docs/scrum.md` → Release), creates a **draft** release on `main` with notes
   generated from the PRs merged since the previous release, and prints its URL.
   A draft does not deploy anything; review the notes, then **human publishes**
   it from the Releases page.
@@ -777,6 +777,14 @@ Version updates already target `dev` (`target-branch` in `.github/dependabot.yml
 Security updates ignore that setting and open against `main`. The **Dependabot
 retarget** workflow (`dependabot-retarget.yml`) moves each one to `dev` when it
 opens, so it follows dev → staging → main like any other change.
+
+Routine version updates arrive weekly (Monday 06:00 Grenada time) as one grouped
+pull request per ecosystem: GitHub Actions, uv (the AWS stack in its own group), npm
+(Biome and Ultracite excluded) and one `docker-images` group for every Dockerfile and
+compose file. Major versions of npm, uv and Actions packages are not grouped and open on their
+own; Docker image majors that the `ignore` holds allow are in the weekly
+`docker-images` batch. Security updates
+ignore the schedule, groups and limits, and open at once.
 
 1. **Rebase after a retarget.** The branch was cut from `main`, and a change made
    with the workflow token does not start CI. Comment `@dependabot rebase` on the

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-14
+**Last updated:** 2026-12-11
 
 How the engineering skills should consume this repo's domain documentation when exploring the codebase. This repo is **single-context**: one glossary for the whole monorepo.
 
@@ -20,15 +20,7 @@ Single-context repo:
 ```text
 /
 ├── CONTEXT.md            ← created lazily; not yet present
-├── docs/adr/
-│   ├── 0001-monorepo.md
-│   ├── 0002-shared-auth-session.md
-│   ├── 0003-domain-databases.md
-│   ├── 0004-generated-api-client.md
-│   ├── 0005-compose-traefik-deployment.md
-│   ├── 0006-design-system-governance.md
-│   ├── 0007-cap-warning-lifecycle.md
-│   └── README.md
+├── docs/adr/             ← decision records; the index is docs/adr/README.md
 ├── apps/
 └── packages/
 ```

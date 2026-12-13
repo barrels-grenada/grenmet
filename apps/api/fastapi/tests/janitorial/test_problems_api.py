@@ -8,9 +8,13 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import rate_limit
+from src.audit import service as audit_service
+from src.audit.models import AuditEntry
+from src.database import async_session_factory
 from src.janitorial.work import problems, qr
 from src.janitorial.work import problems_router as router_module
 from src.main import app
@@ -25,6 +29,8 @@ pytestmark = pytest.mark.usefixtures("clock")
 
 REPORT = {"areaId": 10, "category": "spill", "description": "Water on the floor"}
 PUBLIC = "/public/problems"
+VISIT_PHOTOS = "janitorial.visit_photos.open"
+VISIT_VIEWER = (*SUPERVISOR, VISIT_PHOTOS)
 
 
 @pytest.fixture(autouse=True)
@@ -84,7 +90,8 @@ async def test_a_cleaner_reports_a_problem_on_their_shift_and_sees_only_their_ow
     async with api(*WORK, user_id=ids["sam"]) as client:
         theirs = (await client.get(f"{BASE}/me/problems")).json()
     assert made.status_code == 201, made.text
-    assert made.json()["status"] == "open" and made.json()["areaCode"] == "GND-A0010"
+    assert made.json()["status"] == "open"
+    assert made.json()["areaCode"] == "GND-A0010"
     assert [row["id"] for row in mine] == [made.json()["id"]]
     assert theirs == []
 
@@ -271,8 +278,10 @@ async def test_supervisors_see_only_the_buildings_they_hold(
         other = await client.get(f"{BASE}/problems", params={"buildingId": 1})
     assert {row["id"] for row in everything} == {terminal, tower}
     assert [row["id"] for row in scoped] == [tower]
-    assert scoped[0]["source"] == "cleaner" and scoped[0]["buildingId"] == 2
-    assert other.status_code == 200 and other.json() == []
+    assert scoped[0]["source"] == "cleaner"
+    assert scoped[0]["buildingId"] == 2
+    assert other.status_code == 200
+    assert other.json() == []
 
 
 async def test_a_supervisor_without_grants_sees_nothing_and_needs_the_key(
@@ -344,7 +353,8 @@ async def test_a_public_report_needs_no_sign_in_and_stores_no_personal_data(
     fresh_weather_engine: Engine,
 ) -> None:
     sent = await _public(_public_body())
-    assert sent.status_code == 202 and sent.json() == {"received": True}
+    assert sent.status_code == 202
+    assert sent.json() == {"received": True}
     (row,) = _rows(
         fresh_weather_engine,
         "SELECT area_id, source, reported_by_staff_id, status FROM problems",
@@ -358,7 +368,8 @@ async def test_public_reports_reach_the_supervisors_list(
     await _public(_public_body())
     async with api(*MANAGER) as client:
         listed = (await client.get(f"{BASE}/problems")).json()
-    assert listed[0]["source"] == "public" and listed[0]["reporterStaffId"] is None
+    assert listed[0]["source"] == "public"
+    assert listed[0]["reporterStaffId"] is None
 
 
 @pytest.mark.usefixtures("api")
@@ -636,7 +647,8 @@ async def test_a_photo_must_be_owned_by_the_contractors_organisation(
             f"{BASE}/me/visits/{sams_visit}/photos", json={"fileId": str(second)}
         )
     assert setup == {"ready": True, "organisationId": orgs["cleanco"]}
-    assert on_visit.status_code == 201 and on_theirs.status_code == 201
+    assert on_visit.status_code == 201
+    assert on_theirs.status_code == 201
     assert on_visit.json()["organisationId"] == orgs["cleanco"]
     # The organisation is the contractor's, never anything the client sent.
     assert usable == [
@@ -687,7 +699,8 @@ async def test_photos_attach_only_to_the_cleaners_own_records_once_and_up_to_a_c
         on_problem = await client.post(
             f"{BASE}/me/problems/{problem}/photos", json={"fileId": str(uuid4())}
         )
-    assert on_visit.status_code == 404 and on_problem.status_code == 404
+    assert on_visit.status_code == 404
+    assert on_problem.status_code == 404
     same = str(uuid4())
     async with api(*WORK, user_id=ids["maria"]) as client:
         one = await client.post(
@@ -783,8 +796,26 @@ async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
         )
     served: list[tuple[UUID, str, str]] = []
 
-    async def link(file_id: UUID, *, organisation_id: str, purpose: str) -> str:
+    async def link(
+        file_id: UUID,
+        *,
+        organisation_id: str,
+        purpose: str,
+        session: AsyncSession,
+        **_audit: object,  # actor and subject; test accounts are not main users
+    ) -> str:
         served.append((file_id, organisation_id, purpose))
+        # What the real helper does: stage on the session it is given. The route must
+        # hand it the main database session (the janitorial one has no audit table).
+        audit_service.stage_entry(
+            session,
+            entity_type="storage.upload",
+            entity_id=str(file_id),
+            record_type=purpose,
+            record_id=str(file_id),
+            action="link_issued",
+            changes=[],
+        )
         return f"https://files.example.test/{file_id}"
 
     monkeypatch.setattr(uploads, "authorised_private_link", link)
@@ -816,6 +847,133 @@ async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
     assert own.status_code == 200
     assert own.json()["url"] == f"https://files.example.test/{file_ids['tower']}"
     assert served == [(file_ids["tower"], orgs["other-cleaners"], "janitorial-photo")]
+    async with async_session_factory() as check:
+        stored = (
+            await check.scalars(
+                select(AuditEntry).where(AuditEntry.action == "link_issued")
+            )
+        ).all()
+    assert [e.entity_id for e in stored] == [str(file_ids["tower"])]
+    assert other_site.status_code == 404
+    assert crossed.status_code == 404
+    assert unknown.status_code == 404
+    assert ungranted.status_code == 404
+    assert by_cleaner.status_code == 403
+
+
+@pytest.mark.usefixtures("usable")
+@pytest.mark.usefixtures("fresh_weather_engine")
+async def test_a_supervisor_with_the_building_can_fetch_its_visit_photo(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    orgs: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = await _roster(api, accounts)
+    await _own(api, "CleanCo", "cleanco")
+    await _own(api, "Other Cleaners", "other-cleaners")
+    sup = accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
+    outsider = accounts.add("out@gaa.example.com", "Olu", "Outsider")
+    file_ids = {"terminal": uuid4(), "tower": uuid4()}
+    visits: dict[str, str] = {}
+    photo: dict[str, str] = {}
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        visits["terminal"] = await _visit(client, qr.sign_area("GND-A0010"))
+        sent = await client.post(
+            f"{BASE}/me/visits/{visits['terminal']}/photos",
+            json={"fileId": str(file_ids["terminal"])},
+        )
+        photo["terminal"] = sent.json()["id"]
+    async with api(*WORK, user_id=ids["sam"]) as client:
+        visits["tower"] = await _visit(client, qr.sign_area("GND-A0020"))
+        sent = await client.post(
+            f"{BASE}/me/visits/{visits['tower']}/photos",
+            json={"fileId": str(file_ids["tower"])},
+        )
+        photo["tower"] = sent.json()["id"]
+    served: list[tuple[UUID, str, str]] = []
+
+    async def link(
+        file_id: UUID,
+        *,
+        organisation_id: str,
+        purpose: str,
+        session: AsyncSession,
+        **_audit: object,  # actor and subject; test accounts are not main users
+    ) -> str:
+        served.append((file_id, organisation_id, purpose))
+        # What the real helper does: stage on the session it is given. The route must
+        # hand it the main database session (the janitorial one has no audit table).
+        audit_service.stage_entry(
+            session,
+            entity_type="storage.upload",
+            entity_id=str(file_id),
+            record_type=purpose,
+            record_id=str(file_id),
+            action="link_issued",
+            changes=[],
+        )
+        return f"https://files.example.test/{file_id}"
+
+    monkeypatch.setattr(uploads, "authorised_private_link", link)
+    async with api(*MANAGER) as client:
+        await client.post(
+            f"{BASE}/grants", json={"email": "sup@gaa.example.com", "buildingIds": [2]}
+        )
+    tower, terminal = visits["tower"], visits["terminal"]
+    async with api(*VISIT_VIEWER, user_id=sup.id) as client:
+        own = await client.get(f"{BASE}/visits/{tower}/photos/{photo['tower']}/link")
+        other_site = await client.get(
+            f"{BASE}/visits/{terminal}/photos/{photo['terminal']}/link"
+        )
+        crossed = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['terminal']}/link"
+        )
+        unknown = await client.get(f"{BASE}/visits/{tower}/photos/{uuid4()}/link")
+    async with api(*VISIT_VIEWER, user_id=outsider.id) as client:  # no grants
+        ungranted = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
+        )
+    async with api(*WORK, user_id=ids["maria"]) as client:  # not a supervisor
+        by_cleaner = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
+        )
+    async with api(*SUPERVISOR, user_id=sup.id) as client:  # grant, but no key
+        no_key = await client.get(f"{BASE}/visits/{tower}/photos/{photo['tower']}/link")
+    async with api(*MANAGER) as client:  # scope.manage sees all buildings, no key
+        manager_no_key = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
+        )
+    async with api(*MANAGER, VISIT_PHOTOS, user_id=uuid4()) as client:
+        manager_with_key = await client.get(
+            f"{BASE}/visits/{terminal}/photos/{photo['terminal']}/link"
+        )
+    async with api(*SUPERVISOR, superuser=True, user_id=uuid4()) as client:
+        root = await client.get(
+            f"{BASE}/visits/{terminal}/photos/{photo['terminal']}/link"
+        )
+    async with api(*MANAGER) as client:
+        grants = (await client.get(f"{BASE}/grants")).json()
+        for grant in grants:
+            if grant["userId"] == str(sup.id):
+                await client.post(f"{BASE}/grants/{grant['id']}/revoke")
+    async with api(*VISIT_VIEWER, user_id=sup.id) as client:
+        revoked = await client.get(
+            f"{BASE}/visits/{tower}/photos/{photo['tower']}/link"
+        )
+    assert no_key.status_code == 403
+    assert manager_no_key.status_code == 403
+    assert manager_with_key.status_code == 200
+    assert root.status_code == 200
+    assert revoked.status_code == 404
+    assert own.status_code == 200
+    assert own.json()["url"] == f"https://files.example.test/{file_ids['tower']}"
+    assert served[0] == (
+        file_ids["tower"],
+        orgs["other-cleaners"],
+        "janitorial-photo",
+    )
+    assert len(served) == 3  # own, manager with the key, superuser
     assert other_site.status_code == 404
     assert crossed.status_code == 404
     assert unknown.status_code == 404

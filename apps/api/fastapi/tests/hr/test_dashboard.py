@@ -62,9 +62,12 @@ async def test_dashboard_uses_ledger_and_own_requests_with_department_published_
     await assign_role(db_async, user=people[0], role=role)
     empty = await read_dashboard(session=db_async, current_user=people[0])
     assert empty.vacation_balance is None
-    assert empty.requests == [] and empty.on_duty == []
-    assert empty.active_staff == 2 and empty.departments == 1
-    assert not empty.can_approve and empty.approvals == []
+    assert empty.requests == []
+    assert empty.on_duty == []
+    assert empty.active_staff == 2
+    assert empty.departments == 1
+    assert not empty.can_approve
+    assert empty.approvals == []
     today = datetime.now(ZoneInfo("America/Grenada")).date()
     db_async.add(
         LeaveBalanceEvent(
@@ -121,7 +124,8 @@ async def test_dashboard_uses_ledger_and_own_requests_with_department_published_
     await db_async.commit()
     result = await read_dashboard(session=db_async, current_user=people[0])
     assert result.vacation_balance == Decimal("9.5")
-    assert result.open_requests == 1 and len(result.requests) == 1
+    assert result.open_requests == 1
+    assert len(result.requests) == 1
     assert [person.name for person in result.on_duty] == ["staff Tester"]
     assert result.scope == "Department A"
 
@@ -136,4 +140,5 @@ async def test_dashboard_uses_ledger_and_own_requests_with_department_published_
     await db_async.commit()
     private = await read_dashboard(session=db_async, current_user=people[0])
     assert [person.name for person in private.on_duty] == ["staff Tester"]
-    assert private.scope == "Your records" and private.active_staff == 1
+    assert private.scope == "Your records"
+    assert private.active_staff == 1

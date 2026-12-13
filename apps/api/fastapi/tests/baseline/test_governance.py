@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from src.audit.models import SetupAudit
+from src.audit.models import AuditEntry
 from src.auth import access
 from src.auth import service as auth_service
 from src.auth.models import (
@@ -85,7 +85,8 @@ async def test_organisation_is_additive_and_preserves_online_edits(db_async):
     assert not (await db_async.execute(select(OrganisationPosition))).scalars().all()
     await organisation.apply(db_async, admin)
     again = await organisation.apply(db_async, admin)
-    assert not again.missing_positions and not again.missing_units
+    assert not again.missing_positions
+    assert not again.missing_units
     assert not (await db_async.execute(select(UserRoleAssignment))).scalars().all()
     position = await db_async.get(OrganisationPosition, "GMS_MANAGER")
     position.title = "Verified local title"
@@ -245,7 +246,8 @@ async def test_workflow_edits_preserve_instances_and_recording_does_not_block(db
         .scalars()
         .all()
     )
-    assert len(old_steps) == 1 and old_steps[0].purpose == "APPROVAL"
+    assert len(old_steps) == 1
+    assert old_steps[0].purpose == "APPROVAL"
     recording = WorkflowStepInstance(
         workflow_instance_id=instance.id,
         step_order=2,
@@ -262,7 +264,8 @@ async def test_workflow_edits_preserve_instances_and_recording_does_not_block(db
         workflow_instance_id=instance.id,
         action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
     )
-    assert instance.status == WorkflowStatus.APPROVED and recording.action is None
+    assert instance.status == WorkflowStatus.APPROVED
+    assert recording.action is None
     inbox = await service.list_actionable_instances(
         session=db_async, current_user=admin
     )
@@ -275,10 +278,8 @@ async def test_workflow_edits_preserve_instances_and_recording_does_not_block(db
             action=WorkflowAction.APPROVE, step_id=recording.id
         ),
     )
-    assert (
-        instance.status == WorkflowStatus.APPROVED
-        and recording.action == WorkflowAction.APPROVE
-    )
+    assert instance.status == WorkflowStatus.APPROVED
+    assert recording.action == WorkflowAction.APPROVE
 
 
 @pytest.mark.asyncio
@@ -341,11 +342,17 @@ async def test_policy_update_audits_the_policy_key(db_async):
     assert policy.require_distinct_approvers is False
     audit = (
         await db_async.execute(
-            select(SetupAudit).where(SetupAudit.action == "approval.policy")
+            select(AuditEntry).where(
+                AuditEntry.entity_type == "setup",
+                AuditEntry.record_type == "approval.policy",
+            )
         )
     ).scalar_one()
-    assert audit.details["key"] == "hr:gms:LEAVE_REQUEST"
-    assert audit.details["allow_self_approval"] is True
+    details = audit.changes[0]["new"]
+    assert audit.actor_user_id == admin.id
+    assert audit.changes[0]["sensitive"] is True
+    assert details["key"] == "hr:gms:LEAVE_REQUEST"
+    assert details["allow_self_approval"] is True
 
 
 @pytest.mark.asyncio

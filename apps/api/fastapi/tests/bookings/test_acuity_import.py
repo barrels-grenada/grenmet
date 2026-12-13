@@ -6,7 +6,6 @@ check what the importer writes; the report must never carry a personal value.
 
 import uuid
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -44,6 +43,7 @@ from src.bookings.schemas import (
 from src.contacts import service as contacts_service
 from src.contacts.models import Contact
 from tests.bookings.test_public_bookings import _emails
+from tests.naive_time import naive_utc
 from tests.organisations.support import make_org
 
 FIXTURE = Path(__file__).parent / "fixtures" / "acuity_sample.csv"
@@ -55,34 +55,36 @@ SINCE = "2026-12-01T00:00:00-04:00"
 
 
 def test_acuity_formats_are_read_in_grenada_time_and_stored_as_utc() -> None:
-    assert parse_local_time("December 3, 2026 10:00 am", GRENADA) == datetime(
+    assert parse_local_time("December 3, 2026 10:00 am", GRENADA) == naive_utc(
         2026, 12, 3, 14, 0
     )
-    assert parse_local_time("december 3, 2026 1:00 PM", GRENADA) == datetime(
+    assert parse_local_time("december 3, 2026 1:00 PM", GRENADA) == naive_utc(
         2026, 12, 3, 17, 0
     )
-    assert parse_local_time("Dec 3, 2026 9:30 am", GRENADA) == datetime(
+    assert parse_local_time("Dec 3, 2026 9:30 am", GRENADA) == naive_utc(
         2026, 12, 3, 13, 30
     )
-    assert parse_local_time("2026-12-02 14:00", GRENADA) == datetime(2026, 12, 2, 18, 0)
+    assert parse_local_time("2026-12-02 14:00", GRENADA) == naive_utc(
+        2026, 12, 2, 18, 0
+    )
 
 
 def test_midnight_across_the_date_line_moves_to_the_next_utc_day() -> None:
     # Grenada is UTC-4 all year: 00:30 on 1 Dec is 04:30 UTC on 1 Dec, and
     # 23:30 on 30 Nov is 03:30 UTC on 1 Dec.
-    assert parse_local_time("December 1, 2026 12:30 am", GRENADA) == datetime(
+    assert parse_local_time("December 1, 2026 12:30 am", GRENADA) == naive_utc(
         2026, 12, 1, 4, 30
     )
-    assert parse_local_time("November 30, 2026 11:30 pm", GRENADA) == datetime(
+    assert parse_local_time("November 30, 2026 11:30 pm", GRENADA) == naive_utc(
         2026, 12, 1, 3, 30
     )
 
 
 def test_an_explicit_offset_is_honoured_and_bad_text_is_refused() -> None:
-    assert parse_local_time("2026-12-02T14:00:00-04:00", GRENADA) == datetime(
+    assert parse_local_time("2026-12-02T14:00:00-04:00", GRENADA) == naive_utc(
         2026, 12, 2, 18, 0
     )
-    assert parse_local_time("2026-12-02T14:00:00Z", GRENADA) == datetime(
+    assert parse_local_time("2026-12-02T14:00:00Z", GRENADA) == naive_utc(
         2026, 12, 2, 14, 0
     )
     assert parse_local_time("Soon-ish", GRENADA) is None
@@ -342,13 +344,13 @@ async def test_the_booking_keeps_its_acuity_reference_and_history(
 
     gus = await _booking_by_appointment(db_async, salon.org_id, "1008")
     # 00:30 on 1 December in Grenada is 04:30 UTC, stored as UTC.
-    assert gus.starts_at == datetime(2026, 12, 1, 4, 30)
-    assert gus.ends_at == datetime(2026, 12, 1, 5, 0)
+    assert gus.starts_at == naive_utc(2026, 12, 1, 4, 30)
+    assert gus.ends_at == naive_utc(2026, 12, 1, 5, 0)
     assert gus.blocked_from == gus.starts_at
     assert gus.blocked_until == gus.ends_at
     assert gus.price_minor == 2500
     hal = await _booking_by_appointment(db_async, salon.org_id, "1009")
-    assert hal.starts_at == datetime(2026, 12, 2, 18, 0)
+    assert hal.starts_at == naive_utc(2026, 12, 2, 18, 0)
 
     events = list(
         await db_async.scalars(
@@ -916,7 +918,8 @@ async def test_production_needs_confirm_production_and_prints_the_target(
             announce=lines.append,
         )
     assert await _bookings(db_async, salon.org_id) == []
-    assert lines and "environment production" in lines[0]
+    assert lines
+    assert "environment production" in lines[0]
     assert salon.org_id in lines[0]
     # The refused run reserved no references (the block is committed separately).
     assert await _reference_next(db_async, salon.org_id) == reference_next_before

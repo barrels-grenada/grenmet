@@ -237,7 +237,8 @@ async def test_legacy_create_and_update_roll_back_with_a_failed_entry(
     db_async.expire_all()
     assert await db_async.scalar(select(Role).where(Role.name == new_name)) is None
     still = await db_async.get(Role, role_id)
-    assert still is not None and still.description == "to be removed"
+    assert still is not None
+    assert still.description == "to be removed"
     assert await _entries(db_async, role_id) == []
 
 
@@ -276,4 +277,5 @@ async def test_a_duplicate_name_on_legacy_update_is_409_without_an_entry(
     assert duplicate.status_code == 409, duplicate.text
     assert await _entries(db_async, role_id) == []
     kept = await db_async.get(Role, role_id)
-    assert kept is not None and kept.name == name
+    assert kept is not None
+    assert kept.name == name

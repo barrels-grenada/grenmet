@@ -88,7 +88,8 @@ async def test_return_edit_and_resign_preserves_original_and_approval_cycle(db_a
     assert [row.revision for row in records] == [1, 2]
     assert records[1].supersedes_document_id == original_id
     assert json.loads(records[1].snapshot)["form"]["reason"] == "Corrected details"
-    assert records[0].pdf == original_pdf and records[0].snapshot == original_snapshot
+    assert records[0].pdf == original_pdf
+    assert records[0].snapshot == original_snapshot
     assert (
         await signatures.get_document(db_async, actor, original_id)
     ).pdf == original_pdf

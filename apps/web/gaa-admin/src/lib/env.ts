@@ -4,6 +4,9 @@ import { z } from "zod";
 
 export const env = createEnv({
   server: {
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
     RESEND_API_KEY: z.string().min(1),
     AUTH_APP_URL: z.string().url().optional().default("http://localhost:3000"),
     AUTH_API_URL: z.string().url().optional().default("http://localhost:8000"),
@@ -56,6 +59,7 @@ export const env = createEnv({
       .default("https://us.i.posthog.com"),
   },
   runtimeEnv: {
+    NODE_ENV: process.env.NODE_ENV,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     AUTH_APP_URL: process.env.AUTH_APP_URL,
     AUTH_API_URL: process.env.AUTH_API_URL,

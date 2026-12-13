@@ -20,7 +20,7 @@ Usage Example:
 """
 
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated, Any, cast
 
 import sentry_sdk
@@ -244,20 +244,11 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
     return user
 
 
-async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User:
-    """The caller's own account for an end customer's routes (ADR-0058).
-
-    Differs from ``get_own_account_user`` in two ways, and only for the full
-    account token. It keeps the ``AccountUser`` rules: a registration still
-    awaiting staff approval is allowed, and no privileged-MFA gate applies, so a
-    customer's own list is never refused. An account-app session takes the same
-    path as ``get_own_account_user``: only from ``OWN_ACCOUNT_APPS``, and only
-    while the person is eligible for that app. Deactivated accounts get 401 on
-    both. Every other app's token gets 401. The profile photo routes keep
-    ``get_own_account_user`` unchanged.
-    """
+async def _own_account_any_user(
+    session: SessionDep, token: TokenDep, allowed_apps: tuple[str, ...]
+) -> User:
     app = _token_app_claim(token)
-    if app is not None and app not in OWN_ACCOUNT_APPS:
+    if app is not None and app not in allowed_apps:
         raise _unauthorized("This sign-in is limited to another app")
     user_id = _token_user_id(token, app=app)
     await require_live_token_session(session, token)
@@ -274,6 +265,41 @@ async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User
     if not await is_eligible_for_app(session=session, user=user, app_key=app):
         raise _unauthorized("Sign in to this app to continue")
     return user
+
+
+async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User:
+    """The caller's own account for an end customer's routes (ADR-0058).
+
+    Differs from ``get_own_account_user`` in two ways, and only for the full
+    account token. It keeps the ``AccountUser`` rules: a registration still
+    awaiting staff approval is allowed, and no privileged-MFA gate applies, so a
+    customer's own list is never refused. An account-app session takes the same
+    path as ``get_own_account_user``: only from ``OWN_ACCOUNT_APPS``, and only
+    while the person is eligible for that app. Deactivated accounts get 401 on
+    both. Every other app's token gets 401. The profile photo routes keep
+    ``get_own_account_user`` unchanged.
+    """
+    return await _own_account_any_user(session, token, OWN_ACCOUNT_APPS)
+
+
+#: Apps whose own sessions may call the three "confirm it's you" routes and no
+#: other own-account route (owner decision, 11 Dec 2026, #3618): the Bookings
+#: Studio asks for proof before changing payment settings. Never widen
+#: ``OWN_ACCOUNT_APPS`` for this: profile and photo routes share that list.
+CONFIRM_IDENTITY_APPS = ("account", "bookings")
+
+
+async def get_confirm_identity_user(session: SessionDep, token: TokenDep) -> User:
+    """``get_own_account_any_user`` for the confirm-it's-you routes only.
+
+    Same eligibility check; the allow-list is ``CONFIRM_IDENTITY_APPS``.
+    """
+    return await _own_account_any_user(session, token, CONFIRM_IDENTITY_APPS)
+
+
+def token_app_claim(token: str) -> str | None:
+    """The token's ``app`` claim, or None for a full account token."""
+    return _token_app_claim(token)
 
 
 def _token_app_claim(token: str) -> str | None:
@@ -351,6 +377,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 AccountUser = Annotated[User, Depends(get_account_user)]
 OwnAccountUser = Annotated[User, Depends(get_own_account_user)]
 OwnAccountAnyUser = Annotated[User, Depends(get_own_account_any_user)]
+ConfirmIdentityUser = Annotated[User, Depends(get_confirm_identity_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
@@ -386,6 +413,19 @@ async def remember_own_account_any_limit(
 RateLimitedOwnAccountAnyUser = Annotated[User, Depends(remember_own_account_any_limit)]
 
 
+async def remember_confirm_identity_limit(
+    request: Request, current_user: ConfirmIdentityUser
+) -> User:
+    """``ConfirmIdentityUser`` that also keys the route's rate limit on the account."""
+    remember_account(request, current_user.id)
+    return current_user
+
+
+RateLimitedConfirmIdentityUser = Annotated[
+    User, Depends(remember_confirm_identity_limit)
+]
+
+
 async def get_current_active_superuser(current_user: CurrentUser) -> User:
     """Shared superuser dependency (canonical in src.dependencies)."""
     if not current_user.is_superuser:
@@ -410,6 +450,20 @@ async def get_current_user_manager(current_user: CurrentUser) -> User:
     role/permission definitions stays superuser-only via in-route guards.
     """
     if not is_user_manager(current_user):
+        raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
+    return current_user
+
+
+async def get_current_role_assigner(current_user: CurrentUser) -> User:
+    """Allow superusers and holders of user.roles.assign (split from user.manage, #3424).
+
+    Each grant is still checked against the caller's scope and delegation ceiling."""
+    from src.auth.policy import has_permission
+
+    if not (
+        current_user.is_superuser
+        or has_permission(current_user=current_user, permission_key="user.roles.assign")
+    ):
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     return current_user
 
@@ -460,22 +514,89 @@ async def require_console_step_up(
 ConsoleStepUp = Annotated[None, Depends(require_console_step_up)]
 
 
-async def get_current_mfa_user_manager(
+def require_global_permission(permission_key: str) -> Callable[..., Awaitable[User]]:
+    """Route dependency: the caller holds one global key (a superuser holds every one).
+
+    For platform-wide routes that were superuser-only: the key lets an administrator be
+    given a single action through a role (#3424). The key must be declared and
+    ``risk="elevated"`` or above (checked here, at definition), and a holder who is not
+    a superuser must have an enrolled second factor and a session that passed it, in
+    every environment and whatever ``AUTH_PRIVILEGED_MFA_MODE`` says (the same rule as
+    ADR-0050 staff keys). A superuser is unchanged: these routes never asked for more."""
+    from src.auth.permissions import ALL_PERMISSION_KEYS, TWO_STEP_PERMISSION_KEYS
+
+    if permission_key not in ALL_PERMISSION_KEYS:
+        raise ValueError(f"Not a declared permission key: {permission_key}")
+    if permission_key not in TWO_STEP_PERMISSION_KEYS:
+        raise ValueError(
+            f"Key must be declared risk='elevated' or above: {permission_key}"
+        )
+
+    async def dependency(
+        current_user: CurrentUser, session: SessionDep, token: TokenDep
+    ) -> User:
+        from src.auth import privileged_mfa
+        from src.auth.policy import require_permission
+
+        require_permission(current_user=current_user, permission_key=permission_key)
+        if not current_user.is_superuser:
+            await privileged_mfa.require_mfa_session(session, current_user, token=token)
+        return current_user
+
+    return dependency
+
+
+async def require_holder_step_up(
+    current_user: CurrentUser, session: SessionDep, token: TokenDep
+) -> None:
+    """The step-up half of ``require_global_permission_step_up``.
+
+    A superuser gets exactly ``StepUpAdminUser``'s checks (their own authenticator, an
+    MFA-passed session, a fresh step-up). Anyone else needs an MFA-passed session with a
+    fresh step-up, the proof non-superuser staff already use (``step_up.require_step_up``).
+    Its own function so the tests can open it and the step-up guard test can name it."""
+    from src.auth import step_up
+
+    if current_user.is_superuser:
+        superuser_mfa.require_superuser_mfa(current_user)
+    await step_up.require_step_up(session, current_user, token)
+
+
+def require_global_permission_step_up(
+    permission_key: str,
+) -> Callable[..., Awaitable[User]]:
+    """``require_global_permission`` plus a fresh step-up, for routes that were
+    superuser-only with step-up (#3424). Same definition-time checks on the key."""
+    holds_key = require_global_permission(permission_key)
+
+    async def dependency(
+        user: Annotated[User, Depends(holds_key)],
+        _step_up: Annotated[None, Depends(require_holder_step_up)],
+    ) -> User:
+        return user
+
+    return dependency
+
+
+async def get_current_mfa_sign_in_setup_issuer(
     current_user: CurrentUser, session: SessionDep, token: TokenDep
 ) -> User:
-    """Holder of user.manage (or a superuser) whose session passed the authenticator.
+    """Holder of user.sign_in_setup.issue (or a superuser) whose session passed the
+    authenticator (split from user.manage, #3424).
 
     Unlike ``get_current_user`` this applies in every environment, whatever
     ``AUTH_PRIVILEGED_MFA_MODE`` says, for account-recovery powers."""
     from src.auth import privileged_mfa
     from src.auth.policy import require_permission
 
-    require_permission(current_user=current_user, permission_key="user.manage")
+    require_permission(
+        current_user=current_user, permission_key="user.sign_in_setup.issue"
+    )
     await privileged_mfa.require_mfa_session(session, current_user, token=token)
     return current_user
 
 
-MfaUserManager = Annotated[User, Depends(get_current_mfa_user_manager)]
+MfaSignInSetupIssuer = Annotated[User, Depends(get_current_mfa_sign_in_setup_issuer)]
 
 
 async def optional_account(

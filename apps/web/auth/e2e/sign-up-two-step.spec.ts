@@ -7,6 +7,7 @@ import {
   processEnv,
   test,
 } from "../../../../tests/kit";
+import { requireJourneyApi } from "./journey-guard";
 
 // ADR-0081 step 5: a new person signs up with the emailed code, turns on
 // two-step verification in the account app, then signs in again with an emailed
@@ -57,6 +58,7 @@ async function requestCode(
   email: string,
   again = false
 ): Promise<string> {
+  await requireJourneyApi();
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);

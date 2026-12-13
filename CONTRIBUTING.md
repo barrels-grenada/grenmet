@@ -164,8 +164,8 @@ The checker blocks these incomplete changes:
   `packages/api-client/src/gen/`
 
 Auth and shared UI changes print consumer-validation reminders. Auth validation
-covers auth, gaa-admin, docs, gms, and signal, including the
-`AUTH_API_URL` delegation paths in docs and gms. Changes under
+covers every app that depends on `@barrelsgd/auth`. (In gms, `AUTH_API_URL` is
+the FastAPI weather-data base URL, not auth delegation.) Changes under
 `apps/web/gaa-admin/src/app/(admin)/` print a reminder to check cap, hr,
 wxwatch, wxproducts, and salesbus. FastAPI contract and migration changes require the generated client, API drift check, and domain tests. CI supplies the
 mechanical enforcement available to the repository by requiring the full

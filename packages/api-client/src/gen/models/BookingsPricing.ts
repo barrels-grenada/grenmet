@@ -16,5 +16,6 @@ export type BookingsPricing = {
   premium_monthly_minor: number;
   premium_messages_included: number;
   premium_features: string[];
+  premium_features_available: string[];
   quote?: BookingsPriceQuote | null;
 };

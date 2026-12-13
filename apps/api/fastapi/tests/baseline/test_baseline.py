@@ -36,7 +36,9 @@ async def test_preview_creates_nothing_and_repeat_preserves_online_edits(db_asyn
         .scalars()
         .one()
     )
-    assert user.is_superuser and not user.is_active and user.password_setup_pending
+    assert user.is_superuser
+    assert not user.is_active
+    assert user.password_setup_pending
     number = (await db_async.get(StaffCredential, user.id)).number
     user.first_name = "Online edit"
     db_async.add(user)
@@ -124,16 +126,16 @@ async def test_pending_staff_grade_edit_updates_profile_source_and_preserves_log
         console_guard=TRUSTED,
     )
     await db_async.refresh(employment)
-    assert employment.grade_id == grade.id and employment.employee_number is None
-    assert user.is_active and not user.email_verification_required
+    assert employment.grade_id == grade.id
+    assert employment.employee_number is None
+    assert user.is_active
+    assert not user.email_verification_required
     staff = next(
         row for row in await service.list_staff(db_async) if row.user_id == user.id
     )
-    assert (
-        staff.grade_id == grade.id
-        and not staff.employment_ready
-        and staff.status == "draft"
-    )
+    assert staff.grade_id == grade.id
+    assert not staff.employment_ready
+    assert staff.status == "draft"
     assert (await service.card_for(db_async, user)).grade == grade.label
 
 

@@ -102,7 +102,8 @@ async def test_roles_read_superuser_only(
     names = {r["name"] for r in resp.json()["data"]}
     assert {"console-staff", "console-admin", "console-developer"} <= names
     staff = next(r for r in resp.json()["data"] if r["name"] == "console-staff")
-    assert "user.read.all" in staff["permission_keys"] and staff["holder_count"] == 0
+    assert "user.read.all" in staff["permission_keys"]
+    assert staff["holder_count"] == 0
     role_id = staff["id"]
     assert (
         await async_client.get(f"{BASE}/roles/{role_id}", headers=headers)
@@ -121,7 +122,9 @@ async def test_roles_pagination(async_client: httpx.AsyncClient, mfa_admin) -> N
     page = (
         await async_client.get(f"{BASE}/roles?size=2&page=2", headers=headers)
     ).json()
-    assert page["size"] == 2 and len(page["data"]) == 2 and page["count"] > 4
+    assert page["size"] == 2
+    assert len(page["data"]) == 2
+    assert page["count"] > 4
 
 
 async def test_role_writes_need_mfa_superuser_and_are_audited(
@@ -147,7 +150,8 @@ async def test_role_writes_need_mfa_superuser_and_are_audited(
     patched = await async_client.patch(
         f"{BASE}/roles/{role_id}", headers=headers, json={"description": "y"}
     )
-    assert patched.status_code == 200 and patched.json()["description"] == "y"
+    assert patched.status_code == 200
+    assert patched.json()["description"] == "y"
     assert (
         await async_client.delete(f"{BASE}/roles/{role_id}", headers=plain)
     ).status_code == 403
@@ -217,7 +221,8 @@ async def test_role_link_grant_revoke_needs_mfa_and_is_audited(
             )
         )
     )
-    assert actions.count("role_grant") == 1 and actions.count("role_revoke") == 1
+    assert actions.count("role_grant") == 1
+    assert actions.count("role_revoke") == 1
     missing = f"{BASE}/people/{uuid.uuid4()}/roles/{role_id}"
     assert (await async_client.put(missing, headers=headers)).status_code == 404
 
@@ -256,7 +261,8 @@ async def test_role_assignments_grant_list_revoke(
     listed = await async_client.get(
         f"{BASE}/role-assignments?user_id={target.id}", headers=plain
     )
-    assert listed.status_code == 200 and listed.json()["count"] == 1
+    assert listed.status_code == 200
+    assert listed.json()["count"] == 1
     other = await async_client.get(
         f"{BASE}/role-assignments?user_id={uuid.uuid4()}", headers=plain
     )
@@ -340,22 +346,19 @@ async def test_people_search_pagination_and_fields(
     page2 = await async_client.get(
         f"{BASE}/people?search={tag}&size=2&page=2", headers=superuser
     )
-    assert (
-        page1.json()["count"] == 3
-        and len(page1.json()["data"]) == 2
-        and len(page2.json()["data"]) == 1
-    )
+    assert page1.json()["count"] == 3
+    assert len(page1.json()["data"]) == 2
+    assert len(page2.json()["data"]) == 1
     ids = {p["id"] for p in page1.json()["data"]} | {
         p["id"] for p in page2.json()["data"]
     }
     assert ids == {str(i) for i in user_ids}
     by_id = {p["id"]: p for p in [*page1.json()["data"], *page2.json()["data"]]}
     first = by_id[str(user_ids[0])]
-    assert (
-        first["organisations"][0]["name"] == "Zed Salon"
-        and first["organisations"][0]["organisation_id"] == org_id
-    )
-    assert first["role_names"] == ["console-staff"] and first["status"] == "active"
+    assert first["organisations"][0]["name"] == "Zed Salon"
+    assert first["organisations"][0]["organisation_id"] == org_id
+    assert first["role_names"] == ["console-staff"]
+    assert first["status"] == "active"
     assert by_id[str(user_ids[2])]["status"] == "inactive"
     inactive = await async_client.get(
         f"{BASE}/people?search={tag}&status=inactive", headers=superuser
@@ -483,7 +486,8 @@ async def test_failed_audit_write_rolls_the_change_back(
     db_async.expire_all()
     assert await db_async.scalar(select(Role).where(Role.name == new_name)) is None
     still = await db_async.get(Role, uuid.UUID(kept["id"]))
-    assert still is not None and still.description != "changed"
+    assert still is not None
+    assert still.description != "changed"
     assert await db_async.get(UserRoleLink, (target_id, console_id)) is None
     live = list(
         await db_async.scalars(
@@ -621,8 +625,10 @@ async def test_role_holders_list_paginate_and_stay_clean(
     assert by_user[str(ids[0])]["organisation_id"] is None
     assert by_user[str(ids[0])]["assignment_id"] is None
     assigned = by_user[str(ids[2])]
-    assert assigned["organisation_id"] == org_id and assigned["assignment_id"]
-    assert assigned["since"] and assigned["organisation_name"]
+    assert assigned["organisation_id"] == org_id
+    assert assigned["assignment_id"]
+    assert assigned["since"]
+    assert assigned["organisation_name"]
     page1 = (await async_client.get(f"{url}?size=2&page=1", headers=headers)).json()
     page2 = (await async_client.get(f"{url}?size=2&page=2", headers=headers)).json()
     assert (page1["count"], len(page1["data"]), len(page2["data"])) == (3, 2, 1)
@@ -859,10 +865,12 @@ async def test_person_detail_fields_links_assignments_no_secrets(
     assert link["role_links"] == [
         {"role_id": str(role_id), "role_name": "console-staff"}
     ]
-    assert link["assignments"] == [] and link["role_names"] == ["console-staff"]
+    assert link["assignments"] == []
+    assert link["role_names"] == ["console-staff"]
     resp = await async_client.get(f"{BASE}/people/{ids[2]}", headers=headers)
     body = resp.json()
-    assert body["role_links"] == [] and len(body["assignments"]) == 1
+    assert body["role_links"] == []
+    assert len(body["assignments"]) == 1
     assert body["assignments"][0]["organisation_id"] == org_id
     assert body["assignments"][0]["since"]
     listed = (
@@ -928,7 +936,8 @@ async def test_organisation_picker(
     found = await async_client.get(
         f"{BASE}/organisations?search={hr_name[:4].upper()}&size=1", headers=headers
     )
-    assert found.json()["size"] == 1 and found.json()["count"] >= 1
+    assert found.json()["size"] == 1
+    assert found.json()["count"] >= 1
     assert (
         await async_client.get(f"{BASE}/organisations?search=%25", headers=headers)
     ).json()["count"] == 0

@@ -40,7 +40,11 @@ class VerificationDecided:
 
 VerificationListener = Callable[[AsyncSession, VerificationDecided], Awaitable[None]]
 
+#: ``(session, organisation_id, role)``: raises to refuse an invitation or its acceptance.
+InvitationGuard = Callable[[AsyncSession, str, str], Awaitable[None]]
+
 _access_watchers: dict[str, AccessWatcher] = {}
+_invitation_guards: dict[str, InvitationGuard] = {}
 _verification_listeners: list[VerificationListener] = []
 
 
@@ -81,3 +85,17 @@ async def verification_decided(
 ) -> None:
     for listener in _verification_listeners:
         await listener(session, decision)
+
+
+def guard_invitations(app_key: str, guard: InvitationGuard) -> None:
+    """Install ``app_key``'s invitation guard; a second call replaces it."""
+    _invitation_guards[app_key] = guard
+
+
+async def check_invitation(
+    session: AsyncSession, organisation_id: str, role: str
+) -> None:
+    """Ask every guard whether ``organisation_id`` may add one more person as
+    ``role``. Called when an invitation is issued and again when it is accepted."""
+    for guard in _invitation_guards.values():
+        await guard(session, organisation_id, role)

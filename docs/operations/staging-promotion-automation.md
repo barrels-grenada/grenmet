@@ -1,8 +1,8 @@
 # Staging promotion automation
 
-**Status:** On, but held since 11 Dec 2026 (`PROMOTE_STAGING_HOLD=true`, see Hold below): `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the two daily cuts are scheduled but skip while the hold is set; the owner approves the nightly production release (2-3 Dec 2026; `docs/scrum.md` → Daily release train). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
+**Status:** On, hold cleared (`PROMOTE_STAGING_HOLD` is not set; owner decision 12 Dec 2026 to keep automation on): `PROMOTE_STAGING_ENABLED=true` (set 2 Dec 2026) and the workflow is on `main`, so the hourly weekday cuts run; the owner approves the nightly production release (2-3 Dec 2026; `docs/scrum.md` → Release). Automatic rollback is on (`AUTO_ROLLBACK_ENABLED=true`). While this is on, agents never open or merge the staging PR by hand  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 The daily `dev` to `staging` promotion needs no human click. A person or agent
 only reviews the result on staging. This covers `staging` only. `staging` to
@@ -11,12 +11,15 @@ only reviews the result on staging. This covers `staging` only. `staging` to
 
 ## What runs
 
-1. `promote-staging.yml` runs every day at 13:17, 13:47 and 14:17 UTC (09:17, 09:47 and
-   10:17 in Grenada: the morning cut and two backups, because GitHub sometimes
-   drops a scheduled slot, #2537) and at 21:17 UTC (17:17 in Grenada), and on
-   demand. A backup run is harmless: if the morning PR already merged, `dev` is
-   not ahead of `staging` and the run skips; if the PR is still open it is
-   updated, never duplicated. It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
+1. `promote-staging.yml` runs hourly at :17 on weekdays, 08:17 to 17:17 in Grenada
+   (10 cuts a day; cron `17 12-21 * * 1-5`, UTC, no daylight
+   saving), and on demand. GitHub sometimes drops a scheduled slot (#2537); the
+   next hourly slot is the backup. A run with nothing to do is harmless: if
+   `dev` is not ahead of `staging` it skips; if the PR is still open it is
+   updated, never duplicated; if a Staging Pipeline or Staging Smoke run on
+   `staging` is still queued or running it skips and the next slot retries, so
+   deploys never pile up; runs of this workflow never overlap (concurrency group
+   `promote-staging`, no cancelling). It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
    `PROMOTE_STAGING_HOLD` is not `true`. It then checks that `dev` is ahead of
    `staging`, that CI is green at the `dev` head (workflows `ci-api.yml`,
    `ci-web.yml`, `ci-api-client.yml`). If CI there is still running, the slot
@@ -94,7 +97,7 @@ enough there.
 GitHub's scheduler drops or delays `promote-staging.yml` runs by hours (10 Dec
 2026). The Worker `infra/workers/promote-trigger/` dispatches the workflow
 (`POST .../actions/workflows/promote-staging.yml/dispatches`, `{"ref":"main"}`)
-at 13:17 and 21:17 UTC (09:17 and 17:17 in Grenada). The GitHub schedule stays
+at the same hourly weekday slots (`17 12-21 * * MON-FRI` UTC, 08:17 to 17:17 in Grenada; named days because Cloudflare numbers weekdays differently from GitHub). The GitHub schedule stays
 as a fallback; the workflow is idempotent, so a double run is harmless. The
 Worker has no fetch handler, never logs the token (the status code is in the error), and a non-204 answer
 fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.

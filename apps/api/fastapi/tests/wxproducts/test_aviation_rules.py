@@ -135,10 +135,8 @@ def test_rvr_rules() -> None:
     assert "rvr_limit" in errors(METAR.replace("9999", "0600 R10/P1500"))
     assert "rvr_runway" in errors(METAR.replace("9999", "0600 R40/0600"))
     assert "warning:rvr_missing" in codes(METAR.replace("9999", "0600"))
-    assert (
-        "R10L/0400V0800"
-        and errors(METAR.replace("9999", "0600 R10L/0400V0800")) == set()
-    )
+    assert "R10L/0400V0800"
+    assert errors(METAR.replace("9999", "0600 R10L/0400V0800")) == set()
 
 
 @pytest.mark.parametrize(

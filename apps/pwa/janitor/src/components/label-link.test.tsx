@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TodayTab } from "@/components/today-tab";
+import {
+  dropPendingLabel,
+  keepLabelFromPath,
+  takePendingLabel,
+} from "@/lib/pending-label";
+import { JanitorSession, parseLogin } from "@/lib/session";
+import {
+  countCalls,
+  json,
+  loginBody,
+  ORIGIN,
+  routeFetch,
+} from "@/test/janitor-fetch";
+
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
+  BarcodeCamera: () => null,
+}));
+
+const START = "POST /api/v1/janitorial/me/visits";
+const RE_STARTED = /Visit started at Washroom 1/u;
+
+describe("area label opened with the phone's camera", () => {
+  beforeEach(() => window.sessionStorage.clear());
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps only a label address, once", () => {
+    expect(keepLabelFromPath("/")).toBe(false);
+    expect(keepLabelFromPath("/example-org")).toBe(false);
+    expect(keepLabelFromPath("/a/token-1")).toBe(true);
+    expect(takePendingLabel()).toBe("token-1");
+    expect(takePendingLabel()).toBeNull();
+    keepLabelFromPath("/a/token-2");
+    dropPendingLabel();
+    expect(takePendingLabel()).toBeNull();
+  });
+
+  it("ignores a label that has waited more than five minutes", () => {
+    const opened = new Date("2026-12-10T10:00:00Z");
+    keepLabelFromPath("/a/token-1", opened);
+    expect(takePendingLabel(new Date("2026-12-10T10:06:00Z"))).toBeNull();
+    keepLabelFromPath("/a/token-1", opened);
+    expect(takePendingLabel(new Date("2026-12-10T10:04:00Z"))).toBe("token-1");
+    window.sessionStorage.setItem("janitor.label", "not json");
+    expect(takePendingLabel()).toBeNull();
+  });
+
+  it("starts the visit once Today has loaded, and not again", async () => {
+    keepLabelFromPath("/a/token-1");
+    const spy = routeFetch({
+      "GET /api/v1/janitorial/me/shift-assignments": () => json(200, []),
+      "GET /api/v1/janitorial/me/visits": () => json(200, []),
+      "GET /api/v1/janitorial/me/photo-upload": () =>
+        json(200, { ready: false, organisationId: null }),
+      [START]: () =>
+        json(201, {
+          id: "11111111-2222-4333-8444-555555555555",
+          areaId: 7,
+          areaCode: "a7",
+          areaName: "Washroom 1",
+          shiftAssignmentId: "99999999-2222-4333-8444-555555555555",
+          startedAt: "2026-12-10T10:00:00Z",
+          completedAt: null,
+        }),
+    });
+    const session = new JanitorSession({ origin: ORIGIN, storage: null });
+    session.adopt(parseLogin(loginBody({})));
+    render(<TodayTab session={session} />);
+    expect(await screen.findByText(RE_STARTED)).toBeInTheDocument();
+    expect(countCalls(spy, START)).toBe(1);
+    expect(takePendingLabel()).toBeNull();
+  });
+});

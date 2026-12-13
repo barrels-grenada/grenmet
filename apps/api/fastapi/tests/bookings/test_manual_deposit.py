@@ -251,7 +251,8 @@ async def test_a_newer_intent_for_the_booking_is_not_the_one_captured(
         .where(Intent.idempotency_key == "stray-intent")
         .execution_options(populate_existing=True)
     )
-    assert stray is not None and stray.status != "succeeded"
+    assert stray is not None
+    assert stray.status != "succeeded"
     audit = await db_async.scalar(
         select(AuditEntry).where(AuditEntry.entity_id == booking_id)
     )

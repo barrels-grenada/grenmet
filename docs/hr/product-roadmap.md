@@ -1,8 +1,8 @@
 # HR product roadmap
 
-**Status:** Proposed roadmap, revised 2026-10-16. Direction and sequencing are Barrels' proposal; GAA has not accepted them.  
+**Status:** Proposed roadmap. Direction and sequencing are Barrels' proposal; the client has not accepted them.  
 **Owner:** Barrels Grenada engineering, for GAA/GMS  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-12
 
 GAA is the client and the proving ground for a Barrels HR and staff platform.
 GMS is GAA's meteorological department and the first pilot. The platform is meant
@@ -33,37 +33,22 @@ checklists; position or establishment control; performance or appraisal features
 recruitment; a mobile-first staff view; and reporting beyond the dashboard
 and `/hr/reports`.
 
-**What GAA runs today.** GAA runs an existing HR and payroll system (details kept
-privately by the owner), operated by HR and Accounts Payroll. It issues payslips,
-leave confirmations, overtime acceptance and tax certificates. Staff clock in on a
-wall-mounted fingerprint and keypad terminal and carry proximity fobs. How the
-terminal's punches reach the current HR system, and the current system's export formats, are not yet known.
-Nothing here has been verified against the current HR system itself.
+**Existing client systems.** The client runs its own HR and payroll system and a
+wall-mounted attendance terminal. Their details (vendor, formats, ownership) are
+client-internal and kept out of this repository; confirm them with the client's HR
+team before any integration work. Nothing here has been verified against those
+systems.
 
 **Programme focus:** the
 [client programme plan](../portfolio/gaa-gms-client-programme-plan.md) puts staff
 onboarding and the HR foundation first, with Transport and Janitor queued behind the
 HR release gate.
 
-## Market position
+## Where this fits
 
-Web research on 2026-10-15; sources are mostly vendor blogs, so read this as
-directional.
-
-- General portals (BambooHR, HiBob, Rippling, Workday) lead on self-service polish
-  and are shallow on rostering.
-- Shift-first tools (Workforce.com, Ordio, Connecteam) lead on rosters and time but
-  are not built for union agreements or safety rules.
-- Airport rostering engines (Quintiq, Auto-Rostering) handle skills, qualification
-  and fatigue rules but are planning optimisers, not HR systems.
-- Caribbean government HR systems (Jamaica MyHR+, Belize HRMIS) centre on positions,
-  employment and payroll; the research found no shift-rostering depth in them.
-- Frappe HRMS covers leave, attendance, shifts, lifecycle (onboarding, promotion,
-  transfer, separation, skill map), expenses and appraisals. It is AGPL-3.0: borrow
-  design ideas, not code.
-
-**The gap GAA can fill:** an HR system whose roster understands qualifications and
-agreement rules. That is the differentiator and the path into operations.
+The gap this platform fills is an HR system whose roster understands qualifications
+and agreement rules, which general HR portals and shift tools do not. Frappe HRMS is
+AGPL-3.0: borrow design ideas, not code.
 
 ## Direction and system of record
 
@@ -73,10 +58,10 @@ agreed by GAA**:
 - **Our system becomes the official record** for leave, overtime and hours worked,
   starting with the GMS pilot.
 - **GMS is the only pilot** until it is accepted.
-- **Long term, it replaces the current HR system**, with payroll last.
+- **Long term, it may replace the client's current HR system**, with payroll last.
 
-This is a large change for a client that already pays staff through the current HR system. Until GAA
-HR and Accounts Payroll agree in writing, treat it as a proposal and keep the current HR system
+This is a large change for a client that already pays staff through its current HR system. Until the client's HR
+and payroll owners agree in writing, treat it as a proposal and keep the current system
 authoritative for anything that affects pay. Two official records for the same fact
 would be worse than either alone, so each fact needs exactly one owner at every
 stage:
@@ -88,7 +73,7 @@ stage:
 | Overtime approval | the current HR system | Our system, after the rule engine is trusted |
 | Payslips, tax and payroll | the current HR system | the current HR system until a payroll phase is agreed |
 
-A cutover needs three things first: GAA HR's written agreement, signed opening
+A cutover needs three things first: the client HR's written agreement, signed opening
 balances, and a reconciliation report showing our figures match the current HR system for a full
 pay period.
 
@@ -96,12 +81,11 @@ pay period.
 
 ### Phase 0: prove what exists and settle ownership (now)
 
-- Get GAA HR's agreement, in writing, on the direction above and on the fact owners.
-- Obtain HR's opening balances (an anonymised Excel export from the current HR system) and load
-  them with the balance import; the "HR decision pending" rows now hold provisional defaults (2026-10-18) in
-  [policy rules](policy-rules.md).
-- Find out who owns the current HR system (HR, Accounts Payroll or IT), the terminal model, whether
-  it is networked, and how its punches reach the current HR system.
+- Get the client HR's agreement, in writing, on the direction above and on the fact owners.
+- Obtain HR's signed opening balances and load them with the balance import; the
+  open policy rows hold provisional defaults in [policy rules](policy-rules.md).
+- Find out who owns the current HR system and the terminal, whether the terminal is
+  networked, and how its punches reach the current system.
 - Run host-browser acceptance on leave, absentee, exchange, attendance and
   timesheet, daily status and parking, using [operator acceptance](operator-acceptance.md).
 - Fix the 5 failing tests in `components/hr/hr-pdf-preview.test.tsx` (jsdom
@@ -114,10 +98,10 @@ journeys unaided.
 
 ### Phase 1: roster rule engine (built, #380)
 
-Built with the rules the owner confirmed on 2026-10-31 (Articles 5, 6 and 8), all on
+Built with the rules the owner confirmed on 2026-10-31, all on
 by default and editable per organisation and department: consecutive shifts and days
 off, daily and weekly hours, weekends off, 7 days' notice, overtime hours by rate
-band, and per-employee union coverage. Checked at publish, published-roster edits,
+band, and per-employee coverage by the agreed terms. Checked at publish, published-roster edits,
 exchange approval, leave and absence cancellation, and timesheet and attendance
 approval; a break needs a supervisor's recorded reason. See
 [roster rules](roster-rules.md), including the owner's decisions of 31 Oct 2026.
@@ -128,7 +112,7 @@ for agreed exchanges); see [roster rules](roster-rules.md).
 
 ### Phase 2: attendance from the existing terminal (replaces the old clock-in phase)
 
-The earlier plan assumed we would capture punches ourselves. GAA already has a
+The earlier plan assumed we would capture punches ourselves. The client already has a
 terminal, so the job is to ingest its punches into the existing attendance record.
 
 - Start with a file import (USB or the current HR system export) that maps a terminal user ID or
@@ -147,7 +131,7 @@ counted once across D, M/E and N reports.
 ### Phase 3: lifecycle, starting with probation
 
 - Probation confirmation and extension workflow from the recorded service facts,
-  with the memorandum's ten-working-day consequence flagged.
+  with the agreed notice consequence flagged.
 - Onboarding and separation checklists as workflow templates (asset issue, access
   grant and revocation, exit leave-balance statement).
 - Transfers and promotions with history.
@@ -175,7 +159,7 @@ rostering eligibility do not. Needed for ATS before it joins the pilot.
 - Add Security as the second 24/7 department, then ATS after Phase 5.
 - Report pack: leave liability, absence patterns, overtime exposure, training and
   licence expiry, headcount by department.
-- Position and establishment control only if GAA HR wants it.
+- Position and establishment control only if the client wants it.
 - Audit exports. The isolation audit remains a precondition for any
   multi-organisation use.
 
@@ -185,20 +169,20 @@ rostering eligibility do not. Needed for ATS before it joins the pilot.
 - Open-shift claiming and a mobile-first staff PWA (mutations stay online-only per
   ADR-0009).
 - Payroll replacement is a separate agreed phase, not assumed: it touches tax,
-  deductions and legal reporting and needs GAA Accounts Payroll's involvement.
+  deductions and legal reporting and needs the client payroll team's involvement.
 - Optional later: a self-service assistant, and roster suggestions once the rule
   engine is trusted.
 
-## Open questions for GAA
+## Open questions for the client
 
-1. Will GAA HR and Accounts Payroll agree in writing to our system being the official
-   record for GMS leave, attendance and overtime, and to what cutover test?
-2. Who owns the current HR system and the terminal, and who can approve an export or a connection?
-3. How do the terminal's punches reach the current HR system today, and in what formats can the current HR system
-   export leave, overtime and punches?
-4. What does the current HR system apply on its own (grace periods, overtime thresholds, break
-   deductions)? Our rules must match or deliberately replace them.
-5. Written rest, hours and overtime terms, and the maternity eligibility and
+1. Will the client's HR and payroll owners agree in writing to our system being the
+   official record for the pilot department's leave, attendance and overtime, and to
+   what cutover test?
+2. Who owns the current HR system and the terminal, and who can approve an export or a
+   connection?
+3. What does the current system apply on its own (grace periods, overtime thresholds,
+   break deductions)? Our rules must match or deliberately replace them.
+4. Written rest, hours and overtime terms, and the maternity eligibility and
    sick-leave rules in [policy rules](policy-rules.md).
 
 ## Constraints

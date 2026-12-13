@@ -35,7 +35,8 @@ def test_real_offnt3_zone_block_becomes_structured_periods():
     # Two areas (Caribbean and Atlantic) give two winds: no single value is chosen.
     tonight = periods[0]
     assert tonight.wind_direction_from is None
-    assert tonight.wind_min_kt is None and tonight.wind_max_kt is None
+    assert tonight.wind_min_kt is None
+    assert tonight.wind_max_kt is None
     assert tonight.gust_kt is None
     assert (tonight.sea_min_ft, tonight.sea_max_ft) == (3, 5)
     assert tonight.weather == []
@@ -169,6 +170,8 @@ def test_missing_wording_leaves_fields_empty_instead_of_guessing():
     block = "Offshore Waters Test-\n\n.TODAY...Showers likely. Visibility reduced.\n"
     (today,) = nhc_marine.parse_periods(block)
     assert today.wind_direction_from is None
-    assert today.wind_min_kt is None and today.wind_max_kt is None
-    assert today.sea_min_ft is None and today.sea_max_ft is None
+    assert today.wind_min_kt is None
+    assert today.wind_max_kt is None
+    assert today.sea_min_ft is None
+    assert today.sea_max_ft is None
     assert today.weather == ["showers"]

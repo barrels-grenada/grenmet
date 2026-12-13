@@ -4,7 +4,7 @@ Access and status effects of the date live in tests/auth/test_employment_end_dat
 the daily job in tests/worker/test_employment_end_job.py.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy import select
@@ -358,7 +358,9 @@ async def test_reinstating_on_the_last_day_is_allowed_and_before_it_is_refused(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The last day is still worked, so a record ending today may be reinstated."""
-    monkeypatch.setattr(timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0))
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0, tzinfo=UTC)
+    )
     department = await make_department(db_async, "end_date_reinstate4")
     superuser = await make_user(db_async, superuser=True)
     user, record = await _terminated_with_end_date(
@@ -389,7 +391,9 @@ async def test_named_approver_is_not_live_once_the_last_day_has_passed(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """#797: a named approver whose last day has passed cannot act before the job runs."""
-    monkeypatch.setattr(timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0))
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0, tzinfo=UTC)
+    )
     department = await make_department(db_async, "end_date_approver")
 
     async def approver_with_end(end: date | None) -> object:

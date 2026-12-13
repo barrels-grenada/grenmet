@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsAddGalleryPhoto.js";
 
 /**
- * @description Add a completed `booking-gallery` upload of this business to the end of its gallery. At most 12 photographs; a further one, or a file that is not a finished upload of this business, is refused with 409. Adding a file that is already there answers the photograph that is there.
+ * @description Add a completed `booking-gallery` upload of this business to the end of its gallery. At most 12 photographs; a further one, or a file that is not a finished upload of this business, is refused with 409. Adding a file that is already there answers the photograph that is there. A member needs `bookings.gallery.add` (owners and admins hold it).
  * @summary Add a gallery photograph
  * {@link /api/v1/bookings/org/gallery}
  */

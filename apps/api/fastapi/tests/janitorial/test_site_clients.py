@@ -81,6 +81,34 @@ async def test_a_site_client_must_be_an_active_organisation(
 
 
 @pytest.mark.usefixtures("orgs")
+async def test_a_site_client_needs_no_janitor_app(
+    api: Callable[..., httpx.AsyncClient], orgs: dict[str, str]
+) -> None:
+    """Engineering decision (#2926, from the #3459 review): a client reads through
+    its site link and needs no entitlement of its own (7 Dec model), so an active
+    organisation without the Janitor app can be a site's client. A contractor
+    link still needs the app (its cleaners work in it)."""
+    async with api(*MANAGER) as client:
+        site = await _site(client)
+        client_link = await client.put(
+            f"{BASE}/sites/{site['siteId']}/client",
+            json={
+                "organisationSlug": "plain-bakery",
+                "expectedRevision": site["revision"],
+            },
+        )
+        contractor = await _contractor(client)
+        contractor_link = await client.put(
+            f"{BASE}/contractors/{contractor}/organisation",
+            json={"organisationSlug": "plain-bakery", "expectedRevision": 1},
+        )
+    assert client_link.status_code == 200, client_link.text
+    assert client_link.json()["clientOrganisationSlug"] == "plain-bakery"
+    assert contractor_link.status_code == 422
+    assert orgs["cleanco"]
+
+
+@pytest.mark.usefixtures("orgs")
 async def test_only_scope_managers_and_superusers_link_sites(
     api: Callable[..., httpx.AsyncClient],
 ) -> None:

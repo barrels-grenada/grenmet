@@ -1,6 +1,6 @@
 """Text form of a warning, written from the structured record."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from src.aviationmet import rendering
 from src.aviationmet.models import AviationWarning
@@ -13,8 +13,8 @@ def _warning(**fields: object) -> AviationWarning:
         "phenomenon": "thunderstorm",
         "observed": True,
         "trend": "intensifying",
-        "valid_from": datetime(2026, 12, 10, 12, 0),
-        "valid_to": datetime(2026, 12, 10, 16, 0),
+        "valid_from": datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
+        "valid_to": datetime(2026, 12, 10, 16, 0, tzinfo=UTC),
         "sequence": 2,
     }
     return AviationWarning(**{**base, **fields})

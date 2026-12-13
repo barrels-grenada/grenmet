@@ -25,6 +25,10 @@ ERROR_END_DATE_NEEDS_ORGANISATION_AUTHORITY = (
     "Changing an end date on someone who holds organisation-wide roles needs "
     "organisation-wide HR employment authority"
 )
+ERROR_STATUS_CHANGE_NEEDS_ORGANISATION_AUTHORITY = (
+    "Changing the status of someone who holds organisation-wide roles needs "
+    "organisation-wide HR employment authority"
+)
 ERROR_REINSTATE_PAST_END_DATE = (
     "Clear or move the end date before reinstating employment"
 )

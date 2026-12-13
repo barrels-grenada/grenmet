@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsGetCustomerNoteHistory.js";
 
 /**
- * @description Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute.
+ * @description Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).
  * @summary Every saved version of a customer's private notes
  * {@link /api/v1/bookings/org/customers/:customer_id/notes/history}
  */

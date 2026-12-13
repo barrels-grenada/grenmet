@@ -5,7 +5,7 @@ says whether a change to the terms is stricter than what buyers already agreed t
 once a paid order exists. Schema tests cover the listing fields.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -14,8 +14,9 @@ from pydantic import ValidationError
 from src.events import refund_policy as rp
 from src.events import schemas
 from src.events.config import events_settings
+from tests.naive_time import naive_utc
 
-NOW = datetime(2026, 11, 21, 12, 0)
+NOW = naive_utc(2026, 11, 21, 12, 0)
 
 
 def _due(
@@ -90,7 +91,7 @@ def test_a_buyer_cancel_follows_the_policy() -> None:
 
 
 def test_an_unknown_initiator_is_rejected() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown initiator 'landlord'"):
         _due("follow_policy", initiated_by="landlord")
 
 
@@ -147,7 +148,7 @@ def test_none_keeps_everything() -> None:
 
 
 def test_an_unknown_choice_is_rejected() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown refund choice 'maybe'"):
         _due("maybe")
 
 
@@ -304,7 +305,8 @@ def test_loosening_is_always_allowed_once_paid(old: rp.Terms, new: rp.Terms) -> 
 def test_switching_refunds_off_is_stricter() -> None:
     message = rp.paid_terms_conflict(_terms(), _terms("no_refunds"))
     assert message is not None
-    assert "refundable" in message and "more generous" in message
+    assert "refundable" in message
+    assert "more generous" in message
 
 
 def test_a_longer_cutoff_is_stricter_and_null_counts_as_the_default() -> None:

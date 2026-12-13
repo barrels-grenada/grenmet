@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthGetRoleAssignment.js";
 
 /**
- * @description Return a role assignment by ID (within active user.manage scope).
+ * @description Return a role assignment by ID (within active user.roles.assign scope).
  * @summary Get role assignment by ID
  * {@link /api/v1/auth/role-assignments/:assignment_id}
  */

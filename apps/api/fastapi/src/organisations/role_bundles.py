@@ -19,6 +19,52 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
         # Events (ADR-0044 decision 3). Refunds and team management are separate
         # roles so a manager can see settlement without issuing refunds.
+        # Default for every Bookings member (#3424 B7): the private customer notes, which
+        # any signed-in member could use before they had keys. An admin can take the
+        # grant away from a member.
+        "bookings-member": frozenset({"bookings.notes.read", "bookings.notes.write"}),
+        # Bookings studio actions (#3424 B7): one key each, so a member can be given
+        # exactly one. Owners and admins hold them all without a grant.
+        "bookings-bookings-create": frozenset({"bookings.bookings.create"}),
+        "bookings-bookings-confirm": frozenset({"bookings.bookings.confirm"}),
+        "bookings-bookings-reschedule": frozenset({"bookings.bookings.reschedule"}),
+        "bookings-bookings-decline": frozenset({"bookings.bookings.decline"}),
+        "bookings-bookings-cancel": frozenset({"bookings.bookings.cancel"}),
+        "bookings-bookings-no-show": frozenset({"bookings.bookings.no_show"}),
+        "bookings-bookings-complete": frozenset({"bookings.bookings.complete"}),
+        "bookings-profile-update": frozenset({"bookings.profile.update"}),
+        "bookings-payment-settings-update": frozenset(
+            {"bookings.payment_settings.update"}
+        ),
+        "bookings-gallery-add": frozenset({"bookings.gallery.add"}),
+        "bookings-gallery-reorder": frozenset({"bookings.gallery.reorder"}),
+        "bookings-gallery-remove": frozenset({"bookings.gallery.remove"}),
+        "bookings-services-create": frozenset({"bookings.services.create"}),
+        "bookings-services-update": frozenset({"bookings.services.update"}),
+        "bookings-providers-create": frozenset({"bookings.providers.create"}),
+        "bookings-providers-update": frozenset({"bookings.providers.update"}),
+        "bookings-provider-offers-set": frozenset({"bookings.provider_offers.set"}),
+        "bookings-provider-offers-clear": frozenset({"bookings.provider_offers.clear"}),
+        "bookings-hours-replace": frozenset({"bookings.hours.replace"}),
+        "bookings-exceptions-create": frozenset({"bookings.exceptions.create"}),
+        "bookings-exceptions-delete": frozenset({"bookings.exceptions.delete"}),
+        "bookings-closures-create": frozenset({"bookings.closures.create"}),
+        "bookings-closures-delete": frozenset({"bookings.closures.delete"}),
+        "bookings-calendar-read": frozenset({"bookings.calendar.read"}),
+        "bookings-calendar-feed-create": frozenset({"bookings.calendar_feed.create"}),
+        "bookings-calendar-feed-rotate": frozenset({"bookings.calendar_feed.rotate"}),
+        "bookings-external-calendars-create": frozenset(
+            {"bookings.external_calendars.create"}
+        ),
+        "bookings-external-calendars-update": frozenset(
+            {"bookings.external_calendars.update"}
+        ),
+        "bookings-external-calendars-delete": frozenset(
+            {"bookings.external_calendars.delete"}
+        ),
+        "bookings-external-calendars-refresh": frozenset(
+            {"bookings.external_calendars.refresh"}
+        ),
         "events-door": frozenset({"events.door.scan"}),
         "events-till": frozenset({"events.tickets.sell"}),
         "events-manager": frozenset(
@@ -33,6 +79,36 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         ),
         "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),
         "events-team": frozenset({"events.team.manage"}),
+        # Webhooks (#3424): one bundle per key; owners and admins hold them all.
+        "webhooks-endpoints-read": frozenset({"webhooks.endpoints.read"}),
+        "webhooks-endpoints-create": frozenset({"webhooks.endpoints.create"}),
+        "webhooks-endpoints-update": frozenset({"webhooks.endpoints.update"}),
+        "webhooks-endpoints-delete": frozenset({"webhooks.endpoints.delete"}),
+        "webhooks-secret-rotate": frozenset({"webhooks.secret.rotate"}),
+        "webhooks-endpoints-test": frozenset({"webhooks.endpoints.test"}),
+        "webhooks-deliveries-read": frozenset({"webhooks.deliveries.read"}),
+        "webhooks-team": frozenset({"webhooks.team.manage"}),
+        # Payments (#3424). Owners and admins hold every payments key through the role
+        # rule; one bundle per key lets an organisation hand out a single action.
+        "payments-team": frozenset({"payments.team.manage"}),
+        "payments-intents-create": frozenset({"payments.intents.create"}),
+        "payments-intents-read": frozenset({"payments.intents.read"}),
+        "payments-balance-read": frozenset({"payments.balance.read"}),
+        "payments-refund": frozenset({"payments.refund"}),
+        "payments-manual-record": frozenset({"payments.manual.record"}),
+        "payments-refunds-create": frozenset({"payments.refunds.create"}),
+        "payments-merchant-read": frozenset({"payments.merchant.read"}),
+        "payments-merchant-manage": frozenset({"payments.merchant.manage"}),
+        "payments-merchant-test-checkout": frozenset(
+            {"payments.merchant.test_checkout"}
+        ),
+        # Contacts (#3424): one bundle per write key; owners and admins hold them all.
+        "contacts-team": frozenset({"contacts.team.manage"}),
+        "contacts-contacts-create": frozenset({"contacts.contacts.create"}),
+        "contacts-contacts-update": frozenset({"contacts.contacts.update"}),
+        "contacts-consents-write": frozenset({"contacts.consents.write"}),
+        "contacts-contacts-merge": frozenset({"contacts.contacts.merge"}),
+        "contacts-contacts-erase": frozenset({"contacts.contacts.erase"}),
         # Printix (ADR-0060 organiser amendment). The organiser sets up events; the
         # gate lead only makes and cancels gate codes on event night.
         "ticketing-organiser": frozenset(
@@ -105,10 +181,137 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     }
 )
 
+#: Bundles granted to every member of an organisation that holds the product, once
+#: (``grants.ensure_default_grants``): invitation accepted, member added, product
+#: switched on, and a data migration for members who already exist. An organisation
+#: admin can still revoke one from a member; it is then not granted again (any grant row
+#: of that bundle, live or ended, counts as already granted).
+DEFAULT_BUNDLES: MappingProxyType[str, str] = MappingProxyType(
+    {"bookings": "bookings-member"}
+)
+
 #: Human copy for each bundle: ``(label, description)``. One source of truth for
 #: every screen that lists roles; a registry test requires an entry per bundle.
 BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
     {
+        "bookings-member": (
+            "Customer notes",
+            "Read and write the private notes about customers.",
+        ),
+        "bookings-bookings-create": (
+            "Create bookings",
+            "Create a booking for a customer.",
+        ),
+        "bookings-bookings-confirm": ("Confirm bookings", "Confirm pending bookings."),
+        "bookings-bookings-reschedule": (
+            "Reschedule bookings",
+            "Move bookings to another time.",
+        ),
+        "bookings-bookings-decline": ("Decline bookings", "Decline pending bookings."),
+        "bookings-bookings-cancel": ("Cancel bookings", "Cancel bookings."),
+        "bookings-bookings-no-show": ("Mark no-shows", "Mark bookings as no-shows."),
+        "bookings-bookings-complete": (
+            "Complete bookings",
+            "Mark bookings as completed.",
+        ),
+        "bookings-profile-update": (
+            "Edit the studio's public page",
+            "Edit the studio's public page: name, hours rules, about text and contact "
+            "details. Money, link, alert, booking-address and on/off changes need "
+            "Payment settings too.",
+        ),
+        "bookings-payment-settings-update": (
+            "Change the studio's payment settings",
+            "Change how the studio takes money (deposit rules and payment link, late "
+            "fees, currency, cancellation cutoff, confirmation of requests and how long they wait, booking "
+            "policy), the booking address, the manage link, the alert email and "
+            "the online booking switch. Works together with Edit the studio's public "
+            "page.",
+        ),
+        "bookings-gallery-add": (
+            "Add a photo to the studio gallery",
+            "Add a photo to the studio gallery.",
+        ),
+        "bookings-gallery-reorder": (
+            "Reorder the studio gallery",
+            "Reorder the studio gallery.",
+        ),
+        "bookings-gallery-remove": (
+            "Remove a photo from the studio gallery",
+            "Remove a photo from the studio gallery.",
+        ),
+        "bookings-services-create": (
+            "Add a service",
+            "Add a service with its price. Setting a deposit on it, or turning on new clients only, needs Payment "
+            "settings too.",
+        ),
+        "bookings-services-update": (
+            "Edit, hide or retire a service",
+            "Edit, hide or retire a service, including its price. Changing its deposit "
+            "or new clients only needs Payment settings too.",
+        ),
+        "bookings-providers-create": ("Add a provider", "Add a provider."),
+        "bookings-providers-update": (
+            "Edit or retire a provider",
+            "Edit or retire a provider.",
+        ),
+        "bookings-provider-offers-set": (
+            "Set which services a provider offers and at what price",
+            "Set which services a provider offers and at what price.",
+        ),
+        "bookings-provider-offers-clear": (
+            "Clear a provider's own price and length",
+            "Clear a provider's own price and length for a service, so the service "
+            "price applies again.",
+        ),
+        "bookings-hours-replace": (
+            "Replace a provider's weekly working hours",
+            "Replace a provider's weekly working hours.",
+        ),
+        "bookings-exceptions-create": (
+            "Add a day off or special hours for a provider",
+            "Add a day off or special hours for a provider.",
+        ),
+        "bookings-exceptions-delete": (
+            "Remove a provider's day off or special hours",
+            "Remove a provider's day off or special hours.",
+        ),
+        "bookings-closures-create": (
+            "Close the studio on a date",
+            "Close the studio on a date.",
+        ),
+        "bookings-closures-delete": (
+            "Reopen the studio on a closed date",
+            "Reopen the studio on a closed date.",
+        ),
+        "bookings-calendar-read": (
+            "See whether the studio calendar feed is on",
+            "See whether the studio calendar feed is on.",
+        ),
+        "bookings-calendar-feed-create": (
+            "Turn on the studio calendar feed",
+            "Turn on the studio calendar feed.",
+        ),
+        "bookings-calendar-feed-rotate": (
+            "Rotate the studio calendar feed address",
+            "Rotate the studio calendar feed address.",
+        ),
+        "bookings-external-calendars-create": (
+            "Connect an external calendar",
+            "Connect an external calendar.",
+        ),
+        "bookings-external-calendars-update": (
+            "Edit a connected external calendar",
+            "Edit a connected external calendar.",
+        ),
+        "bookings-external-calendars-delete": (
+            "Disconnect an external calendar",
+            "Disconnect an external calendar.",
+        ),
+        "bookings-external-calendars-refresh": (
+            "Refresh a connected external calendar now",
+            "Refresh a connected external calendar now.",
+        ),
         "events-door": ("Door staff", "Scan tickets at the door."),
         "events-till": ("Ticket seller", "Sell tickets at the till."),
         "events-manager": (
@@ -120,6 +323,102 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Issue refunds on ticket sales and cancel orders.",
         ),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
+        "webhooks-endpoints-read": (
+            "See webhook endpoints",
+            "List webhook endpoints and the event types they can listen to.",
+        ),
+        "webhooks-endpoints-create": (
+            "Add webhook endpoints",
+            "Register a new webhook endpoint.",
+        ),
+        "webhooks-endpoints-update": (
+            "Edit webhook endpoints",
+            "Change a webhook endpoint's URL, events or status.",
+        ),
+        "webhooks-endpoints-delete": (
+            "Delete webhook endpoints",
+            "Delete a webhook endpoint.",
+        ),
+        "webhooks-secret-rotate": (
+            "Rotate webhook secrets",
+            "Replace a webhook endpoint's signing secret.",
+        ),
+        "webhooks-endpoints-test": (
+            "Test webhook endpoints",
+            "Send a test event to a webhook endpoint.",
+        ),
+        "webhooks-deliveries-read": (
+            "See webhook deliveries",
+            "See what was sent to a webhook endpoint and how it answered.",
+        ),
+        "webhooks-team": (
+            "Webhooks team manager",
+            "Give and remove Webhooks roles for others.",
+        ),
+        "payments-team": (
+            "Payments team manager",
+            "Give and remove Payments roles for others.",
+        ),
+        "payments-intents-create": (
+            "Create payments",
+            "Create a payment to collect money for something the organisation sells.",
+        ),
+        "payments-intents-read": (
+            "See payments",
+            "List and open the organisation's payments.",
+        ),
+        "payments-balance-read": (
+            "See payments balance",
+            "See the organisation's payments balance.",
+        ),
+        "payments-refund": (
+            "Record WiPay refunds",
+            "Record a refund made in the WiPay dashboard against a WiPay payment.",
+        ),
+        "payments-manual-record": (
+            "Record manual payments",
+            "Record cash, bank or cheque money received outside the card rail.",
+        ),
+        "payments-refunds-create": (
+            "Refund card payments",
+            "Refund a card payment, in full or in part.",
+        ),
+        "payments-merchant-read": (
+            "See WiPay settings",
+            "See the organisation's WiPay account settings.",
+        ),
+        "payments-merchant-manage": (
+            "Change WiPay settings",
+            "Change the organisation's WiPay account settings.",
+        ),
+        "payments-merchant-test-checkout": (
+            "Run WiPay test checkout",
+            "Start a WiPay test checkout for the organisation.",
+        ),
+        "contacts-team": (
+            "Contacts team manager",
+            "Give and remove Contacts roles for others.",
+        ),
+        "contacts-contacts-create": (
+            "Add contacts",
+            "Add contacts to the contact book.",
+        ),
+        "contacts-contacts-update": (
+            "Edit contacts",
+            "Edit a contact's name and phone.",
+        ),
+        "contacts-consents-write": (
+            "Record consents",
+            "Record a contact's consent decisions.",
+        ),
+        "contacts-contacts-merge": (
+            "Merge contacts",
+            "Merge two contact records into one.",
+        ),
+        "contacts-contacts-erase": (
+            "Erase contacts",
+            "Erase a contact's personal data (irreversible).",
+        ),
         "ticketing-organiser": (
             "Organiser",
             "Set up events, import tickets and make gate codes.",

@@ -39,6 +39,7 @@
     "AUTH_API_V1_STR": "/api/v1",
     "AUTH_APP_URL": "https://auth.barrels.gd",
     // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
   },
   // Secrets (never in this file): TRUSTED_WEB_SECRET, EVENTS_SSO_CLIENT_SECRET.
@@ -67,6 +68,7 @@
         "AUTH_API_URL": "https://api.staging.barrels.gd",
         "AUTH_API_V1_STR": "/api/v1",
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "BARRELS_RUNTIME": "workers",
         "VISITOR_IP_PROXY_HOPS": "1"
       }
     }

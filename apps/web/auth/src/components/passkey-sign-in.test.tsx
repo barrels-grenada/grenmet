@@ -148,6 +148,45 @@ describe("PasskeySignIn", () => {
     expect(webauthn.startAuthentication).toHaveBeenCalledTimes(1);
   });
 
+  it("drops the autofill ceremony when the button starts its own (#3360)", async () => {
+    supportedBrowser({ autofill: true });
+    const conditionalCredential = { ...CREDENTIAL, id: "conditional" };
+    let resolveConditional: (value: unknown) => void = () => undefined;
+    webauthn.startAuthentication.mockImplementation(
+      (args: { useBrowserAutofill?: boolean }) =>
+        args.useBrowserAutofill
+          ? new Promise((resolve) => {
+              resolveConditional = resolve;
+            })
+          : Promise.resolve(CREDENTIAL)
+    );
+    actions.finishPasskeySignIn.mockResolvedValue({
+      ok: false,
+      error: PASSKEY_SIGN_IN_FAILED,
+    });
+    render(<PasskeySignIn returnTo={null} />);
+    await waitFor(() =>
+      expect(webauthn.startAuthentication).toHaveBeenCalledTimes(1)
+    );
+
+    fireEvent.click(await screen.findByRole("button", BUTTON));
+    await waitFor(() =>
+      expect(actions.finishPasskeySignIn).toHaveBeenCalledTimes(1)
+    );
+    // The older ceremony now answers: its token was replaced, so it must not
+    // be sent.
+    resolveConditional(conditionalCredential);
+    await waitFor(() =>
+      expect(screen.getByRole("button", BUTTON)).not.toBeDisabled()
+    );
+    expect(actions.finishPasskeySignIn).toHaveBeenCalledTimes(1);
+    expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(
+      CREDENTIAL,
+      null,
+      ""
+    );
+  });
+
   it("ends quietly when the person cancels the passkey sheet", async () => {
     supportedBrowser({ autofill: false });
     webauthn.startAuthentication.mockRejectedValue(

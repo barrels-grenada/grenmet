@@ -11,7 +11,7 @@ import type {
 } from "../models/ContactsListAdminContacts.js";
 
 /**
- * @description Superuser read. Filter by `organisation_id`; same search as the organisation list.
+ * @description Needs `contacts.admin.read` (superusers hold it). Filter by `organisation_id`; same search as the organisation list.
  * @summary List contacts across organisations
  * {@link /api/v1/contacts/admin/contacts}
  */

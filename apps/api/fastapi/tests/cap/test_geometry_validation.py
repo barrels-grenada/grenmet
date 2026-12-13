@@ -22,9 +22,11 @@ def test_valid_polygon_passes() -> None:
 
 def test_malformed_geometry_flagged() -> None:
     result = _validate_geometry({"type": "Polygon", "coordinates": "not-coords"})
-    assert result is not None and "malformed" in result
+    assert result is not None
+    assert "malformed" in result
 
 
 def test_self_intersecting_polygon_flagged() -> None:
     result = _validate_geometry(_SELF_INTERSECTING)
-    assert result is not None and "invalid" in result
+    assert result is not None
+    assert "invalid" in result

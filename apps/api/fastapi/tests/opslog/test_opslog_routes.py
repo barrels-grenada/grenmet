@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import outbox
 from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.opslog.models import OpsLogEntry
@@ -455,3 +456,31 @@ async def test_null_text_is_refused_and_same_time_entries_page_cleanly(
             break
     assert sorted(seen) == sorted(made)
     assert len(seen) == 3
+
+
+async def _posted_events(db: AsyncSession, entry_id: str) -> list[outbox.Outbox]:
+    found = await db.scalars(
+        select(outbox.Outbox).where(
+            outbox.Outbox.topic.like("event:%:opslog.entry_posted")
+        )
+    )
+    return [r for r in found if r.payload["data"]["entry_id"] == entry_id]
+
+
+async def test_a_posted_entry_publishes_one_event_and_a_private_one_none(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    log = await _log(async_client, world)
+    plain = await _entry(async_client, world, log["id"], world.owner)
+    assert plain.status_code == 201, plain.text
+    rows = await _posted_events(db_async, plain.json()["id"])
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.organisation_id == world.org_id
+    assert row.payload["publisher"] == "opslog"
+    assert row.payload["data"]["private"] is False
+
+    private = await _entry(async_client, world, log["id"], world.owner, private=True)
+    assert private.status_code == 201, private.text
+    assert await _posted_events(db_async, private.json()["id"]) == []

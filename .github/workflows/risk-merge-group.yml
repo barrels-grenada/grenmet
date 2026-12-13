@@ -1,0 +1,22 @@
+name: Risk tier (merge queue)
+
+# "Apply risk tier" is a required check on dev, but the real job (in
+# labeler.yml) runs on the PR-target event and never fires for a
+# merge-queue entry, so a queued PR would wait on it until the queue timeout.
+# The tier was already applied when the PR was open; a queue group is not a PR
+# and has no labels. This reports the same check name as a success for
+# merge_group events only. It reads nothing and has no token permissions.
+on:
+  merge_group:
+    types: [checks_requested]
+
+permissions: {}
+
+jobs:
+  risk:
+    name: Apply risk tier
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Nothing to label in a merge group
+        run: echo "The risk tier is applied to the pull request before it is queued."

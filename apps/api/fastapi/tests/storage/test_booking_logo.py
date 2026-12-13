@@ -213,7 +213,7 @@ class ByteStore(FakeStore):
 def byte_store(monkeypatch: pytest.MonkeyPatch) -> Iterator[ByteStore]:
     fake = ByteStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 async def _upload(

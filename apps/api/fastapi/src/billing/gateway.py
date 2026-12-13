@@ -1,5 +1,6 @@
 import logging
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
@@ -26,6 +27,10 @@ LIVE_KEY_REFUSAL = "Live mode is on: only a live Stripe key is accepted"
 LIVE_EVENT_REFUSAL = "Live mode is on: only live-mode Stripe events are accepted"
 
 logger = logging.getLogger(__name__)
+
+#: A mid-period seat change is prorated onto the next invoice (owner-visible choice,
+#: #2898), stated rather than left to Stripe's default.
+PRORATION = "create_prorations"
 
 #: Off (the default): only Stripe TEST keys may call Stripe (ADR-0027).
 #: On (BILLING_STRIPE_LIVE_ENABLED, ADR-0065 "Going live"): only LIVE keys may.
@@ -115,6 +120,16 @@ class StripeGateway(Protocol):
     ) -> CheckoutSessionState: ...
 
     def expire_app_subscription_checkout(self, *, session_id: str) -> None: ...
+
+    def sync_extra_login_quantity(
+        self,
+        *,
+        stripe_subscription_id: str,
+        price_id: str,
+        quantity: int,
+        base_price_id: str,
+        base_amount_minor: int,
+    ) -> bool: ...
 
     def create_billing_portal_session(
         self, *, customer_id: str, return_url: str
@@ -282,6 +297,86 @@ class StripeSdkGateway:
         except stripe.StripeError as exc:
             raise BillingProviderError("Stripe Checkout request failed") from exc
 
+    def sync_extra_login_quantity(
+        self,
+        *,
+        stripe_subscription_id: str,
+        price_id: str,
+        quantity: int,
+        base_price_id: str,
+        base_amount_minor: int,
+    ) -> bool:
+        """Make the subscription's extra-login item quantity ``quantity`` (#2898).
+
+        Reads the subscription, finds the item with ``price_id`` and: does nothing when
+        it already has that quantity (returns False), deletes it for 0 (Stripe refuses
+        a zero quantity at checkout, so the item is absent then), creates it when
+        missing, otherwise updates it. Every write states
+        ``proration_behavior=create_prorations``. The
+        idempotency key names the subscription, the quantity before and after and a
+        10-minute window, so an SDK retry of one write is replayed, while the same
+        change made again later (seats going 1, 2, 1, 2) is applied afresh. Test mode
+        or live follows the configured key, as for every other call here.
+
+        Only a subscription on the NEW pricing is written: it must carry an item with
+        ``base_price_id`` whose ``unit_amount`` is ``base_amount_minor``. An old
+        flat-price subscription is never touched (returns False, logged)."""
+        secret_key = self._stripe_key()
+        try:
+            client = stripe.StripeClient(secret_key, max_network_retries=2)
+            subscription = client.v1.subscriptions.retrieve(stripe_subscription_id)
+            item = next(
+                (
+                    candidate
+                    for candidate in subscription["items"]["data"]
+                    if candidate["price"]["id"] == price_id
+                ),
+                None,
+            )
+            on_new_pricing = any(
+                candidate["price"]["id"] == base_price_id
+                and _unit_amount(candidate["price"]) == base_amount_minor
+                for candidate in subscription["items"]["data"]
+            )
+            if not on_new_pricing:
+                logger.warning(
+                    "Seat sync skipped: subscription is not on the new pricing",
+                    extra={"target_id": stripe_subscription_id},
+                )
+                return False
+            current = int(item["quantity"] or 0) if item is not None else 0
+            if current == quantity:
+                return False
+            window = int(time.time() // 600)
+            options: RequestOptions = {
+                "idempotency_key": (
+                    f"app-seats-{stripe_subscription_id}-{current}-{quantity}-{window}"
+                )
+            }
+            if item is not None and quantity == 0:
+                client.v1.subscription_items.delete(
+                    item["id"], {"proration_behavior": PRORATION}, options
+                )
+            elif item is not None:
+                client.v1.subscription_items.update(
+                    item["id"],
+                    {"quantity": quantity, "proration_behavior": PRORATION},
+                    options,
+                )
+            else:
+                client.v1.subscription_items.create(
+                    {
+                        "subscription": stripe_subscription_id,
+                        "price": price_id,
+                        "quantity": quantity,
+                        "proration_behavior": PRORATION,
+                    },
+                    options,
+                )
+        except stripe.StripeError as exc:
+            raise BillingProviderError("Stripe subscription request failed") from exc
+        return True
+
     def create_billing_portal_session(
         self, *, customer_id: str, return_url: str
     ) -> str:
@@ -419,6 +514,16 @@ class StripeSdkGateway:
             data_object=data_object if isinstance(data_object, dict) else {},
             livemode=livemode if isinstance(livemode, bool) else None,
         )
+
+
+def _unit_amount(price: Any) -> int | None:
+    """A Stripe price's ``unit_amount``; None when absent (tiered or metered prices).
+    Item access: a ``StripeObject`` has no ``.get`` (stripe 16)."""
+    try:
+        amount = price["unit_amount"]
+    except KeyError:
+        return None
+    return int(amount) if amount is not None else None
 
 
 def _portal_configuration_gone(exc: stripe.InvalidRequestError) -> bool:

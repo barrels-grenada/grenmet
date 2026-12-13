@@ -7,8 +7,8 @@ import { AccountMenu } from "@barrelsgd/ui/components/account-menu";
 import { FunnelEvent } from "@barrelsgd/ui/components/funnel-event";
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import type { Metadata, Route } from "next";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { BookingLink } from "@/components/booking-link";
 import { CoverPhoto } from "@/components/cover-photo";
@@ -49,6 +49,44 @@ const loadStorefront = cache(async (slug: string) =>
   isBusinessSlug(slug) ? await getStorefront(slug) : null
 );
 
+/**
+ * A released address answers with the business's current page for 90 days; its
+ * `slug` is the new address, so send the visitor there.
+ */
+function redirectIfMoved(
+  current: string,
+  requested: string,
+  query: Record<string, string | string[] | undefined>
+): void {
+  if (current === requested) {
+    return;
+  }
+  // Never build a path from a value that is not a business slug.
+  if (!isBusinessSlug(current)) {
+    notFound();
+  }
+  // Temporary (307), not 308: the hold ends and the address can be reclaimed or
+  // taken, so a browser or CDN must not remember where it led.
+  redirect(movedPath(current, query) as Route);
+}
+
+/** `/<new slug>` with the query the visitor arrived with (`?service=`, `?day=`). */
+function movedPath(
+  slug: string,
+  query: Record<string, string | string[] | undefined>
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== undefined) {
+        search.append(key, item);
+      }
+    }
+  }
+  const text = search.toString();
+  return text ? `/${slug}?${text}` : `/${slug}`;
+}
+
 export async function generateMetadata({
   params,
 }: Pick<BusinessPageProps, "params">): Promise<Metadata> {
@@ -56,6 +94,9 @@ export async function generateMetadata({
   const storefront = await loadStorefront(slug);
   if (!storefront) {
     return { title: "Booking page not found", robots: { index: false } };
+  }
+  if (storefront.slug !== slug) {
+    return { title: "Booking page moved", robots: { index: false } };
   }
   const name = storefront.display_name;
   const title = `Book at ${name}`;
@@ -110,6 +151,7 @@ export default async function BusinessBookingPage({
   if (!storefront) {
     notFound();
   }
+  redirectIfMoved(storefront.slug, slug, query);
   // While the business is paused the API sends no services: say so calmly and
   // show its contact options instead of the form. Older payloads lack the field.
   const accepting = storefront.accepting_bookings !== false;

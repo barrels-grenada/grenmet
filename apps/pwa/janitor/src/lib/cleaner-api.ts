@@ -215,6 +215,10 @@ export async function completeVisit(
     }
     return { ok: true, value: parsed.data };
   } catch (error) {
+    // 404: the visit is not this cleaner's or is gone; trying again never helps.
+    if (isHttpError(error) && error.status === 404) {
+      return { ok: false, problem: { kind: "visit-gone" } };
+    }
     return failed(error, "janitor-visit");
   }
 }

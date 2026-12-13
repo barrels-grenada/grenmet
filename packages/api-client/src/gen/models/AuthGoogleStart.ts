@@ -3,8 +3,8 @@
  * Do not edit manually.
  */
 
+import type { AccountGoogleStart } from "./AccountGoogleStart.js";
 import type { ApiError } from "./ApiError.js";
-import type { GoogleStart } from "./GoogleStart.js";
 import type { GoogleStartPublic } from "./GoogleStartPublic.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
@@ -28,7 +28,7 @@ export type AuthGoogleStartStatus403 = ApiError;
  */
 export type AuthGoogleStartStatus422 = ValidationErrorResponse;
 
-export type AuthGoogleStartBody = GoogleStart;
+export type AuthGoogleStartBody = AccountGoogleStart;
 
 export type AuthGoogleStartOptions = {
   body: AuthGoogleStartBody;

@@ -3,7 +3,7 @@
 **Owner:** Barrels platform. Product module (ADR-0077, `src/module_layers.py`): "Notify me when a coming-soon app opens" (#2475) and the "now open" mail (#2495). Split out of `subscriptions` in #2998; a pure move.
 
 ## What it owns
-- Routes `POST /api/v1/subscriptions/public/apps/{app_id}/notify` (public, 10/min per IP, store Turnstile) and `POST /api/v1/subscriptions/admin/app-open/{app_id}` (superuser with step-up). URL prefix, OpenAPI tag `subscriptions` and operation ids are unchanged; mount `app_waitlists.app_waitlists`.
+- Routes `POST /api/v1/subscriptions/public/apps/{app_id}/notify` (public, 10/min per IP, store Turnstile) and `POST /api/v1/subscriptions/admin/app-open/{app_id}` (needs global key `app_waitlists.app_open.send`, which superusers hold; every caller, superusers included, needs a fresh step-up, and a non-superuser holder also needs an MFA session and a fresh step-up, `require_global_permission_step_up`). URL prefix, OpenAPI tag `subscriptions` and operation ids are unchanged; mount `app_waitlists.app_waitlists`.
 - Files: `app_waitlist.py` (coming-soon and launched app catalogue), `app_open.py` (the "now open" sender, outbox topic `subscriptions.app_open`, a worker module), `service.py` (sign-up and the per-address cap `APP_NOTICE_EMAIL_LIMIT`), `router.py`, `schemas.py`, `exceptions.py`, `hooks.py`.
 - No tables. Rows are `app-open-<app id>` lists in `list_subscription`, which `subscriptions` owns.
 

@@ -181,7 +181,8 @@ def test_the_synop_refusal_body_matches_its_documented_model() -> None:
     try:
         entries.require_valid_synop({"day": "123"}, observed)
     except HTTPException as exc:
-        assert exc.status_code == 422
+        refused_status = exc.status_code
+        assert refused_status == 422
         body = EregisterValidationError.model_validate({"detail": exc.detail})
     else:
         raise AssertionError("an invalid workbook must be refused")

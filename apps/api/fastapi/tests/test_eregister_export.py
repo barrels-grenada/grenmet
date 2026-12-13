@@ -175,7 +175,8 @@ async def test_station_filter_and_one_audit_row_per_export(send_client, db_async
     rows = await _audit_rows(db_async)
     assert len(rows) == 1
     fields = {c["field"]: c["new"] for c in rows[0].changes}
-    assert fields["rows"] == 1 and fields["station_id"] == "78954"
+    assert fields["rows"] == 1
+    assert fields["station_id"] == "78954"
     assert rows[0].actor_user_id is not None
 
 
@@ -222,7 +223,8 @@ async def test_free_text_and_email_shaped_entries_are_dropped(send_client, db_as
     )
     headers = await _as_holder(db_async, "eregister.observations.export")
     text = (await client.get(URL, params=params(format="json"), headers=headers)).text
-    assert "FREE" not in text and "@" not in text
+    assert "FREE" not in text
+    assert "@" not in text
     assert "air_temp" in text
 
 
@@ -303,7 +305,8 @@ async def test_a_spreadsheet_formula_in_a_cell_is_neutralised(send_client, db_as
     headers = await _as_holder(db_async, "eregister.observations.export")
     text = (await client.get(URL, params=params(), headers=headers)).text
     cells = list(csv.reader(io.StringIO(text)))[1]
-    assert "'=SUM(1)" in cells and "=SUM(1)" not in cells
+    assert "'=SUM(1)" in cells
+    assert "=SUM(1)" not in cells
 
 
 @pytest.mark.usefixtures("batches")

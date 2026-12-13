@@ -137,7 +137,11 @@ export default async function AccountHomePage() {
         id="main-content"
       >
         <LegacyHomeAnchor />
-        <AccountHero email={session.email} name={name} photoSrc={photoSrc} />
+        <AccountHero
+          email={session.email}
+          name={profile?.preferred_name || name}
+          photoSrc={photoSrc}
+        />
 
         <div className="hidden flex-col items-center gap-5 lg:flex">
           <AccountSearch className="max-w-xl" />

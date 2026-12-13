@@ -67,7 +67,7 @@ def test_checks_publication_content_but_not_review_acknowledgement():
 
 
 @pytest.mark.parametrize(
-    "values, error",
+    ("values", "error"),
     [
         ({"forged": "yes"}, "Unknown product field"),
         (

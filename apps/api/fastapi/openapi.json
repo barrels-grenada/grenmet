@@ -1178,7 +1178,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. The address (line 1, optional line 2, town or village, parish) is saved as a whole; null removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. The date of birth is optional: once set it can only be moved later or removed; an earlier date, or adding one again after removal, is refused with 403 (Barrels support can do both). Null removes it. The address (line 1, optional line 2, town or village, parish) is saved as a whole; null removes it. The preferred name (at most 100 characters; blank or null removes it) is what the account app greets the person by. `onboarding_skipped` true records that the profile set-up was skipped, on every device. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -1255,6 +1255,156 @@
                     }
                   ],
                   "title": "Response 429 Authupdatemyprofile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/users/me/terms": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Get the current Terms versions and whether I agreed to them",
+        "description": "The current Terms and Privacy Notice versions and the versions the signed-in person last agreed to. `needs_acceptance` is true when either version is newer than the agreement (or there is none): the sign-in page then shows one \"Agree\" screen (#3419). Needs an account sign-in; a registration awaiting staff approval is fine.",
+        "operationId": "authGetMyTerms",
+        "responses": {
+          "200": {
+            "description": "Terms status returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Agree to the current Terms and Privacy Notice",
+        "description": "Record that the signed-in person agrees to the current Terms and Privacy Notice. The body names the versions the screen showed; they must be the current ones, otherwise 409 (the page changed while it was open: reload and agree again). Agreeing again to the versions already agreed to records nothing new. Needs an account sign-in; a registration awaiting staff approval is fine.",
+        "operationId": "authAcceptMyTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Agreement recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The versions are not the current ones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authacceptmyterms"
                 }
               }
             }
@@ -1994,7 +2144,7 @@
           "users"
         ],
         "summary": "Password sign-up (retired)",
-        "description": "Retired (#958). This never creates a password account. It answers as the emailed-code start does (the same reply for every address) and sends a sign-in code, which creates the account on first use. Use /auth/email-code/start and /auth/email-code/verify. It cannot carry a Turnstile token, so while AUTH_TURNSTILE_SECRET_KEY is set it answers 400 \"Verification failed\" and sends nothing.",
+        "description": "Retired (#958). This never creates a password account. It answers as the emailed-code start does (the same reply for every address) and sends a sign-in code. It sends no Terms version, so the code cannot create an account (the agreement is the button, #3419); an existing account signs in. Use /auth/email-code/start and /auth/email-code/verify. It cannot carry a Turnstile token, so while AUTH_TURNSTILE_SECRET_KEY is set it answers 400 \"Verification failed\" and sends nothing.",
         "operationId": "authRegisterUser",
         "requestBody": {
           "content": {
@@ -3423,7 +3573,7 @@
           "role-assignments"
         ],
         "summary": "List role assignments",
-        "description": "Return role assignments, optionally filtered by user_id (within active user.manage scope).",
+        "description": "Return role assignments, optionally filtered by user_id (within active user.roles.assign scope).",
         "operationId": "authGetRoleAssignments",
         "security": [
           {
@@ -3564,7 +3714,7 @@
           "role-assignments"
         ],
         "summary": "Get role assignment by ID",
-        "description": "Return a role assignment by ID (within active user.manage scope).",
+        "description": "Return a role assignment by ID (within active user.roles.assign scope).",
         "operationId": "authGetRoleAssignment",
         "security": [
           {
@@ -3641,7 +3791,7 @@
           "role-assignments"
         ],
         "summary": "Update role assignment",
-        "description": "Update a user-role assignment (within active user.manage scope).",
+        "description": "Update a user-role assignment (within active user.roles.assign scope).",
         "operationId": "authUpdateRoleAssignment",
         "security": [
           {
@@ -12266,7 +12416,7 @@
           "payments"
         ],
         "summary": "Record a cash, bank or cheque payment",
-        "description": "Staff confirm money received outside the card rail; the payment succeeds now.",
+        "description": "Staff confirm money received outside the card rail; the payment succeeds now. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: record it through that product.",
         "operationId": "paymentsRecordManualPayment",
         "security": [
           {
@@ -12393,7 +12543,7 @@
           "payments"
         ],
         "summary": "Refund a payment",
-        "description": "Hand money back. The total refunded cannot exceed what was collected (422 when it would). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true`, the same key with another body is 409. The refund's id comes from the key, so a retry after a lost answer never refunds twice; after a provider refusal, refund again with a new key.",
+        "description": "Hand money back. The total refunded cannot exceed what was collected (422 when it would). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true`, the same key with another body is 409. The refund's id comes from the key, so a retry after a lost answer never refunds twice; after a provider refusal, refund again with a new key. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: refund it through that product.",
         "operationId": "paymentsCreateRefund",
         "security": [
           {
@@ -12632,7 +12782,7 @@
           "payments"
         ],
         "summary": "Save the business's own WiPay account",
-        "description": "Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts.",
+        "description": "Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts. Needs a fresh \"Confirm it's you\" on the session (`POST /auth/users/me/confirm`, within AUTH_STEP_UP_MAX_AGE_MINUTES); 403 `recent_sign_in_required` otherwise.",
         "operationId": "paymentsSaveMerchantAccount",
         "security": [
           {
@@ -13304,7 +13454,7 @@
           "payments"
         ],
         "summary": "List every payment",
-        "description": "Superusers see all organisations' payments, optionally for one.",
+        "description": "Needs `payments.admin.read` (superusers hold it). All organisations' payments, optionally for one.",
         "operationId": "paymentsAdminListIntents",
         "security": [
           {
@@ -13424,7 +13574,7 @@
           "payments"
         ],
         "summary": "List ledger entries",
-        "description": "The append-only ledger, newest first.",
+        "description": "Needs `payments.admin.read` (superusers hold it). The append-only ledger, newest first.",
         "operationId": "paymentsAdminListLedger",
         "security": [
           {
@@ -13544,7 +13694,7 @@
           "payments"
         ],
         "summary": "What Barrels holds for each organisation",
-        "description": "Ledger balances per organisation and currency.",
+        "description": "Needs `payments.admin.read` (superusers hold it). Ledger balances per organisation and currency.",
         "operationId": "paymentsAdminListBalances",
         "responses": {
           "200": {
@@ -13699,7 +13849,7 @@
           "payments"
         ],
         "summary": "Record a payout to an organisation",
-        "description": "Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.",
+        "description": "Needs `payments.payouts.create` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.",
         "operationId": "paymentsAdminCreatePayout",
         "requestBody": {
           "content": {
@@ -13796,7 +13946,7 @@
           "payments"
         ],
         "summary": "Reconcile the ledger for a period",
-        "description": "Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.",
+        "description": "Needs `payments.admin.read` (superusers hold it). Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.",
         "operationId": "paymentsAdminGetReconciliation",
         "security": [
           {
@@ -13902,7 +14052,7 @@
           "payments"
         ],
         "summary": "Export the reconciliation as CSV",
-        "description": "The reconciliation report as a spreadsheet-ready CSV download.",
+        "description": "Needs `payments.admin.read` (superusers hold it). The reconciliation report as a spreadsheet-ready CSV download.",
         "operationId": "paymentsAdminGetReconciliationCsv",
         "security": [
           {
@@ -14779,7 +14929,7 @@
           "bookings"
         ],
         "summary": "Create or update my booking profile",
-        "description": "Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails.",
+        "description": "Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails. A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, deposit rule (mode, percentage, fixed amount, minimum price, non-refundable), deposit hold, payment at booking, late fee and grace, currency, cancellation cutoff, whether requests need confirmation, how long a request waits to be confirmed, booking policy, manage-booking address, notification email or the online booking switch, or to move an existing booking address (`deposit_*`, `payment_at_booking`, `late_*`, `currency`, `cancel_cutoff_hours`, `requires_confirmation`, `pending_expiry_hours`, `booking_policy`, `manage_url_template`, `notify_email`, `enabled`, `public_slug` once set). Such a change also needs a fresh \"Confirm it's you\" on the session (403 `recent_sign_in_required` otherwise).",
         "operationId": "bookingsUpsertProfile",
         "security": [
           {
@@ -15098,7 +15248,7 @@
           "bookings"
         ],
         "summary": "Add a gallery photograph",
-        "description": "Add a completed `booking-gallery` upload of this business to the end of its gallery. At most 12 photographs; a further one, or a file that is not a finished upload of this business, is refused with 409. Adding a file that is already there answers the photograph that is there.",
+        "description": "Add a completed `booking-gallery` upload of this business to the end of its gallery. At most 12 photographs; a further one, or a file that is not a finished upload of this business, is refused with 409. Adding a file that is already there answers the photograph that is there. A member needs `bookings.gallery.add` (owners and admins hold it).",
         "operationId": "bookingsAddGalleryPhoto",
         "security": [
           {
@@ -15215,7 +15365,7 @@
           "bookings"
         ],
         "summary": "Reorder gallery photographs",
-        "description": "Set the gallery order: each photograph's `sort_order` becomes its position. Every id must be one of this business's photographs, else 404.",
+        "description": "Set the gallery order: each photograph's `sort_order` becomes its position. Every id must be one of this business's photographs, else 404. A member needs `bookings.gallery.reorder` (owners and admins hold it).",
         "operationId": "bookingsReorderGallery",
         "security": [
           {
@@ -15336,7 +15486,7 @@
           "bookings"
         ],
         "summary": "Remove a gallery photograph",
-        "description": "Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within about an hour, and the file is permanently deleted within 25 hours.",
+        "description": "Take one photograph out of the gallery. The photographs that are left keep their order with no gap in it. Its address stops opening within about an hour, and the file is permanently deleted within 25 hours. A member needs `bookings.gallery.remove` (owners and admins hold it).",
         "operationId": "bookingsRemoveGalleryPhoto",
         "security": [
           {
@@ -15548,7 +15698,7 @@
           "bookings"
         ],
         "summary": "Add a service",
-        "description": "A bookable service with its duration, buffers, price and deposit.",
+        "description": "A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request. Such a change also needs a fresh \"Confirm it's you\" on the session (403 `recent_sign_in_required` otherwise).",
         "operationId": "bookingsCreateService",
         "security": [
           {
@@ -15665,7 +15815,7 @@
           "bookings"
         ],
         "summary": "Update a service",
-        "description": "Change a service, or set `active` to false to stop new bookings.",
+        "description": "Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor` or `new_clients_only`; the price (`price_minor`) stays with the services key. Such a change also needs a fresh \"Confirm it's you\" on the session (403 `recent_sign_in_required` otherwise).",
         "operationId": "bookingsUpdateService",
         "security": [
           {
@@ -15894,7 +16044,7 @@
           "bookings"
         ],
         "summary": "Add a provider",
-        "description": "Add a provider and the services they perform.",
+        "description": "Add a provider and the services they perform. A member needs `bookings.providers.create` (owners and admins hold it).",
         "operationId": "bookingsCreateProvider",
         "security": [
           {
@@ -16011,7 +16161,7 @@
           "bookings"
         ],
         "summary": "Update a provider",
-        "description": "Rename, deactivate, or replace the services a provider performs.",
+        "description": "Rename, deactivate, or replace the services a provider performs. A member needs `bookings.providers.update` (owners and admins hold it).",
         "operationId": "bookingsUpdateProvider",
         "security": [
           {
@@ -16252,7 +16402,7 @@
           "bookings"
         ],
         "summary": "Set a provider's own price or length for a service",
-        "description": "Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs.",
+        "description": "Give this provider their own price and/or length for a service they offer (a senior and a junior stylist, for example). A null field uses the service's own value; both null clears the offer. Bookings made from now on use the provider's values; bookings already made keep theirs. A member needs `bookings.provider_offers.set` (owners and admins hold it).",
         "operationId": "bookingsSetProviderOffer",
         "security": [
           {
@@ -16387,7 +16537,7 @@
           "bookings"
         ],
         "summary": "Clear a provider's own price and length for a service",
-        "description": "The service's own price and length apply to this provider again.",
+        "description": "The service's own price and length apply to this provider again. A member needs `bookings.provider_offers.clear` (owners and admins hold it).",
         "operationId": "bookingsClearProviderOffer",
         "security": [
           {
@@ -16619,7 +16769,7 @@
           "bookings"
         ],
         "summary": "Replace a provider's weekly hours",
-        "description": "Send the whole week. Several periods on one day make breaks between them; a day with no periods is a day off.",
+        "description": "Send the whole week. Several periods on one day make breaks between them; a day with no periods is a day off. A member needs `bookings.hours.replace` (owners and admins hold it).",
         "operationId": "bookingsReplaceWorkingHours",
         "security": [
           {
@@ -16896,7 +17046,7 @@
           "bookings"
         ],
         "summary": "Add time off or extra hours",
-        "description": "Block time (`time_off`) or open time outside the weekly plan (`extra_hours`).",
+        "description": "Block time (`time_off`) or open time outside the weekly plan (`extra_hours`). A member needs `bookings.exceptions.create` (owners and admins hold it).",
         "operationId": "bookingsCreateException",
         "security": [
           {
@@ -17023,7 +17173,7 @@
           "bookings"
         ],
         "summary": "Remove time off or extra hours",
-        "description": "Delete one dated exception.",
+        "description": "Delete one dated exception. A member needs `bookings.exceptions.delete` (owners and admins hold it).",
         "operationId": "bookingsDeleteException",
         "security": [
           {
@@ -17255,7 +17405,7 @@
           "bookings"
         ],
         "summary": "Enter a booking for a customer",
-        "description": "The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true.",
+        "description": "The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true. A member needs `bookings.bookings.create` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCreateStudioBooking",
         "security": [
           {
@@ -17543,7 +17693,7 @@
           "bookings"
         ],
         "summary": "Close the business for whole days",
-        "description": "Closes local days for every provider (both ends inclusive, at most a year). The response lists the active bookings inside the closure, first name only, for the studio to follow up. Existing bookings are not cancelled.",
+        "description": "Closes local days for every provider (both ends inclusive, at most a year). The response lists the active bookings inside the closure, first name only, for the studio to follow up. Existing bookings are not cancelled. A member needs `bookings.closures.create` (owners and admins hold it).",
         "operationId": "bookingsCreateClosure",
         "security": [
           {
@@ -17660,7 +17810,7 @@
           "bookings"
         ],
         "summary": "Reopen the business for a closure",
-        "description": "Removes one closure. Deleting a closure already removed returns 204 again. Another business's closure answers 404.",
+        "description": "Removes one closure. Deleting a closure already removed returns 204 again. Another business's closure answers 404. A member needs `bookings.closures.delete` (owners and admins hold it).",
         "operationId": "bookingsDeleteClosure",
         "security": [
           {
@@ -17770,7 +17920,7 @@
           "bookings"
         ],
         "summary": "Show my calendar feed status",
-        "description": "Whether the business has a calendar feed, and when it was made or last rotated. The address is never shown again after it is created; rotate for a new one.",
+        "description": "Whether the business has a calendar feed, and when it was made or last rotated. The address is never shown again after it is created; rotate for a new one. A member needs `bookings.calendar.read` (owners and admins hold it).",
         "operationId": "bookingsGetCalendarFeedStatus",
         "security": [
           {
@@ -17865,7 +18015,7 @@
           "bookings"
         ],
         "summary": "Create my calendar feed",
-        "description": "Creates the business's private calendar feed and returns its https address once. Subscribing to it shows every booking (first names only) in Apple Calendar or Google Calendar. One feed per business: 409 if it exists, rotate it instead.",
+        "description": "Creates the business's private calendar feed and returns its https address once. Subscribing to it shows every booking (first names only) in Apple Calendar or Google Calendar. One feed per business: 409 if it exists, rotate it instead. A member needs `bookings.calendar_feed.create` (owners and admins hold it).",
         "operationId": "bookingsCreateCalendarFeed",
         "security": [
           {
@@ -17972,7 +18122,7 @@
           "bookings"
         ],
         "summary": "Rotate my calendar feed address",
-        "description": "Replaces the feed's address and returns the new one once. The old address stops working at once; subscribers must add the new one.",
+        "description": "Replaces the feed's address and returns the new one once. The old address stops working at once; subscribers must add the new one. A member needs `bookings.calendar_feed.rotate` (owners and admins hold it).",
         "operationId": "bookingsRotateCalendarFeed",
         "security": [
           {
@@ -18181,7 +18331,7 @@
           "bookings"
         ],
         "summary": "Add an external calendar",
-        "description": "Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists.",
+        "description": "Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists. A member needs `bookings.external_calendars.create` (owners and admins hold it).",
         "operationId": "bookingsCreateExternalCalendar",
         "security": [
           {
@@ -18298,7 +18448,7 @@
           "bookings"
         ],
         "summary": "Update an external calendar",
-        "description": "Turn it on or off, or change its stale window. To change the address, remove it and add it again.",
+        "description": "Turn it on or off, or change its stale window. To change the address, remove it and add it again. A member needs `bookings.external_calendars.update` (owners and admins hold it).",
         "operationId": "bookingsUpdateExternalCalendar",
         "security": [
           {
@@ -18423,7 +18573,7 @@
           "bookings"
         ],
         "summary": "Remove an external calendar",
-        "description": "Delete the calendar and the busy time it imported.",
+        "description": "Delete the calendar and the busy time it imported. A member needs `bookings.external_calendars.delete` (owners and admins hold it).",
         "operationId": "bookingsDeleteExternalCalendar",
         "security": [
           {
@@ -18533,7 +18683,7 @@
           "bookings"
         ],
         "summary": "Refresh an external calendar now",
-        "description": "Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute.",
+        "description": "Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute. A member needs `bookings.external_calendars.refresh` (owners and admins hold it).",
         "operationId": "bookingsRefreshExternalCalendar",
         "security": [
           {
@@ -18988,7 +19138,7 @@
           "bookings"
         ],
         "summary": "Read the business's private notes about a customer",
-        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute.",
+        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsGetCustomerNotes",
         "security": [
           {
@@ -19113,7 +19263,7 @@
           "bookings"
         ],
         "summary": "Replace the business's private notes about a customer",
-        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute.",
+        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute. Needs `bookings.notes.write` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsSetCustomerNotes",
         "security": [
           {
@@ -19260,7 +19410,7 @@
           "bookings"
         ],
         "summary": "Every saved version of a customer's private notes",
-        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute.",
+        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsGetCustomerNoteHistory",
         "security": [
           {
@@ -19614,7 +19764,7 @@
           "bookings"
         ],
         "summary": "Confirm a booking request",
-        "description": "Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment.",
+        "description": "Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment. A member needs `bookings.bookings.confirm` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsConfirmStudioBooking",
         "security": [
           {
@@ -19736,7 +19886,7 @@
           "bookings"
         ],
         "summary": "Move a booking to another time",
-        "description": "Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing.",
+        "description": "Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing. A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsRescheduleStudioBooking",
         "security": [
           {
@@ -20262,7 +20412,7 @@
           "bookings"
         ],
         "summary": "Decline a booking request",
-        "description": "Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status.",
+        "description": "Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status. A member needs `bookings.bookings.decline` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsDeclineStudioBooking",
         "security": [
           {
@@ -20394,7 +20544,7 @@
           "bookings"
         ],
         "summary": "Cancel a booking as the business",
-        "description": "Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished.",
+        "description": "Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished. A member needs `bookings.bookings.cancel` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCancelStudioBooking",
         "security": [
           {
@@ -20526,7 +20676,7 @@
           "bookings"
         ],
         "summary": "Mark a booking as a no-show",
-        "description": "Moves a `confirmed` booking to `no_show`. 409 for any other status.",
+        "description": "Moves a `confirmed` booking to `no_show`. 409 for any other status. A member needs `bookings.bookings.no_show` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsNoShowStudioBooking",
         "security": [
           {
@@ -20648,7 +20798,7 @@
           "bookings"
         ],
         "summary": "Mark a booking as completed",
-        "description": "Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status.",
+        "description": "Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status. A member needs `bookings.bookings.complete` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCompleteStudioBooking",
         "security": [
           {
@@ -20936,7 +21086,7 @@
           "bookings"
         ],
         "summary": "Get a business's booking page",
-        "description": "Active services and providers for a public booking page. Unknown and disabled pages both answer 404. A paused business answers 200 with `accepting_bookings: false`, its contact details and nothing to book.",
+        "description": "Active services and providers for a public booking page. Unknown and disabled pages both answer 404. A business's old address, for 90 days after it moved, answers with its current page: `slug` is the new address, so redirect to it. A paused business answers 200 with `accepting_bookings: false`, its contact details and nothing to book.",
         "operationId": "bookingsGetStorefront",
         "parameters": [
           {
@@ -23422,7 +23572,7 @@
           "hr"
         ],
         "summary": "Register an HR organisation",
-        "description": "Superuser-only registration of an employer identity. Does not grant membership, app access or enable other modules.",
+        "description": "Registration of an employer identity; needs `hr.organisations.create` (superusers hold it). Does not grant membership, app access or enable other modules.",
         "operationId": "hrCreateOrganisation",
         "requestBody": {
           "content": {
@@ -23456,7 +23606,7 @@
             }
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`hr.organisations.create` required",
             "content": {
               "application/json": {
                 "schema": {
@@ -23799,7 +23949,7 @@
           "hr"
         ],
         "summary": "Create department",
-        "description": "Create a department. Requires user.manage permission.",
+        "description": "Create a department. Requires hr.departments.manage permission.",
         "operationId": "hrCreateDepartment",
         "security": [
           {
@@ -23876,7 +24026,7 @@
           "hr"
         ],
         "summary": "Rename department",
-        "description": "Update a department's name. Requires user.manage permission.",
+        "description": "Update a department's name. Requires hr.departments.manage permission.",
         "operationId": "hrUpdateDepartment",
         "security": [
           {
@@ -46802,7 +46952,7 @@
           "organisations"
         ],
         "summary": "Invite someone to the organisation",
-        "description": "Emails a single-use link, valid for 7 days. Admins invite members and admins; only owners invite owners. Inviting the same address again replaces the pending invitation. 409 when the person is already a member.",
+        "description": "Emails a single-use link, valid for 7 days. Admins invite members and admins; only owners invite owners. Inviting the same address again replaces the pending invitation. 409 when the person is already a member. 402 `LOGINS_REQUIRED` (with a `reason`) when a Bookings business has no paid login for another person (past due, or no subscription).",
         "operationId": "organisationsCreateInvitation",
         "security": [
           {
@@ -48401,7 +48551,7 @@
           "contacts"
         ],
         "summary": "Record a consent decision",
-        "description": "Appends a grant or revocation; earlier decisions are kept.",
+        "description": "Appends a grant or revocation; earlier decisions are kept. A consent recorded here is always sourced `manual` (staff-recorded); any `source` in the body is ignored.",
         "operationId": "contactsSetOrgContactConsent",
         "security": [
           {
@@ -48769,7 +48919,7 @@
           "contacts"
         ],
         "summary": "List contacts across organisations",
-        "description": "Superuser read. Filter by `organisation_id`; same search as the organisation list.",
+        "description": "Needs `contacts.admin.read` (superusers hold it). Filter by `organisation_id`; same search as the organisation list.",
         "operationId": "contactsListAdminContacts",
         "security": [
           {
@@ -54297,7 +54447,7 @@
           "webhooks-out"
         ],
         "summary": "List webhook endpoints across organisations",
-        "description": "Superusers only. Optionally filter by organisation.",
+        "description": "Needs `webhooks.admin.read` (superusers hold it). Optionally filter by organisation.",
         "operationId": "webhooksOutAdminListEndpoints",
         "security": [
           {
@@ -54421,7 +54571,7 @@
           "webhooks-out"
         ],
         "summary": "Disable a webhook endpoint",
-        "description": "Superusers only. Stops deliveries and emails the organisation's admins.",
+        "description": "Needs `webhooks.admin.disable` (superusers hold it). Stops deliveries and emails the organisation's admins.",
         "operationId": "webhooksOutAdminDisableEndpoint",
         "security": [
           {
@@ -55857,7 +56007,7 @@
           "subscriptions"
         ],
         "summary": "Send the now-open mail for a launched app",
-        "description": "Superuser only, with a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
+        "description": "Needs `app_waitlists.app_open.send` (superusers hold it) and a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
         "operationId": "subscriptionsSendAppOpen",
         "security": [
           {
@@ -59917,7 +60067,7 @@
           "eregister"
         ],
         "summary": "Correct a register observation",
-        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
         "operationId": "eregisterCorrectRegisterObservation",
         "security": [
           {
@@ -59989,7 +60139,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.observations.correct`",
             "content": {
               "application/json": {
                 "schema": {
@@ -60027,7 +60177,7 @@
           "eregister"
         ],
         "summary": "Email a register observation",
-        "description": "Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.send`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).",
+        "description": "Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).",
         "operationId": "eregisterEmailRegisterObservation",
         "security": [
           {
@@ -60136,7 +60286,7 @@
           "eregister"
         ],
         "summary": "Queue a register observation for WIS2",
-        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.send`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
+        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
         "operationId": "eregisterPublishRegisterObservation",
         "security": [
           {
@@ -60245,7 +60395,7 @@
           "eregister"
         ],
         "summary": "Accept a register observation",
-        "description": "Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. Audited.",
+        "description": "Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observations.accept`. Audited.",
         "operationId": "eregisterAcceptRegisterObservation",
         "security": [
           {
@@ -60316,7 +60466,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -60354,7 +60504,7 @@
           "eregister"
         ],
         "summary": "Record a review of every reviewable SYNOP of one day",
-        "description": "Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.qc`.",
+        "description": "Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. When `seen` (id and `updated_at` as loaded) is sent, a record saved or added since is skipped and counted as `skipped_changed`, not marked. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record review key does not allow it).",
         "operationId": "eregisterReviewRegisterDay",
         "requestBody": {
           "content": {
@@ -60406,7 +60556,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.qc`",
+            "description": "Missing `eregister.days.review`",
             "content": {
               "application/json": {
                 "schema": {
@@ -60432,7 +60582,7 @@
           "eregister"
         ],
         "summary": "Record a review of a register observation",
-        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
         "operationId": "eregisterReviewRegisterObservation",
         "security": [
           {
@@ -60504,7 +60654,7 @@
             }
           },
           "403": {
-            "description": "Not register staff, or the observer reviewing their own",
+            "description": "Missing `eregister.observations.review`, or the observer reviewing their own",
             "content": {
               "application/json": {
                 "schema": {
@@ -60542,7 +60692,7 @@
           "eregister"
         ],
         "summary": "Reject a register observation (QC)",
-        "description": "Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires register staff access. Audited.",
+        "description": "Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires `eregister.observations.reject`. Audited.",
         "operationId": "eregisterRejectRegisterObservation",
         "security": [
           {
@@ -60613,7 +60763,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -60651,7 +60801,7 @@
           "eregister"
         ],
         "summary": "Let a failed BUFR check be sent anyway (reviewer override)",
-        "description": "Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.qc`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.",
+        "description": "Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.bufr.override`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.",
         "operationId": "eregisterOverrideRegisterObservationBufr",
         "security": [
           {
@@ -60723,7 +60873,7 @@
             }
           },
           "403": {
-            "description": "Not an eRegister QC reviewer, or the observer of this observation or of an observation it corrects",
+            "description": "Missing `eregister.bufr.override`, or the observer of this observation or of an observation it corrects",
             "content": {
               "application/json": {
                 "schema": {
@@ -60761,7 +60911,7 @@
           "eregister"
         ],
         "summary": "Reopen an accepted or rejected observation",
-        "description": "Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires register staff access. Audited.",
+        "description": "Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires `eregister.observations.reopen`. Audited.",
         "operationId": "eregisterReopenRegisterObservation",
         "security": [
           {
@@ -60832,7 +60982,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -61012,7 +61162,7 @@
           "eregister"
         ],
         "summary": "Add a station",
-        "description": "Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. A `manual` station needs an explicit, non-empty `manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity `eregister_station`). Requires `eregister.qc`.",
+        "description": "Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. A `manual` station needs an explicit, non-empty `manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity `eregister_station`). Requires `eregister.stations.manage`.",
         "operationId": "eregisterAddStation",
         "security": [
           {
@@ -61057,7 +61207,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {
@@ -61174,7 +61324,7 @@
           "eregister"
         ],
         "summary": "Edit a station",
-        "description": "Changes the keys sent (`station_id` is fixed). An explicit null clears `name`. A `wigos_id` can be set once, while empty, and never changed or cleared. Station 78958 can only be renamed (422 otherwise). Switching to `manual` needs explicit hours; `automatic` has none. An inactive station is refused by the WIS2 publish gate. Recorded in the change history (entity `eregister_station`) with the fields before and after. Requires `eregister.qc`.",
+        "description": "Changes the keys sent (`station_id` is fixed). An explicit null clears `name`. A `wigos_id` can be set once, while empty, and never changed or cleared. Station 78958 can only be renamed (422 otherwise). Switching to `manual` needs explicit hours; `automatic` has none. An inactive station is refused by the WIS2 publish gate. Recorded in the change history (entity `eregister_station`) with the fields before and after. Requires `eregister.stations.manage`.",
         "operationId": "eregisterEditStation",
         "security": [
           {
@@ -61230,7 +61380,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {
@@ -61347,7 +61497,7 @@
           "eregister"
         ],
         "summary": "Set the station pressure amounts",
-        "description": "Replaces all four amounts; every key is required and an explicit null clears one. The change is recorded in the change history (entity `eregister_station_settings`) with the amounts before and after and the actor. Requires `eregister.qc`.",
+        "description": "Replaces all four amounts; every key is required and an explicit null clears one. The change is recorded in the change history (entity `eregister_station_settings`) with the amounts before and after and the actor. Requires `eregister.stations.manage`.",
         "operationId": "eregisterPutStationSettings",
         "security": [
           {
@@ -61410,7 +61560,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {
@@ -67324,6 +67474,110 @@
               "type": "string",
               "format": "uuid",
               "title": "Problem Id"
+            }
+          },
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoLink"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/visits/{visit_id}/photos/{photo_id}/link": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Get a short-lived link to a visit photo",
+        "description": "Returns a signed link (5 minutes) to one photo of an area visit. Needs janitorial.visit_photos.open (not janitorial.shifts.manage) and the area's building in scope; it does not need membership of the contractor's organisation. Without the key 403; an unknown photo or a building out of scope is a 404. At most 120 a minute per account.",
+        "operationId": "janitorialVisitPhotoLink",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
             }
           },
           {
@@ -76221,7 +76475,7 @@
           "events-moderation"
         ],
         "summary": "Approve an organiser",
-        "description": "MFA superuser only, with a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 409 when already verified.",
+        "description": "Needs `events.organisers.approve` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 403 for a member of the organisation; 409 when already verified, or when rejected and the caller is not a superuser.",
         "operationId": "eventsApproveOrganiser",
         "security": [
           {
@@ -77971,7 +78225,7 @@
           "onboarding"
         ],
         "summary": "Issue a one-use sign-in setup link",
-        "description": "Manager with `user.manage` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.",
+        "description": "Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.",
         "operationId": "authIssueSignInSetup",
         "security": [
           {
@@ -78088,7 +78342,7 @@
           "onboarding"
         ],
         "summary": "Revoke a sign-in setup link",
-        "description": "Manager with `user.manage` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.",
+        "description": "Holder of `user.sign_in_setup.issue` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.",
         "operationId": "authRevokeSignInSetup",
         "security": [
           {
@@ -78528,6 +78782,56 @@
         }
       }
     },
+    "/api/v1/auth/terms/current": {
+      "get": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Current Terms and Privacy Notice versions",
+        "description": "The versions of the Terms and Privacy Notice in force. Public and the same for everyone: the sign-in page reads it when a visitor asks for a code or starts Google, and sends the versions back, so the API is the one source of the current versions (#3419).",
+        "operationId": "authCurrentTerms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsVersions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authcurrentterms"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/google/start": {
       "post": {
         "tags": [
@@ -78540,7 +78844,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoogleStart"
+                "$ref": "#/components/schemas/AccountGoogleStart"
               }
             }
           },
@@ -78720,7 +79024,7 @@
           "modern-auth"
         ],
         "summary": "Read account security",
-        "description": "Show verified sign-in methods and active sessions for the current account, without exposing session secrets.",
+        "description": "Show verified sign-in methods and active sessions for the current account, without exposing session secrets. A Bookings Studio session gets only whether the account has a password and two-step (the proof \"Confirm it's you\" asks for): no sessions, addresses or counts.",
         "operationId": "authGetAccountSecurity",
         "responses": {
           "200": {
@@ -81109,6 +81413,16 @@
           },
           "503": {
             "description": "Sign-in method not available"
+          },
+          "410": {
+            "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -81214,6 +81528,16 @@
           },
           "503": {
             "description": "Sign-in method not available"
+          },
+          "410": {
+            "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -82104,7 +82428,7 @@
           "auth"
         ],
         "summary": "Start single sign-on into an app",
-        "description": "Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017).",
+        "description": "Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.",
         "operationId": "authAppHandoffStart",
         "parameters": [
           {
@@ -82226,7 +82550,7 @@
           "auth"
         ],
         "summary": "Redeem a single sign-on code",
-        "description": "Exchange a handoff code and its state for a new session in this app only.",
+        "description": "Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.",
         "operationId": "authAppHandoffRedeem",
         "parameters": [
           {
@@ -82310,7 +82634,7 @@
             }
           },
           "401": {
-            "description": "Wrong app client secret",
+            "description": "Wrong or missing app client secret",
             "content": {
               "application/json": {
                 "schema": {
@@ -83973,7 +84297,7 @@
           "staff-setup"
         ],
         "summary": "Add a staff member in one step",
-        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.manage and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
         "operationId": "hrAddStaffMember",
         "requestBody": {
           "content": {
@@ -100616,7 +100940,7 @@
           "opspicture"
         ],
         "summary": "Current operations picture",
-        "description": "Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings today. A section whose product the organisation has not switched on is returned empty.",
+        "description": "Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings, open incidents and the ops log. A section whose product the organisation has not switched on, or whose source module's read permission the caller lacks (the ops log), is returned empty with enabled false.",
         "operationId": "opspictureGetPicture",
         "security": [
           {
@@ -101370,6 +101694,30 @@
             ],
             "title": "Last Name"
           },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
+          },
           "turnstile_token": {
             "anyOf": [
               {
@@ -101389,6 +101737,44 @@
         ],
         "title": "AccountEmailCodeStart",
         "description": "The account's code start: also carries the Turnstile token (#959)."
+      },
+      "AccountGoogleStart": {
+        "properties": {
+          "browser_binding": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Browser Binding"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "browser_binding"
+        ],
+        "title": "AccountGoogleStart"
       },
       "AccountProfilePublic": {
         "properties": {
@@ -101471,6 +101857,22 @@
                 "type": "null"
               }
             ]
+          },
+          "preferred_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Name"
+          },
+          "onboarding_skipped": {
+            "type": "boolean",
+            "title": "Onboarding Skipped",
+            "default": false
           }
         },
         "type": "object",
@@ -101567,6 +101969,31 @@
               }
             ],
             "description": "Optional postal address in Grenada, saved as a whole. Null removes it. Only the person reads it back; the audit log records that it changed, never what it said."
+          },
+          "preferred_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Name",
+            "description": "Optional: what the account app greets the person by. Blank or null removes it."
+          },
+          "onboarding_skipped": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarding Skipped",
+            "description": "True records that the person skipped the profile set-up, on every device; false brings it back. Null leaves it unchanged."
           }
         },
         "additionalProperties": false,
@@ -103356,6 +103783,30 @@
               }
             ],
             "title": "Last Name"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
           }
         },
         "type": "object",
@@ -103442,17 +103893,49 @@
             "title": "State"
           },
           "client_secret": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Client Secret"
+          },
+          "code_verifier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 43,
+                "pattern": "^[A-Za-z0-9._~-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Verifier"
+          },
+          "redirect_uri": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Uri"
           }
         },
         "type": "object",
         "required": [
           "code",
-          "state",
-          "client_secret"
+          "state"
         ],
         "title": "AppHandoffRedeem"
       },
@@ -103474,6 +103957,44 @@
             "type": "boolean",
             "title": "Join",
             "default": false
+          },
+          "code_challenge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 43,
+                "minLength": 43,
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Challenge"
+          },
+          "code_challenge_method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "S256"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Challenge Method"
+          },
+          "redirect_uri": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Uri"
           }
         },
         "type": "object",
@@ -103887,6 +104408,17 @@
             "type": "boolean",
             "title": "Premium",
             "default": false
+          },
+          "bought_logins": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bought Logins"
           },
           "created_at": {
             "type": "string",
@@ -111185,7 +111717,8 @@
                 "type": "null"
               }
             ],
-            "title": "Price Minor"
+            "title": "Price Minor",
+            "description": "Leave it out to keep it; null is refused (422)."
           },
           "price_varies": {
             "anyOf": [
@@ -111209,7 +111742,8 @@
                 "type": "null"
               }
             ],
-            "title": "Deposit Minor"
+            "title": "Deposit Minor",
+            "description": "Leave it out to keep it; null is refused (422)."
           },
           "active": {
             "anyOf": [
@@ -113060,6 +113594,13 @@
             "type": "array",
             "title": "Premium Features"
           },
+          "premium_features_available": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Premium Features Available"
+          },
           "quote": {
             "anyOf": [
               {
@@ -113078,7 +113619,8 @@
           "extra_login_monthly_minor",
           "premium_monthly_minor",
           "premium_messages_included",
-          "premium_features"
+          "premium_features",
+          "premium_features_available"
         ],
         "title": "BookingsPricing",
         "description": "The Bookings price list in XCD minor units, with an optional worked quote."
@@ -119897,13 +120439,6 @@
           "granted": {
             "type": "boolean",
             "title": "Granted"
-          },
-          "source": {
-            "type": "string",
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Source",
-            "default": "manual"
           }
         },
         "type": "object",
@@ -126659,6 +127194,17 @@
               }
             ],
             "title": "Position"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
           },
           "department_name": {
             "type": "string",
@@ -148862,6 +149408,22 @@
             ],
             "title": "Note",
             "description": "Required for a query; optional for reviewed."
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewDaySeen"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen",
+            "description": "The records and `updated_at` values the reviewer loaded for the day. When sent, a record missing from the list or saved since is skipped and counted in `skipped_changed`, never marked. Omit it to mark every unreviewed record (no stale-record guard)."
           }
         },
         "type": "object",
@@ -148888,6 +149450,12 @@
             "type": "integer",
             "title": "Skipped Already",
             "description": "Left alone: already reviewed (reviewed or query)."
+          },
+          "skipped_changed": {
+            "type": "integer",
+            "title": "Skipped Changed",
+            "description": "Left alone: saved or added after the reviewer loaded the day (only when `seen` was sent); open the day again to review them.",
+            "default": 0
           }
         },
         "type": "object",
@@ -148897,6 +149465,26 @@
           "skipped_already"
         ],
         "title": "ReviewDayResult"
+      },
+      "ReviewDaySeen": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "updated_at"
+        ],
+        "title": "ReviewDaySeen"
       },
       "ReviewInput": {
         "properties": {
@@ -161571,6 +162159,104 @@
           "count"
         ],
         "title": "TerminalUsersPublic"
+      },
+      "TermsAccept": {
+        "properties": {
+          "terms_version": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Privacy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms_version",
+          "privacy_version"
+        ],
+        "title": "TermsAccept",
+        "description": "The versions shown on the \"Agree\" screen; they must be the current ones."
+      },
+      "TermsStatus": {
+        "properties": {
+          "terms_version": {
+            "type": "string",
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "type": "string",
+            "title": "Privacy Version"
+          },
+          "accepted_terms_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Terms Version"
+          },
+          "accepted_privacy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Privacy Version"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "needs_acceptance": {
+            "type": "boolean",
+            "title": "Needs Acceptance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms_version",
+          "privacy_version",
+          "needs_acceptance"
+        ],
+        "title": "TermsStatus",
+        "description": "The current Terms and Privacy Notice versions and the account's agreement."
+      },
+      "TermsVersions": {
+        "properties": {
+          "terms_version": {
+            "type": "string",
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "type": "string",
+            "title": "Privacy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms_version",
+          "privacy_version"
+        ],
+        "title": "TermsVersions",
+        "description": "The Terms and Privacy Notice versions in force; public, the same for everyone."
       },
       "ThreadCreate": {
         "properties": {

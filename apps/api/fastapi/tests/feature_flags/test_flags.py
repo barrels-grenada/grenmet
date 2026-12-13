@@ -52,7 +52,8 @@ async def test_create_defaults_to_off_and_unknown_flag_is_off(
     resp = await _create(async_client, headers, description="Guards the new form")
     assert resp.status_code == 201, resp.text
     body = resp.json()
-    assert body["enabled"] is False and body["exposed"] is False
+    assert body["enabled"] is False
+    assert body["exposed"] is False
     assert body["audience"]["everyone"] is False
     assert body["stale"] is False
     assert not await service.is_enabled(db_async, body["key"])
@@ -104,7 +105,8 @@ async def test_enabling_outside_local_needs_a_success_metric(
         headers=headers,
         json={"enabled": True, "success_metric": "Error rate under 1% for 7 days"},
     )
-    assert ok.status_code == 200 and ok.json()["enabled"] is True
+    assert ok.status_code == 200
+    assert ok.json()["enabled"] is True
     # Clearing the metric while enabled is refused too.
     cleared = await async_client.patch(
         f"{URL}/admin/{created['id']}", headers=headers, json={"success_metric": None}
@@ -116,7 +118,8 @@ async def test_enabling_outside_local_needs_a_success_metric(
         headers=headers,
         json={"enabled": False, "success_metric": None},
     )
-    assert off.status_code == 200 and off.json()["success_metric"] is None
+    assert off.status_code == 200
+    assert off.json()["success_metric"] is None
 
 
 async def test_patch_updates_only_sent_fields_and_null_clears(
@@ -138,7 +141,8 @@ async def test_patch_updates_only_sent_fields_and_null_clears(
         json={"exposed": True, "owner": None},
     )
     body = resp.json()
-    assert body["exposed"] is True and body["owner"] is None
+    assert body["exposed"] is True
+    assert body["owner"] is None
     assert body["description"] == "keep me"
     assert body["audience"]["organisation_ids"] == ["org_a"]
     assert body["key"] == created["key"]
@@ -177,8 +181,10 @@ async def test_stale_lists_expired_and_overdue_review(
         await _create(async_client, headers, expires_at=future, review_by=future)
     ).json()
     plain = (await _create(async_client, headers)).json()
-    assert expired["stale"] and overdue["stale"]
-    assert not fresh["stale"] and not plain["stale"]
+    assert expired["stale"]
+    assert overdue["stale"]
+    assert not fresh["stale"]
+    assert not plain["stale"]
 
     stale = await async_client.get(f"{URL}/admin/stale", headers=headers)
     assert stale.status_code == 200
@@ -353,7 +359,8 @@ async def test_evaluate_routes_only_return_exposed_flags_per_subject(
     )
     assert as_member.status_code == 200, as_member.text
     flags = as_member.json()["flags"]
-    assert flags[visible] is True and flags[everyone] is True
+    assert flags[visible] is True
+    assert flags[everyone] is True
     assert flags[for_user] is True
     assert internal not in flags, "internal flags never leak"
 
@@ -372,7 +379,8 @@ async def test_evaluate_routes_only_return_exposed_flags_per_subject(
     me = await async_client.get(f"{URL}/me/evaluate", headers=headers_for(member))
     assert me.status_code == 200
     mine = me.json()["flags"]
-    assert mine[everyone] is True and mine[for_user] is True
+    assert mine[everyone] is True
+    assert mine[for_user] is True
     assert mine[visible] is False, "organisation targeting needs an organisation"
     assert internal not in mine
 

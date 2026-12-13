@@ -19,7 +19,7 @@ def test_catalogue_covers_apps_and_products() -> None:
     assert {"bookings", "rewards", "events", "gmsdash"} <= keys
     assert entitlements.is_known("bookings")
     assert not entitlements.is_known("nope")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Unknown entitlement key: nope"):
         require_org_app("nope")
 
 

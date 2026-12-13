@@ -135,7 +135,8 @@ async def test_contact_erased_before_the_rules_loses_its_copies(
     assert erased.cancel_reason is None
     assert erased.cancelled_at == cancelled_at
     events = await _events(db_async, str(gone_booking))
-    assert events and all(event.note is None for event in events)
+    assert events
+    assert all(event.note is None for event in events)
     assert result.contacts == 1
     assert result.copy_rows.get("booking_rows", 0) == 1
     assert result.copy_rows.get("booking_event_rows", 0) == len(events)
@@ -161,7 +162,8 @@ async def test_contact_erased_after_the_rules_is_a_no_op(
     assert result.copy_rows.get("order_rows", 0) == 0
     assert result.mail_rows == 0
     row = await _booking(db_async, gone_booking)
-    assert row.booked_name is None and row.notes is None
+    assert row.booked_name is None
+    assert row.notes is None
     assert row.cancel_reason is None
 
 
@@ -212,7 +214,8 @@ async def test_a_live_contact_is_never_touched(
         for event in await _events(db_async, str(live_booking))
     )
     live_contact = await _contact_for(db_async, studio.org_id, live)
-    assert live_contact.erased_at is None and live_contact.name is not None
+    assert live_contact.erased_at is None
+    assert live_contact.name is not None
     assert await db_async.get(Outbox, live_mail) is not None
     assert await db_async.get(Outbox, other_mail) is not None
     assert result.contacts == 1
@@ -338,10 +341,12 @@ async def test_erased_contacts_mail_is_purged_and_another_business_is_not(
     assert await db_async.get(Outbox, queued_a) is None
     assert await db_async.get(OutboundEmail, logged_a) is None
     redacted = await db_async.get(OutboundEmail, sent_a.id)
-    assert redacted is not None and redacted.to_email != email
+    assert redacted is not None
+    assert redacted.to_email != email
     assert await db_async.get(Outbox, queued_b) is not None
     kept = await db_async.get(OutboundEmail, sent_b.id)
-    assert kept is not None and kept.to_email == email
+    assert kept is not None
+    assert kept.to_email == email
     assert result.mail_addresses == 1
     assert result.mail_rows >= 3
 
@@ -418,7 +423,8 @@ async def test_mail_is_walked_page_by_page_past_addresses_that_match_nothing(
     result = await erasure_backfill.backfill_erased_copies(db_async, mail_batch_size=1)
 
     redacted = await db_async.get(OutboundEmail, sent.id)
-    assert redacted is not None and redacted.to_email != erased_email
+    assert redacted is not None
+    assert redacted.to_email != erased_email
     rows = (
         await db_async.scalars(
             select(OutboundEmail).where(OutboundEmail.to_email.in_(bystanders))

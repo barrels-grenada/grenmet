@@ -45,7 +45,8 @@ async def test_job_keys_are_deterministic_and_environment_scoped(monkeypatch):
     assert "job-1" not in first.args[2]
     assert first.args[2].startswith("telemetry:v1:staging:seen:")
     assert first.args[-1] == 14 * 86400
-    assert "SET" in first.args[0] and "NX" in first.args[0]
+    assert "SET" in first.args[0]
+    assert "NX" in first.args[0]
     await metrics.record_job(client, "unreviewed-private-job", "job-1", True)
     assert client.eval.call_count == 2
 

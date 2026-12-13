@@ -112,7 +112,7 @@ async def test_register_and_rename_preserve_identity_and_do_not_grant_access(db_
 
 async def test_ordinary_staff_cannot_register_or_rename_an_organisation(db_async):
     actor = await make_user(db_async)
-    with pytest.raises(AppException, match="Only a superuser"):
+    with pytest.raises(AppException, match="Insufficient permission"):
         await organisations.create_organisation(
             db_async,
             actor,

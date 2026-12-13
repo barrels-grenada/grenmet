@@ -56,6 +56,377 @@ const STATE_TEXT: Record<string, string> = {
     "Approved. Publishing issues this alert to the public and every distribution channel.",
 };
 
+type ActionResult =
+  | { redirect: string }
+  | { message: string; formatProblem?: string | null | undefined };
+
+interface ActionContext {
+  alertId: string;
+  importConfirmed: boolean;
+  reason: string;
+}
+
+async function publishAction(
+  action: "emergency" | "publish",
+  { alertId, importConfirmed, reason }: ActionContext
+): Promise<ActionResult> {
+  const path = { alert_id: alertId };
+  const published =
+    action === "emergency"
+      ? await capEmergencyPublishAlert({
+          path,
+          body: { confirm_imported: importConfirmed, reason },
+        }).unwrap()
+      : await capPublishAlert({
+          path,
+          body: {
+            note: reason || null,
+            confirm_imported: importConfirmed,
+          },
+        }).unwrap();
+  return {
+    formatProblem: published.snapshot.schema_mismatch ?? null,
+    message:
+      action === "emergency"
+        ? "Published without approval. The reason is in the audit history."
+        : "Published.",
+  };
+}
+
+const SIMPLE_ACTIONS = {
+  approve: {
+    call: capApproveAlert,
+    message: "Approved.",
+  },
+  cancel: {
+    call: capCancelAlert,
+    message:
+      "Cancelled. A public CAP Cancel message was issued for this alert.",
+  },
+  expire: {
+    call: capExpireAlert,
+    message: "Marked expired. No public message was sent.",
+  },
+  submit: { call: capSubmitAlert, message: "Review requested." },
+} as const;
+
+/** Calls the API for one lifecycle action and says what happened. */
+async function performAction(
+  action: Action,
+  context: ActionContext
+): Promise<ActionResult> {
+  const path = { alert_id: context.alertId };
+  const note = context.reason || null;
+  if (action === "update") {
+    const draft = await capIssueAlertUpdate({ path }).unwrap();
+    return { redirect: `/desk/alerts/${draft.id}/edit` };
+  }
+  if (action === "emergency" || action === "publish") {
+    return publishAction(action, context);
+  }
+  if (action === "reviewed" || action === "changes_requested") {
+    await capRecordAlertReview({
+      path,
+      body: { note, outcome: action },
+    }).unwrap();
+    return { message: "Review recorded in the audit history." };
+  }
+  const simple = SIMPLE_ACTIONS[action];
+  await simple.call({ path, body: { note } }).unwrap();
+  return { message: simple.message };
+}
+
+function FormatProblemNotice({ problem }: { readonly problem: string }) {
+  return (
+    <div
+      className="border-destructive bg-destructive/10 space-y-1 rounded-lg border-2 p-4"
+      role="alert"
+    >
+      <p className="text-destructive font-semibold">
+        Published with a CAP format problem
+      </p>
+      <p className="text-body-sm">
+        The warning went out, but its CAP XML does not follow the official CAP
+        1.2 schema: {problem}
+      </p>
+      <p className="text-body-sm">
+        The duty supervisor has been notified. Partners that check the schema
+        may reject this message; issue an Update once it is fixed.
+      </p>
+    </div>
+  );
+}
+
+function ImportedNotice({
+  alert,
+  confirmed,
+  onConfirmedChange,
+  showConfirm,
+}: {
+  readonly alert: CapAlertPublic;
+  readonly confirmed: boolean;
+  readonly onConfirmedChange: (value: boolean) => void;
+  readonly showConfirm: boolean;
+}) {
+  return (
+    <div
+      className="border-warning bg-warning-soft text-warning-soft-foreground space-y-2 rounded-lg border p-4"
+      role="note"
+    >
+      <p className="font-semibold">
+        Imported from another sender ({alert.import_source})
+      </p>
+      {alert.schema_conformant ? null : (
+        <p className="text-body-sm">
+          It does not fully follow the CAP 1.2 schema:{" "}
+          {alert.schema_error ?? "no details recorded"}.
+        </p>
+      )}
+      {showConfirm ? (
+        <label className="text-body-sm flex items-start gap-2">
+          <input
+            checked={confirmed}
+            onChange={(event) => onConfirmedChange(event.target.checked)}
+            type="checkbox"
+          />
+          I have checked this imported alert against its source and it is right
+          to publish it as ours.
+        </label>
+      ) : null}
+    </div>
+  );
+}
+
+function ValidationSummary({
+  result,
+}: {
+  readonly result: CapValidationResult;
+}) {
+  return (
+    <div className="text-body-sm space-y-1" role="status">
+      <p className="font-semibold">
+        {result.is_valid ? "Validation passed." : "Validation failed."}
+      </p>
+      <ul className="list-disc pl-5">
+        {[...new Set(result.errors ?? [])].map((text) => (
+          <li className="text-destructive" key={`e-${text}`}>
+            Error: {text}
+          </li>
+        ))}
+        {[...new Set(result.warnings ?? [])].map((text) => (
+          <li key={`w-${text}`}>Warning: {text}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function WithdrawSection({
+  alert,
+  busy,
+  id,
+  note,
+  onNote,
+  onRun,
+  permissions,
+  reason,
+  setDialog,
+  updatable,
+}: {
+  readonly alert: CapAlertPublic;
+  readonly busy: boolean;
+  readonly id: string;
+  readonly note: string;
+  readonly onNote: (value: string) => void;
+  readonly onRun: (action: Action) => void;
+  readonly permissions: DeskPermissions;
+  readonly reason: string;
+  readonly setDialog: (dialog: Dialog) => void;
+  readonly updatable: boolean;
+}) {
+  return (
+    <fieldset className="space-y-4 rounded-lg border p-4" disabled={busy}>
+      <legend className="px-1 font-semibold">Change or withdraw</legend>
+      {updatable ? (
+        <div className="space-y-2">
+          <Button
+            onClick={() => onRun("update")}
+            type="button"
+            variant="outline"
+          >
+            Issue update
+          </Button>
+          <p className="text-body-sm text-muted-foreground">
+            Starts a draft Update with this alert's content. Change what is
+            needed (colour, areas, expiry), then approve and publish it; it
+            replaces this alert. If an Update is already being prepared, you are
+            taken to it.
+          </p>
+        </div>
+      ) : null}
+      {permissions.cancel || permissions.expire ? (
+        <>
+          {permissions.cancel ? (
+            <div className="space-y-2">
+              <Label htmlFor={`${id}-reason`}>Cancellation reason</Label>
+              <Textarea
+                id={`${id}-reason`}
+                maxLength={2000}
+                onChange={(event) => onNote(event.target.value)}
+                value={note}
+              />
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {permissions.cancel && can(alert, "cancel") ? (
+              <Button
+                disabled={!reason}
+                onClick={() => setDialog("cancel")}
+                type="button"
+                variant="destructive"
+              >
+                Cancel alert
+              </Button>
+            ) : null}
+            {permissions.expire && can(alert, "expire") ? (
+              <Button
+                onClick={() => setDialog("expire")}
+                type="button"
+                variant="outline"
+              >
+                Mark expired
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-body-sm text-muted-foreground">
+            Cancel issues a public CAP Cancel message retracting this alert.
+            Mark expired lets it lapse without any new public message.
+          </p>
+        </>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function ReviewButtons({
+  alert,
+  awaitingReview,
+  emergencyOffered,
+  importOk,
+  isAuthor,
+  onRun,
+  permissions,
+  ready,
+  reason,
+  setDialog,
+}: {
+  readonly alert: CapAlertPublic;
+  readonly awaitingReview: boolean;
+  readonly emergencyOffered: boolean;
+  readonly importOk: boolean;
+  readonly isAuthor: boolean;
+  readonly onRun: (action: Action) => void;
+  readonly permissions: DeskPermissions;
+  readonly ready: boolean;
+  readonly reason: string;
+  readonly setDialog: (dialog: Dialog) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {can(alert, "submit") && permissions.submit ? (
+        <Button
+          disabled={!ready}
+          onClick={() => onRun("submit")}
+          type="button"
+          variant="outline"
+        >
+          Request review
+        </Button>
+      ) : null}
+      {can(alert, "approve") && permissions.approve ? (
+        <Button
+          disabled={!ready}
+          onClick={() => onRun("approve")}
+          type="button"
+          variant="outline"
+        >
+          Approve
+        </Button>
+      ) : null}
+      {permissions.review && !isAuthor && awaitingReview ? (
+        <>
+          <Button
+            onClick={() => onRun("reviewed")}
+            type="button"
+            variant="ghost"
+          >
+            Mark reviewed
+          </Button>
+          <Button
+            disabled={!reason}
+            onClick={() => onRun("changes_requested")}
+            type="button"
+            variant="ghost"
+          >
+            Request changes
+          </Button>
+        </>
+      ) : null}
+      {permissions.publish ? (
+        <Button
+          disabled={!(ready && importOk && can(alert, "publish"))}
+          onClick={() => setDialog("publish")}
+          type="button"
+        >
+          Publish
+        </Button>
+      ) : null}
+      {emergencyOffered ? (
+        <Button
+          disabled={!(ready && importOk && reason)}
+          onClick={() => setDialog("emergency")}
+          type="button"
+          variant="destructive"
+        >
+          Emergency publish
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Issue update has no entry in allowed_actions yet, so it stays on the state. */
+function canIssueUpdate(
+  alert: CapAlertPublic,
+  permissions: DeskPermissions
+): boolean {
+  return (
+    alert.lifecycle_state === "PUBLISHED" &&
+    (alert.msg_type === "Alert" || alert.msg_type === "Update") &&
+    !alert.import_source &&
+    Boolean(alert.schema_conformant) &&
+    permissions.create
+  );
+}
+
+/** Which stage of the lifecycle the API offers a step in, for this alert and person. */
+function stageFlags(alert: CapAlertPublic, permissions: DeskPermissions) {
+  return {
+    // The review and publish stage: the API offers a step here.
+    inReview: canAny(alert, [
+      "submit",
+      "approve",
+      "publish",
+      "emergency_publish",
+    ]),
+    // A colleague's review is allowed once the alert is submitted or approved.
+    awaitingReview: can(alert, "approve") || can(alert, "publish"),
+    withdrawable: can(alert, "cancel") || can(alert, "expire"),
+    emergencyOffered:
+      permissions.emergencyPublish && can(alert, "emergency_publish"),
+  };
+}
+
 export interface AlertActionsProps {
   alert: CapAlertPublic;
   permissions: DeskPermissions;
@@ -119,55 +490,20 @@ export function AlertActions({
     setError(null);
     setMessage("");
     setDialog(null);
-    const path = { alert_id: alert.id };
-    const body = { note: reason || null };
     try {
-      if (action === "update") {
-        const draft = await capIssueAlertUpdate({ path }).unwrap();
-        router.push(`/desk/alerts/${draft.id}/edit` as Route);
+      const result = await performAction(action, {
+        alertId: alert.id,
+        importConfirmed,
+        reason,
+      });
+      if ("redirect" in result) {
+        router.push(result.redirect as Route);
         return;
       }
-      if (action === "emergency" || action === "publish") {
-        const published =
-          action === "emergency"
-            ? await capEmergencyPublishAlert({
-                path,
-                body: { confirm_imported: importConfirmed, reason },
-              }).unwrap()
-            : await capPublishAlert({
-                path,
-                body: { ...body, confirm_imported: importConfirmed },
-              }).unwrap();
-        setFormatProblem(published.snapshot.schema_mismatch ?? null);
-        setMessage(
-          action === "emergency"
-            ? "Published without approval. The reason is in the audit history."
-            : "Published."
-        );
-      } else if (action === "reviewed" || action === "changes_requested") {
-        await capRecordAlertReview({
-          path,
-          body: { note: body.note, outcome: action },
-        }).unwrap();
-        setMessage("Review recorded in the audit history.");
-      } else {
-        const call = {
-          approve: capApproveAlert,
-          cancel: capCancelAlert,
-          expire: capExpireAlert,
-          submit: capSubmitAlert,
-        }[action];
-        await call({ path, body }).unwrap();
-        setMessage(
-          {
-            approve: "Approved.",
-            cancel:
-              "Cancelled. A public CAP Cancel message was issued for this alert.",
-            expire: "Marked expired. No public message was sent.",
-            submit: "Review requested.",
-          }[action]
-        );
+      if (result.formatProblem !== undefined) {
+        setFormatProblem(result.formatProblem);
       }
+      setMessage(result.message);
       setNote("");
       setChecked(false);
       setValidation(null);
@@ -182,46 +518,13 @@ export function AlertActions({
     }
   }
 
-  // The review and publish stage: the API offers a step here.
-  const inReview = canAny(alert, [
-    "submit",
-    "approve",
-    "publish",
-    "emergency_publish",
-  ]);
-  // A colleague's review is allowed once the alert is submitted or approved.
-  const awaitingReview = can(alert, "approve") || can(alert, "publish");
-  const withdrawable = can(alert, "cancel") || can(alert, "expire");
-  const emergencyOffered =
-    permissions.emergencyPublish && can(alert, "emergency_publish");
-  // Issue update has no entry in allowed_actions yet, so it stays on the state.
-  const updatable =
-    alert.lifecycle_state === "PUBLISHED" &&
-    (alert.msg_type === "Alert" || alert.msg_type === "Update") &&
-    !imported &&
-    alert.schema_conformant &&
-    permissions.create;
+  const { inReview, awaitingReview, withdrawable, emergencyOffered } =
+    stageFlags(alert, permissions);
+  const updatable = canIssueUpdate(alert, permissions);
 
   return (
     <div className="space-y-4">
-      {formatProblem ? (
-        <div
-          className="border-destructive bg-destructive/10 space-y-1 rounded-lg border-2 p-4"
-          role="alert"
-        >
-          <p className="text-destructive font-semibold">
-            Published with a CAP format problem
-          </p>
-          <p className="text-body-sm">
-            The warning went out, but its CAP XML does not follow the official
-            CAP 1.2 schema: {formatProblem}
-          </p>
-          <p className="text-body-sm">
-            The duty supervisor has been notified. Partners that check the
-            schema may reject this message; issue an Update once it is fixed.
-          </p>
-        </div>
-      ) : null}
+      {formatProblem ? <FormatProblemNotice problem={formatProblem} /> : null}
       {message ? (
         <p
           className="bg-muted text-body-sm rounded-lg border p-3"
@@ -233,31 +536,12 @@ export function AlertActions({
       <DeskErrorNotice error={error} />
 
       {imported && (inReview || withdrawable) ? (
-        <div
-          className="border-warning bg-warning-soft text-warning-soft-foreground space-y-2 rounded-lg border p-4"
-          role="note"
-        >
-          <p className="font-semibold">
-            Imported from another sender ({alert.import_source})
-          </p>
-          {alert.schema_conformant ? null : (
-            <p className="text-body-sm">
-              It does not fully follow the CAP 1.2 schema:{" "}
-              {alert.schema_error ?? "no details recorded"}.
-            </p>
-          )}
-          {inReview ? (
-            <label className="text-body-sm flex items-start gap-2">
-              <input
-                checked={importConfirmed}
-                onChange={(event) => setImportConfirmed(event.target.checked)}
-                type="checkbox"
-              />
-              I have checked this imported alert against its source and it is
-              right to publish it as ours.
-            </label>
-          ) : null}
-        </div>
+        <ImportedNotice
+          alert={alert}
+          confirmed={importConfirmed}
+          onConfirmedChange={setImportConfirmed}
+          showConfirm={inReview}
+        />
       ) : null}
 
       {inReview ? (
@@ -279,23 +563,7 @@ export function AlertActions({
             </Button>
           </div>
           {validation?.version === version ? (
-            <div className="text-body-sm space-y-1" role="status">
-              <p className="font-semibold">
-                {validation.result.is_valid
-                  ? "Validation passed."
-                  : "Validation failed."}
-              </p>
-              <ul className="list-disc pl-5">
-                {[...new Set(validation.result.errors ?? [])].map((text) => (
-                  <li className="text-destructive" key={`e-${text}`}>
-                    Error: {text}
-                  </li>
-                ))}
-                {[...new Set(validation.result.warnings ?? [])].map((text) => (
-                  <li key={`w-${text}`}>Warning: {text}</li>
-                ))}
-              </ul>
-            </div>
+            <ValidationSummary result={validation.result} />
           ) : null}
           <label className="text-body-sm flex items-start gap-2">
             <input
@@ -317,66 +585,18 @@ export function AlertActions({
               value={note}
             />
           </div>
-          <div className="flex flex-wrap gap-2">
-            {can(alert, "submit") && permissions.submit ? (
-              <Button
-                disabled={!ready}
-                onClick={() => run("submit")}
-                type="button"
-                variant="outline"
-              >
-                Request review
-              </Button>
-            ) : null}
-            {can(alert, "approve") && permissions.approve ? (
-              <Button
-                disabled={!ready}
-                onClick={() => run("approve")}
-                type="button"
-                variant="outline"
-              >
-                Approve
-              </Button>
-            ) : null}
-            {permissions.review && !isAuthor && awaitingReview ? (
-              <>
-                <Button
-                  onClick={() => run("reviewed")}
-                  type="button"
-                  variant="ghost"
-                >
-                  Mark reviewed
-                </Button>
-                <Button
-                  disabled={!reason}
-                  onClick={() => run("changes_requested")}
-                  type="button"
-                  variant="ghost"
-                >
-                  Request changes
-                </Button>
-              </>
-            ) : null}
-            {permissions.publish ? (
-              <Button
-                disabled={!(ready && importOk && can(alert, "publish"))}
-                onClick={() => setDialog("publish")}
-                type="button"
-              >
-                Publish
-              </Button>
-            ) : null}
-            {emergencyOffered ? (
-              <Button
-                disabled={!(ready && importOk && reason)}
-                onClick={() => setDialog("emergency")}
-                type="button"
-                variant="destructive"
-              >
-                Emergency publish
-              </Button>
-            ) : null}
-          </div>
+          <ReviewButtons
+            alert={alert}
+            awaitingReview={awaitingReview}
+            emergencyOffered={emergencyOffered}
+            importOk={importOk}
+            isAuthor={isAuthor}
+            onRun={run}
+            permissions={permissions}
+            ready={ready}
+            reason={reason}
+            setDialog={setDialog}
+          />
           {emergencyOffered ? (
             <p className="text-body-sm text-muted-foreground">
               Emergency publish skips approval. Write the reason in the note; it
@@ -387,66 +607,18 @@ export function AlertActions({
       ) : null}
 
       {withdrawable || updatable ? (
-        <fieldset className="space-y-4 rounded-lg border p-4" disabled={busy}>
-          <legend className="px-1 font-semibold">Change or withdraw</legend>
-          {updatable ? (
-            <div className="space-y-2">
-              <Button
-                onClick={() => run("update")}
-                type="button"
-                variant="outline"
-              >
-                Issue update
-              </Button>
-              <p className="text-body-sm text-muted-foreground">
-                Starts a draft Update with this alert's content. Change what is
-                needed (colour, areas, expiry), then approve and publish it; it
-                replaces this alert. If an Update is already being prepared, you
-                are taken to it.
-              </p>
-            </div>
-          ) : null}
-          {permissions.cancel || permissions.expire ? (
-            <>
-              {permissions.cancel ? (
-                <div className="space-y-2">
-                  <Label htmlFor={`${id}-reason`}>Cancellation reason</Label>
-                  <Textarea
-                    id={`${id}-reason`}
-                    maxLength={2000}
-                    onChange={(event) => setNote(event.target.value)}
-                    value={note}
-                  />
-                </div>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                {permissions.cancel && can(alert, "cancel") ? (
-                  <Button
-                    disabled={!reason}
-                    onClick={() => setDialog("cancel")}
-                    type="button"
-                    variant="destructive"
-                  >
-                    Cancel alert
-                  </Button>
-                ) : null}
-                {permissions.expire && can(alert, "expire") ? (
-                  <Button
-                    onClick={() => setDialog("expire")}
-                    type="button"
-                    variant="outline"
-                  >
-                    Mark expired
-                  </Button>
-                ) : null}
-              </div>
-              <p className="text-body-sm text-muted-foreground">
-                Cancel issues a public CAP Cancel message retracting this alert.
-                Mark expired lets it lapse without any new public message.
-              </p>
-            </>
-          ) : null}
-        </fieldset>
+        <WithdrawSection
+          alert={alert}
+          busy={busy}
+          id={id}
+          note={note}
+          onNote={setNote}
+          onRun={run}
+          permissions={permissions}
+          reason={reason}
+          setDialog={setDialog}
+          updatable={updatable}
+        />
       ) : null}
 
       <Confirm

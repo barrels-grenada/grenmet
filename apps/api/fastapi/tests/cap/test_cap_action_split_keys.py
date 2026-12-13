@@ -139,7 +139,9 @@ async def test_the_old_key_alone_is_refused_and_the_new_key_alone_passes(
         await _call(new_key, db_async, new_only)
     except AppException as error:
         # Past the permission check: refused on the missing record or bad input.
-        assert error.status_code != 403, error
+        refused_status = error.status_code
+        refused_detail = str(error)
+        assert refused_status != 403, refused_detail
 
 
 async def test_create_alone_no_longer_escalates(db_async: AsyncSession) -> None:

@@ -29,8 +29,9 @@ A declared endpoint is not proof of production readiness.
 Existing external services: Resend (email and webhooks), Sentry, PostHog,
 Google Analytics (GMS public site), Google OAuth, Cloudflare (including
 Turnstile, `src/turnstile.py`), DigitalOcean VMs and Spaces, Stripe (test mode
-only, in `payments` and `billing`; live keys wait for the
-[ADR-0027](../adr/0027-payments-core-and-providers.md) gate) and WiPay
+only in `payments`, whose live keys wait for the
+[ADR-0027](../adr/0027-payments-core-and-providers.md) gate; live in `billing`
+for Bookings plans, [ADR-0065](../adr/0065-barrels-app-subscriptions.md)) and WiPay
 (per-business credentials in `payments`). Scientific sources include
 WIS2box, GeoNetCast, and NHC ingestion.
 
@@ -45,7 +46,7 @@ become delivery channels in that domain, not separate notification systems.
 | Signal subscriptions (closed on dev) | `src/subscriptions` (double opt-in, signed confirm and unsubscribe links, per-list keys); Signal's `/api/subscribe` proxies to it. No reader-facing form exists yet, by design | Remaining: a sign-up form in the reader, and sending broadcasts to confirmed subscribers |
 | MBIA contact delivery (closed on dev) | `src/contact_forms` stores each message and queues one email to `MBIA_CONTACT_RECIPIENT`; MBIA's `/api/contact` proxies to it | Remaining: set the recipient per environment and set `TURNSTILE_*` (`src/turnstile.py`) |
 | Resend feedback (closed on dev) | Webhook writes hard bounces and complaints to `email_suppression`; complaints also unsubscribe list members; non-transactional outbox mail skips suppressed addresses | Remaining: the staff notification mailer does not check the list (transactional by decision) |
-| Stripe settlement unproven in live mode | `src/payments` has the append-only ledger, Stripe webhooks and the daily `reconcile_provider_refunds` job, but Stripe runs in test mode only until the ADR-0027 gate (owner decision, accountant and legal sign-off, reconciliation exercise) | Pay/Invoice and Events depend on it |
+| Stripe settlement unproven in live mode | `src/payments` has the append-only ledger, Stripe webhooks and the daily `reconcile_provider_refunds` job, but the payments core runs Stripe in test mode only until the ADR-0027 gate (Bookings plan billing is separate and live, ADR-0065) (owner decision, accountant and legal sign-off, reconciliation exercise) | Pay/Invoice and Events depend on it |
 | NHC collection not operationally accepted | Ingestion, operator APIs and the `nhc-worker` ARQ service (`src/nhc/worker.py`, in `infra/docker/docker-compose.deploy.yml`) exist | Operational acceptance before relying on it |
 
 The first three are now implemented on `dev`. The last two need product or

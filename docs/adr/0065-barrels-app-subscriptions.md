@@ -162,7 +162,9 @@ events tickets, not for Barrels' subscriptions.
   endpoint; (2) Stripe wiring for the per-seat quantity and the Premium add-on, and the
   Premium entitlement, gating only features that do not exist yet; (3) the web plan page
   reads the endpoint, and the notice email goes out before the first new invoice. The
-  `plan_price` row of `bookings-monthly` (XCD 3000) stays until slice 2 moves it.
+  `plan_price` row of `bookings-monthly` moves from XCD 3000 to 2000 by `bookingsplanprice20261212`
+  (merged 12 Dec 2026) when the release deploys; running subscriptions keep their Stripe price until
+  the owner moves them.
   Changing the live Stripe prices is an owner action
   (`docs/operations/bookings-pricing-runbook.md`).
 - **Naming:** the domain is `billing`. The word "subscriptions" in routes is the
@@ -202,7 +204,7 @@ refused with 503.
 Owner steps, in order:
 
 1. In the live Stripe dashboard (NZ account), create the live Product and a recurring
-   monthly XCD price for `bookings-monthly` (3000 minor units, as in `billing.plan_price`).
+   monthly XCD price for `bookings-monthly` (3000 minor units, as in `billing.plan_price` at the time; 2000 once `bookingsplanprice20261212` deploys).
    Confirm Stripe accepts XCD presentment on this account first (open uncertainty above).
 2. Create a live webhook endpoint at `https://api.<BASE_DOMAIN>/api/v1/billing/webhooks/stripe`
    with exactly these five events: `checkout.session.completed`,
@@ -229,3 +231,12 @@ Owner steps, in order:
    than Stripe's retry window, reconcile each subscription by hand against Stripe.
 
 **Amendment, 10 Dec 2026 (#2898, slice 2): per-seat quantity and Premium at checkout.** The Bookings checkout takes `staff_logins` and `premium` and sends Stripe the base price at quantity 1, a per-login price at quantity `staff_logins - 1` and a Premium price at quantity 1, each looked up in `BILLING_STRIPE_PRICES` (`bookings-monthly-extra-login:XCD`, `bookings-monthly-premium:XCD`). The amounts live only in `bookings_pricing.py`; the Stripe prices must match them, and creating them stays an owner step (runbook). Changing the quantity of a running subscription is not built.
+
+## Amendment, 11 December 2026: live plan billing is on for Bookings
+
+Owner decision, 11 December 2026. This amendment overrides the "test mode only" status above, "Live money also needs the ADR-0027 live gate" in the Decision, and "Flipping it does not clear the ADR-0027 live gate" in "Going live", for **Barrels' own app plan billing** only. The earlier text stays as the record of how the switch was built.
+
+- **Live plan billing is intended and on for Bookings.** Production runs with `BILLING_STRIPE_LIVE_ENABLED=true` and live Stripe keys (`sk_live_`), as the "Going live" steps describe. `BILLING_STRIPE_LIVE_ENABLED` is the only live-mode switch for plan billing. It is not the only requirement: checkout also needs a matching key prefix, a `BILLING_STRIPE_PRICES` entry, the webhook secret and an organisation admin, and seat sync has its own `BILLING_SEAT_SYNC_ENABLED`. With the switch `false`, a call with a live key is refused with 503 (test-key calls still work), live-mode events are refused, and the rollback in "Going live" applies. Staging still refuses `true`.
+- **What the ADR-0027 live gate still covers.** It no longer holds back the Bookings plan checkout, which charges Barrels' own subscription to a business through the Barrels Stripe account. It still governs the payments core (`src/payments`): the Stripe adapter there stays test-mode only (`sk_test_` keys; a live `PAYMENTS_STRIPE_SECRET_KEY` is refused with 503), as do Stripe Connect and Events paid tiers.
+- **Deposits.** Bookings deposits taken through WiPay are still being tested; they are a payments core feature and are not part of plan billing.
+- **Not verified here.** The docs cannot show that a real live payment has completed. Check the Stripe dashboard.

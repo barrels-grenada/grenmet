@@ -1,11 +1,22 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Page,
+  type Response,
+} from "@playwright/test";
 import { claimTotp } from "../kit/totp";
+import {
+  accessHeadersFor,
+  type CloudflareAccessCredentials,
+  routeEventsRequest,
+} from "./access-headers";
 import {
   conditionsFor,
   type NetworkProfileName,
   SLOW_PAINT_DEADLINE_MS,
   scrollsSideways,
 } from "./network-profile";
+import { fillSecret } from "./secret-fill";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
@@ -25,20 +36,36 @@ export interface StagingOptions {
    * on (#2899); never printed.
    */
   account: StagingAccount | undefined;
+  /**
+   * The admin console test account (#2902): a non-superuser holding only the
+   * console keys (app.barrels-admin.access, user.read.all, audit.entries.read).
+   * Undefined skips the admin journeys. Separate from `account`. Never printed.
+   */
+  adminAccount: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
+  /**
+   * The Cloudflare Access service token for the Events site (CF_ACCESS_CLIENT_ID
+   * and CF_ACCESS_CLIENT_SECRET). Undefined sends nothing. Sent only to the exact
+   * Events origin (access-headers.ts); never printed.
+   */
+  cloudflareAccess: CloudflareAccessCredentials | undefined;
+  /**
+   * True only in the journeys that reach the Events site (access-headers.ts
+   * EVENTS_ACCESS_USE). Off everywhere else, so no other journey carries the token.
+   */
+  eventsAccess: boolean;
   /**
    * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
    * records paint and load times; set per project from NETWORK_PROFILE (#2905).
    */
   networkProfile: NetworkProfileName;
   /**
-   * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The files
-   * hold the emailed sign-in code and the authenticator secret; never printed.
+   * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The file
+   * holds the authenticator secret; never printed.
    */
   printixRehearsal:
     | {
-        emailCodeFile: string;
         totpFile: string;
         /** PRINTIX_SECOND_GATE_BROWSER: "webkit" (default) or "chromium". */
         secondGateBrowser: "webkit" | "chromium";
@@ -117,9 +144,64 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
     { auto: true },
   ],
   account: [undefined, { option: true }],
+  adminAccount: [undefined, { option: true }],
   requireAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
+  cloudflareAccess: [undefined, { option: true }],
+  eventsAccess: [false, { option: true }],
+  // Adds the Access headers to requests for the Events origin, and only in the
+  // journeys that opt in (eventsAccess). The request is made with Node's fetch, not
+  // a Playwright request, so no Playwright log can hold the headers; see
+  // routeEventsRequest for the redirect and error rules.
+  accessHeaders: [
+    async (
+      { context, basicAuth, cloudflareAccess, eventsAccess, stagingDomain },
+      use
+    ) => {
+      if (
+        eventsAccess &&
+        accessHeadersFor(
+          `https://events.${stagingDomain}/`,
+          stagingDomain,
+          cloudflareAccess
+        )
+      ) {
+        await context.route(
+          `https://events.${stagingDomain}/**`,
+          async (route) => {
+            const request = route.request();
+            const decision = await routeEventsRequest(
+              {
+                url: request.url(),
+                method: request.method(),
+                headers: request.headers(),
+                body: request.postDataBuffer(),
+              },
+              {
+                domain: stagingDomain,
+                credentials: cloudflareAccess,
+                basicAuth,
+              }
+            );
+            if (decision.kind === "fallback") {
+              await route.fallback();
+            } else if (decision.kind === "abort") {
+              await route.abort("failed").catch(() => undefined);
+            } else {
+              await route.fulfill({
+                status: decision.status,
+                headers: decision.headers,
+                body: Buffer.from(decision.body),
+              });
+            }
+          }
+        );
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   printixRehearsal: [undefined, { option: true }],
 });
 
@@ -139,6 +221,17 @@ export function watchPageErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
   return errors;
+}
+
+/** The URLs a navigation was redirected through, newest first (the final address is not included). */
+export function redirectChain(response: Response | null): string[] {
+  const urls: string[] = [];
+  let hop = response?.request().redirectedFrom() ?? null;
+  while (hop) {
+    urls.push(hop.url());
+    hop = hop.redirectedFrom();
+  }
+  return urls;
 }
 
 /** Images that finished loading but have no pixels (a broken src). */
@@ -177,6 +270,26 @@ export async function openPasswordSignIn(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until React has attached to the sign-in form. The form is a server
+ * action form: a click before hydration submits it natively, which reloads the
+ * same password URL with empty fields and no authenticator step ever appears
+ * (#3731). React stores its props on the DOM node once it has hydrated it.
+ */
+async function waitForFormHydration(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const form = document.querySelector("#password")?.closest("form");
+      return (
+        !!form &&
+        Object.keys(form).some((key) => key.startsWith("__reactProps$"))
+      );
+    },
+    undefined,
+    { timeout: STEP_TIMEOUT_MS }
+  );
+}
+
+/**
  * Signs in by password from the sign-in page and clicks Sign in. Confirms the
  * Email value stuck before submitting, so a lost keystroke fails here, not as
  * a browser "fill out this field" tooltip. When the account has two-step
@@ -187,22 +300,49 @@ export async function signInWithPassword(
   account: StagingAccount
 ): Promise<void> {
   await openPasswordSignIn(page);
+  // Before filling: hydration can reset a controlled field, and a click before
+  // it submits the form natively.
+  await waitForFormHydration(page);
   const email = page.getByLabel(EMAIL).first();
-  await email.fill(account.email);
+  await fillSecret(email, account.email, "the email field");
   await expect(email).toHaveValue(account.email);
-  await page.getByLabel(PASSWORD).first().fill(account.password);
+  await fillSecret(
+    page.getByLabel(PASSWORD).first(),
+    account.password,
+    "the password field"
+  );
   // Retries, so a late reset of the form is caught before submitting.
   await expect(email).toHaveValue(account.email);
   await page.getByRole("button", { name: SIGN_IN }).click();
   if (account.totpSecret) {
     await enterAuthenticatorCode(page, account.totpSecret);
   }
+  await answerAgreeScreen(page);
+}
+
+const AGREE_PAGE = /\/agree(\?|$)/u;
+const AGREE_BUTTON = /^agree$/iu;
+
+/**
+ * An account that has not agreed to the current Terms lands on the auth host's
+ * /agree screen after its sign-in (#3419). Wait until the sign-in either reaches
+ * the portal or shows /agree, then click Agree when it is shown. Mirrors
+ * apps/web/auth/e2e/agree.ts.
+ */
+async function answerAgreeScreen(page: Page): Promise<void> {
+  await page.waitForURL(
+    (url) => !url.hostname.startsWith("auth.") || AGREE_PAGE.test(url.href),
+    { timeout: STEP_TIMEOUT_MS }
+  );
+  if (AGREE_PAGE.test(page.url())) {
+    await page.getByRole("button", { name: AGREE_BUTTON }).click();
+  }
 }
 
 /**
  * Waits for the authenticator step after a password, or for the redirect away
- * from the auth host when the account was not asked for a code. Fails when
- * neither happens within STEP_TIMEOUT_MS.
+ * from the auth host (or to /agree) when the account was not asked for a code.
+ * Fails when neither happens within STEP_TIMEOUT_MS.
  */
 async function enterAuthenticatorCode(
   page: Page,
@@ -214,9 +354,10 @@ async function enterAuthenticatorCode(
       .waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS })
       .then(() => true),
     page
-      .waitForURL((url) => !url.hostname.startsWith("auth."), {
-        timeout: STEP_TIMEOUT_MS,
-      })
+      .waitForURL(
+        (url) => !url.hostname.startsWith("auth.") || AGREE_PAGE.test(url.href),
+        { timeout: STEP_TIMEOUT_MS }
+      )
       .then(() => false),
   ]);
   if (!asked) {
@@ -226,10 +367,33 @@ async function enterAuthenticatorCode(
   const code = await claimTotp(secret, {
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
-  await field.fill(code);
+  await fillSecret(field, code, "the authenticator code field");
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 }
 
 const AUTHENTICATOR_CODE = /^authenticator code$/iu;
 const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
 const STEP_TIMEOUT_MS = 15_000;
+
+const AUTH_HOST_URL = /^https:\/\/auth\./u;
+
+/**
+ * Opens an app's own sign-in entry (a page that sends a signed-out visitor to
+ * the auth host), signs in by password, and waits until the browser is back on
+ * the app's host. The caller then opens the page it wants, so each journey's
+ * assertions start from a known URL.
+ */
+export async function signInThroughApp(
+  page: Page,
+  account: StagingAccount,
+  stagingDomain: string,
+  app: string,
+  entryPath: string
+): Promise<void> {
+  await page.goto(host(stagingDomain, app, entryPath));
+  await expect(page).toHaveURL(AUTH_HOST_URL);
+  await signInWithPassword(page, account);
+  await page.waitForURL((url) => url.hostname === `${app}.${stagingDomain}`, {
+    timeout: 30_000,
+  });
+}

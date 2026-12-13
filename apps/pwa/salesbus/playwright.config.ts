@@ -30,7 +30,10 @@ export default defineConfig({
   webServer: {
     command: "pnpm dev",
     url: "http://localhost:3030",
-    env: { NEXT_PUBLIC_API_URL: API },
+    env: {
+      NEXT_PUBLIC_API_URL: API,
+      NEXT_PUBLIC_AUTH_URL: "http://localhost:3098",
+    },
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

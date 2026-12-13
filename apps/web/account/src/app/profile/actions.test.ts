@@ -37,6 +37,7 @@ import {
   saveDateOfBirthAction,
   saveNameAction,
   savePhoneAction,
+  savePreferredNameAction,
 } from "./actions";
 
 const NAME_START: NameFormState = {
@@ -66,7 +67,7 @@ beforeEach(() => {
 });
 
 describe("onboarding steps (#3427)", () => {
-  it("goes on to the phone step after a name saved in the flow", async () => {
+  it("goes on to the preferred-name step after a name saved in the flow", async () => {
     authApiFetch.mockResolvedValue({});
 
     await expect(
@@ -74,7 +75,58 @@ describe("onboarding steps (#3427)", () => {
         NAME_START,
         form({ first_name: "Kezia", last_name: "", onboarding: "1" })
       )
+    ).rejects.toThrow("REDIRECT /welcome?step=preferred");
+  });
+
+  it("saves a preferred name, or removes it when blank, then goes to the phone step", async () => {
+    authApiFetch.mockResolvedValue({});
+    const start = {
+      fieldErrors: {},
+      formError: null,
+      values: { preferred_name: "" },
+    };
+
+    await expect(
+      savePreferredNameAction(start, form({ preferred_name: "  Zoë " }))
     ).rejects.toThrow("REDIRECT /welcome?step=phone");
+    expect(authApiFetch.mock.calls[0]?.[3]?.body).toEqual({
+      preferred_name: "Zoë",
+    });
+
+    await expect(
+      savePreferredNameAction(start, form({ preferred_name: "" }))
+    ).rejects.toThrow("REDIRECT /welcome?step=phone");
+    expect(authApiFetch.mock.calls[1]?.[3]?.body).toEqual({
+      preferred_name: null,
+    });
+  });
+
+  it("refuses a too-long preferred name before calling the API and reports nothing typed", async () => {
+    const start = {
+      fieldErrors: {},
+      formError: null,
+      values: { preferred_name: "" },
+    };
+    const long = await savePreferredNameAction(
+      start,
+      form({ preferred_name: "a".repeat(101) })
+    );
+    expect(long.fieldErrors.preferred_name).toBe(
+      "Use 100 characters or fewer."
+    );
+    expect(authApiFetch).not.toHaveBeenCalled();
+
+    authApiFetch.mockRejectedValue(new Error("boom Zoë"));
+    const failed = await savePreferredNameAction(
+      start,
+      form({ preferred_name: "Zoë" })
+    );
+    expect(failed.formError).toBe("That could not be saved. Try again.");
+    expect(failed.values.preferred_name).toBe("Zoë");
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      "account-profile-preferred-name"
+    );
   });
 
   it("goes on to the date-of-birth step after a phone saved in the flow", async () => {

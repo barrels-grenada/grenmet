@@ -552,6 +552,8 @@ done
 
 phase grants
 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" exec -T db bash /opt/grenmet/grant-api-runtime.sh
+# Weather database: the API runs as the same non-owner login; the weather owner keeps migrations (#3420).
+docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" exec -T db bash /opt/grenmet/grant-wxproducts-runtime.sh
 
 phase start
 # Allow the admin's 120s start period and five 30s probe intervals to finish.

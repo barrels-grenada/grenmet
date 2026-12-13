@@ -60,7 +60,7 @@ export function bookingsUpdateExternalCalendarMutationOptions<
 }
 
 /**
- * @description Turn it on or off, or change its stale window. To change the address, remove it and add it again.
+ * @description Turn it on or off, or change its stale window. To change the address, remove it and add it again. A member needs `bookings.external_calendars.update` (owners and admins hold it).
  * @summary Update an external calendar
  * {@link /api/v1/bookings/org/external-calendars/:feed_id}
  */

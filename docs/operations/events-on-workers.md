@@ -2,7 +2,7 @@
 
 **Status:** Built. `deploy-events-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves events.barrels.gd (Docker `web-events` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-12  
 **Issue:** #2652 (ADR-0073 phase 2)
 
 The Events web app (`apps/web/events`) builds for Cloudflare Workers through
@@ -88,7 +88,7 @@ Workers have no `workers.dev` address here (`workers_dev` is off), so a deployed
 
 Do staging first, production only after staging passes the acceptance runbook ([events-staging-acceptance.md](events-staging-acceptance.md)).
 
-1. Before any DNS moves, check the security headers locally (the Worker has no address of its own, `workers_dev` and `preview_urls` are off): `pnpm --filter @barrelsgd/web-events preview:cf`, then `curl -sI http://localhost:3009/` and `curl -sI http://localhost:3009/favicon.ico` (and a `/_next/static/...` file from the page source). All must show `strict-transport-security`, `x-content-type-options`, `x-frame-options` and `referrer-policy`. Pages get them from `next.config.ts`; static assets are served before the Worker runs, so they get them from `apps/web/events/public/_headers`. GMS must do the same (helper plus `_headers`) before its cutover; see [gms-on-workers.md](gms-on-workers.md).
+1. Before any DNS moves, check the security headers locally (the Worker has no address of its own, `workers_dev` and `preview_urls` are off): `pnpm --filter @barrelsgd/web-events preview:cf`, then `curl -sI http://localhost:3009/` and `curl -sI http://localhost:3009/favicon.ico` (and a `/_next/static/...` file from the page source). All must show `strict-transport-security`, `x-content-type-options`, `x-frame-options` and `referrer-policy`. Pages get them from `next.config.ts`; static assets are served before the Worker runs, so they get them from `apps/web/events/public/_headers`. GMS does the same (helper plus `_headers`, #3370); its own check is in [gms-on-workers.md](gms-on-workers.md).
 2. Staging: first create a Cloudflare Access application for `events.staging.barrels.gd` (the Worker skips Traefik's basic-auth, so without it staging would be open the moment the domain is attached), with the same allowed people as the staging gate. Then Workers & Pages, `events-web-staging`, Settings, Domains & Routes, add Custom Domain `events.staging.barrels.gd`. Cloudflare replaces the existing DNS record for that name; the Docker service stops receiving traffic at that moment.
 3. Staging headers check: `curl -sI -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" https://events.staging.barrels.gd/`, and the same for `/favicon.ico` and a `/_next/static/...` file (the static file is the one that proves `_headers` works). Use the Cloudflare Access service token for this application (create one in Zero Trust, Access, Service Auth, and add a Service Auth policy to the application; keep the values in your shell, never in the repo). Without the token Access answers first and shows no app headers. All four headers must be on every response; if static paths miss them, stop before production.
 4. Check: `curl -sI https://events.staging.barrels.gd/api/health`, the home page, an event page, `/dash` (redirects to sign-in), sign-in with an email code, claim a free ticket, the ICS download, `/runtime-env.js` shows the staging values.
@@ -108,7 +108,7 @@ Do staging first, production only after staging passes the acceptance runbook ([
 
 - Without Node's diagnostics channel the SDK logs one warning at start ("Failed to register diagnostics-channel injection hooks") and records no automatic spans. Tracing is off for Events (`tracesSampleRate: 0`), so nothing is lost today.
 - The isolate can stop once the response is sent, so `src/lib/flush-sentry.ts` asks the platform (`waitUntil`) to keep it alive until queued events are sent. It does nothing on Node.js.
-- Stack frames come from the minified Worker bundle. Source maps for the Worker bundle are not uploaded yet; until they are, Worker stack traces are hard to read. Follow-up.
+- Stack frames come from the minified Worker bundle. `deploy-events-workers.yml` passes `SENTRY_AUTH_TOKEN` and `SENTRY_PROJECT` to the build, so the Sentry build plugin uploads source maps under the `sha-<commit>` release; without the token it skips the upload with a warning (#3398).
 
 `@sentry/cloudflare` was not needed. If the Next.js SDK ever stops loading on Workers, switch to it with a custom worker entry (OpenNext "custom worker").
 
@@ -128,3 +128,8 @@ Pages that read the member's session (every Events page, through `getViewer`) ar
 - OpenNext marks Node.js middleware (`src/proxy.ts`) as experimental on Cloudflare. It works locally (a missing event answers 404 with the not-found page, an event answers 200).
 - Not verified locally: signed-in pages and server actions (need a member session), the SSO callback, ticket claims, image upload, `X-Forwarded-For` behaviour behind Cloudflare, the origin gate, real deploy and cache population to R2, `cf-cache-status`, time to first byte from Grenada before and after.
 - Every Docker image build now also installs `wrangler` and `workerd` (builder stage only; nothing reaches the runtime image).
+
+## Secret distinctness and the Worker flag (#3329)
+
+- The deploy check that `TRUSTED_WEB_SECRET` differs from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET` (`render-env.py`) never sees a Worker's own secrets: `wrangler secret put` values are write-only and are not in GitHub. So the check is done by hand when setting them: take `TRUSTED_WEB_SECRET` from the same rendered environment value the API uses (never from `SECRET_KEY` or an SSO secret), and give this app's `*_SSO_CLIENT_SECRET` its own value from that environment. A Worker secret must never be copied from another secret. A workflow step cannot compare them without moving the secrets into GitHub, so it is not added.
+- `wrangler.jsonc` sets `BARRELS_RUNTIME=workers` (production and staging). `isCloudflareWorker()` is true when either that flag or workerd's `navigator.userAgent` says Worker, so a compatibility flag that removed `navigator` cannot make the Worker trust forwarded visitor headers. Keep the variable when editing `vars`; `packages/auth` has a test that every Worker sets it.

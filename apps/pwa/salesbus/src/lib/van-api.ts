@@ -1,11 +1,9 @@
-// The Salesbus calls: sign-in by emailed code, the person's businesses, the
+// The Salesbus calls: the sign-in redeem (ADR-0086), the person's businesses, the
 // product list, routes, today's run, stop visits and the end-of-day summary.
 // Every answer must match the generated schema before a screen shows it. The
 // business is named in X-Barrels-Organisation.
 
 import {
-  authAppEmailCodeStart,
-  authAppEmailCodeVerify,
   commerceListMyOrganisations,
   commerceListMyOrganisationsResponseSchema,
   commerceOrgCreateSalesbusRoute,
@@ -30,6 +28,7 @@ import {
   salesbusRunPublicSchema,
   salesbusVisitPublicSchema,
 } from "@barrelsgd/api-client";
+import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { failed, invalidResponse, type Outcome } from "@/lib/problems";
 import { parseLogin, type VanSession } from "@/lib/session";
 
@@ -59,41 +58,43 @@ function signal(): AbortSignal {
   return AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 }
 
-/** Asks for a 6-digit code by email. The reply is the same for every address. */
-export async function requestEmailCode(
-  session: VanSession,
-  email: string
-): Promise<Outcome<true>> {
-  session.prepare();
-  try {
-    await authAppEmailCodeStart({
-      path: { app: VAN_APP },
-      body: { email },
-      signal: signal(),
-    });
-    return { ok: true, value: true };
-  } catch (error) {
-    return failed(error, "salesbus-sign-in");
-  }
+/** What the return from auth.barrels.gd gave back, checked by `readCallback`. */
+export interface SignInReturn {
+  readonly code: string;
+  readonly state: string;
+  readonly verifier: string;
 }
 
-/** Checks the emailed code and, when it passes, stores the session on `session`. */
-export async function verifyEmailCode(
+/** The app's return address: its own page, which the registry lists exactly. */
+export function returnAddress(): string {
+  return `${window.location.origin}/`;
+}
+
+/**
+ * Swaps the one-use code and the PKCE verifier for the app's session (ADR-0086)
+ * and stores it on `session`. Called only after the address was cleaned.
+ */
+export async function redeemSignIn(
   session: VanSession,
-  email: string,
-  code: string
+  origin: string,
+  authUrl: string,
+  result: SignInReturn
 ): Promise<Outcome<true>> {
-  session.prepare();
   try {
-    const { data } = await authAppEmailCodeVerify({
-      path: { app: VAN_APP },
-      body: { email, code },
-      signal: signal(),
+    const login = await redeemCode({
+      apiUrl: `${origin}/api/v1`,
+      code: result.code,
+      config: { app: VAN_APP, authUrl, redirectUri: returnAddress() },
+      fetcher: (url, init) =>
+        fetch(new Request(url, { ...init, signal: signal() })),
+      parse: parseLogin,
+      state: result.state,
+      verifier: result.verifier,
     });
-    session.adopt(parseLogin(data));
+    session.adopt(login);
     return { ok: true, value: true };
   } catch (error) {
-    return failed(error, "salesbus-sign-in");
+    return failed(error, "salesbus-sign-in", "verify");
   }
 }
 

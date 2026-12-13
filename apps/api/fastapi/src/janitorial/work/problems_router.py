@@ -206,8 +206,32 @@ async def problem_photo_link(
     request: Request,
     user: RateLimitedBrowserUser,
     session: JanitorialSession,
+    main: SessionDep,
     problem_id: UUID,
     photo_id: UUID,
 ) -> Any:
     _ = request
-    return await problems.photo_link(session, user, problem_id, photo_id)
+    return await problems.photo_link(session, main, user, problem_id, photo_id)
+
+
+@router.get(
+    "/visits/{visit_id}/photos/{photo_id}/link",
+    response_model=schemas.PhotoLink,
+    summary="Get a short-lived link to a visit photo",
+    description="Returns a signed link (5 minutes) to one photo of an area visit. Needs janitorial.visit_photos.open (not janitorial.shifts.manage) and the area's building in scope; it does not need membership of the contractor's organisation. Without the key 403; an unknown photo or a building out of scope is a 404. At most 120 a minute per account.",
+    responses={**FORBIDDEN, **NOT_FOUND, **UNAVAILABLE},
+)
+@limiter.limit(
+    PHOTO_LINK_LIMIT, key_func=account_address, scope="janitorial-photo-link"
+)
+async def visit_photo_link(
+    *,
+    request: Request,
+    user: RateLimitedBrowserUser,
+    session: JanitorialSession,
+    main: SessionDep,
+    visit_id: UUID,
+    photo_id: UUID,
+) -> Any:
+    _ = request
+    return await problems.visit_photo_link(session, main, user, visit_id, photo_id)

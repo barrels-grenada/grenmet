@@ -41,6 +41,10 @@ regexes = [
   # made up. The file now uses a plainly fake key; this exact value only matches
   # in commit 79733a42d, which the new-commits scan still covers (#3245).
   '''^golden-cap-signing-secret-01$''',
+  # A made-up fill value in scripts/guardrails/staging-journey-artifacts.test.mjs,
+  # line 115 of commit 58e73ed5 (#2902). HEAD no longer has it; this exact value only
+  # matches in that commit, which the new-commits scan still covers.
+  '''^correct-horse-battery-9xq$''',
 ]
 
 [[allowlists]]

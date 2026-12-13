@@ -469,7 +469,8 @@ async def test_offboarding_closes_the_inviters_open_invitations(
     await db_async.commit()
     assert closed == 1
     row = await db_async.get(SuperuserInvitation, uuid.UUID(created["id"]))
-    assert row is not None and row.revoked_at is not None
+    assert row is not None
+    assert row.revoked_at is not None
 
 
 class OncePerKey:
@@ -544,7 +545,8 @@ async def test_squatted_account_is_fully_cleared_and_the_grant_says_so(
     await db_async.refresh(squatter)
     assert squatter.hashed_password != old_hash
     assert squatter.password_setup_pending is True
-    assert squatter.totp_enabled is False and squatter.totp_secret is None
+    assert squatter.totp_enabled is False
+    assert squatter.totp_secret is None
     assert squatter.mfa_recovery_hashes == []
     still_there = (
         (

@@ -116,7 +116,8 @@ async def test_subject_with_line_breaks_is_queued_as_one_line(
             )
         )
     ).all()
-    assert "\r" not in mail.subject and "\n" not in mail.subject
+    assert "\r" not in mail.subject
+    assert "\n" not in mail.subject
     assert (
         mail.subject == f"Website message: Lost {unique} Bcc: spy{unique}@example.com"
     )
@@ -262,7 +263,8 @@ async def test_site_route_mails_the_site_inbox(
     assert resp.status_code == 202
 
     stored = await _stored(db_async, str(payload["subject"]))
-    assert stored is not None and stored.site == key
+    assert stored is not None
+    assert stored.site == key
     mails = (
         await db_async.scalars(
             select(OutboundEmail).where(

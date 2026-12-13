@@ -190,7 +190,8 @@ async def test_public_endpoint_selects_latest_usable_reading(register_db):
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
             empty = await client.get(URL)
-            assert empty.status_code == 200 and empty.json() == {"observation": None}
+            assert empty.status_code == 200
+            assert empty.json() == {"observation": None}
 
             old = await insert(register_db, minutes_ago=120, air_temp="27.0")
             await insert(register_db, minutes_ago=60, state="rejected", air_temp="40.0")
@@ -199,7 +200,8 @@ async def test_public_endpoint_selects_latest_usable_reading(register_db):
             result = await client.get(URL)
             assert result.headers["cache-control"] == "no-store"
             body = result.json()["observation"]
-            assert body["temperature_c"] == 27.0 and body["status"] == "provisional"
+            assert body["temperature_c"] == 27.0
+            assert body["status"] == "provisional"
             assert "PRIVATE" not in result.text
 
             await insert(register_db, minutes_ago=90, air_temp="28.0", supersedes=old)
@@ -334,7 +336,8 @@ async def test_month_summary_aggregates_in_sql(register_db):
     await put(s, datetime(2026, 10, 1, 0, tzinfo=UTC), air_temp="24.1")
     partial = await public.month_summary(s, None, NOW)
     assert partial is not None
-    assert partial.rainfall_mm is None and partial.rain_days is None
+    assert partial.rainfall_mm is None
+    assert partial.rain_days is None
     assert (partial.max_temperature_c, partial.min_temperature_c) == (24.1, 24.1)
 
     await put(
@@ -386,11 +389,13 @@ async def test_month_summary_aggregates_in_sql(register_db):
     )
     # The latest total (the 8th) is long before the 18th: the spell is unknown.
     assert result.current_dry_spell_days is None
-    assert result.mean_wind_kt is None and result.max_gust_kt is None
+    assert result.mean_wind_kt is None
+    assert result.max_gust_kt is None
 
     # Past month: full period, nothing from October leaks in.
     sept = await public.month_summary(s, "2026-09", NOW)
-    assert sept is not None and sept.rainfall_mm == 5.0
+    assert sept is not None
+    assert sept.rainfall_mm == 5.0
     assert sept.period_end == datetime(2026, 10, 1, tzinfo=UTC)
     assert await public.month_summary(s, "2026-11", NOW) is None
 
@@ -405,7 +410,8 @@ async def test_month_summary_endpoint(register_db):
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
             empty = await client.get(SUMMARY_URL)
-            assert empty.status_code == 200 and empty.json() == {"summary": None}
+            assert empty.status_code == 200
+            assert empty.json() == {"summary": None}
             bad = await client.get(SUMMARY_URL, params={"month": "2026-13"})
             assert bad.status_code == 422
 
@@ -420,8 +426,10 @@ async def test_month_summary_endpoint(register_db):
             result = await client.get(SUMMARY_URL)
             assert "max-age=300" in result.headers["cache-control"]
             body = result.json()["summary"]
-            assert body["rainfall_mm"] == 0.5 and body["provisional"] is False
-            assert body["rain_days"] == 1 and body["station_id"] == "78958"
+            assert body["rainfall_mm"] == 0.5
+            assert body["provisional"] is False
+            assert body["rain_days"] == 1
+            assert body["station_id"] == "78958"
             assert "PRIVATE" not in result.text
 
         async def unavailable():

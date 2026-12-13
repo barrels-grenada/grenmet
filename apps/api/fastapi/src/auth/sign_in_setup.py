@@ -1,7 +1,8 @@
 """Administrator-issued sign-in setup: a one-use link lets the person choose a password.
 
 For people who cannot receive email codes (no live mailbox, or an unverified or wrong
-address). The administrator holds ``user.manage`` in scope and an MFA-verified session.
+address). The administrator holds ``user.sign_in_setup.issue`` in scope (split from
+``user.manage``, #3424) and an MFA-verified session.
 The link is hashed, expires after ``LIFETIME_HOURS``, is bound to the account's current
 password fingerprint and is spent on first use. Confirming it never verifies email,
 never changes ``email_verification_required``, and never grants roles, memberships or
@@ -10,7 +11,8 @@ devices and API keys the account created are revoked, the same clean-up as the s
 retirement. The authenticator and recovery codes are kept.
 
 Privilege ceiling: a manager (not a superuser) may only set up ordinary accounts whose
-live permissions they already hold. Anyone privileged, holding ``user.manage``, holding
+live permissions they already hold. Anyone privileged, holding an account-administration
+key (``user.manage`` or a key split from it), holding
 a department-manager-or-above role, or holding a permission the manager lacks needs a
 superuser. Privileged accounts without an authenticator are refused to non-superusers,
 which blocks the takeover-then-enrol path.
@@ -53,6 +55,7 @@ from src.auth.config import auth_settings
 from src.auth.models import Role, User
 from src.auth.modern_models import AuthChallenge
 from src.auth.onboarding_schemas import ActivationConfirm, ActivationLink
+from src.auth.permissions import USER_ADMIN_KEYS
 from src.auth.utils import get_password_hash_async
 from src.exceptions import AppException
 from src.notifications import service as notification_service
@@ -69,7 +72,8 @@ FRAGMENT_PURPOSE = "sign-in-setup"
 RATE_WINDOW = timedelta(hours=1)
 ISSUE_LIMIT_PER_ADMIN = 20
 ISSUE_LIMIT_PER_TARGET = 5
-MANAGE_PERMISSION = "user.manage"
+#: The key that issues and cancels links (split from user.manage, #3424).
+ISSUE_PERMISSION = "user.sign_in_setup.issue"
 # Department-manager-or-above roles: setting these up is a superuser decision.
 MANAGER_ROLE_NAMES = frozenset(
     {
@@ -118,7 +122,9 @@ async def _in_scope(session: AsyncSession, actor: User, user_id: uuid.UUID) -> U
     if target.id == actor.id:
         raise AppException("Your own sign-in is managed in account security", 403)
     try:
-        await assignments.require_user_management(session, actor, target)
+        await assignments.require_user_management(
+            session, actor, target, permission_key=ISSUE_PERMISSION
+        )
     except AppException:
         raise AppException(_ACCOUNT_NOT_FOUND, 404) from None
     return target
@@ -167,7 +173,7 @@ async def _privilege_ceiling(session: AsyncSession, actor: User, target: User) -
     _, actor_keys = await _live_permissions(session, actor)
     if (
         privileged
-        or MANAGE_PERMISSION in target_keys
+        or target_keys & set(USER_ADMIN_KEYS)
         or target_names & MANAGER_ROLE_NAMES
         or target_keys - actor_keys
     ):

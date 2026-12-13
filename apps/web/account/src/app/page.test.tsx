@@ -165,6 +165,30 @@ describe("AccountHomePage", () => {
     }
   });
 
+  it("does not send a new account to onboarding once it skipped on any device", async () => {
+    serve(
+      HttpResponse.json({ ...PROFILE, onboarding_skipped: true }),
+      NO_PHOTO()
+    );
+    dismissed.value = false;
+    try {
+      render(await AccountHomePage());
+      expect(redirect).not.toHaveBeenCalled();
+    } finally {
+      dismissed.value = true;
+    }
+  });
+
+  it("greets the person by their preferred name", async () => {
+    serve(HttpResponse.json({ ...COMPLETE, preferred_name: "Zoë" }), PHOTO());
+
+    render(await AccountHomePage());
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Zoë" })
+    ).toBeInTheDocument();
+  });
+
   it("does not send a named account to onboarding", async () => {
     serve(HttpResponse.json(COMPLETE), PHOTO());
     dismissed.value = false;

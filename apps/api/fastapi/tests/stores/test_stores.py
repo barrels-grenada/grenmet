@@ -284,7 +284,8 @@ async def test_cross_department_isolation(
     # Right permission, wrong department scope: approval authority is per department.
     approver_a = await staff(db_async, "dept_a", "stores.view", "stores.approve")
     seen = await async_client.get(url, headers=auth(approver_a))
-    assert seen.status_code == 200 and seen.json()["can_approve"] is True
+    assert seen.status_code == 200
+    assert seen.json()["can_approve"] is True
     await async_client.post(f"{url}/approve", headers=auth(approver_a), json={})
 
     # A storekeeper scoped to dept_b cannot deliver dept_a's requisition.
@@ -479,7 +480,8 @@ async def test_adjustment_needs_reason_sets_level_and_is_audited(
     history = await async_client.get(
         f"/api/v1/audit/stores_item/{item_id}", headers=headers
     )
-    assert history.status_code == 200 and history.json()["count"] >= 3
+    assert history.status_code == 200
+    assert history.json()["count"] >= 3
 
 
 async def test_draft_edit_submit_cancel_and_reject(
@@ -497,7 +499,8 @@ async def test_draft_edit_submit_cancel_and_reject(
         headers=headers,
         json={"lines": [{"item_id": item_id, "quantity": 2}]},
     )
-    assert draft.status_code == 201 and draft.json()["status"] == "DRAFT"
+    assert draft.status_code == 201
+    assert draft.json()["status"] == "DRAFT"
     rid = draft.json()["id"]
     # Drafts are private to the requester until submitted.
     assert (

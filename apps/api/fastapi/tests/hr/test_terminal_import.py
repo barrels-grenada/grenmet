@@ -1,7 +1,7 @@
 """Terminal punch import (ADR-0040, Decision 4): mapping, processing and re-runs."""
 
 from collections import Counter
-from datetime import date, datetime
+from datetime import date
 
 import pytest
 from sqlalchemy import select, text
@@ -35,6 +35,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.naive_time import naive_utc
 
 FIXTURE_REASON = "Fixture roster; roster rules are not under test"
 DEPT = "dept_terminal"
@@ -168,8 +169,8 @@ async def test_arrival_and_departure_are_recorded_and_a_rerun_imports_nothing(
     assert first.outcomes[RECORDED] == 2
     [record] = await _records(db_async)
     # Grenada local times, stored as UTC.
-    assert record.arrived_at == datetime(2026, 7, 6, 9, 31, 2)
-    assert record.departed_at == datetime(2026, 7, 6, 18, 2, 0)
+    assert record.arrived_at == naive_utc(2026, 7, 6, 9, 31, 2)
+    assert record.departed_at == naive_utc(2026, 7, 6, 18, 2, 0)
 
     again = await _import(db_async, manager, export)
 
@@ -225,7 +226,7 @@ async def test_repeat_scan_within_five_minutes_is_ignored(
     assert summary.outcomes[RECORDED] == 1
     assert summary.outcomes[REPEAT] == 1
     [record] = await _records(db_async)
-    assert record.arrived_at == datetime(2026, 7, 6, 9, 31, 0)
+    assert record.arrived_at == naive_utc(2026, 7, 6, 9, 31, 0)
     assert record.departed_at is None
 
 
@@ -245,8 +246,8 @@ async def test_night_arrival_and_departure_pair_across_midnight(
 
     assert summary.outcomes[RECORDED] == 2
     [record] = await _records(db_async)
-    assert record.arrived_at == datetime(2026, 7, 14, 1, 25, 0)
-    assert record.departed_at == datetime(2026, 7, 14, 10, 40, 0)
+    assert record.arrived_at == naive_utc(2026, 7, 14, 1, 25, 0)
+    assert record.departed_at == naive_utc(2026, 7, 14, 10, 40, 0)
 
 
 async def test_punch_with_no_published_shift_is_flagged_not_invented(
@@ -280,7 +281,7 @@ async def test_phone_punch_already_recorded_is_not_duplicated(
         session=db_async,
         current_user=employee,
         token=token,
-        now=datetime(2026, 7, 6, 9, 30, 20),
+        now=naive_utc(2026, 7, 6, 9, 30, 20),
     )
     await punch_service.approve_punch(
         session=db_async, current_user=manager, punch_id=phone.id

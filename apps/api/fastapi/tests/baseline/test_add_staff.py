@@ -8,7 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.models import AuditEntry
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import create_access_token
 from src.baseline import service
@@ -31,7 +31,8 @@ DEPT = "dept_add_staff"
 GRADE = "GRADE_ADD_STAFF"
 ALL_KEYS = (
     "hr.employment.manage",
-    "user.manage",
+    "user.accounts.create",
+    "user.roles.assign",
     "hr.setup.manage",
     "hr.staff.approve_registration",
 )
@@ -87,7 +88,9 @@ async def test_creates_a_new_account_in_one_step(
 
     assert response.status_code == 200, response.text
     data = response.json()
-    assert data["account_created"] and data["approved"] and data["email_sent"]
+    assert data["account_created"]
+    assert data["approved"]
+    assert data["email_sent"]
     user = await db_async.scalar(
         select(User).where(func.lower(User.email) == "new.person@example.com")
     )
@@ -97,7 +100,8 @@ async def test_creates_a_new_account_in_one_step(
     employment = await db_async.scalar(
         select(EmploymentRecord).where(EmploymentRecord.user_id == user.id)
     )
-    assert employment and employment.department_id == DEPT
+    assert employment
+    assert employment.department_id == DEPT
     assert await _emails(db_async, user.email) == 1
 
 
@@ -120,7 +124,8 @@ async def test_links_an_existing_account_and_approves_a_pending_one(
     assert response.status_code == 200, response.text
     data = response.json()
     assert data["user_id"] == str(pending.id)
-    assert data["account_created"] is False and data["approved"] is True
+    assert data["account_created"] is False
+    assert data["approved"] is True
     await db_async.refresh(pending)
     assert pending.registration_pending is False
 
@@ -150,7 +155,8 @@ async def test_rerun_is_idempotent_and_sends_no_second_email(
         .select_from(EmploymentRecord)
         .where(EmploymentRecord.user_id == first.json()["user_id"])
     )
-    assert users == 1 and records == 1
+    assert users == 1
+    assert records == 1
 
 
 @pytest.mark.asyncio
@@ -234,11 +240,14 @@ async def test_superuser_grants_a_role_to_a_verified_account_and_audits(
     )
     assert assigned is not None
     audit = await db_async.scalar(
-        select(SetupAudit).where(
-            SetupAudit.subject_id == target.id, SetupAudit.action == "staff.added"
+        select(AuditEntry).where(
+            AuditEntry.entity_type == "setup",
+            AuditEntry.entity_id == str(target.id),
+            AuditEntry.record_type == "staff.added",
         )
     )
-    assert audit is not None and audit.actor_id == superuser.id
+    assert audit is not None
+    assert audit.actor_user_id == superuser.id
 
     again = await async_client.post(
         URL,
@@ -539,7 +548,8 @@ async def test_an_existing_account_that_is_not_pending_gets_staff_access(
 
     assert response.status_code == 200, response.text
     held = await _staff_role_assignment(db_async, person, "staff")
-    assert len(held) == 1 and held[0].scope == RoleAssignmentScope.SELF
+    assert len(held) == 1
+    assert held[0].scope == RoleAssignmentScope.SELF
     again = await async_client.post(
         URL, json=_body(person.email), headers=_headers(superuser)
     )
@@ -667,7 +677,8 @@ async def test_staff_access_sees_a_termination_committed_after_the_first_load(
     )
     await db_async.commit()
     loaded = await employment_for(db_async, person.id)
-    assert loaded is not None and loaded.status == EmploymentStatus.ACTIVE
+    assert loaded is not None
+    assert loaded.status == EmploymentStatus.ACTIVE
     # Another administrator ends the employment; this session's object is now stale.
     await db_async.execute(
         update(EmploymentRecord)
@@ -695,12 +706,14 @@ async def test_restoring_staff_access_is_recorded_in_the_setup_audit(
 
     audit = (
         await db_async.scalars(
-            select(SetupAudit).where(
-                SetupAudit.subject_id == person.id, SetupAudit.action == "staff.added"
+            select(AuditEntry).where(
+                AuditEntry.entity_type == "setup",
+                AuditEntry.entity_id == str(person.id),
+                AuditEntry.record_type == "staff.added",
             )
         )
     ).one()
-    assert audit.details["staff_access_restored"] is True
+    assert audit.changes[0]["new"]["staff_access_restored"] is True
 
 
 @pytest.mark.asyncio

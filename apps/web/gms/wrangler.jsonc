@@ -41,6 +41,7 @@
     // Payload CMS stays on Docker (ADR-0073); a Worker reaches it publicly.
     "CMS_API_URL": "https://cms.barrels.gd",
     // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
   },
   // Secret (never in this file): TRUSTED_WEB_SECRET.
@@ -71,6 +72,7 @@
         "AUTH_API_URL": "https://api.staging.barrels.gd",
         "AUTH_API_V1_STR": "/api/v1",
         "CAP_API_URL": "https://api.staging.barrels.gd",
+        "BARRELS_RUNTIME": "workers",
         "VISITOR_IP_PROXY_HOPS": "1"
       }
     }

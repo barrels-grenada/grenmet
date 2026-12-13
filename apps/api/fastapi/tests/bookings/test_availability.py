@@ -16,11 +16,12 @@ from src.bookings.availability import (
     subtract,
 )
 from src.utils.timezones import local_to_utc, zone
+from tests.naive_time import naive_utc
 
 GRENADA = zone("America/Grenada")  # UTC-4 all year
 NEW_YORK = zone("America/New_York")
 MONDAY = date(2026, 11, 2)
-LONG_AGO = datetime(2026, 1, 1)
+LONG_AGO = naive_utc(2026, 1, 1)
 
 
 def _rules(**overrides: timedelta) -> SlotRules:
@@ -54,7 +55,7 @@ def _starts(slots) -> list[tuple[int, int]]:
 
 
 def test_merge_and_subtract() -> None:
-    a = datetime(2026, 1, 1, 9)
+    a = naive_utc(2026, 1, 1, 9)
     h = timedelta(hours=1)
     assert merge([(a, a + h), (a + h, a + 2 * h), (a + 5 * h, a + 6 * h)]) == [
         (a, a + 2 * h),
@@ -72,7 +73,7 @@ def test_slots_fill_working_hours_on_the_step() -> None:
         _calendar((0, 9, 12)), _rules(), day=MONDAY, tz=GRENADA, now=LONG_AGO
     )
     assert _starts(slots) == [(9, 0), (9, 30), (10, 0), (10, 30), (11, 0)]
-    assert slots[0][0] == datetime(2026, 11, 2, 13, 0)  # 09:00 local is 13:00 UTC
+    assert slots[0][0] == naive_utc(2026, 11, 2, 13, 0)  # 09:00 local is 13:00 UTC
 
 
 def test_no_slots_on_days_off() -> None:
@@ -194,10 +195,10 @@ def test_open_slots_union_providers_and_days() -> None:
         now=LONG_AGO,
     )
     by_start = {(s.starts_at - timedelta(hours=4)): s.provider_ids for s in slots}
-    assert by_start[datetime(2026, 11, 2, 9, 0)] == ["a"]
-    assert by_start[datetime(2026, 11, 2, 10, 0)] == ["a", "b"]
-    assert by_start[datetime(2026, 11, 2, 11, 0)] == ["b"]
-    assert by_start[datetime(2026, 11, 3, 9, 0)] == ["b"]
+    assert by_start[naive_utc(2026, 11, 2, 9, 0)] == ["a"]
+    assert by_start[naive_utc(2026, 11, 2, 10, 0)] == ["a", "b"]
+    assert by_start[naive_utc(2026, 11, 2, 11, 0)] == ["b"]
+    assert by_start[naive_utc(2026, 11, 3, 9, 0)] == ["b"]
     assert [s.starts_at for s in slots] == sorted(s.starts_at for s in slots)
 
 
@@ -205,10 +206,10 @@ def test_closure_covers_whole_grenada_days_inclusive() -> None:
     # Grenada is UTC-4: local midnight is 04:00 UTC, so a Monday closure runs
     # from Monday 04:00 UTC to Tuesday 04:00 UTC, and a two-day one one day longer.
     assert closure_interval(MONDAY, MONDAY, GRENADA) == (
-        datetime(2026, 11, 2, 4),
-        datetime(2026, 11, 3, 4),
+        naive_utc(2026, 11, 2, 4),
+        naive_utc(2026, 11, 3, 4),
     )
     assert closure_interval(MONDAY, MONDAY + timedelta(days=1), GRENADA) == (
-        datetime(2026, 11, 2, 4),
-        datetime(2026, 11, 4, 4),
+        naive_utc(2026, 11, 2, 4),
+        naive_utc(2026, 11, 4, 4),
     )

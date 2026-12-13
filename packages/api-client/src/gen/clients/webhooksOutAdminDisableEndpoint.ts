@@ -11,7 +11,7 @@ import type {
 } from "../models/WebhooksOutAdminDisableEndpoint.js";
 
 /**
- * @description Superusers only. Stops deliveries and emails the organisation's admins.
+ * @description Needs `webhooks.admin.disable` (superusers hold it). Stops deliveries and emails the organisation's admins.
  * @summary Disable a webhook endpoint
  * {@link /api/v1/webhooks-out/admin/endpoints/:endpoint_id/disable}
  */

@@ -73,7 +73,8 @@ async def test_a_refund_retried_after_a_lost_commit_is_recorded_not_sent_again(
 
     keys = stripe_env.refund_keys()
     assert len(keys) == 1
-    assert keys[0] is not None and keys[0].startswith("refund-")
+    assert keys[0] is not None
+    assert keys[0].startswith("refund-")
     assert stripe_env.refunds_created == 1
     assert await _refunded(db_async, booking_id) == -DEPOSIT
 

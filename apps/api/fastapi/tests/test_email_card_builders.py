@@ -138,7 +138,8 @@ def test_subject_title_and_footer_are_set(key: str) -> None:
         assert card.subject.strip(), key
         assert card.title.strip(), key
         assert card.footer.strip(), key
-        assert "\r" not in card.subject and "\n" not in card.subject, key
+        assert "\r" not in card.subject, key
+        assert "\n" not in card.subject, key
 
 
 @pytest.mark.parametrize("key", sorted(_cases()))
@@ -252,5 +253,6 @@ def test_contact_subject_with_line_breaks_is_one_line() -> None:
         subject="Lost\r\nBcc: x@y.example",
         message="I lost a bag on the 12th.",
     )
-    assert "\r" not in card.subject and "\n" not in card.subject
+    assert "\r" not in card.subject
+    assert "\n" not in card.subject
     assert card.subject == "Website message: Lost Bcc: x@y.example"

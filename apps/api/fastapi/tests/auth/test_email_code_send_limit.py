@@ -20,6 +20,7 @@ from src import email as email_module
 from src.auth import app_service
 from src.auth.lockout import LoginLockout
 from src.email_config import email_settings
+from tests.auth.agreed import AGREED
 
 BASE = "/api/v1/auth"
 
@@ -210,7 +211,7 @@ async def test_code_sign_in_is_audited_without_secrets(
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
     monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     email = "audited@example.com"
-    await async_client.post(f"{BASE}/email-code/start", json={"email": email})
+    await async_client.post(f"{BASE}/email-code/start", json={"email": email, **AGREED})
     response = await async_client.post(
         f"{BASE}/email-code/verify", json={"email": email, "code": "123456"}
     )

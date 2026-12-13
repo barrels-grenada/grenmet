@@ -18,7 +18,12 @@ vi.mock("@/lib/session", () => ({
     typeof error === "object" && error !== null && "status" in error,
   readSessionCookie,
 }));
-vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
+const fetchAppLabel = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/handoff", () => ({ fetchAppLabel }));
+vi.mock("@/app/actions", () => ({
+  signOutAction: vi.fn(),
+  signOutThisDeviceAction: vi.fn(),
+}));
 vi.mock("@/lib/app-links", () => ({
   getAppHrefs: () => ({
     admin: "https://admin.example.test",
@@ -115,5 +120,38 @@ describe("/signed-out", () => {
       screen.getByRole("heading", { name: "You're signed out of all apps" })
     ).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("a phone app's Sign out (device=1, ADR-0086)", () => {
+  it("offers to sign out of Barrels on this phone, in plain words", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockResolvedValue({});
+    fetchAppLabel.mockResolvedValue("Salesbus");
+    await show({ app: "salesbus", device: "1" });
+    expect(
+      screen.getByRole("heading", { name: "You signed out of Salesbus" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Sign out of Barrels on this phone" })
+    ).toBeTruthy();
+    expect(screen.queryByText("Sign in to Salesbus again")).toBeNull();
+    expect(fetchAppLabel).toHaveBeenCalledWith("salesbus", 1500);
+  });
+
+  it("says nothing is signed in when the account session is already gone", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    await show({ app: "salesbus", device: "1" });
+    expect(
+      screen.getByRole("heading", { name: "You're signed out of all apps" })
+    ).toBeTruthy();
+    expect(fetchAppLabel).not.toHaveBeenCalled();
+  });
+
+  it("never looks up an app key that is not registry-shaped", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockResolvedValue({});
+    await show({ app: "../x", device: "1" });
+    expect(fetchAppLabel).not.toHaveBeenCalled();
   });
 });

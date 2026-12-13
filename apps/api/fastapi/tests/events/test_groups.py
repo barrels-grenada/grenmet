@@ -41,7 +41,8 @@ async def test_joining_an_open_group_opens_its_chat_and_leaving_closes_it(events
 
     async with client_as(ALEX) as client:
         thread = (await client.get(f"{BASE}/threads/{chat_id}")).json()
-        assert thread["kind"] == "group" and thread["can_send"] is True
+        assert thread["kind"] == "group"
+        assert thread["can_send"] is True
         sent = await client.post(
             f"{BASE}/threads/{chat_id}/messages", json={"body": "Run at six?"}
         )

@@ -57,7 +57,8 @@ async def _fresh_pair(
     db.expire_all()
     first = await db.get(ListSubscription, first_id)
     second = await db.get(ListSubscription, second_id)
-    assert first is not None and second is not None
+    assert first is not None
+    assert second is not None
     return first, second
 
 

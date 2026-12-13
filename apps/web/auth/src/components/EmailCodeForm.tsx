@@ -10,6 +10,7 @@ import {
 } from "react";
 import { initialEmailCodeState } from "@/app/actions-types";
 import { emailCodeAction } from "@/app/code/actions";
+import { AgreementLine } from "@/components/agreement-line";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
@@ -218,6 +219,7 @@ function EmailCodeStep({
         </>
       ) : null}
 
+      {sent ? null : <AgreementLine />}
       <button
         className={primaryButtonClass}
         disabled={pending || !hydrated || (!sent && check.waiting)}

@@ -201,7 +201,8 @@ async def test_one_contractor_per_organisation(
         moved = await _put(client, second, "other-cleaners")
     assert clash_put.status_code == 409
     assert clash_create.status_code == 409
-    assert again.status_code == 200 and again.json()["revision"] == first["revision"]
+    assert again.status_code == 200
+    assert again.json()["revision"] == first["revision"]
     assert moved.status_code == 200
     async with api(*MANAGER) as client:
         names = [

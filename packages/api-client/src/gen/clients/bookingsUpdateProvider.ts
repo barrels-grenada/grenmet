@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsUpdateProvider.js";
 
 /**
- * @description Rename, deactivate, or replace the services a provider performs.
+ * @description Rename, deactivate, or replace the services a provider performs. A member needs `bookings.providers.update` (owners and admins hold it).
  * @summary Update a provider
  * {@link /api/v1/bookings/org/providers/:provider_id}
  */

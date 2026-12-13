@@ -1136,7 +1136,9 @@ async def list_invitations(
     description=(
         "Emails a single-use link, valid for 7 days. Admins invite members and "
         "admins; only owners invite owners. Inviting the same address again "
-        "replaces the pending invitation. 409 when the person is already a member."
+        "replaces the pending invitation. 409 when the person is already a member. "
+        "402 `LOGINS_REQUIRED` (with a `reason`) when a Bookings business has no "
+        "paid login for another person (past due, or no subscription)."
     ),
     responses=MANAGE_ERRORS,
 )

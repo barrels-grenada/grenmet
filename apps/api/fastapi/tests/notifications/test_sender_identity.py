@@ -126,8 +126,10 @@ def test_a_hostile_display_name_never_makes_a_second_address_or_header(
 ) -> None:
     monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", _FROM)
     header = sender_header(business_sender_name(name))
-    assert "\r" not in header and "\n" not in header
-    assert "\u2028" not in header and "\x00" not in header
+    assert "\r" not in header
+    assert "\n" not in header
+    assert "\u2028" not in header
+    assert "\x00" not in header
     assert _addresses(header) == [_FROM]
 
 
@@ -143,7 +145,8 @@ def test_send_email_header_for_a_hostile_name_is_one_safe_sender(
         from_name=name,
     )
     assert _addresses(sent[0]["from"]) == [_FROM]
-    assert "\r" not in sent[0]["from"] and "\n" not in sent[0]["from"]
+    assert "\r" not in sent[0]["from"]
+    assert "\n" not in sent[0]["from"]
 
 
 def test_a_long_business_name_is_capped_and_keeps_the_suffix() -> None:
@@ -350,7 +353,8 @@ def test_an_encoded_word_name_cannot_decode_into_an_address(
 ) -> None:
     monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", _FROM)
     header = sender_header(ENCODED_WORD)
-    assert "=?" not in header and "?=" not in header
+    assert "=?" not in header
+    assert "?=" not in header
     assert _addresses(header) == [_FROM]
 
 
@@ -465,7 +469,8 @@ def test_a_rejected_reply_to_is_logged_without_the_address(
         email_module.logger, "warning", lambda msg, *args: logged.append(msg % args)
     )
     assert safe_reply_to("secret@example.com, other@example.net") is None
-    assert logged and "Reply-To rejected" in logged[0]
+    assert logged
+    assert "Reply-To rejected" in logged[0]
     assert all("secret@" not in line for line in logged)
 
 
@@ -567,4 +572,5 @@ def test_a_reserved_name_is_logged_without_the_name(
         email_module.logger, "warning", lambda msg, *args: logged.append(msg % args)
     )
     assert business_sender_name("G A A Spa") == ""
-    assert logged and all("G A A" not in line for line in logged)
+    assert logged
+    assert all("G A A" not in line for line in logged)

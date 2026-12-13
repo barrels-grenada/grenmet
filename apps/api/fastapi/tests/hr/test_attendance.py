@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 
 import httpx
@@ -35,6 +35,7 @@ from tests.factories import (
     make_submission_setup,
     make_user,
 )
+from tests.naive_time import naive_utc
 from tests.utils.user import user_authentication_headers_async
 
 
@@ -100,7 +101,7 @@ async def test_shift_records_actuals_and_retry_is_idempotent(
     assert (
         await db_async.scalar(select(func.count()).select_from(AttendanceRecord)) == 1
     )
-    assert saved.arrived_at == datetime(2026, 9, 27, 2)
+    assert saved.arrived_at == naive_utc(2026, 9, 27, 2)
     assert service.elapsed_hours(saved) == Decimal("8.00")
     assert service.actual_hours(saved) == Decimal("7.50")
     week = await read_week(
@@ -203,14 +204,14 @@ async def test_approved_correction_preserves_original_until_review(
         payload=correction_payload,
     )
     assert retry.id == correction.id
-    assert saved.departed_at == datetime(2026, 9, 27, 10)
+    assert saved.departed_at == naive_utc(2026, 9, 27, 10)
     await workflow_service.apply_workflow_action(
         session=db_async,
         current_user=supervisor,
         workflow_instance_id=correction.workflow_instance_id,
         action_in=WorkflowActionRequest(action=WorkflowAction.APPROVE),
     )
-    assert saved.departed_at == datetime(2026, 9, 27, 9, 30)
+    assert saved.departed_at == naive_utc(2026, 9, 27, 9, 30)
     assert saved.revision == 2
     assert service.actual_hours(saved) == Decimal("7.00")
     assert (
@@ -247,7 +248,7 @@ def test_timezone_required() -> None:
     with pytest.raises(ValidationError, match="timezone offset"):
         AttendanceSave(
             roster_assignment_id="11111111-1111-4111-8111-111111111111",
-            arrived_at=datetime(2026, 9, 26, 22),
+            arrived_at=naive_utc(2026, 9, 26, 22),
         )
 
 
@@ -392,7 +393,7 @@ async def test_draft_punch_change_requires_reason_and_revision(
     )
     assert changed.id == record.id
     assert changed.revision == 2
-    assert changed.arrived_at == datetime(2026, 9, 27, 2, 5)
+    assert changed.arrived_at == naive_utc(2026, 9, 27, 2, 5)
 
 
 async def test_stale_revision_and_self_approval_blocked(db_async: AsyncSession) -> None:

@@ -11,6 +11,8 @@ Codex byte budget.
 All three default off, so no existing app changes. Tests: `tests/auth/test_app_session_safeguards.py`
 and `tests/auth/test_app_handoff.py`.
 
+- **`max_idle_minutes`** (idle limit, #3630). `session_policy` takes the shorter of the
+  policy idle timeout and this; it never lengthens one. Janitor and Shop Keeper: 240.
 - **`max_session_hours`** (session cap). `sessions.create_session` sets
   `expires_at = min(normal expiry, signed_in_at + cap)` for every new session of the app.
   `rotate_session` carries `signed_in_at` through each refresh. `session.signed_in_at`
@@ -25,7 +27,7 @@ and `tests/auth/test_app_handoff.py`.
     minted from a refused session afterwards.
 - **`require_authenticator`**. A person with `totp_enabled` false is refused, with
   `apps.authenticator_required_error`:
-  - HTTP 403, with the sentence "Add an authenticator at auth.barrels.gd/security to
+  - HTTP 403, with the sentence "Add an authenticator at account.barrels.gd/security to
     sign in to <app label>." in `detail` and the stable code `authenticator_required`
     in the body's `code` field. The code is not in the OpenAPI schema, which still
     documents only `detail`; the change is additive.
@@ -131,9 +133,15 @@ app. Own-account routes admit it; every other app's token gets 401.
   employed, and it needs a sign-in from the last 10 minutes: `recent_sign_in_required`) and `GET`/`PUT /notifications/preferences` (#2272 slice 4). For full tokens these
   keep every `CurrentUser` check (active, staff-approved, privileged MFA).
 - `OwnAccountAnyUser` / `RateLimitedOwnAccountAnyUser`: `/auth/users/me` GET, the staff
-  request, `/auth/access/me`, `/auth/users/me/security` and its sessions, recovery codes,
+  request, `/auth/access/me`, `/auth/users/me/security/sessions`, recovery codes,
   password, two-step setup, activate and disable, and the rewards `/me` routes. For full
   tokens they match `AccountUser`.
+- `ConfirmIdentityUser` / `RateLimitedConfirmIdentityUser` (#3618): `GET /auth/users/me/security`,
+  `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` only. Same eligibility
+  as `OwnAccountAnyUser`, but `CONFIRM_IDENTITY_APPS = ("account", "bookings")` so a Bookings
+  Studio session can confirm before saving payment settings; `OWN_ACCOUNT_APPS` stays
+  `("account",)`. A bookings session reads a minimal `/security` (password and two-step
+  flags, no sessions or counts).
 - `OwnAccountUser` applies the privileged-MFA gate to the account-app token too (#2303).
   The handoff copies the sign-in session's MFA time, so staff who signed in with their
   authenticator pass and staff without one get 403, as with a full token.

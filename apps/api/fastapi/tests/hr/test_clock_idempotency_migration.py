@@ -68,10 +68,10 @@ async def test_reverses_and_reapplies(db_async) -> None:
             assert not COLUMNS & _columns(connection)
             assert _validity(connection) is None
             _run(connection, migration.upgrade)
-            assert COLUMNS <= _columns(connection)
+            assert _columns(connection) >= COLUMNS
             assert _validity(connection) is True
         finally:
-            if not COLUMNS <= _columns(connection):
+            if not _columns(connection) >= COLUMNS:
                 _run(connection, migration.upgrade)
 
 

@@ -61,9 +61,9 @@ const USER: UserPublic = {
   id: "u-1",
   email: "jcharles@example.com",
   username: "jcharles",
-  first_name: "Jude",
-  last_name: "Charles",
-  full_name: "Jude Charles",
+  first_name: "Alder",
+  last_name: "Example01",
+  full_name: "Alder Example01",
   is_active: true,
   is_superuser: false,
   created_at: "2026-01-01T00:00:00+0000",
@@ -571,7 +571,7 @@ describe("ManageUserDialog — department & employment", () => {
 });
 
 /** Title of the AlertDialog that names the person before a change that ends roles. */
-const CONFIRM_TITLE = "Confirm change for Jude Charles";
+const CONFIRM_TITLE = "Confirm change for Alder Example01";
 
 const RECORD = {
   id: "e-1",

@@ -28,6 +28,10 @@ export const authAppEmailCodeStartStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authAppEmailCodeStartStatus410Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authAppEmailCodeStartStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -47,6 +51,7 @@ export const authAppEmailCodeStartErrorSchema = z.union([
   authAppEmailCodeStartStatus400Schema,
   authAppEmailCodeStartStatus403Schema,
   authAppEmailCodeStartStatus404Schema,
+  authAppEmailCodeStartStatus410Schema,
   authAppEmailCodeStartStatus422Schema,
   authAppEmailCodeStartStatus429Schema,
   authAppEmailCodeStartStatus503Schema,

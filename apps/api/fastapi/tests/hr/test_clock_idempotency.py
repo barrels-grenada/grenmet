@@ -12,6 +12,7 @@ from src.hr.attendance import clock_router, clock_service
 from src.hr.attendance.clock_schemas import ClockRequest
 from src.hr.attendance.models import ClockPunch, ClockPunchKey
 from tests.hr.test_clock_in import _setup, _site_token, _user, utc
+from tests.naive_time import naive_utc
 
 KEY = "outbox-key-0001"
 
@@ -122,7 +123,7 @@ async def test_device_time_and_accuracy_are_stored_but_never_the_punch_time(
         location_accuracy_m=12.5,
     )
     assert punch.punched_at == utc(9, 40)
-    assert punch.device_time == datetime(2026, 7, 6, 5, 0)
+    assert punch.device_time == naive_utc(2026, 7, 6, 5, 0)
     assert punch.location_accuracy_m == 12.5
 
 

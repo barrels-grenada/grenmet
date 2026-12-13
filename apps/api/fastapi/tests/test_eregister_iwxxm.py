@@ -134,15 +134,18 @@ def test_version_is_pinned_and_the_vendored_entry_point_exists() -> None:
 def test_aerodrome_reference_for_the_two_grenada_aerodromes() -> None:
     mbia = aerodromes.get("TGPY")
     lauriston = aerodromes.get("TGPZ")
-    assert mbia is not None and lauriston is not None
+    assert mbia is not None
+    assert lauriston is not None
     assert mbia.name == "MAURICE BISHOP INTERNATIONAL AIRPORT"
     assert lauriston.name == "LAURISTON AIRPORT"
     # Metres above mean sea level (41 ft and 5 ft in the public sources).
     assert round(mbia.elevation_m, 1) == 12.5
     assert round(lauriston.elevation_m, 1) == 1.5
     assert mbia.vertical_datum == "EGM_96"
-    assert 12.0 < mbia.latitude < 12.1 and -61.8 < mbia.longitude < -61.7
-    assert 12.4 < lauriston.latitude < 12.5 and -61.5 < lauriston.longitude < -61.4
+    assert 12.0 < mbia.latitude < 12.1
+    assert -61.8 < mbia.longitude < -61.7
+    assert 12.4 < lauriston.latitude < 12.5
+    assert -61.5 < lauriston.longitude < -61.4
     assert aerodromes.get("EGLL") is None
 
 
@@ -166,17 +169,21 @@ def test_calm_clear_hour_golden_values() -> None:
     assert text_of(root, ".//aixm:designator") == "TGPY"
     assert text_of(root, ".//aixm:locationIndicatorICAO") == "TGPY"
     wind = find(root, ".//iwxxm:AerodromeSurfaceWind")
-    assert wind is not None and wind.get("variableWindDirection") == "false"
+    assert wind is not None
+    assert wind.get("variableWindDirection") == "false"
     direction = find(wind, "iwxxm:meanWindDirection")
     speed = find(wind, "iwxxm:meanWindSpeed")
-    assert direction is not None and direction.text == "0"
+    assert direction is not None
+    assert direction.text == "0"
     assert direction.get("uom") == "deg"
-    assert speed is not None and speed.text == "0"
+    assert speed is not None
+    assert speed.text == "0"
     assert speed.get("uom") == "[kn_i]"
     assert text_of(root, ".//iwxxm:prevailingVisibility") == "5000"
     assert find(root, ".//iwxxm:presentWeather") is None
     cloud = find(root, ".//iwxxm:cloud")
-    assert cloud is not None and cloud.get("nilReason") == NIL_NOTHING
+    assert cloud is not None
+    assert cloud.get("nilReason") == NIL_NOTHING
     assert text_of(root, ".//iwxxm:airTemperature") == "25.4"
     assert text_of(root, ".//iwxxm:dewpointTemperature") == "21.3"
     assert text_of(root, ".//iwxxm:qnh") == "1016"
@@ -186,7 +193,8 @@ def test_variable_wind_has_no_mean_direction() -> None:
     stored = record({"wind_dir": "99", "wind_speed": "04"})
     assert_valid(stored)
     wind = find(parse(stored), ".//iwxxm:AerodromeSurfaceWind")
-    assert wind is not None and wind.get("variableWindDirection") == "true"
+    assert wind is not None
+    assert wind.get("variableWindDirection") == "true"
     assert find(wind, "iwxxm:meanWindDirection") is None
     assert text_of(wind, "iwxxm:meanWindSpeed") == "4"
 
@@ -199,7 +207,9 @@ def test_gusts_are_reported_when_ten_knots_above_the_mean() -> None:
     assert text_of(wind, "iwxxm:meanWindDirection") == "240"
     assert text_of(wind, "iwxxm:meanWindSpeed") == "15"
     gust = find(wind, "iwxxm:windGustSpeed")
-    assert gust is not None and gust.text == "25" and gust.get("uom") == "[kn_i]"
+    assert gust is not None
+    assert gust.text == "25"
+    assert gust.get("uom") == "[kn_i]"
 
 
 @pytest.mark.parametrize(
@@ -246,7 +256,9 @@ def test_thunderstorm_with_rain_and_cumulonimbus_cloud() -> None:
         "http://codes.wmo.int/49-2/CloudAmountReportedAtAerodrome/BKN"
     )
     base = find(layer, "iwxxm:base")
-    assert base is not None and base.text == "1000" and base.get("uom") == "[ft_i]"
+    assert base is not None
+    assert base.text == "1000"
+    assert base.get("uom") == "[ft_i]"
     assert href_of(layer, "iwxxm:cloudType") == (
         "http://codes.wmo.int/49-2/SigConvectiveCloudType/CB"
     )
@@ -257,7 +269,8 @@ def test_cavok_sets_cloud_and_visibility_ok_and_leaves_out_cloud() -> None:
     assert_valid(stored)
     root = parse(stored)
     observation = find(root, ".//iwxxm:MeteorologicalAerodromeObservation")
-    assert observation is not None and observation.get("cloudAndVisibilityOK") == "true"
+    assert observation is not None
+    assert observation.get("cloudAndVisibilityOK") == "true"
     assert find(root, ".//iwxxm:cloud") is None
     assert find(root, ".//iwxxm:presentWeather") is None
     assert text_of(root, ".//iwxxm:prevailingVisibility") == "10000"
@@ -305,7 +318,8 @@ def test_missing_wind_is_reported_with_a_nil_reason() -> None:
         parse(stored),
         "iwxxm:observation/iwxxm:MeteorologicalAerodromeObservation/iwxxm:surfaceWind",
     )
-    assert surface is not None and surface.get("nilReason") == NIL_MISSING
+    assert surface is not None
+    assert surface.get("nilReason") == NIL_MISSING
     assert iwxxm.schema_errors(stored["xml"]) == []
 
 

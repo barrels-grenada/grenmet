@@ -2,7 +2,8 @@
 //
 // - The access token lives in memory only and is renewed before it ends.
 // - The session token lives in this tab's sessionStorage under one key, so a
-//   reload keeps the person signed in and closing the tab ends it.
+//   reload keeps the person signed in and closing the tab ends it. The scanner
+//   stays privileged (ADR-0086): it keeps sessionStorage and the 12-hour cap.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
 // - Nothing goes in localStorage, IndexedDB, a cache or a URL.
@@ -22,6 +23,13 @@ export const SESSION_STORAGE_KEY = "printix-organiser.session";
 /** The organisation the person chose in this tab. An id, never a secret. */
 export const ORGANISATION_STORAGE_KEY = "printix-organiser.organisation";
 
+/**
+ * Set by Sign out, cleared by the next sign-in (ADR-0086): while it is set the
+ * round trip asks auth.barrels.gd for a fresh credential (`prompt=login`), so the
+ * next person on a shared laptop cannot continue as the last. Not a secret.
+ */
+export const FRESH_SIGN_IN_KEY = "printix-organiser.fresh-sign-in";
+
 /** Renew this long before the access token ends, so no call starts with a dying token. */
 const RENEW_MARGIN_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -32,6 +40,15 @@ export interface SessionStorageLike {
   getItem: (key: string) => string | null;
   removeItem: (key: string) => void;
   setItem: (key: string, value: string) => void;
+}
+
+/** This browser's localStorage, or null where it blocks it. Holds only the not-secret fresh-sign-in flag. */
+export function browserLocalStorage(): SessionStorageLike | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 /** This tab's sessionStorage, or null where the browser blocks it. */
@@ -92,6 +109,7 @@ function configureFor(origin: string, session: OrganiserSession): void {
 export class OrganiserSession {
   private readonly origin: string;
   private readonly storage: SessionStorageLike | null;
+  private readonly flagStorage: SessionStorageLike | null;
   private readonly now: () => number;
   private readonly listeners = new Set<(reason: EndReason) => void>();
   private token: string | null;
@@ -106,10 +124,16 @@ export class OrganiserSession {
   constructor(options: {
     readonly origin: string;
     readonly storage: SessionStorageLike | null;
+    /**
+     * Where the fresh-sign-in flag lives. The browser's localStorage in the app, so
+     * a new tab cannot continue as the last organiser; defaults to `storage`.
+     */
+    readonly flagStorage?: SessionStorageLike | null;
     readonly now?: () => number;
   }) {
     this.origin = options.origin;
     this.storage = options.storage;
+    this.flagStorage = options.flagStorage ?? options.storage;
     this.now = options.now ?? Date.now;
     this.token = this.readStoredToken();
   }
@@ -117,6 +141,15 @@ export class OrganiserSession {
   /** Whether this tab holds a session token (possibly from before a reload). */
   hasSession(): boolean {
     return this.token !== null;
+  }
+
+  /** Whether the next sign-in must show a fresh credential (set by Sign out). */
+  needsFreshCredential(): boolean {
+    try {
+      return this.flagStorage?.getItem(FRESH_SIGN_IN_KEY) === "1";
+    } catch {
+      return false;
+    }
   }
 
   /** The signed-in person's email, once a sign-in or refresh has answered. */
@@ -169,6 +202,7 @@ export class OrganiserSession {
     this.person = { email: login.user.email };
     this.refreshMayBeLost = false;
     try {
+      this.flagStorage?.removeItem(FRESH_SIGN_IN_KEY);
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
     } catch (error) {
       // The session still works in memory; only a reload would lose it.
@@ -220,6 +254,11 @@ export class OrganiserSession {
       reportError(error, "organiser-sign-out");
     } finally {
       this.clear();
+      try {
+        this.flagStorage?.setItem(FRESH_SIGN_IN_KEY, "1");
+      } catch (error) {
+        reportError(error, "organiser-storage");
+      }
     }
   }
 

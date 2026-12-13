@@ -66,7 +66,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - **Me** (`me-tab.tsx`, `src/lib/me-source.ts`): name, email, Sign out, and the shared Me tab
   from `packages/pwa-kit` (#2890). Clock-in is hidden (`clock={false}`) until cleaners have
   their own (#2892); `punchSender` and the outbox (`use-punch-outbox.ts`, above the tabs, in
-  `sessionStorage`, wiped on sign-out, session end and a different person) are ready, my shifts (`/janitorial/me/shift-assignments`),
+  `localStorage` per person, wiped on sign-out, session end and a different person) are ready, my shifts (`/janitorial/me/shift-assignments`),
   notices (`GET /notifications`) and active warnings (`/api/cap/warnings`). Janitor is a
   contractor worker kind: no payslips or leave. Telling employees apart needs
   `/hr/me/employment` with an organisation id (#2892).
@@ -82,11 +82,11 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 
 - **Storage (ADR-0086):** `localStorage` holds the session token (`janitor.session`) and the
   not-secret fresh-sign-in flag (`janitor.fresh-sign-in`). `sessionStorage` holds the sign-in
-  attempt (verifier, state) for the round trip only, `janitor.label` for a moment and the queued
-  clock-in punches. The access token stays in memory. IndexedDB holds waiting photos only. The other
+  attempt (verifier, state) for the round trip only and `janitor.label` for a moment. The access token stays in memory. IndexedDB holds waiting photos only. The other
   `localStorage` keys are the install hint's
-  record (`pwa-kit.install.janitor`) and the waiting-work queue
-  (`janitor.work.<user id>`, ids only, no email). Nothing else in
+  record (`pwa-kit.install.janitor`), the waiting-work queue
+  (`janitor.work.<user id>`, ids only, no email) and the queued clock-in punches
+  (`pwa-kit.punches.<user id>`, no token; they survive closing the app, #3822). Nothing else in
   `localStorage`, IndexedDB, a service-worker cache or a URL
   (`src/components/janitor-app.test.tsx` proves it). The work queue
   survives closing the app; it is wiped on sign-out, session end, and (everyone else's keys)

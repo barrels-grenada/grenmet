@@ -9,17 +9,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { punchSender } from "@/lib/me-source";
 import type { JanitorSession } from "@/lib/session";
 
-function sessionStorageOrNull(): Storage | null {
-  try {
-    return typeof sessionStorage === "undefined" ? null : sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** Wipes every queued punch on this phone (this app keeps them in sessionStorage). */
+/** Wipes every queued punch on this phone (they wait in localStorage, per person, so they survive closing the app). */
 export function clearQueuedPunches(): void {
-  clearAllPunchOutboxes(sessionStorageOrNull());
+  clearAllPunchOutboxes();
 }
 
 /**
@@ -40,7 +32,7 @@ export function usePunchOutbox(
     return createPunchOutbox({
       ownerId: personId,
       send: punchSender(session),
-      store: localStorageOutboxStore(personId, sessionStorageOrNull()),
+      store: localStorageOutboxStore(personId),
     });
   }, [session, personId]);
 

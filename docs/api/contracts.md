@@ -720,7 +720,7 @@ Session lifetimes (#2915): privileged sessions (superusers, holders of a privile
 permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
 with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
-shorten the absolute limit (Shop Keeper and Janitor: 12 hours; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
+shorten the absolute limit (Shop Keeper and Janitor: 24 hours, and `max_idle_minutes` ends them after 4 hours unused; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
 30 days for every app. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or

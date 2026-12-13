@@ -37,7 +37,7 @@ Scope = Literal["app", "staff"]
 
 
 #: Janitor and Shop Keeper phones (#3630, ADR-0086): at most 24 hours from sign-in
-#: (the NIST SP 800-63B-4 AAL2 ceiling) and 4 hours unused. The Events Scanner stays
+#: (the owner's ceiling) and 4 hours unused. The Events Scanner stays
 #: at 12 hours with the privileged 30-minute idle timeout.
 SHARED_PHONE_SESSION_HOURS = 24
 SHARED_PHONE_IDLE_MINUTES = 240

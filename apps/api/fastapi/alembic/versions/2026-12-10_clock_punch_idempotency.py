@@ -12,6 +12,7 @@ Revises: passkeys20261208
 import sqlalchemy as sa
 
 from alembic import op
+from src.migration_indexes import repair_invalid_index
 
 revision = "clockidem20261210"
 down_revision = "passkeys20261208"
@@ -25,19 +26,13 @@ _COLUMNS = (
     ("device_time", sa.DateTime()),
     ("location_accuracy_m", sa.Float()),
 )
-_VALID_CHECK = sa.text(
-    "SELECT i.indisvalid FROM pg_index i "
-    "JOIN pg_class c ON c.oid = i.indexrelid "
-    "JOIN pg_namespace n ON n.oid = c.relnamespace "
-    "WHERE n.nspname = 'hr' AND c.relname = :name"
-)
 
 
 def upgrade() -> None:
     # Re-runnable: the columns commit before the concurrent index build, and a failed
     # build leaves the revision unstamped, so each step skips what exists and an
-    # invalid index is rebuilt with REINDEX CONCURRENTLY, as in
-    # ``2026-12-08_passkeys.py``.
+    # invalid index is rebuilt with REINDEX CONCURRENTLY after its failed
+    # ``_ccnew`` leftovers are dropped (``src/migration_indexes.py``, #3768).
     existing = {
         column["name"]
         for column in sa.inspect(op.get_bind()).get_columns("clock_punch", schema="hr")
@@ -48,8 +43,7 @@ def upgrade() -> None:
                 "clock_punch", sa.Column(name, column_type, nullable=True), schema="hr"
             )
     with op.get_context().autocommit_block():
-        if op.get_bind().scalar(_VALID_CHECK, {"name": _INDEX}) is False:
-            op.execute(f"REINDEX INDEX CONCURRENTLY hr.{_INDEX}")
+        repair_invalid_index(op.get_bind(), "clock_punch", _INDEX, schema="hr")
         op.create_index(
             _INDEX,
             "clock_punch",

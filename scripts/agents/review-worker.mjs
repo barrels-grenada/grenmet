@@ -38,6 +38,7 @@ export const CONTEXTS = {
   security: "Factory security review",
 };
 const BRANCH_SYNC_CONFLICTS_FILE = "agent-branch-sync-conflicts.json";
+const SETTLED_FILE = "agent-review-settled";
 const ADVISORY_CACHE_FILE = "advisory-review-cache.json";
 const ADVISORY_BASES = new Set(["dev", "staging", "main"]);
 const ADVISORY_CACHE_KEY = /^\d+:[a-f0-9]{40}:(?:code|security)$/u;
@@ -91,6 +92,144 @@ export function reviewPaths(files) {
         .filter((path) => typeof path === "string" && path.length > 0)
     ),
   ];
+}
+
+// A PR that needs nothing from the worker must cost no pushes: claiming and
+// releasing the lock creates and deletes agent-lock/<n> on origin every run,
+// and each push starts a Pages build on every project.
+const HOLD_LABELS = new Set([
+  "do-not-merge",
+  "hold",
+  "needs-info",
+  "on-hold",
+  "waiting-on-client",
+]);
+const HOLD_DATE =
+  /(?:do not merge before|hold(?:ing)? until|held until)[\s:*_`]*(\d{4}-\d{2}-\d{2})/iu;
+const MINUTE_MS = 60_000;
+const BACKOFF_FIRST_MS = 5 * MINUTE_MS;
+const BACKOFF_MAX_MS = 60 * MINUTE_MS;
+
+/** The hold on a PR, or null. A label holds until removed; a date until then. */
+export function reviewHold(pr, now = Date.now()) {
+  const label = (pr.labels ?? []).find((item) => HOLD_LABELS.has(item.name));
+  if (label) return { reason: `PR carries the "${label.name}" label.` };
+  const date = HOLD_DATE.exec(pr.body ?? "")?.[1];
+  const until = date ? Date.parse(`${date}T00:00:00Z`) : Number.NaN;
+  if (Number.isFinite(until) && until > now)
+    return { reason: `PR is on hold until ${date}.`, until };
+  return null;
+}
+
+export function settledPath(root, advisory = false, spawn = spawnSync) {
+  return join(
+    dirname(receiptPath(root, spawn)),
+    `${SETTLED_FILE}-${advisory ? "advisory" : "queue"}.json`
+  );
+}
+
+export function readSettled(path) {
+  let records;
+  try {
+    records = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    if (error?.code === "ENOENT") return new Map();
+    throw new Error("Could not read the local settled-review state.");
+  }
+  if (!records || typeof records !== "object" || Array.isArray(records))
+    throw new Error("Local settled-review state is malformed.");
+  return new Map(
+    Object.entries(records).flatMap(([number, entry]) => {
+      const pr = Number(number);
+      if (
+        !Number.isSafeInteger(pr) ||
+        pr < 1 ||
+        !entry ||
+        typeof entry !== "object" ||
+        !SHA.test(entry.head ?? "") ||
+        !SHA.test(entry.base ?? "") ||
+        !(entry.retryAt === null || Number.isFinite(entry.retryAt))
+      )
+        return [];
+      return [
+        [
+          pr,
+          {
+            head: entry.head,
+            base: entry.base,
+            labels: String(entry.labels ?? ""),
+            merge: Boolean(entry.merge),
+            attempts: Number(entry.attempts) || 0,
+            retryAt: entry.retryAt,
+          },
+        ],
+      ];
+    })
+  );
+}
+
+export function writeSettled(path, settled) {
+  const records = Object.fromEntries(
+    [...settled.entries()].sort(([left], [right]) => left - right)
+  );
+  const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporaryPath, `${JSON.stringify(records, null, 2)}\n`, {
+      mode: 0o600,
+    });
+    renameSync(temporaryPath, path);
+  } catch (error) {
+    rmSync(temporaryPath, { force: true });
+    throw error;
+  }
+}
+
+const labelSignature = (pr) =>
+  (pr.labels ?? [])
+    .map((item) => item.name)
+    .sort()
+    .join(",");
+
+/** True while the last run on this exact head, base and labels settled it. */
+export function isSettled(settled, pr, options, now = Date.now()) {
+  const entry = settled?.get(pr.number);
+  return Boolean(
+    entry &&
+      entry.head === pr.head.sha &&
+      entry.base === pr.base.sha &&
+      entry.labels === labelSignature(pr) &&
+      entry.merge === Boolean(options.merge) &&
+      (entry.retryAt === null || now < entry.retryAt)
+  );
+}
+
+/** Remember a no-op result: permanent when final, else doubling back-off. */
+function recordSettled(settled, pr, options, result, now) {
+  const previous = settled.get(pr.number);
+  const sameRevision =
+    previous?.head === pr.head.sha && previous?.base === pr.base.sha;
+  if (result.outcome === "reviewed" && result.final) {
+    settled.set(pr.number, {
+      head: pr.head.sha,
+      base: pr.base.sha,
+      labels: labelSignature(pr),
+      merge: Boolean(options.merge),
+      attempts: 0,
+      retryAt: null,
+    });
+  } else if (result.outcome === "waiting" && !result.reviewAttempted) {
+    const attempts = sameRevision ? previous.attempts + 1 : 1;
+    settled.set(pr.number, {
+      head: pr.head.sha,
+      base: pr.base.sha,
+      labels: labelSignature(pr),
+      merge: Boolean(options.merge),
+      attempts,
+      retryAt:
+        now + Math.min(BACKOFF_FIRST_MS * 2 ** (attempts - 1), BACKOFF_MAX_MS),
+    });
+  } else settled.delete(pr.number);
+  options.persistSettled?.();
 }
 
 export function branchSyncConflictsPath(root, spawn = spawnSync) {
@@ -845,6 +984,16 @@ export function processPull(number, options, api, requiredCi) {
       outcome: "skipped",
       reason: "PR is draft, closed, external or not targeting dev.",
     };
+  const now = options.now ?? Date.now();
+  const hold = reviewHold(pr, now);
+  if (hold && !options.retry)
+    return { outcome: "skipped", reason: hold.reason };
+  const settled = options.settled;
+  if (!options.retry && isSettled(settled, pr, options, now))
+    return {
+      outcome: "skipped",
+      reason: "Nothing changed since the last run; no lock taken.",
+    };
   const blockedCi = options.advisory
     ? []
     : ciBlockers(api.checks(number), requiredCi);
@@ -880,6 +1029,7 @@ export function processPull(number, options, api, requiredCi) {
     failure ??= markReviewAttempted(error, state);
   }
   if (failure) throw failure;
+  if (settled) recordSettled(settled, pr, options, outcome, now);
   return outcome;
 }
 
@@ -1121,6 +1271,9 @@ function reviewAndMerge(api, pr, options, requiredCi, state) {
   return {
     outcome: shouldMerge ? "merged" : "reviewed",
     reason: reviewResultReason(advisory, ownerMustMerge),
+    // Nothing more this worker can do on this revision: reviews are current
+    // and the PR is not one it merges.
+    final: !shouldMerge && (advisory || ownerMustMerge || !options.merge),
     reviewAttempted: state.reviewStarted,
   };
 }
@@ -1202,7 +1355,7 @@ function recordQueueError(candidate, error, stats, log) {
 }
 
 function recordQueueResult(candidate, result, stats, log) {
-  const { reviewAttempted, ...loggedResult } = result;
+  const { reviewAttempted, final: _final, ...loggedResult } = result;
   log(JSON.stringify({ pr: candidate, ...loggedResult }));
   if (["reviewed", "merged"].includes(result.outcome)) stats.reviewed++;
   if (reviewAttempted) stats.reviewAttempts++;
@@ -1359,6 +1512,11 @@ export function run(argv, root = ROOT, api = services(root)) {
     const branchSyncConflicts = conflictPath
       ? readBranchSyncConflicts(conflictPath)
       : new Map();
+    const settledFile =
+      options.dryRun || number !== undefined
+        ? undefined
+        : settledPath(root, options.advisory);
+    const settled = settledFile ? readSettled(settledFile) : undefined;
     const errors = processQueue(
       candidates,
       options,
@@ -1367,6 +1525,8 @@ export function run(argv, root = ROOT, api = services(root)) {
       (line) => console.log(line),
       {
         strictStatusChecks: strictStatusChecksRequired(root, options.advisory),
+        settled,
+        persistSettled: () => writeSettled(settledFile, settled),
         branchSyncConflicts,
         advisoryReviewCache,
         persistAdvisoryReviewCache: () =>

@@ -32,16 +32,39 @@ function Result({ state }: { state: RosterEditState }) {
   );
 }
 
-/** The reason box shows once the API has found roster rule warnings. */
+/**
+ * Once the API has found roster rule warnings, list each one first, then ask
+ * for the reason to go ahead anyway (#3869).
+ */
 function ReasonField({ id, state }: { id: string; state: RosterEditState }) {
   if (state.status !== "needs-reason") {
     return null;
   }
+  const warnings = state.warnings ?? [];
   return (
-    <label htmlFor={id}>
-      Reason for saving anyway (recorded with your name)
-      <Input id={id} maxLength={1000} name="reason" required />
-    </label>
+    <div className="grid gap-3">
+      {warnings.length > 0 ? (
+        <section aria-label="Roster rule warnings" className="grid gap-1">
+          <p className="font-medium">
+            {warnings.length === 1
+              ? "1 roster rule warning"
+              : `${warnings.length} roster rule warnings`}
+          </p>
+          <ul className="list-disc pl-5 text-sm">
+            {warnings.map((warning) => (
+              <li key={`${warning.title}-${warning.person}-${warning.days}`}>
+                {warning.title}: {warning.person}, {warning.days} (
+                {warning.detail})
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <label htmlFor={id}>
+        Reason for saving anyway (recorded with your name)
+        <Input id={id} maxLength={1000} name="reason" required />
+      </label>
+    </div>
   );
 }
 
@@ -69,6 +92,10 @@ export function RosterEdit({
     saveAssignmentsAction.bind(null, scope),
     ROSTER_EDIT_IDLE
   );
+  // React 19 resets an uncontrolled form after its action, so what was picked
+  // comes back as the default value (#3869). The select is keyed so it is
+  // rebuilt with its new default; a changed defaultValue alone is not applied.
+  const kept = state.values;
 
   return (
     <details className="rounded-lg border" open={state.status !== "idle"}>
@@ -85,6 +112,7 @@ export function RosterEdit({
               key={person.userId}
             >
               <input
+                defaultChecked={kept?.people.includes(person.userId)}
                 id={`${id}-p-${person.userId}`}
                 name="people"
                 type="checkbox"
@@ -97,6 +125,7 @@ export function RosterEdit({
         <label htmlFor={`${id}-from`}>
           First day
           <Input
+            defaultValue={kept?.from}
             id={`${id}-from`}
             max={periodEnd}
             min={periodStart}
@@ -108,6 +137,7 @@ export function RosterEdit({
         <label htmlFor={`${id}-to`}>
           Last day (blank for one day)
           <Input
+            defaultValue={kept?.to}
             id={`${id}-to`}
             max={periodEnd}
             min={periodStart}
@@ -119,8 +149,9 @@ export function RosterEdit({
           Shift
           <select
             className={SELECT_CLASS}
-            defaultValue=""
+            defaultValue={kept?.shift ?? ""}
             id={`${id}-shift`}
+            key={kept?.shift ?? "none"}
             name="shift"
             required
           >
@@ -145,8 +176,9 @@ export function RosterEdit({
 }
 
 /**
- * Publish or close the period. These are separate keys from editing, so a
- * person who may edit can be refused here; the refusal is shown as it came.
+ * Publish or close the period. The page shows each only to a person who holds
+ * its key in the department (`roster.period.publish`, `roster.period.close`);
+ * FastAPI still checks, and a refusal is shown as it came.
  */
 export function RosterMove({
   move,

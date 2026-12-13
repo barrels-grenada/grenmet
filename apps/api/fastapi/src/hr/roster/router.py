@@ -202,6 +202,9 @@ async def list_periods(
             for period in periods
         ],
         count=len(periods),
+        caller_actions=await service.caller_roster_actions(
+            session, current_user, department_id
+        ),
     )
 
 

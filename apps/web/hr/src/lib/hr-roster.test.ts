@@ -49,6 +49,7 @@ const PERIODS = {
     },
   ],
   count: 1,
+  caller_actions: ["edit", "publish"],
 };
 const CALENDAR = {
   data: [
@@ -155,10 +156,21 @@ describe("loadRosterPeriods", () => {
   it("reads the department's periods", async () => {
     reply = () => HttpResponse.json(PERIODS);
     const load = await loadRosterPeriods("tok-1", "dept-1");
-    expect(load).toMatchObject({ ok: true });
+    expect(load).toMatchObject({
+      ok: true,
+      value: { callerActions: ["edit", "publish"] },
+    });
+    expect(load.ok && load.value.periods).toHaveLength(1);
     expect(new URL(seen[0]?.url ?? "").searchParams.get("department_id")).toBe(
       "dept-1"
     );
+  });
+
+  it("treats a reply without caller_actions as no actions", async () => {
+    reply = () =>
+      HttpResponse.json({ data: PERIODS.data, count: PERIODS.count });
+    const load = await loadRosterPeriods("tok-1", "dept-1");
+    expect(load.ok && load.value.callerActions).toEqual([]);
   });
 
   it("maps 403 to not-granted and 500 to unavailable", async () => {

@@ -50,12 +50,19 @@ export class AuthApiError extends Error {
    * `detail` to find it.
    */
   code: string | undefined;
+  /**
+   * The parsed JSON error body, when the response had one. Untrusted: a
+   * caller that reads extra fields (such as roster rule `violations`) must
+   * validate them. Undefined for a non-JSON body.
+   */
+  body: unknown;
 
   constructor(
     status: number,
     detail: string,
     errors: ValidationErrorItem[] = [],
-    code?: string
+    code?: string,
+    body?: unknown
   ) {
     super(detail);
     this.name = "AuthApiError";
@@ -63,6 +70,7 @@ export class AuthApiError extends Error {
     this.detail = detail;
     this.errors = errors;
     this.code = code;
+    this.body = body;
   }
 }
 

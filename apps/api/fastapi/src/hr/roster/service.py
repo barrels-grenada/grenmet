@@ -111,6 +111,30 @@ async def can_manage_roster_drafts(
     return True
 
 
+async def caller_roster_actions(
+    session: AsyncSession, actor: User, department_id: str
+) -> list[str]:
+    """What this caller may do to a roster in the department (#3869): ``edit``
+    needs ``roster.manage`` there; ``publish`` and ``close`` also need their own
+    key there. Matches the checks the writes make, so a screen can hide controls
+    the server would refuse. It does not look at a period's status."""
+    if not await can_manage_roster_drafts(session, actor, department_id):
+        return []
+    actions = ["edit"]
+    for action, key in (
+        ("publish", "roster.period.publish"),
+        ("close", "roster.period.close"),
+    ):
+        if not has_permission(current_user=actor, permission_key=key):
+            continue
+        try:
+            await require_roster_manage_scope(session, actor, department_id, key)
+        except AppException:
+            continue
+        actions.append(action)
+    return actions
+
+
 async def require_draft_visible(
     session: AsyncSession, actor: User, period: RosterPeriod
 ) -> None:
@@ -787,6 +811,7 @@ async def bulk_upsert_roster_assignments(
         raise HRValidationError(
             "Recorded attendance or submitted work prevents changing the roster shift; review an HR correction"
         )
+    changed_users: set[uuid.UUID] = set()
     if period.status == RosterPeriodStatus.PUBLISHED:
         await _enforce_published_change(
             session,
@@ -795,6 +820,12 @@ async def bulk_upsert_roster_assignments(
             payload=payload,
             by_cell=by_cell,
         )
+        changed_users = {
+            item.user_id
+            for item in payload.assignments
+            if (row := by_cell.get((item.user_id, item.assignment_date))) is None
+            or row.shift_code != item.shift_code
+        }
     # Preserve identifiers: timesheets and attendance refer to these rows, even
     # when the same roster is imported or saved again.
     for assignment in payload.assignments:
@@ -820,6 +851,14 @@ async def bulk_upsert_roster_assignments(
             "user_ids": list({str(a.user_id) for a in payload.assignments}),
         },
     )
+    if changed_users:
+        # Staff on a published roster hear about a change to their own shifts.
+        await hr_notifications.roster_changed(
+            session,
+            period=period,
+            recipients=changed_users,
+            actor_id=current_user.id,
+        )
     if commit:
         await session.commit()
     else:

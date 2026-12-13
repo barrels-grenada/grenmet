@@ -76,6 +76,13 @@ function period(overrides: Record<string, unknown>) {
   } as never;
 }
 
+function periodsLoad(periods: unknown[], callerActions: string[] = []) {
+  return {
+    ok: true as const,
+    value: { callerActions, periods: periods as never[] },
+  };
+}
+
 function entry(overrides: Record<string, unknown>) {
   return {
     user_id: "user-a",
@@ -112,6 +119,8 @@ beforeEach(() => {
   vi.mocked(loadRosterDepartments).mockReset();
   vi.mocked(loadRosterPeriods).mockReset();
   vi.mocked(loadRosterWindow).mockReset();
+  vi.mocked(loadAssignableShifts).mockReset();
+  vi.mocked(loadRosterPeople).mockReset();
   vi.mocked(loadMyOrganisations).mockResolvedValue({
     ok: true,
     organisations: [GAA],
@@ -120,17 +129,16 @@ beforeEach(() => {
     ok: true,
     value: [OPS, FIRE],
   });
-  vi.mocked(loadRosterPeriods).mockResolvedValue({
-    ok: true,
-    value: [
+  vi.mocked(loadRosterPeriods).mockResolvedValue(
+    periodsLoad([
       period({
         id: "p-2",
         period_start: "2026-12-15",
         period_end: "2026-12-28",
       }),
       period({}),
-    ],
-  });
+    ])
+  );
   vi.mocked(loadRosterWindow).mockResolvedValue({
     ok: true,
     value: [
@@ -201,17 +209,16 @@ describe("roster (/<orgSlug>/roster)", () => {
   });
 
   it("honours a requested department and period that are in the lists", async () => {
-    vi.mocked(loadRosterPeriods).mockResolvedValue({
-      ok: true,
-      value: [
+    vi.mocked(loadRosterPeriods).mockResolvedValue(
+      periodsLoad([
         period({
           id: "p-9",
           department_id: "dept-2",
           period_start: "2026-12-15",
           period_end: "2026-12-28",
         }),
-      ],
-    });
+      ])
+    );
     render(
       await RosterPage(props("gaa", { department: "dept-2", period: "p-9" }))
     );
@@ -229,10 +236,9 @@ describe("roster (/<orgSlug>/roster)", () => {
   });
 
   it("marks a draft period in words", async () => {
-    vi.mocked(loadRosterPeriods).mockResolvedValue({
-      ok: true,
-      value: [period({ status: "DRAFT" })],
-    });
+    vi.mocked(loadRosterPeriods).mockResolvedValue(
+      periodsLoad([period({ status: "DRAFT" })])
+    );
     render(await RosterPage(props("gaa")));
     expect(
       within(
@@ -251,7 +257,7 @@ describe("roster (/<orgSlug>/roster)", () => {
   });
 
   it("says plainly when the department has no periods", async () => {
-    vi.mocked(loadRosterPeriods).mockResolvedValue({ ok: true, value: [] });
+    vi.mocked(loadRosterPeriods).mockResolvedValue(periodsLoad([]));
     render(await RosterPage(props("gaa")));
     expect(screen.getByText("No roster periods yet.")).toBeInTheDocument();
     expect(loadRosterWindow).not.toHaveBeenCalled();
@@ -359,25 +365,28 @@ describe("roster (/<orgSlug>/roster)", () => {
   });
 
   it("shows no edit, publish or close controls to a viewer", async () => {
-    vi.mocked(loadRosterPeriods).mockResolvedValue({
-      ok: true,
-      value: [period({ allowed_actions: ["edit", "close"] })],
-    });
+    vi.mocked(loadRosterPeriods).mockResolvedValue(
+      periodsLoad([period({ allowed_actions: ["edit", "close"] })])
+    );
     render(await RosterPage(props("gaa")));
     expect(screen.queryByText("Edit shifts")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Close period" })
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Change this roster" })
+    ).not.toBeInTheDocument();
+    expect(loadAssignableShifts).not.toHaveBeenCalled();
     expect(loadRosterPeople).not.toHaveBeenCalled();
   });
 
   it("offers edit and publish on a draft to a manager", async () => {
-    vi.mocked(loadRosterPeriods).mockResolvedValue({
-      ok: true,
-      value: [
-        period({ status: "DRAFT", allowed_actions: ["edit", "publish"] }),
-      ],
-    });
+    vi.mocked(loadRosterPeriods).mockResolvedValue(
+      periodsLoad(
+        [period({ status: "DRAFT", allowed_actions: ["edit", "publish"] })],
+        ["edit", "publish"]
+      )
+    );
     vi.mocked(loadAssignableShifts).mockResolvedValue({
       ok: true,
       value: [{ code: "D", label: "Day", is_active: true }] as never,
@@ -399,7 +408,51 @@ describe("roster (/<orgSlug>/roster)", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("hides Publish and Close from an editor who lacks those keys in this department (#3869)", async () => {
+    vi.mocked(loadRosterPeriods).mockResolvedValue(
+      periodsLoad(
+        [period({ status: "PUBLISHED", allowed_actions: ["edit", "close"] })],
+        ["edit"]
+      )
+    );
+    vi.mocked(loadAssignableShifts).mockResolvedValue({
+      ok: true,
+      value: [{ code: "D", label: "Day", is_active: true }] as never,
+    });
+    vi.mocked(loadRosterPeople).mockResolvedValue({ ok: true, value: [] });
+    render(await RosterPage(props("gaa")));
+    expect(screen.getByText("Edit shifts")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Close period" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows no edit form to a roster manager of another department (#3869)", async () => {
+    vi.mocked(loadRosterPeriods).mockResolvedValue(
+      periodsLoad(
+        [period({ status: "DRAFT", allowed_actions: ["edit", "publish"] })],
+        []
+      )
+    );
+    // Holds roster.manage globally, so the shift list would read fine.
+    vi.mocked(loadAssignableShifts).mockResolvedValue({
+      ok: true,
+      value: [{ code: "D", label: "Day", is_active: true }] as never,
+    });
+    render(await RosterPage(props("gaa")));
+    expect(screen.queryByText("Edit shifts")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Publish roster" })
+    ).not.toBeInTheDocument();
+  });
+
   it("says so when the edit check fails, rather than hiding it", async () => {
+    vi.mocked(loadRosterPeriods).mockResolvedValue(
+      periodsLoad(
+        [period({ status: "DRAFT", allowed_actions: ["edit", "publish"] })],
+        ["edit", "publish"]
+      )
+    );
     vi.mocked(loadAssignableShifts).mockResolvedValue({
       ok: false,
       reason: "unavailable",

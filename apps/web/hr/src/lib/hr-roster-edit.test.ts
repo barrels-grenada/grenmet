@@ -32,8 +32,14 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-function problem(status: number, detail: string, code?: string) {
-  return () => HttpResponse.json({ detail, code, errors: [] }, { status });
+function problem(
+  status: number,
+  detail: string,
+  code?: string,
+  extra: Record<string, unknown> = {}
+) {
+  return () =>
+    HttpResponse.json({ detail, code, errors: [], ...extra }, { status });
 }
 
 const BATCH = {
@@ -80,13 +86,28 @@ describe("saveRosterAssignments", () => {
           : problem(
               409,
               "1 roster rule warning: give a reason to save anyway",
-              "ROSTER_RULE_WARNINGS"
+              "ROSTER_RULE_WARNINGS",
+              {
+                context: "ROSTER_CHANGE",
+                violations: [
+                  {
+                    code: "MAX_CONSECUTIVE_DAYS",
+                    user_id: USER_A,
+                    start_date: "2026-12-01",
+                    end_date: "2026-12-07",
+                    observed: "7",
+                    limit: "5",
+                    detail: "7 consecutive shifts; maximum is 5",
+                  },
+                ],
+              }
             )();
       })
     );
     expect(await saveRosterAssignments("tok-1", BATCH)).toMatchObject({
       ok: false,
       reason: "needs-reason",
+      violations: [{ code: "MAX_CONSECUTIVE_DAYS", user_id: USER_A }],
     });
     expect(
       await saveRosterAssignments("tok-1", {

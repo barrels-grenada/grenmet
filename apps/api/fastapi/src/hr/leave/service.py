@@ -112,24 +112,36 @@ def validate_leave_fields(
 
 
 async def validate_days_within_range(
-    *, session: AsyncSession, current_user: User, payload: LeaveRequestCreate
+    *,
+    session: AsyncSession,
+    current_user: User,
+    department_id: str,
+    leave_type: LeaveType,
+    start_date: date,
+    end_date: date,
+    days_requested: Decimal,
 ) -> None:
-    """Refuse days requested above the working days in the range (#3725).
+    """Refuse days requested above what the dates can hold (#3725).
 
-    With a published roster covering the dates the cap is its working days
-    (``working_days_between``, less public holidays) plus the provisional
-    holiday days HR may grant on vacation. Without one it is the calendar days
-    in the range. Approvers still decide the figure within it.
+    Run on create, on every draft update and again at submit on the stored
+    values, so a draft cannot be raised after the check. With a published
+    roster covering the dates the cap is its work days plus days already
+    rostered as LEAVE (a genuine request over leave HR rostered; OFF days and
+    public holidays do not count) plus the provisional holiday days HR may
+    grant on vacation. Without a roster it is the calendar days in the range.
+    Ranges over ``WORKING_DAYS_MAX_RANGE`` days are refused with that limit
+    named. Approvers still decide the figure within the cap.
     """
-    if payload.days_requested <= 0:
+    if days_requested <= 0:
         return
     working = await working_days_between(
         session=session,
         current_user=current_user,
-        start=payload.start_date,
-        end=payload.end_date,
-        leave_type=payload.leave_type,
-        department_id=payload.department_id,
+        start=start_date,
+        end=end_date,
+        leave_type=leave_type,
+        department_id=department_id,
+        count_rostered_leave=True,
     )
     # Without a published roster the weekday count is only a guess: a shift
     # worker may work a weekend, so the cap is then the calendar days.
@@ -138,7 +150,7 @@ async def validate_days_within_range(
         if working.method == "roster"
         else working.calendar_days
     )
-    if payload.days_requested > allowed:
+    if days_requested > allowed:
         raise HRValidationError(
             f"Days requested cannot exceed the {allowed} days available in these dates"
         )
@@ -214,7 +226,13 @@ async def create_leave_request(
     )
     await require_ready(session, current_user.id, payload.department_id)
     await validate_days_within_range(
-        session=session, current_user=current_user, payload=payload
+        session=session,
+        current_user=current_user,
+        department_id=payload.department_id,
+        leave_type=payload.leave_type,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        days_requested=payload.days_requested,
     )
     credential = await session.get(StaffCredential, current_user.id)
     if (
@@ -306,6 +324,9 @@ async def submit_leave_request(
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
+    from src.staff.service import require_ready
+
+    await require_ready(session, current_user.id, leave_request.department_id)
     await validate_acting_officer(
         session, leave_request.department_id, leave_request.acting_officer_id
     )
@@ -319,6 +340,15 @@ async def submit_leave_request(
         travel_from_date=leave_request.travel_from_date,
         travel_to_date=leave_request.travel_to_date,
         submitting=True,
+    )
+    await validate_days_within_range(
+        session=session,
+        current_user=current_user,
+        department_id=leave_request.department_id,
+        leave_type=leave_request.leave_type,
+        start_date=leave_request.start_date,
+        end_date=leave_request.end_date,
+        days_requested=leave_request.days_requested,
     )
 
     if leave_request.workflow_instance_id:
@@ -397,8 +427,20 @@ async def update_leave_request(
         submitting=False,
     )
 
+    from src.staff.service import require_ready
+
+    await require_ready(session, current_user.id, payload.department_id)
     await validate_acting_officer(
         session, payload.department_id, payload.acting_officer_id
+    )
+    await validate_days_within_range(
+        session=session,
+        current_user=current_user,
+        department_id=payload.department_id,
+        leave_type=payload.leave_type,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        days_requested=payload.days_requested,
     )
     leave_request.department_id = payload.department_id
     leave_request.leave_type = payload.leave_type
@@ -631,6 +673,7 @@ async def working_days_between(
     end: date,
     leave_type: LeaveType | None = None,
     department_id: str | None = None,
+    count_rostered_leave: bool = False,
 ) -> WorkingDaysPublic:
     """Working days in a range for the caller, excluding public holidays.
 
@@ -688,7 +731,7 @@ async def working_days_between(
         for assignment_date, shift in assignments.all():
             rostered[assignment_date] = (
                 shift.category == ShiftCategory.WORK and shift.counts_as_work_hours
-            )
+            ) or (count_rostered_leave and shift.category == ShiftCategory.LEAVE)
 
     days = [start + timedelta(days=offset) for offset in range(calendar_days)]
     use_roster = all(day in rostered for day in days)

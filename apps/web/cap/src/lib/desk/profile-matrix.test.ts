@@ -13,7 +13,7 @@ import {
 // Walks up from this file to the FastAPI source (apps/web/cap/src/lib/desk).
 function backendSource(): string {
   return readFileSync(
-    resolve(import.meta.dirname, "../../../../../api/fastapi/src/cap/ibf.py"),
+    resolve(import.meta.dirname, "../../../../../api/fastapi/src/utils/risk_matrix.py"),
     "utf8"
   );
 }

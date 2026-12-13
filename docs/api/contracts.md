@@ -2379,7 +2379,7 @@ Creating a draft never publishes it; its assessment remains Unknown.
 
 The colour of a warning is read from a 4x4 grid of likelihood (Very low, Low,
 Medium, High; about 10, 30, 60 and 80 per cent) against impact (Minimal, Minor,
-Significant, Severe). The standard grid lives once in `src/cap/ibf.py`; a hazard
+Significant, Severe). The standard grid lives once in `src/utils/risk_matrix.py`; a hazard
 profile may carry its own `matrix` (16 colours, which must never get milder as
 likelihood or impact rises). A subtype that sets any of `impact_levels` (impacts
 and thresholds per impact), `colour_responses` (what to do at each of the four

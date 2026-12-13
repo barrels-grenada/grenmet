@@ -240,15 +240,22 @@ export class VanSession {
     }
   }
 
-  /** Signs out: revokes the session on the server, then clears this tab even if that fails. */
+  /**
+   * Signs out: revokes the session on the server, then clears this tab even if
+   * that fails. It runs inside the refresh lock and revokes the token read from
+   * storage under that lock, so a refresh in another instance finishes first and
+   * its new token is the one revoked, not the old one it replaced (#3780).
+   */
   async signOut(): Promise<void> {
     this.prepare();
-    const token = this.token;
     this.epoch += 1;
     try {
-      if (token !== null) {
-        await requestLogout(token);
-      }
+      await withRefreshLock(async () => {
+        const token = this.readStoredToken() ?? this.token;
+        if (token !== null) {
+          await requestLogout(token);
+        }
+      });
     } catch (error) {
       reportError(error, "salesbus-sign-out");
     } finally {
@@ -327,9 +334,15 @@ export class VanSession {
     }
     if (epoch !== this.epoch) {
       // Signed out while this request was in flight: revoke what it issued.
-      void requestLogout(login.session_token).catch((error: unknown) =>
-        reportError(error, "salesbus-sign-out")
-      );
+      revokeIssued(login.session_token);
+      throw sessionEnded();
+    }
+    if (this.persisted && this.readStoredToken() === null) {
+      // Another instance signed out while this request was in flight (#3780): its
+      // sign-out revoked only the token this refresh replaced. Revoke the new one
+      // and end, rather than writing it back and reviving the session.
+      revokeIssued(login.session_token);
+      this.end(epoch);
       throw sessionEnded();
     }
     this.adopt(login);
@@ -385,6 +398,13 @@ async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
     return await task();
   }
   return await locks.request("salesbus.session.refresh", task);
+}
+
+/** Revokes a session token a refresh issued but this instance will not keep. */
+function revokeIssued(sessionToken: string): void {
+  void requestLogout(sessionToken).catch((error: unknown) =>
+    reportError(error, "salesbus-sign-out")
+  );
 }
 
 /** No answer, or a request the phone gave up on: the server may have acted anyway. */

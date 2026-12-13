@@ -278,3 +278,87 @@ describe("ShopSession with storage blocked", () => {
     expect(session.hasSession()).toBe(true);
   });
 });
+
+describe("ShopSession sign-out racing a refresh in another instance (#3780)", () => {
+  function gate() {
+    let open: () => void = () => undefined;
+    const opened = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { opened, open };
+  }
+
+  it("revokes the new token and ends instead of reviving a signed-out session", async () => {
+    const storage = fakeStorage();
+    const first = sessionWith(storage);
+    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const second = sessionWith(storage);
+    const reasons: EndReason[] = [];
+    first.onEnded((reason) => reasons.push(reason));
+    const refreshing = gate();
+    const revoked: string[] = [];
+    routeFetch({
+      [REFRESH]: async () => {
+        await refreshing.opened;
+        return json(200, loginBody({ sessionToken: "s-2" }));
+      },
+      [LOGOUT]: async (request) => {
+        revoked.push(
+          ((await request.json()) as { session_token: string }).session_token
+        );
+        return json(200, {});
+      },
+    });
+
+    const refresh = first.refresh(null);
+    await second.signOut();
+    refreshing.open();
+    await expect(refresh).rejects.toThrow();
+    await vi.waitFor(() => expect(revoked).toContain("s-2"));
+
+    expect(first.hasSession()).toBe(false);
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+    expect(reasons).toHaveLength(1);
+  });
+
+  it("waits for the refresh lock and revokes the token the refresh stored", async () => {
+    const storage = fakeStorage();
+    const first = sessionWith(storage);
+    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const second = sessionWith(storage);
+    // A one-lock stand-in for navigator.locks.
+    let tail: Promise<unknown> = Promise.resolve();
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: (_name: string, task: () => Promise<unknown>) => {
+          const run = tail.then(task);
+          tail = run.catch(() => undefined);
+          return run;
+        },
+      },
+    });
+    const refreshing = gate();
+    const revoked: string[] = [];
+    routeFetch({
+      [REFRESH]: async () => {
+        await refreshing.opened;
+        return json(200, loginBody({ sessionToken: "s-2" }));
+      },
+      [LOGOUT]: async (request) => {
+        revoked.push(
+          ((await request.json()) as { session_token: string }).session_token
+        );
+        return json(200, {});
+      },
+    });
+
+    const refresh = first.refresh(null);
+    const signedOut = second.signOut();
+    refreshing.open();
+    await Promise.all([refresh, signedOut]);
+
+    expect(revoked).toEqual(["s-2"]);
+    expect(second.hasSession()).toBe(false);
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+});

@@ -23,9 +23,8 @@ Revision ID: authsessionreuse20261130
 Revises: paymentsrefundfull20261201
 """
 
-import sqlalchemy as sa
-
 from alembic import op
+from src.migration_indexes import repair_invalid_index
 
 revision = "authsessionreuse20261130"
 down_revision = "paymentsrefundfull20261201"
@@ -37,11 +36,6 @@ _COLUMN = "replaced_by_id"
 #: Final names: the metadata convention's ``fk`` and ``ix`` patterns for the model.
 _CONSTRAINT = "session_replaced_by_id_fkey"
 _INDEX = "session_replaced_by_id_idx"
-_VALID_CHECK = sa.text(
-    "SELECT i.indisvalid FROM pg_index i "
-    "JOIN pg_class c ON c.oid = i.indexrelid "
-    "WHERE c.relname = 'session_replaced_by_id_idx'"
-)
 
 
 def upgrade() -> None:
@@ -78,11 +72,10 @@ def upgrade() -> None:
         finally:
             op.execute("RESET lock_timeout")
         # CREATE INDEX CONCURRENTLY cannot run inside a transaction block either.
-        valid = op.get_bind().scalar(
-            _VALID_CHECK
+        # An INVALID index is rebuilt after clearing failed rebuilds' *_ccnew leftovers.
+        repair_invalid_index(
+            op.get_bind(), _TABLE, _INDEX
         )  # migration-safety: no destructive ops
-        if valid is False:
-            op.execute(f"REINDEX INDEX CONCURRENTLY {_INDEX}")
         op.create_index(
             _INDEX,
             _TABLE,

@@ -416,7 +416,6 @@ def test_shopkeeper_has_the_session_cap_and_email_code_only():
     assert shopkeeper.max_session_hours == 12
     assert shopkeeper.require_authenticator is False
     assert shopkeeper.methods == frozenset({"email_code"})
-    assert shopkeeper.sso is False
 
 
 def test_printix_has_the_three_safeguards_switched_on():
@@ -808,10 +807,39 @@ def test_salesbus_is_a_public_client_with_everyday_session_lengths():
     }
     assert session_policy("salesbus").absolute == timedelta(days=30)
     assert session_policy("salesbus").idle == timedelta(days=14)
-    # The other phone apps are not switched yet.
-    for key in ("shopkeeper", "janitor", "ticketing"):
+    # Janitor and the scanner are not switched yet.
+    for key in ("janitor", "ticketing"):
         assert apps.get_app(key).public_client is False
         assert apps.get_app(key).max_session_hours == 12
+
+
+def test_shopkeeper_is_a_public_client_that_keeps_its_cap_until_the_app_switches():
+    """#3749 (ADR-0086 step 2): registered for the PKCE handoff with exact return
+    addresses; the 12-hour cap stays until the app itself switches (#3750)."""
+    shopkeeper = apps.get_app("shopkeeper")
+    assert shopkeeper.public_client is True
+    assert shopkeeper.sso is True
+    assert shopkeeper.client_secret == ""
+    assert shopkeeper.scope == "app"
+    assert shopkeeper.max_session_hours == 12
+    assert set(shopkeeper.redirect_uris) == {
+        "https://shopkeeper.barrels.gd/",
+        "http://localhost:3043/",
+    }
+
+
+def test_shopkeeper_return_address_follows_its_own_url_and_local_is_dev_only(
+    monkeypatch,
+):
+    from src.auth.config import auth_settings
+
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        auth_settings, "SHOPKEEPER_APP_URL", "https://shopkeeper.staging.barrels.gd"
+    )
+    assert apps.get_app("shopkeeper").redirect_uris == (
+        "https://shopkeeper.staging.barrels.gd/",
+    )
 
 
 def test_salesbus_return_address_follows_its_own_url_and_local_is_dev_only(

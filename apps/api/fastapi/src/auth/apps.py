@@ -186,14 +186,22 @@ def _lookup(key: str | None) -> AppDefinition | None:
     return _apps().get(RETIRED_APP_KEYS.get(key, key))
 
 
-def _salesbus_redirect_uris() -> tuple[str, ...]:
-    """Salesbus's exact return addresses: its own address (``SALESBUS_APP_URL``, so
-    staging's API names the staging app) and, only when the API runs locally, the
-    dev server. The app has one page, so the path is ``/``."""
-    uris = [f"{auth_settings.SALESBUS_APP_URL.rstrip('/')}/"]
+def _public_redirect_uris(app_url: str, dev_port: int) -> tuple[str, ...]:
+    """A phone app's exact return addresses: its own address (so staging's API names
+    the staging app) and, only when the API runs locally, the dev server. These apps
+    have one page, so the path is ``/``."""
+    uris = [f"{app_url.rstrip('/')}/"]
     if auth_settings.ENVIRONMENT == "local":
-        uris.append("http://localhost:3030/")
+        uris.append(f"http://localhost:{dev_port}/")
     return tuple(uris)
+
+
+def _salesbus_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.SALESBUS_APP_URL, 3030)
+
+
+def _shopkeeper_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.SHOPKEEPER_APP_URL, 3043)
 
 
 def _apps() -> dict[str, AppDefinition]:
@@ -309,6 +317,10 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret="",
         scope="app",
         max_session_hours=12,
+        # ADR-0086 step 2 (#3749): registered for the PKCE handoff ahead of the app
+        # switching (#3750); the 12-hour cap goes when the app itself switches.
+        public_client=True,
+        redirect_uris=_shopkeeper_redirect_uris(),
     )
     # Salesbus (ADR-0063, #2670): the van driver's app. Since ADR-0086 step 2 (#3611) it
     # signs in at auth.barrels.gd as a public client (PKCE, no secret, exact return

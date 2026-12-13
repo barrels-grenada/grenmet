@@ -1,7 +1,7 @@
 # Dev container image for running coding agents (Claude Code, Codex) fully
 # inside Docker. Everything the agent edits or executes happens in here, not
 # on your Windows host.
-FROM node:24-bookworm@sha256:6dac556d980b7f0e5498d08f08cee0ca67798b4ad6c23964a9214920e67758d0
+FROM node:24-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624
 
 # Avoids apt-get prompting for input (e.g. tzdata) during unattended builds.
 ENV DEBIAN_FRONTEND=noninteractive

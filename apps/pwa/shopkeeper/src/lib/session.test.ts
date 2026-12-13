@@ -95,6 +95,7 @@ describe("ShopSession person and tab storage", () => {
     storage.clear();
     storage.setItem("shopkeeper.sale.u-1.b-1", "{}");
     storage.setItem("shopkeeper.sale.u-2.b-9", "{}");
+    storage.setItem("shopkeeper.void.u-1.b-1.s-1", "{}");
     storage.setItem("pwa-kit.install.shopkeeper", "{}");
     const session = sessionWith(storage);
     session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
@@ -102,6 +103,7 @@ describe("ShopSession person and tab storage", () => {
     await session.signOut();
     expect(storage.getItem("shopkeeper.sale.u-1.b-1")).toBeNull();
     expect(storage.getItem("shopkeeper.sale.u-2.b-9")).toBeNull();
+    expect(storage.getItem("shopkeeper.void.u-1.b-1.s-1")).toBeNull();
     expect(storage.getItem("pwa-kit.install.shopkeeper")).toBe("{}");
     storage.clear();
   });

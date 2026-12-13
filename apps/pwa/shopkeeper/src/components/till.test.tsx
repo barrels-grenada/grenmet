@@ -1674,7 +1674,7 @@ describe("a void that may have left", () => {
     openTill();
     await startVoid();
     expect(await screen.findByText("Takings today")).toBeVisible();
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.length).toBe(0);
   });
 
   it("stays locked while the check fails, then allows a retry with the same id once the sale is found unvoided", async () => {
@@ -1753,7 +1753,7 @@ describe("a void that may have left", () => {
       expect(countCalls(spy, `GET /api/v1/commerce/org/sales/${SALE_ID}`)).toBe(
         1
       );
-      expect(window.sessionStorage.length).toBe(1);
+      expect(window.localStorage.length).toBe(1);
     }
   );
 
@@ -1768,6 +1768,33 @@ describe("a void that may have left", () => {
     await startVoid();
     expect(await screen.findByText(NO_VOID_RECORD)).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps a void in flight across an app restart (localStorage, no token)", async () => {
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([receipt()], 2900)),
+      [VOID_PATH]: lost,
+      [`GET /api/v1/commerce/org/sales/${SALE_ID}`]: () =>
+        json(503, { detail: "down" }),
+    });
+    const first = openTill();
+    await startVoid();
+    await screen.findByRole("button", { name: "Check again" });
+    const keys = Object.keys(window.localStorage).filter((key) =>
+      key.startsWith("shopkeeper.void.")
+    );
+    expect(keys).toHaveLength(1);
+    expect(window.localStorage.getItem(keys[0] ?? "")).not.toMatch(TOKEN_WORDS);
+    first.unmount();
+    // A closed app: the tab's sessionStorage is gone, localStorage stays.
+    window.sessionStorage.clear();
+    openTill();
+    await tap("Today");
+    fireEvent.click(await screen.findByRole("button", { name: RECEIPT_7 }));
+    expect(await screen.findByText(CHECKING_VOID)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Void this sale" })).toBeNull();
+    expect(countCalls(spy, VOID_PATH)).toBe(1);
   });
 
   it("keeps the reason through a failed check, and drops it when the void is found", async () => {

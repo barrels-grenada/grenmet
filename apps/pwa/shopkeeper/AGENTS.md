@@ -64,7 +64,7 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
     brand-new attempt whose first send is refused 400 or 422. The panel is independent of the catalogue,
     so a pending sale is shown even when products fail to load, and "I have checked: start a new sale"
     (behind a confirmation) is always reachable. Switch business and Sign out are disabled while a sale
-    may exist. Voids work the same way (`today-screen.tsx`, `shopkeeper.void.<user>.<business>.<sale>`):
+    may exist. Voids work the same way (`today-screen.tsx`, `shopkeeper.void.<user>.<business>.<sale>`, in `localStorage` with a save time and the same 24 h expiry, #3881):
     the check reads the original sale's `voided_by_sale_id`; a void refused 403 or 409 shows that reason
     once the check has answered (a 409 void reads as a void, `voidProblemMessage`). While an earlier sale's check is still running, Complete sale on a new
     sale is off with a "Still checking the last sale" notice. The lock points to Today for a closed app. Complete sale before the products have loaded
@@ -91,12 +91,12 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   the not-secret fresh-sign-in flag and the install hint's own record
   (`pwa-kit.install.shopkeeper`: a yes or no, two counts and two times; written first when a
   sale completes, never at sign-in; a snooze must outlive the tab). The possibly-recorded
-  sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; dropped when older than 24 hours, on a definite server answer and on sign-out, #3778). `sessionStorage` holds
+  sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; dropped when older than 24 hours, on a definite server answer and on sign-out, #3778). The pending void (`shopkeeper.void.<user>.<business>.<sale>`: the void id and a save time) follows the same rules (#3881). Expired sale and void records are swept at app start (`sweepExpiredAttempts`); a forced session end keeps its records so the same person can still ask the server after signing in again. `sessionStorage` holds
   the sign-in attempt (verifier, state) for the round trip only. The access token stays in memory. Nothing in IndexedDB, a
   service-worker cache or a URL. `src/components/shop-app.test.tsx` covers the storage split.
   `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`). Stock and device data (later
-  slices) need their own decision before they are stored on the phone. The one selling exception is the
-  possibly-recorded sale above (`localStorage`, per person and business, 24 hours, swept on sign-out).
+  slices) need their own decision before they are stored on the phone. The selling exceptions are the
+  possibly-recorded sale and void above (`localStorage`, per person and business, 24 hours, swept on sign-out and at app start).
 - Everything stays static: no server actions, no route handlers, no API
   logic in the app. Backend logic goes in FastAPI (`src/commerce/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`

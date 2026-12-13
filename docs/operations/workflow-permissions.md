@@ -1,6 +1,8 @@
 # Workflow permissions and required checks
 
-Owner: Barrels Grenada. Decision: #3630 (b), owner decision on #3630.
+**Status:** Active runbook (decision #3630 (b), owner decision on #3630)  
+**Owner:** Barrels Grenada  
+**Last updated:** 2026-12-13
 
 ## Why
 

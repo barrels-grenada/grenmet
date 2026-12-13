@@ -37,6 +37,12 @@ DOMAIN = Domain(
             "hr.staff.approve_registration",
             "Approve a verified staff registration in the organisation you administer (also needed to add a staff member in one step)",
         ),
+        # Read side of the staff list and record on hr.barrels.gd (#3790); copied to
+        # every holder of hr.setup.manage by migration hrstaffread20261218.
+        PermissionDef(
+            "hr.staff.read",
+            "View the staff list and staff records of the organisation you administer (names, department, grade, service dates, supervisor)",
+        ),
         PermissionDef(
             "hr.catalogue.apply",
             "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department",

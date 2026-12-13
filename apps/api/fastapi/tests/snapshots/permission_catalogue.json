@@ -1440,6 +1440,14 @@
       "audit_reads": false,
       "description": "Offboard a staff member in the organisation you administer: invalidate the credential and revoke access"
     },
+    "hr.staff.read": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "View the staff list and staff records of the organisation you administer (names, department, grade, service dates, supervisor)"
+    },
     "hr.training.manage": {
       "binding": "global",
       "entitlement": "hr",
@@ -2923,6 +2931,7 @@
         "hr.setup.manage",
         "hr.staff.approve_registration",
         "hr.staff.offboard",
+        "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",

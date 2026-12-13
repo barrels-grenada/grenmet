@@ -6749,6 +6749,7 @@ export {
   hrCreateLeaveRequestStatus400Schema,
   hrCreateLeaveRequestStatus401Schema,
   hrCreateLeaveRequestStatus403Schema,
+  hrCreateLeaveRequestStatus409Schema,
   hrCreateLeaveRequestStatus422Schema,
 } from "./hrCreateLeaveRequestSchema.js";
 export {
@@ -8473,6 +8474,7 @@ export {
   hrSubmitLeaveRequestStatus401Schema,
   hrSubmitLeaveRequestStatus403Schema,
   hrSubmitLeaveRequestStatus404Schema,
+  hrSubmitLeaveRequestStatus409Schema,
   hrSubmitLeaveRequestStatus422Schema,
 } from "./hrSubmitLeaveRequestSchema.js";
 export {
@@ -8656,6 +8658,7 @@ export {
   hrUpdateLeaveRequestStatus401Schema,
   hrUpdateLeaveRequestStatus403Schema,
   hrUpdateLeaveRequestStatus404Schema,
+  hrUpdateLeaveRequestStatus409Schema,
   hrUpdateLeaveRequestStatus422Schema,
 } from "./hrUpdateLeaveRequestSchema.js";
 export {

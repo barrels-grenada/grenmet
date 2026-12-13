@@ -6709,6 +6709,7 @@ export type {
   HrCreateLeaveRequestStatus400,
   HrCreateLeaveRequestStatus401,
   HrCreateLeaveRequestStatus403,
+  HrCreateLeaveRequestStatus409,
   HrCreateLeaveRequestStatus422,
 } from "./HrCreateLeaveRequest.js";
 export type {
@@ -8413,6 +8414,7 @@ export type {
   HrSubmitLeaveRequestStatus401,
   HrSubmitLeaveRequestStatus403,
   HrSubmitLeaveRequestStatus404,
+  HrSubmitLeaveRequestStatus409,
   HrSubmitLeaveRequestStatus422,
 } from "./HrSubmitLeaveRequest.js";
 export type {
@@ -8597,6 +8599,7 @@ export type {
   HrUpdateLeaveRequestStatus401,
   HrUpdateLeaveRequestStatus403,
   HrUpdateLeaveRequestStatus404,
+  HrUpdateLeaveRequestStatus409,
   HrUpdateLeaveRequestStatus422,
 } from "./HrUpdateLeaveRequest.js";
 export type {

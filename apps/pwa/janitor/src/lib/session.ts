@@ -364,14 +364,12 @@ export class JanitorSession {
     const hadSession = this.token !== null;
     const reason: EndReason = this.refreshMayBeLost ? "dropped" : "expired";
     this.clear();
-    if (reason === "expired") {
-      // The server ended it (idle or the day cap): the next person on a shared phone
-      // must not get a one-tap "Continue as <previous person>" (#3630).
-      try {
-        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
-      } catch (error) {
-        reportError(error, "janitor-storage");
-      }
+    // The server ended it (idle, day cap, or a lost refresh answer): the next person on a
+    // shared phone must not get a one-tap "Continue as <previous person>" (#3630).
+    try {
+      this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+    } catch (error) {
+      reportError(error, "janitor-storage");
     }
     if (hadSession) {
       for (const listener of this.listeners) {

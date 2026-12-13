@@ -186,6 +186,8 @@ describe("JanitorSession refresh", () => {
     routeFetch({ [REFRESH]: () => json(401, {}) });
     await expect(session.refresh(null)).rejects.toThrow();
     expect(reasons).toEqual(["dropped"]);
+    // Dropped sessions also force a fresh sign-in (#3630).
+    expect(storage.map.get(FRESH_SIGN_IN_KEY)).toBe("1");
   });
 });
 

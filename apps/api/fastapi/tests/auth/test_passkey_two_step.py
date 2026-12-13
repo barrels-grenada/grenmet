@@ -967,7 +967,7 @@ async def test_a_code_sign_in_to_ticketing_is_sent_to_the_passkey_second_step(
     )
     assert refused.status_code == 403
     assert refused.json()["code"] == "authenticator_required"
-    assert "account.barrels.gd" in refused.json()["detail"]
+    assert "auth.barrels.gd" in refused.json()["detail"]
 
 
 # --- Review fixes: one definition of a second factor ----------------------------------------

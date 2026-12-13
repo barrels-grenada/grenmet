@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * OrderItemInput
+ */
 export const orderItemInputSchema = z.object({
+  /**
+   * Tier Id
+   */
   tier_id: z.uuid(),
+  /**
+   * Quantity
+   */
   quantity: z.int().min(1).max(50),
 });

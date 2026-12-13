@@ -3,34 +3,81 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  HrPreviewStatusReportPdfOptions,
-  HrPreviewStatusReportPdfResponses,
-} from "../models/HrPreviewStatusReportPdf.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportCreate } from "../models/StatusReportCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPreviewStatusReportPdfResponses = {
+  "200": Blob;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
+
+type HrPreviewStatusReportPdfResponseHeaders = {
+  "200": {
+    "Cache-Control"?: string;
+    "Content-Disposition"?: string;
+    "X-Content-Type-Options"?: string;
+  };
+};
 
 /**
+ * `POST /api/v1/hr/status-reports/preview-pdf`
  * @description Render unsaved status values using the signed-document Python renderer. No report, workflow or signature is saved. Requires scoped status.report.create permission.
  * @summary Preview a daily status report PDF
- * {@link /api/v1/hr/status-reports/preview-pdf}
  */
 export function hrPreviewStatusReportPdf<ThrowOnError extends boolean = true>(
-  options: Options<HrPreviewStatusReportPdfOptions, ThrowOnError>
-): Unwrappable<RequestResult<HrPreviewStatusReportPdfResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  options: Options<
+    {
+      body: StatusReportCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
+): Unwrappable<
+  RequestResultWithHeaders<
+    HrPreviewStatusReportPdfResponses,
+    HrPreviewStatusReportPdfResponseHeaders,
+    ThrowOnError
+  >
+> {
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      HrPreviewStatusReportPdfResponses,
+      HrPreviewStatusReportPdfResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      HrPreviewStatusReportPdfResponses,
+      ThrowOnError,
+      HrPreviewStatusReportPdfResponseHeaders
+    >({
       method: "POST",
       url: "/api/v1/hr/status-reports/preview-pdf",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
-      responseType: "blob",
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrPreviewStatusReportPdfResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

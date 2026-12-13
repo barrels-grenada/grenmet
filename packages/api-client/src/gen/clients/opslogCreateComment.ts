@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OpslogCreateCommentOptions,
-  OpslogCreateCommentResponses,
-} from "../models/OpslogCreateComment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogCommentCreate } from "../models/OpsLogCommentCreate.js";
+import type { OpsLogCommentPublic } from "../models/OpsLogCommentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogCreateCommentResponses = {
+  "201": OpsLogCommentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/opslog/org/entries/{entry_id}/comments`
  * @description Comments are never changed or removed. Locked logs refuse them.
  * @summary Add an update to a log entry
- * {@link /api/v1/opslog/org/entries/:entry_id/comments}
  */
 export function opslogCreateComment<ThrowOnError extends boolean = true>(
-  options: Options<OpslogCreateCommentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: OpsLogCommentCreate;
+      path: {
+        entry_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OpslogCreateCommentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<OpslogCreateCommentResponses, ThrowOnError>>(
+    apiClient<OpslogCreateCommentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/opslog/org/entries/{entry_id}/comments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OpslogCreateCommentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

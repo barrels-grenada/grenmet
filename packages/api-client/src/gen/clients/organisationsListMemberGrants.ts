@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListMemberGrantsOptions,
-  OrganisationsListMemberGrantsResponses,
-} from "../models/OrganisationsListMemberGrants.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MembershipGrantPublic } from "../models/MembershipGrantPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListMemberGrantsResponses = {
+  "200": MembershipGrantPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/org/members/{membership_id}/grants`
  * @description Live grants only (not revoked, not expired). Display names only.
  * @summary List a member's role grants
- * {@link /api/v1/organisations/org/members/:membership_id/grants}
  */
 export function organisationsListMemberGrants<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsListMemberGrantsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        membership_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsListMemberGrantsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsListMemberGrantsResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsListMemberGrantsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/org/members/{membership_id}/grants",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsListMemberGrantsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

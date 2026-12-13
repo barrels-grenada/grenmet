@@ -6,13 +6,40 @@
 import * as z from "zod";
 import { rosterRevisionActionSchema } from "./rosterRevisionActionSchema.js";
 
+/**
+ * RosterRevisionPublic
+ */
 export const rosterRevisionPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Roster Period Id
+   */
   roster_period_id: z.uuid(),
+  /**
+   * Revision Number
+   */
   revision_number: z.int(),
+  /**
+   * RosterRevisionAction
+   */
   action: rosterRevisionActionSchema,
+  /**
+   * Changed By User Id
+   */
   changed_by_user_id: z.uuid(),
-  summary: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Summary
+   */
+  summary: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Snapshot
+   */
   snapshot: z.looseObject({}),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

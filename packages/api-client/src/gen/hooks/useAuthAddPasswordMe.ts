@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAddPasswordMe } from "../clients/authAddPasswordMe.js";
-import type {
-  AuthAddPasswordMeOptions,
-  AuthAddPasswordMeStatus200,
-  AuthAddPasswordMeStatus400,
-  AuthAddPasswordMeStatus401,
-  AuthAddPasswordMeStatus403,
-  AuthAddPasswordMeStatus422,
-  AuthAddPasswordMeStatus429,
-} from "../models/AuthAddPasswordMe.js";
+import type { AddPassword } from "../models/AddPassword.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAddPasswordMeStatus429 = ApiError | ErrorMessage;
+
+type AuthAddPasswordMeOptions = {
+  body: AddPassword;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authAddPasswordMeMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/password" }] as const;
 
 export function authAddPasswordMeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAddPasswordMeMutationKey();
   return mutationOptions<
-    AuthAddPasswordMeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAddPasswordMeStatus400
-      | AuthAddPasswordMeStatus401
-      | AuthAddPasswordMeStatus403
-      | AuthAddPasswordMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAddPasswordMeStatus429
     >,
     AuthAddPasswordMeOptions,
@@ -54,26 +62,35 @@ export function authAddPasswordMeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/users/me/password`
  * @description Add a password to an account that has none (it signs in with emailed codes). No current password is needed, only fresh proof of the mailbox: the session was opened by an emailed code or the person confirmed their identity within AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), or `email_code` is the 6-digit code from `/me/password/code`. An older session without a code gets 403 with `code: password_proof_required`. An account with an authenticator also needs a session that passed it. This session stays signed in; every other session ends, and the account is emailed a notice. An account that already has a password is refused (400): use change password.
  * @summary Add a first password
- * {@link /api/v1/auth/users/me/password}
  */
 export function useAuthAddPasswordMe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAddPasswordMeStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthAddPasswordMeStatus400
-        | AuthAddPasswordMeStatus401
-        | AuthAddPasswordMeStatus403
-        | AuthAddPasswordMeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAddPasswordMeStatus429
       >,
       AuthAddPasswordMeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useAuthAddPasswordMe<TContext>(
   const baseOptions = authAddPasswordMeMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAddPasswordMeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAddPasswordMeStatus400
-      | AuthAddPasswordMeStatus401
-      | AuthAddPasswordMeStatus403
-      | AuthAddPasswordMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAddPasswordMeStatus429
     >,
     AuthAddPasswordMeOptions,
@@ -98,12 +115,12 @@ export function useAuthAddPasswordMe<TContext>(
   >;
 
   return useMutation<
-    AuthAddPasswordMeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAddPasswordMeStatus400
-      | AuthAddPasswordMeStatus401
-      | AuthAddPasswordMeStatus403
-      | AuthAddPasswordMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAddPasswordMeStatus429
     >,
     AuthAddPasswordMeOptions,
@@ -116,12 +133,12 @@ export function useAuthAddPasswordMe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAddPasswordMeStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAddPasswordMeStatus400
-      | AuthAddPasswordMeStatus401
-      | AuthAddPasswordMeStatus403
-      | AuthAddPasswordMeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAddPasswordMeStatus429
     >,
     AuthAddPasswordMeOptions,

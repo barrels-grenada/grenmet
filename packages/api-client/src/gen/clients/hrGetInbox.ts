@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetInboxOptions,
-  HrGetInboxResponses,
-} from "../models/HrGetInbox.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowInboxList } from "../models/WorkflowInboxList.js";
+
+type HrGetInboxResponses = {
+  "200": WorkflowInboxList;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/workflows/instances/inbox`
  * @description Return workflow instances awaiting an action the current user is authorized to take (named co-approver or role-based approver). Requires workflow.instance.view permission.
  * @summary List my pending approvals
- * {@link /api/v1/hr/workflows/instances/inbox}
  */
 export function hrGetInbox<ThrowOnError extends boolean = true>(
-  options: Options<HrGetInboxOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetInboxResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetInboxResponses, ThrowOnError>>(
+    apiClient<HrGetInboxResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/workflows/instances/inbox",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetInboxResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

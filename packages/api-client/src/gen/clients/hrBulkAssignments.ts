@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrBulkAssignmentsOptions,
-  HrBulkAssignmentsResponses,
-} from "../models/HrBulkAssignments.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterAssignmentBulkCreate } from "../models/RosterAssignmentBulkCreate.js";
+import type { RosterAssignmentPublic } from "../models/RosterAssignmentPublic.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrBulkAssignmentsResponses = {
+  "200": RosterAssignmentPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/rosters/assignments/bulk`
  * @description Create or update roster assignments while preserving linked row IDs. Requires roster.manage permission. Rejects closed periods, invalid dates/codes, duplicate employee dates and cross-period overwrite.
  * @summary Bulk upsert roster assignments
- * {@link /api/v1/hr/rosters/assignments/bulk}
  */
 export function hrBulkAssignments<ThrowOnError extends boolean = true>(
-  options: Options<HrBulkAssignmentsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: RosterAssignmentBulkCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrBulkAssignmentsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrBulkAssignmentsResponses, ThrowOnError>>(
+    apiClient<HrBulkAssignmentsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/rosters/assignments/bulk",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrBulkAssignmentsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

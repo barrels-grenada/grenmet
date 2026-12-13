@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthConfirmIdentityMeOptions,
-  AuthConfirmIdentityMeResponses,
-} from "../models/AuthConfirmIdentityMe.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConfirmIdentity } from "../models/ConfirmIdentity.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { IdentityConfirmed } from "../models/IdentityConfirmed.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthConfirmIdentityMeResponses = {
+  "200": IdentityConfirmed;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/confirm`
  * @description Prove it is the account owner without signing in again: the password, or the emailed `email_code` when the account has none, plus an authenticator `code` when two-step is on (recovery codes are not accepted). This session then counts as confirmed for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), which `DELETE /auth/users/me` accepts in place of a recent sign-in. Other sessions are not changed and this one stays signed in.
  * @summary Confirm it's you before a sensitive action
- * {@link /api/v1/auth/users/me/confirm}
  */
 export function authConfirmIdentityMe<ThrowOnError extends boolean = true>(
-  options: Options<AuthConfirmIdentityMeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ConfirmIdentity;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthConfirmIdentityMeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthConfirmIdentityMeResponses, ThrowOnError>
+  >(
+    apiClient<AuthConfirmIdentityMeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/confirm",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthConfirmIdentityMeResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

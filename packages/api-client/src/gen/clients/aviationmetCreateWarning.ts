@@ -4,32 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AviationmetCreateWarningOptions,
-  AviationmetCreateWarningResponses,
-} from "../models/AviationmetCreateWarning.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningCreate } from "../models/WarningCreate.js";
+import type { WarningDetail } from "../models/WarningDetail.js";
+
+type AviationmetCreateWarningResponses = {
+  "201": WarningDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/aviationmet/org/warnings`
  * @description Creates a draft. Aerodrome, phenomenon, thresholds and validity are validated; remarks and runway use the AFTN character set only.
  * @summary Draft a warning
- * {@link /api/v1/aviationmet/org/warnings}
  */
 export function aviationmetCreateWarning<ThrowOnError extends boolean = true>(
-  options: Options<AviationmetCreateWarningOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WarningCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AviationmetCreateWarningResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AviationmetCreateWarningResponses, ThrowOnError>
+  >(
+    apiClient<AviationmetCreateWarningResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/aviationmet/org/warnings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AviationmetCreateWarningResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

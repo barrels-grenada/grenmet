@@ -8,41 +8,66 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { calendarEventsPublicSchema } from "./calendarEventsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Start
+ */
 export const hrListCalendarEventsQueryStartSchema = z.iso.date();
 
+/**
+ * End
+ */
 export const hrListCalendarEventsQueryEndSchema = z.iso.date();
 
+/**
+ * Department Id
+ */
 export const hrListCalendarEventsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Include Cancelled
+ */
 export const hrListCalendarEventsQueryIncludeCancelledSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * CalendarEventsPublic
+ */
 export const hrListCalendarEventsStatus200Schema = calendarEventsPublicSchema;
 
-export const hrListCalendarEventsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListCalendarEventsStatus400Schema = apiErrorSchema;
 
-export const hrListCalendarEventsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListCalendarEventsStatus401Schema = apiErrorSchema;
 
-export const hrListCalendarEventsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListCalendarEventsStatus403Schema = apiErrorSchema;
 
-export const hrListCalendarEventsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListCalendarEventsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListCalendarEventsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListCalendarEventsResponseSchema =
   hrListCalendarEventsStatus200Schema;
@@ -56,8 +81,8 @@ export const hrListCalendarEventsErrorSchema = z.union([
 ]);
 
 export const hrListCalendarEventsQuerySchema = z.object({
-  start: z.iso.date(),
-  end: z.iso.date(),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  include_cancelled: z.boolean().optional().default(false),
+  start: hrListCalendarEventsQueryStartSchema,
+  end: hrListCalendarEventsQueryEndSchema,
+  department_id: hrListCalendarEventsQueryDepartmentIdSchema,
+  include_cancelled: hrListCalendarEventsQueryIncludeCancelledSchema,
 });

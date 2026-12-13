@@ -7,24 +7,51 @@ import * as z from "zod";
 import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const wxproductsProductRevisionPdfPathProductIdSchema = z.uuid();
 
+/**
+ * Revision
+ */
 export const wxproductsProductRevisionPdfPathRevisionSchema = z.int();
 
 export const wxproductsProductRevisionPdfStatus200Schema = z.instanceof(Blob);
 
+/**
+ * AuthoringError
+ */
 export const wxproductsProductRevisionPdfStatus401Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsProductRevisionPdfStatus403Schema = authoringErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsProductRevisionPdfStatus404Schema = authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsProductRevisionPdfStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsProductRevisionPdfStatus503Schema = authoringErrorSchema;
+
+export const wxproductsProductRevisionPdfStatus200HeadersSchema = z.object({
+  /**
+   * Attachment with a human, dated file name (ASCII filename plus RFC 6266 filename*).
+   */
+  "Content-Disposition": z.string().optional(),
+});
 
 export const wxproductsProductRevisionPdfResponseSchema =
   wxproductsProductRevisionPdfStatus200Schema;
@@ -38,6 +65,6 @@ export const wxproductsProductRevisionPdfErrorSchema = z.union([
 ]);
 
 export const wxproductsProductRevisionPdfPathSchema = z.object({
-  product_id: z.uuid(),
-  revision: z.int(),
+  product_id: wxproductsProductRevisionPdfPathProductIdSchema,
+  revision: wxproductsProductRevisionPdfPathRevisionSchema,
 });

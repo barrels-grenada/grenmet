@@ -9,37 +9,61 @@ import { merchantAccountPublicSchema } from "./merchantAccountPublicSchema.js";
 import { merchantAccountUpsertSchema } from "./merchantAccountUpsertSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Provider
+ */
 export const paymentsSaveMerchantAccountPathProviderSchema = z.enum(["wipay"]);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const paymentsSaveMerchantAccountHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * MerchantAccountPublic
+ */
 export const paymentsSaveMerchantAccountStatus200Schema =
   merchantAccountPublicSchema;
 
-export const paymentsSaveMerchantAccountStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsSaveMerchantAccountStatus400Schema = apiErrorSchema;
 
-export const paymentsSaveMerchantAccountStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsSaveMerchantAccountStatus401Schema = apiErrorSchema;
 
-export const paymentsSaveMerchantAccountStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsSaveMerchantAccountStatus403Schema = apiErrorSchema;
 
-export const paymentsSaveMerchantAccountStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsSaveMerchantAccountStatus404Schema = apiErrorSchema;
 
-export const paymentsSaveMerchantAccountStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsSaveMerchantAccountStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsSaveMerchantAccountStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsSaveMerchantAccountStatus503Schema = z.unknown();
 
@@ -56,20 +80,19 @@ export const paymentsSaveMerchantAccountErrorSchema = z.union([
   paymentsSaveMerchantAccountStatus503Schema,
 ]);
 
+/**
+ * MerchantAccountUpsert
+ * Set the business's WiPay account. A blank (omitted) secret keeps the stored one;
+ * a new account needs its ``api_key``. Secrets are never returned.
+ */
 export const paymentsSaveMerchantAccountBodySchema =
-  merchantAccountUpsertSchema.describe(
-    "Set the business's WiPay account. A blank (omitted) secret keeps the stored one;\na new account needs its ``api_key``. Secrets are never returned."
-  );
+  merchantAccountUpsertSchema;
 
 export const paymentsSaveMerchantAccountPathSchema = z.object({
-  provider: z.enum(["wipay"]),
+  provider: paymentsSaveMerchantAccountPathProviderSchema,
 });
 
 export const paymentsSaveMerchantAccountHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    paymentsSaveMerchantAccountHeaderXBarrelsOrganisationSchema,
 });

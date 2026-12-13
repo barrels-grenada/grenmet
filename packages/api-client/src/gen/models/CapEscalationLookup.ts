@@ -7,7 +7,6 @@ import type { CapLifecycleState } from "./CapLifecycleState.js";
 
 /**
  * @description The CAP warning raised from a GMS alert, if one is open or published.
- * @type object
  */
 export type CapEscalationLookup = {
   alert_id?: string | null;

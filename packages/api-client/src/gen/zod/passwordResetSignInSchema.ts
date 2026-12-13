@@ -5,18 +5,30 @@
 
 import * as z from "zod";
 
-export const passwordResetSignInSchema = z
-  .object({
-    token: z.string(),
-    new_password: z
-      .string()
-      .min(12)
-      .max(128)
-      .describe(
-        "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
-      ),
-    totp_code: z.union([z.string().max(64), z.null()]).optional(),
-    client_type: z.string().min(1).max(50).optional().default("web"),
-    app_name: z.union([z.string().max(100), z.null()]).optional(),
-  })
-  .describe("A reset that also signs the person in (#3085).");
+/**
+ * PasswordResetSignIn
+ * A reset that also signs the person in (#3085).
+ */
+export const passwordResetSignInSchema = z.object({
+  /**
+   * Token
+   */
+  token: z.string(),
+  /**
+   * New Password
+   * At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
+   */
+  new_password: z.string().min(12).max(128),
+  /**
+   * Totp Code
+   */
+  totp_code: z.union([z.string().max(64), z.null().nullable()]).optional(),
+  /**
+   * Client Type
+   */
+  client_type: z.string().min(1).max(50).optional().default("web"),
+  /**
+   * App Name
+   */
+  app_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+});

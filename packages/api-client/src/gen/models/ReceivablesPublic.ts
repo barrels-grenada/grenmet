@@ -8,9 +8,7 @@ import type { ReceivableRowPublic } from "./ReceivableRowPublic.js";
 
 export type ReceivablesPublic = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   as_of: string;
   currency: string;

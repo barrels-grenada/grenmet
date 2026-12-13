@@ -8,20 +8,31 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { bookingStarterTemplateSchema } from "./bookingStarterTemplateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Bookingslistbusinesstemplates
+ */
 export const bookingsListBusinessTemplatesStatus200Schema = z.array(
   bookingStarterTemplateSchema
 );
 
-export const bookingsListBusinessTemplatesStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListBusinessTemplatesStatus401Schema = apiErrorSchema;
 
-export const bookingsListBusinessTemplatesStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListBusinessTemplatesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsListBusinessTemplatesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsListBusinessTemplatesResponseSchema =
   bookingsListBusinessTemplatesStatus200Schema;

@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetAccessReviews } from "../clients/authGetAccessReviews.js";
-import type {
-  AuthGetAccessReviewsStatus200,
-  AuthGetAccessReviewsStatus401,
-  AuthGetAccessReviewsStatus403,
-  AuthGetAccessReviewsStatus409,
-  AuthGetAccessReviewsStatus422,
-} from "../models/AuthGetAccessReviews.js";
+import type { AccessReviewData } from "../models/AccessReviewData.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authGetAccessReviewsQueryKey = () =>
   [{ url: "/api/v1/auth/access-reviews" }] as const;
 
-type AuthGetAccessReviewsQueryKey = ReturnType<
+export type AuthGetAccessReviewsQueryKey = ReturnType<
   typeof authGetAccessReviewsQueryKey
 >;
 
 export function authGetAccessReviewsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetAccessReviewsQueryKey();
   return queryOptions<
-    AuthGetAccessReviewsStatus200,
+    AccessReviewData,
     ResponseErrorConfig<
-      | AuthGetAccessReviewsStatus401
-      | AuthGetAccessReviewsStatus403
-      | AuthGetAccessReviewsStatus409
-      | AuthGetAccessReviewsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthGetAccessReviewsStatus200,
+    AccessReviewData,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function authGetAccessReviewsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/access-reviews`
  * @description Administrators review assignments, permission bundles and historical decisions.
  * @summary Review staff access
- * {@link /api/v1/auth/access-reviews}
  */
 export function useAuthGetAccessReviews<
-  TData = AuthGetAccessReviewsStatus200,
-  TQueryData = AuthGetAccessReviewsStatus200,
+  TData = AccessReviewData,
+  TQueryData = AccessReviewData,
   TQueryKey extends QueryKey = AuthGetAccessReviewsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetAccessReviewsStatus200,
+        AccessReviewData,
         ResponseErrorConfig<
-          | AuthGetAccessReviewsStatus401
-          | AuthGetAccessReviewsStatus403
-          | AuthGetAccessReviewsStatus409
-          | AuthGetAccessReviewsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useAuthGetAccessReviews<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,14 +102,9 @@ export function useAuthGetAccessReviews<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthGetAccessReviewsStatus401
-      | AuthGetAccessReviewsStatus403
-      | AuthGetAccessReviewsStatus409
-      | AuthGetAccessReviewsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

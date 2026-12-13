@@ -8,25 +8,37 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { flagPublicSchema } from "./flagPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Include Resolved
+ */
 export const rewardsAdminListFlagsQueryIncludeResolvedSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * Response Rewardsadminlistflags
+ */
 export const rewardsAdminListFlagsStatus200Schema = z.array(flagPublicSchema);
 
-export const rewardsAdminListFlagsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminListFlagsStatus401Schema = apiErrorSchema;
 
-export const rewardsAdminListFlagsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsAdminListFlagsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsAdminListFlagsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsAdminListFlagsResponseSchema =
   rewardsAdminListFlagsStatus200Schema;
@@ -38,5 +50,5 @@ export const rewardsAdminListFlagsErrorSchema = z.union([
 ]);
 
 export const rewardsAdminListFlagsQuerySchema = z.object({
-  include_resolved: z.boolean().optional().default(false),
+  include_resolved: rewardsAdminListFlagsQueryIncludeResolvedSchema,
 });

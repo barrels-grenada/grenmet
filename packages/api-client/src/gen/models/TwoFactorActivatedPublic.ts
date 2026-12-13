@@ -5,7 +5,6 @@
 
 /**
  * @description Two-step is on. ``recovery_codes`` are shown once; only hashes are stored.
- * @type object
  */
 export type TwoFactorActivatedPublic = {
   enabled: boolean;

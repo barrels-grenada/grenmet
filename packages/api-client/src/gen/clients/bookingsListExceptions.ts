@@ -4,29 +4,62 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsListExceptionsOptions,
-  BookingsListExceptionsResponses,
-} from "../models/BookingsListExceptions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingExceptionPublic } from "../models/BookingExceptionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsListExceptionsResponses = {
+  "200": BookingExceptionPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/providers/{provider_id}/exceptions`
  * @description Dated changes to a provider's weekly hours, optionally in a range.
  * @summary List time off and extra hours
- * {@link /api/v1/bookings/org/providers/:provider_id/exceptions}
  */
 export function bookingsListExceptions<ThrowOnError extends boolean = true>(
-  options: Options<BookingsListExceptionsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        provider_id: string;
+      };
+      query?: {
+        starts_from?: string | null;
+        ends_before?: string | null;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsListExceptionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsListExceptionsResponses, ThrowOnError>
+  >(
+    apiClient<BookingsListExceptionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/providers/{provider_id}/exceptions",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsListExceptionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

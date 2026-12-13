@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateLeaveRequest } from "../clients/hrCreateLeaveRequest.js";
-import type {
-  HrCreateLeaveRequestOptions,
-  HrCreateLeaveRequestStatus201,
-  HrCreateLeaveRequestStatus400,
-  HrCreateLeaveRequestStatus401,
-  HrCreateLeaveRequestStatus403,
-  HrCreateLeaveRequestStatus422,
-} from "../models/HrCreateLeaveRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestCreate } from "../models/LeaveRequestCreate.js";
+import type { LeaveRequestPublic } from "../models/LeaveRequestPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateLeaveRequestOptions = {
+  body: LeaveRequestCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateLeaveRequestMutationKey = () =>
   [{ url: "/api/v1/hr/leave-requests" }] as const;
 
 export function hrCreateLeaveRequestMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateLeaveRequestMutationKey();
   return mutationOptions<
-    HrCreateLeaveRequestStatus201,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrCreateLeaveRequestStatus400
-      | HrCreateLeaveRequestStatus401
-      | HrCreateLeaveRequestStatus403
-      | HrCreateLeaveRequestStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateLeaveRequestOptions,
     TContext
@@ -52,25 +55,31 @@ export function hrCreateLeaveRequestMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/leave-requests`
  * @description Create a leave request for the current user. Requires leave.request.create.self permission.
  * @summary Create leave request
- * {@link /api/v1/hr/leave-requests}
  */
 export function useHrCreateLeaveRequest<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateLeaveRequestStatus201,
+      LeaveRequestPublic,
       ResponseErrorConfig<
-        | HrCreateLeaveRequestStatus400
-        | HrCreateLeaveRequestStatus401
-        | HrCreateLeaveRequestStatus403
-        | HrCreateLeaveRequestStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrCreateLeaveRequestOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useHrCreateLeaveRequest<TContext>(
   const baseOptions = hrCreateLeaveRequestMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateLeaveRequestStatus201,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrCreateLeaveRequestStatus400
-      | HrCreateLeaveRequestStatus401
-      | HrCreateLeaveRequestStatus403
-      | HrCreateLeaveRequestStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateLeaveRequestOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateLeaveRequestStatus201,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrCreateLeaveRequestStatus400
-      | HrCreateLeaveRequestStatus401
-      | HrCreateLeaveRequestStatus403
-      | HrCreateLeaveRequestStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateLeaveRequestOptions,
     TContext
@@ -111,12 +114,9 @@ export function useHrCreateLeaveRequest<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateLeaveRequestStatus201,
+    LeaveRequestPublic,
     ResponseErrorConfig<
-      | HrCreateLeaveRequestStatus400
-      | HrCreateLeaveRequestStatus401
-      | HrCreateLeaveRequestStatus403
-      | HrCreateLeaveRequestStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrCreateLeaveRequestOptions,
     TContext

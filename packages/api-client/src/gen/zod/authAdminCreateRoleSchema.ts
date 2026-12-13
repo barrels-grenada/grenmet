@@ -9,23 +9,29 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { roleCreateSchema } from "./roleCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authAdminCreateRoleStatus201Schema =
-  adminRolePublicSchema.describe(
-    "A role definition with what the roles screen shows beside it."
-  );
+/**
+ * AdminRolePublic
+ * A role definition with what the roles screen shows beside it.
+ */
+export const authAdminCreateRoleStatus201Schema = adminRolePublicSchema;
 
-export const authAdminCreateRoleStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminCreateRoleStatus401Schema = apiErrorSchema;
 
-export const authAdminCreateRoleStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminCreateRoleStatus403Schema = apiErrorSchema;
 
-export const authAdminCreateRoleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAdminCreateRoleStatus422Schema = validationErrorResponseSchema;
 
 export const authAdminCreateRoleResponseSchema =
   authAdminCreateRoleStatus201Schema;
@@ -36,4 +42,7 @@ export const authAdminCreateRoleErrorSchema = z.union([
   authAdminCreateRoleStatus422Schema,
 ]);
 
+/**
+ * RoleCreate
+ */
 export const authAdminCreateRoleBodySchema = roleCreateSchema;

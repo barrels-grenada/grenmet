@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppPasswordLoginOptions,
-  AuthAppPasswordLoginResponses,
-} from "../models/AuthAppPasswordLogin.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPasswordLogin } from "../models/AppPasswordLogin.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPasswordLoginResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/login`
  * @description Create an app-scoped session with an email and password.
  * @summary Sign in with email and password
- * {@link /api/v1/auth/apps/:app/login}
  */
 export function authAppPasswordLogin<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppPasswordLoginOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppPasswordLogin;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppPasswordLoginResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAppPasswordLoginResponses, ThrowOnError>>(
+    apiClient<AuthAppPasswordLoginResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/login",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppPasswordLoginResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

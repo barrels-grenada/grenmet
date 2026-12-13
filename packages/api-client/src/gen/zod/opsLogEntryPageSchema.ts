@@ -6,12 +6,21 @@
 import * as z from "zod";
 import { opsLogEntryPublicSchema } from "./opsLogEntryPublicSchema.js";
 
-export const opsLogEntryPageSchema = z
-  .object({
-    data: z.array(opsLogEntryPublicSchema),
-    limit: z.int(),
-    next_cursor: z.union([z.string(), z.null()]),
-  })
-  .describe(
-    "Newest first. Pass ``next_cursor`` back as ``cursor`` for the next page."
-  );
+/**
+ * OpsLogEntryPage
+ * Newest first. Pass ``next_cursor`` back as ``cursor`` for the next page.
+ */
+export const opsLogEntryPageSchema = z.object({
+  /**
+   * Data
+   */
+  data: z.array(opsLogEntryPublicSchema),
+  /**
+   * Limit
+   */
+  limit: z.int(),
+  /**
+   * Next Cursor
+   */
+  next_cursor: z.union([z.string(), z.null().nullable()]),
+});

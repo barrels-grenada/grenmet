@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsCreateStudioBooking } from "../clients/bookingsCreateStudioBooking.js";
-import type {
-  BookingsCreateStudioBookingOptions,
-  BookingsCreateStudioBookingStatus201,
-  BookingsCreateStudioBookingStatus400,
-  BookingsCreateStudioBookingStatus401,
-  BookingsCreateStudioBookingStatus403,
-  BookingsCreateStudioBookingStatus404,
-  BookingsCreateStudioBookingStatus409,
-  BookingsCreateStudioBookingStatus422,
-} from "../models/BookingsCreateStudioBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioCreate } from "../models/BookingStudioCreate.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCreateStudioBookingOptions = {
+  body: BookingStudioCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const bookingsCreateStudioBookingMutationKey = () =>
   [{ url: "/api/v1/bookings/org/bookings" }] as const;
 
 export function bookingsCreateStudioBookingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsCreateStudioBookingMutationKey();
   return mutationOptions<
-    BookingsCreateStudioBookingStatus201,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsCreateStudioBookingStatus400
-      | BookingsCreateStudioBookingStatus401
-      | BookingsCreateStudioBookingStatus403
-      | BookingsCreateStudioBookingStatus404
-      | BookingsCreateStudioBookingStatus409
-      | BookingsCreateStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateStudioBookingOptions,
     TContext
@@ -57,27 +64,36 @@ export function bookingsCreateStudioBookingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/bookings`
  * @description The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true. A member needs `bookings.bookings.create` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Enter a booking for a customer
- * {@link /api/v1/bookings/org/bookings}
  */
 export function useBookingsCreateStudioBooking<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsCreateStudioBookingStatus201,
+      BookingStudioDetail,
       ResponseErrorConfig<
-        | BookingsCreateStudioBookingStatus400
-        | BookingsCreateStudioBookingStatus401
-        | BookingsCreateStudioBookingStatus403
-        | BookingsCreateStudioBookingStatus404
-        | BookingsCreateStudioBookingStatus409
-        | BookingsCreateStudioBookingStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsCreateStudioBookingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useBookingsCreateStudioBooking<TContext>(
   const baseOptions = bookingsCreateStudioBookingMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsCreateStudioBookingStatus201,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsCreateStudioBookingStatus400
-      | BookingsCreateStudioBookingStatus401
-      | BookingsCreateStudioBookingStatus403
-      | BookingsCreateStudioBookingStatus404
-      | BookingsCreateStudioBookingStatus409
-      | BookingsCreateStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateStudioBookingOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsCreateStudioBookingStatus201,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsCreateStudioBookingStatus400
-      | BookingsCreateStudioBookingStatus401
-      | BookingsCreateStudioBookingStatus403
-      | BookingsCreateStudioBookingStatus404
-      | BookingsCreateStudioBookingStatus409
-      | BookingsCreateStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateStudioBookingOptions,
     TContext
@@ -122,14 +138,14 @@ export function useBookingsCreateStudioBooking<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsCreateStudioBookingStatus201,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsCreateStudioBookingStatus400
-      | BookingsCreateStudioBookingStatus401
-      | BookingsCreateStudioBookingStatus403
-      | BookingsCreateStudioBookingStatus404
-      | BookingsCreateStudioBookingStatus409
-      | BookingsCreateStudioBookingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsCreateStudioBookingOptions,
     TContext

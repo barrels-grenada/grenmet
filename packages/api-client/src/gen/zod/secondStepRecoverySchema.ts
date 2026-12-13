@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * SecondStepRecovery
+ */
 export const secondStepRecoverySchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().min(6).max(32),
 });

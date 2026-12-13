@@ -7,26 +7,36 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Flag Id
+ */
 export const featureDeleteFlagPathFlagIdSchema = z.string().min(1).max(100);
 
 export const featureDeleteFlagStatus204Schema = z.unknown();
 
-export const featureDeleteFlagStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureDeleteFlagStatus401Schema = apiErrorSchema;
 
-export const featureDeleteFlagStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureDeleteFlagStatus403Schema = apiErrorSchema;
 
-export const featureDeleteFlagStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const featureDeleteFlagStatus404Schema = apiErrorSchema;
 
-export const featureDeleteFlagStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const featureDeleteFlagStatus422Schema = validationErrorResponseSchema;
 
 export const featureDeleteFlagResponseSchema = featureDeleteFlagStatus204Schema;
 
@@ -38,5 +48,5 @@ export const featureDeleteFlagErrorSchema = z.union([
 ]);
 
 export const featureDeleteFlagPathSchema = z.object({
-  flag_id: z.string().min(1).max(100),
+  flag_id: featureDeleteFlagPathFlagIdSchema,
 });

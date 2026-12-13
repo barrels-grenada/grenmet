@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetMyOrganisations } from "../clients/hrGetMyOrganisations.js";
-import type {
-  HrGetMyOrganisationsStatus200,
-  HrGetMyOrganisationsStatus401,
-  HrGetMyOrganisationsStatus403,
-  HrGetMyOrganisationsStatus422,
-} from "../models/HrGetMyOrganisations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { HrMeOrganisationPublic } from "../models/HrMeOrganisationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetMyOrganisationsStatus200 = HrMeOrganisationPublic[];
 
 export const hrGetMyOrganisationsQueryKey = () =>
   [{ url: "/api/v1/hr/me/organisations" }] as const;
 
-type HrGetMyOrganisationsQueryKey = ReturnType<
+export type HrGetMyOrganisationsQueryKey = ReturnType<
   typeof hrGetMyOrganisationsQueryKey
 >;
 
 export function hrGetMyOrganisationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetMyOrganisationsQueryKey();
   return queryOptions<
     HrGetMyOrganisationsStatus200,
-    ResponseErrorConfig<
-      | HrGetMyOrganisationsStatus401
-      | HrGetMyOrganisationsStatus403
-      | HrGetMyOrganisationsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     HrGetMyOrganisationsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function hrGetMyOrganisationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/me/organisations`
  * @description Returns the signed-in staff member's organisations and effective scope from live employment and role assignments.
  * @summary List my HR organisations
- * {@link /api/v1/hr/me/organisations}
  */
 export function useHrGetMyOrganisations<
   TData = HrGetMyOrganisationsStatus200,
@@ -67,18 +66,23 @@ export function useHrGetMyOrganisations<
     query?: Partial<
       QueryObserverOptions<
         HrGetMyOrganisationsStatus200,
-        ResponseErrorConfig<
-          | HrGetMyOrganisationsStatus401
-          | HrGetMyOrganisationsStatus403
-          | HrGetMyOrganisationsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +99,8 @@ export function useHrGetMyOrganisations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetMyOrganisationsStatus401
-      | HrGetMyOrganisationsStatus403
-      | HrGetMyOrganisationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -9,48 +9,65 @@ import { caseRiskGridPublicSchema } from "./caseRiskGridPublicSchema.js";
 import { caseRiskGridUpdateSchema } from "./caseRiskGridUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesSetRiskGridPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesSetRiskGridHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const casesSetRiskGridStatus200Schema =
-  caseRiskGridPublicSchema.describe(
-    "``cells`` maps an index such as ``4B`` to its band. ``custom`` is false\nwhile the organisation uses the ICAO Doc 9859 example grid."
-  );
+/**
+ * CaseRiskGridPublic
+ * ``cells`` maps an index such as ``4B`` to its band. ``custom`` is false
+ * while the organisation uses the ICAO Doc 9859 example grid.
+ */
+export const casesSetRiskGridStatus200Schema = caseRiskGridPublicSchema;
 
-export const casesSetRiskGridStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesSetRiskGridStatus400Schema = apiErrorSchema;
 
-export const casesSetRiskGridStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesSetRiskGridStatus401Schema = apiErrorSchema;
 
-export const casesSetRiskGridStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesSetRiskGridStatus403Schema = apiErrorSchema;
 
-export const casesSetRiskGridStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesSetRiskGridStatus404Schema = apiErrorSchema;
 
-export const casesSetRiskGridStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesSetRiskGridStatus409Schema = apiErrorSchema;
 
-export const casesSetRiskGridStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const casesSetRiskGridStatus422Schema = validationErrorResponseSchema;
 
 export const casesSetRiskGridResponseSchema = casesSetRiskGridStatus200Schema;
 
@@ -63,21 +80,15 @@ export const casesSetRiskGridErrorSchema = z.union([
   casesSetRiskGridStatus422Schema,
 ]);
 
+/**
+ * CaseRiskGridUpdate
+ */
 export const casesSetRiskGridBodySchema = caseRiskGridUpdateSchema;
 
 export const casesSetRiskGridPathSchema = z.object({
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  programme: casesSetRiskGridPathProgrammeSchema,
 });
 
 export const casesSetRiskGridHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesSetRiskGridHeaderXBarrelsOrganisationSchema,
 });

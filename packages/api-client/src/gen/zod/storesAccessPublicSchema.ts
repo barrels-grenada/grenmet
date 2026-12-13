@@ -5,13 +5,33 @@
 
 import * as z from "zod";
 
-export const storesAccessPublicSchema = z
-  .object({
-    organisation_id: z.string(),
-    department_id: z.string(),
-    can_view: z.boolean(),
-    can_request: z.boolean(),
-    can_approve: z.boolean(),
-    can_manage: z.boolean(),
-  })
-  .describe("UI hint: the API still enforces every permission.");
+/**
+ * StoresAccessPublic
+ * UI hint: the API still enforces every permission.
+ */
+export const storesAccessPublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+  /**
+   * Department Id
+   */
+  department_id: z.string(),
+  /**
+   * Can View
+   */
+  can_view: z.boolean(),
+  /**
+   * Can Request
+   */
+  can_request: z.boolean(),
+  /**
+   * Can Approve
+   */
+  can_approve: z.boolean(),
+  /**
+   * Can Manage
+   */
+  can_manage: z.boolean(),
+});

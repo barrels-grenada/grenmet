@@ -4,30 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsUnsubscribeOptions,
-  SubscriptionsUnsubscribeResponses,
-} from "../models/SubscriptionsUnsubscribe.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsUnsubscribeResponses = {
+  "303": unknown;
+  "400": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/subscriptions/unsubscribe`
  * @description Follows an emailed unsubscribe link to the confirmation page at `/subscriptions/unsubscribe/confirm`. Changes nothing, so mail scanners that open links cannot unsubscribe anyone. The unsubscribe itself is `POST`.
  * @summary Open the unsubscribe page
- * {@link /api/v1/subscriptions/unsubscribe}
  */
 export function subscriptionsUnsubscribe<ThrowOnError extends boolean = true>(
-  options: Options<SubscriptionsUnsubscribeOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        token: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<SubscriptionsUnsubscribeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsUnsubscribeResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsUnsubscribeResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/subscriptions/unsubscribe",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsUnsubscribeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

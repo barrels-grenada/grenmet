@@ -11,14 +11,15 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authRecoverPasswordHtmlContent } from "../clients/authRecoverPasswordHtmlContent.js";
-import type {
-  AuthRecoverPasswordHtmlContentOptions,
-  AuthRecoverPasswordHtmlContentStatus200,
-  AuthRecoverPasswordHtmlContentStatus401,
-  AuthRecoverPasswordHtmlContentStatus403,
-  AuthRecoverPasswordHtmlContentStatus404,
-  AuthRecoverPasswordHtmlContentStatus422,
-} from "../models/AuthRecoverPasswordHtmlContent.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmailRequest } from "../models/EmailRequest.js";
+
+type AuthRecoverPasswordHtmlContentOptions = {
+  body: EmailRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authRecoverPasswordHtmlContentMutationKey = () =>
   [{ url: "/api/v1/auth/password/recovery/preview" }] as const;
@@ -27,18 +28,16 @@ export function authRecoverPasswordHtmlContentMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authRecoverPasswordHtmlContentMutationKey();
   return mutationOptions<
-    AuthRecoverPasswordHtmlContentStatus200,
-    ResponseErrorConfig<
-      | AuthRecoverPasswordHtmlContentStatus401
-      | AuthRecoverPasswordHtmlContentStatus403
-      | AuthRecoverPasswordHtmlContentStatus404
-      | AuthRecoverPasswordHtmlContentStatus422
-    >,
+    string,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | string>,
     AuthRecoverPasswordHtmlContentOptions,
     TContext
   >({
@@ -54,25 +53,29 @@ export function authRecoverPasswordHtmlContentMutationOptions<
 }
 
 /**
+ * `POST /api/v1/auth/password/recovery/preview`
  * @description HTML Content for Password Recovery.
  * @summary Recover Password Html Content
- * {@link /api/v1/auth/password/recovery/preview}
  */
 export function useAuthRecoverPasswordHtmlContent<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthRecoverPasswordHtmlContentStatus200,
-      ResponseErrorConfig<
-        | AuthRecoverPasswordHtmlContentStatus401
-        | AuthRecoverPasswordHtmlContentStatus403
-        | AuthRecoverPasswordHtmlContentStatus404
-        | AuthRecoverPasswordHtmlContentStatus422
-      >,
+      string,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | string>,
       AuthRecoverPasswordHtmlContentOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,25 +87,15 @@ export function useAuthRecoverPasswordHtmlContent<TContext>(
   const baseOptions = authRecoverPasswordHtmlContentMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthRecoverPasswordHtmlContentStatus200,
-    ResponseErrorConfig<
-      | AuthRecoverPasswordHtmlContentStatus401
-      | AuthRecoverPasswordHtmlContentStatus403
-      | AuthRecoverPasswordHtmlContentStatus404
-      | AuthRecoverPasswordHtmlContentStatus422
-    >,
+    string,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | string>,
     AuthRecoverPasswordHtmlContentOptions,
     TContext
   >;
 
   return useMutation<
-    AuthRecoverPasswordHtmlContentStatus200,
-    ResponseErrorConfig<
-      | AuthRecoverPasswordHtmlContentStatus401
-      | AuthRecoverPasswordHtmlContentStatus403
-      | AuthRecoverPasswordHtmlContentStatus404
-      | AuthRecoverPasswordHtmlContentStatus422
-    >,
+    string,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | string>,
     AuthRecoverPasswordHtmlContentOptions,
     TContext
   >(
@@ -113,13 +106,8 @@ export function useAuthRecoverPasswordHtmlContent<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthRecoverPasswordHtmlContentStatus200,
-    ResponseErrorConfig<
-      | AuthRecoverPasswordHtmlContentStatus401
-      | AuthRecoverPasswordHtmlContentStatus403
-      | AuthRecoverPasswordHtmlContentStatus404
-      | AuthRecoverPasswordHtmlContentStatus422
-    >,
+    string,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | string>,
     AuthRecoverPasswordHtmlContentOptions,
     TContext
   >;

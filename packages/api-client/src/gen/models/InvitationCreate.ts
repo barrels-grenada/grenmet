@@ -7,14 +7,11 @@ import type { MembershipRole } from "./MembershipRole.js";
 
 export type InvitationCreate = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**
    * @default 'member'
-   * @type string | undefined
    */
   role?: MembershipRole;
 };

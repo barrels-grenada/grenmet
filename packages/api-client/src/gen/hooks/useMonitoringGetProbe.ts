@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { monitoringGetProbe } from "../clients/monitoringGetProbe.js";
-import type {
-  MonitoringGetProbeOptions,
-  MonitoringGetProbeStatus200,
-  MonitoringGetProbeStatus401,
-  MonitoringGetProbeStatus404,
-  MonitoringGetProbeStatus422,
-  MonitoringGetProbeStatus429,
-  MonitoringGetProbeStatus503,
-} from "../models/MonitoringGetProbe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProbeReport } from "../models/ProbeReport.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const monitoringGetProbeQueryKey = () =>
-  [{ url: "/api/v1/monitoring/admin/freshness/probe" }] as const;
+type MonitoringGetProbeOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    authorization?: string | null;
+  };
+};
 
-type MonitoringGetProbeQueryKey = ReturnType<typeof monitoringGetProbeQueryKey>;
+export const monitoringGetProbeQueryKey = ({
+  headers,
+}: Omit<MonitoringGetProbeOptions, "headers"> & {
+  headers?: MonitoringGetProbeOptions["headers"];
+} = {}) => [{ url: "/api/v1/monitoring/admin/freshness/probe" }] as const;
+
+export type MonitoringGetProbeQueryKey = ReturnType<
+  typeof monitoringGetProbeQueryKey
+>;
 
 export function monitoringGetProbeQueryOptions(
   { headers }: MonitoringGetProbeOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = monitoringGetProbeQueryKey();
+  const queryKey = monitoringGetProbeQueryKey({ headers });
   return queryOptions<
-    MonitoringGetProbeStatus200,
+    ProbeReport,
     ResponseErrorConfig<
-      | MonitoringGetProbeStatus401
-      | MonitoringGetProbeStatus404
-      | MonitoringGetProbeStatus422
-      | MonitoringGetProbeStatus429
-      | MonitoringGetProbeStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError | ProbeReport
     >,
-    MonitoringGetProbeStatus200,
+    ProbeReport,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +67,13 @@ export function monitoringGetProbeQueryOptions(
 }
 
 /**
+ * `GET /api/v1/monitoring/admin/freshness/probe`
  * @description For Better Stack and other plain HTTP monitors. Send the probe secret as `Authorization: Bearer <MONITORING_PROBE_TOKEN>` (a header, never the URL). 200 with `healthy: true` when every check passes; 503 with `healthy: false` and the names of the failing checks otherwise. Returns verdict, check names and a time only: no counts, recipients, payloads or error text. Not user authenticated; the secret is the one grant, equal to monitoring.freshness.read. Answers 404 when the secret is not configured and 429 when called too often.
  * @summary Uptime probe: is ingest fresh and the email outbox clear
- * {@link /api/v1/monitoring/admin/freshness/probe}
  */
 export function useMonitoringGetProbe<
-  TData = MonitoringGetProbeStatus200,
-  TQueryData = MonitoringGetProbeStatus200,
+  TData = ProbeReport,
+  TQueryData = ProbeReport,
   TQueryKey extends QueryKey = MonitoringGetProbeQueryKey,
 >(
   {
@@ -78,13 +86,9 @@ export function useMonitoringGetProbe<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        MonitoringGetProbeStatus200,
+        ProbeReport,
         ResponseErrorConfig<
-          | MonitoringGetProbeStatus401
-          | MonitoringGetProbeStatus404
-          | MonitoringGetProbeStatus422
-          | MonitoringGetProbeStatus429
-          | MonitoringGetProbeStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError | ProbeReport
         >,
         TData,
         TQueryData,
@@ -92,7 +96,16 @@ export function useMonitoringGetProbe<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -101,7 +114,8 @@ export function useMonitoringGetProbe<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? monitoringGetProbeQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? monitoringGetProbeQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -113,15 +127,9 @@ export function useMonitoringGetProbe<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | MonitoringGetProbeStatus401
-      | MonitoringGetProbeStatus404
-      | MonitoringGetProbeStatus422
-      | MonitoringGetProbeStatus429
-      | MonitoringGetProbeStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError | ProbeReport
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

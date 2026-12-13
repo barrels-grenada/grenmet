@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUploadDocumentOptions,
-  HrUploadDocumentResponses,
-} from "../models/HrUploadDocument.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyHrUploadDocument } from "../models/BodyHrUploadDocument.js";
+import type { EmployeeDocumentPublic } from "../models/EmployeeDocumentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUploadDocumentResponses = {
+  "201": EmployeeDocumentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/hr/documents`
  * @description Upload a document against a person as multipart/form-data. Requires hr.document.create; filing against another person additionally requires scoped hr.document.manage over them. Only the six launch categories are accepted; confidential categories and form attachments are deferred.
  * @summary Upload an employee document
- * {@link /api/v1/hr/documents}
  */
 export function hrUploadDocument<ThrowOnError extends boolean = true>(
-  options: Options<HrUploadDocumentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BodyHrUploadDocument;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUploadDocumentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUploadDocumentResponses, ThrowOnError>>(
+    apiClient<HrUploadDocumentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/documents",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "multipart/form-data" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUploadDocumentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

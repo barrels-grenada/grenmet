@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetInstance } from "../clients/hrGetInstance.js";
-import type {
-  HrGetInstanceOptions,
-  HrGetInstanceStatus200,
-  HrGetInstanceStatus401,
-  HrGetInstanceStatus403,
-  HrGetInstanceStatus404,
-  HrGetInstanceStatus422,
-} from "../models/HrGetInstance.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowInstanceDetails } from "../models/WorkflowInstanceDetails.js";
+
+type HrGetInstanceOptions = {
+  body?: never;
+  path: {
+    instance_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetInstanceQueryKey = ({
   path,
@@ -28,24 +33,24 @@ export const hrGetInstanceQueryKey = ({
     { url: "/api/v1/hr/workflows/instances/:instance_id", params: path },
   ] as const;
 
-type HrGetInstanceQueryKey = ReturnType<typeof hrGetInstanceQueryKey>;
+export type HrGetInstanceQueryKey = ReturnType<typeof hrGetInstanceQueryKey>;
 
 export function hrGetInstanceQueryOptions(
   { path }: HrGetInstanceOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetInstanceQueryKey({ path });
   return queryOptions<
-    HrGetInstanceStatus200,
+    WorkflowInstanceDetails,
     ResponseErrorConfig<
-      | HrGetInstanceStatus401
-      | HrGetInstanceStatus403
-      | HrGetInstanceStatus404
-      | HrGetInstanceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetInstanceStatus200,
+    WorkflowInstanceDetails,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function hrGetInstanceQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/workflows/instances/{instance_id}`
  * @description Return a workflow instance and its step instances. Requires workflow.instance.view permission.
  * @summary Get workflow instance details
- * {@link /api/v1/hr/workflows/instances/:instance_id}
  */
 export function useHrGetInstance<
-  TData = HrGetInstanceStatus200,
-  TQueryData = HrGetInstanceStatus200,
+  TData = WorkflowInstanceDetails,
+  TQueryData = WorkflowInstanceDetails,
   TQueryKey extends QueryKey = HrGetInstanceQueryKey,
 >(
   {
@@ -78,12 +83,9 @@ export function useHrGetInstance<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetInstanceStatus200,
+        WorkflowInstanceDetails,
         ResponseErrorConfig<
-          | HrGetInstanceStatus401
-          | HrGetInstanceStatus403
-          | HrGetInstanceStatus404
-          | HrGetInstanceStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -91,7 +93,16 @@ export function useHrGetInstance<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +122,9 @@ export function useHrGetInstance<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetInstanceStatus401
-      | HrGetInstanceStatus403
-      | HrGetInstanceStatus404
-      | HrGetInstanceStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

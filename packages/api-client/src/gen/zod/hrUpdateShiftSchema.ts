@@ -9,26 +9,39 @@ import { shiftCatalogPublicSchema } from "./shiftCatalogPublicSchema.js";
 import { shiftCatalogUpdateSchema } from "./shiftCatalogUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Code
+ */
 export const hrUpdateShiftPathCodeSchema = z.string();
 
+/**
+ * ShiftCatalogPublic
+ */
 export const hrUpdateShiftStatus200Schema = shiftCatalogPublicSchema;
 
-export const hrUpdateShiftStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateShiftStatus401Schema = apiErrorSchema;
 
-export const hrUpdateShiftStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateShiftStatus403Schema = apiErrorSchema;
 
-export const hrUpdateShiftStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateShiftStatus404Schema = apiErrorSchema;
 
-export const hrUpdateShiftStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrUpdateShiftStatus422Schema = validationErrorResponseSchema;
 
 export const hrUpdateShiftResponseSchema = hrUpdateShiftStatus200Schema;
 
@@ -39,8 +52,11 @@ export const hrUpdateShiftErrorSchema = z.union([
   hrUpdateShiftStatus422Schema,
 ]);
 
+/**
+ * ShiftCatalogUpdate
+ */
 export const hrUpdateShiftBodySchema = shiftCatalogUpdateSchema;
 
 export const hrUpdateShiftPathSchema = z.object({
-  code: z.string(),
+  code: hrUpdateShiftPathCodeSchema,
 });

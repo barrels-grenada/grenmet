@@ -5,8 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * TwoFactorDisableRequest
+ */
 export const twoFactorDisableRequestSchema = z.object({
-  code: z.union([z.string().min(6).max(64), z.null()]).optional(),
-  password: z.union([z.string().min(8).max(128), z.null()]).optional(),
-  email_code: z.union([z.string().max(16), z.null()]).optional(),
+  /**
+   * Code
+   */
+  code: z.union([z.string().min(6).max(64), z.null().nullable()]).optional(),
+  /**
+   * Password
+   */
+  password: z
+    .union([z.string().min(8).max(128), z.null().nullable()])
+    .optional(),
+  /**
+   * Email Code
+   */
+  email_code: z.union([z.string().max(16), z.null().nullable()]).optional(),
 });

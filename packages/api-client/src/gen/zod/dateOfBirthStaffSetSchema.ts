@@ -5,9 +5,17 @@
 
 import * as z from "zod";
 
-export const dateOfBirthStaffSetSchema = z
-  .object({
-    date_of_birth: z.iso.date(),
-    reason: z.string().min(3).max(500),
-  })
-  .describe("Staff set a date on someone's behalf (earlier date or re-add).");
+/**
+ * DateOfBirthStaffSet
+ * Staff set a date on someone's behalf (earlier date or re-add).
+ */
+export const dateOfBirthStaffSetSchema = z.object({
+  /**
+   * Date Of Birth
+   */
+  date_of_birth: z.iso.date(),
+  /**
+   * Reason
+   */
+  reason: z.string().min(3).max(500),
+});

@@ -8,36 +8,54 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 import { zoneUpdateSchema } from "./zoneUpdateSchema.js";
 
+/**
+ * Zone Id
+ */
 export const janitorialUpdateZonePathZoneIdSchema = z
   .int()
   .min(1)
   .max(2147483647);
 
+/**
+ * JanitorialZone
+ */
 export const janitorialUpdateZoneStatus200Schema = janitorialZoneSchema;
 
-export const janitorialUpdateZoneStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateZoneStatus401Schema = apiErrorSchema;
 
-export const janitorialUpdateZoneStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateZoneStatus403Schema = apiErrorSchema;
 
-export const janitorialUpdateZoneStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateZoneStatus404Schema = apiErrorSchema;
 
-export const janitorialUpdateZoneStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateZoneStatus409Schema = apiErrorSchema;
 
-export const janitorialUpdateZoneStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateZoneStatus422Schema = apiErrorSchema;
 
-export const janitorialUpdateZoneStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateZoneStatus503Schema = apiErrorSchema;
 
 export const janitorialUpdateZoneResponseSchema =
   janitorialUpdateZoneStatus200Schema;
@@ -51,8 +69,11 @@ export const janitorialUpdateZoneErrorSchema = z.union([
   janitorialUpdateZoneStatus503Schema,
 ]);
 
+/**
+ * ZoneUpdate
+ */
 export const janitorialUpdateZoneBodySchema = zoneUpdateSchema;
 
 export const janitorialUpdateZonePathSchema = z.object({
-  zone_id: z.int().min(1).max(2147483647),
+  zone_id: janitorialUpdateZonePathZoneIdSchema,
 });

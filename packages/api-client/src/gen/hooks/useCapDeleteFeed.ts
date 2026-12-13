@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capDeleteFeed } from "../clients/capDeleteFeed.js";
-import type {
-  CapDeleteFeedOptions,
-  CapDeleteFeedStatus204,
-  CapDeleteFeedStatus401,
-  CapDeleteFeedStatus403,
-  CapDeleteFeedStatus404,
-  CapDeleteFeedStatus422,
-} from "../models/CapDeleteFeed.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapDeleteFeedOptions = {
+  body?: never;
+  path: {
+    feed_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capDeleteFeedMutationKey = () =>
   [{ url: "/api/v1/cap/feeds/:feed_id" }] as const;
 
 export function capDeleteFeedMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capDeleteFeedMutationKey();
   return mutationOptions<
-    CapDeleteFeedStatus204,
+    unknown,
     ResponseErrorConfig<
-      | CapDeleteFeedStatus401
-      | CapDeleteFeedStatus403
-      | CapDeleteFeedStatus404
-      | CapDeleteFeedStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDeleteFeedOptions,
     TContext
@@ -48,25 +51,31 @@ export function capDeleteFeedMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/cap/feeds/{feed_id}`
  * @description Deletes an external CAP feed source and stops its scheduled ingestion. Needs `cap.feed.delete`.
  * @summary Delete an external CAP feed source
- * {@link /api/v1/cap/feeds/:feed_id}
  */
 export function useCapDeleteFeed<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapDeleteFeedStatus204,
+      unknown,
       ResponseErrorConfig<
-        | CapDeleteFeedStatus401
-        | CapDeleteFeedStatus403
-        | CapDeleteFeedStatus404
-        | CapDeleteFeedStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapDeleteFeedOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -77,24 +86,18 @@ export function useCapDeleteFeed<TContext>(
   const baseOptions = capDeleteFeedMutationOptions(
     config
   ) as UseMutationOptions<
-    CapDeleteFeedStatus204,
+    unknown,
     ResponseErrorConfig<
-      | CapDeleteFeedStatus401
-      | CapDeleteFeedStatus403
-      | CapDeleteFeedStatus404
-      | CapDeleteFeedStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDeleteFeedOptions,
     TContext
   >;
 
   return useMutation<
-    CapDeleteFeedStatus204,
+    unknown,
     ResponseErrorConfig<
-      | CapDeleteFeedStatus401
-      | CapDeleteFeedStatus403
-      | CapDeleteFeedStatus404
-      | CapDeleteFeedStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDeleteFeedOptions,
     TContext
@@ -106,12 +109,9 @@ export function useCapDeleteFeed<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapDeleteFeedStatus204,
+    unknown,
     ResponseErrorConfig<
-      | CapDeleteFeedStatus401
-      | CapDeleteFeedStatus403
-      | CapDeleteFeedStatus404
-      | CapDeleteFeedStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapDeleteFeedOptions,
     TContext

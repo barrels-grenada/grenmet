@@ -6,9 +6,17 @@
 import * as z from "zod";
 import { bookingWaitlistEntrySchema } from "./bookingWaitlistEntrySchema.js";
 
+/**
+ * BookingWaitlistList
+ */
 export const bookingWaitlistListSchema = z.object({
-  enabled: z
-    .boolean()
-    .describe("Whether the business takes waitlist requests."),
+  /**
+   * Enabled
+   * Whether the business takes waitlist requests.
+   */
+  enabled: z.boolean(),
+  /**
+   * Entries
+   */
   entries: z.array(bookingWaitlistEntrySchema),
 });

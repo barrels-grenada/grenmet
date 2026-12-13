@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppGoogleFinishOptions,
-  AuthAppGoogleFinishResponses,
-} from "../models/AuthAppGoogleFinish.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { GoogleFinish } from "../models/GoogleFinish.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppGoogleFinishResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/google/finish`
  * @description Exchange the challenge (plus an authenticator code if enabled) for an app-scoped session.
  * @summary Finish Google sign-in for an app
- * {@link /api/v1/auth/apps/:app/google/finish}
  */
 export function authAppGoogleFinish<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppGoogleFinishOptions, ThrowOnError>
+  options: Options<
+    {
+      body: GoogleFinish;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppGoogleFinishResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAppGoogleFinishResponses, ThrowOnError>>(
+    apiClient<AuthAppGoogleFinishResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/google/finish",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppGoogleFinishResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

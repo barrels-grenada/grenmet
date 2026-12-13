@@ -6,17 +6,42 @@
 import * as z from "zod";
 import { whyStepSchema } from "./whyStepSchema.js";
 
-export const investigationUpdateSchema = z
-  .object({
-    what_happened: z.union([z.string().max(10000), z.null()]).optional(),
-    unsafe_acts: z.union([z.string().max(10000), z.null()]).optional(),
-    unsafe_conditions: z.union([z.string().max(10000), z.null()]).optional(),
-    why_steps: z.union([z.array(whyStepSchema).max(5), z.null()]).optional(),
-    root_cause: z.union([z.string().max(10000), z.null()]).optional(),
-    contributing_factor_ids: z
-      .union([z.array(z.string()).max(50), z.null()])
-      .optional(),
-  })
-  .describe(
-    "Only the fields sent change. ``why_steps`` and ``contributing_factor_ids``\nreplace the whole list when sent. Only a draft changes."
-  );
+/**
+ * InvestigationUpdate
+ * Only the fields sent change. ``why_steps`` and ``contributing_factor_ids``
+ * replace the whole list when sent. Only a draft changes.
+ */
+export const investigationUpdateSchema = z.object({
+  /**
+   * What Happened
+   */
+  what_happened: z
+    .union([z.string().max(10000), z.null().nullable()])
+    .optional(),
+  /**
+   * Unsafe Acts
+   */
+  unsafe_acts: z.union([z.string().max(10000), z.null().nullable()]).optional(),
+  /**
+   * Unsafe Conditions
+   */
+  unsafe_conditions: z
+    .union([z.string().max(10000), z.null().nullable()])
+    .optional(),
+  /**
+   * Why Steps
+   */
+  why_steps: z
+    .union([z.array(whyStepSchema).max(5), z.null().nullable()])
+    .optional(),
+  /**
+   * Root Cause
+   */
+  root_cause: z.union([z.string().max(10000), z.null().nullable()]).optional(),
+  /**
+   * Contributing Factor Ids
+   */
+  contributing_factor_ids: z
+    .union([z.array(z.string()).max(50), z.null().nullable()])
+    .optional(),
+});

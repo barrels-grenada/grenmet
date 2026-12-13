@@ -8,7 +8,6 @@ export type BookingPublicReschedule = {
    * @description A new start time from the availability list.
    *
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
 };

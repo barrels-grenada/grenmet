@@ -5,24 +5,29 @@
 
 import * as z from "zod";
 
-export const bookingCustomerNotesSchema = z
-  .object({
-    customer_id: z.uuid(),
-    staff_notes: z
-      .union([z.string(), z.null()])
-      .describe(
-        "Plain text; render it as text with its line breaks, never as HTML."
-      ),
-    updated_at: z
-      .union([z.iso.datetime(), z.null()])
-      .describe("When the notes last changed; null when there are none."),
-    updated_by_name: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "Who last saved them, as their account names them; null when there are no notes, the last change was a merge, or that account has no name or was deleted."
-      ),
-  })
-  .describe(
-    "The business's private notes about one customer (#2054). Staff only: never\non a public page, an API-key read or an email."
-  );
+/**
+ * BookingCustomerNotes
+ * The business's private notes about one customer (#2054). Staff only: never
+ * on a public page, an API-key read or an email.
+ */
+export const bookingCustomerNotesSchema = z.object({
+  /**
+   * Customer Id
+   */
+  customer_id: z.uuid(),
+  /**
+   * Staff Notes
+   * Plain text; render it as text with its line breaks, never as HTML.
+   */
+  staff_notes: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Updated At
+   * When the notes last changed; null when there are none.
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Updated By Name
+   * Who last saved them, as their account names them; null when there are no notes, the last change was a merge, or that account has no name or was deleted.
+   */
+  updated_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+});

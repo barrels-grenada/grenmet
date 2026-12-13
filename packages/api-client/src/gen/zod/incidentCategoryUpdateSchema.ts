@@ -5,11 +5,25 @@
 
 import * as z from "zod";
 
-export const incidentCategoryUpdateSchema = z
-  .object({
-    name: z.union([z.string().min(1).max(80), z.null()]).optional(),
-    description: z.union([z.string().max(500), z.null()]).optional(),
-    manager_user_id: z.union([z.uuid(), z.null()]).optional(),
-    archived: z.union([z.boolean(), z.null()]).optional(),
-  })
-  .describe("Only the fields sent change.");
+/**
+ * IncidentCategoryUpdate
+ * Only the fields sent change.
+ */
+export const incidentCategoryUpdateSchema = z.object({
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(80), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Manager User Id
+   */
+  manager_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Archived
+   */
+  archived: z.union([z.boolean(), z.null().nullable()]).optional(),
+});

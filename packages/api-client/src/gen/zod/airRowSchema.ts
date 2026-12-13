@@ -5,16 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * AirRow
+ */
 export const airRowSchema = z.object({
+  /**
+   * Time
+   */
   time: z.iso.datetime(),
-  uv_index: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe(
-      "UV index averaged over the preceding 3-hour forecast step; the midday peak is higher"
-    ),
-  dust_aod_550: z
-    .union([z.number(), z.null()])
-    .optional()
-    .describe("Dust aerosol optical depth at 550 nm (unitless)"),
+  /**
+   * Uv Index
+   * UV index averaged over the preceding 3-hour forecast step; the midday peak is higher
+   */
+  uv_index: z.union([z.number(), z.null().nullable()]).optional(),
+  /**
+   * Dust Aod 550
+   * Dust aerosol optical depth at 550 nm (unitless)
+   */
+  dust_aod_550: z.union([z.number(), z.null().nullable()]).optional(),
 });

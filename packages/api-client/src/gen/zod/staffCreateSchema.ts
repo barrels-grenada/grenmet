@@ -6,9 +6,21 @@
 import * as z from "zod";
 import { janitorialStaffMemberPropertiesRoleEnumSchema } from "./janitorialStaffMemberPropertiesRoleEnumSchema.js";
 
+/**
+ * StaffCreate
+ */
 export const staffCreateSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Contractorid
+   */
   contractorId: z.uuid(),
   role: janitorialStaffMemberPropertiesRoleEnumSchema.optional(),
-  badgeNo: z.union([z.string().min(1).max(40), z.null()]).optional(),
+  /**
+   * Badgeno
+   */
+  badgeNo: z.union([z.string().min(1).max(40), z.null().nullable()]).optional(),
 });

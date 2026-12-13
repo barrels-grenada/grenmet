@@ -8,34 +8,54 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { probeReportSchema } from "./probeReportSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Authorization
+ */
 export const monitoringGetProbeHeaderAuthorizationSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
-export const monitoringGetProbeStatus200Schema = probeReportSchema.describe(
-  "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending`` or\n``email_outbox.dead_last_window``."
-);
+/**
+ * ProbeReport
+ * The uptime probe answer: a verdict and failing check names, nothing personal.
+ * Failing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,
+ * ``telemetry``, ``email_outbox.stale_pending`` or
+ * ``email_outbox.dead_last_window``.
+ */
+export const monitoringGetProbeStatus200Schema = probeReportSchema;
 
-export const monitoringGetProbeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const monitoringGetProbeStatus401Schema = apiErrorSchema;
 
-export const monitoringGetProbeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const monitoringGetProbeStatus404Schema = apiErrorSchema;
 
-export const monitoringGetProbeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const monitoringGetProbeStatus422Schema = validationErrorResponseSchema;
 
-export const monitoringGetProbeStatus429Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const monitoringGetProbeStatus429Schema = apiErrorSchema;
 
-export const monitoringGetProbeStatus503Schema = probeReportSchema.describe(
-  "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending`` or\n``email_outbox.dead_last_window``."
-);
+/**
+ * ProbeReport
+ * The uptime probe answer: a verdict and failing check names, nothing personal.
+ * Failing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,
+ * ``telemetry``, ``email_outbox.stale_pending`` or
+ * ``email_outbox.dead_last_window``.
+ */
+export const monitoringGetProbeStatus503Schema = probeReportSchema;
 
 export const monitoringGetProbeResponseSchema =
   monitoringGetProbeStatus200Schema;
@@ -49,5 +69,5 @@ export const monitoringGetProbeErrorSchema = z.union([
 ]);
 
 export const monitoringGetProbeHeadersSchema = z.object({
-  authorization: z.union([z.string(), z.null()]).optional(),
+  authorization: monitoringGetProbeHeaderAuthorizationSchema,
 });

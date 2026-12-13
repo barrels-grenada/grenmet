@@ -6,12 +6,16 @@
 import * as z from "zod";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Capgetalertsgeojson
+ */
 export const capGetAlertsGeojsonStatus200Schema = z.unknown();
 
-export const capGetAlertsGeojsonStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const capGetAlertsGeojsonStatus422Schema = validationErrorResponseSchema;
 
 export const capGetAlertsGeojsonResponseSchema =
   capGetAlertsGeojsonStatus200Schema;

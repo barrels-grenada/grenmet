@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * ProvisionalHolidaysRequest
+ */
 export const provisionalHolidaysRequestSchema = z.object({
+  /**
+   * Year
+   */
   year: z.int(),
 });

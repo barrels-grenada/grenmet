@@ -5,7 +5,6 @@
 
 /**
  * @description Points and action count from one Barrels app (zero when nothing happened).
- * @type object
  */
 export type RewardsSummaryAppPublic = {
   key: string;

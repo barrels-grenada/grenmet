@@ -11,33 +11,33 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSecondStepOptions } from "../clients/authSecondStepOptions.js";
-import type {
-  AuthSecondStepOptionsStatus200,
-  AuthSecondStepOptionsStatus401,
-  AuthSecondStepOptionsStatus403,
-  AuthSecondStepOptionsStatus404,
-  AuthSecondStepOptionsStatus409,
-  AuthSecondStepOptionsStatus422,
-  AuthSecondStepOptionsStatus429,
-} from "../models/AuthSecondStepOptions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyOptionsPublic } from "../models/PasskeyOptionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSecondStepOptionsStatus429 = ApiError | ErrorMessage;
 
 export const authSecondStepOptionsMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/second-step/options" }] as const;
 
 export function authSecondStepOptionsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authSecondStepOptionsMutationKey();
   return mutationOptions<
-    AuthSecondStepOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthSecondStepOptionsStatus401
-      | AuthSecondStepOptionsStatus403
-      | AuthSecondStepOptionsStatus404
-      | AuthSecondStepOptionsStatus409
-      | AuthSecondStepOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepOptionsStatus429
     >,
     undefined,
@@ -51,27 +51,36 @@ export function authSecondStepOptionsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/second-step/options`
  * @description For privileged staff who are not superusers, on an account session opened by an emailed code, Google or a password that has not passed two-step. Returns the options for navigator.credentials.get (user verification required, only this person's passkeys) and a ceremony token bound to this person and session. 429 while the account is locked by repeated wrong answers (the budget of authenticator codes).
  * @summary Start the passkey second step
- * {@link /api/v1/auth/passkeys/second-step/options}
  */
 export function useAuthSecondStepOptions<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthSecondStepOptionsStatus200,
+      PasskeyOptionsPublic,
       ResponseErrorConfig<
-        | AuthSecondStepOptionsStatus401
-        | AuthSecondStepOptionsStatus403
-        | AuthSecondStepOptionsStatus404
-        | AuthSecondStepOptionsStatus409
-        | AuthSecondStepOptionsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthSecondStepOptionsStatus429
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,13 +92,13 @@ export function useAuthSecondStepOptions<TContext>(
   const baseOptions = authSecondStepOptionsMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthSecondStepOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthSecondStepOptionsStatus401
-      | AuthSecondStepOptionsStatus403
-      | AuthSecondStepOptionsStatus404
-      | AuthSecondStepOptionsStatus409
-      | AuthSecondStepOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepOptionsStatus429
     >,
     undefined,
@@ -97,13 +106,13 @@ export function useAuthSecondStepOptions<TContext>(
   >;
 
   return useMutation<
-    AuthSecondStepOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthSecondStepOptionsStatus401
-      | AuthSecondStepOptionsStatus403
-      | AuthSecondStepOptionsStatus404
-      | AuthSecondStepOptionsStatus409
-      | AuthSecondStepOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepOptionsStatus429
     >,
     undefined,
@@ -116,13 +125,13 @@ export function useAuthSecondStepOptions<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthSecondStepOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthSecondStepOptionsStatus401
-      | AuthSecondStepOptionsStatus403
-      | AuthSecondStepOptionsStatus404
-      | AuthSecondStepOptionsStatus409
-      | AuthSecondStepOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthSecondStepOptionsStatus429
     >,
     undefined,

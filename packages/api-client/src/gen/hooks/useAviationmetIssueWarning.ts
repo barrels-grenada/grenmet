@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { aviationmetIssueWarning } from "../clients/aviationmetIssueWarning.js";
-import type {
-  AviationmetIssueWarningOptions,
-  AviationmetIssueWarningStatus200,
-  AviationmetIssueWarningStatus400,
-  AviationmetIssueWarningStatus401,
-  AviationmetIssueWarningStatus403,
-  AviationmetIssueWarningStatus404,
-  AviationmetIssueWarningStatus409,
-  AviationmetIssueWarningStatus422,
-} from "../models/AviationmetIssueWarning.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WarningDetail } from "../models/WarningDetail.js";
+
+type AviationmetIssueWarningOptions = {
+  body?: never;
+  path: {
+    warning_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const aviationmetIssueWarningMutationKey = () =>
   [{ url: "/api/v1/aviationmet/org/warnings/:warning_id/issue" }] as const;
 
 export function aviationmetIssueWarningMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = aviationmetIssueWarningMutationKey();
   return mutationOptions<
-    AviationmetIssueWarningStatus200,
+    WarningDetail,
     ResponseErrorConfig<
-      | AviationmetIssueWarningStatus400
-      | AviationmetIssueWarningStatus401
-      | AviationmetIssueWarningStatus403
-      | AviationmetIssueWarningStatus404
-      | AviationmetIssueWarningStatus409
-      | AviationmetIssueWarningStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetIssueWarningOptions,
     TContext
@@ -57,27 +64,36 @@ export function aviationmetIssueWarningMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/aviationmet/org/warnings/{warning_id}/issue`
  * @description Needs a check by a different person (403 when the issuer is the checker). Writes one transmission-log row and one outbox event.
  * @summary Issue a checked warning
- * {@link /api/v1/aviationmet/org/warnings/:warning_id/issue}
  */
 export function useAviationmetIssueWarning<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AviationmetIssueWarningStatus200,
+      WarningDetail,
       ResponseErrorConfig<
-        | AviationmetIssueWarningStatus400
-        | AviationmetIssueWarningStatus401
-        | AviationmetIssueWarningStatus403
-        | AviationmetIssueWarningStatus404
-        | AviationmetIssueWarningStatus409
-        | AviationmetIssueWarningStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       AviationmetIssueWarningOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useAviationmetIssueWarning<TContext>(
   const baseOptions = aviationmetIssueWarningMutationOptions(
     config
   ) as UseMutationOptions<
-    AviationmetIssueWarningStatus200,
+    WarningDetail,
     ResponseErrorConfig<
-      | AviationmetIssueWarningStatus400
-      | AviationmetIssueWarningStatus401
-      | AviationmetIssueWarningStatus403
-      | AviationmetIssueWarningStatus404
-      | AviationmetIssueWarningStatus409
-      | AviationmetIssueWarningStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetIssueWarningOptions,
     TContext
   >;
 
   return useMutation<
-    AviationmetIssueWarningStatus200,
+    WarningDetail,
     ResponseErrorConfig<
-      | AviationmetIssueWarningStatus400
-      | AviationmetIssueWarningStatus401
-      | AviationmetIssueWarningStatus403
-      | AviationmetIssueWarningStatus404
-      | AviationmetIssueWarningStatus409
-      | AviationmetIssueWarningStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetIssueWarningOptions,
     TContext
@@ -122,14 +138,14 @@ export function useAviationmetIssueWarning<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AviationmetIssueWarningStatus200,
+    WarningDetail,
     ResponseErrorConfig<
-      | AviationmetIssueWarningStatus400
-      | AviationmetIssueWarningStatus401
-      | AviationmetIssueWarningStatus403
-      | AviationmetIssueWarningStatus404
-      | AviationmetIssueWarningStatus409
-      | AviationmetIssueWarningStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetIssueWarningOptions,
     TContext

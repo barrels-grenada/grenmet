@@ -11,16 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrConfirmMyDeduction } from "../clients/hrConfirmMyDeduction.js";
-import type {
-  HrConfirmMyDeductionOptions,
-  HrConfirmMyDeductionStatus200,
-  HrConfirmMyDeductionStatus400,
-  HrConfirmMyDeductionStatus401,
-  HrConfirmMyDeductionStatus403,
-  HrConfirmMyDeductionStatus404,
-  HrConfirmMyDeductionStatus409,
-  HrConfirmMyDeductionStatus422,
-} from "../models/HrConfirmMyDeduction.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MyDeductionsPublic } from "../models/MyDeductionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrConfirmMyDeductionOptions = {
+  body?: never;
+  path: {
+    deduction_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrConfirmMyDeductionMutationKey = () =>
   [
@@ -29,19 +31,22 @@ export const hrConfirmMyDeductionMutationKey = () =>
 
 export function hrConfirmMyDeductionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrConfirmMyDeductionMutationKey();
   return mutationOptions<
-    HrConfirmMyDeductionStatus200,
+    MyDeductionsPublic,
     ResponseErrorConfig<
-      | HrConfirmMyDeductionStatus400
-      | HrConfirmMyDeductionStatus401
-      | HrConfirmMyDeductionStatus403
-      | HrConfirmMyDeductionStatus404
-      | HrConfirmMyDeductionStatus409
-      | HrConfirmMyDeductionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrConfirmMyDeductionOptions,
     TContext
@@ -58,27 +63,36 @@ export function hrConfirmMyDeductionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/me/deductions/{deduction_id}/confirmation`
  * @description The employee confirms a deduction whose signed authorisation HR has recorded; it is not deducted before this. Needs hr.payroll.read.self.
  * @summary Confirm a deduction set up for me
- * {@link /api/v1/hr/payroll/me/deductions/:deduction_id/confirmation}
  */
 export function useHrConfirmMyDeduction<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrConfirmMyDeductionStatus200,
+      MyDeductionsPublic,
       ResponseErrorConfig<
-        | HrConfirmMyDeductionStatus400
-        | HrConfirmMyDeductionStatus401
-        | HrConfirmMyDeductionStatus403
-        | HrConfirmMyDeductionStatus404
-        | HrConfirmMyDeductionStatus409
-        | HrConfirmMyDeductionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrConfirmMyDeductionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +104,28 @@ export function useHrConfirmMyDeduction<TContext>(
   const baseOptions = hrConfirmMyDeductionMutationOptions(
     config
   ) as UseMutationOptions<
-    HrConfirmMyDeductionStatus200,
+    MyDeductionsPublic,
     ResponseErrorConfig<
-      | HrConfirmMyDeductionStatus400
-      | HrConfirmMyDeductionStatus401
-      | HrConfirmMyDeductionStatus403
-      | HrConfirmMyDeductionStatus404
-      | HrConfirmMyDeductionStatus409
-      | HrConfirmMyDeductionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrConfirmMyDeductionOptions,
     TContext
   >;
 
   return useMutation<
-    HrConfirmMyDeductionStatus200,
+    MyDeductionsPublic,
     ResponseErrorConfig<
-      | HrConfirmMyDeductionStatus400
-      | HrConfirmMyDeductionStatus401
-      | HrConfirmMyDeductionStatus403
-      | HrConfirmMyDeductionStatus404
-      | HrConfirmMyDeductionStatus409
-      | HrConfirmMyDeductionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrConfirmMyDeductionOptions,
     TContext
@@ -123,14 +137,14 @@ export function useHrConfirmMyDeduction<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrConfirmMyDeductionStatus200,
+    MyDeductionsPublic,
     ResponseErrorConfig<
-      | HrConfirmMyDeductionStatus400
-      | HrConfirmMyDeductionStatus401
-      | HrConfirmMyDeductionStatus403
-      | HrConfirmMyDeductionStatus404
-      | HrConfirmMyDeductionStatus409
-      | HrConfirmMyDeductionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrConfirmMyDeductionOptions,
     TContext

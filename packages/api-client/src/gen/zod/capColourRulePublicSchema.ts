@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { capSeveritySchema } from "./capSeveritySchema.js";
 
+/**
+ * CapColourRulePublic
+ */
 export const capColourRulePublicSchema = z.object({
+  /**
+   * Key
+   */
   key: z.string(),
+  /**
+   * Label
+   */
   label: z.string(),
+  /**
+   * Awareness Code
+   */
   awareness_code: z.int(),
+  /**
+   * CapSeverity
+   */
   severity: capSeveritySchema,
 });

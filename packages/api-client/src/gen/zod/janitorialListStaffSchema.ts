@@ -8,24 +8,34 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialStaffListSchema } from "./janitorialStaffListSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * JanitorialStaffList
+ */
 export const janitorialListStaffStatus200Schema = janitorialStaffListSchema;
 
-export const janitorialListStaffStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListStaffStatus401Schema = apiErrorSchema;
 
-export const janitorialListStaffStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListStaffStatus403Schema = apiErrorSchema;
 
-export const janitorialListStaffStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const janitorialListStaffStatus422Schema = validationErrorResponseSchema;
 
-export const janitorialListStaffStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialListStaffStatus503Schema = apiErrorSchema;
 
 export const janitorialListStaffResponseSchema =
   janitorialListStaffStatus200Schema;

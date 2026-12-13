@@ -8,33 +8,49 @@ import { accessStatusPublicSchema } from "./accessStatusPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for (active member).
+ */
 export const modelsGetAccessStatusHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe("Id of the organisation the request acts for (active member).");
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * AccessStatusPublic
+ */
 export const modelsGetAccessStatusStatus200Schema = accessStatusPublicSchema;
 
-export const modelsGetAccessStatusStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetAccessStatusStatus400Schema = apiErrorSchema;
 
-export const modelsGetAccessStatusStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetAccessStatusStatus401Schema = apiErrorSchema;
 
-export const modelsGetAccessStatusStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetAccessStatusStatus403Schema = apiErrorSchema;
 
-export const modelsGetAccessStatusStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const modelsGetAccessStatusStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const modelsGetAccessStatusStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const modelsGetAccessStatusResponseSchema =
   modelsGetAccessStatusStatus200Schema;
@@ -48,8 +64,6 @@ export const modelsGetAccessStatusErrorSchema = z.union([
 ]);
 
 export const modelsGetAccessStatusHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("Id of the organisation the request acts for (active member)."),
+  "X-Barrels-Organisation":
+    modelsGetAccessStatusHeaderXBarrelsOrganisationSchema,
 });

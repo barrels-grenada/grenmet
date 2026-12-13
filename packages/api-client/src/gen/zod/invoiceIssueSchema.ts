@@ -5,9 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * InvoiceIssue
+ */
 export const invoiceIssueSchema = z.object({
-  issue_date: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("Defaults to today in Grenada (UTC-4)"),
+  /**
+   * Issue Date
+   * Defaults to today in Grenada (UTC-4)
+   */
+  issue_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
 });

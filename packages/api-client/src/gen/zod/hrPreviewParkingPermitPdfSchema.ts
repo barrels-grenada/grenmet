@@ -9,19 +9,40 @@ import { parkingPermitCreateSchema } from "./parkingPermitCreateSchema.js";
 
 export const hrPreviewParkingPermitPdfStatus200Schema = z.instanceof(Blob);
 
-export const hrPreviewParkingPermitPdfStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewParkingPermitPdfStatus400Schema = apiErrorSchema;
 
-export const hrPreviewParkingPermitPdfStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewParkingPermitPdfStatus401Schema = apiErrorSchema;
 
-export const hrPreviewParkingPermitPdfStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPreviewParkingPermitPdfStatus403Schema = apiErrorSchema;
 
 export const hrPreviewParkingPermitPdfStatus422Schema = z.unknown();
+
+export const hrPreviewParkingPermitPdfStatus200HeadersSchema = z.object({
+  /**
+   * Always `private, no-store`.
+   */
+  "Cache-Control": z.string().optional(),
+  /**
+   * RFC 6266 `filename` and `filename*` for download and print.
+   */
+  "Content-Disposition": z.string().optional(),
+  /**
+   * Always `nosniff`.
+   */
+  "X-Content-Type-Options": z.string().optional(),
+});
 
 export const hrPreviewParkingPermitPdfResponseSchema =
   hrPreviewParkingPermitPdfStatus200Schema;
@@ -33,4 +54,7 @@ export const hrPreviewParkingPermitPdfErrorSchema = z.union([
   hrPreviewParkingPermitPdfStatus422Schema,
 ]);
 
+/**
+ * ParkingPermitCreate
+ */
 export const hrPreviewParkingPermitPdfBodySchema = parkingPermitCreateSchema;

@@ -10,35 +10,54 @@ import { rosterPublishRequestSchema } from "./rosterPublishRequestSchema.js";
 import { rosterRuleWarningsErrorPublicSchema } from "./rosterRuleWarningsErrorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Period Id
+ */
 export const hrPublishPeriodPathPeriodIdSchema = z.uuid();
 
+/**
+ * RosterPeriodPublic
+ */
 export const hrPublishPeriodStatus200Schema = rosterPeriodPublicSchema;
 
-export const hrPublishPeriodStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPublishPeriodStatus400Schema = apiErrorSchema;
 
-export const hrPublishPeriodStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPublishPeriodStatus401Schema = apiErrorSchema;
 
-export const hrPublishPeriodStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPublishPeriodStatus403Schema = apiErrorSchema;
 
-export const hrPublishPeriodStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrPublishPeriodStatus404Schema = apiErrorSchema;
 
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
 export const hrPublishPeriodStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+  rosterRuleWarningsErrorPublicSchema;
 
-export const hrPublishPeriodStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrPublishPeriodStatus422Schema = validationErrorResponseSchema;
 
 export const hrPublishPeriodResponseSchema = hrPublishPeriodStatus200Schema;
 
@@ -51,10 +70,13 @@ export const hrPublishPeriodErrorSchema = z.union([
   hrPublishPeriodStatus422Schema,
 ]);
 
+/**
+ * RosterPublishRequest
+ */
 export const hrPublishPeriodBodySchema = rosterPublishRequestSchema
   .optional()
   .default({});
 
 export const hrPublishPeriodPathSchema = z.object({
-  period_id: z.uuid(),
+  period_id: hrPublishPeriodPathPeriodIdSchema,
 });

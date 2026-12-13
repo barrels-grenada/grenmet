@@ -9,41 +9,30 @@ import type { WorkflowStatus } from "./WorkflowStatus.js";
 
 export type AttendanceShiftPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   roster_assignment_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   employee_name: string;
   department_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   shift_date: string;
   shift_code: string;
   /**
    * @default 'SCHEDULED'
-   * @type string | undefined
    */
   availability?: RosterAvailability;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   scheduled_start: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   scheduled_end: string;
   attendance_id?: string | null;
@@ -51,14 +40,12 @@ export type AttendanceShiftPublic = {
   departed_at?: string | null;
   /**
    * @default 0
-   * @type integer | undefined
    */
   break_minutes?: number;
   actual_hours?: string | null;
   elapsed_hours?: string | null;
   /**
    * @default 0
-   * @type integer | undefined
    */
   revision?: number;
   notes?: string | null;
@@ -68,7 +55,6 @@ export type AttendanceShiftPublic = {
   reviewed_at?: string | null;
   /**
    * @description Overtime hours by rate multiplier (hours only, no pay).
-   * @type array | undefined
    */
   overtime_bands?: OvertimeBandPublic[];
 };

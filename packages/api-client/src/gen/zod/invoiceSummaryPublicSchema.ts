@@ -6,18 +6,60 @@
 import * as z from "zod";
 import { invoiceStatusSchema } from "./invoiceStatusSchema.js";
 
+/**
+ * InvoiceSummaryPublic
+ */
 export const invoiceSummaryPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
-  number: z.union([z.string(), z.null()]),
+  /**
+   * Number
+   */
+  number: z.union([z.string(), z.null().nullable()]),
+  /**
+   * InvoiceStatus
+   */
   status: invoiceStatusSchema,
+  /**
+   * Customer Id
+   */
   customer_id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Customer Name
+   */
   customer_name: z.string(),
-  issue_date: z.union([z.iso.date(), z.null()]),
-  due_date: z.union([z.iso.date(), z.null()]),
+  /**
+   * Issue Date
+   */
+  issue_date: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Due Date
+   */
+  due_date: z.union([z.iso.date(), z.null().nullable()]),
+  /**
+   * Currency
+   */
   currency: z.string(),
+  /**
+   * Total Minor
+   */
   total_minor: z.int(),
+  /**
+   * Paid Minor
+   */
   paid_minor: z.int(),
+  /**
+   * Outstanding Minor
+   */
   outstanding_minor: z.int(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

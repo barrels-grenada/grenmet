@@ -5,10 +5,18 @@
 
 import * as z from "zod";
 
+/**
+ * VapidPublicKey
+ */
 export const vapidPublicKeySchema = z.object({
-  enabled: z.boolean().describe("False when browser push is not configured."),
-  public_key: z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe("applicationServerKey for pushManager.subscribe."),
+  /**
+   * Enabled
+   * False when browser push is not configured.
+   */
+  enabled: z.boolean(),
+  /**
+   * Public Key
+   * applicationServerKey for pushManager.subscribe.
+   */
+  public_key: z.union([z.string(), z.null().nullable()]).optional(),
 });

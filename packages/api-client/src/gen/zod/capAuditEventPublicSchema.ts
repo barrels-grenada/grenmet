@@ -5,14 +5,44 @@
 
 import * as z from "zod";
 
+/**
+ * CapAuditEventPublic
+ */
 export const capAuditEventPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
-  alert_id: z.union([z.uuid(), z.null()]).optional(),
-  actor_user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Alert Id
+   */
+  alert_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Actor User Id
+   */
+  actor_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Action
+   */
   action: z.string(),
-  previous_state: z.union([z.string(), z.null()]).optional(),
-  next_state: z.union([z.string(), z.null()]).optional(),
-  note: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Previous State
+   */
+  previous_state: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Next State
+   */
+  next_state: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Payload
+   */
   payload: z.looseObject({}).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

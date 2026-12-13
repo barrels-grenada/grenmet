@@ -8,21 +8,18 @@ import type { BookingSignupCreatePropertiesTemplateAnyOfEnum } from "./BookingSi
 
 /**
  * @description A business signs itself up (ADR-0066): it starts closed and unlisted, on a trial.
- * @type object
  */
 export type BookingSignupCreate = {
   /**
    * @description The business name, as its customers know it.
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @description The fixed business types a home page visitor filters by (owner request
    * 24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is
    * separate and unchanged.
-   * @type string
    */
   business_type: BookingBusinessType;
   /**

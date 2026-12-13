@@ -8,29 +8,44 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { merchantAccountListPublicSchema } from "./merchantAccountListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const paymentsListMerchantAccountsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * MerchantAccountListPublic
+ */
 export const paymentsListMerchantAccountsStatus200Schema =
   merchantAccountListPublicSchema;
 
-export const paymentsListMerchantAccountsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsListMerchantAccountsStatus400Schema = apiErrorSchema;
 
-export const paymentsListMerchantAccountsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsListMerchantAccountsStatus401Schema = apiErrorSchema;
 
-export const paymentsListMerchantAccountsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsListMerchantAccountsStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsListMerchantAccountsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsListMerchantAccountsResponseSchema =
   paymentsListMerchantAccountsStatus200Schema;
@@ -43,10 +58,6 @@ export const paymentsListMerchantAccountsErrorSchema = z.union([
 ]);
 
 export const paymentsListMerchantAccountsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    paymentsListMerchantAccountsHeaderXBarrelsOrganisationSchema,
 });

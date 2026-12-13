@@ -6,32 +6,26 @@
 /**
  * @description An external ICS calendar for one provider. ``url`` is a secret: it is stored
  * as given and never returned in full.
- * @type object
  */
 export type ExternalCalendarFeedCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   /**
    * @description The https address of the provider's calendar (ICS). Treated as a secret.
    * @minLength 8
    * @maxLength 2048
-   * @type string
    */
   url: string;
   /**
    * @default true
-   * @type boolean | undefined
    */
   enabled?: boolean;
   /**
    * @minimum 15
    * @maximum 1440
    * @default 60
-   * @type integer | undefined
    */
   stale_after_minutes?: number;
 };

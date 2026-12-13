@@ -11,35 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialListMyProblems } from "../clients/janitorialListMyProblems.js";
-import type {
-  JanitorialListMyProblemsStatus200,
-  JanitorialListMyProblemsStatus401,
-  JanitorialListMyProblemsStatus403,
-  JanitorialListMyProblemsStatus422,
-  JanitorialListMyProblemsStatus503,
-} from "../models/JanitorialListMyProblems.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerProblem } from "../models/CleanerProblem.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialListMyProblemsStatus200 = CleanerProblem[];
 
 export const janitorialListMyProblemsQueryKey = () =>
   [{ url: "/api/v1/janitorial/me/problems" }] as const;
 
-type JanitorialListMyProblemsQueryKey = ReturnType<
+export type JanitorialListMyProblemsQueryKey = ReturnType<
   typeof janitorialListMyProblemsQueryKey
 >;
 
 export function janitorialListMyProblemsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialListMyProblemsQueryKey();
   return queryOptions<
     JanitorialListMyProblemsStatus200,
     ResponseErrorConfig<
-      | JanitorialListMyProblemsStatus401
-      | JanitorialListMyProblemsStatus403
-      | JanitorialListMyProblemsStatus422
-      | JanitorialListMyProblemsStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     JanitorialListMyProblemsStatus200,
     typeof queryKey
@@ -56,9 +55,9 @@ export function janitorialListMyProblemsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/me/problems`
  * @description Returns the signed-in cleaner's own latest 50 problem reports, newest first. Each photo shows its id and when it was added; the cleaner cannot open the image (the contractor's organisation and building supervisors can).
  * @summary List my problem reports
- * {@link /api/v1/janitorial/me/problems}
  */
 export function useJanitorialListMyProblems<
   TData = JanitorialListMyProblemsStatus200,
@@ -70,10 +69,7 @@ export function useJanitorialListMyProblems<
       QueryObserverOptions<
         JanitorialListMyProblemsStatus200,
         ResponseErrorConfig<
-          | JanitorialListMyProblemsStatus401
-          | JanitorialListMyProblemsStatus403
-          | JanitorialListMyProblemsStatus422
-          | JanitorialListMyProblemsStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -81,7 +77,16 @@ export function useJanitorialListMyProblems<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +105,9 @@ export function useJanitorialListMyProblems<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | JanitorialListMyProblemsStatus401
-      | JanitorialListMyProblemsStatus403
-      | JanitorialListMyProblemsStatus422
-      | JanitorialListMyProblemsStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

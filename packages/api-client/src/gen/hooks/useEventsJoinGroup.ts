@@ -11,31 +11,38 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsJoinGroup } from "../clients/eventsJoinGroup.js";
-import type {
-  EventsJoinGroupOptions,
-  EventsJoinGroupStatus200,
-  EventsJoinGroupStatus401,
-  EventsJoinGroupStatus404,
-  EventsJoinGroupStatus422,
-  EventsJoinGroupStatus429,
-} from "../models/EventsJoinGroup.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsJoinGroupStatus429 = ApiError | ErrorMessage;
+
+type EventsJoinGroupOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsJoinGroupMutationKey = () =>
   [{ url: "/api/v1/events/groups/:slug/membership" }] as const;
 
 export function eventsJoinGroupMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsJoinGroupMutationKey();
   return mutationOptions<
-    EventsJoinGroupStatus200,
+    Message,
     ResponseErrorConfig<
-      | EventsJoinGroupStatus401
-      | EventsJoinGroupStatus404
-      | EventsJoinGroupStatus422
-      | EventsJoinGroupStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsJoinGroupStatus429
     >,
     EventsJoinGroupOptions,
     TContext
@@ -48,25 +55,31 @@ export function eventsJoinGroupMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/events/groups/{slug}/membership`
  * @description Join an open group, or request to join an approval group.
  * @summary Join a group
- * {@link /api/v1/events/groups/:slug/membership}
  */
 export function useEventsJoinGroup<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsJoinGroupStatus200,
+      Message,
       ResponseErrorConfig<
-        | EventsJoinGroupStatus401
-        | EventsJoinGroupStatus404
-        | EventsJoinGroupStatus422
-        | EventsJoinGroupStatus429
+        ApiError | ApiError | ValidationErrorResponse | EventsJoinGroupStatus429
       >,
       EventsJoinGroupOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -78,24 +91,18 @@ export function useEventsJoinGroup<TContext>(
   const baseOptions = eventsJoinGroupMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsJoinGroupStatus200,
+    Message,
     ResponseErrorConfig<
-      | EventsJoinGroupStatus401
-      | EventsJoinGroupStatus404
-      | EventsJoinGroupStatus422
-      | EventsJoinGroupStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsJoinGroupStatus429
     >,
     EventsJoinGroupOptions,
     TContext
   >;
 
   return useMutation<
-    EventsJoinGroupStatus200,
+    Message,
     ResponseErrorConfig<
-      | EventsJoinGroupStatus401
-      | EventsJoinGroupStatus404
-      | EventsJoinGroupStatus422
-      | EventsJoinGroupStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsJoinGroupStatus429
     >,
     EventsJoinGroupOptions,
     TContext
@@ -107,12 +114,9 @@ export function useEventsJoinGroup<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsJoinGroupStatus200,
+    Message,
     ResponseErrorConfig<
-      | EventsJoinGroupStatus401
-      | EventsJoinGroupStatus404
-      | EventsJoinGroupStatus422
-      | EventsJoinGroupStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsJoinGroupStatus429
     >,
     EventsJoinGroupOptions,
     TContext

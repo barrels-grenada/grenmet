@@ -4,29 +4,71 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsListListingsOptions,
-  EventsListListingsResponses,
-} from "../models/EventsListListings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EventCategoryNodePropertiesAppliesToItemsEnum } from "../models/EventCategoryNodePropertiesAppliesToItemsEnum.js";
+import type { EventsListListingsParametersSchemaAnyOfEnum } from "../models/EventsListListingsParametersSchemaAnyOfEnum.js";
+import type { EventsListListingsParametersSchemaAnyOfEnum2 } from "../models/EventsListListingsParametersSchemaAnyOfEnum2.js";
+import type { GroupDetailPropertiesCategoryEnum } from "../models/GroupDetailPropertiesCategoryEnum.js";
+import type { GroupDetailPropertiesParishEnum } from "../models/GroupDetailPropertiesParishEnum.js";
+import type { ListingCardList } from "../models/ListingCardList.js";
+import type { ListingCardPropertiesBookingModeEnum } from "../models/ListingCardPropertiesBookingModeEnum.js";
+import type { ListingCardPropertiesPricingTypeEnum } from "../models/ListingCardPropertiesPricingTypeEnum.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsListListingsResponses = {
+  "200": ListingCardList;
+  "401": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/listings`
  * @description Published public events, soonest first, filtered by Grenada-calendar window, category, parish, price, tag or text; and by catalogue type, category and subcategory slug, pricing type, access (public only: private listings are never listed) and booking mode.
  * @summary List upcoming events
- * {@link /api/v1/events/listings}
  */
 export function eventsListListings<ThrowOnError extends boolean = true>(
-  options: Options<EventsListListingsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        when?: EventsListListingsParametersSchemaAnyOfEnum | null;
+        category?: GroupDetailPropertiesCategoryEnum | null;
+        parish?: GroupDetailPropertiesParishEnum | null;
+        price?: EventsListListingsParametersSchemaAnyOfEnum2 | null;
+        type?: EventCategoryNodePropertiesAppliesToItemsEnum | null;
+        category_slug?: string | null;
+        subcategory_slug?: string | null;
+        pricing?: ListingCardPropertiesPricingTypeEnum | null;
+        access?: "public" | null;
+        booking_mode?: ListingCardPropertiesBookingModeEnum | null;
+        tag?: string | null;
+        q?: string | null;
+        organiser?: string | null;
+        include_past?: boolean;
+        limit?: number;
+        offset?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EventsListListingsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsListListingsResponses, ThrowOnError>>(
+    apiClient<EventsListListingsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/listings",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsListListingsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

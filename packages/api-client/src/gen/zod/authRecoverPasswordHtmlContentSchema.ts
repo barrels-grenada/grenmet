@@ -6,23 +6,28 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { emailRequestSchema } from "./emailRequestSchema.js";
-import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const authRecoverPasswordHtmlContentStatus200Schema = z.string();
 
-export const authRecoverPasswordHtmlContentStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRecoverPasswordHtmlContentStatus401Schema = apiErrorSchema;
 
-export const authRecoverPasswordHtmlContentStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRecoverPasswordHtmlContentStatus403Schema = apiErrorSchema;
 
-export const authRecoverPasswordHtmlContentStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRecoverPasswordHtmlContentStatus404Schema = apiErrorSchema;
 
-export const authRecoverPasswordHtmlContentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+export const authRecoverPasswordHtmlContentStatus422Schema = z.string();
 
 export const authRecoverPasswordHtmlContentResponseSchema =
   authRecoverPasswordHtmlContentStatus200Schema;
@@ -34,4 +39,7 @@ export const authRecoverPasswordHtmlContentErrorSchema = z.union([
   authRecoverPasswordHtmlContentStatus422Schema,
 ]);
 
+/**
+ * EmailRequest
+ */
 export const authRecoverPasswordHtmlContentBodySchema = emailRequestSchema;

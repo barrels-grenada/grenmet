@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxwatchPropose } from "../clients/wxwatchPropose.js";
-import type {
-  WxwatchProposeOptions,
-  WxwatchProposeStatus200,
-  WxwatchProposeStatus401,
-  WxwatchProposeStatus403,
-  WxwatchProposeStatus404,
-  WxwatchProposeStatus422,
-  WxwatchProposeStatus503,
-} from "../models/WxwatchPropose.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcPrefill } from "../models/NhcPrefill.js";
+import type { NhcPrefillRequest } from "../models/NhcPrefillRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchProposeOptions = {
+  body: NhcPrefillRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxwatchProposeMutationKey = () =>
   [{ url: "/api/v1/wxwatch/nhc/prefill" }] as const;
 
 export function wxwatchProposeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxwatchProposeMutationKey();
   return mutationOptions<
-    WxwatchProposeStatus200,
+    NhcPrefill,
     ResponseErrorConfig<
-      | WxwatchProposeStatus401
-      | WxwatchProposeStatus403
-      | WxwatchProposeStatus404
-      | WxwatchProposeStatus422
-      | WxwatchProposeStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchProposeOptions,
     TContext
@@ -50,26 +51,31 @@ export function wxwatchProposeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxwatch/nhc/prefill`
  * @description Prepare deterministic proposals and exact source references; accepting or publishing remains a forecaster action.
  * @summary Propose GMS product fields
- * {@link /api/v1/wxwatch/nhc/prefill}
  */
 export function useWxwatchPropose<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      WxwatchProposeStatus200,
+      NhcPrefill,
       ResponseErrorConfig<
-        | WxwatchProposeStatus401
-        | WxwatchProposeStatus403
-        | WxwatchProposeStatus404
-        | WxwatchProposeStatus422
-        | WxwatchProposeStatus503
+        ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
       >,
       WxwatchProposeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -81,26 +87,18 @@ export function useWxwatchPropose<TContext>(
   const baseOptions = wxwatchProposeMutationOptions(
     config
   ) as UseMutationOptions<
-    WxwatchProposeStatus200,
+    NhcPrefill,
     ResponseErrorConfig<
-      | WxwatchProposeStatus401
-      | WxwatchProposeStatus403
-      | WxwatchProposeStatus404
-      | WxwatchProposeStatus422
-      | WxwatchProposeStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchProposeOptions,
     TContext
   >;
 
   return useMutation<
-    WxwatchProposeStatus200,
+    NhcPrefill,
     ResponseErrorConfig<
-      | WxwatchProposeStatus401
-      | WxwatchProposeStatus403
-      | WxwatchProposeStatus404
-      | WxwatchProposeStatus422
-      | WxwatchProposeStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchProposeOptions,
     TContext
@@ -112,13 +110,9 @@ export function useWxwatchPropose<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    WxwatchProposeStatus200,
+    NhcPrefill,
     ResponseErrorConfig<
-      | WxwatchProposeStatus401
-      | WxwatchProposeStatus403
-      | WxwatchProposeStatus404
-      | WxwatchProposeStatus422
-      | WxwatchProposeStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
     WxwatchProposeOptions,
     TContext

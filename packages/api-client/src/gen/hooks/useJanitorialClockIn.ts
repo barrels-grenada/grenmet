@@ -11,17 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialClockIn } from "../clients/janitorialClockIn.js";
-import type {
-  JanitorialClockInOptions,
-  JanitorialClockInStatus200,
-  JanitorialClockInStatus201,
-  JanitorialClockInStatus401,
-  JanitorialClockInStatus403,
-  JanitorialClockInStatus404,
-  JanitorialClockInStatus409,
-  JanitorialClockInStatus422,
-  JanitorialClockInStatus503,
-} from "../models/JanitorialClockIn.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CleanerClockIn } from "../models/CleanerClockIn.js";
+import type { ClockInRequest } from "../models/ClockInRequest.js";
+
+type JanitorialClockInOptions = {
+  body: ClockInRequest;
+  path: {
+    assignment_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialClockInMutationKey = () =>
   [
@@ -30,19 +31,17 @@ export const janitorialClockInMutationKey = () =>
 
 export function janitorialClockInMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialClockInMutationKey();
   return mutationOptions<
-    JanitorialClockInStatus200 | JanitorialClockInStatus201,
+    CleanerClockIn | CleanerClockIn,
     ResponseErrorConfig<
-      | JanitorialClockInStatus401
-      | JanitorialClockInStatus403
-      | JanitorialClockInStatus404
-      | JanitorialClockInStatus409
-      | JanitorialClockInStatus422
-      | JanitorialClockInStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialClockInOptions,
     TContext
@@ -60,27 +59,31 @@ export function janitorialClockInMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/janitorial/me/shift-assignments/{assignment_id}/clock-in`
  * @description Clocks the signed-in cleaner in on their own scheduled shift, for contractor cleaners who have no HR employment. The server sets the time; the phone's clock is stored as evidence only. Allowed from 15 minutes before the start to 30 after the end (Grenada time), else 403. Repeating the call, or retrying with the same idempotencyKey, returns the same record with duplicate=true (200 instead of 201). Another cleaner's shift is a 404.
  * @summary Clock in on my shift
- * {@link /api/v1/janitorial/me/shift-assignments/:assignment_id/clock-in}
  */
 export function useJanitorialClockIn<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialClockInStatus200 | JanitorialClockInStatus201,
+      CleanerClockIn | CleanerClockIn,
       ResponseErrorConfig<
-        | JanitorialClockInStatus401
-        | JanitorialClockInStatus403
-        | JanitorialClockInStatus404
-        | JanitorialClockInStatus409
-        | JanitorialClockInStatus422
-        | JanitorialClockInStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialClockInOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +95,18 @@ export function useJanitorialClockIn<TContext>(
   const baseOptions = janitorialClockInMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialClockInStatus200 | JanitorialClockInStatus201,
+    CleanerClockIn | CleanerClockIn,
     ResponseErrorConfig<
-      | JanitorialClockInStatus401
-      | JanitorialClockInStatus403
-      | JanitorialClockInStatus404
-      | JanitorialClockInStatus409
-      | JanitorialClockInStatus422
-      | JanitorialClockInStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialClockInOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialClockInStatus200 | JanitorialClockInStatus201,
+    CleanerClockIn | CleanerClockIn,
     ResponseErrorConfig<
-      | JanitorialClockInStatus401
-      | JanitorialClockInStatus403
-      | JanitorialClockInStatus404
-      | JanitorialClockInStatus409
-      | JanitorialClockInStatus422
-      | JanitorialClockInStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialClockInOptions,
     TContext
@@ -125,14 +118,9 @@ export function useJanitorialClockIn<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialClockInStatus200 | JanitorialClockInStatus201,
+    CleanerClockIn | CleanerClockIn,
     ResponseErrorConfig<
-      | JanitorialClockInStatus401
-      | JanitorialClockInStatus403
-      | JanitorialClockInStatus404
-      | JanitorialClockInStatus409
-      | JanitorialClockInStatus422
-      | JanitorialClockInStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialClockInOptions,
     TContext

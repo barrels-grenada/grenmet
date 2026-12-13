@@ -11,31 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrRotateClockSite } from "../clients/hrRotateClockSite.js";
-import type {
-  HrRotateClockSiteOptions,
-  HrRotateClockSiteStatus200,
-  HrRotateClockSiteStatus401,
-  HrRotateClockSiteStatus403,
-  HrRotateClockSiteStatus404,
-  HrRotateClockSiteStatus422,
-} from "../models/HrRotateClockSite.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ClockSiteIssued } from "../models/ClockSiteIssued.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRotateClockSiteOptions = {
+  body?: never;
+  path: {
+    site_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrRotateClockSiteMutationKey = () =>
   [{ url: "/api/v1/hr/attendance/clock-sites/:site_id/rotate" }] as const;
 
 export function hrRotateClockSiteMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrRotateClockSiteMutationKey();
   return mutationOptions<
-    HrRotateClockSiteStatus200,
+    ClockSiteIssued,
     ResponseErrorConfig<
-      | HrRotateClockSiteStatus401
-      | HrRotateClockSiteStatus403
-      | HrRotateClockSiteStatus404
-      | HrRotateClockSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRotateClockSiteOptions,
     TContext
@@ -52,25 +56,31 @@ export function hrRotateClockSiteMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate`
  * @description Issues a new token, invalidating the old one, and returns it once. Use when a tag or poster is photographed or lost. Requires roster.manage in the department scope.
  * @summary Rotate a clock site token
- * {@link /api/v1/hr/attendance/clock-sites/:site_id/rotate}
  */
 export function useHrRotateClockSite<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrRotateClockSiteStatus200,
+      ClockSiteIssued,
       ResponseErrorConfig<
-        | HrRotateClockSiteStatus401
-        | HrRotateClockSiteStatus403
-        | HrRotateClockSiteStatus404
-        | HrRotateClockSiteStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrRotateClockSiteOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +92,18 @@ export function useHrRotateClockSite<TContext>(
   const baseOptions = hrRotateClockSiteMutationOptions(
     config
   ) as UseMutationOptions<
-    HrRotateClockSiteStatus200,
+    ClockSiteIssued,
     ResponseErrorConfig<
-      | HrRotateClockSiteStatus401
-      | HrRotateClockSiteStatus403
-      | HrRotateClockSiteStatus404
-      | HrRotateClockSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRotateClockSiteOptions,
     TContext
   >;
 
   return useMutation<
-    HrRotateClockSiteStatus200,
+    ClockSiteIssued,
     ResponseErrorConfig<
-      | HrRotateClockSiteStatus401
-      | HrRotateClockSiteStatus403
-      | HrRotateClockSiteStatus404
-      | HrRotateClockSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRotateClockSiteOptions,
     TContext
@@ -111,12 +115,9 @@ export function useHrRotateClockSite<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrRotateClockSiteStatus200,
+    ClockSiteIssued,
     ResponseErrorConfig<
-      | HrRotateClockSiteStatus401
-      | HrRotateClockSiteStatus403
-      | HrRotateClockSiteStatus404
-      | HrRotateClockSiteStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRotateClockSiteOptions,
     TContext

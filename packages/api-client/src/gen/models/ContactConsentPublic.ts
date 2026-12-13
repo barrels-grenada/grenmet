@@ -12,9 +12,7 @@ export type ContactConsentPublic = {
   granted_at: string | null;
   revoked_at: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   recorded_at: string;
 };

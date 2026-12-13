@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { departmentMemberPublicSchema } from "./departmentMemberPublicSchema.js";
 
+/**
+ * DepartmentMembersPublic
+ */
 export const departmentMembersPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(departmentMemberPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

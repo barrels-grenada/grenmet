@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * CataloguePreview
+ */
 export const cataloguePreviewSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Missing Grade Ids
+   */
   missing_grade_ids: z.array(z.string()),
+  /**
+   * Missing Policy Keys
+   */
   missing_policy_keys: z.array(z.string()),
+  /**
+   * Missing Workflow Types
+   */
   missing_workflow_types: z.array(z.string()),
+  /**
+   * Conflicts
+   */
   conflicts: z.array(z.string()),
 });

@@ -4,36 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdatePayrollExportSettingsOptions,
-  HrUpdatePayrollExportSettingsResponses,
-} from "../models/HrUpdatePayrollExportSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayrollExportSettingsPublic } from "../models/PayrollExportSettingsPublic.js";
+import type { PayrollExportSettingsUpdate } from "../models/PayrollExportSettingsUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdatePayrollExportSettingsResponses = {
+  "200": PayrollExportSettingsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/hr/payroll/export-settings`
  * @description Bank columns from the available list and GL account codes. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Set bank and GL export settings
- * {@link /api/v1/hr/payroll/export-settings}
  */
 export function hrUpdatePayrollExportSettings<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<HrUpdatePayrollExportSettingsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PayrollExportSettingsUpdate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<HrUpdatePayrollExportSettingsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrUpdatePayrollExportSettingsResponses, ThrowOnError>
+  >(
+    apiClient<HrUpdatePayrollExportSettingsResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/hr/payroll/export-settings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<HrUpdatePayrollExportSettingsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

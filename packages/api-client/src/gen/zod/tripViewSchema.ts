@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { stopViewSchema } from "./stopViewSchema.js";
 
+/**
+ * TripView
+ */
 export const tripViewSchema = z.object({
-  arriveTime: z.union([z.string(), z.null()]),
+  /**
+   * Arrivetime
+   */
+  arriveTime: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Daytype
+   */
   dayType: z.string(),
+  /**
+   * Departtime
+   */
   departTime: z.string(),
+  /**
+   * Direction
+   */
   direction: z.string(),
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Stops
+   */
   stops: z.array(stopViewSchema),
 });

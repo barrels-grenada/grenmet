@@ -6,21 +6,49 @@
 import * as z from "zod";
 import { shiftCategorySchema } from "./shiftCategorySchema.js";
 
+/**
+ * ShiftCatalogCreate
+ */
 export const shiftCatalogCreateSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().max(10),
+  /**
+   * Label
+   */
   label: z.string().max(120),
+  /**
+   * ShiftCategory
+   */
   category: shiftCategorySchema,
-  start_time: z.union([z.string().max(5), z.null()]).optional(),
-  end_time: z.union([z.string().max(5), z.null()]).optional(),
+  /**
+   * Start Time
+   */
+  start_time: z.union([z.string().max(5), z.null().nullable()]).optional(),
+  /**
+   * End Time
+   */
+  end_time: z.union([z.string().max(5), z.null().nullable()]).optional(),
+  /**
+   * Ends Next Day
+   */
   ends_next_day: z.boolean().optional().default(false),
-  break_minutes: z
-    .int()
-    .min(0)
-    .max(240)
-    .optional()
-    .default(0)
-    .describe("Unpaid break inside the shift."),
-  counts_as_work_hours: z.union([z.boolean(), z.null()]).optional(),
-  needs_reason: z.union([z.boolean(), z.null()]).optional(),
-  needs_approval: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Break Minutes
+   * Unpaid break inside the shift.
+   */
+  break_minutes: z.int().min(0).max(240).optional().default(0),
+  /**
+   * Counts As Work Hours
+   */
+  counts_as_work_hours: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Needs Reason
+   */
+  needs_reason: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Needs Approval
+   */
+  needs_approval: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

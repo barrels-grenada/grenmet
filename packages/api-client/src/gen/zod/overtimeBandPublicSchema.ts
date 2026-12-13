@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const overtimeBandPublicSchema = z
-  .object({
-    rate: z.string(),
-    hours: z.string(),
-  })
-  .describe(
-    "Overtime hours at one rate multiplier. Hours only; no pay amount."
-  );
+/**
+ * OvertimeBandPublic
+ * Overtime hours at one rate multiplier. Hours only; no pay amount.
+ */
+export const overtimeBandPublicSchema = z.object({
+  /**
+   * Rate
+   */
+  rate: z.string(),
+  /**
+   * Hours
+   */
+  hours: z.string(),
+});

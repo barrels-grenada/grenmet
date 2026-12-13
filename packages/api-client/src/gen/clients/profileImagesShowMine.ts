@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ProfileImagesShowMineOptions,
-  ProfileImagesShowMineResponses,
-} from "../models/ProfileImagesShowMine.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProfileImageSize } from "../models/ProfileImageSize.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ProfileImagesShowMineResponses = {
+  "307": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/profile-images/me/image`
  * @description Redirects to a short-lived link to your own image (for the account app, whose sessions cannot read other people's photos). 404 when you have none.
  * @summary Show your profile photo
- * {@link /api/v1/profile-images/me/image}
  */
 export function profileImagesShowMine<ThrowOnError extends boolean = true>(
-  options: Options<ProfileImagesShowMineOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        size?: ProfileImageSize;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<ProfileImagesShowMineResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ProfileImagesShowMineResponses, ThrowOnError>
+  >(
+    apiClient<ProfileImagesShowMineResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/profile-images/me/image",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ProfileImagesShowMineResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

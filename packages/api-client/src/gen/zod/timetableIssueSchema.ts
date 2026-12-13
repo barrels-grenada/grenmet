@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { timetableIssueSeveritySchema } from "./timetableIssueSeveritySchema.js";
 
+/**
+ * TimetableIssue
+ */
 export const timetableIssueSchema = z.object({
+  /**
+   * TimetableIssueSeverity
+   */
   severity: timetableIssueSeveritySchema,
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * Message
+   */
   message: z.string(),
-  tripId: z.union([z.int(), z.null()]).optional(),
-  routeId: z.union([z.int(), z.null()]).optional(),
+  /**
+   * Tripid
+   */
+  tripId: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Routeid
+   */
+  routeId: z.union([z.int(), z.null().nullable()]).optional(),
 });

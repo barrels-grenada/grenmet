@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
-export const challengeMetricSchema = z
-  .enum(["venue_check_ins", "trail_stops", "events_attended"])
-  .describe("Real-world action counts only. Never an amount of money.");
+/**
+ * ChallengeMetric
+ * Real-world action counts only. Never an amount of money.
+ */
+export const challengeMetricSchema = z.enum([
+  "venue_check_ins",
+  "trail_stops",
+  "events_attended",
+]);

@@ -5,27 +5,20 @@
 
 /**
  * @description Read the photo with ``GET /storage/files/{file_id}``.
- * @type object
  */
 export type OpsLogAttachmentPublic = {
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   file_id: string;
   caption: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   added_by: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

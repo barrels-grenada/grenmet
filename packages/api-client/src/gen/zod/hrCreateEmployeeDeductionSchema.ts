@@ -9,33 +9,48 @@ import { employeeDeductionCreateSchema } from "./employeeDeductionCreateSchema.j
 import { employeeDeductionPublicSchema } from "./employeeDeductionPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * EmployeeDeductionPublic
+ */
 export const hrCreateEmployeeDeductionStatus201Schema =
   employeeDeductionPublicSchema;
 
-export const hrCreateEmployeeDeductionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeDeductionStatus400Schema = apiErrorSchema;
 
-export const hrCreateEmployeeDeductionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeDeductionStatus401Schema = apiErrorSchema;
 
-export const hrCreateEmployeeDeductionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeDeductionStatus403Schema = apiErrorSchema;
 
-export const hrCreateEmployeeDeductionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeDeductionStatus404Schema = apiErrorSchema;
 
-export const hrCreateEmployeeDeductionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateEmployeeDeductionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateEmployeeDeductionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateEmployeeDeductionResponseSchema =
   hrCreateEmployeeDeductionStatus201Schema;
@@ -49,5 +64,8 @@ export const hrCreateEmployeeDeductionErrorSchema = z.union([
   hrCreateEmployeeDeductionStatus422Schema,
 ]);
 
+/**
+ * EmployeeDeductionCreate
+ */
 export const hrCreateEmployeeDeductionBodySchema =
   employeeDeductionCreateSchema;

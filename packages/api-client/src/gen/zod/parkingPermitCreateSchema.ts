@@ -6,21 +6,69 @@
 import * as z from "zod";
 import { parkingActionSchema } from "./parkingActionSchema.js";
 
+/**
+ * ParkingPermitCreate
+ */
 export const parkingPermitCreateSchema = z.object({
-  signature_version: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Signature Version
+   */
+  signature_version: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string().min(1).max(100),
-  company_name: z.union([z.string().max(255), z.null()]).optional(),
-  phone: z.union([z.string().max(30), z.null()]).optional(),
+  /**
+   * Company Name
+   */
+  company_name: z.union([z.string().max(255), z.null().nullable()]).optional(),
+  /**
+   * Phone
+   */
+  phone: z.union([z.string().max(30), z.null().nullable()]).optional(),
+  /**
+   * Vehicle Registration No
+   */
   vehicle_registration_no: z.string().min(1).max(50),
-  vehicle_insurance_issue_date: z.union([z.iso.date(), z.null()]).optional(),
-  vehicle_insurance_expiry_date: z.union([z.iso.date(), z.null()]).optional(),
+  /**
+   * Vehicle Insurance Issue Date
+   */
+  vehicle_insurance_issue_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Vehicle Insurance Expiry Date
+   */
+  vehicle_insurance_expiry_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * ParkingAction
+   */
   action_requested: parkingActionSchema.optional().default("NEW_PERMIT"),
-  action_other_detail: z.union([z.string().max(255), z.null()]).optional(),
+  /**
+   * Action Other Detail
+   */
+  action_other_detail: z
+    .union([z.string().max(255), z.null().nullable()])
+    .optional(),
+  /**
+   * Fee Amount
+   */
   fee_amount: z
     .union([z.number().min(0), z.string()])
     .optional()
     .default("40.00"),
+  /**
+   * As Draft
+   */
   as_draft: z.boolean().optional().default(false),
+  /**
+   * Co Approver User Ids
+   */
   co_approver_user_ids: z.array(z.uuid()).optional(),
 });

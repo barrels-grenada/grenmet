@@ -11,37 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOrgCreateVenue } from "../clients/rewardsOrgCreateVenue.js";
-import type {
-  RewardsOrgCreateVenueOptions,
-  RewardsOrgCreateVenueStatus201,
-  RewardsOrgCreateVenueStatus400,
-  RewardsOrgCreateVenueStatus401,
-  RewardsOrgCreateVenueStatus403,
-  RewardsOrgCreateVenueStatus404,
-  RewardsOrgCreateVenueStatus409,
-  RewardsOrgCreateVenueStatus422,
-  RewardsOrgCreateVenueStatus503,
-} from "../models/RewardsOrgCreateVenue.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsVenueCreate } from "../models/RewardsVenueCreate.js";
+import type { RewardsVenuePublic } from "../models/RewardsVenuePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgCreateVenueOptions = {
+  body: RewardsVenueCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgCreateVenueMutationKey = () =>
   [{ url: "/api/v1/rewards/org/venues" }] as const;
 
 export function rewardsOrgCreateVenueMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOrgCreateVenueMutationKey();
   return mutationOptions<
-    RewardsOrgCreateVenueStatus201,
+    RewardsVenuePublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateVenueStatus400
-      | RewardsOrgCreateVenueStatus401
-      | RewardsOrgCreateVenueStatus403
-      | RewardsOrgCreateVenueStatus404
-      | RewardsOrgCreateVenueStatus409
-      | RewardsOrgCreateVenueStatus422
-      | RewardsOrgCreateVenueStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     RewardsOrgCreateVenueOptions,
     TContext
@@ -59,28 +64,37 @@ export function rewardsOrgCreateVenueMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/org/venues`
  * @description Creates a venue with its own signing secret, stored encrypted and never returned. Answers 503 when secret storage is not configured.
  * @summary Create a check-in venue
- * {@link /api/v1/rewards/org/venues}
  */
 export function useRewardsOrgCreateVenue<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOrgCreateVenueStatus201,
+      RewardsVenuePublic,
       ResponseErrorConfig<
-        | RewardsOrgCreateVenueStatus400
-        | RewardsOrgCreateVenueStatus401
-        | RewardsOrgCreateVenueStatus403
-        | RewardsOrgCreateVenueStatus404
-        | RewardsOrgCreateVenueStatus409
-        | RewardsOrgCreateVenueStatus422
-        | RewardsOrgCreateVenueStatus503
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | unknown
       >,
       RewardsOrgCreateVenueOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,30 +106,30 @@ export function useRewardsOrgCreateVenue<TContext>(
   const baseOptions = rewardsOrgCreateVenueMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOrgCreateVenueStatus201,
+    RewardsVenuePublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateVenueStatus400
-      | RewardsOrgCreateVenueStatus401
-      | RewardsOrgCreateVenueStatus403
-      | RewardsOrgCreateVenueStatus404
-      | RewardsOrgCreateVenueStatus409
-      | RewardsOrgCreateVenueStatus422
-      | RewardsOrgCreateVenueStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     RewardsOrgCreateVenueOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOrgCreateVenueStatus201,
+    RewardsVenuePublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateVenueStatus400
-      | RewardsOrgCreateVenueStatus401
-      | RewardsOrgCreateVenueStatus403
-      | RewardsOrgCreateVenueStatus404
-      | RewardsOrgCreateVenueStatus409
-      | RewardsOrgCreateVenueStatus422
-      | RewardsOrgCreateVenueStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     RewardsOrgCreateVenueOptions,
     TContext
@@ -127,15 +141,15 @@ export function useRewardsOrgCreateVenue<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOrgCreateVenueStatus201,
+    RewardsVenuePublic,
     ResponseErrorConfig<
-      | RewardsOrgCreateVenueStatus400
-      | RewardsOrgCreateVenueStatus401
-      | RewardsOrgCreateVenueStatus403
-      | RewardsOrgCreateVenueStatus404
-      | RewardsOrgCreateVenueStatus409
-      | RewardsOrgCreateVenueStatus422
-      | RewardsOrgCreateVenueStatus503
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | unknown
     >,
     RewardsOrgCreateVenueOptions,
     TContext

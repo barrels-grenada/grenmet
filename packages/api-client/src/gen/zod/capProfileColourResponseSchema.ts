@@ -6,11 +6,17 @@
 import * as z from "zod";
 import { gmsColourSchema } from "./gmsColourSchema.js";
 
-export const capProfileColourResponseSchema = z
-  .object({
-    colour: gmsColourSchema,
-    response: z.string().max(10000).optional().default(""),
-  })
-  .describe(
-    'What the public should do at one colour; "[...locations...]" marks a gap.'
-  );
+/**
+ * CapProfileColourResponse
+ * What the public should do at one colour; "[...locations...]" marks a gap.
+ */
+export const capProfileColourResponseSchema = z.object({
+  /**
+   * GmsColour
+   */
+  colour: gmsColourSchema,
+  /**
+   * Response
+   */
+  response: z.string().max(10000).optional().default(""),
+});

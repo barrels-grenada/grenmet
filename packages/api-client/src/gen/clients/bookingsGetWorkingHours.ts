@@ -4,29 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetWorkingHoursOptions,
-  BookingsGetWorkingHoursResponses,
-} from "../models/BookingsGetWorkingHours.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWorkingPeriodPublic } from "../models/BookingWorkingPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetWorkingHoursResponses = {
+  "200": BookingWorkingPeriodPublic[];
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/providers/{provider_id}/hours`
  * @description Working periods per weekday (Monday = 0), in the profile's timezone.
  * @summary Get a provider's weekly hours
- * {@link /api/v1/bookings/org/providers/:provider_id/hours}
  */
 export function bookingsGetWorkingHours<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetWorkingHoursOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        provider_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsGetWorkingHoursResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetWorkingHoursResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetWorkingHoursResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/providers/{provider_id}/hours",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BookingsGetWorkingHoursResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,34 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterPublicCurrentConditionsOptions,
-  EregisterPublicCurrentConditionsResponses,
-} from "../models/EregisterPublicCurrentConditions.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { PublicCurrentConditions } from "../models/PublicCurrentConditions.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterPublicCurrentConditionsResponses = {
+  "200": PublicCurrentConditions;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/eregister/public/current`
  * @description Anonymous. The newest SYNOP for station 78958 that has not been rejected or superseded, decoded into public units and labelled provisional until accepted. Returns 503 when the register is unavailable.
  * @summary Latest public observation at MBIA
- * {@link /api/v1/eregister/public/current}
  */
 export function eregisterPublicCurrentConditions<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<EregisterPublicCurrentConditionsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<EregisterPublicCurrentConditionsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EregisterPublicCurrentConditionsResponses, ThrowOnError>
+  >(
+    apiClient<EregisterPublicCurrentConditionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/eregister/public/current",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<EregisterPublicCurrentConditionsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

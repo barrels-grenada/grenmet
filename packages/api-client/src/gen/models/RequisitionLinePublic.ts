@@ -5,15 +5,11 @@
 
 export type RequisitionLinePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   item_id: string;
   sku: string;

@@ -4,35 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminListRoleAssignmentsOptions,
-  AuthAdminListRoleAssignmentsResponses,
-} from "../models/AuthAdminListRoleAssignments.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentsPublic } from "../models/UserRoleAssignmentsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListRoleAssignmentsResponses = {
+  "200": UserRoleAssignmentsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/admin/role-assignments`
  * @description Organisation role assignments held by one person, in every organisation. Superusers only.
  * @summary List role assignments of a person
- * {@link /api/v1/auth/admin/role-assignments}
  */
 export function authAdminListRoleAssignments<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthAdminListRoleAssignmentsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        user_id: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthAdminListRoleAssignmentsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminListRoleAssignmentsResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminListRoleAssignmentsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/admin/role-assignments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAdminListRoleAssignmentsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

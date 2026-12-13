@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuditGetHistoryOptions,
-  AuditGetHistoryResponses,
-} from "../models/AuditGetHistory.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAuditEntryPublic } from "../models/PaginatedResponseAuditEntryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuditGetHistoryResponses = {
+  "200": PaginatedResponseAuditEntryPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/audit/{entity_type}/{entity_id}`
  * @description Field-level change history, newest first. Visible to anyone who may read the record itself; values of sensitive fields are masked unless the reader holds audit.view_sensitive.
  * @summary Read a record's change history
- * {@link /api/v1/audit/:entity_type/:entity_id}
  */
 export function auditGetHistory<ThrowOnError extends boolean = true>(
-  options: Options<AuditGetHistoryOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        entity_type: string;
+        entity_id: string;
+      };
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuditGetHistoryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuditGetHistoryResponses, ThrowOnError>>(
+    apiClient<AuditGetHistoryResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/audit/{entity_type}/{entity_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuditGetHistoryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

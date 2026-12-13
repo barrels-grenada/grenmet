@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * ScopeKind
+ */
 export const scopeKindSchema = z.enum(["organisation", "trail"]);

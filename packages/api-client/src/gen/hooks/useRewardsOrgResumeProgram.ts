@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsOrgResumeProgram } from "../clients/rewardsOrgResumeProgram.js";
-import type {
-  RewardsOrgResumeProgramOptions,
-  RewardsOrgResumeProgramStatus200,
-  RewardsOrgResumeProgramStatus400,
-  RewardsOrgResumeProgramStatus401,
-  RewardsOrgResumeProgramStatus403,
-  RewardsOrgResumeProgramStatus404,
-  RewardsOrgResumeProgramStatus409,
-  RewardsOrgResumeProgramStatus422,
-} from "../models/RewardsOrgResumeProgram.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProgramPublic } from "../models/ProgramPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgResumeProgramOptions = {
+  body?: never;
+  path: {
+    program_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsOrgResumeProgramMutationKey = () =>
   [{ url: "/api/v1/rewards/org/programs/:program_id/resume" }] as const;
 
 export function rewardsOrgResumeProgramMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsOrgResumeProgramMutationKey();
   return mutationOptions<
-    RewardsOrgResumeProgramStatus200,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsOrgResumeProgramStatus400
-      | RewardsOrgResumeProgramStatus401
-      | RewardsOrgResumeProgramStatus403
-      | RewardsOrgResumeProgramStatus404
-      | RewardsOrgResumeProgramStatus409
-      | RewardsOrgResumeProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgResumeProgramOptions,
     TContext
@@ -57,27 +64,36 @@ export function rewardsOrgResumeProgramMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/org/programs/{program_id}/resume`
  * @description Makes a paused programme active again. Idempotent.
  * @summary Resume a programme
- * {@link /api/v1/rewards/org/programs/:program_id/resume}
  */
 export function useRewardsOrgResumeProgram<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsOrgResumeProgramStatus200,
+      ProgramPublic,
       ResponseErrorConfig<
-        | RewardsOrgResumeProgramStatus400
-        | RewardsOrgResumeProgramStatus401
-        | RewardsOrgResumeProgramStatus403
-        | RewardsOrgResumeProgramStatus404
-        | RewardsOrgResumeProgramStatus409
-        | RewardsOrgResumeProgramStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsOrgResumeProgramOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useRewardsOrgResumeProgram<TContext>(
   const baseOptions = rewardsOrgResumeProgramMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsOrgResumeProgramStatus200,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsOrgResumeProgramStatus400
-      | RewardsOrgResumeProgramStatus401
-      | RewardsOrgResumeProgramStatus403
-      | RewardsOrgResumeProgramStatus404
-      | RewardsOrgResumeProgramStatus409
-      | RewardsOrgResumeProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgResumeProgramOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsOrgResumeProgramStatus200,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsOrgResumeProgramStatus400
-      | RewardsOrgResumeProgramStatus401
-      | RewardsOrgResumeProgramStatus403
-      | RewardsOrgResumeProgramStatus404
-      | RewardsOrgResumeProgramStatus409
-      | RewardsOrgResumeProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgResumeProgramOptions,
     TContext
@@ -122,14 +138,14 @@ export function useRewardsOrgResumeProgram<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsOrgResumeProgramStatus200,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsOrgResumeProgramStatus400
-      | RewardsOrgResumeProgramStatus401
-      | RewardsOrgResumeProgramStatus403
-      | RewardsOrgResumeProgramStatus404
-      | RewardsOrgResumeProgramStatus409
-      | RewardsOrgResumeProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsOrgResumeProgramOptions,
     TContext

@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * RolePermissionsInput
+ */
 export const rolePermissionsInputSchema = z.object({
+  /**
+   * Permission Keys
+   */
   permission_keys: z.array(z.string()).max(100),
 });

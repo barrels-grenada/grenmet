@@ -11,29 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authLoginAccessToken } from "../clients/authLoginAccessToken.js";
-import type {
-  AuthLoginAccessTokenOptions,
-  AuthLoginAccessTokenStatus200,
-  AuthLoginAccessTokenStatus400,
-  AuthLoginAccessTokenStatus422,
-  AuthLoginAccessTokenStatus429,
-} from "../models/AuthLoginAccessToken.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyAuthLoginAccessToken } from "../models/BodyAuthLoginAccessToken.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Token } from "../models/Token.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthLoginAccessTokenStatus429 = ApiError | ErrorMessage;
+
+type AuthLoginAccessTokenOptions = {
+  body: BodyAuthLoginAccessToken;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authLoginAccessTokenMutationKey = () =>
   [{ url: "/api/v1/auth/token" }] as const;
 
 export function authLoginAccessTokenMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authLoginAccessTokenMutationKey();
   return mutationOptions<
-    AuthLoginAccessTokenStatus200,
+    Token,
     ResponseErrorConfig<
-      | AuthLoginAccessTokenStatus400
-      | AuthLoginAccessTokenStatus422
-      | AuthLoginAccessTokenStatus429
+      ApiError | ValidationErrorResponse | AuthLoginAccessTokenStatus429
     >,
     AuthLoginAccessTokenOptions,
     TContext
@@ -50,24 +58,31 @@ export function authLoginAccessTokenMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/token`
  * @description OAuth2 compatible token login. Returns an access token for future requests.
  * @summary Login with OAuth2
- * {@link /api/v1/auth/token}
  */
 export function useAuthLoginAccessToken<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthLoginAccessTokenStatus200,
+      Token,
       ResponseErrorConfig<
-        | AuthLoginAccessTokenStatus400
-        | AuthLoginAccessTokenStatus422
-        | AuthLoginAccessTokenStatus429
+        ApiError | ValidationErrorResponse | AuthLoginAccessTokenStatus429
       >,
       AuthLoginAccessTokenOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,22 +94,18 @@ export function useAuthLoginAccessToken<TContext>(
   const baseOptions = authLoginAccessTokenMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthLoginAccessTokenStatus200,
+    Token,
     ResponseErrorConfig<
-      | AuthLoginAccessTokenStatus400
-      | AuthLoginAccessTokenStatus422
-      | AuthLoginAccessTokenStatus429
+      ApiError | ValidationErrorResponse | AuthLoginAccessTokenStatus429
     >,
     AuthLoginAccessTokenOptions,
     TContext
   >;
 
   return useMutation<
-    AuthLoginAccessTokenStatus200,
+    Token,
     ResponseErrorConfig<
-      | AuthLoginAccessTokenStatus400
-      | AuthLoginAccessTokenStatus422
-      | AuthLoginAccessTokenStatus429
+      ApiError | ValidationErrorResponse | AuthLoginAccessTokenStatus429
     >,
     AuthLoginAccessTokenOptions,
     TContext
@@ -106,11 +117,9 @@ export function useAuthLoginAccessToken<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthLoginAccessTokenStatus200,
+    Token,
     ResponseErrorConfig<
-      | AuthLoginAccessTokenStatus400
-      | AuthLoginAccessTokenStatus422
-      | AuthLoginAccessTokenStatus429
+      ApiError | ValidationErrorResponse | AuthLoginAccessTokenStatus429
     >,
     AuthLoginAccessTokenOptions,
     TContext

@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGetMyTermsOptions,
-  AuthGetMyTermsResponses,
-} from "../models/AuthGetMyTerms.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TermsStatus } from "../models/TermsStatus.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGetMyTermsResponses = {
+  "200": TermsStatus;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/users/me/terms`
  * @description The current Terms and Privacy Notice versions and the versions the signed-in person last agreed to. `needs_acceptance` is true when either version is newer than the agreement (or there is none): the sign-in page then shows one "Agree" screen (#3419). Needs an account sign-in; a registration awaiting staff approval is fine.
  * @summary Get the current Terms versions and whether I agreed to them
- * {@link /api/v1/auth/users/me/terms}
  */
 export function authGetMyTerms<ThrowOnError extends boolean = true>(
-  options: Options<AuthGetMyTermsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthGetMyTermsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGetMyTermsResponses, ThrowOnError>>(
+    apiClient<AuthGetMyTermsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/users/me/terms",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGetMyTermsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

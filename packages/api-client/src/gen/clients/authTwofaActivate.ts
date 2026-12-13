@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthTwofaActivateOptions,
-  AuthTwofaActivateResponses,
-} from "../models/AuthTwofaActivate.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TwoFactorActivatedPublic } from "../models/TwoFactorActivatedPublic.js";
+import type { TwoFactorCodeRequest } from "../models/TwoFactorCodeRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthTwofaActivateResponses = {
+  "200": TwoFactorActivatedPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/users/me/security/2fa/activate`
  * @description Confirms a TOTP code and enables two-factor authentication for the current account. The first authenticator of a privileged account also needs email_code, the code emailed when setup began. The reply carries eight recovery codes, shown once and stored only as hashes; a sign-in under ten minutes old is marked two-step verified.
  * @summary Activate 2FA
- * {@link /api/v1/auth/users/me/security/2fa/activate}
  */
 export function authTwofaActivate<ThrowOnError extends boolean = true>(
-  options: Options<AuthTwofaActivateOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TwoFactorCodeRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthTwofaActivateResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthTwofaActivateResponses, ThrowOnError>>(
+    apiClient<AuthTwofaActivateResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/users/me/security/2fa/activate",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthTwofaActivateResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetHazardProfiles } from "../clients/capGetHazardProfiles.js";
-import type {
-  CapGetHazardProfilesStatus200,
-  CapGetHazardProfilesStatus401,
-  CapGetHazardProfilesStatus403,
-  CapGetHazardProfilesStatus422,
-} from "../models/CapGetHazardProfiles.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapProfilePublic } from "../models/CapProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetHazardProfilesStatus200 = CapProfilePublic[];
 
 export const capGetHazardProfilesQueryKey = () =>
   [{ url: "/api/v1/cap/hazard-profiles" }] as const;
 
-type CapGetHazardProfilesQueryKey = ReturnType<
+export type CapGetHazardProfilesQueryKey = ReturnType<
   typeof capGetHazardProfilesQueryKey
 >;
 
 export function capGetHazardProfilesQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetHazardProfilesQueryKey();
   return queryOptions<
     CapGetHazardProfilesStatus200,
-    ResponseErrorConfig<
-      | CapGetHazardProfilesStatus401
-      | CapGetHazardProfilesStatus403
-      | CapGetHazardProfilesStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CapGetHazardProfilesStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function capGetHazardProfilesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cap/hazard-profiles`
  * @description Returns the latest accessible version of each CAP hazard profile for the current user.
  * @summary List CAP hazard profiles
- * {@link /api/v1/cap/hazard-profiles}
  */
 export function useCapGetHazardProfiles<
   TData = CapGetHazardProfilesStatus200,
@@ -67,18 +66,23 @@ export function useCapGetHazardProfiles<
     query?: Partial<
       QueryObserverOptions<
         CapGetHazardProfilesStatus200,
-        ResponseErrorConfig<
-          | CapGetHazardProfilesStatus401
-          | CapGetHazardProfilesStatus403
-          | CapGetHazardProfilesStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +99,8 @@ export function useCapGetHazardProfiles<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CapGetHazardProfilesStatus401
-      | CapGetHazardProfilesStatus403
-      | CapGetHazardProfilesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

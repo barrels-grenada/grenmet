@@ -6,9 +6,14 @@
 import * as z from "zod";
 import { principalPhasePropertiesPhaseEnumSchema } from "./principalPhasePropertiesPhaseEnumSchema.js";
 
+/**
+ * PrincipalPhase
+ */
 export const principalPhaseSchema = z.object({
   phase: principalPhasePropertiesPhaseEnumSchema,
-  date: z.iso
-    .date()
-    .describe("Grenada local date of the phase, accurate to +/-1 day"),
+  /**
+   * Date
+   * Grenada local date of the phase, accurate to +/-1 day
+   */
+  date: z.iso.date(),
 });

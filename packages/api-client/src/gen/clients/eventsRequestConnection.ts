@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsRequestConnectionOptions,
-  EventsRequestConnectionResponses,
-} from "../models/EventsRequestConnection.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConnectionCreate } from "../models/ConnectionCreate.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsRequestConnectionResponses = {
+  "200": Message;
+  "401": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/events/connections`
  * @description Send a connection request; accepts theirs if they already asked you.
  * @summary Request a connection
- * {@link /api/v1/events/connections}
  */
 export function eventsRequestConnection<ThrowOnError extends boolean = true>(
-  options: Options<EventsRequestConnectionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ConnectionCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsRequestConnectionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<EventsRequestConnectionResponses, ThrowOnError>
+  >(
+    apiClient<EventsRequestConnectionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/events/connections",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsRequestConnectionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

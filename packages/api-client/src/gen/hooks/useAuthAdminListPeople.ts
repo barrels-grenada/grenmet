@@ -11,39 +11,48 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authAdminListPeople } from "../clients/authAdminListPeople.js";
-import type {
-  AuthAdminListPeopleOptions,
-  AuthAdminListPeopleStatus200,
-  AuthAdminListPeopleStatus401,
-  AuthAdminListPeopleStatus403,
-  AuthAdminListPeopleStatus422,
-} from "../models/AuthAdminListPeople.js";
+import type { AdminPersonDetailPropertiesStatusEnum } from "../models/AdminPersonDetailPropertiesStatusEnum.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminPersonPublic } from "../models/PaginatedResponseAdminPersonPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListPeopleOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    search?: string | null;
+    status?: AdminPersonDetailPropertiesStatusEnum | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const authAdminListPeopleQueryKey = ({
   query,
 }: Omit<AuthAdminListPeopleOptions, "headers"> = {}) =>
   [{ url: "/api/v1/auth/admin/people" }, ...(query ? [query] : [])] as const;
 
-type AuthAdminListPeopleQueryKey = ReturnType<
+export type AuthAdminListPeopleQueryKey = ReturnType<
   typeof authAdminListPeopleQueryKey
 >;
 
 export function authAdminListPeopleQueryOptions(
   { query }: AuthAdminListPeopleOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authAdminListPeopleQueryKey({ query });
   return queryOptions<
-    AuthAdminListPeopleStatus200,
-    ResponseErrorConfig<
-      | AuthAdminListPeopleStatus401
-      | AuthAdminListPeopleStatus403
-      | AuthAdminListPeopleStatus422
-    >,
-    AuthAdminListPeopleStatus200,
+    PaginatedResponseAdminPersonPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    PaginatedResponseAdminPersonPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +68,13 @@ export function authAdminListPeopleQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/admin/people`
  * @description Every account with its organisations, roles and status, newest first. Search matches name, email and username; filter by status. Needs user.read.all while the admin-console-roles flag is on, a superuser while it is off. Returns no secrets. Every read is audited as people_read.
  * @summary List people across organisations
- * {@link /api/v1/auth/admin/people}
  */
 export function useAuthAdminListPeople<
-  TData = AuthAdminListPeopleStatus200,
-  TQueryData = AuthAdminListPeopleStatus200,
+  TData = PaginatedResponseAdminPersonPublic,
+  TQueryData = PaginatedResponseAdminPersonPublic,
   TQueryKey extends QueryKey = AuthAdminListPeopleQueryKey,
 >(
   {
@@ -78,19 +87,24 @@ export function useAuthAdminListPeople<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthAdminListPeopleStatus200,
-        ResponseErrorConfig<
-          | AuthAdminListPeopleStatus401
-          | AuthAdminListPeopleStatus403
-          | AuthAdminListPeopleStatus422
-        >,
+        PaginatedResponseAdminPersonPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +125,8 @@ export function useAuthAdminListPeople<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | AuthAdminListPeopleStatus401
-      | AuthAdminListPeopleStatus403
-      | AuthAdminListPeopleStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

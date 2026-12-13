@@ -6,7 +6,6 @@
 export type AttendanceSubmit = {
   /**
    * @minimum 1
-   * @type integer
    */
   expected_revision: number;
   /**

@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { janitorialFrequencySchema } from "./janitorialFrequencySchema.js";
 
+/**
+ * JanitorialBundleItem
+ */
 export const janitorialBundleItemSchema = z.object({
+  /**
+   * Activity
+   */
   activity: z.string(),
+  /**
+   * JanitorialFrequency
+   */
   frequency: janitorialFrequencySchema,
 });

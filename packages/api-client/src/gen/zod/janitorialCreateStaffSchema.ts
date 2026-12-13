@@ -8,31 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialStaffMemberSchema } from "./janitorialStaffMemberSchema.js";
 import { staffCreateSchema } from "./staffCreateSchema.js";
 
+/**
+ * JanitorialStaffMember
+ */
 export const janitorialCreateStaffStatus201Schema = janitorialStaffMemberSchema;
 
-export const janitorialCreateStaffStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateStaffStatus401Schema = apiErrorSchema;
 
-export const janitorialCreateStaffStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateStaffStatus403Schema = apiErrorSchema;
 
-export const janitorialCreateStaffStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateStaffStatus404Schema = apiErrorSchema;
 
-export const janitorialCreateStaffStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateStaffStatus409Schema = apiErrorSchema;
 
-export const janitorialCreateStaffStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateStaffStatus422Schema = apiErrorSchema;
 
-export const janitorialCreateStaffStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateStaffStatus503Schema = apiErrorSchema;
 
 export const janitorialCreateStaffResponseSchema =
   janitorialCreateStaffStatus201Schema;
@@ -46,4 +61,7 @@ export const janitorialCreateStaffErrorSchema = z.union([
   janitorialCreateStaffStatus503Schema,
 ]);
 
+/**
+ * StaffCreate
+ */
 export const janitorialCreateStaffBodySchema = staffCreateSchema;

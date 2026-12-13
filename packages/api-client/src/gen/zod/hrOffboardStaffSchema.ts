@@ -8,30 +8,45 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const hrOffboardStaffPathUserIdSchema = z.uuid();
 
+/**
+ * Message
+ */
 export const hrOffboardStaffStatus200Schema = messageSchema;
 
-export const hrOffboardStaffStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrOffboardStaffStatus401Schema = apiErrorSchema;
 
-export const hrOffboardStaffStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrOffboardStaffStatus403Schema = apiErrorSchema;
 
-export const hrOffboardStaffStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrOffboardStaffStatus404Schema = apiErrorSchema;
 
-export const hrOffboardStaffStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrOffboardStaffStatus409Schema = apiErrorSchema;
 
-export const hrOffboardStaffStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrOffboardStaffStatus422Schema = validationErrorResponseSchema;
 
 export const hrOffboardStaffResponseSchema = hrOffboardStaffStatus200Schema;
 
@@ -44,5 +59,5 @@ export const hrOffboardStaffErrorSchema = z.union([
 ]);
 
 export const hrOffboardStaffPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: hrOffboardStaffPathUserIdSchema,
 });

@@ -9,28 +9,40 @@ import { staffAddInputSchema } from "./staffAddInputSchema.js";
 import { staffAddResultSchema } from "./staffAddResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * StaffAddResult
+ */
 export const hrAddStaffMemberStatus200Schema = staffAddResultSchema;
 
-export const hrAddStaffMemberStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrAddStaffMemberStatus401Schema = apiErrorSchema;
 
-export const hrAddStaffMemberStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrAddStaffMemberStatus403Schema = apiErrorSchema;
 
-export const hrAddStaffMemberStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrAddStaffMemberStatus404Schema = apiErrorSchema;
 
-export const hrAddStaffMemberStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrAddStaffMemberStatus409Schema = apiErrorSchema;
 
-export const hrAddStaffMemberStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrAddStaffMemberStatus422Schema = validationErrorResponseSchema;
 
 export const hrAddStaffMemberResponseSchema = hrAddStaffMemberStatus200Schema;
 
@@ -42,6 +54,8 @@ export const hrAddStaffMemberErrorSchema = z.union([
   hrAddStaffMemberStatus422Schema,
 ]);
 
-export const hrAddStaffMemberBodySchema = staffAddInputSchema.describe(
-  "Add staff: the whole onboarding in one action (#3237)."
-);
+/**
+ * StaffAddInput
+ * Add staff: the whole onboarding in one action (#3237).
+ */
+export const hrAddStaffMemberBodySchema = staffAddInputSchema;

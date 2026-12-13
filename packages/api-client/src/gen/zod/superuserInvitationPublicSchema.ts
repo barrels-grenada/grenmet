@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * SuperuserInvitationPublic
+ */
 export const superuserInvitationPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Email
+   */
   email: z.string(),
+  /**
+   * Reason
+   */
   reason: z.string(),
-  invited_by_user_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Invited By User Id
+   */
+  invited_by_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
   expires_at: z.iso.datetime(),
 });

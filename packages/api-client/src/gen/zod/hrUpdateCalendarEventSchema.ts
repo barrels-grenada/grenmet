@@ -9,33 +9,50 @@ import { calendarEventPublicSchema } from "./calendarEventPublicSchema.js";
 import { calendarEventUpdateSchema } from "./calendarEventUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const hrUpdateCalendarEventPathEventIdSchema = z.uuid();
 
-export const hrUpdateCalendarEventStatus200Schema =
-  calendarEventPublicSchema.describe(
-    "A department calendar entry.\n\n`starts_at_local`/`ends_at_local` are ISO-8601 without an offset — the same\ndepartment-local wall clock the roster feed uses, so both layers of the\ncalendar read on one time base. `created_at` is a real timestamp and is UTC."
-  );
+/**
+ * CalendarEventPublic
+ * A department calendar entry.
+ * `starts_at_local`/`ends_at_local` are ISO-8601 without an offset — the same
+ * department-local wall clock the roster feed uses, so both layers of the
+ * calendar read on one time base. `created_at` is a real timestamp and is UTC.
+ */
+export const hrUpdateCalendarEventStatus200Schema = calendarEventPublicSchema;
 
-export const hrUpdateCalendarEventStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateCalendarEventStatus400Schema = apiErrorSchema;
 
-export const hrUpdateCalendarEventStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateCalendarEventStatus401Schema = apiErrorSchema;
 
-export const hrUpdateCalendarEventStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateCalendarEventStatus403Schema = apiErrorSchema;
 
-export const hrUpdateCalendarEventStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateCalendarEventStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrUpdateCalendarEventStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrUpdateCalendarEventResponseSchema =
   hrUpdateCalendarEventStatus200Schema;
@@ -48,8 +65,11 @@ export const hrUpdateCalendarEventErrorSchema = z.union([
   hrUpdateCalendarEventStatus422Schema,
 ]);
 
+/**
+ * CalendarEventUpdate
+ */
 export const hrUpdateCalendarEventBodySchema = calendarEventUpdateSchema;
 
 export const hrUpdateCalendarEventPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: hrUpdateCalendarEventPathEventIdSchema,
 });

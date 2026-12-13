@@ -5,13 +5,34 @@
 
 import * as z from "zod";
 
+/**
+ * ProgramCreate
+ */
 export const programCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * Stamps Required
+   */
   stamps_required: z.int().min(1).max(100),
+  /**
+   * Reward Description
+   */
   reward_description: z.string().min(1).max(500),
+  /**
+   * Stamps Per Source
+   */
   stamps_per_source: z.int().min(1).max(10).optional().default(1),
+  /**
+   * Max Redemptions Per Account
+   */
   max_redemptions_per_account: z
-    .union([z.int().min(1).max(1000), z.null()])
+    .union([z.int().min(1).max(1000), z.null().nullable()])
     .optional(),
+  /**
+   * Qualifying Source Type
+   */
   qualifying_source_type: z.string().optional().default("events.admission"),
 });

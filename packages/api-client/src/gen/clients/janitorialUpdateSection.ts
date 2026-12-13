@@ -4,33 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialUpdateSectionOptions,
-  JanitorialUpdateSectionResponses,
-} from "../models/JanitorialUpdateSection.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSection } from "../models/JanitorialSection.js";
+import type { SectionUpdate } from "../models/SectionUpdate.js";
+
+type JanitorialUpdateSectionResponses = {
+  "200": JanitorialSection;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PATCH /api/v1/janitorial/sections/{section_id}`
  * @description Renames, annotates or (de)activates a section. Send the revision you last read.
  * @summary Update a section
- * {@link /api/v1/janitorial/sections/:section_id}
  */
 export function janitorialUpdateSection<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialUpdateSectionOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SectionUpdate;
+      path: {
+        section_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialUpdateSectionResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialUpdateSectionResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialUpdateSectionResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/janitorial/sections/{section_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialUpdateSectionResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

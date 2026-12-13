@@ -5,15 +5,12 @@
 
 export type ApprovalLine = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   line_id: string;
   /**
    * @minimum 0
    * @maximum 1000000
-   * @type integer
    */
   approved_quantity: number;
 };

@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateAbsenteeReportOptions,
-  HrCreateAbsenteeReportResponses,
-} from "../models/HrCreateAbsenteeReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AbsenteeReportCreate } from "../models/AbsenteeReportCreate.js";
+import type { AbsenteeReportPublic } from "../models/AbsenteeReportPublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateAbsenteeReportResponses = {
+  "201": AbsenteeReportPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/absentee-reports`
  * @description Create an absentee report. Requires absentee.report.create permission.
  * @summary Create absentee report
- * {@link /api/v1/hr/absentee-reports}
  */
 export function hrCreateAbsenteeReport<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateAbsenteeReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AbsenteeReportCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateAbsenteeReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrCreateAbsenteeReportResponses, ThrowOnError>
+  >(
+    apiClient<HrCreateAbsenteeReportResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/absentee-reports",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateAbsenteeReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,27 +5,22 @@
 
 export type ActivationAccountCreate = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**
    * @minLength 3
    * @maxLength 255
-   * @type string
    */
   username: string;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   last_name: string;
 };

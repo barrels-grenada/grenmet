@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingUnvoidTicket } from "../clients/ticketingUnvoidTicket.js";
-import type {
-  TicketingUnvoidTicketOptions,
-  TicketingUnvoidTicketStatus200,
-  TicketingUnvoidTicketStatus401,
-  TicketingUnvoidTicketStatus403,
-  TicketingUnvoidTicketStatus404,
-  TicketingUnvoidTicketStatus409,
-  TicketingUnvoidTicketStatus422,
-} from "../models/TicketingUnvoidTicket.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingTicketPublic } from "../models/TicketingTicketPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingUnvoidTicketOptions = {
+  body?: never;
+  path: {
+    ticket_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingUnvoidTicketMutationKey = () =>
   [{ url: "/api/v1/ticketing/admin/tickets/:ticket_id/unvoid" }] as const;
 
 export function ticketingUnvoidTicketMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingUnvoidTicketMutationKey();
   return mutationOptions<
-    TicketingUnvoidTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingUnvoidTicketStatus401
-      | TicketingUnvoidTicketStatus403
-      | TicketingUnvoidTicketStatus404
-      | TicketingUnvoidTicketStatus409
-      | TicketingUnvoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingUnvoidTicketOptions,
     TContext
@@ -54,26 +56,31 @@ export function ticketingUnvoidTicketMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/tickets/{ticket_id}/unvoid`
  * @description Makes a void ticket valid again. Refused after the event closes. A valid ticket changes nothing.
  * @summary Restore a void Printix ticket
- * {@link /api/v1/ticketing/admin/tickets/:ticket_id/unvoid}
  */
 export function useTicketingUnvoidTicket<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingUnvoidTicketStatus200,
+      TicketingTicketPublic,
       ResponseErrorConfig<
-        | TicketingUnvoidTicketStatus401
-        | TicketingUnvoidTicketStatus403
-        | TicketingUnvoidTicketStatus404
-        | TicketingUnvoidTicketStatus409
-        | TicketingUnvoidTicketStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingUnvoidTicketOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +92,18 @@ export function useTicketingUnvoidTicket<TContext>(
   const baseOptions = ticketingUnvoidTicketMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingUnvoidTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingUnvoidTicketStatus401
-      | TicketingUnvoidTicketStatus403
-      | TicketingUnvoidTicketStatus404
-      | TicketingUnvoidTicketStatus409
-      | TicketingUnvoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingUnvoidTicketOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingUnvoidTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingUnvoidTicketStatus401
-      | TicketingUnvoidTicketStatus403
-      | TicketingUnvoidTicketStatus404
-      | TicketingUnvoidTicketStatus409
-      | TicketingUnvoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingUnvoidTicketOptions,
     TContext
@@ -116,13 +115,9 @@ export function useTicketingUnvoidTicket<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingUnvoidTicketStatus200,
+    TicketingTicketPublic,
     ResponseErrorConfig<
-      | TicketingUnvoidTicketStatus401
-      | TicketingUnvoidTicketStatus403
-      | TicketingUnvoidTicketStatus404
-      | TicketingUnvoidTicketStatus409
-      | TicketingUnvoidTicketStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingUnvoidTicketOptions,
     TContext

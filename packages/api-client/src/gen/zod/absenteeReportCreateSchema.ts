@@ -6,24 +6,74 @@
 import * as z from "zod";
 import { absenceReasonSchema } from "./absenceReasonSchema.js";
 
+/**
+ * AbsenteeReportCreate
+ */
 export const absenteeReportCreateSchema = z.object({
-  signature_version: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Signature Version
+   */
+  signature_version: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Report Date
+   */
   report_date: z.iso.date(),
-  expected_shift_code: z.union([z.string().max(10), z.null()]).optional(),
+  /**
+   * Expected Shift Code
+   */
+  expected_shift_code: z
+    .union([z.string().max(10), z.null().nullable()])
+    .optional(),
+  /**
+   * Absence Start Time
+   */
   absence_start_time: z
-    .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.null()])
+    .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.null().nullable()])
     .optional(),
+  /**
+   * Absence End Time
+   */
   absence_end_time: z
-    .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.null()])
+    .union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.null().nullable()])
     .optional(),
+  /**
+   * AbsenceReason
+   */
   reason: absenceReasonSchema,
-  notes: z.union([z.string().max(1000), z.null()]).optional(),
+  /**
+   * Notes
+   */
+  notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Contact Attempted
+   */
   contact_attempted: z.boolean().optional().default(false),
-  contact_method: z.union([z.string().max(50), z.null()]).optional(),
+  /**
+   * Contact Method
+   */
+  contact_method: z.union([z.string().max(50), z.null().nullable()]).optional(),
+  /**
+   * Replacement Arranged
+   */
   replacement_arranged: z.boolean().optional().default(false),
-  replacement_user_id: z.union([z.uuid(), z.null()]).optional(),
+  /**
+   * Replacement User Id
+   */
+  replacement_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Co Approver User Ids
+   */
   co_approver_user_ids: z.array(z.uuid()).optional(),
+  /**
+   * As Draft
+   */
   as_draft: z.boolean().optional().default(false),
 });

@@ -9,31 +9,47 @@ import { organisationAdminDetailSchema } from "./organisationAdminDetailSchema.j
 import { platformOrganisationUpdateSchema } from "./platformOrganisationUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const organisationsUpdateOnePathOrganisationIdSchema = z.string();
 
+/**
+ * OrganisationAdminDetail
+ */
 export const organisationsUpdateOneStatus200Schema =
   organisationAdminDetailSchema;
 
-export const organisationsUpdateOneStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateOneStatus401Schema = apiErrorSchema;
 
-export const organisationsUpdateOneStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateOneStatus403Schema = apiErrorSchema;
 
-export const organisationsUpdateOneStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateOneStatus404Schema = apiErrorSchema;
 
-export const organisationsUpdateOneStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsUpdateOneStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const organisationsUpdateOneStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const organisationsUpdateOneResponseSchema =
   organisationsUpdateOneStatus200Schema;
@@ -46,11 +62,13 @@ export const organisationsUpdateOneErrorSchema = z.union([
   organisationsUpdateOneStatus422Schema,
 ]);
 
+/**
+ * PlatformOrganisationUpdate
+ * Only the fields sent change. At least one is required.
+ */
 export const organisationsUpdateOneBodySchema =
-  platformOrganisationUpdateSchema.describe(
-    "Only the fields sent change. At least one is required."
-  );
+  platformOrganisationUpdateSchema;
 
 export const organisationsUpdateOnePathSchema = z.object({
-  organisation_id: z.string(),
+  organisation_id: organisationsUpdateOnePathOrganisationIdSchema,
 });

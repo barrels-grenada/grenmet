@@ -11,34 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { notificationsGetNotificationPreferences } from "../clients/notificationsGetNotificationPreferences.js";
-import type {
-  NotificationsGetNotificationPreferencesStatus200,
-  NotificationsGetNotificationPreferencesStatus401,
-  NotificationsGetNotificationPreferencesStatus403,
-  NotificationsGetNotificationPreferencesStatus422,
-} from "../models/NotificationsGetNotificationPreferences.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NotificationPreferencePublic } from "../models/NotificationPreferencePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsGetNotificationPreferencesStatus200 =
+  NotificationPreferencePublic[];
 
 export const notificationsGetNotificationPreferencesQueryKey = () =>
   [{ url: "/api/v1/notifications/preferences" }] as const;
 
-type NotificationsGetNotificationPreferencesQueryKey = ReturnType<
+export type NotificationsGetNotificationPreferencesQueryKey = ReturnType<
   typeof notificationsGetNotificationPreferencesQueryKey
 >;
 
 export function notificationsGetNotificationPreferencesQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = notificationsGetNotificationPreferencesQueryKey();
   return queryOptions<
     NotificationsGetNotificationPreferencesStatus200,
-    ResponseErrorConfig<
-      | NotificationsGetNotificationPreferencesStatus401
-      | NotificationsGetNotificationPreferencesStatus403
-      | NotificationsGetNotificationPreferencesStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     NotificationsGetNotificationPreferencesStatus200,
     typeof queryKey
   >({
@@ -54,9 +54,9 @@ export function notificationsGetNotificationPreferencesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/notifications/preferences`
  * @description Per notification the signed-in person can receive: whether they get it in the bell and by email. Only notifications their employment, roles or organisation memberships make them a recipient of are listed (a member of the public sees only their own, such as tickets). Urgent notifications always appear in the bell.
  * @summary Read my bell and email preferences
- * {@link /api/v1/notifications/preferences}
  */
 export function useNotificationsGetNotificationPreferences<
   TData = NotificationsGetNotificationPreferencesStatus200,
@@ -67,18 +67,23 @@ export function useNotificationsGetNotificationPreferences<
     query?: Partial<
       QueryObserverOptions<
         NotificationsGetNotificationPreferencesStatus200,
-        ResponseErrorConfig<
-          | NotificationsGetNotificationPreferencesStatus401
-          | NotificationsGetNotificationPreferencesStatus403
-          | NotificationsGetNotificationPreferencesStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,14 +102,8 @@ export function useNotificationsGetNotificationPreferences<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | NotificationsGetNotificationPreferencesStatus401
-      | NotificationsGetNotificationPreferencesStatus403
-      | NotificationsGetNotificationPreferencesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRevokeSignInSetupOptions,
-  AuthRevokeSignInSetupResponses,
-} from "../models/AuthRevokeSignInSetup.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRevokeSignInSetupResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/auth/onboarding/{user_id}/sign-in-setup`
  * @description Holder of `user.sign_in_setup.issue` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.
  * @summary Revoke a sign-in setup link
- * {@link /api/v1/auth/onboarding/:user_id/sign-in-setup}
  */
 export function authRevokeSignInSetup<ThrowOnError extends boolean = true>(
-  options: Options<AuthRevokeSignInSetupOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthRevokeSignInSetupResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthRevokeSignInSetupResponses, ThrowOnError>
+  >(
+    apiClient<AuthRevokeSignInSetupResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/auth/onboarding/{user_id}/sign-in-setup",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthRevokeSignInSetupResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

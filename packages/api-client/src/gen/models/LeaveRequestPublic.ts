@@ -14,29 +14,21 @@ export type LeaveRequestPublic = {
   workflow_status?: WorkflowStatus | null;
   returned_reason?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   department_id: string;
   leave_type: LeaveType;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   start_date: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   end_date: string;
   days_requested: string;
@@ -56,15 +48,11 @@ export type LeaveRequestPublic = {
   status: RequestStatus;
   workflow_instance_id?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   updated_at: string;
   organisation_id?: string | null;

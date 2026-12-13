@@ -11,16 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesReturnInvestigation } from "../clients/casesReturnInvestigation.js";
-import type {
-  CasesReturnInvestigationOptions,
-  CasesReturnInvestigationStatus200,
-  CasesReturnInvestigationStatus400,
-  CasesReturnInvestigationStatus401,
-  CasesReturnInvestigationStatus403,
-  CasesReturnInvestigationStatus404,
-  CasesReturnInvestigationStatus409,
-  CasesReturnInvestigationStatus422,
-} from "../models/CasesReturnInvestigation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvestigationPublic } from "../models/InvestigationPublic.js";
+import type { InvestigationReturn } from "../models/InvestigationReturn.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesReturnInvestigationOptions = {
+  body: InvestigationReturn;
+  path: {
+    case_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesReturnInvestigationMutationKey = () =>
   [
@@ -29,19 +35,22 @@ export const casesReturnInvestigationMutationKey = () =>
 
 export function casesReturnInvestigationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesReturnInvestigationMutationKey();
   return mutationOptions<
-    CasesReturnInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesReturnInvestigationStatus400
-      | CasesReturnInvestigationStatus401
-      | CasesReturnInvestigationStatus403
-      | CasesReturnInvestigationStatus404
-      | CasesReturnInvestigationStatus409
-      | CasesReturnInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesReturnInvestigationOptions,
     TContext
@@ -60,27 +69,36 @@ export function casesReturnInvestigationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases/{case_id}/investigation/return`
  * @description Needs the investigation approval key, and the same separation as approval. The reason is kept on the investigation and in its audit history.
  * @summary Return the investigation to draft, with a reason
- * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation/return}
  */
 export function useCasesReturnInvestigation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesReturnInvestigationStatus200,
+      InvestigationPublic,
       ResponseErrorConfig<
-        | CasesReturnInvestigationStatus400
-        | CasesReturnInvestigationStatus401
-        | CasesReturnInvestigationStatus403
-        | CasesReturnInvestigationStatus404
-        | CasesReturnInvestigationStatus409
-        | CasesReturnInvestigationStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesReturnInvestigationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +110,28 @@ export function useCasesReturnInvestigation<TContext>(
   const baseOptions = casesReturnInvestigationMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesReturnInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesReturnInvestigationStatus400
-      | CasesReturnInvestigationStatus401
-      | CasesReturnInvestigationStatus403
-      | CasesReturnInvestigationStatus404
-      | CasesReturnInvestigationStatus409
-      | CasesReturnInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesReturnInvestigationOptions,
     TContext
   >;
 
   return useMutation<
-    CasesReturnInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesReturnInvestigationStatus400
-      | CasesReturnInvestigationStatus401
-      | CasesReturnInvestigationStatus403
-      | CasesReturnInvestigationStatus404
-      | CasesReturnInvestigationStatus409
-      | CasesReturnInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesReturnInvestigationOptions,
     TContext
@@ -125,14 +143,14 @@ export function useCasesReturnInvestigation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesReturnInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesReturnInvestigationStatus400
-      | CasesReturnInvestigationStatus401
-      | CasesReturnInvestigationStatus403
-      | CasesReturnInvestigationStatus404
-      | CasesReturnInvestigationStatus409
-      | CasesReturnInvestigationStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesReturnInvestigationOptions,
     TContext

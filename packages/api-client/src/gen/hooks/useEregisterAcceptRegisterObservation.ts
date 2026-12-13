@@ -11,15 +11,24 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterAcceptRegisterObservation } from "../clients/eregisterAcceptRegisterObservation.js";
-import type {
-  EregisterAcceptRegisterObservationOptions,
-  EregisterAcceptRegisterObservationStatus200,
-  EregisterAcceptRegisterObservationStatus401,
-  EregisterAcceptRegisterObservationStatus403,
-  EregisterAcceptRegisterObservationStatus404,
-  EregisterAcceptRegisterObservationStatus409,
-  EregisterAcceptRegisterObservationStatus422,
-} from "../models/EregisterAcceptRegisterObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EregisterValidationError } from "../models/EregisterValidationError.js";
+import type { QcDecisionBody } from "../models/QcDecisionBody.js";
+import type { RegisterObservationRead } from "../models/RegisterObservationRead.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterAcceptRegisterObservationStatus422 =
+  | EregisterValidationError
+  | ValidationErrorResponse;
+
+type EregisterAcceptRegisterObservationOptions = {
+  body?: QcDecisionBody;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterAcceptRegisterObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/:observation_id/accept" }] as const;
@@ -28,17 +37,20 @@ export function eregisterAcceptRegisterObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterAcceptRegisterObservationMutationKey();
   return mutationOptions<
-    EregisterAcceptRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterAcceptRegisterObservationStatus401
-      | EregisterAcceptRegisterObservationStatus403
-      | EregisterAcceptRegisterObservationStatus404
-      | EregisterAcceptRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterAcceptRegisterObservationStatus422
     >,
     EregisterAcceptRegisterObservationOptions,
@@ -57,26 +69,35 @@ export function eregisterAcceptRegisterObservationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/eregister/observations/{observation_id}/accept`
  * @description Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observations.accept`. Audited.
  * @summary Accept a register observation
- * {@link /api/v1/eregister/observations/:observation_id/accept}
  */
 export function useEregisterAcceptRegisterObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterAcceptRegisterObservationStatus200,
+      RegisterObservationRead,
       ResponseErrorConfig<
-        | EregisterAcceptRegisterObservationStatus401
-        | EregisterAcceptRegisterObservationStatus403
-        | EregisterAcceptRegisterObservationStatus404
-        | EregisterAcceptRegisterObservationStatus409
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterAcceptRegisterObservationStatus422
       >,
       EregisterAcceptRegisterObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,12 +110,12 @@ export function useEregisterAcceptRegisterObservation<TContext>(
   const baseOptions = eregisterAcceptRegisterObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterAcceptRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterAcceptRegisterObservationStatus401
-      | EregisterAcceptRegisterObservationStatus403
-      | EregisterAcceptRegisterObservationStatus404
-      | EregisterAcceptRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterAcceptRegisterObservationStatus422
     >,
     EregisterAcceptRegisterObservationOptions,
@@ -102,12 +123,12 @@ export function useEregisterAcceptRegisterObservation<TContext>(
   >;
 
   return useMutation<
-    EregisterAcceptRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterAcceptRegisterObservationStatus401
-      | EregisterAcceptRegisterObservationStatus403
-      | EregisterAcceptRegisterObservationStatus404
-      | EregisterAcceptRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterAcceptRegisterObservationStatus422
     >,
     EregisterAcceptRegisterObservationOptions,
@@ -120,12 +141,12 @@ export function useEregisterAcceptRegisterObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterAcceptRegisterObservationStatus200,
+    RegisterObservationRead,
     ResponseErrorConfig<
-      | EregisterAcceptRegisterObservationStatus401
-      | EregisterAcceptRegisterObservationStatus403
-      | EregisterAcceptRegisterObservationStatus404
-      | EregisterAcceptRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterAcceptRegisterObservationStatus422
     >,
     EregisterAcceptRegisterObservationOptions,

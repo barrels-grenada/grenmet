@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrApprovePayPeriodOptions,
-  HrApprovePayPeriodResponses,
-} from "../models/HrApprovePayPeriod.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { PayPeriodReview } from "../models/PayPeriodReview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrApprovePayPeriodResponses = {
+  "200": PayPeriodDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/periods/{period_id}/approval`
  * @description Needs organisation-wide hr.payroll.approve, a session verified with two-step verification, and the approval stage; never someone who submitted the period, added lines to it, has their own pay in it, or changed a pay profile or shift-worker default it relies on. The final approval locks the period.
  * @summary Approve a pay period
- * {@link /api/v1/hr/payroll/periods/:period_id/approval}
  */
 export function hrApprovePayPeriod<ThrowOnError extends boolean = true>(
-  options: Options<HrApprovePayPeriodOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PayPeriodReview;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrApprovePayPeriodResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrApprovePayPeriodResponses, ThrowOnError>>(
+    apiClient<HrApprovePayPeriodResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/periods/{period_id}/approval",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrApprovePayPeriodResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -7,7 +7,6 @@ import type { CapCategory } from "./CapCategory.js";
 
 /**
  * @description One CAP category and the name the desk shows for it (a closed set).
- * @type object
  */
 export type CapCategoryLabelPublic = {
   key: CapCategory;

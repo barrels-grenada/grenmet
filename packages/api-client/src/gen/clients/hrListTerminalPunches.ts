@@ -4,29 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListTerminalPunchesOptions,
-  HrListTerminalPunchesResponses,
-} from "../models/HrListTerminalPunches.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TerminalAttentionOutcome } from "../models/TerminalAttentionOutcome.js";
+import type { TerminalPunchesPublic } from "../models/TerminalPunchesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListTerminalPunchesResponses = {
+  "200": TerminalPunchesPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/attendance/terminal-punches`
  * @description By default UNMAPPED, NO_SHIFT and REFUSED punches, oldest first. Filter by one outcome, terminal label or Grenada local date range. Requires roster.manage in the department scope.
  * @summary List terminal punches that need HR attention
- * {@link /api/v1/hr/attendance/terminal-punches}
  */
 export function hrListTerminalPunches<ThrowOnError extends boolean = true>(
-  options: Options<HrListTerminalPunchesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        department_id: string;
+        outcome?: TerminalAttentionOutcome | null;
+        terminal?: string | null;
+        from_date?: string | null;
+        to_date?: string | null;
+        limit?: number;
+        offset?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrListTerminalPunchesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrListTerminalPunchesResponses, ThrowOnError>
+  >(
+    apiClient<HrListTerminalPunchesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/attendance/terminal-punches",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListTerminalPunchesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppEmailCodeVerify } from "../clients/authAppEmailCodeVerify.js";
-import type {
-  AuthAppEmailCodeVerifyOptions,
-  AuthAppEmailCodeVerifyStatus200,
-  AuthAppEmailCodeVerifyStatus400,
-  AuthAppEmailCodeVerifyStatus403,
-  AuthAppEmailCodeVerifyStatus404,
-  AuthAppEmailCodeVerifyStatus422,
-  AuthAppEmailCodeVerifyStatus429,
-  AuthAppEmailCodeVerifyStatus503,
-} from "../models/AuthAppEmailCodeVerify.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppEmailCodeVerify } from "../models/AppEmailCodeVerify.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppEmailCodeVerifyStatus429 = ApiError | ErrorMessage;
+
+type AuthAppEmailCodeVerifyOptions = {
+  body: AppEmailCodeVerify;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppEmailCodeVerifyMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/email-code/verify" }] as const;
 
 export function authAppEmailCodeVerifyMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppEmailCodeVerifyMutationKey();
   return mutationOptions<
-    AuthAppEmailCodeVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppEmailCodeVerifyStatus400
-      | AuthAppEmailCodeVerifyStatus403
-      | AuthAppEmailCodeVerifyStatus404
-      | AuthAppEmailCodeVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppEmailCodeVerifyStatus429
-      | AuthAppEmailCodeVerifyStatus503
+      | unknown
     >,
     AuthAppEmailCodeVerifyOptions,
     TContext
@@ -57,27 +66,36 @@ export function authAppEmailCodeVerifyMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/email-code/verify`
  * @description Verify the code and create an app-scoped session; creates the account on first sign-in when the app allows sign-up.
  * @summary Sign in with an email code
- * {@link /api/v1/auth/apps/:app/email-code/verify}
  */
 export function useAuthAppEmailCodeVerify<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppEmailCodeVerifyStatus200,
+      SessionLoginResponse,
       ResponseErrorConfig<
-        | AuthAppEmailCodeVerifyStatus400
-        | AuthAppEmailCodeVerifyStatus403
-        | AuthAppEmailCodeVerifyStatus404
-        | AuthAppEmailCodeVerifyStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppEmailCodeVerifyStatus429
-        | AuthAppEmailCodeVerifyStatus503
+        | unknown
       >,
       AuthAppEmailCodeVerifyOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +107,28 @@ export function useAuthAppEmailCodeVerify<TContext>(
   const baseOptions = authAppEmailCodeVerifyMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppEmailCodeVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppEmailCodeVerifyStatus400
-      | AuthAppEmailCodeVerifyStatus403
-      | AuthAppEmailCodeVerifyStatus404
-      | AuthAppEmailCodeVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppEmailCodeVerifyStatus429
-      | AuthAppEmailCodeVerifyStatus503
+      | unknown
     >,
     AuthAppEmailCodeVerifyOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppEmailCodeVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppEmailCodeVerifyStatus400
-      | AuthAppEmailCodeVerifyStatus403
-      | AuthAppEmailCodeVerifyStatus404
-      | AuthAppEmailCodeVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppEmailCodeVerifyStatus429
-      | AuthAppEmailCodeVerifyStatus503
+      | unknown
     >,
     AuthAppEmailCodeVerifyOptions,
     TContext
@@ -122,14 +140,14 @@ export function useAuthAppEmailCodeVerify<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppEmailCodeVerifyStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppEmailCodeVerifyStatus400
-      | AuthAppEmailCodeVerifyStatus403
-      | AuthAppEmailCodeVerifyStatus404
-      | AuthAppEmailCodeVerifyStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppEmailCodeVerifyStatus429
-      | AuthAppEmailCodeVerifyStatus503
+      | unknown
     >,
     AuthAppEmailCodeVerifyOptions,
     TContext

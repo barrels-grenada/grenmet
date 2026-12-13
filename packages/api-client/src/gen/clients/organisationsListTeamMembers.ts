@@ -4,35 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListTeamMembersOptions,
-  OrganisationsListTeamMembersResponses,
-} from "../models/OrganisationsListTeamMembers.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TeamMemberListPublic } from "../models/TeamMemberListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListTeamMembersResponses = {
+  "200": TeamMemberListPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/org/team/members`
  * @description Active members with their live role grants, limited to the products the caller manages. Display names only. Needs a team-manage permission (owners and admins hold it).
  * @summary List the team roster
- * {@link /api/v1/organisations/org/team/members}
  */
 export function organisationsListTeamMembers<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsListTeamMembersOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<OrganisationsListTeamMembersResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsListTeamMembersResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsListTeamMembersResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/org/team/members",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsListTeamMembersResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

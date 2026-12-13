@@ -4,37 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRecoverPasswordHtmlContentOptions,
-  AuthRecoverPasswordHtmlContentResponses,
-} from "../models/AuthRecoverPasswordHtmlContent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmailRequest } from "../models/EmailRequest.js";
+
+type AuthRecoverPasswordHtmlContentResponses = {
+  "200": string;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": string;
+};
 
 /**
+ * `POST /api/v1/auth/password/recovery/preview`
  * @description HTML Content for Password Recovery.
  * @summary Recover Password Html Content
- * {@link /api/v1/auth/password/recovery/preview}
  */
 export function authRecoverPasswordHtmlContent<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthRecoverPasswordHtmlContentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmailRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthRecoverPasswordHtmlContentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthRecoverPasswordHtmlContentResponses, ThrowOnError>
+  >(
+    apiClient<AuthRecoverPasswordHtmlContentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/password/recovery/preview",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
-      responseType: "text",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthRecoverPasswordHtmlContentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

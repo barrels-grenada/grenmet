@@ -10,27 +10,41 @@ import { ticketingOfflineListSchema } from "./ticketingOfflineListSchema.js";
 import { ticketingOfflineUnavailableBodySchema } from "./ticketingOfflineUnavailableBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TicketingOfflineList
+ */
 export const ticketingOfflineTicketsStatus200Schema =
   ticketingOfflineListSchema;
 
-export const ticketingOfflineTicketsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingOfflineTicketsStatus401Schema = apiErrorSchema;
 
-export const ticketingOfflineTicketsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingOfflineTicketsStatus403Schema = apiErrorSchema;
 
+/**
+ * TicketingOfflineUnavailableBody
+ * A 409 that refuses offline mode for an event with weak barcodes.
+ */
 export const ticketingOfflineTicketsStatus409Schema =
-  ticketingOfflineUnavailableBodySchema.describe(
-    "A 409 that refuses offline mode for an event with weak barcodes."
-  );
+  ticketingOfflineUnavailableBodySchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingOfflineTicketsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Ticketingofflinetickets
+ */
 export const ticketingOfflineTicketsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

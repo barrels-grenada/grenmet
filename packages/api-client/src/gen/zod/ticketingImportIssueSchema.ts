@@ -5,7 +5,17 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingImportIssue
+ */
 export const ticketingImportIssueSchema = z.object({
-  line: z.int().describe("Line of the uploaded file (the header is line 1)."),
+  /**
+   * Line
+   * Line of the uploaded file (the header is line 1).
+   */
+  line: z.int(),
+  /**
+   * Message
+   */
   message: z.string(),
 });

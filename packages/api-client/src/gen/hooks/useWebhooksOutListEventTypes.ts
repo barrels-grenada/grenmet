@@ -11,41 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { webhooksOutListEventTypes } from "../clients/webhooksOutListEventTypes.js";
-import type {
-  WebhooksOutListEventTypesOptions,
-  WebhooksOutListEventTypesStatus200,
-  WebhooksOutListEventTypesStatus400,
-  WebhooksOutListEventTypesStatus401,
-  WebhooksOutListEventTypesStatus403,
-  WebhooksOutListEventTypesStatus404,
-  WebhooksOutListEventTypesStatus422,
-} from "../models/WebhooksOutListEventTypes.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WebhookEventTypeList } from "../models/WebhookEventTypeList.js";
 
-export const webhooksOutListEventTypesQueryKey = () =>
-  [{ url: "/api/v1/webhooks-out/org/event-types" }] as const;
+type WebhooksOutListEventTypesOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type WebhooksOutListEventTypesQueryKey = ReturnType<
+export const webhooksOutListEventTypesQueryKey = ({
+  headers,
+}: Omit<WebhooksOutListEventTypesOptions, "headers"> & {
+  headers?: WebhooksOutListEventTypesOptions["headers"];
+} = {}) => [{ url: "/api/v1/webhooks-out/org/event-types" }] as const;
+
+export type WebhooksOutListEventTypesQueryKey = ReturnType<
   typeof webhooksOutListEventTypesQueryKey
 >;
 
 export function webhooksOutListEventTypesQueryOptions(
   { headers }: WebhooksOutListEventTypesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = webhooksOutListEventTypesQueryKey();
+  const queryKey = webhooksOutListEventTypesQueryKey({ headers });
   return queryOptions<
-    WebhooksOutListEventTypesStatus200,
+    WebhookEventTypeList,
     ResponseErrorConfig<
-      | WebhooksOutListEventTypesStatus400
-      | WebhooksOutListEventTypesStatus401
-      | WebhooksOutListEventTypesStatus403
-      | WebhooksOutListEventTypesStatus404
-      | WebhooksOutListEventTypesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    WebhooksOutListEventTypesStatus200,
+    WebhookEventTypeList,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +67,13 @@ export function webhooksOutListEventTypesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/webhooks-out/org/event-types`
  * @description Every event an endpoint can subscribe to, with its data schema.
  * @summary List webhook event types
- * {@link /api/v1/webhooks-out/org/event-types}
  */
 export function useWebhooksOutListEventTypes<
-  TData = WebhooksOutListEventTypesStatus200,
-  TQueryData = WebhooksOutListEventTypesStatus200,
+  TData = WebhookEventTypeList,
+  TQueryData = WebhookEventTypeList,
   TQueryKey extends QueryKey = WebhooksOutListEventTypesQueryKey,
 >(
   {
@@ -80,13 +86,9 @@ export function useWebhooksOutListEventTypes<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WebhooksOutListEventTypesStatus200,
+        WebhookEventTypeList,
         ResponseErrorConfig<
-          | WebhooksOutListEventTypesStatus400
-          | WebhooksOutListEventTypesStatus401
-          | WebhooksOutListEventTypesStatus403
-          | WebhooksOutListEventTypesStatus404
-          | WebhooksOutListEventTypesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +96,16 @@ export function useWebhooksOutListEventTypes<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -104,7 +115,8 @@ export function useWebhooksOutListEventTypes<
     headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
-    resolvedOptions?.queryKey ?? webhooksOutListEventTypesQueryKey();
+    resolvedOptions?.queryKey ??
+    webhooksOutListEventTypesQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -116,15 +128,9 @@ export function useWebhooksOutListEventTypes<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WebhooksOutListEventTypesStatus400
-      | WebhooksOutListEventTypesStatus401
-      | WebhooksOutListEventTypesStatus403
-      | WebhooksOutListEventTypesStatus404
-      | WebhooksOutListEventTypesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

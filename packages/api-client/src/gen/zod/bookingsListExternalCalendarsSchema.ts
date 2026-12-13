@@ -8,33 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { externalCalendarFeedPublicSchema } from "./externalCalendarFeedPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key.
+ */
 export const bookingsListExternalCalendarsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Response Bookingslistexternalcalendars
+ */
 export const bookingsListExternalCalendarsStatus200Schema = z.array(
   externalCalendarFeedPublicSchema
 );
 
-export const bookingsListExternalCalendarsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListExternalCalendarsStatus400Schema = apiErrorSchema;
 
-export const bookingsListExternalCalendarsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListExternalCalendarsStatus401Schema = apiErrorSchema;
 
-export const bookingsListExternalCalendarsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListExternalCalendarsStatus403Schema = apiErrorSchema;
 
-export const bookingsListExternalCalendarsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsListExternalCalendarsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsListExternalCalendarsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsListExternalCalendarsResponseSchema =
   bookingsListExternalCalendarsStatus200Schema;
@@ -48,10 +66,6 @@ export const bookingsListExternalCalendarsErrorSchema = z.union([
 ]);
 
 export const bookingsListExternalCalendarsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. Required for a signed-in member (account or bookings app session); ignored with an organisation API key."
-    ),
+  "X-Barrels-Organisation":
+    bookingsListExternalCalendarsHeaderXBarrelsOrganisationSchema,
 });

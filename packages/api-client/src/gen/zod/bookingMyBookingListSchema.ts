@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { bookingMyBookingSchema } from "./bookingMyBookingSchema.js";
 
+/**
+ * BookingMyBookingList
+ */
 export const bookingMyBookingListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(bookingMyBookingSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
 });

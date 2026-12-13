@@ -5,9 +5,17 @@
 
 import * as z from "zod";
 
-export const appOptionPublicSchema = z
-  .object({
-    key: z.string(),
-    label: z.string(),
-  })
-  .describe("An app in the registry that an entitlement can be set for.");
+/**
+ * AppOptionPublic
+ * An app in the registry that an entitlement can be set for.
+ */
+export const appOptionPublicSchema = z.object({
+  /**
+   * Key
+   */
+  key: z.string(),
+  /**
+   * Label
+   */
+  label: z.string(),
+});

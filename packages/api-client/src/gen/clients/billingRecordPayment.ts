@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingRecordPaymentOptions,
-  BillingRecordPaymentResponses,
-} from "../models/BillingRecordPayment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { PaymentCreate } from "../models/PaymentCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingRecordPaymentResponses = {
+  "201": InvoiceDetailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/billing/invoices/{invoice_id}/payments`
  * @description Record a bank transfer, cash or cheque payment. Partial payments move the invoice to partially paid; paying the balance marks it paid. A payment above the outstanding balance is rejected (422). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true` instead of recording the payment twice; the same key with another body is 409.
  * @summary Record a manual payment
- * {@link /api/v1/billing/invoices/:invoice_id/payments}
  */
 export function billingRecordPayment<ThrowOnError extends boolean = true>(
-  options: Options<BillingRecordPaymentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PaymentCreate;
+      path: {
+        invoice_id: string;
+      };
+      query?: never;
+      headers?: {
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BillingRecordPaymentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BillingRecordPaymentResponses, ThrowOnError>>(
+    apiClient<BillingRecordPaymentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/billing/invoices/{invoice_id}/payments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingRecordPaymentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

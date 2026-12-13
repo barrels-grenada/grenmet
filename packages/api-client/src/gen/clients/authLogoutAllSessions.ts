@@ -4,29 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthLogoutAllSessionsOptions,
-  AuthLogoutAllSessionsResponses,
-} from "../models/AuthLogoutAllSessions.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { Message } from "../models/Message.js";
+import type { SessionTokenRequest } from "../models/SessionTokenRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthLogoutAllSessionsResponses = {
+  "200": Message;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/sessions/logout-all`
  * @description Invalidate all persisted sessions belonging to the current user.
  * @summary Revoke every session for the current user
- * {@link /api/v1/auth/sessions/logout-all}
  */
 export function authLogoutAllSessions<ThrowOnError extends boolean = true>(
-  options: Options<AuthLogoutAllSessionsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SessionTokenRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthLogoutAllSessionsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthLogoutAllSessionsResponses, ThrowOnError>
+  >(
+    apiClient<AuthLogoutAllSessionsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/sessions/logout-all",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthLogoutAllSessionsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

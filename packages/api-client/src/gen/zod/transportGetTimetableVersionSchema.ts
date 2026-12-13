@@ -8,27 +8,47 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { timetableVersionDetailSchema } from "./timetableVersionDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Version Id
+ */
 export const transportGetTimetableVersionPathVersionIdSchema = z.int();
 
+/**
+ * TimetableVersionDetail
+ */
 export const transportGetTimetableVersionStatus200Schema =
   timetableVersionDetailSchema;
 
-export const transportGetTimetableVersionStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetTimetableVersionStatus401Schema = apiErrorSchema;
 
-export const transportGetTimetableVersionStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetTimetableVersionStatus403Schema = apiErrorSchema;
 
-export const transportGetTimetableVersionStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetTimetableVersionStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const transportGetTimetableVersionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const transportGetTimetableVersionStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetTimetableVersionStatus503Schema = apiErrorSchema;
 
 export const transportGetTimetableVersionResponseSchema =
   transportGetTimetableVersionStatus200Schema;
@@ -42,5 +62,5 @@ export const transportGetTimetableVersionErrorSchema = z.union([
 ]);
 
 export const transportGetTimetableVersionPathSchema = z.object({
-  version_id: z.int(),
+  version_id: transportGetTimetableVersionPathVersionIdSchema,
 });

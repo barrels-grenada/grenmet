@@ -11,21 +11,27 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPreviewLeaveRequestPdf } from "../clients/hrPreviewLeaveRequestPdf.js";
-import type {
-  HrPreviewLeaveRequestPdfOptions,
-  HrPreviewLeaveRequestPdfStatus200,
-  HrPreviewLeaveRequestPdfStatus400,
-  HrPreviewLeaveRequestPdfStatus401,
-  HrPreviewLeaveRequestPdfStatus403,
-  HrPreviewLeaveRequestPdfStatus422,
-} from "../models/HrPreviewLeaveRequestPdf.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestCreate } from "../models/LeaveRequestCreate.js";
+
+type HrPreviewLeaveRequestPdfStatus200 = unknown | Blob;
+
+type HrPreviewLeaveRequestPdfOptions = {
+  body: LeaveRequestCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrPreviewLeaveRequestPdfMutationKey = () =>
   [{ url: "/api/v1/hr/leave-requests/preview-pdf" }] as const;
 
 export function hrPreviewLeaveRequestPdfMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > & {
     contentType?: { response?: "application/json" | "application/pdf" };
   } = {}
@@ -33,12 +39,7 @@ export function hrPreviewLeaveRequestPdfMutationOptions<TContext = unknown>(
   const mutationKey = hrPreviewLeaveRequestPdfMutationKey();
   return mutationOptions<
     HrPreviewLeaveRequestPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewLeaveRequestPdfStatus400
-      | HrPreviewLeaveRequestPdfStatus401
-      | HrPreviewLeaveRequestPdfStatus403
-      | HrPreviewLeaveRequestPdfStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewLeaveRequestPdfOptions,
     TContext
   >({
@@ -54,25 +55,29 @@ export function hrPreviewLeaveRequestPdfMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/leave-requests/preview-pdf`
  * @description Render an unsaved leave application using the same Python renderer as the signed PDF. No request or signature is stored.
  * @summary Preview a leave request PDF
- * {@link /api/v1/hr/leave-requests/preview-pdf}
  */
 export function useHrPreviewLeaveRequestPdf<TContext>(
   options: {
     mutation?: UseMutationOptions<
       HrPreviewLeaveRequestPdfStatus200,
-      ResponseErrorConfig<
-        | HrPreviewLeaveRequestPdfStatus400
-        | HrPreviewLeaveRequestPdfStatus401
-        | HrPreviewLeaveRequestPdfStatus403
-        | HrPreviewLeaveRequestPdfStatus422
-      >,
+      ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
       HrPreviewLeaveRequestPdfOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     > & { contentType?: { response?: "application/json" | "application/pdf" } };
   } = {}
 ) {
@@ -85,24 +90,14 @@ export function useHrPreviewLeaveRequestPdf<TContext>(
     config
   ) as UseMutationOptions<
     HrPreviewLeaveRequestPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewLeaveRequestPdfStatus400
-      | HrPreviewLeaveRequestPdfStatus401
-      | HrPreviewLeaveRequestPdfStatus403
-      | HrPreviewLeaveRequestPdfStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewLeaveRequestPdfOptions,
     TContext
   >;
 
   return useMutation<
     HrPreviewLeaveRequestPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewLeaveRequestPdfStatus400
-      | HrPreviewLeaveRequestPdfStatus401
-      | HrPreviewLeaveRequestPdfStatus403
-      | HrPreviewLeaveRequestPdfStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewLeaveRequestPdfOptions,
     TContext
   >(
@@ -114,12 +109,7 @@ export function useHrPreviewLeaveRequestPdf<TContext>(
     queryClient
   ) as UseMutationResult<
     HrPreviewLeaveRequestPdfStatus200,
-    ResponseErrorConfig<
-      | HrPreviewLeaveRequestPdfStatus400
-      | HrPreviewLeaveRequestPdfStatus401
-      | HrPreviewLeaveRequestPdfStatus403
-      | HrPreviewLeaveRequestPdfStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | unknown>,
     HrPreviewLeaveRequestPdfOptions,
     TContext
   >;

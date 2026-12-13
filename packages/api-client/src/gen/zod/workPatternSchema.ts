@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 
-export const workPatternSchema = z
-  .enum(["ROTATION", "WEEKDAYS"])
-  .describe(
-    "ROTATION: consecutive-shift and days-off rules; WEEKDAYS: Monday to Friday."
-  );
+/**
+ * WorkPattern
+ * ROTATION: consecutive-shift and days-off rules; WEEKDAYS: Monday to Friday.
+ */
+export const workPatternSchema = z.enum(["ROTATION", "WEEKDAYS"]);

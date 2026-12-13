@@ -9,62 +9,91 @@ import { orgAttendeePropertiesStatusEnumSchema } from "./orgAttendeePropertiesSt
 import { paginatedResponseOrgAttendeeSchema } from "./paginatedResponseOrgAttendeeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Listing Id
+ */
 export const eventsOrgListAttendeesPathListingIdSchema = z.uuid();
 
+/**
+ * Status
+ */
 export const eventsOrgListAttendeesQueryStatusSchema = z
-  .union([orgAttendeePropertiesStatusEnumSchema, z.null()])
+  .union([orgAttendeePropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Tier Id
+ */
 export const eventsOrgListAttendeesQueryTierIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const eventsOrgListAttendeesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const eventsOrgListAttendeesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key.
+ */
 export const eventsOrgListAttendeesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaginatedResponse[OrgAttendee]
+ */
 export const eventsOrgListAttendeesStatus200Schema =
   paginatedResponseOrgAttendeeSchema;
 
-export const eventsOrgListAttendeesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgListAttendeesStatus400Schema = apiErrorSchema;
 
-export const eventsOrgListAttendeesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgListAttendeesStatus401Schema = apiErrorSchema;
 
-export const eventsOrgListAttendeesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgListAttendeesStatus403Schema = apiErrorSchema;
 
-export const eventsOrgListAttendeesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsOrgListAttendeesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsOrgListAttendeesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const eventsOrgListAttendeesResponseSchema =
   eventsOrgListAttendeesStatus200Schema;
@@ -78,33 +107,17 @@ export const eventsOrgListAttendeesErrorSchema = z.union([
 ]);
 
 export const eventsOrgListAttendeesPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsOrgListAttendeesPathListingIdSchema,
 });
 
 export const eventsOrgListAttendeesQuerySchema = z.object({
-  status: z.union([orgAttendeePropertiesStatusEnumSchema, z.null()]).optional(),
-  tier_id: z.union([z.uuid(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: eventsOrgListAttendeesQueryStatusSchema,
+  tier_id: eventsOrgListAttendeesQueryTierIdSchema,
+  page: eventsOrgListAttendeesQueryPageSchema,
+  size: eventsOrgListAttendeesQuerySizeSchema,
 });
 
 export const eventsOrgListAttendeesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member holding the organisation key, or Barrels staff holding the staff key."
-    ),
+  "X-Barrels-Organisation":
+    eventsOrgListAttendeesHeaderXBarrelsOrganisationSchema,
 });

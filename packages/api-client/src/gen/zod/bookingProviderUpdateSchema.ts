@@ -5,9 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * BookingProviderUpdate
+ */
 export const bookingProviderUpdateSchema = z.object({
-  name: z.union([z.string().min(1).max(120), z.null()]).optional(),
-  active: z.union([z.boolean(), z.null()]).optional(),
-  sort_order: z.union([z.int().min(0).max(10000), z.null()]).optional(),
-  service_ids: z.union([z.array(z.uuid()).max(200), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),
+  /**
+   * Active
+   */
+  active: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Sort Order
+   */
+  sort_order: z
+    .union([z.int().min(0).max(10000), z.null().nullable()])
+    .optional(),
+  /**
+   * Service Ids
+   */
+  service_ids: z
+    .union([z.array(z.uuid()).max(200), z.null().nullable()])
+    .optional(),
 });

@@ -4,33 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialUpdateStaffOptions,
-  JanitorialUpdateStaffResponses,
-} from "../models/JanitorialUpdateStaff.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialStaffMember } from "../models/JanitorialStaffMember.js";
+import type { StaffUpdate } from "../models/StaffUpdate.js";
+
+type JanitorialUpdateStaffResponses = {
+  "200": JanitorialStaffMember;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "503": ApiError;
+};
 
 /**
+ * `PATCH /api/v1/janitorial/staff/{staff_id}`
  * @description Changes a staff member's contractor, role, badge number or active state. Send the revision you last read.
  * @summary Update a staff member
- * {@link /api/v1/janitorial/staff/:staff_id}
  */
 export function janitorialUpdateStaff<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialUpdateStaffOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StaffUpdate;
+      path: {
+        staff_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialUpdateStaffResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialUpdateStaffResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialUpdateStaffResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/janitorial/staff/{staff_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialUpdateStaffResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

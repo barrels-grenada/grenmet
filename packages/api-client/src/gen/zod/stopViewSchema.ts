@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * StopView
+ */
 export const stopViewSchema = z.object({
-  groupTime: z.union([z.string(), z.null()]),
+  /**
+   * Grouptime
+   */
+  groupTime: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Id
+   */
   id: z.int(),
+  /**
+   * Name
+   */
   name: z.string(),
 });

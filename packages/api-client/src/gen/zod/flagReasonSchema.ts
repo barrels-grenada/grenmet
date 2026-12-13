@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * FlagReason
+ */
 export const flagReasonSchema = z.enum(["velocity"]);

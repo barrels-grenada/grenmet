@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetStatisticsOptions,
-  CapGetStatisticsResponses,
-} from "../models/CapGetStatistics.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapStatisticsPublic } from "../models/CapStatisticsPublic.js";
+
+type CapGetStatisticsResponses = {
+  "200": CapStatisticsPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `GET /api/v1/cap/statistics`
  * @description Counts published Actual alerts (expired and cancelled ones included; updates, cancellations, exercises and tests excluded) whose publish time falls in the period, by CAP event, GMS colour, parish and month. Every colour, parish and month is listed, with zero when it has none. A warning counts once in the colour table, at its highest colour; a warning with several hazards or parishes counts in each. Periods start no earlier than 2000-01-01 and end no later than a year after today. Needs cap.alert.read.
  * @summary Count published warnings by hazard, colour, parish and month
- * {@link /api/v1/cap/statistics}
  */
 export function capGetStatistics<ThrowOnError extends boolean = true>(
-  options: Options<CapGetStatisticsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        start?: string | null;
+        end?: string | null;
+        hazard?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetStatisticsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetStatisticsResponses, ThrowOnError>>(
+    apiClient<CapGetStatisticsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/statistics",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetStatisticsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * LedgerKind
+ */
 export const ledgerKindSchema = z.enum([
   "charge",
   "refund",

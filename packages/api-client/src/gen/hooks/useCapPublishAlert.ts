@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capPublishAlert } from "../clients/capPublishAlert.js";
-import type {
-  CapPublishAlertOptions,
-  CapPublishAlertStatus200,
-  CapPublishAlertStatus401,
-  CapPublishAlertStatus403,
-  CapPublishAlertStatus404,
-  CapPublishAlertStatus422,
-} from "../models/CapPublishAlert.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapPublishAction } from "../models/CapPublishAction.js";
+import type { CapPublishPublic } from "../models/CapPublishPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapPublishAlertOptions = {
+  body: CapPublishAction;
+  path: {
+    alert_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const capPublishAlertMutationKey = () =>
   [{ url: "/api/v1/cap/alerts/:alert_id/publish" }] as const;
 
 export function capPublishAlertMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capPublishAlertMutationKey();
   return mutationOptions<
-    CapPublishAlertStatus200,
+    CapPublishPublic,
     ResponseErrorConfig<
-      | CapPublishAlertStatus401
-      | CapPublishAlertStatus403
-      | CapPublishAlertStatus404
-      | CapPublishAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapPublishAlertOptions,
     TContext
@@ -53,25 +58,31 @@ export function capPublishAlertMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/publish`
  * @description Publishes a CAP alert and returns the alert together with its generated publication snapshot.
  * @summary Publish a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/publish}
  */
 export function useCapPublishAlert<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapPublishAlertStatus200,
+      CapPublishPublic,
       ResponseErrorConfig<
-        | CapPublishAlertStatus401
-        | CapPublishAlertStatus403
-        | CapPublishAlertStatus404
-        | CapPublishAlertStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapPublishAlertOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useCapPublishAlert<TContext>(
   const baseOptions = capPublishAlertMutationOptions(
     config
   ) as UseMutationOptions<
-    CapPublishAlertStatus200,
+    CapPublishPublic,
     ResponseErrorConfig<
-      | CapPublishAlertStatus401
-      | CapPublishAlertStatus403
-      | CapPublishAlertStatus404
-      | CapPublishAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapPublishAlertOptions,
     TContext
   >;
 
   return useMutation<
-    CapPublishAlertStatus200,
+    CapPublishPublic,
     ResponseErrorConfig<
-      | CapPublishAlertStatus401
-      | CapPublishAlertStatus403
-      | CapPublishAlertStatus404
-      | CapPublishAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapPublishAlertOptions,
     TContext
@@ -112,12 +117,9 @@ export function useCapPublishAlert<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapPublishAlertStatus200,
+    CapPublishPublic,
     ResponseErrorConfig<
-      | CapPublishAlertStatus401
-      | CapPublishAlertStatus403
-      | CapPublishAlertStatus404
-      | CapPublishAlertStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapPublishAlertOptions,
     TContext

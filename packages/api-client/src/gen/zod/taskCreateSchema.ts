@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { janitorialFrequencySchema } from "./janitorialFrequencySchema.js";
 
+/**
+ * TaskCreate
+ */
 export const taskCreateSchema = z.object({
+  /**
+   * Activity
+   */
   activity: z.string().min(1).max(200),
+  /**
+   * JanitorialFrequency
+   */
   frequency: janitorialFrequencySchema,
-  mode: z.union([z.string().max(40), z.null()]).optional(),
+  /**
+   * Mode
+   */
+  mode: z.union([z.string().max(40), z.null().nullable()]).optional(),
 });

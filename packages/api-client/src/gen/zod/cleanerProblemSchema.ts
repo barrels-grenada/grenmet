@@ -8,15 +8,42 @@ import { cleanerProblemPropertiesCategoryEnumSchema } from "./cleanerProblemProp
 import { cleanerProblemPropertiesStatusEnumSchema } from "./cleanerProblemPropertiesStatusEnumSchema.js";
 import { proofPhotoSchema } from "./proofPhotoSchema.js";
 
+/**
+ * CleanerProblem
+ */
 export const cleanerProblemSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Areaid
+   */
   areaId: z.int(),
+  /**
+   * Areacode
+   */
   areaCode: z.string(),
+  /**
+   * Areaname
+   */
   areaName: z.string(),
   category: cleanerProblemPropertiesCategoryEnumSchema,
+  /**
+   * Description
+   */
   description: z.string(),
   status: cleanerProblemPropertiesStatusEnumSchema,
+  /**
+   * Reportedat
+   */
   reportedAt: z.iso.datetime(),
-  resolvedAt: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Resolvedat
+   */
+  resolvedAt: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Photos
+   */
   photos: z.array(proofPhotoSchema),
 });

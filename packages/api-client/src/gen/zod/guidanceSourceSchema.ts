@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * GuidanceSource
+ */
 export const guidanceSourceSchema = z.object({
+  /**
+   * Edition Id
+   */
   edition_id: z.uuid(),
+  /**
+   * Product Key
+   */
   product_key: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Sha256
+   */
   sha256: z.string(),
-  url: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Url
+   */
+  url: z.union([z.string(), z.null().nullable()]).optional(),
 });

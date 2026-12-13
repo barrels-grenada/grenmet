@@ -9,42 +9,56 @@ import { paymentCheckoutPublicSchema } from "./paymentCheckoutPublicSchema.js";
 import { paymentIntentCreateSchema } from "./paymentIntentCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const paymentsCreateIntentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const paymentsCreateIntentStatus201Schema =
-  paymentCheckoutPublicSchema.describe(
-    "A new intent and, for an online rail, where to send the payer."
-  );
+/**
+ * PaymentCheckoutPublic
+ * A new intent and, for an online rail, where to send the payer.
+ */
+export const paymentsCreateIntentStatus201Schema = paymentCheckoutPublicSchema;
 
-export const paymentsCreateIntentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateIntentStatus400Schema = apiErrorSchema;
 
-export const paymentsCreateIntentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateIntentStatus401Schema = apiErrorSchema;
 
-export const paymentsCreateIntentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateIntentStatus403Schema = apiErrorSchema;
 
-export const paymentsCreateIntentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateIntentStatus404Schema = apiErrorSchema;
 
-export const paymentsCreateIntentStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsCreateIntentStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsCreateIntentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsCreateIntentStatus502Schema = z.unknown();
 
@@ -64,13 +78,12 @@ export const paymentsCreateIntentErrorSchema = z.union([
   paymentsCreateIntentStatus503Schema,
 ]);
 
+/**
+ * PaymentIntentCreate
+ */
 export const paymentsCreateIntentBodySchema = paymentIntentCreateSchema;
 
 export const paymentsCreateIntentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    paymentsCreateIntentHeaderXBarrelsOrganisationSchema,
 });

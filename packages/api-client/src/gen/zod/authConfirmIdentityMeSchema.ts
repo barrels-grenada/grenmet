@@ -10,28 +10,40 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { identityConfirmedSchema } from "./identityConfirmedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authConfirmIdentityMeStatus200Schema =
-  identityConfirmedSchema.describe(
-    "This session is confirmed until ``expires_at``."
-  );
+/**
+ * IdentityConfirmed
+ * This session is confirmed until ``expires_at``.
+ */
+export const authConfirmIdentityMeStatus200Schema = identityConfirmedSchema;
 
-export const authConfirmIdentityMeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authConfirmIdentityMeStatus400Schema = apiErrorSchema;
 
-export const authConfirmIdentityMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authConfirmIdentityMeStatus401Schema = apiErrorSchema;
 
-export const authConfirmIdentityMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authConfirmIdentityMeStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authConfirmIdentityMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Authconfirmidentityme
+ */
 export const authConfirmIdentityMeStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -48,6 +60,9 @@ export const authConfirmIdentityMeErrorSchema = z.union([
   authConfirmIdentityMeStatus429Schema,
 ]);
 
-export const authConfirmIdentityMeBodySchema = confirmIdentitySchema.describe(
-  "The proof this account needs: its password, or the ``email_code`` mailed to it\nwhen it has none, and ``code`` (an authenticator code) when two-step is on."
-);
+/**
+ * ConfirmIdentity
+ * The proof this account needs: its password, or the ``email_code`` mailed to it
+ * when it has none, and ``code`` (an authenticator code) when two-step is on.
+ */
+export const authConfirmIdentityMeBodySchema = confirmIdentitySchema;

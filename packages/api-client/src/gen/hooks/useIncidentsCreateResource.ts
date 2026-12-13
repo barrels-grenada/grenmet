@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateResource } from "../clients/incidentsCreateResource.js";
-import type {
-  IncidentsCreateResourceOptions,
-  IncidentsCreateResourceStatus201,
-  IncidentsCreateResourceStatus400,
-  IncidentsCreateResourceStatus401,
-  IncidentsCreateResourceStatus403,
-  IncidentsCreateResourceStatus404,
-  IncidentsCreateResourceStatus409,
-  IncidentsCreateResourceStatus422,
-} from "../models/IncidentsCreateResource.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentResourceCreate } from "../models/IncidentResourceCreate.js";
+import type { IncidentResourcePublic } from "../models/IncidentResourcePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateResourceOptions = {
+  body: IncidentResourceCreate;
+  path: {
+    incident_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreateResourceMutationKey = () =>
   [{ url: "/api/v1/incidents/org/incidents/:incident_id/resources" }] as const;
 
 export function incidentsCreateResourceMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreateResourceMutationKey();
   return mutationOptions<
-    IncidentsCreateResourceStatus201,
+    IncidentResourcePublic,
     ResponseErrorConfig<
-      | IncidentsCreateResourceStatus400
-      | IncidentsCreateResourceStatus401
-      | IncidentsCreateResourceStatus403
-      | IncidentsCreateResourceStatus404
-      | IncidentsCreateResourceStatus409
-      | IncidentsCreateResourceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateResourceOptions,
     TContext
@@ -58,27 +66,36 @@ export function incidentsCreateResourceMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/incidents/{incident_id}/resources`
  * @description A vehicle, team or piece of equipment, with optional times. Insert only.
  * @summary Record a resource used in the response
- * {@link /api/v1/incidents/org/incidents/:incident_id/resources}
  */
 export function useIncidentsCreateResource<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreateResourceStatus201,
+      IncidentResourcePublic,
       ResponseErrorConfig<
-        | IncidentsCreateResourceStatus400
-        | IncidentsCreateResourceStatus401
-        | IncidentsCreateResourceStatus403
-        | IncidentsCreateResourceStatus404
-        | IncidentsCreateResourceStatus409
-        | IncidentsCreateResourceStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreateResourceOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useIncidentsCreateResource<TContext>(
   const baseOptions = incidentsCreateResourceMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreateResourceStatus201,
+    IncidentResourcePublic,
     ResponseErrorConfig<
-      | IncidentsCreateResourceStatus400
-      | IncidentsCreateResourceStatus401
-      | IncidentsCreateResourceStatus403
-      | IncidentsCreateResourceStatus404
-      | IncidentsCreateResourceStatus409
-      | IncidentsCreateResourceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateResourceOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreateResourceStatus201,
+    IncidentResourcePublic,
     ResponseErrorConfig<
-      | IncidentsCreateResourceStatus400
-      | IncidentsCreateResourceStatus401
-      | IncidentsCreateResourceStatus403
-      | IncidentsCreateResourceStatus404
-      | IncidentsCreateResourceStatus409
-      | IncidentsCreateResourceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateResourceOptions,
     TContext
@@ -123,14 +140,14 @@ export function useIncidentsCreateResource<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreateResourceStatus201,
+    IncidentResourcePublic,
     ResponseErrorConfig<
-      | IncidentsCreateResourceStatus400
-      | IncidentsCreateResourceStatus401
-      | IncidentsCreateResourceStatus403
-      | IncidentsCreateResourceStatus404
-      | IncidentsCreateResourceStatus409
-      | IncidentsCreateResourceStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateResourceOptions,
     TContext

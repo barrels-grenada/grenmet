@@ -8,28 +8,41 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { messageSchema } from "./messageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Message
+ */
 export const authSendAddPasswordCodeStatus200Schema = messageSchema;
 
-export const authSendAddPasswordCodeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSendAddPasswordCodeStatus400Schema = apiErrorSchema;
 
-export const authSendAddPasswordCodeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSendAddPasswordCodeStatus401Schema = apiErrorSchema;
 
-export const authSendAddPasswordCodeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSendAddPasswordCodeStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authSendAddPasswordCodeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const authSendAddPasswordCodeStatus429Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSendAddPasswordCodeStatus429Schema = apiErrorSchema;
 
 export const authSendAddPasswordCodeResponseSchema =
   authSendAddPasswordCodeStatus200Schema;

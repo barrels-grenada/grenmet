@@ -8,31 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialSectionSchema } from "./janitorialSectionSchema.js";
 import { sectionCreateSchema } from "./sectionCreateSchema.js";
 
+/**
+ * JanitorialSection
+ */
 export const janitorialCreateSectionStatus201Schema = janitorialSectionSchema;
 
-export const janitorialCreateSectionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateSectionStatus401Schema = apiErrorSchema;
 
-export const janitorialCreateSectionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateSectionStatus403Schema = apiErrorSchema;
 
-export const janitorialCreateSectionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateSectionStatus404Schema = apiErrorSchema;
 
-export const janitorialCreateSectionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateSectionStatus409Schema = apiErrorSchema;
 
-export const janitorialCreateSectionStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateSectionStatus422Schema = apiErrorSchema;
 
-export const janitorialCreateSectionStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateSectionStatus503Schema = apiErrorSchema;
 
 export const janitorialCreateSectionResponseSchema =
   janitorialCreateSectionStatus201Schema;
@@ -46,4 +61,7 @@ export const janitorialCreateSectionErrorSchema = z.union([
   janitorialCreateSectionStatus503Schema,
 ]);
 
+/**
+ * SectionCreate
+ */
 export const janitorialCreateSectionBodySchema = sectionCreateSchema;

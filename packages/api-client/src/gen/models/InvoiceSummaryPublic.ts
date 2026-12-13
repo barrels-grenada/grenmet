@@ -7,17 +7,13 @@ import type { InvoiceStatus } from "./InvoiceStatus.js";
 
 export type InvoiceSummaryPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   number: string | null;
   status: InvoiceStatus;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   organisation_id: string;
@@ -29,9 +25,7 @@ export type InvoiceSummaryPublic = {
   paid_minor: number;
   outstanding_minor: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

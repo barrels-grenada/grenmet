@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authStepUpSession } from "../clients/authStepUpSession.js";
-import type {
-  AuthStepUpSessionOptions,
-  AuthStepUpSessionStatus200,
-  AuthStepUpSessionStatus400,
-  AuthStepUpSessionStatus401,
-  AuthStepUpSessionStatus403,
-  AuthStepUpSessionStatus422,
-  AuthStepUpSessionStatus429,
-} from "../models/AuthStepUpSession.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StepUpPublic } from "../models/StepUpPublic.js";
+import type { StepUpRequest } from "../models/StepUpRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthStepUpSessionOptions = {
+  body: StepUpRequest;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authStepUpSessionMutationKey = () =>
   [{ url: "/api/v1/auth/sessions/me/step-up" }] as const;
 
 export function authStepUpSessionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authStepUpSessionMutationKey();
   return mutationOptions<
-    AuthStepUpSessionStatus200,
+    StepUpPublic,
     ResponseErrorConfig<
-      | AuthStepUpSessionStatus400
-      | AuthStepUpSessionStatus401
-      | AuthStepUpSessionStatus403
-      | AuthStepUpSessionStatus422
-      | AuthStepUpSessionStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     AuthStepUpSessionOptions,
     TContext
@@ -54,26 +55,31 @@ export function authStepUpSessionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/sessions/me/step-up`
  * @description Verify a current authenticator code on a barrels-admin session that already passed two-step sign-in. Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.
  * @summary Step up this admin session
- * {@link /api/v1/auth/sessions/me/step-up}
  */
 export function useAuthStepUpSession<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthStepUpSessionStatus200,
+      StepUpPublic,
       ResponseErrorConfig<
-        | AuthStepUpSessionStatus400
-        | AuthStepUpSessionStatus401
-        | AuthStepUpSessionStatus403
-        | AuthStepUpSessionStatus422
-        | AuthStepUpSessionStatus429
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       AuthStepUpSessionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useAuthStepUpSession<TContext>(
   const baseOptions = authStepUpSessionMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthStepUpSessionStatus200,
+    StepUpPublic,
     ResponseErrorConfig<
-      | AuthStepUpSessionStatus400
-      | AuthStepUpSessionStatus401
-      | AuthStepUpSessionStatus403
-      | AuthStepUpSessionStatus422
-      | AuthStepUpSessionStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     AuthStepUpSessionOptions,
     TContext
   >;
 
   return useMutation<
-    AuthStepUpSessionStatus200,
+    StepUpPublic,
     ResponseErrorConfig<
-      | AuthStepUpSessionStatus400
-      | AuthStepUpSessionStatus401
-      | AuthStepUpSessionStatus403
-      | AuthStepUpSessionStatus422
-      | AuthStepUpSessionStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     AuthStepUpSessionOptions,
     TContext
@@ -116,13 +114,9 @@ export function useAuthStepUpSession<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthStepUpSessionStatus200,
+    StepUpPublic,
     ResponseErrorConfig<
-      | AuthStepUpSessionStatus400
-      | AuthStepUpSessionStatus401
-      | AuthStepUpSessionStatus403
-      | AuthStepUpSessionStatus422
-      | AuthStepUpSessionStatus429
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     AuthStepUpSessionOptions,
     TContext

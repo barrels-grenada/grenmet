@@ -5,22 +5,18 @@
 
 export type SalesbusVisitLineCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   unit_id?: string | null;
   /**
    * @minimum 1
    * @maximum 100000
-   * @type integer
    */
   quantity: number;
   /**
    * @minimum 0
    * @maximum 10000000000
-   * @type integer
    */
   unit_price_minor: number;
 };

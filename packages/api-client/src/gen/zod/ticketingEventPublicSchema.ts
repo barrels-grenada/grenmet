@@ -6,12 +6,36 @@
 import * as z from "zod";
 import { ticketingEventStatusSchema } from "./ticketingEventStatusSchema.js";
 
+/**
+ * TicketingEventPublic
+ */
 export const ticketingEventPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Event Date
+   */
   event_date: z.iso.date(),
+  /**
+   * Closes At
+   */
   closes_at: z.iso.datetime(),
+  /**
+   * TicketingEventStatus
+   */
   status: ticketingEventStatusSchema,
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
 });

@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * CaseRiskSeverity
+ */
 export const caseRiskSeveritySchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().regex(/^[A-Z]$/),
+  /**
+   * Label
+   */
   label: z.string().min(1).max(60),
 });

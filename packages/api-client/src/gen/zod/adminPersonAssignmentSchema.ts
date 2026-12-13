@@ -5,13 +5,33 @@
 
 import * as z from "zod";
 
-export const adminPersonAssignmentSchema = z
-  .object({
-    id: z.uuid(),
-    role_id: z.uuid(),
-    role_name: z.string(),
-    organisation_id: z.string(),
-    organisation_name: z.union([z.string(), z.null()]).optional(),
-    since: z.iso.datetime(),
-  })
-  .describe("A live organisation role assignment held by one person.");
+/**
+ * AdminPersonAssignment
+ * A live organisation role assignment held by one person.
+ */
+export const adminPersonAssignmentSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Role Id
+   */
+  role_id: z.uuid(),
+  /**
+   * Role Name
+   */
+  role_name: z.string(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.string(),
+  /**
+   * Organisation Name
+   */
+  organisation_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Since
+   */
+  since: z.iso.datetime(),
+});

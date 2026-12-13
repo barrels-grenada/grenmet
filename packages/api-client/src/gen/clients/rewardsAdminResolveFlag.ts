@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsAdminResolveFlagOptions,
-  RewardsAdminResolveFlagResponses,
-} from "../models/RewardsAdminResolveFlag.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FlagPublic } from "../models/FlagPublic.js";
+import type { FlagResolve } from "../models/FlagResolve.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsAdminResolveFlagResponses = {
+  "200": FlagPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/admin/flags/{flag_id}/resolve`
  * @description Record the outcome of a review. A note is required.
  * @summary Resolve a review flag
- * {@link /api/v1/rewards/admin/flags/:flag_id/resolve}
  */
 export function rewardsAdminResolveFlag<ThrowOnError extends boolean = true>(
-  options: Options<RewardsAdminResolveFlagOptions, ThrowOnError>
+  options: Options<
+    {
+      body: FlagResolve;
+      path: {
+        flag_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<RewardsAdminResolveFlagResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsAdminResolveFlagResponses, ThrowOnError>
+  >(
+    apiClient<RewardsAdminResolveFlagResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/admin/flags/{flag_id}/resolve",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsAdminResolveFlagResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

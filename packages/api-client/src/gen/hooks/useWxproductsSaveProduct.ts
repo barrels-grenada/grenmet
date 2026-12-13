@@ -11,33 +11,60 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { wxproductsSaveProduct } from "../clients/wxproductsSaveProduct.js";
-import type {
-  WxproductsSaveProductOptions,
-  WxproductsSaveProductStatus200,
-  WxproductsSaveProductStatus401,
-  WxproductsSaveProductStatus403,
-  WxproductsSaveProductStatus409,
-  WxproductsSaveProductStatus422,
-  WxproductsSaveProductStatus503,
-} from "../models/WxproductsSaveProduct.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { LegacyStoredProduct } from "../models/LegacyStoredProduct.js";
+import type { OutlookStoredProduct } from "../models/OutlookStoredProduct.js";
+import type { ProductWriteBody } from "../models/ProductWriteBody.js";
+
+type WxproductsSaveProductStatus200 =
+  | (OutlookStoredProduct & {
+      kind: "outlook";
+    })
+  | (LegacyStoredProduct & {
+      kind:
+        | "morning"
+        | "midday"
+        | "evening"
+        | "marine-forecast"
+        | "climate-bulletin"
+        | "cyclone"
+        | "marine"
+        | "flood"
+        | "thunderstorm"
+        | "wind"
+        | "heat"
+        | "dust"
+        | "coastal"
+        | "tsunami";
+    });
+
+type WxproductsSaveProductOptions = {
+  body: ProductWriteBody;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsSaveProductMutationKey = () =>
   [{ url: "/api/v1/wxproducts/products" }] as const;
 
 export function wxproductsSaveProductMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = wxproductsSaveProductMutationKey();
   return mutationOptions<
     WxproductsSaveProductStatus200,
     ResponseErrorConfig<
-      | WxproductsSaveProductStatus401
-      | WxproductsSaveProductStatus403
-      | WxproductsSaveProductStatus409
-      | WxproductsSaveProductStatus422
-      | WxproductsSaveProductStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsSaveProductOptions,
     TContext
@@ -54,26 +81,35 @@ export function wxproductsSaveProductMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/wxproducts/products`
  * @description Checks live product access and expected revision; commits the product and actor history atomically.
  * @summary Save, publish or withdraw a weather product
- * {@link /api/v1/wxproducts/products}
  */
 export function useWxproductsSaveProduct<TContext>(
   options: {
     mutation?: UseMutationOptions<
       WxproductsSaveProductStatus200,
       ResponseErrorConfig<
-        | WxproductsSaveProductStatus401
-        | WxproductsSaveProductStatus403
-        | WxproductsSaveProductStatus409
-        | WxproductsSaveProductStatus422
-        | WxproductsSaveProductStatus503
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
+        | AuthoringError
       >,
       WxproductsSaveProductOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -87,11 +123,11 @@ export function useWxproductsSaveProduct<TContext>(
   ) as UseMutationOptions<
     WxproductsSaveProductStatus200,
     ResponseErrorConfig<
-      | WxproductsSaveProductStatus401
-      | WxproductsSaveProductStatus403
-      | WxproductsSaveProductStatus409
-      | WxproductsSaveProductStatus422
-      | WxproductsSaveProductStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsSaveProductOptions,
     TContext
@@ -100,11 +136,11 @@ export function useWxproductsSaveProduct<TContext>(
   return useMutation<
     WxproductsSaveProductStatus200,
     ResponseErrorConfig<
-      | WxproductsSaveProductStatus401
-      | WxproductsSaveProductStatus403
-      | WxproductsSaveProductStatus409
-      | WxproductsSaveProductStatus422
-      | WxproductsSaveProductStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsSaveProductOptions,
     TContext
@@ -118,11 +154,11 @@ export function useWxproductsSaveProduct<TContext>(
   ) as UseMutationResult<
     WxproductsSaveProductStatus200,
     ResponseErrorConfig<
-      | WxproductsSaveProductStatus401
-      | WxproductsSaveProductStatus403
-      | WxproductsSaveProductStatus409
-      | WxproductsSaveProductStatus422
-      | WxproductsSaveProductStatus503
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
+      | AuthoringError
     >,
     WxproductsSaveProductOptions,
     TContext

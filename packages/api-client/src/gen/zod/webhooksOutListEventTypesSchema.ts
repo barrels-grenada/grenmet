@@ -8,36 +8,50 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 import { webhookEventTypeListSchema } from "./webhookEventTypeListSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutListEventTypesHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * WebhookEventTypeList
+ */
 export const webhooksOutListEventTypesStatus200Schema =
   webhookEventTypeListSchema;
 
-export const webhooksOutListEventTypesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutListEventTypesStatus400Schema = apiErrorSchema;
 
-export const webhooksOutListEventTypesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutListEventTypesStatus401Schema = apiErrorSchema;
 
-export const webhooksOutListEventTypesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutListEventTypesStatus403Schema = apiErrorSchema;
 
-export const webhooksOutListEventTypesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutListEventTypesStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const webhooksOutListEventTypesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const webhooksOutListEventTypesResponseSchema =
   webhooksOutListEventTypesStatus200Schema;
@@ -51,10 +65,6 @@ export const webhooksOutListEventTypesErrorSchema = z.union([
 ]);
 
 export const webhooksOutListEventTypesHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutListEventTypesHeaderXBarrelsOrganisationSchema,
 });

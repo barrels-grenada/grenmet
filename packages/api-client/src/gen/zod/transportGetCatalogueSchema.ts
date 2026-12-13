@@ -8,24 +8,35 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { transportCatalogueSchema } from "./transportCatalogueSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TransportCatalogue
+ */
 export const transportGetCatalogueStatus200Schema = transportCatalogueSchema;
 
-export const transportGetCatalogueStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetCatalogueStatus401Schema = apiErrorSchema;
 
-export const transportGetCatalogueStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetCatalogueStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const transportGetCatalogueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const transportGetCatalogueStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const transportGetCatalogueStatus503Schema = apiErrorSchema;
 
 export const transportGetCatalogueResponseSchema =
   transportGetCatalogueStatus200Schema;

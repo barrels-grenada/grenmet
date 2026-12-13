@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * RewardsLeaderboardRow
+ */
 export const rewardsLeaderboardRowSchema = z.object({
+  /**
+   * Rank
+   */
   rank: z.int(),
+  /**
+   * Display Name
+   */
   display_name: z.string(),
+  /**
+   * Score
+   */
   score: z.int(),
+  /**
+   * Is Me
+   */
   is_me: z.boolean(),
 });

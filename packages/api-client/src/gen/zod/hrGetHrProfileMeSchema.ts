@@ -8,24 +8,34 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { userProfilePublicSchema } from "./userProfilePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * UserProfilePublic
+ */
 export const hrGetHrProfileMeStatus200Schema = userProfilePublicSchema;
 
-export const hrGetHrProfileMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetHrProfileMeStatus401Schema = apiErrorSchema;
 
-export const hrGetHrProfileMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetHrProfileMeStatus403Schema = apiErrorSchema;
 
-export const hrGetHrProfileMeStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetHrProfileMeStatus404Schema = apiErrorSchema;
 
-export const hrGetHrProfileMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetHrProfileMeStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetHrProfileMeResponseSchema = hrGetHrProfileMeStatus200Schema;
 

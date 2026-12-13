@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * RuleViolationPublic
+ */
 export const ruleViolationPublicSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string(),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Start Date
+   */
   start_date: z.iso.date(),
+  /**
+   * End Date
+   */
   end_date: z.iso.date(),
+  /**
+   * Observed
+   */
   observed: z.string(),
+  /**
+   * Limit
+   */
   limit: z.string(),
+  /**
+   * Detail
+   */
   detail: z.string(),
 });

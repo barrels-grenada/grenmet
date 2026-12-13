@@ -9,24 +9,34 @@ import { shiftSwapRequestCreateSchema } from "./shiftSwapRequestCreateSchema.js"
 import { shiftSwapRequestPublicSchema } from "./shiftSwapRequestPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ShiftSwapRequestPublic
+ */
 export const hrCreateShiftSwapStatus201Schema = shiftSwapRequestPublicSchema;
 
-export const hrCreateShiftSwapStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateShiftSwapStatus400Schema = apiErrorSchema;
 
-export const hrCreateShiftSwapStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateShiftSwapStatus401Schema = apiErrorSchema;
 
-export const hrCreateShiftSwapStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateShiftSwapStatus403Schema = apiErrorSchema;
 
-export const hrCreateShiftSwapStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrCreateShiftSwapStatus422Schema = validationErrorResponseSchema;
 
 export const hrCreateShiftSwapResponseSchema = hrCreateShiftSwapStatus201Schema;
 
@@ -37,4 +47,7 @@ export const hrCreateShiftSwapErrorSchema = z.union([
   hrCreateShiftSwapStatus422Schema,
 ]);
 
+/**
+ * ShiftSwapRequestCreate
+ */
 export const hrCreateShiftSwapBodySchema = shiftSwapRequestCreateSchema;

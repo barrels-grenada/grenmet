@@ -11,15 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsAdminGetReconciliation } from "../clients/paymentsAdminGetReconciliation.js";
-import type {
-  PaymentsAdminGetReconciliationOptions,
-  PaymentsAdminGetReconciliationStatus200,
-  PaymentsAdminGetReconciliationStatus400,
-  PaymentsAdminGetReconciliationStatus401,
-  PaymentsAdminGetReconciliationStatus403,
-  PaymentsAdminGetReconciliationStatus422,
-} from "../models/PaymentsAdminGetReconciliation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaymentReconciliationPublic } from "../models/PaymentReconciliationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsAdminGetReconciliationOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    start_date: string;
+    end_date: string;
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const paymentsAdminGetReconciliationQueryKey = ({
   query,
@@ -29,26 +36,26 @@ export const paymentsAdminGetReconciliationQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type PaymentsAdminGetReconciliationQueryKey = ReturnType<
+export type PaymentsAdminGetReconciliationQueryKey = ReturnType<
   typeof paymentsAdminGetReconciliationQueryKey
 >;
 
 export function paymentsAdminGetReconciliationQueryOptions(
   { query }: PaymentsAdminGetReconciliationOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = paymentsAdminGetReconciliationQueryKey({ query });
   return queryOptions<
-    PaymentsAdminGetReconciliationStatus200,
+    PaymentReconciliationPublic,
     ResponseErrorConfig<
-      | PaymentsAdminGetReconciliationStatus400
-      | PaymentsAdminGetReconciliationStatus401
-      | PaymentsAdminGetReconciliationStatus403
-      | PaymentsAdminGetReconciliationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PaymentsAdminGetReconciliationStatus200,
+    PaymentReconciliationPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +71,13 @@ export function paymentsAdminGetReconciliationQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/admin/reconciliation`
  * @description Needs `payments.admin.read` (superusers hold it). Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.
  * @summary Reconcile the ledger for a period
- * {@link /api/v1/payments/admin/reconciliation}
  */
 export function usePaymentsAdminGetReconciliation<
-  TData = PaymentsAdminGetReconciliationStatus200,
-  TQueryData = PaymentsAdminGetReconciliationStatus200,
+  TData = PaymentReconciliationPublic,
+  TQueryData = PaymentReconciliationPublic,
   TQueryKey extends QueryKey = PaymentsAdminGetReconciliationQueryKey,
 >(
   {
@@ -83,12 +90,9 @@ export function usePaymentsAdminGetReconciliation<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsAdminGetReconciliationStatus200,
+        PaymentReconciliationPublic,
         ResponseErrorConfig<
-          | PaymentsAdminGetReconciliationStatus400
-          | PaymentsAdminGetReconciliationStatus401
-          | PaymentsAdminGetReconciliationStatus403
-          | PaymentsAdminGetReconciliationStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -96,7 +100,16 @@ export function usePaymentsAdminGetReconciliation<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -119,14 +132,9 @@ export function usePaymentsAdminGetReconciliation<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PaymentsAdminGetReconciliationStatus400
-      | PaymentsAdminGetReconciliationStatus401
-      | PaymentsAdminGetReconciliationStatus403
-      | PaymentsAdminGetReconciliationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

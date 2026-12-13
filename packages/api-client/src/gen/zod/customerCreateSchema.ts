@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * CustomerCreate
+ */
 export const customerCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Billing Email
+   */
   billing_email: z.email(),
-  address: z.union([z.string().max(1000), z.null()]).optional(),
+  /**
+   * Address
+   */
+  address: z.union([z.string().max(1000), z.null().nullable()]).optional(),
 });

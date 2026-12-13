@@ -11,15 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetPeriodRevisions } from "../clients/hrGetPeriodRevisions.js";
-import type {
-  HrGetPeriodRevisionsOptions,
-  HrGetPeriodRevisionsStatus200,
-  HrGetPeriodRevisionsStatus401,
-  HrGetPeriodRevisionsStatus403,
-  HrGetPeriodRevisionsStatus404,
-  HrGetPeriodRevisionsStatus422,
-} from "../models/HrGetPeriodRevisions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRevisionsPublic } from "../models/RosterRevisionsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPeriodRevisionsOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrGetPeriodRevisionsQueryKey = ({
   path,
@@ -28,26 +33,26 @@ export const hrGetPeriodRevisionsQueryKey = ({
     { url: "/api/v1/hr/rosters/periods/:period_id/revisions", params: path },
   ] as const;
 
-type HrGetPeriodRevisionsQueryKey = ReturnType<
+export type HrGetPeriodRevisionsQueryKey = ReturnType<
   typeof hrGetPeriodRevisionsQueryKey
 >;
 
 export function hrGetPeriodRevisionsQueryOptions(
   { path }: HrGetPeriodRevisionsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetPeriodRevisionsQueryKey({ path });
   return queryOptions<
-    HrGetPeriodRevisionsStatus200,
+    RosterRevisionsPublic,
     ResponseErrorConfig<
-      | HrGetPeriodRevisionsStatus401
-      | HrGetPeriodRevisionsStatus403
-      | HrGetPeriodRevisionsStatus404
-      | HrGetPeriodRevisionsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrGetPeriodRevisionsStatus200,
+    RosterRevisionsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +68,13 @@ export function hrGetPeriodRevisionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/periods/{period_id}/revisions`
  * @description Return the revision history for a roster period. Requires roster.view permission.
  * @summary List roster period revisions
- * {@link /api/v1/hr/rosters/periods/:period_id/revisions}
  */
 export function useHrGetPeriodRevisions<
-  TData = HrGetPeriodRevisionsStatus200,
-  TQueryData = HrGetPeriodRevisionsStatus200,
+  TData = RosterRevisionsPublic,
+  TQueryData = RosterRevisionsPublic,
   TQueryKey extends QueryKey = HrGetPeriodRevisionsQueryKey,
 >(
   {
@@ -82,12 +87,9 @@ export function useHrGetPeriodRevisions<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetPeriodRevisionsStatus200,
+        RosterRevisionsPublic,
         ResponseErrorConfig<
-          | HrGetPeriodRevisionsStatus401
-          | HrGetPeriodRevisionsStatus403
-          | HrGetPeriodRevisionsStatus404
-          | HrGetPeriodRevisionsStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -95,7 +97,16 @@ export function useHrGetPeriodRevisions<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -115,14 +126,9 @@ export function useHrGetPeriodRevisions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetPeriodRevisionsStatus401
-      | HrGetPeriodRevisionsStatus403
-      | HrGetPeriodRevisionsStatus404
-      | HrGetPeriodRevisionsStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

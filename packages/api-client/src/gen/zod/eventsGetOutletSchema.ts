@@ -9,36 +9,57 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { outletOverviewSchema } from "./outletOverviewSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Listing Id
+ */
 export const eventsGetOutletPathListingIdSchema = z.uuid();
 
+/**
+ * Organiser
+ * Organiser to act for when the member manages several.
+ */
 export const eventsGetOutletQueryOrganiserSchema = z
-  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-  .optional()
-  .describe("Organiser to act for when the member manages several.");
+  .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null().nullable()])
+  .optional();
 
+/**
+ * OutletOverview
+ */
 export const eventsGetOutletStatus200Schema = outletOverviewSchema;
 
-export const eventsGetOutletStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetOutletStatus401Schema = apiErrorSchema;
 
-export const eventsGetOutletStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetOutletStatus403Schema = apiErrorSchema;
 
-export const eventsGetOutletStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetOutletStatus404Schema = apiErrorSchema;
 
-export const eventsGetOutletStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsGetOutletStatus409Schema = apiErrorSchema;
 
-export const eventsGetOutletStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsGetOutletStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsgetoutlet
+ */
 export const eventsGetOutletStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -56,12 +77,9 @@ export const eventsGetOutletErrorSchema = z.union([
 ]);
 
 export const eventsGetOutletPathSchema = z.object({
-  listing_id: z.uuid(),
+  listing_id: eventsGetOutletPathListingIdSchema,
 });
 
 export const eventsGetOutletQuerySchema = z.object({
-  organiser: z
-    .union([z.string().regex(/^[a-z0-9][a-z0-9-]{1,79}$/), z.null()])
-    .optional()
-    .describe("Organiser to act for when the member manages several."),
+  organiser: eventsGetOutletQueryOrganiserSchema,
 });

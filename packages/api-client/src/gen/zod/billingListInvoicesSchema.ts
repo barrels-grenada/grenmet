@@ -9,53 +9,79 @@ import { invoiceListPublicSchema } from "./invoiceListPublicSchema.js";
 import { invoiceStatusSchema } from "./invoiceStatusSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Status
+ */
 export const billingListInvoicesQueryStatusSchema = z
-  .union([invoiceStatusSchema, z.null()])
+  .union([invoiceStatusSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Customer Id
+ */
 export const billingListInvoicesQueryCustomerIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * Q
+ */
 export const billingListInvoicesQueryQSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Overdue
+ */
 export const billingListInvoicesQueryOverdueSchema = z
   .boolean()
   .optional()
   .default(false);
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const billingListInvoicesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const billingListInvoicesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * InvoiceListPublic
+ */
 export const billingListInvoicesStatus200Schema = invoiceListPublicSchema;
 
-export const billingListInvoicesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingListInvoicesStatus401Schema = apiErrorSchema;
 
-export const billingListInvoicesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingListInvoicesStatus403Schema = apiErrorSchema;
 
-export const billingListInvoicesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const billingListInvoicesStatus422Schema = validationErrorResponseSchema;
 
 export const billingListInvoicesResponseSchema =
   billingListInvoicesStatus200Schema;
@@ -67,22 +93,10 @@ export const billingListInvoicesErrorSchema = z.union([
 ]);
 
 export const billingListInvoicesQuerySchema = z.object({
-  status: z.union([invoiceStatusSchema, z.null()]).optional(),
-  customer_id: z.union([z.uuid(), z.null()]).optional(),
-  q: z.union([z.string().max(100), z.null()]).optional(),
-  overdue: z.boolean().optional().default(false),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  status: billingListInvoicesQueryStatusSchema,
+  customer_id: billingListInvoicesQueryCustomerIdSchema,
+  q: billingListInvoicesQueryQSchema,
+  overdue: billingListInvoicesQueryOverdueSchema,
+  page: billingListInvoicesQueryPageSchema,
+  size: billingListInvoicesQuerySizeSchema,
 });

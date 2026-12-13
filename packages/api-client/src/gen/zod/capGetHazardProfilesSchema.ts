@@ -8,22 +8,31 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { capProfilePublicSchema } from "./capProfilePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Capgethazardprofiles
+ */
 export const capGetHazardProfilesStatus200Schema = z.array(
   capProfilePublicSchema
 );
 
-export const capGetHazardProfilesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetHazardProfilesStatus401Schema = apiErrorSchema;
 
-export const capGetHazardProfilesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capGetHazardProfilesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capGetHazardProfilesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capGetHazardProfilesResponseSchema =
   capGetHazardProfilesStatus200Schema;

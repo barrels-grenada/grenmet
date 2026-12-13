@@ -10,7 +10,6 @@ export type ForecastObservation = {
   source: ForecastSource;
   /**
    * @default 'product_issue'
-   * @type string | undefined
    */
   time_basis?: "product_issue";
 };

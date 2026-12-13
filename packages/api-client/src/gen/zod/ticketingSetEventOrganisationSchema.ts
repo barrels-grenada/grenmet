@@ -9,24 +9,41 @@ import { ticketingEventOrganisationUpdateSchema } from "./ticketingEventOrganisa
 import { ticketingEventPublicSchema } from "./ticketingEventPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingSetEventOrganisationPathEventIdSchema = z.uuid();
 
+/**
+ * TicketingEventPublic
+ */
 export const ticketingSetEventOrganisationStatus200Schema =
   ticketingEventPublicSchema;
 
-export const ticketingSetEventOrganisationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingSetEventOrganisationStatus401Schema = apiErrorSchema;
 
-export const ticketingSetEventOrganisationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingSetEventOrganisationStatus403Schema = apiErrorSchema;
 
-export const ticketingSetEventOrganisationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingSetEventOrganisationStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingSetEventOrganisationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingSetEventOrganisationResponseSchema =
   ticketingSetEventOrganisationStatus200Schema;
@@ -38,9 +55,12 @@ export const ticketingSetEventOrganisationErrorSchema = z.union([
   ticketingSetEventOrganisationStatus422Schema,
 ]);
 
+/**
+ * TicketingEventOrganisationUpdate
+ */
 export const ticketingSetEventOrganisationBodySchema =
   ticketingEventOrganisationUpdateSchema;
 
 export const ticketingSetEventOrganisationPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingSetEventOrganisationPathEventIdSchema,
 });

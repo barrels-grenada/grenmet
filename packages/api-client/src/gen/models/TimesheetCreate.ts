@@ -10,19 +10,14 @@ export type TimesheetCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   department_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_start: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   period_end: string;
   entries?: TimesheetEntryInput[];

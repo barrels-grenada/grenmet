@@ -4,28 +4,39 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PushVapidPublicKeyOptions,
-  PushVapidPublicKeyResponses,
-} from "../models/PushVapidPublicKey.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { VapidPublicKey } from "../models/VapidPublicKey.js";
+
+type PushVapidPublicKeyResponses = {
+  "200": VapidPublicKey;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/push/vapid-public-key`
  * @description Returns the VAPID public key a browser needs to subscribe, or `enabled: false` when browser notifications are not configured.
  * @summary Get the Web Push public key
- * {@link /api/v1/push/vapid-public-key}
  */
 export function pushVapidPublicKey<ThrowOnError extends boolean = true>(
-  options: Options<PushVapidPublicKeyOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<PushVapidPublicKeyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<PushVapidPublicKeyResponses, ThrowOnError>>(
+    apiClient<PushVapidPublicKeyResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/push/vapid-public-key",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<PushVapidPublicKeyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

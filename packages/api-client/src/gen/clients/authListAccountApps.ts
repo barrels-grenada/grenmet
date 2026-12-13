@@ -4,29 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthListAccountAppsOptions,
-  AuthListAccountAppsResponses,
-} from "../models/AuthListAccountApps.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AccountAppPublic } from "../models/AccountAppPublic.js";
+import type { AccountSessionRequest } from "../models/AccountSessionRequest.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthListAccountAppsResponses = {
+  "200": AccountAppPublic[];
+  "401": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/account/apps`
  * @description The single sign-on apps this account uses, is waiting for, or can join by itself, and which it may leave. Staff and admin tools appear only once an administrator gives access or while an access request waits. Needs the auth.barrels.gd account session, not an app session.
  * @summary List the apps on this account
- * {@link /api/v1/auth/account/apps}
  */
 export function authListAccountApps<ThrowOnError extends boolean = true>(
-  options: Options<AuthListAccountAppsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AccountSessionRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthListAccountAppsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthListAccountAppsResponses, ThrowOnError>>(
+    apiClient<AuthListAccountAppsResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/account/apps",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthListAccountAppsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { profileImagesRemove } from "../clients/profileImagesRemove.js";
-import type {
-  ProfileImagesRemoveOptions,
-  ProfileImagesRemoveStatus204,
-  ProfileImagesRemoveStatus401,
-  ProfileImagesRemoveStatus403,
-  ProfileImagesRemoveStatus404,
-  ProfileImagesRemoveStatus422,
-} from "../models/ProfileImagesRemove.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ProfileImagesRemoveOptions = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const profileImagesRemoveMutationKey = () =>
   [{ url: "/api/v1/profile-images/org/:user_id" }] as const;
 
 export function profileImagesRemoveMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = profileImagesRemoveMutationKey();
   return mutationOptions<
-    ProfileImagesRemoveStatus204,
+    unknown,
     ResponseErrorConfig<
-      | ProfileImagesRemoveStatus401
-      | ProfileImagesRemoveStatus403
-      | ProfileImagesRemoveStatus404
-      | ProfileImagesRemoveStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     ProfileImagesRemoveOptions,
     TContext
@@ -52,25 +55,31 @@ export function profileImagesRemoveMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/profile-images/org/{user_id}`
  * @description For an unsuitable photo. Requires hr.employment.manage over the person (or superuser). Recorded in their employee history. Staff cannot upload a photo for someone else.
  * @summary Remove someone's profile photo
- * {@link /api/v1/profile-images/org/:user_id}
  */
 export function useProfileImagesRemove<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ProfileImagesRemoveStatus204,
+      unknown,
       ResponseErrorConfig<
-        | ProfileImagesRemoveStatus401
-        | ProfileImagesRemoveStatus403
-        | ProfileImagesRemoveStatus404
-        | ProfileImagesRemoveStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       ProfileImagesRemoveOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useProfileImagesRemove<TContext>(
   const baseOptions = profileImagesRemoveMutationOptions(
     config
   ) as UseMutationOptions<
-    ProfileImagesRemoveStatus204,
+    unknown,
     ResponseErrorConfig<
-      | ProfileImagesRemoveStatus401
-      | ProfileImagesRemoveStatus403
-      | ProfileImagesRemoveStatus404
-      | ProfileImagesRemoveStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     ProfileImagesRemoveOptions,
     TContext
   >;
 
   return useMutation<
-    ProfileImagesRemoveStatus204,
+    unknown,
     ResponseErrorConfig<
-      | ProfileImagesRemoveStatus401
-      | ProfileImagesRemoveStatus403
-      | ProfileImagesRemoveStatus404
-      | ProfileImagesRemoveStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     ProfileImagesRemoveOptions,
     TContext
@@ -111,12 +114,9 @@ export function useProfileImagesRemove<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ProfileImagesRemoveStatus204,
+    unknown,
     ResponseErrorConfig<
-      | ProfileImagesRemoveStatus401
-      | ProfileImagesRemoveStatus403
-      | ProfileImagesRemoveStatus404
-      | ProfileImagesRemoveStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     ProfileImagesRemoveOptions,
     TContext

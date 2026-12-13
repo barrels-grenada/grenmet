@@ -7,7 +7,6 @@ export type BufrOverrideRequest = {
   /**
    * @description Why a failed or mismatched BUFR check may be sent anyway. Required: 10 to 500 characters after cleaning.
    * @maxLength 1000
-   * @type string
    */
   reason: string;
 };

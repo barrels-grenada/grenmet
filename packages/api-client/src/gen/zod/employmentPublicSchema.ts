@@ -9,27 +9,73 @@ import { employmentStatusSchema } from "./employmentStatusSchema.js";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 import { gradePublicSchema } from "./gradePublicSchema.js";
 
+/**
+ * EmploymentPublic
+ */
 export const employmentPublicSchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  grade: z.union([gradePublicSchema, z.null()]).optional(),
-  supervisor_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  grade: z.union([gradePublicSchema, z.null().nullable()]).optional(),
+  /**
+   * Supervisor Name
+   */
+  supervisor_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Details Complete
+   */
   details_complete: z.boolean().optional().default(false),
-  employee_number: z.union([z.string(), z.null()]).optional(),
-  department: z.union([departmentPublicSchema, z.null()]).optional(),
-  position: z.union([z.string(), z.null()]).optional(),
-  employment_type: z.union([employmentTypeSchema, z.null()]).optional(),
-  start_date: z.union([z.iso.date(), z.null()]).optional(),
-  end_date: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe(
-      "Last day of employment. Roles work through that day and end at midnight Grenada time."
-    ),
-  continuous_service_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_end_date: z.union([z.iso.date(), z.null()]).optional(),
-  probation_completed_date: z.union([z.iso.date(), z.null()]).optional(),
-  service_details_source: z.union([z.string().max(500), z.null()]).optional(),
-  supervisor_id: z.union([z.uuid(), z.null()]).optional(),
-  work_location: z.union([z.string(), z.null()]).optional(),
-  status: z.union([employmentStatusSchema, z.null()]).optional(),
+  /**
+   * Employee Number
+   */
+  employee_number: z.union([z.string(), z.null().nullable()]).optional(),
+  department: z.union([departmentPublicSchema, z.null().nullable()]).optional(),
+  /**
+   * Position
+   */
+  position: z.union([z.string(), z.null().nullable()]).optional(),
+  employment_type: z
+    .union([employmentTypeSchema, z.null().nullable()])
+    .optional(),
+  /**
+   * Start Date
+   */
+  start_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * End Date
+   * Last day of employment. Roles work through that day and end at midnight Grenada time.
+   */
+  end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Continuous Service Date
+   */
+  continuous_service_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Probation End Date
+   */
+  probation_end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Probation Completed Date
+   */
+  probation_completed_date: z
+    .union([z.iso.date(), z.null().nullable()])
+    .optional(),
+  /**
+   * Service Details Source
+   */
+  service_details_source: z
+    .union([z.string().max(500), z.null().nullable()])
+    .optional(),
+  /**
+   * Supervisor Id
+   */
+  supervisor_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Work Location
+   */
+  work_location: z.union([z.string(), z.null().nullable()]).optional(),
+  status: z.union([employmentStatusSchema, z.null().nullable()]).optional(),
 });

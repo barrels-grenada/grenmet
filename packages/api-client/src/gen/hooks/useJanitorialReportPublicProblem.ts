@@ -11,14 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialReportPublicProblem } from "../clients/janitorialReportPublicProblem.js";
-import type {
-  JanitorialReportPublicProblemOptions,
-  JanitorialReportPublicProblemStatus202,
-  JanitorialReportPublicProblemStatus400,
-  JanitorialReportPublicProblemStatus422,
-  JanitorialReportPublicProblemStatus429,
-  JanitorialReportPublicProblemStatus503,
-} from "../models/JanitorialReportPublicProblem.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PublicProblemAccepted } from "../models/PublicProblemAccepted.js";
+import type { PublicProblemCreate } from "../models/PublicProblemCreate.js";
+
+type JanitorialReportPublicProblemStatus429 = ApiError | ErrorMessage;
+
+type JanitorialReportPublicProblemOptions = {
+  body: PublicProblemCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialReportPublicProblemMutationKey = () =>
   [{ url: "/api/v1/janitorial/public/problems" }] as const;
@@ -27,17 +32,17 @@ export function janitorialReportPublicProblemMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialReportPublicProblemMutationKey();
   return mutationOptions<
-    JanitorialReportPublicProblemStatus202,
+    PublicProblemAccepted,
     ResponseErrorConfig<
-      | JanitorialReportPublicProblemStatus400
-      | JanitorialReportPublicProblemStatus422
-      | JanitorialReportPublicProblemStatus429
-      | JanitorialReportPublicProblemStatus503
+      ApiError | ApiError | JanitorialReportPublicProblemStatus429 | ApiError
     >,
     JanitorialReportPublicProblemOptions,
     TContext
@@ -54,25 +59,31 @@ export function janitorialReportPublicProblemMutationOptions<
 }
 
 /**
+ * `POST /api/v1/janitorial/public/problems`
  * @description Public, anonymous: anyone who scans an area's printed QR label may report a problem. The signed label value identifies the area; no name or contact is asked for. Turnstile is checked, each address may send 5 a minute and 30 an hour, one address may send 2 an hour to one area, and one area takes at most 10 public reports an hour (429). A label that is not genuine, or for an area no longer in use, always answers the same 422.
  * @summary Report a problem through an area's QR label
- * {@link /api/v1/janitorial/public/problems}
  */
 export function useJanitorialReportPublicProblem<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialReportPublicProblemStatus202,
+      PublicProblemAccepted,
       ResponseErrorConfig<
-        | JanitorialReportPublicProblemStatus400
-        | JanitorialReportPublicProblemStatus422
-        | JanitorialReportPublicProblemStatus429
-        | JanitorialReportPublicProblemStatus503
+        ApiError | ApiError | JanitorialReportPublicProblemStatus429 | ApiError
       >,
       JanitorialReportPublicProblemOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -84,24 +95,18 @@ export function useJanitorialReportPublicProblem<TContext>(
   const baseOptions = janitorialReportPublicProblemMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialReportPublicProblemStatus202,
+    PublicProblemAccepted,
     ResponseErrorConfig<
-      | JanitorialReportPublicProblemStatus400
-      | JanitorialReportPublicProblemStatus422
-      | JanitorialReportPublicProblemStatus429
-      | JanitorialReportPublicProblemStatus503
+      ApiError | ApiError | JanitorialReportPublicProblemStatus429 | ApiError
     >,
     JanitorialReportPublicProblemOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialReportPublicProblemStatus202,
+    PublicProblemAccepted,
     ResponseErrorConfig<
-      | JanitorialReportPublicProblemStatus400
-      | JanitorialReportPublicProblemStatus422
-      | JanitorialReportPublicProblemStatus429
-      | JanitorialReportPublicProblemStatus503
+      ApiError | ApiError | JanitorialReportPublicProblemStatus429 | ApiError
     >,
     JanitorialReportPublicProblemOptions,
     TContext
@@ -113,12 +118,9 @@ export function useJanitorialReportPublicProblem<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialReportPublicProblemStatus202,
+    PublicProblemAccepted,
     ResponseErrorConfig<
-      | JanitorialReportPublicProblemStatus400
-      | JanitorialReportPublicProblemStatus422
-      | JanitorialReportPublicProblemStatus429
-      | JanitorialReportPublicProblemStatus503
+      ApiError | ApiError | JanitorialReportPublicProblemStatus429 | ApiError
     >,
     JanitorialReportPublicProblemOptions,
     TContext

@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetProfile } from "../clients/bookingsGetProfile.js";
-import type {
-  BookingsGetProfileOptions,
-  BookingsGetProfileStatus200,
-  BookingsGetProfileStatus400,
-  BookingsGetProfileStatus401,
-  BookingsGetProfileStatus403,
-  BookingsGetProfileStatus404,
-  BookingsGetProfileStatus422,
-} from "../models/BookingsGetProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingProfilePublic } from "../models/BookingProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const bookingsGetProfileQueryKey = () =>
-  [{ url: "/api/v1/bookings/org/profile" }] as const;
+type BookingsGetProfileOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type BookingsGetProfileQueryKey = ReturnType<typeof bookingsGetProfileQueryKey>;
+export const bookingsGetProfileQueryKey = ({
+  headers,
+}: Omit<BookingsGetProfileOptions, "headers"> & {
+  headers?: BookingsGetProfileOptions["headers"];
+} = {}) => [{ url: "/api/v1/bookings/org/profile" }] as const;
+
+export type BookingsGetProfileQueryKey = ReturnType<
+  typeof bookingsGetProfileQueryKey
+>;
 
 export function bookingsGetProfileQueryOptions(
   { headers }: BookingsGetProfileOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = bookingsGetProfileQueryKey();
+  const queryKey = bookingsGetProfileQueryKey({ headers });
   return queryOptions<
-    BookingsGetProfileStatus200,
+    BookingProfilePublic,
     ResponseErrorConfig<
-      | BookingsGetProfileStatus400
-      | BookingsGetProfileStatus401
-      | BookingsGetProfileStatus403
-      | BookingsGetProfileStatus404
-      | BookingsGetProfileStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    BookingsGetProfileStatus200,
+    BookingProfilePublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +67,13 @@ export function bookingsGetProfileQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/org/profile`
  * @description The organisation's booking page settings and rules.
  * @summary Get my booking profile
- * {@link /api/v1/bookings/org/profile}
  */
 export function useBookingsGetProfile<
-  TData = BookingsGetProfileStatus200,
-  TQueryData = BookingsGetProfileStatus200,
+  TData = BookingProfilePublic,
+  TQueryData = BookingProfilePublic,
   TQueryKey extends QueryKey = BookingsGetProfileQueryKey,
 >(
   {
@@ -78,13 +86,9 @@ export function useBookingsGetProfile<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetProfileStatus200,
+        BookingProfilePublic,
         ResponseErrorConfig<
-          | BookingsGetProfileStatus400
-          | BookingsGetProfileStatus401
-          | BookingsGetProfileStatus403
-          | BookingsGetProfileStatus404
-          | BookingsGetProfileStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -92,7 +96,16 @@ export function useBookingsGetProfile<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -101,7 +114,8 @@ export function useBookingsGetProfile<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? bookingsGetProfileQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? bookingsGetProfileQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -113,15 +127,9 @@ export function useBookingsGetProfile<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | BookingsGetProfileStatus400
-      | BookingsGetProfileStatus401
-      | BookingsGetProfileStatus403
-      | BookingsGetProfileStatus404
-      | BookingsGetProfileStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

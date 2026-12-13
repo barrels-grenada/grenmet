@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 
-export const saleKindSchema = z
-  .enum(["sale", "void"])
-  .describe(
-    "A sale, or the void that reverses one (a reversal sale, never an edit)."
-  );
+/**
+ * SaleKind
+ * A sale, or the void that reverses one (a reversal sale, never an edit).
+ */
+export const saleKindSchema = z.enum(["sale", "void"]);

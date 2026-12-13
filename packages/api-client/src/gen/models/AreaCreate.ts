@@ -9,14 +9,12 @@ export type AreaCreate = {
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   buildingId: number;
   sectionId?: number | null;
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   name: string;
   spaceType?: AreaCreatePropertiesSpaceTypeAnyOfEnum | null;
@@ -25,7 +23,6 @@ export type AreaCreate = {
    * @minimum 1
    * @maximum 1000
    * @default 1
-   * @type integer | undefined
    */
   quantity?: number;
 };

@@ -8,28 +8,52 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialShiftAssignmentSchema } from "./janitorialShiftAssignmentSchema.js";
 import { shiftAssignmentUpdateSchema } from "./shiftAssignmentUpdateSchema.js";
 
+/**
+ * Assignment Id
+ */
 export const janitorialUpdateShiftAssignmentPathAssignmentIdSchema = z.uuid();
 
+/**
+ * JanitorialShiftAssignment
+ */
 export const janitorialUpdateShiftAssignmentStatus200Schema =
   janitorialShiftAssignmentSchema;
 
-export const janitorialUpdateShiftAssignmentStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftAssignmentStatus401Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftAssignmentStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftAssignmentStatus403Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftAssignmentStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftAssignmentStatus404Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftAssignmentStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftAssignmentStatus409Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftAssignmentStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftAssignmentStatus422Schema = apiErrorSchema;
 
-export const janitorialUpdateShiftAssignmentStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialUpdateShiftAssignmentStatus503Schema = apiErrorSchema;
 
 export const janitorialUpdateShiftAssignmentResponseSchema =
   janitorialUpdateShiftAssignmentStatus200Schema;
@@ -43,9 +67,12 @@ export const janitorialUpdateShiftAssignmentErrorSchema = z.union([
   janitorialUpdateShiftAssignmentStatus503Schema,
 ]);
 
+/**
+ * ShiftAssignmentUpdate
+ */
 export const janitorialUpdateShiftAssignmentBodySchema =
   shiftAssignmentUpdateSchema;
 
 export const janitorialUpdateShiftAssignmentPathSchema = z.object({
-  assignment_id: z.uuid(),
+  assignment_id: janitorialUpdateShiftAssignmentPathAssignmentIdSchema,
 });

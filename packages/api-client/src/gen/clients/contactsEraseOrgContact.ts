@@ -4,29 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ContactsEraseOrgContactOptions,
-  ContactsEraseOrgContactResponses,
-} from "../models/ContactsEraseOrgContact.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContactDetailPublic } from "../models/ContactDetailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ContactsEraseOrgContactResponses = {
+  "200": ContactDetailPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/contacts/org/contacts/{contact_id}/erase`
  * @description Blanks email, name and phone, revokes every consent and keeps only the email hash so the erasure holds. Irreversible.
  * @summary Erase a contact's personal details
- * {@link /api/v1/contacts/org/contacts/:contact_id/erase}
  */
 export function contactsEraseOrgContact<ThrowOnError extends boolean = true>(
-  options: Options<ContactsEraseOrgContactOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        contact_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ContactsEraseOrgContactResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<ContactsEraseOrgContactResponses, ThrowOnError>
+  >(
+    apiClient<ContactsEraseOrgContactResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/contacts/org/contacts/{contact_id}/erase",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ContactsEraseOrgContactResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

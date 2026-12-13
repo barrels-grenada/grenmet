@@ -4,28 +4,42 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EnvironmentGetMarineOptions,
-  EnvironmentGetMarineResponses,
-} from "../models/EnvironmentGetMarine.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { EnvironmentGetMarineParametersSchemaEnum } from "../models/EnvironmentGetMarineParametersSchemaEnum.js";
+import type { MarineResponse } from "../models/MarineResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EnvironmentGetMarineResponses = {
+  "200": MarineResponse;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/environment/marine`
  * @description Public. Significant wave height, primary swell height/period/direction and sea surface temperature from the Copernicus Marine global analysis and forecast. External data, not a GMS product. `available` is false when Copernicus credentials are unset or nothing has been fetched; clients must show an unavailable state, never sample data.
  * @summary Marine forecast for a Grenada coastal point
- * {@link /api/v1/environment/marine}
  */
 export function environmentGetMarine<ThrowOnError extends boolean = true>(
-  options: Options<EnvironmentGetMarineOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        point?: EnvironmentGetMarineParametersSchemaEnum;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<EnvironmentGetMarineResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EnvironmentGetMarineResponses, ThrowOnError>>(
+    apiClient<EnvironmentGetMarineResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/environment/marine",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EnvironmentGetMarineResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

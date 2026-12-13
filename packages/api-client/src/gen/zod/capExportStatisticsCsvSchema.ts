@@ -6,30 +6,43 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 
+/**
+ * Start
+ * First day (Grenada time). Defaults to twelve months back.
+ */
 export const capExportStatisticsCsvQueryStartSchema = z
-  .union([z.iso.date(), z.null()])
-  .optional()
-  .describe("First day (Grenada time). Defaults to twelve months back.");
+  .union([z.iso.date(), z.null().nullable()])
+  .optional();
 
+/**
+ * End
+ * Last day (Grenada time). Defaults to today.
+ */
 export const capExportStatisticsCsvQueryEndSchema = z
-  .union([z.iso.date(), z.null()])
-  .optional()
-  .describe("Last day (Grenada time). Defaults to today.");
+  .union([z.iso.date(), z.null().nullable()])
+  .optional();
 
+/**
+ * Hazard
+ * Only warnings whose CAP event is exactly this text.
+ */
 export const capExportStatisticsCsvQueryHazardSchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe("Only warnings whose CAP event is exactly this text.");
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
 export const capExportStatisticsCsvStatus200Schema = z.string();
 
-export const capExportStatisticsCsvStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capExportStatisticsCsvStatus401Schema = apiErrorSchema;
 
-export const capExportStatisticsCsvStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capExportStatisticsCsvStatus403Schema = apiErrorSchema;
 
 export const capExportStatisticsCsvStatus422Schema = z.unknown();
 
@@ -43,16 +56,7 @@ export const capExportStatisticsCsvErrorSchema = z.union([
 ]);
 
 export const capExportStatisticsCsvQuerySchema = z.object({
-  start: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("First day (Grenada time). Defaults to twelve months back."),
-  end: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("Last day (Grenada time). Defaults to today."),
-  hazard: z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe("Only warnings whose CAP event is exactly this text."),
+  start: capExportStatisticsCsvQueryStartSchema,
+  end: capExportStatisticsCsvQueryEndSchema,
+  hazard: capExportStatisticsCsvQueryHazardSchema,
 });

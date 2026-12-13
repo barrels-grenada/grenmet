@@ -9,27 +9,41 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 import { suggestionPublicSchema } from "./suggestionPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Eventslistsuggestions
+ */
 export const eventsListSuggestionsStatus200Schema = z.array(
   suggestionPublicSchema
 );
 
-export const eventsListSuggestionsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListSuggestionsStatus401Schema = apiErrorSchema;
 
-export const eventsListSuggestionsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListSuggestionsStatus403Schema = apiErrorSchema;
 
-export const eventsListSuggestionsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsListSuggestionsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsListSuggestionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventslistsuggestions
+ */
 export const eventsListSuggestionsStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,

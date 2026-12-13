@@ -7,17 +7,43 @@ import * as z from "zod";
 import { observationSendPropertiesStatusEnumSchema } from "./observationSendPropertiesStatusEnumSchema.js";
 import { observationSendPropertiesTargetEnumSchema } from "./observationSendPropertiesTargetEnumSchema.js";
 
-export const observationSendSchema = z
-  .object({
-    id: z.uuid(),
-    observation_id: z.uuid(),
-    target: observationSendPropertiesTargetEnumSchema,
-    status: observationSendPropertiesStatusEnumSchema,
-    recipients: z.union([z.int(), z.null()]).optional(),
-    attempts: z.int(),
-    last_error: z.union([z.string(), z.null()]).optional(),
-    queued_at: z.iso.datetime(),
-    sent_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    is_correction: z.boolean().optional().default(false),
-  })
-  .describe("One email or WIS2 hand-off of a register observation.");
+/**
+ * ObservationSend
+ * One email or WIS2 hand-off of a register observation.
+ */
+export const observationSendSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Observation Id
+   */
+  observation_id: z.uuid(),
+  target: observationSendPropertiesTargetEnumSchema,
+  status: observationSendPropertiesStatusEnumSchema,
+  /**
+   * Recipients
+   */
+  recipients: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Attempts
+   */
+  attempts: z.int(),
+  /**
+   * Last Error
+   */
+  last_error: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Queued At
+   */
+  queued_at: z.iso.datetime(),
+  /**
+   * Sent At
+   */
+  sent_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Is Correction
+   */
+  is_correction: z.boolean().optional().default(false),
+});

@@ -11,13 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { bookingsGetPublicBooking } from "../clients/bookingsGetPublicBooking.js";
-import type {
-  BookingsGetPublicBookingOptions,
-  BookingsGetPublicBookingStatus200,
-  BookingsGetPublicBookingStatus404,
-  BookingsGetPublicBookingStatus422,
-} from "../models/BookingsGetPublicBooking.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingPublicDetail } from "../models/BookingPublicDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetPublicBookingOptions = {
+  body?: never;
+  path: {
+    token: string;
+  };
+  query?: {
+    business?: string | null;
+  };
+  headers?: never;
+};
 
 export const bookingsGetPublicBookingQueryKey = ({
   path,
@@ -28,23 +37,24 @@ export const bookingsGetPublicBookingQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type BookingsGetPublicBookingQueryKey = ReturnType<
+export type BookingsGetPublicBookingQueryKey = ReturnType<
   typeof bookingsGetPublicBookingQueryKey
 >;
 
 export function bookingsGetPublicBookingQueryOptions(
   { path, query }: BookingsGetPublicBookingOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = bookingsGetPublicBookingQueryKey({ path, query });
   return queryOptions<
-    BookingsGetPublicBookingStatus200,
-    ResponseErrorConfig<
-      BookingsGetPublicBookingStatus404 | BookingsGetPublicBookingStatus422
-    >,
-    BookingsGetPublicBookingStatus200,
+    BookingPublicDetail,
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>,
+    BookingPublicDetail,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +71,13 @@ export function bookingsGetPublicBookingQueryOptions(
 }
 
 /**
+ * `GET /api/v1/bookings/public/bookings/{token}`
  * @description A customer's own booking. Unknown, expired, tampered and unentitled tokens all answer 404.
  * @summary Get a booking by its manage token
- * {@link /api/v1/bookings/public/bookings/:token}
  */
 export function useBookingsGetPublicBooking<
-  TData = BookingsGetPublicBookingStatus200,
-  TQueryData = BookingsGetPublicBookingStatus200,
+  TData = BookingPublicDetail,
+  TQueryData = BookingPublicDetail,
   TQueryKey extends QueryKey = BookingsGetPublicBookingQueryKey,
 >(
   {
@@ -84,17 +94,24 @@ export function useBookingsGetPublicBooking<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        BookingsGetPublicBookingStatus200,
-        ResponseErrorConfig<
-          BookingsGetPublicBookingStatus404 | BookingsGetPublicBookingStatus422
-        >,
+        BookingPublicDetail,
+        ResponseErrorConfig<ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -117,12 +134,8 @@ export function useBookingsGetPublicBooking<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      BookingsGetPublicBookingStatus404 | BookingsGetPublicBookingStatus422
-    >
+    ResponseErrorConfig<ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

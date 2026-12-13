@@ -11,39 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetSetupPolicies } from "../clients/hrGetSetupPolicies.js";
-import type {
-  HrGetSetupPoliciesOptions,
-  HrGetSetupPoliciesStatus200,
-  HrGetSetupPoliciesStatus401,
-  HrGetSetupPoliciesStatus403,
-  HrGetSetupPoliciesStatus404,
-  HrGetSetupPoliciesStatus409,
-  HrGetSetupPoliciesStatus422,
-} from "../models/HrGetSetupPolicies.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PolicyPublic } from "../models/PolicyPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetSetupPoliciesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
+
+type HrGetSetupPoliciesStatus200 = PolicyPublic[];
 
 export const hrGetSetupPoliciesQueryKey = ({
   query,
 }: Omit<HrGetSetupPoliciesOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/setup/policies" }, ...(query ? [query] : [])] as const;
 
-type HrGetSetupPoliciesQueryKey = ReturnType<typeof hrGetSetupPoliciesQueryKey>;
+export type HrGetSetupPoliciesQueryKey = ReturnType<
+  typeof hrGetSetupPoliciesQueryKey
+>;
 
 export function hrGetSetupPoliciesQueryOptions(
   { query }: HrGetSetupPoliciesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetSetupPoliciesQueryKey({ query });
   return queryOptions<
     HrGetSetupPoliciesStatus200,
     ResponseErrorConfig<
-      | HrGetSetupPoliciesStatus401
-      | HrGetSetupPoliciesStatus403
-      | HrGetSetupPoliciesStatus404
-      | HrGetSetupPoliciesStatus409
-      | HrGetSetupPoliciesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrGetSetupPoliciesStatus200,
     typeof queryKey
@@ -61,9 +68,9 @@ export function hrGetSetupPoliciesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/policies`
  * @description List approval policies, optionally restricted to HR departments in a selected employer organisation. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary List approval policies
- * {@link /api/v1/hr/setup/policies}
  */
 export function useHrGetSetupPolicies<
   TData = HrGetSetupPoliciesStatus200,
@@ -82,11 +89,7 @@ export function useHrGetSetupPolicies<
       QueryObserverOptions<
         HrGetSetupPoliciesStatus200,
         ResponseErrorConfig<
-          | HrGetSetupPoliciesStatus401
-          | HrGetSetupPoliciesStatus403
-          | HrGetSetupPoliciesStatus404
-          | HrGetSetupPoliciesStatus409
-          | HrGetSetupPoliciesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +97,16 @@ export function useHrGetSetupPolicies<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,15 +128,9 @@ export function useHrGetSetupPolicies<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrGetSetupPoliciesStatus401
-      | HrGetSetupPoliciesStatus403
-      | HrGetSetupPoliciesStatus404
-      | HrGetSetupPoliciesStatus409
-      | HrGetSetupPoliciesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

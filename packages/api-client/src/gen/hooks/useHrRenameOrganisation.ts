@@ -11,31 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrRenameOrganisation } from "../clients/hrRenameOrganisation.js";
-import type {
-  HrRenameOrganisationOptions,
-  HrRenameOrganisationStatus200,
-  HrRenameOrganisationStatus401,
-  HrRenameOrganisationStatus403,
-  HrRenameOrganisationStatus404,
-  HrRenameOrganisationStatus422,
-} from "../models/HrRenameOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationPublic } from "../models/OrganisationPublic.js";
+import type { OrganisationUpdate } from "../models/OrganisationUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrRenameOrganisationOptions = {
+  body: OrganisationUpdate;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrRenameOrganisationMutationKey = () =>
   [{ url: "/api/v1/hr/organisations/:organisation_id" }] as const;
 
 export function hrRenameOrganisationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrRenameOrganisationMutationKey();
   return mutationOptions<
-    HrRenameOrganisationStatus200,
+    OrganisationPublic,
     ResponseErrorConfig<
-      | HrRenameOrganisationStatus401
-      | HrRenameOrganisationStatus403
-      | HrRenameOrganisationStatus404
-      | HrRenameOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRenameOrganisationOptions,
     TContext
@@ -53,25 +58,31 @@ export function hrRenameOrganisationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/organisations/{organisation_id}`
  * @description Superuser-only display-name change. Stable IDs, ownership and access remain unchanged.
  * @summary Rename an HR organisation
- * {@link /api/v1/hr/organisations/:organisation_id}
  */
 export function useHrRenameOrganisation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrRenameOrganisationStatus200,
+      OrganisationPublic,
       ResponseErrorConfig<
-        | HrRenameOrganisationStatus401
-        | HrRenameOrganisationStatus403
-        | HrRenameOrganisationStatus404
-        | HrRenameOrganisationStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrRenameOrganisationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,24 +94,18 @@ export function useHrRenameOrganisation<TContext>(
   const baseOptions = hrRenameOrganisationMutationOptions(
     config
   ) as UseMutationOptions<
-    HrRenameOrganisationStatus200,
+    OrganisationPublic,
     ResponseErrorConfig<
-      | HrRenameOrganisationStatus401
-      | HrRenameOrganisationStatus403
-      | HrRenameOrganisationStatus404
-      | HrRenameOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRenameOrganisationOptions,
     TContext
   >;
 
   return useMutation<
-    HrRenameOrganisationStatus200,
+    OrganisationPublic,
     ResponseErrorConfig<
-      | HrRenameOrganisationStatus401
-      | HrRenameOrganisationStatus403
-      | HrRenameOrganisationStatus404
-      | HrRenameOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRenameOrganisationOptions,
     TContext
@@ -112,12 +117,9 @@ export function useHrRenameOrganisation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrRenameOrganisationStatus200,
+    OrganisationPublic,
     ResponseErrorConfig<
-      | HrRenameOrganisationStatus401
-      | HrRenameOrganisationStatus403
-      | HrRenameOrganisationStatus404
-      | HrRenameOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrRenameOrganisationOptions,
     TContext

@@ -7,22 +7,73 @@ import * as z from "zod";
 import { incidentStatusSchema } from "./incidentStatusSchema.js";
 import { incidentWeatherSchema } from "./incidentWeatherSchema.js";
 
+/**
+ * IncidentPublic
+ */
 export const incidentPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Reference
+   */
   reference: z.string(),
-  category_id: z.union([z.string(), z.null()]),
+  /**
+   * Category Id
+   */
+  category_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Title
+   */
   title: z.string(),
-  summary: z.union([z.string(), z.null()]),
-  location: z.union([z.string(), z.null()]),
+  /**
+   * Summary
+   */
+  summary: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Location
+   */
+  location: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Occurred At
+   */
   occurred_at: z.iso.datetime(),
+  /**
+   * Exercise
+   */
   exercise: z.boolean(),
+  /**
+   * IncidentStatus
+   */
   status: incidentStatusSchema,
+  /**
+   * Reported By
+   */
   reported_by: z.uuid(),
-  reported_by_name: z.union([z.string(), z.null()]),
-  weather: z.union([incidentWeatherSchema, z.null()]).optional(),
-  opened_at: z.union([z.iso.datetime(), z.null()]),
-  closed_at: z.union([z.iso.datetime(), z.null()]),
-  closed_by: z.union([z.uuid(), z.null()]),
+  /**
+   * Reported By Name
+   */
+  reported_by_name: z.union([z.string(), z.null().nullable()]),
+  weather: z.union([incidentWeatherSchema, z.null().nullable()]).optional(),
+  /**
+   * Opened At
+   */
+  opened_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Closed At
+   */
+  closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Closed By
+   */
+  closed_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
 });

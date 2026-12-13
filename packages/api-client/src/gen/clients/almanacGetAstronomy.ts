@@ -4,28 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AlmanacGetAstronomyOptions,
-  AlmanacGetAstronomyResponses,
-} from "../models/AlmanacGetAstronomy.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { AlmanacGetAstronomyParametersSchemaEnum } from "../models/AlmanacGetAstronomyParametersSchemaEnum.js";
+import type { AstronomyResponse } from "../models/AstronomyResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AlmanacGetAstronomyResponses = {
+  "200": AstronomyResponse;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/almanac/public/astronomy`
  * @description Public. Sunrise, sunset, civil dawn and dusk, moonrise and moonset in UTC with Grenada local times, and the moon phase name for each day, from the yearly almanac table. Also returns the principal phases (new, first quarter, full, last quarter) inside the range plus the nearest one either side. Maximum range 366 days. Days with no stored row are missing from `days`.
  * @summary Sun, twilight and moon times for a Grenada location
- * {@link /api/v1/almanac/public/astronomy}
  */
 export function almanacGetAstronomy<ThrowOnError extends boolean = true>(
-  options: Options<AlmanacGetAstronomyOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        location: AlmanacGetAstronomyParametersSchemaEnum;
+        from: string;
+        to: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AlmanacGetAstronomyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AlmanacGetAstronomyResponses, ThrowOnError>>(
+    apiClient<AlmanacGetAstronomyResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/almanac/public/astronomy",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AlmanacGetAstronomyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

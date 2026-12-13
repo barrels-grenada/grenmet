@@ -6,7 +6,6 @@
 /**
  * @description Only the fields sent change. A verified action must be sent back to open
  * before it can change.
- * @type object
  */
 export type CaseActionUpdate = {
   title?: string | null;

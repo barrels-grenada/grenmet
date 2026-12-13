@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrPublishPeriodOptions,
-  HrPublishPeriodResponses,
-} from "../models/HrPublishPeriod.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodPublic } from "../models/RosterPeriodPublic.js";
+import type { RosterPublishRequest } from "../models/RosterPublishRequest.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPublishPeriodResponses = {
+  "200": RosterPeriodPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": RosterRuleWarningsErrorPublic;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/rosters/periods/{period_id}/publish`
  * @description Transition a draft roster period to published. If the roster breaks a roster rule the request fails with 409 and the warnings; resend with rule_override_reason to publish anyway (recorded with the supervisor and the rules). Requires roster.manage permission.
  * @summary Publish roster period
- * {@link /api/v1/hr/rosters/periods/:period_id/publish}
  */
 export function hrPublishPeriod<ThrowOnError extends boolean = true>(
-  options: Options<HrPublishPeriodOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: RosterPublishRequest;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrPublishPeriodResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrPublishPeriodResponses, ThrowOnError>>(
+    apiClient<HrPublishPeriodResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/rosters/periods/{period_id}/publish",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrPublishPeriodResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

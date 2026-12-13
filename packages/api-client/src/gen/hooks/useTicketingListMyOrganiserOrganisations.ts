@@ -11,34 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingListMyOrganiserOrganisations } from "../clients/ticketingListMyOrganiserOrganisations.js";
-import type {
-  TicketingListMyOrganiserOrganisationsStatus200,
-  TicketingListMyOrganiserOrganisationsStatus401,
-  TicketingListMyOrganiserOrganisationsStatus403,
-  TicketingListMyOrganiserOrganisationsStatus422,
-} from "../models/TicketingListMyOrganiserOrganisations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingOrganiserOrganisation } from "../models/TicketingOrganiserOrganisation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingListMyOrganiserOrganisationsStatus200 =
+  TicketingOrganiserOrganisation[];
 
 export const ticketingListMyOrganiserOrganisationsQueryKey = () =>
   [{ url: "/api/v1/ticketing/me/organisations" }] as const;
 
-type TicketingListMyOrganiserOrganisationsQueryKey = ReturnType<
+export type TicketingListMyOrganiserOrganisationsQueryKey = ReturnType<
   typeof ticketingListMyOrganiserOrganisationsQueryKey
 >;
 
 export function ticketingListMyOrganiserOrganisationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = ticketingListMyOrganiserOrganisationsQueryKey();
   return queryOptions<
     TicketingListMyOrganiserOrganisationsStatus200,
-    ResponseErrorConfig<
-      | TicketingListMyOrganiserOrganisationsStatus401
-      | TicketingListMyOrganiserOrganisationsStatus403
-      | TicketingListMyOrganiserOrganisationsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     TicketingListMyOrganiserOrganisationsStatus200,
     typeof queryKey
   >({
@@ -54,9 +54,9 @@ export function ticketingListMyOrganiserOrganisationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/me/organisations`
  * @description The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold ticketing.events.manage or ticketing.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.
  * @summary List the organisations I can run Printix for
- * {@link /api/v1/ticketing/me/organisations}
  */
 export function useTicketingListMyOrganiserOrganisations<
   TData = TicketingListMyOrganiserOrganisationsStatus200,
@@ -67,18 +67,23 @@ export function useTicketingListMyOrganiserOrganisations<
     query?: Partial<
       QueryObserverOptions<
         TicketingListMyOrganiserOrganisationsStatus200,
-        ResponseErrorConfig<
-          | TicketingListMyOrganiserOrganisationsStatus401
-          | TicketingListMyOrganiserOrganisationsStatus403
-          | TicketingListMyOrganiserOrganisationsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -97,14 +102,8 @@ export function useTicketingListMyOrganiserOrganisations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | TicketingListMyOrganiserOrganisationsStatus401
-      | TicketingListMyOrganiserOrganisationsStatus403
-      | TicketingListMyOrganiserOrganisationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

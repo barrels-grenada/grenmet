@@ -5,28 +5,21 @@
 
 /**
  * @description A live organisation role assignment held by one person.
- * @type object
  */
 export type AdminPersonAssignment = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   role_id: string;
   role_name: string;
   organisation_id: string;
   organisation_name?: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   since: string;
 };

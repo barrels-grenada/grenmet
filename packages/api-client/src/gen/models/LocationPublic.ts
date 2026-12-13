@@ -5,9 +5,7 @@
 
 export type LocationPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   code: string;

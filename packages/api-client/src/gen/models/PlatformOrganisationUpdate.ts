@@ -8,7 +8,6 @@ import type { OrganisationStatus } from "./OrganisationStatus.js";
 
 /**
  * @description Only the fields sent change. At least one is required.
- * @type object
  */
 export type PlatformOrganisationUpdate = {
   name?: string | null;

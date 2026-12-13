@@ -4,39 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsSaveAviationDraftOptions,
-  WxproductsSaveAviationDraftResponses,
-} from "../models/WxproductsSaveAviationDraft.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { AviationDraftRead } from "../models/AviationDraftRead.js";
+import type { AviationDraftWrite } from "../models/AviationDraftWrite.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsSaveAviationDraftResponses = {
+  "200": AviationDraftRead;
+  "401": ApiError;
+  "403": AuthoringError;
+  "409": AuthoringError;
+  "422": ValidationErrorResponse;
+  "503": AuthoringError;
+};
 
 /**
+ * `POST /api/v1/wxproducts/aviation/drafts`
  * @description Creates or updates an aviation product draft for the requested station and product kind.
  * @summary Save an aviation draft
- * {@link /api/v1/wxproducts/aviation/drafts}
  */
 export function wxproductsSaveAviationDraft<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsSaveAviationDraftOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AviationDraftWrite;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WxproductsSaveAviationDraftResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsSaveAviationDraftResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsSaveAviationDraftResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxproducts/aviation/drafts",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsSaveAviationDraftResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

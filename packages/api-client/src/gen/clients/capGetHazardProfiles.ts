@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetHazardProfilesOptions,
-  CapGetHazardProfilesResponses,
-} from "../models/CapGetHazardProfiles.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapProfilePublic } from "../models/CapProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetHazardProfilesResponses = {
+  "200": CapProfilePublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/hazard-profiles`
  * @description Returns the latest accessible version of each CAP hazard profile for the current user.
  * @summary List CAP hazard profiles
- * {@link /api/v1/cap/hazard-profiles}
  */
 export function capGetHazardProfiles<ThrowOnError extends boolean = true>(
-  options: Options<CapGetHazardProfilesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetHazardProfilesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetHazardProfilesResponses, ThrowOnError>>(
+    apiClient<CapGetHazardProfilesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/hazard-profiles",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetHazardProfilesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

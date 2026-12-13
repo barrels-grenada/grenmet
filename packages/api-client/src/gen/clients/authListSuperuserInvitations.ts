@@ -4,35 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthListSuperuserInvitationsOptions,
-  AuthListSuperuserInvitationsResponses,
-} from "../models/AuthListSuperuserInvitations.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SuperuserInvitationPublic } from "../models/SuperuserInvitationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthListSuperuserInvitationsResponses = {
+  "200": SuperuserInvitationPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/superuser-invitations`
  * @description Superuser only, with a two-step sign-in. Lists invitations that are neither accepted, revoked nor expired (at most 100). Tokens are never listed.
  * @summary List open superuser invitations
- * {@link /api/v1/auth/superuser-invitations}
  */
 export function authListSuperuserInvitations<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthListSuperuserInvitationsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<AuthListSuperuserInvitationsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthListSuperuserInvitationsResponses, ThrowOnError>
+  >(
+    apiClient<AuthListSuperuserInvitationsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/superuser-invitations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthListSuperuserInvitationsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

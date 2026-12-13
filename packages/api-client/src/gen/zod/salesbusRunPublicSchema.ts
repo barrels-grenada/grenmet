@@ -6,13 +6,40 @@
 import * as z from "zod";
 import { salesbusStopPublicSchema } from "./salesbusStopPublicSchema.js";
 
+/**
+ * SalesbusRunPublic
+ */
 export const salesbusRunPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Route Id
+   */
   route_id: z.uuid(),
+  /**
+   * Route Name
+   */
   route_name: z.string(),
+  /**
+   * Run Date
+   */
   run_date: z.iso.date(),
-  driver_user_id: z.union([z.uuid(), z.null()]),
+  /**
+   * Driver User Id
+   */
+  driver_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Started At
+   */
   started_at: z.iso.datetime(),
+  /**
+   * Stops
+   */
   stops: z.array(salesbusStopPublicSchema),
+  /**
+   * Visited Stop Ids
+   */
   visited_stop_ids: z.array(z.uuid()),
 });

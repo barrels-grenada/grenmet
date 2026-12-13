@@ -11,37 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListMyShiftSwaps } from "../clients/hrListMyShiftSwaps.js";
-import type {
-  HrListMyShiftSwapsOptions,
-  HrListMyShiftSwapsStatus200,
-  HrListMyShiftSwapsStatus401,
-  HrListMyShiftSwapsStatus403,
-  HrListMyShiftSwapsStatus422,
-} from "../models/HrListMyShiftSwaps.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ShiftSwapRequestsPublic } from "../models/ShiftSwapRequestsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListMyShiftSwapsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const hrListMyShiftSwapsQueryKey = ({
   query,
 }: Omit<HrListMyShiftSwapsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/shift-swaps/me" }, ...(query ? [query] : [])] as const;
 
-type HrListMyShiftSwapsQueryKey = ReturnType<typeof hrListMyShiftSwapsQueryKey>;
+export type HrListMyShiftSwapsQueryKey = ReturnType<
+  typeof hrListMyShiftSwapsQueryKey
+>;
 
 export function hrListMyShiftSwapsQueryOptions(
   { query }: HrListMyShiftSwapsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListMyShiftSwapsQueryKey({ query });
   return queryOptions<
-    HrListMyShiftSwapsStatus200,
-    ResponseErrorConfig<
-      | HrListMyShiftSwapsStatus401
-      | HrListMyShiftSwapsStatus403
-      | HrListMyShiftSwapsStatus422
-    >,
-    HrListMyShiftSwapsStatus200,
+    ShiftSwapRequestsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ShiftSwapRequestsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +65,13 @@ export function hrListMyShiftSwapsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/shift-swaps/me`
  * @description Return shift swap requests created by the current user, newest first.
  * @summary List my shift swap requests
- * {@link /api/v1/hr/shift-swaps/me}
  */
 export function useHrListMyShiftSwaps<
-  TData = HrListMyShiftSwapsStatus200,
-  TQueryData = HrListMyShiftSwapsStatus200,
+  TData = ShiftSwapRequestsPublic,
+  TQueryData = ShiftSwapRequestsPublic,
   TQueryKey extends QueryKey = HrListMyShiftSwapsQueryKey,
 >(
   {
@@ -76,19 +84,24 @@ export function useHrListMyShiftSwaps<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListMyShiftSwapsStatus200,
-        ResponseErrorConfig<
-          | HrListMyShiftSwapsStatus401
-          | HrListMyShiftSwapsStatus403
-          | HrListMyShiftSwapsStatus422
-        >,
+        ShiftSwapRequestsPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +122,8 @@ export function useHrListMyShiftSwaps<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrListMyShiftSwapsStatus401
-      | HrListMyShiftSwapsStatus403
-      | HrListMyShiftSwapsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

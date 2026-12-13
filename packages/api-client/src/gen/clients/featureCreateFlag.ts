@@ -4,30 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  FeatureCreateFlagOptions,
-  FeatureCreateFlagResponses,
-} from "../models/FeatureCreateFlag.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagAdmin } from "../models/FeatureFlagAdmin.js";
+import type { FeatureFlagCreate } from "../models/FeatureFlagCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureCreateFlagResponses = {
+  "201": FeatureFlagAdmin;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/feature-flags/admin`
  * @description Creates a flag, off by default. Enabling outside the local environment needs a success metric. Superuser only.
  * @summary Create a feature flag
- * {@link /api/v1/feature-flags/admin}
  */
 export function featureCreateFlag<ThrowOnError extends boolean = true>(
-  options: Options<FeatureCreateFlagOptions, ThrowOnError>
+  options: Options<
+    {
+      body: FeatureFlagCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<FeatureCreateFlagResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<FeatureCreateFlagResponses, ThrowOnError>>(
+    apiClient<FeatureCreateFlagResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/feature-flags/admin",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<FeatureCreateFlagResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

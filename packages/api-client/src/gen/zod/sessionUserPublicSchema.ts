@@ -5,14 +5,29 @@
 
 import * as z from "zod";
 
-export const sessionUserPublicSchema = z
-  .object({
-    email: z.email(),
-    full_name: z.string(),
-    id: z.uuid(),
-    is_active: z.boolean(),
-    is_superuser: z.boolean(),
-  })
-  .describe(
-    "Minimal user projection returned with browser session credentials."
-  );
+/**
+ * SessionUserPublic
+ * Minimal user projection returned with browser session credentials.
+ */
+export const sessionUserPublicSchema = z.object({
+  /**
+   * Email
+   */
+  email: z.email(),
+  /**
+   * Full Name
+   */
+  full_name: z.string(),
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * Is Active
+   */
+  is_active: z.boolean(),
+  /**
+   * Is Superuser
+   */
+  is_superuser: z.boolean(),
+});

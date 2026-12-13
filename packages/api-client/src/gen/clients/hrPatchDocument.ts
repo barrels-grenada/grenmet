@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrPatchDocumentOptions,
-  HrPatchDocumentResponses,
-} from "../models/HrPatchDocument.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDocumentPublic } from "../models/EmployeeDocumentPublic.js";
+import type { EmployeeDocumentUpdate } from "../models/EmployeeDocumentUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPatchDocumentResponses = {
+  "200": EmployeeDocumentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/documents/{document_id}`
  * @description Update correctable metadata. Requires hr.document.manage, or being the uploader of a document on their own record. Management is scoped. Category cannot be changed — re-file the document instead.
  * @summary Correct employee document metadata
- * {@link /api/v1/hr/documents/:document_id}
  */
 export function hrPatchDocument<ThrowOnError extends boolean = true>(
-  options: Options<HrPatchDocumentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: EmployeeDocumentUpdate;
+      path: {
+        document_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrPatchDocumentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrPatchDocumentResponses, ThrowOnError>>(
+    apiClient<HrPatchDocumentResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/documents/{document_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrPatchDocumentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

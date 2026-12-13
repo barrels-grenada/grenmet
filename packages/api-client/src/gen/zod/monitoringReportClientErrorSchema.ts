@@ -10,12 +10,21 @@ import { errorMessageSchema } from "./errorMessageSchema.js";
 
 export const monitoringReportClientErrorStatus204Schema = z.unknown();
 
-export const monitoringReportClientErrorStatus413Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const monitoringReportClientErrorStatus413Schema = apiErrorSchema;
 
-export const monitoringReportClientErrorStatus422Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const monitoringReportClientErrorStatus422Schema = apiErrorSchema;
 
+/**
+ * Response 429 Monitoringreportclienterror
+ */
 export const monitoringReportClientErrorStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -30,7 +39,10 @@ export const monitoringReportClientErrorErrorSchema = z.union([
   monitoringReportClientErrorStatus429Schema,
 ]);
 
-export const monitoringReportClientErrorBodySchema =
-  clientErrorReportSchema.describe(
-    "One error a phone app caught, sent once per coalesced group (ADR-0037).\n\nUnknown fields are refused. ``occurred_at`` is checked against the clock in\nthe service (within the last 24 hours, not in the future)."
-  );
+/**
+ * ClientErrorReport
+ * One error a phone app caught, sent once per coalesced group (ADR-0037).
+ * Unknown fields are refused. ``occurred_at`` is checked against the clock in
+ * the service (within the last 24 hours, not in the future).
+ */
+export const monitoringReportClientErrorBodySchema = clientErrorReportSchema;

@@ -6,11 +6,17 @@
 import * as z from "zod";
 import { bookingCustomerNoteVersionSchema } from "./bookingCustomerNoteVersionSchema.js";
 
-export const bookingCustomerNoteHistorySchema = z
-  .object({
-    customer_id: z.uuid(),
-    versions: z.array(bookingCustomerNoteVersionSchema),
-  })
-  .describe(
-    "Every saved version of a customer's notes, newest first (at most 50)."
-  );
+/**
+ * BookingCustomerNoteHistory
+ * Every saved version of a customer's notes, newest first (at most 50).
+ */
+export const bookingCustomerNoteHistorySchema = z.object({
+  /**
+   * Customer Id
+   */
+  customer_id: z.uuid(),
+  /**
+   * Versions
+   */
+  versions: z.array(bookingCustomerNoteVersionSchema),
+});

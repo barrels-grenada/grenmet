@@ -8,23 +8,32 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { rewardsSummaryPublicSchema } from "./rewardsSummaryPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const rewardsMySummaryStatus200Schema =
-  rewardsSummaryPublicSchema.describe(
-    "The signed-in person's Barrels-wide level and points (#2729).\n\n``points_for_next_level`` is the band size: the points from this level's\nthreshold to the next one (null at the top level). Progress is\n``points_into_level / points_for_next_level``."
-  );
+/**
+ * RewardsSummaryPublic
+ * The signed-in person's Barrels-wide level and points (#2729).
+ * ``points_for_next_level`` is the band size: the points from this level's
+ * threshold to the next one (null at the top level). Progress is
+ * ``points_into_level / points_for_next_level``.
+ */
+export const rewardsMySummaryStatus200Schema = rewardsSummaryPublicSchema;
 
-export const rewardsMySummaryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsMySummaryStatus401Schema = apiErrorSchema;
 
-export const rewardsMySummaryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsMySummaryStatus403Schema = apiErrorSchema;
 
-export const rewardsMySummaryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const rewardsMySummaryStatus422Schema = validationErrorResponseSchema;
 
 export const rewardsMySummaryResponseSchema = rewardsMySummaryStatus200Schema;
 

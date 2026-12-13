@@ -7,9 +7,24 @@ import * as z from "zod";
 import { notificationSettingPublicSchema } from "./notificationSettingPublicSchema.js";
 import { unreachableRecipientPublicSchema } from "./unreachableRecipientPublicSchema.js";
 
+/**
+ * NotificationSettingsPublic
+ */
 export const notificationSettingsPublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Allowed Domains
+   */
   allowed_domains: z.array(z.string()),
+  /**
+   * Events
+   */
   events: z.array(notificationSettingPublicSchema),
+  /**
+   * Unreachable
+   */
   unreachable: z.array(unreachableRecipientPublicSchema),
 });

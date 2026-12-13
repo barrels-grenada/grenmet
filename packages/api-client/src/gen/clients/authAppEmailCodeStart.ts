@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppEmailCodeStartOptions,
-  AuthAppEmailCodeStartResponses,
-} from "../models/AuthAppEmailCodeStart.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppEmailCodeStart } from "../models/AppEmailCodeStart.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppEmailCodeStartResponses = {
+  "200": Message;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/email-code/start`
  * @description Send a 6-digit code. The reply is the same for every address and never waits on mail. A request past the limits gets the same reply and sends nothing.
  * @summary Send an email sign-in code
- * {@link /api/v1/auth/apps/:app/email-code/start}
  */
 export function authAppEmailCodeStart<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppEmailCodeStartOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppEmailCodeStart;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppEmailCodeStartResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAppEmailCodeStartResponses, ThrowOnError>
+  >(
+    apiClient<AuthAppEmailCodeStartResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/email-code/start",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppEmailCodeStartResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

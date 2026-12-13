@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetStatusStaffingOptions,
-  HrGetStatusStaffingResponses,
-} from "../models/HrGetStatusStaffing.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusStaffingPublic } from "../models/StatusStaffingPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetStatusStaffingResponses = {
+  "200": StatusStaffingPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/status-reports/staffing`
  * @description Published or closed roster staff and approved exceptions for the local M/E/N shift start date. Scheduled staffing does not establish actual attendance. Requires scoped status.report.create permission.
  * @summary Get planned shift staffing
- * {@link /api/v1/hr/status-reports/staffing}
  */
 export function hrGetStatusStaffing<ThrowOnError extends boolean = true>(
-  options: Options<HrGetStatusStaffingOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        department_id: string;
+        report_date: string;
+        shift_code: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetStatusStaffingResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetStatusStaffingResponses, ThrowOnError>>(
+    apiClient<HrGetStatusStaffingResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/status-reports/staffing",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetStatusStaffingResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

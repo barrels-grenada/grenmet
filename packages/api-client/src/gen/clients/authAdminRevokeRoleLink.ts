@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminRevokeRoleLinkOptions,
-  AuthAdminRevokeRoleLinkResponses,
-} from "../models/AuthAdminRevokeRoleLink.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminRoleHolderGrant } from "../models/AdminRoleHolderGrant.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminRevokeRoleLinkResponses = {
+  "200": AdminRoleHolderGrant;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/auth/admin/people/{user_id}/roles/{role_id}`
  * @description Idempotent. Superuser with an authenticator only. Audited as role_revoke.
  * @summary Revoke a plain role link from a person
- * {@link /api/v1/auth/admin/people/:user_id/roles/:role_id}
  */
 export function authAdminRevokeRoleLink<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminRevokeRoleLinkOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        user_id: string;
+        role_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminRevokeRoleLinkResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminRevokeRoleLinkResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminRevokeRoleLinkResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/auth/admin/people/{user_id}/roles/{role_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminRevokeRoleLinkResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

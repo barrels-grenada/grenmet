@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetPayPeriodAmountsOptions,
-  HrGetPayPeriodAmountsResponses,
-} from "../models/HrGetPayPeriodAmounts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayPeriodAmountsPublic } from "../models/PayPeriodAmountsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetPayPeriodAmountsResponses = {
+  "200": PayPeriodAmountsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/periods/{period_id}/amounts`
  * @description Amounts in minor units per line and per employee. Needs organisation-wide hr.payroll.read.amounts; department readers never receive amounts, and no quantity route carries money.
  * @summary Read a pay period's gross amounts
- * {@link /api/v1/hr/payroll/periods/:period_id/amounts}
  */
 export function hrGetPayPeriodAmounts<ThrowOnError extends boolean = true>(
-  options: Options<HrGetPayPeriodAmountsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetPayPeriodAmountsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetPayPeriodAmountsResponses, ThrowOnError>
+  >(
+    apiClient<HrGetPayPeriodAmountsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/periods/{period_id}/amounts",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetPayPeriodAmountsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

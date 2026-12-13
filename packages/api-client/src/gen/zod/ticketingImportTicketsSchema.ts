@@ -9,49 +9,71 @@ import { bodyTicketingImportTicketsSchema } from "./bodyTicketingImportTicketsSc
 import { ticketingImportReportSchema } from "./ticketingImportReportSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingImportTicketsPathEventIdSchema = z.uuid();
 
+/**
+ * Dry Run
+ * Check only. Writes nothing when true.
+ */
 export const ticketingImportTicketsQueryDryRunSchema = z
   .boolean()
   .optional()
-  .default(true)
-  .describe("Check only. Writes nothing when true.");
+  .default(true);
 
+/**
+ * Allow Number As Barcode
+ * Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag.
+ */
 export const ticketingImportTicketsQueryAllowNumberAsBarcodeSchema = z
   .boolean()
   .optional()
-  .default(false)
-  .describe(
-    "Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag."
-  );
+  .default(false);
 
+/**
+ * TicketingImportReport
+ */
 export const ticketingImportTicketsStatus200Schema =
   ticketingImportReportSchema;
 
-export const ticketingImportTicketsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportTicketsStatus401Schema = apiErrorSchema;
 
-export const ticketingImportTicketsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportTicketsStatus403Schema = apiErrorSchema;
 
-export const ticketingImportTicketsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportTicketsStatus404Schema = apiErrorSchema;
 
-export const ticketingImportTicketsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportTicketsStatus409Schema = apiErrorSchema;
 
-export const ticketingImportTicketsStatus413Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingImportTicketsStatus413Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingImportTicketsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const ticketingImportTicketsResponseSchema =
   ticketingImportTicketsStatus200Schema;
@@ -65,24 +87,18 @@ export const ticketingImportTicketsErrorSchema = z.union([
   ticketingImportTicketsStatus422Schema,
 ]);
 
+/**
+ * Body_ticketingImportTickets
+ */
 export const ticketingImportTicketsBodySchema =
   bodyTicketingImportTicketsSchema;
 
 export const ticketingImportTicketsPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingImportTicketsPathEventIdSchema,
 });
 
 export const ticketingImportTicketsQuerySchema = z.object({
-  dry_run: z
-    .boolean()
-    .optional()
-    .default(true)
-    .describe("Check only. Writes nothing when true."),
-  allow_number_as_barcode: z
-    .boolean()
-    .optional()
-    .default(false)
-    .describe(
-      "Accept rows with no barcode, whose barcode is then their three-digit printed number. Refused on a real import without this flag."
-    ),
+  dry_run: ticketingImportTicketsQueryDryRunSchema,
+  allow_number_as_barcode:
+    ticketingImportTicketsQueryAllowNumberAsBarcodeSchema,
 });

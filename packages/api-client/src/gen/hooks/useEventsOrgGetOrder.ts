@@ -11,41 +11,50 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsOrgGetOrder } from "../clients/eventsOrgGetOrder.js";
-import type {
-  EventsOrgGetOrderOptions,
-  EventsOrgGetOrderStatus200,
-  EventsOrgGetOrderStatus400,
-  EventsOrgGetOrderStatus401,
-  EventsOrgGetOrderStatus403,
-  EventsOrgGetOrderStatus404,
-  EventsOrgGetOrderStatus422,
-} from "../models/EventsOrgGetOrder.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrgOrderDetail } from "../models/OrgOrderDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsOrgGetOrderOptions = {
+  body?: never;
+  path: {
+    order_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const eventsOrgGetOrderQueryKey = ({
   path,
-}: Omit<EventsOrgGetOrderOptions, "headers">) =>
-  [{ url: "/api/v1/events/org/orders/:order_id", params: path }] as const;
+  headers,
+}: Omit<EventsOrgGetOrderOptions, "headers"> & {
+  headers?: EventsOrgGetOrderOptions["headers"];
+}) => [{ url: "/api/v1/events/org/orders/:order_id", params: path }] as const;
 
-type EventsOrgGetOrderQueryKey = ReturnType<typeof eventsOrgGetOrderQueryKey>;
+export type EventsOrgGetOrderQueryKey = ReturnType<
+  typeof eventsOrgGetOrderQueryKey
+>;
 
 export function eventsOrgGetOrderQueryOptions(
   { path, headers }: EventsOrgGetOrderOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = eventsOrgGetOrderQueryKey({ path });
+  const queryKey = eventsOrgGetOrderQueryKey({ path, headers });
   return queryOptions<
-    EventsOrgGetOrderStatus200,
+    OrgOrderDetail,
     ResponseErrorConfig<
-      | EventsOrgGetOrderStatus400
-      | EventsOrgGetOrderStatus401
-      | EventsOrgGetOrderStatus403
-      | EventsOrgGetOrderStatus404
-      | EventsOrgGetOrderStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    EventsOrgGetOrderStatus200,
+    OrgOrderDetail,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +71,13 @@ export function eventsOrgGetOrderQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/org/orders/{order_id}`
  * @description One order with items, tickets, buyer contact and the payment ledger totals.
  * @summary Get an order
- * {@link /api/v1/events/org/orders/:order_id}
  */
 export function useEventsOrgGetOrder<
-  TData = EventsOrgGetOrderStatus200,
-  TQueryData = EventsOrgGetOrderStatus200,
+  TData = OrgOrderDetail,
+  TQueryData = OrgOrderDetail,
   TQueryKey extends QueryKey = EventsOrgGetOrderQueryKey,
 >(
   {
@@ -85,13 +94,9 @@ export function useEventsOrgGetOrder<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsOrgGetOrderStatus200,
+        OrgOrderDetail,
         ResponseErrorConfig<
-          | EventsOrgGetOrderStatus400
-          | EventsOrgGetOrderStatus401
-          | EventsOrgGetOrderStatus403
-          | EventsOrgGetOrderStatus404
-          | EventsOrgGetOrderStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +104,16 @@ export function useEventsOrgGetOrder<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +136,9 @@ export function useEventsOrgGetOrder<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsOrgGetOrderStatus400
-      | EventsOrgGetOrderStatus401
-      | EventsOrgGetOrderStatus403
-      | EventsOrgGetOrderStatus404
-      | EventsOrgGetOrderStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

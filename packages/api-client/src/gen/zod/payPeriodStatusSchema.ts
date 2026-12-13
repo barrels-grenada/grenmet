@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * PayPeriodStatus
+ */
 export const payPeriodStatusSchema = z.enum([
   "OPEN",
   "IN_REVIEW",

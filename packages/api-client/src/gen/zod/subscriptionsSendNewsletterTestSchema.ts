@@ -9,22 +9,36 @@ import { newsletterTestAcceptedSchema } from "./newsletterTestAcceptedSchema.js"
 import { newsletterTestRequestSchema } from "./newsletterTestRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * NewsletterTestAccepted
+ */
 export const subscriptionsSendNewsletterTestStatus202Schema =
   newsletterTestAcceptedSchema;
 
-export const subscriptionsSendNewsletterTestStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSendNewsletterTestStatus401Schema = apiErrorSchema;
 
-export const subscriptionsSendNewsletterTestStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSendNewsletterTestStatus403Schema = apiErrorSchema;
 
-export const subscriptionsSendNewsletterTestStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsSendNewsletterTestStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsSendNewsletterTestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsSendNewsletterTestResponseSchema =
   subscriptionsSendNewsletterTestStatus202Schema;
@@ -36,7 +50,9 @@ export const subscriptionsSendNewsletterTestErrorSchema = z.union([
   subscriptionsSendNewsletterTestStatus422Schema,
 ]);
 
+/**
+ * NewsletterTestRequest
+ * Staff test send: one address that has confirmed the newsletter.
+ */
 export const subscriptionsSendNewsletterTestBodySchema =
-  newsletterTestRequestSchema.describe(
-    "Staff test send: one address that has confirmed the newsletter."
-  );
+  newsletterTestRequestSchema;

@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  MonitoringGetFreshnessOptions,
-  MonitoringGetFreshnessResponses,
-} from "../models/MonitoringGetFreshness.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FreshnessReport } from "../models/FreshnessReport.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type MonitoringGetFreshnessResponses = {
+  "200": FreshnessReport;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/monitoring/admin/freshness`
  * @description For staff (the monitoring screen). Each ingest feed reports its last successful run and whether that is inside its window; the email outbox reports pending, overdue and recently dead rows. `healthy` is true only when every enabled feed is fresh and the email backlog is within threshold. Needs monitoring.freshness.read. It is not an uptime monitor target: a signed-in token expires within an hour. Counts and times only; no recipients, payloads or error text.
  * @summary Read ingest freshness and the email outbox backlog
- * {@link /api/v1/monitoring/admin/freshness}
  */
 export function monitoringGetFreshness<ThrowOnError extends boolean = true>(
-  options: Options<MonitoringGetFreshnessOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<MonitoringGetFreshnessResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<MonitoringGetFreshnessResponses, ThrowOnError>
+  >(
+    apiClient<MonitoringGetFreshnessResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/monitoring/admin/freshness",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<MonitoringGetFreshnessResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

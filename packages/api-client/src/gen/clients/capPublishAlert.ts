@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapPublishAlertOptions,
-  CapPublishAlertResponses,
-} from "../models/CapPublishAlert.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapPublishAction } from "../models/CapPublishAction.js";
+import type { CapPublishPublic } from "../models/CapPublishPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapPublishAlertResponses = {
+  "200": CapPublishPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/cap/alerts/{alert_id}/publish`
  * @description Publishes a CAP alert and returns the alert together with its generated publication snapshot.
  * @summary Publish a CAP alert
- * {@link /api/v1/cap/alerts/:alert_id/publish}
  */
 export function capPublishAlert<ThrowOnError extends boolean = true>(
-  options: Options<CapPublishAlertOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapPublishAction;
+      path: {
+        alert_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapPublishAlertResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapPublishAlertResponses, ThrowOnError>>(
+    apiClient<CapPublishAlertResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/cap/alerts/{alert_id}/publish",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapPublishAlertResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -7,9 +7,7 @@ import type { JanitorialStaffMemberPropertiesRoleEnum } from "./JanitorialStaffM
 
 export type StaffUpdate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   contractorId: string;
   role: JanitorialStaffMemberPropertiesRoleEnum;
@@ -18,7 +16,6 @@ export type StaffUpdate = {
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   expectedRevision: number;
 };

@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { transportGetCurrentTimetable } from "../clients/transportGetCurrentTimetable.js";
-import type {
-  TransportGetCurrentTimetableStatus200,
-  TransportGetCurrentTimetableStatus401,
-  TransportGetCurrentTimetableStatus404,
-  TransportGetCurrentTimetableStatus422,
-  TransportGetCurrentTimetableStatus503,
-} from "../models/TransportGetCurrentTimetable.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableVersionDetail } from "../models/TimetableVersionDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const transportGetCurrentTimetableQueryKey = () =>
   [{ url: "/api/v1/transport/timetable/current" }] as const;
 
-type TransportGetCurrentTimetableQueryKey = ReturnType<
+export type TransportGetCurrentTimetableQueryKey = ReturnType<
   typeof transportGetCurrentTimetableQueryKey
 >;
 
 export function transportGetCurrentTimetableQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = transportGetCurrentTimetableQueryKey();
   return queryOptions<
-    TransportGetCurrentTimetableStatus200,
+    TimetableVersionDetail,
     ResponseErrorConfig<
-      | TransportGetCurrentTimetableStatus401
-      | TransportGetCurrentTimetableStatus404
-      | TransportGetCurrentTimetableStatus422
-      | TransportGetCurrentTimetableStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
-    TransportGetCurrentTimetableStatus200,
+    TimetableVersionDetail,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function transportGetCurrentTimetableQueryOptions(
 }
 
 /**
+ * `GET /api/v1/transport/timetable/current`
  * @description Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it.
  * @summary Get the timetable in force
- * {@link /api/v1/transport/timetable/current}
  */
 export function useTransportGetCurrentTimetable<
-  TData = TransportGetCurrentTimetableStatus200,
-  TQueryData = TransportGetCurrentTimetableStatus200,
+  TData = TimetableVersionDetail,
+  TQueryData = TimetableVersionDetail,
   TQueryKey extends QueryKey = TransportGetCurrentTimetableQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TransportGetCurrentTimetableStatus200,
+        TimetableVersionDetail,
         ResponseErrorConfig<
-          | TransportGetCurrentTimetableStatus401
-          | TransportGetCurrentTimetableStatus404
-          | TransportGetCurrentTimetableStatus422
-          | TransportGetCurrentTimetableStatus503
+          ApiError | ApiError | ValidationErrorResponse | ApiError
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useTransportGetCurrentTimetable<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +103,9 @@ export function useTransportGetCurrentTimetable<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TransportGetCurrentTimetableStatus401
-      | TransportGetCurrentTimetableStatus404
-      | TransportGetCurrentTimetableStatus422
-      | TransportGetCurrentTimetableStatus503
+      ApiError | ApiError | ValidationErrorResponse | ApiError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

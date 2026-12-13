@@ -11,12 +11,10 @@ export type IncidentPartyCreate = {
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   /**
    * @default 'other'
-   * @type string | undefined
    */
   affiliation?: IncidentAffiliation;
   company?: string | null;
@@ -24,7 +22,6 @@ export type IncidentPartyCreate = {
   contact_email?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   injured?: boolean;
   injury_notes?: string | null;

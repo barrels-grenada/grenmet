@@ -9,39 +9,60 @@ import { hrListAssignmentsParametersSchemaEnumSchema } from "./hrListAssignments
 import { rosterCalendarPublicSchema } from "./rosterCalendarPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Start
+ */
 export const hrListAssignmentsQueryStartSchema = z.iso.date();
 
+/**
+ * End
+ */
 export const hrListAssignmentsQueryEndSchema = z.iso.date();
 
+/**
+ * Department Id
+ */
 export const hrListAssignmentsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
 export const hrListAssignmentsQueryScopeSchema =
   hrListAssignmentsParametersSchemaEnumSchema.optional().default("me");
 
+/**
+ * RosterCalendarPublic
+ */
 export const hrListAssignmentsStatus200Schema = rosterCalendarPublicSchema;
 
-export const hrListAssignmentsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListAssignmentsStatus400Schema = apiErrorSchema;
 
-export const hrListAssignmentsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListAssignmentsStatus401Schema = apiErrorSchema;
 
-export const hrListAssignmentsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListAssignmentsStatus403Schema = apiErrorSchema;
 
-export const hrListAssignmentsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListAssignmentsStatus404Schema = apiErrorSchema;
 
-export const hrListAssignmentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrListAssignmentsStatus422Schema = validationErrorResponseSchema;
 
 export const hrListAssignmentsResponseSchema = hrListAssignmentsStatus200Schema;
 
@@ -54,8 +75,8 @@ export const hrListAssignmentsErrorSchema = z.union([
 ]);
 
 export const hrListAssignmentsQuerySchema = z.object({
-  start: z.iso.date(),
-  end: z.iso.date(),
-  department_id: z.union([z.string(), z.null()]).optional(),
-  scope: hrListAssignmentsParametersSchemaEnumSchema.optional().default("me"),
+  start: hrListAssignmentsQueryStartSchema,
+  end: hrListAssignmentsQueryEndSchema,
+  department_id: hrListAssignmentsQueryDepartmentIdSchema,
+  scope: hrListAssignmentsQueryScopeSchema,
 });

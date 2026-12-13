@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * RequisitionStatus
+ */
 export const requisitionStatusSchema = z.enum([
   "DRAFT",
   "SUBMITTED",

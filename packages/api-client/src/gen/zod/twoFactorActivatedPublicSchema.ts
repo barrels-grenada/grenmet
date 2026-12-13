@@ -5,11 +5,17 @@
 
 import * as z from "zod";
 
-export const twoFactorActivatedPublicSchema = z
-  .object({
-    enabled: z.boolean(),
-    recovery_codes: z.array(z.string()),
-  })
-  .describe(
-    "Two-step is on. ``recovery_codes`` are shown once; only hashes are stored."
-  );
+/**
+ * TwoFactorActivatedPublic
+ * Two-step is on. ``recovery_codes`` are shown once; only hashes are stored.
+ */
+export const twoFactorActivatedPublicSchema = z.object({
+  /**
+   * Enabled
+   */
+  enabled: z.boolean(),
+  /**
+   * Recovery Codes
+   */
+  recovery_codes: z.array(z.string()),
+});

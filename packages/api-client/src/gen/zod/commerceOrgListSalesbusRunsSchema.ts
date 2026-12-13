@@ -8,53 +8,80 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseSalesbusRunPublicSchema } from "./paginatedResponseSalesbusRunPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Run Date
+ * Only runs on this date.
+ */
 export const commerceOrgListSalesbusRunsQueryRunDateSchema = z
-  .union([z.iso.date(), z.null()])
-  .optional()
-  .describe("Only runs on this date.");
+  .union([z.iso.date(), z.null().nullable()])
+  .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const commerceOrgListSalesbusRunsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const commerceOrgListSalesbusRunsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgListSalesbusRunsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaginatedResponse[SalesbusRunPublic]
+ */
 export const commerceOrgListSalesbusRunsStatus200Schema =
   paginatedResponseSalesbusRunPublicSchema;
 
-export const commerceOrgListSalesbusRunsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesbusRunsStatus400Schema = apiErrorSchema;
 
-export const commerceOrgListSalesbusRunsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesbusRunsStatus401Schema = apiErrorSchema;
 
-export const commerceOrgListSalesbusRunsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesbusRunsStatus403Schema = apiErrorSchema;
 
-export const commerceOrgListSalesbusRunsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgListSalesbusRunsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const commerceOrgListSalesbusRunsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const commerceOrgListSalesbusRunsResponseSchema =
   commerceOrgListSalesbusRunsStatus200Schema;
@@ -68,31 +95,12 @@ export const commerceOrgListSalesbusRunsErrorSchema = z.union([
 ]);
 
 export const commerceOrgListSalesbusRunsQuerySchema = z.object({
-  run_date: z
-    .union([z.iso.date(), z.null()])
-    .optional()
-    .describe("Only runs on this date."),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  run_date: commerceOrgListSalesbusRunsQueryRunDateSchema,
+  page: commerceOrgListSalesbusRunsQueryPageSchema,
+  size: commerceOrgListSalesbusRunsQuerySizeSchema,
 });
 
 export const commerceOrgListSalesbusRunsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
+  "X-Barrels-Organisation":
+    commerceOrgListSalesbusRunsHeaderXBarrelsOrganisationSchema,
 });

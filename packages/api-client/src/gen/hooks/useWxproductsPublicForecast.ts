@@ -11,32 +11,32 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsPublicForecast } from "../clients/wxproductsPublicForecast.js";
-import type {
-  WxproductsPublicForecastStatus200,
-  WxproductsPublicForecastStatus422,
-  WxproductsPublicForecastStatus503,
-} from "../models/WxproductsPublicForecast.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { PublicForecast } from "../models/PublicForecast.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const wxproductsPublicForecastQueryKey = () =>
   [{ url: "/api/v1/wxproducts/public/forecast" }] as const;
 
-type WxproductsPublicForecastQueryKey = ReturnType<
+export type WxproductsPublicForecastQueryKey = ReturnType<
   typeof wxproductsPublicForecastQueryKey
 >;
 
 export function wxproductsPublicForecastQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsPublicForecastQueryKey();
   return queryOptions<
-    WxproductsPublicForecastStatus200,
-    ResponseErrorConfig<
-      WxproductsPublicForecastStatus422 | WxproductsPublicForecastStatus503
-    >,
-    WxproductsPublicForecastStatus200,
+    PublicForecast,
+    ResponseErrorConfig<ValidationErrorResponse | ProductFeedError>,
+    PublicForecast,
     typeof queryKey
   >({
     queryKey,
@@ -51,29 +51,36 @@ export function wxproductsPublicForecastQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/public/forecast`
  * @description Five forecast periods selected using the server clock, with source revisions and explicit UTC validity times.
  * @summary Select the public forecast periods
- * {@link /api/v1/wxproducts/public/forecast}
  */
 export function useWxproductsPublicForecast<
-  TData = WxproductsPublicForecastStatus200,
-  TQueryData = WxproductsPublicForecastStatus200,
+  TData = PublicForecast,
+  TQueryData = PublicForecast,
   TQueryKey extends QueryKey = WxproductsPublicForecastQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsPublicForecastStatus200,
-        ResponseErrorConfig<
-          WxproductsPublicForecastStatus422 | WxproductsPublicForecastStatus503
-        >,
+        PublicForecast,
+        ResponseErrorConfig<ValidationErrorResponse | ProductFeedError>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,12 +98,8 @@ export function useWxproductsPublicForecast<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      WxproductsPublicForecastStatus422 | WxproductsPublicForecastStatus503
-    >
+    ResponseErrorConfig<ValidationErrorResponse | ProductFeedError>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

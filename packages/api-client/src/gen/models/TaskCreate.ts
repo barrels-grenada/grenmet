@@ -9,7 +9,6 @@ export type TaskCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   activity: string;
   frequency: JanitorialFrequency;

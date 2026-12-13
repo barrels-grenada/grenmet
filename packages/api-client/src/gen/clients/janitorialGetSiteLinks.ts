@@ -4,32 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  JanitorialGetSiteLinksOptions,
-  JanitorialGetSiteLinksResponses,
-} from "../models/JanitorialGetSiteLinks.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type JanitorialGetSiteLinksResponses = {
+  "200": JanitorialSiteLinks;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/janitorial/sites/{site_id}/links`
  * @description Returns the organisation that is the site's client and the contractors that serve it, with their dates. Superusers and janitorial.scope.manage holders only (403).
  * @summary Get a site's client and serving contractors
- * {@link /api/v1/janitorial/sites/:site_id/links}
  */
 export function janitorialGetSiteLinks<ThrowOnError extends boolean = true>(
-  options: Options<JanitorialGetSiteLinksOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        site_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<JanitorialGetSiteLinksResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<JanitorialGetSiteLinksResponses, ThrowOnError>
+  >(
+    apiClient<JanitorialGetSiteLinksResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/janitorial/sites/{site_id}/links",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<JanitorialGetSiteLinksResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TicketingTicketStatus
+ */
 export const ticketingTicketStatusSchema = z.enum(["valid", "void"]);

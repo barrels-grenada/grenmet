@@ -9,40 +9,56 @@ import { contactCreateSchema } from "./contactCreateSchema.js";
 import { contactDetailPublicSchema } from "./contactDetailPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const contactsUpsertOrgContactHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ContactDetailPublic
+ */
 export const contactsUpsertOrgContactStatus200Schema =
   contactDetailPublicSchema;
 
-export const contactsUpsertOrgContactStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsUpsertOrgContactStatus400Schema = apiErrorSchema;
 
-export const contactsUpsertOrgContactStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsUpsertOrgContactStatus401Schema = apiErrorSchema;
 
-export const contactsUpsertOrgContactStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsUpsertOrgContactStatus403Schema = apiErrorSchema;
 
-export const contactsUpsertOrgContactStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsUpsertOrgContactStatus404Schema = apiErrorSchema;
 
-export const contactsUpsertOrgContactStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsUpsertOrgContactStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const contactsUpsertOrgContactStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const contactsUpsertOrgContactResponseSchema =
   contactsUpsertOrgContactStatus200Schema;
@@ -56,13 +72,12 @@ export const contactsUpsertOrgContactErrorSchema = z.union([
   contactsUpsertOrgContactStatus422Schema,
 ]);
 
+/**
+ * ContactCreate
+ */
 export const contactsUpsertOrgContactBodySchema = contactCreateSchema;
 
 export const contactsUpsertOrgContactHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    contactsUpsertOrgContactHeaderXBarrelsOrganisationSchema,
 });

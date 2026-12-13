@@ -6,6 +6,12 @@
 import * as z from "zod";
 import { observationSendSchema } from "./observationSendSchema.js";
 
+/**
+ * ObservationSendList
+ */
 export const observationSendListSchema = z.object({
+  /**
+   * Sends
+   */
   sends: z.array(observationSendSchema),
 });

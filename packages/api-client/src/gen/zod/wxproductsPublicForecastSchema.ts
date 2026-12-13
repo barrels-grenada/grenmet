@@ -8,13 +8,21 @@ import { productFeedErrorSchema } from "./productFeedErrorSchema.js";
 import { publicForecastSchema } from "./publicForecastSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PublicForecast
+ */
 export const wxproductsPublicForecastStatus200Schema = publicForecastSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsPublicForecastStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * ProductFeedError
+ */
 export const wxproductsPublicForecastStatus503Schema = productFeedErrorSchema;
 
 export const wxproductsPublicForecastResponseSchema =

@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsUnfollowOrganiser } from "../clients/eventsUnfollowOrganiser.js";
-import type {
-  EventsUnfollowOrganiserOptions,
-  EventsUnfollowOrganiserStatus204,
-  EventsUnfollowOrganiserStatus401,
-  EventsUnfollowOrganiserStatus404,
-  EventsUnfollowOrganiserStatus422,
-  EventsUnfollowOrganiserStatus429,
-} from "../models/EventsUnfollowOrganiser.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUnfollowOrganiserStatus429 = ApiError | ErrorMessage;
+
+type EventsUnfollowOrganiserOptions = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsUnfollowOrganiserMutationKey = () =>
   [{ url: "/api/v1/events/organisers/:slug/follow" }] as const;
 
 export function eventsUnfollowOrganiserMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsUnfollowOrganiserMutationKey();
   return mutationOptions<
-    EventsUnfollowOrganiserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnfollowOrganiserStatus401
-      | EventsUnfollowOrganiserStatus404
-      | EventsUnfollowOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnfollowOrganiserStatus429
     >,
     EventsUnfollowOrganiserOptions,
@@ -52,25 +61,34 @@ export function eventsUnfollowOrganiserMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/events/organisers/{slug}/follow`
  * @description Stop following. Idempotent.
  * @summary Unfollow an organiser
- * {@link /api/v1/events/organisers/:slug/follow}
  */
 export function useEventsUnfollowOrganiser<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsUnfollowOrganiserStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsUnfollowOrganiserStatus401
-        | EventsUnfollowOrganiserStatus404
-        | EventsUnfollowOrganiserStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsUnfollowOrganiserStatus429
       >,
       EventsUnfollowOrganiserOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useEventsUnfollowOrganiser<TContext>(
   const baseOptions = eventsUnfollowOrganiserMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsUnfollowOrganiserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnfollowOrganiserStatus401
-      | EventsUnfollowOrganiserStatus404
-      | EventsUnfollowOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnfollowOrganiserStatus429
     >,
     EventsUnfollowOrganiserOptions,
@@ -94,11 +112,11 @@ export function useEventsUnfollowOrganiser<TContext>(
   >;
 
   return useMutation<
-    EventsUnfollowOrganiserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnfollowOrganiserStatus401
-      | EventsUnfollowOrganiserStatus404
-      | EventsUnfollowOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnfollowOrganiserStatus429
     >,
     EventsUnfollowOrganiserOptions,
@@ -111,11 +129,11 @@ export function useEventsUnfollowOrganiser<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsUnfollowOrganiserStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsUnfollowOrganiserStatus401
-      | EventsUnfollowOrganiserStatus404
-      | EventsUnfollowOrganiserStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUnfollowOrganiserStatus429
     >,
     EventsUnfollowOrganiserOptions,

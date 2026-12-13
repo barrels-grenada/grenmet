@@ -9,16 +9,52 @@ import { organisationAppPublicSchema } from "./organisationAppPublicSchema.js";
 import { organisationKindSchema } from "./organisationKindSchema.js";
 import { organisationStatusSchema } from "./organisationStatusSchema.js";
 
+/**
+ * OrganisationAdminDetail
+ */
 export const organisationAdminDetailSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * OrganisationKind
+   */
   kind: organisationKindSchema,
+  /**
+   * OrganisationStatus
+   */
   status: organisationStatusSchema,
-  verified_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Verified At
+   */
+  verified_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Active Member Count
+   */
   active_member_count: z.int(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
+  /**
+   * Updated At
+   */
   updated_at: z.iso.datetime(),
+  /**
+   * Apps
+   */
   apps: z.array(organisationAppPublicSchema),
+  /**
+   * Available Apps
+   */
   available_apps: z.array(appOptionPublicSchema),
 });

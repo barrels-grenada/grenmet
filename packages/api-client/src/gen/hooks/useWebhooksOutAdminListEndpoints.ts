@@ -11,16 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { webhooksOutAdminListEndpoints } from "../clients/webhooksOutAdminListEndpoints.js";
-import type {
-  WebhooksOutAdminListEndpointsOptions,
-  WebhooksOutAdminListEndpointsStatus200,
-  WebhooksOutAdminListEndpointsStatus400,
-  WebhooksOutAdminListEndpointsStatus401,
-  WebhooksOutAdminListEndpointsStatus403,
-  WebhooksOutAdminListEndpointsStatus404,
-  WebhooksOutAdminListEndpointsStatus422,
-} from "../models/WebhooksOutAdminListEndpoints.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WebhookEndpointList } from "../models/WebhookEndpointList.js";
+
+type WebhooksOutAdminListEndpointsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const webhooksOutAdminListEndpointsQueryKey = ({
   query,
@@ -30,27 +36,26 @@ export const webhooksOutAdminListEndpointsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WebhooksOutAdminListEndpointsQueryKey = ReturnType<
+export type WebhooksOutAdminListEndpointsQueryKey = ReturnType<
   typeof webhooksOutAdminListEndpointsQueryKey
 >;
 
 export function webhooksOutAdminListEndpointsQueryOptions(
   { query }: WebhooksOutAdminListEndpointsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = webhooksOutAdminListEndpointsQueryKey({ query });
   return queryOptions<
-    WebhooksOutAdminListEndpointsStatus200,
+    WebhookEndpointList,
     ResponseErrorConfig<
-      | WebhooksOutAdminListEndpointsStatus400
-      | WebhooksOutAdminListEndpointsStatus401
-      | WebhooksOutAdminListEndpointsStatus403
-      | WebhooksOutAdminListEndpointsStatus404
-      | WebhooksOutAdminListEndpointsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    WebhooksOutAdminListEndpointsStatus200,
+    WebhookEndpointList,
     typeof queryKey
   >({
     queryKey,
@@ -66,13 +71,13 @@ export function webhooksOutAdminListEndpointsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/webhooks-out/admin/endpoints`
  * @description Needs `webhooks.admin.read` (superusers hold it). Optionally filter by organisation.
  * @summary List webhook endpoints across organisations
- * {@link /api/v1/webhooks-out/admin/endpoints}
  */
 export function useWebhooksOutAdminListEndpoints<
-  TData = WebhooksOutAdminListEndpointsStatus200,
-  TQueryData = WebhooksOutAdminListEndpointsStatus200,
+  TData = WebhookEndpointList,
+  TQueryData = WebhookEndpointList,
   TQueryKey extends QueryKey = WebhooksOutAdminListEndpointsQueryKey,
 >(
   {
@@ -85,13 +90,9 @@ export function useWebhooksOutAdminListEndpoints<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WebhooksOutAdminListEndpointsStatus200,
+        WebhookEndpointList,
         ResponseErrorConfig<
-          | WebhooksOutAdminListEndpointsStatus400
-          | WebhooksOutAdminListEndpointsStatus401
-          | WebhooksOutAdminListEndpointsStatus403
-          | WebhooksOutAdminListEndpointsStatus404
-          | WebhooksOutAdminListEndpointsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +100,16 @@ export function useWebhooksOutAdminListEndpoints<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +132,9 @@ export function useWebhooksOutAdminListEndpoints<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WebhooksOutAdminListEndpointsStatus400
-      | WebhooksOutAdminListEndpointsStatus401
-      | WebhooksOutAdminListEndpointsStatus403
-      | WebhooksOutAdminListEndpointsStatus404
-      | WebhooksOutAdminListEndpointsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

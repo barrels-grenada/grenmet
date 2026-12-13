@@ -10,7 +10,6 @@ export type PermissionCreate = {
   access: string;
   /**
    * @default ''
-   * @type string | undefined
    */
   description?: string;
 };

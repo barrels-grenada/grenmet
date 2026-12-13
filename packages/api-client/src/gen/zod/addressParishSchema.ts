@@ -5,17 +5,19 @@
 
 import * as z from "zod";
 
-export const addressParishSchema = z
-  .enum([
-    "SAINT_GEORGE",
-    "SAINT_ANDREW",
-    "SAINT_DAVID",
-    "SAINT_JOHN",
-    "SAINT_MARK",
-    "SAINT_PATRICK",
-    "CARRIACOU",
-    "PETITE_MARTINIQUE",
-  ])
-  .describe(
-    "Grenada's six parishes plus its two island dependencies, for the person's own\npostal address (#3427). Same values as the HR address parish; auth is a platform\nmodule and does not import HR."
-  );
+/**
+ * AddressParish
+ * Grenada's six parishes plus its two island dependencies, for the person's own
+ * postal address (#3427). Same values as the HR address parish; auth is a platform
+ * module and does not import HR.
+ */
+export const addressParishSchema = z.enum([
+  "SAINT_GEORGE",
+  "SAINT_ANDREW",
+  "SAINT_DAVID",
+  "SAINT_JOHN",
+  "SAINT_MARK",
+  "SAINT_PATRICK",
+  "CARRIACOU",
+  "PETITE_MARTINIQUE",
+]);

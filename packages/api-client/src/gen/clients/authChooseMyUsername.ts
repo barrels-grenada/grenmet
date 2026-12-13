@@ -4,30 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthChooseMyUsernameOptions,
-  AuthChooseMyUsernameResponses,
-} from "../models/AuthChooseMyUsername.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { UsernameChoose } from "../models/UsernameChoose.js";
+import type { UsernameStatus } from "../models/UsernameStatus.js";
+
+type AuthChooseMyUsernameResponses = {
+  "200": UsernameStatus;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ApiError;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PUT /api/v1/auth/users/me/username`
  * @description Save the signed-in person's own username. The first choice is free; one change is allowed within 14 days of it; after that only Barrels support can change it. The name is trimmed and lower-cased, then must be 3 to 30 characters of letters, numbers, dots and underscores, start with a letter, have no two dots in a row and not be a reserved word. It must be unique ignoring case and not held (an old username is held for 90 days). Accepts an account token or the account app's session.
  * @summary Choose my username
- * {@link /api/v1/auth/users/me/username}
  */
 export function authChooseMyUsername<ThrowOnError extends boolean = true>(
-  options: Options<AuthChooseMyUsernameOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UsernameChoose;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthChooseMyUsernameResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthChooseMyUsernameResponses, ThrowOnError>>(
+    apiClient<AuthChooseMyUsernameResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/auth/users/me/username",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthChooseMyUsernameResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

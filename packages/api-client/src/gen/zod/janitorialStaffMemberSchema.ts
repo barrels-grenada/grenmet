@@ -6,15 +6,45 @@
 import * as z from "zod";
 import { janitorialStaffMemberPropertiesRoleEnumSchema } from "./janitorialStaffMemberPropertiesRoleEnumSchema.js";
 
+/**
+ * JanitorialStaffMember
+ */
 export const janitorialStaffMemberSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Userid
+   */
   userId: z.uuid(),
-  name: z.union([z.string(), z.null()]),
-  email: z.union([z.string(), z.null()]),
+  /**
+   * Name
+   */
+  name: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Email
+   */
+  email: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Accountactive
+   */
   accountActive: z.boolean(),
+  /**
+   * Contractorid
+   */
   contractorId: z.uuid(),
   role: janitorialStaffMemberPropertiesRoleEnumSchema,
-  badgeNo: z.union([z.string(), z.null()]),
+  /**
+   * Badgeno
+   */
+  badgeNo: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Active
+   */
   active: z.boolean(),
+  /**
+   * Revision
+   */
   revision: z.int(),
 });

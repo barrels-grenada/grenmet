@@ -4,31 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsConfirmEmailCodeOptions,
-  BookingsConfirmEmailCodeResponses,
-} from "../models/BookingsConfirmEmailCode.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingEmailCodeConfirm } from "../models/BookingEmailCodeConfirm.js";
+import type { BookingEmailProof } from "../models/BookingEmailProof.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsConfirmEmailCodeResponses = {
+  "200": BookingEmailProof;
+  "400": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/email-code/confirm`
  * @description Checks the code. A correct code is single use and returns a proof bound to the email, service and start time, valid 15 minutes, to send as `email_proof` when creating the booking. A wrong or expired code is 400; five wrong answers lock the email for 15 minutes (429).
  * @summary Exchange an emailed code for a deposit proof
- * {@link /api/v1/bookings/public/:slug/email-code/confirm}
  */
 export function bookingsConfirmEmailCode<ThrowOnError extends boolean = true>(
-  options: Options<BookingsConfirmEmailCodeOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingEmailCodeConfirm;
+      path: {
+        slug: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BookingsConfirmEmailCodeResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsConfirmEmailCodeResponses, ThrowOnError>
+  >(
+    apiClient<BookingsConfirmEmailCodeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/public/{slug}/email-code/confirm",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsConfirmEmailCodeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

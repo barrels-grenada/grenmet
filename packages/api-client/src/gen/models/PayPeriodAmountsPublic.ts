@@ -8,9 +8,7 @@ import type { PayLineAmountPublic } from "./PayLineAmountPublic.js";
 
 export type PayPeriodAmountsPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   period_id: string;
   currency: string;

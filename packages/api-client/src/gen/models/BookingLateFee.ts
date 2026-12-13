@@ -6,13 +6,11 @@
 /**
  * @description The business's late-arrival rule: the fee, paid at the appointment, applies
  * once the customer is more than `grace_min` minutes late.
- * @type object
  */
 export type BookingLateFee = {
   amount_minor: number;
   /**
    * @description Minutes of lateness allowed first (0 = none).
-   * @type integer
    */
   grace_min: number;
 };

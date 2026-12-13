@@ -6,7 +6,6 @@
 export type ConnectOnboardingLinkPublic = {
   /**
    * @description Where the business completes Stripe onboarding. Give it only to the signed-in admin.
-   * @type string
    */
   url: string;
 };

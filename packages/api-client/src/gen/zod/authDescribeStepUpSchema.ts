@@ -10,32 +10,45 @@ import { stepUpRequestInfoSchema } from "./stepUpRequestInfoSchema.js";
 import { stepUpRequestRefSchema } from "./stepUpRequestRefSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authDescribeStepUpStatus200Schema =
-  stepUpRequestInfoSchema.describe(
-    "What the auth page shows before the person approves."
-  );
+/**
+ * StepUpRequestInfo
+ * What the auth page shows before the person approves.
+ */
+export const authDescribeStepUpStatus200Schema = stepUpRequestInfoSchema;
 
-export const authDescribeStepUpStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDescribeStepUpStatus400Schema = apiErrorSchema;
 
-export const authDescribeStepUpStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDescribeStepUpStatus401Schema = apiErrorSchema;
 
-export const authDescribeStepUpStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDescribeStepUpStatus403Schema = apiErrorSchema;
 
-export const authDescribeStepUpStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDescribeStepUpStatus404Schema = apiErrorSchema;
 
-export const authDescribeStepUpStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authDescribeStepUpStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authdescribestepup
+ */
 export const authDescribeStepUpStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -53,4 +66,7 @@ export const authDescribeStepUpErrorSchema = z.union([
   authDescribeStepUpStatus429Schema,
 ]);
 
+/**
+ * StepUpRequestRef
+ */
 export const authDescribeStepUpBodySchema = stepUpRequestRefSchema;

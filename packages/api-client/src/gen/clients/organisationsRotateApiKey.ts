@@ -4,34 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsRotateApiKeyOptions,
-  OrganisationsRotateApiKeyResponses,
-} from "../models/OrganisationsRotateApiKey.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ApiKeyCreated } from "../models/ApiKeyCreated.js";
+import type { ApiKeyRotate } from "../models/ApiKeyRotate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsRotateApiKeyResponses = {
+  "201": ApiKeyCreated;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/organisations/org/api-keys/{key_id}/rotate`
  * @description Issues a successor with the same name and scopes and returns its secret once. The old key stops working after `overlap_hours` (default 24; 0 revokes it now). 409 when the key is already revoked or expired.
  * @summary Rotate an API key
- * {@link /api/v1/organisations/org/api-keys/:key_id/rotate}
  */
 export function organisationsRotateApiKey<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsRotateApiKeyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ApiKeyRotate;
+      path: {
+        key_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsRotateApiKeyResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsRotateApiKeyResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsRotateApiKeyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations/org/api-keys/{key_id}/rotate",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsRotateApiKeyResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

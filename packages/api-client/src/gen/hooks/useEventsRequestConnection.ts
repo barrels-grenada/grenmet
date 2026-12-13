@@ -11,32 +11,40 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsRequestConnection } from "../clients/eventsRequestConnection.js";
-import type {
-  EventsRequestConnectionOptions,
-  EventsRequestConnectionStatus200,
-  EventsRequestConnectionStatus401,
-  EventsRequestConnectionStatus404,
-  EventsRequestConnectionStatus409,
-  EventsRequestConnectionStatus422,
-  EventsRequestConnectionStatus429,
-} from "../models/EventsRequestConnection.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConnectionCreate } from "../models/ConnectionCreate.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsRequestConnectionStatus429 = ApiError | ErrorMessage;
+
+type EventsRequestConnectionOptions = {
+  body: ConnectionCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const eventsRequestConnectionMutationKey = () =>
   [{ url: "/api/v1/events/connections" }] as const;
 
 export function eventsRequestConnectionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsRequestConnectionMutationKey();
   return mutationOptions<
-    EventsRequestConnectionStatus200,
+    Message,
     ResponseErrorConfig<
-      | EventsRequestConnectionStatus401
-      | EventsRequestConnectionStatus404
-      | EventsRequestConnectionStatus409
-      | EventsRequestConnectionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRequestConnectionStatus429
     >,
     EventsRequestConnectionOptions,
@@ -54,26 +62,35 @@ export function eventsRequestConnectionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/events/connections`
  * @description Send a connection request; accepts theirs if they already asked you.
  * @summary Request a connection
- * {@link /api/v1/events/connections}
  */
 export function useEventsRequestConnection<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsRequestConnectionStatus200,
+      Message,
       ResponseErrorConfig<
-        | EventsRequestConnectionStatus401
-        | EventsRequestConnectionStatus404
-        | EventsRequestConnectionStatus409
-        | EventsRequestConnectionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsRequestConnectionStatus429
       >,
       EventsRequestConnectionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,12 +102,12 @@ export function useEventsRequestConnection<TContext>(
   const baseOptions = eventsRequestConnectionMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsRequestConnectionStatus200,
+    Message,
     ResponseErrorConfig<
-      | EventsRequestConnectionStatus401
-      | EventsRequestConnectionStatus404
-      | EventsRequestConnectionStatus409
-      | EventsRequestConnectionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRequestConnectionStatus429
     >,
     EventsRequestConnectionOptions,
@@ -98,12 +115,12 @@ export function useEventsRequestConnection<TContext>(
   >;
 
   return useMutation<
-    EventsRequestConnectionStatus200,
+    Message,
     ResponseErrorConfig<
-      | EventsRequestConnectionStatus401
-      | EventsRequestConnectionStatus404
-      | EventsRequestConnectionStatus409
-      | EventsRequestConnectionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRequestConnectionStatus429
     >,
     EventsRequestConnectionOptions,
@@ -116,12 +133,12 @@ export function useEventsRequestConnection<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsRequestConnectionStatus200,
+    Message,
     ResponseErrorConfig<
-      | EventsRequestConnectionStatus401
-      | EventsRequestConnectionStatus404
-      | EventsRequestConnectionStatus409
-      | EventsRequestConnectionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRequestConnectionStatus429
     >,
     EventsRequestConnectionOptions,

@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateTaxTableOptions,
-  HrCreateTaxTableResponses,
-} from "../models/HrCreateTaxTable.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TaxTableCreate } from "../models/TaxTableCreate.js";
+import type { TaxTablePublic } from "../models/TaxTablePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateTaxTableResponses = {
+  "201": TaxTablePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/payroll/tax-tables`
  * @description Annual allowance and bands (the last band has no limit). Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Add a dated income tax table
- * {@link /api/v1/hr/payroll/tax-tables}
  */
 export function hrCreateTaxTable<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateTaxTableOptions, ThrowOnError>
+  options: Options<
+    {
+      body: TaxTableCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateTaxTableResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateTaxTableResponses, ThrowOnError>>(
+    apiClient<HrCreateTaxTableResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/payroll/tax-tables",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateTaxTableResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

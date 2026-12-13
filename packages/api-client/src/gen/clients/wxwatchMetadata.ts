@@ -4,32 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchMetadataOptions,
-  WxwatchMetadataResponses,
-} from "../models/WxwatchMetadata.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SynopticImageGroups } from "../models/SynopticImageGroups.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchMetadataResponses = {
+  "200": SynopticImageGroups;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/wxwatch/metadata`
  * @description Authenticated gallery metadata for one UTC date, grouped into eight synoptic slots.
  * @summary Metadata
- * {@link /api/v1/wxwatch/metadata}
  */
 export function wxwatchMetadata<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchMetadataOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        day: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchMetadataResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchMetadataResponses, ThrowOnError>>(
+    apiClient<WxwatchMetadataResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxwatch/metadata",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchMetadataResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

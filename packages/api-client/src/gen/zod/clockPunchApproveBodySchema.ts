@@ -6,8 +6,11 @@
 import * as z from "zod";
 import { clockPunchApproveSchema } from "./clockPunchApproveSchema.js";
 
-export const clockPunchApproveBodySchema = z
-  .union([clockPunchApproveSchema, z.null()])
-  .describe(
-    "Optional approval note. An absent body and null are both accepted."
-  );
+/**
+ * ClockPunchApproveBody
+ * Optional approval note. An absent body and null are both accepted.
+ */
+export const clockPunchApproveBodySchema = z.union([
+  clockPunchApproveSchema,
+  z.null().nullable(),
+]);

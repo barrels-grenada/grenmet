@@ -4,30 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgCreateSaleOptions,
-  CommerceOrgCreateSaleResponses,
-} from "../models/CommerceOrgCreateSale.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SaleCreate } from "../models/SaleCreate.js";
+import type { SalePublic } from "../models/SalePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgCreateSaleResponses = {
+  "200": unknown;
+  "201": SalePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/commerce/org/sales`
  * @description Records a completed cash sale and returns its receipt, numbered in the organisation's receipt sequence. The client ID makes a repeat safe: the same ID and body return the stored receipt (200); a different body is refused (409 id_reused). The cash given must cover the total, at most 10 million XCD. Each line's VAT rate must match the rate derived from the VAT settings (400 otherwise). Stock is not moved yet (#2515).
  * @summary Record sale
- * {@link /api/v1/commerce/org/sales}
  */
 export function commerceOrgCreateSale<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgCreateSaleOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SaleCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgCreateSaleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgCreateSaleResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgCreateSaleResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/commerce/org/sales",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CommerceOrgCreateSaleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

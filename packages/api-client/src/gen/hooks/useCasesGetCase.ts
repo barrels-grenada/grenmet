@@ -11,43 +11,52 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { casesGetCase } from "../clients/casesGetCase.js";
-import type {
-  CasesGetCaseOptions,
-  CasesGetCaseStatus200,
-  CasesGetCaseStatus400,
-  CasesGetCaseStatus401,
-  CasesGetCaseStatus403,
-  CasesGetCaseStatus404,
-  CasesGetCaseStatus422,
-} from "../models/CasesGetCase.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseDetail } from "../models/CaseDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesGetCaseOptions = {
+  body?: never;
+  path: {
+    case_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesGetCaseQueryKey = ({
   path,
-}: Omit<CasesGetCaseOptions, "headers">) =>
+  headers,
+}: Omit<CasesGetCaseOptions, "headers"> & {
+  headers?: CasesGetCaseOptions["headers"];
+}) =>
   [
     { url: "/api/v1/cases/org/:programme/cases/:case_id", params: path },
   ] as const;
 
-type CasesGetCaseQueryKey = ReturnType<typeof casesGetCaseQueryKey>;
+export type CasesGetCaseQueryKey = ReturnType<typeof casesGetCaseQueryKey>;
 
 export function casesGetCaseQueryOptions(
   { path, headers }: CasesGetCaseOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = casesGetCaseQueryKey({ path });
+  const queryKey = casesGetCaseQueryKey({ path, headers });
   return queryOptions<
-    CasesGetCaseStatus200,
+    CaseDetail,
     ResponseErrorConfig<
-      | CasesGetCaseStatus400
-      | CasesGetCaseStatus401
-      | CasesGetCaseStatus403
-      | CasesGetCaseStatus404
-      | CasesGetCaseStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CasesGetCaseStatus200,
+    CaseDetail,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +73,13 @@ export function casesGetCaseQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cases/org/{programme}/cases/{case_id}`
  * @description With its risk assessments and corrective actions.
  * @summary Read a case
- * {@link /api/v1/cases/org/:programme/cases/:case_id}
  */
 export function useCasesGetCase<
-  TData = CasesGetCaseStatus200,
-  TQueryData = CasesGetCaseStatus200,
+  TData = CaseDetail,
+  TQueryData = CaseDetail,
   TQueryKey extends QueryKey = CasesGetCaseQueryKey,
 >(
   {
@@ -85,13 +94,9 @@ export function useCasesGetCase<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CasesGetCaseStatus200,
+        CaseDetail,
         ResponseErrorConfig<
-          | CasesGetCaseStatus400
-          | CasesGetCaseStatus401
-          | CasesGetCaseStatus403
-          | CasesGetCaseStatus404
-          | CasesGetCaseStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -99,7 +104,16 @@ export function useCasesGetCase<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -122,15 +136,9 @@ export function useCasesGetCase<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CasesGetCaseStatus400
-      | CasesGetCaseStatus401
-      | CasesGetCaseStatus403
-      | CasesGetCaseStatus404
-      | CasesGetCaseStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

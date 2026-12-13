@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsRequestEmailCode } from "../clients/bookingsRequestEmailCode.js";
-import type {
-  BookingsRequestEmailCodeOptions,
-  BookingsRequestEmailCodeStatus200,
-  BookingsRequestEmailCodeStatus400,
-  BookingsRequestEmailCodeStatus404,
-  BookingsRequestEmailCodeStatus409,
-  BookingsRequestEmailCodeStatus422,
-  BookingsRequestEmailCodeStatus429,
-  BookingsRequestEmailCodeStatus503,
-} from "../models/BookingsRequestEmailCode.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingEmailCodeRequest } from "../models/BookingEmailCodeRequest.js";
+import type { BookingEmailCodeSent } from "../models/BookingEmailCodeSent.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRequestEmailCodeStatus429 = ApiError | ErrorMessage;
+
+type BookingsRequestEmailCodeOptions = {
+  body: BookingEmailCodeRequest;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsRequestEmailCodeMutationKey = () =>
   [{ url: "/api/v1/bookings/public/:slug/email-code" }] as const;
 
 export function bookingsRequestEmailCodeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsRequestEmailCodeMutationKey();
   return mutationOptions<
-    BookingsRequestEmailCodeStatus200,
+    BookingEmailCodeSent,
     ResponseErrorConfig<
-      | BookingsRequestEmailCodeStatus400
-      | BookingsRequestEmailCodeStatus404
-      | BookingsRequestEmailCodeStatus409
-      | BookingsRequestEmailCodeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsRequestEmailCodeStatus429
-      | BookingsRequestEmailCodeStatus503
+      | unknown
     >,
     BookingsRequestEmailCodeOptions,
     TContext
@@ -57,27 +66,36 @@ export function bookingsRequestEmailCodeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/email-code`
  * @description When a deposit is due for the service, emails a 6-digit code (valid 10 minutes) to `customer_email`. `required: false` means no step is needed (no deposit, or the signed-in account already vouches for the email) and nothing was sent. Turnstile is always required. Limited per visitor, to 5 codes per email per business per hour and 10 per email across all businesses (the same 429 either way). Unknown, disabled and unentitled pages answer 404.
  * @summary Email a verification code before a deposit booking
- * {@link /api/v1/bookings/public/:slug/email-code}
  */
 export function useBookingsRequestEmailCode<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsRequestEmailCodeStatus200,
+      BookingEmailCodeSent,
       ResponseErrorConfig<
-        | BookingsRequestEmailCodeStatus400
-        | BookingsRequestEmailCodeStatus404
-        | BookingsRequestEmailCodeStatus409
-        | BookingsRequestEmailCodeStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | BookingsRequestEmailCodeStatus429
-        | BookingsRequestEmailCodeStatus503
+        | unknown
       >,
       BookingsRequestEmailCodeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +107,28 @@ export function useBookingsRequestEmailCode<TContext>(
   const baseOptions = bookingsRequestEmailCodeMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsRequestEmailCodeStatus200,
+    BookingEmailCodeSent,
     ResponseErrorConfig<
-      | BookingsRequestEmailCodeStatus400
-      | BookingsRequestEmailCodeStatus404
-      | BookingsRequestEmailCodeStatus409
-      | BookingsRequestEmailCodeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsRequestEmailCodeStatus429
-      | BookingsRequestEmailCodeStatus503
+      | unknown
     >,
     BookingsRequestEmailCodeOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsRequestEmailCodeStatus200,
+    BookingEmailCodeSent,
     ResponseErrorConfig<
-      | BookingsRequestEmailCodeStatus400
-      | BookingsRequestEmailCodeStatus404
-      | BookingsRequestEmailCodeStatus409
-      | BookingsRequestEmailCodeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsRequestEmailCodeStatus429
-      | BookingsRequestEmailCodeStatus503
+      | unknown
     >,
     BookingsRequestEmailCodeOptions,
     TContext
@@ -122,14 +140,14 @@ export function useBookingsRequestEmailCode<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsRequestEmailCodeStatus200,
+    BookingEmailCodeSent,
     ResponseErrorConfig<
-      | BookingsRequestEmailCodeStatus400
-      | BookingsRequestEmailCodeStatus404
-      | BookingsRequestEmailCodeStatus409
-      | BookingsRequestEmailCodeStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsRequestEmailCodeStatus429
-      | BookingsRequestEmailCodeStatus503
+      | unknown
     >,
     BookingsRequestEmailCodeOptions,
     TContext

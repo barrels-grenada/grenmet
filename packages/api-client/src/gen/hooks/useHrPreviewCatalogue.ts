@@ -11,41 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrPreviewCatalogue } from "../clients/hrPreviewCatalogue.js";
-import type {
-  HrPreviewCatalogueOptions,
-  HrPreviewCatalogueStatus200,
-  HrPreviewCatalogueStatus401,
-  HrPreviewCatalogueStatus403,
-  HrPreviewCatalogueStatus404,
-  HrPreviewCatalogueStatus409,
-  HrPreviewCatalogueStatus422,
-} from "../models/HrPreviewCatalogue.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CataloguePreview } from "../models/CataloguePreview.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPreviewCatalogueOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    department_id: string;
+  };
+  headers?: never;
+};
 
 export const hrPreviewCatalogueQueryKey = ({
   query,
 }: Omit<HrPreviewCatalogueOptions, "headers">) =>
   [{ url: "/api/v1/hr/setup/catalogue" }, ...(query ? [query] : [])] as const;
 
-type HrPreviewCatalogueQueryKey = ReturnType<typeof hrPreviewCatalogueQueryKey>;
+export type HrPreviewCatalogueQueryKey = ReturnType<
+  typeof hrPreviewCatalogueQueryKey
+>;
 
 export function hrPreviewCatalogueQueryOptions(
   { query }: HrPreviewCatalogueOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrPreviewCatalogueQueryKey({ query });
   return queryOptions<
-    HrPreviewCatalogueStatus200,
+    CataloguePreview,
     ResponseErrorConfig<
-      | HrPreviewCatalogueStatus401
-      | HrPreviewCatalogueStatus403
-      | HrPreviewCatalogueStatus404
-      | HrPreviewCatalogueStatus409
-      | HrPreviewCatalogueStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    HrPreviewCatalogueStatus200,
+    CataloguePreview,
     typeof queryKey
   >({
     queryKey,
@@ -61,13 +66,13 @@ export function hrPreviewCatalogueQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/setup/catalogue`
  * @description Preview missing ingested grades, approval policies and workflow templates without changing records. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Preview missing GMS reference data
- * {@link /api/v1/hr/setup/catalogue}
  */
 export function useHrPreviewCatalogue<
-  TData = HrPreviewCatalogueStatus200,
-  TQueryData = HrPreviewCatalogueStatus200,
+  TData = CataloguePreview,
+  TQueryData = CataloguePreview,
   TQueryKey extends QueryKey = HrPreviewCatalogueQueryKey,
 >(
   {
@@ -80,13 +85,9 @@ export function useHrPreviewCatalogue<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrPreviewCatalogueStatus200,
+        CataloguePreview,
         ResponseErrorConfig<
-          | HrPreviewCatalogueStatus401
-          | HrPreviewCatalogueStatus403
-          | HrPreviewCatalogueStatus404
-          | HrPreviewCatalogueStatus409
-          | HrPreviewCatalogueStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +95,16 @@ export function useHrPreviewCatalogue<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,15 +126,9 @@ export function useHrPreviewCatalogue<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | HrPreviewCatalogueStatus401
-      | HrPreviewCatalogueStatus403
-      | HrPreviewCatalogueStatus404
-      | HrPreviewCatalogueStatus409
-      | HrPreviewCatalogueStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

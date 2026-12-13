@@ -9,20 +9,29 @@ import { permissionCreateSchema } from "./permissionCreateSchema.js";
 import { permissionPublicSchema } from "./permissionPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PermissionPublic
+ */
 export const authCreatePermissionStatus201Schema = permissionPublicSchema;
 
-export const authCreatePermissionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreatePermissionStatus401Schema = apiErrorSchema;
 
-export const authCreatePermissionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authCreatePermissionStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authCreatePermissionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authCreatePermissionResponseSchema =
   authCreatePermissionStatus201Schema;
@@ -33,4 +42,7 @@ export const authCreatePermissionErrorSchema = z.union([
   authCreatePermissionStatus422Schema,
 ]);
 
+/**
+ * PermissionCreate
+ */
 export const authCreatePermissionBodySchema = permissionCreateSchema;

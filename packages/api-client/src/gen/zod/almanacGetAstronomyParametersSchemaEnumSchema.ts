@@ -5,6 +5,10 @@
 
 import * as z from "zod";
 
-export const almanacGetAstronomyParametersSchemaEnumSchema = z
-  .enum(["mbia", "lauriston"])
-  .describe("Location key");
+/**
+ * Location key
+ */
+export const almanacGetAstronomyParametersSchemaEnumSchema = z.enum([
+  "mbia",
+  "lauriston",
+]);

@@ -8,40 +8,57 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { statusReportListPublicSchema } from "./statusReportListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrGetStatusReportsQueryDepartmentIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetStatusReportsQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetStatusReportsQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * StatusReportListPublic
+ */
 export const hrGetStatusReportsStatus200Schema = statusReportListPublicSchema;
 
-export const hrGetStatusReportsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStatusReportsStatus401Schema = apiErrorSchema;
 
-export const hrGetStatusReportsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetStatusReportsStatus403Schema = apiErrorSchema;
 
-export const hrGetStatusReportsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetStatusReportsStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetStatusReportsResponseSchema =
   hrGetStatusReportsStatus200Schema;
@@ -53,19 +70,7 @@ export const hrGetStatusReportsErrorSchema = z.union([
 ]);
 
 export const hrGetStatusReportsQuerySchema = z.object({
-  department_id: z.union([z.string(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  department_id: hrGetStatusReportsQueryDepartmentIdSchema,
+  page: hrGetStatusReportsQueryPageSchema,
+  size: hrGetStatusReportsQuerySizeSchema,
 });

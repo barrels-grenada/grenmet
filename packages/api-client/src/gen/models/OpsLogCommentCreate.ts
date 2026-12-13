@@ -7,7 +7,6 @@ export type OpsLogCommentCreate = {
   /**
    * @minLength 1
    * @maxLength 2000
-   * @type string
    */
   text: string;
 };

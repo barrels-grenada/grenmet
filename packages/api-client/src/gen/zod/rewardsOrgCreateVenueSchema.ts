@@ -9,42 +9,56 @@ import { rewardsVenueCreateSchema } from "./rewardsVenueCreateSchema.js";
 import { rewardsVenuePublicSchema } from "./rewardsVenuePublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.
+ */
 export const rewardsOrgCreateVenueHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const rewardsOrgCreateVenueStatus201Schema =
-  rewardsVenuePublicSchema.describe(
-    "A venue. The signing secret is never returned."
-  );
+/**
+ * RewardsVenuePublic
+ * A venue. The signing secret is never returned.
+ */
+export const rewardsOrgCreateVenueStatus201Schema = rewardsVenuePublicSchema;
 
-export const rewardsOrgCreateVenueStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgCreateVenueStatus400Schema = apiErrorSchema;
 
-export const rewardsOrgCreateVenueStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgCreateVenueStatus401Schema = apiErrorSchema;
 
-export const rewardsOrgCreateVenueStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgCreateVenueStatus403Schema = apiErrorSchema;
 
-export const rewardsOrgCreateVenueStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgCreateVenueStatus404Schema = apiErrorSchema;
 
-export const rewardsOrgCreateVenueStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsOrgCreateVenueStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsOrgCreateVenueStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsOrgCreateVenueStatus503Schema = z.unknown();
 
@@ -61,13 +75,12 @@ export const rewardsOrgCreateVenueErrorSchema = z.union([
   rewardsOrgCreateVenueStatus503Schema,
 ]);
 
+/**
+ * RewardsVenueCreate
+ */
 export const rewardsOrgCreateVenueBodySchema = rewardsVenueCreateSchema;
 
 export const rewardsOrgCreateVenueHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
-    ),
+  "X-Barrels-Organisation":
+    rewardsOrgCreateVenueHeaderXBarrelsOrganisationSchema,
 });

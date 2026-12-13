@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrDeletePayLineOptions,
-  HrDeletePayLineResponses,
-} from "../models/HrDeletePayLine.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeletePayLineResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/hr/payroll/periods/{period_id}/lines/{line_id}`
  * @description Only while the period is open, and only manual lines.
  * @summary Remove a line entered by hand
- * {@link /api/v1/hr/payroll/periods/:period_id/lines/:line_id}
  */
 export function hrDeletePayLine<ThrowOnError extends boolean = true>(
-  options: Options<HrDeletePayLineOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        period_id: string;
+        line_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrDeletePayLineResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrDeletePayLineResponses, ThrowOnError>>(
+    apiClient<HrDeletePayLineResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/hr/payroll/periods/{period_id}/lines/{line_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrDeletePayLineResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

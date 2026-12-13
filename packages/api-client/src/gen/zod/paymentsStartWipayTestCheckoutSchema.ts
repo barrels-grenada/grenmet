@@ -8,37 +8,57 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paymentCheckoutPublicSchema } from "./paymentCheckoutPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const paymentsStartWipayTestCheckoutHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * PaymentCheckoutPublic
+ * A new intent and, for an online rail, where to send the payer.
+ */
 export const paymentsStartWipayTestCheckoutStatus201Schema =
-  paymentCheckoutPublicSchema.describe(
-    "A new intent and, for an online rail, where to send the payer."
-  );
+  paymentCheckoutPublicSchema;
 
-export const paymentsStartWipayTestCheckoutStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsStartWipayTestCheckoutStatus400Schema = apiErrorSchema;
 
-export const paymentsStartWipayTestCheckoutStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsStartWipayTestCheckoutStatus401Schema = apiErrorSchema;
 
-export const paymentsStartWipayTestCheckoutStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsStartWipayTestCheckoutStatus403Schema = apiErrorSchema;
 
-export const paymentsStartWipayTestCheckoutStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsStartWipayTestCheckoutStatus404Schema = apiErrorSchema;
 
-export const paymentsStartWipayTestCheckoutStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const paymentsStartWipayTestCheckoutStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const paymentsStartWipayTestCheckoutStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const paymentsStartWipayTestCheckoutStatus503Schema = z.unknown();
 
@@ -56,10 +76,6 @@ export const paymentsStartWipayTestCheckoutErrorSchema = z.union([
 ]);
 
 export const paymentsStartWipayTestCheckoutHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
+  "X-Barrels-Organisation":
+    paymentsStartWipayTestCheckoutHeaderXBarrelsOrganisationSchema,
 });

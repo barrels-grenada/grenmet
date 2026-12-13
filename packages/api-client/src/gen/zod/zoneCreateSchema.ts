@@ -5,9 +5,21 @@
 
 import * as z from "zod";
 
+/**
+ * ZoneCreate
+ */
 export const zoneCreateSchema = z.object({
+  /**
+   * Siteid
+   */
   siteId: z.int().min(1).max(2147483647),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(100),
+  /**
+   * Areaids
+   */
   areaIds: z
     .array(z.int().min(1).max(2147483647))
     .max(1000)

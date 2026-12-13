@@ -11,44 +11,55 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { paymentsListDisputes } from "../clients/paymentsListDisputes.js";
-import type {
-  PaymentsListDisputesOptions,
-  PaymentsListDisputesStatus200,
-  PaymentsListDisputesStatus400,
-  PaymentsListDisputesStatus401,
-  PaymentsListDisputesStatus403,
-  PaymentsListDisputesStatus422,
-} from "../models/PaymentsListDisputes.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DisputeListPublic } from "../models/DisputeListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsListDisputesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const paymentsListDisputesQueryKey = ({
   query,
-}: Omit<PaymentsListDisputesOptions, "headers"> = {}) =>
+  headers,
+}: Omit<PaymentsListDisputesOptions, "headers"> & {
+  headers?: PaymentsListDisputesOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/payments/org/disputes" },
     ...(query ? [query] : []),
   ] as const;
 
-type PaymentsListDisputesQueryKey = ReturnType<
+export type PaymentsListDisputesQueryKey = ReturnType<
   typeof paymentsListDisputesQueryKey
 >;
 
 export function paymentsListDisputesQueryOptions(
   { query, headers }: PaymentsListDisputesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = paymentsListDisputesQueryKey({ query });
+  const queryKey = paymentsListDisputesQueryKey({ query, headers });
   return queryOptions<
-    PaymentsListDisputesStatus200,
+    DisputeListPublic,
     ResponseErrorConfig<
-      | PaymentsListDisputesStatus400
-      | PaymentsListDisputesStatus401
-      | PaymentsListDisputesStatus403
-      | PaymentsListDisputesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PaymentsListDisputesStatus200,
+    DisputeListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -65,13 +76,13 @@ export function paymentsListDisputesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/payments/org/disputes`
  * @description Disputes Stripe reported on the business's payments, newest first. Barrels does not answer or reverse them; the business responds in its Stripe Dashboard.
  * @summary Card disputes against the organisation
- * {@link /api/v1/payments/org/disputes}
  */
 export function usePaymentsListDisputes<
-  TData = PaymentsListDisputesStatus200,
-  TQueryData = PaymentsListDisputesStatus200,
+  TData = DisputeListPublic,
+  TQueryData = DisputeListPublic,
   TQueryKey extends QueryKey = PaymentsListDisputesQueryKey,
 >(
   {
@@ -88,12 +99,9 @@ export function usePaymentsListDisputes<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaymentsListDisputesStatus200,
+        DisputeListPublic,
         ResponseErrorConfig<
-          | PaymentsListDisputesStatus400
-          | PaymentsListDisputesStatus401
-          | PaymentsListDisputesStatus403
-          | PaymentsListDisputesStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -101,7 +109,16 @@ export function usePaymentsListDisputes<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -124,14 +141,9 @@ export function usePaymentsListDisputes<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | PaymentsListDisputesStatus400
-      | PaymentsListDisputesStatus401
-      | PaymentsListDisputesStatus403
-      | PaymentsListDisputesStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

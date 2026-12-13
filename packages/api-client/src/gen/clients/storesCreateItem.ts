@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  StoresCreateItemOptions,
-  StoresCreateItemResponses,
-} from "../models/StoresCreateItem.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ItemCreate } from "../models/ItemCreate.js";
+import type { ItemPublic } from "../models/ItemPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StoresCreateItemResponses = {
+  "201": ItemPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/stores/items`
  * @description Requires an organisation-wide stores.manage grant.
  * @summary Add a stock item
- * {@link /api/v1/stores/items}
  */
 export function storesCreateItem<ThrowOnError extends boolean = true>(
-  options: Options<StoresCreateItemOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ItemCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<StoresCreateItemResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<StoresCreateItemResponses, ThrowOnError>>(
+    apiClient<StoresCreateItemResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/stores/items",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<StoresCreateItemResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -7,21 +7,63 @@ import * as z from "zod";
 import { rosterAvailabilitySchema } from "./rosterAvailabilitySchema.js";
 import { shiftCategorySchema } from "./shiftCategorySchema.js";
 
-export const rosterCalendarEntrySchema = z
-  .object({
-    user_id: z.uuid(),
-    display_name: z.string(),
-    roster_name: z.union([z.string(), z.null()]).optional(),
-    assignment_date: z.iso.date(),
-    shift_code: z.string(),
-    label: z.string(),
-    category: shiftCategorySchema,
-    starts_at_local: z.union([z.string(), z.null()]).optional(),
-    ends_at_local: z.union([z.string(), z.null()]).optional(),
-    all_day: z.boolean(),
-    is_draft: z.boolean(),
-    availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),
-  })
-  .describe(
-    "One rostered day for one person, expanded to concrete time.\n\n`starts_at_local`/`ends_at_local` are ISO-8601 **without an offset**: they are\ndepartment-local wall-clock times, exactly as the shift catalog records them\nand as the printed roster reads. They are deliberately not UtcDateTime — a\n05:30 morning shift is 05:30 on the wall in Grenada, and stamping it UTC\nwould move it four hours. Codes with no clock time (Off, Leave, Vacation,\nStudy Leave) carry `all_day: true` and no times."
-  );
+/**
+ * RosterCalendarEntry
+ * One rostered day for one person, expanded to concrete time.
+ * `starts_at_local`/`ends_at_local` are ISO-8601 **without an offset**: they are
+ * department-local wall-clock times, exactly as the shift catalog records them
+ * and as the printed roster reads. They are deliberately not UtcDateTime — a
+ * 05:30 morning shift is 05:30 on the wall in Grenada, and stamping it UTC
+ * would move it four hours. Codes with no clock time (Off, Leave, Vacation,
+ * Study Leave) carry `all_day: true` and no times.
+ */
+export const rosterCalendarEntrySchema = z.object({
+  /**
+   * User Id
+   */
+  user_id: z.uuid(),
+  /**
+   * Display Name
+   */
+  display_name: z.string(),
+  /**
+   * Roster Name
+   */
+  roster_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Assignment Date
+   */
+  assignment_date: z.iso.date(),
+  /**
+   * Shift Code
+   */
+  shift_code: z.string(),
+  /**
+   * Label
+   */
+  label: z.string(),
+  /**
+   * ShiftCategory
+   */
+  category: shiftCategorySchema,
+  /**
+   * Starts At Local
+   */
+  starts_at_local: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Ends At Local
+   */
+  ends_at_local: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * All Day
+   */
+  all_day: z.boolean(),
+  /**
+   * Is Draft
+   */
+  is_draft: z.boolean(),
+  /**
+   * RosterAvailability
+   */
+  availability: rosterAvailabilitySchema.optional().default("SCHEDULED"),
+});

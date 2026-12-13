@@ -8,35 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { profileImageSizeSchema } from "./profileImageSizeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const profileImagesShowPathUserIdSchema = z.uuid();
 
 export const profileImagesShowQuerySizeSchema = profileImageSizeSchema
   .optional()
-  .default(256)
-  .describe("Square sizes stored for each photo, in pixels.");
+  .default(256);
 
 export const profileImagesShowStatus307Schema = z.unknown();
 
-export const profileImagesShowStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesShowStatus401Schema = apiErrorSchema;
 
-export const profileImagesShowStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesShowStatus403Schema = apiErrorSchema;
 
-export const profileImagesShowStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesShowStatus404Schema = apiErrorSchema;
 
-export const profileImagesShowStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const profileImagesShowStatus422Schema = validationErrorResponseSchema;
 
-export const profileImagesShowStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const profileImagesShowStatus503Schema = apiErrorSchema;
 
 export const profileImagesShowResponseSchema = z.unknown();
 
@@ -50,12 +61,9 @@ export const profileImagesShowErrorSchema = z.union([
 ]);
 
 export const profileImagesShowPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: profileImagesShowPathUserIdSchema,
 });
 
 export const profileImagesShowQuerySchema = z.object({
-  size: profileImageSizeSchema
-    .optional()
-    .default(256)
-    .describe("Square sizes stored for each photo, in pixels."),
+  size: profileImagesShowQuerySizeSchema,
 });

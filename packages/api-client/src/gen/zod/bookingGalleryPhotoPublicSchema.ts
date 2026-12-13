@@ -5,13 +5,26 @@
 
 import * as z from "zod";
 
-export const bookingGalleryPhotoPublicSchema = z
-  .object({
-    id: z.uuid(),
-    file_id: z.uuid(),
-    sort_order: z
-      .int()
-      .describe("The position the business arranged, from 0, with no gaps."),
-    created_at: z.iso.datetime(),
-  })
-  .describe("One gallery photograph as the studio sees it.");
+/**
+ * BookingGalleryPhotoPublic
+ * One gallery photograph as the studio sees it.
+ */
+export const bookingGalleryPhotoPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.uuid(),
+  /**
+   * File Id
+   */
+  file_id: z.uuid(),
+  /**
+   * Sort Order
+   * The position the business arranged, from 0, with no gaps.
+   */
+  sort_order: z.int(),
+  /**
+   * Created At
+   */
+  created_at: z.iso.datetime(),
+});

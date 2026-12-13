@@ -9,32 +9,47 @@ import { redemptionPublicSchema } from "./redemptionPublicSchema.js";
 import { redemptionRequestSchema } from "./redemptionRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * RedemptionPublic
+ */
 export const rewardsRequestRedemptionStatus201Schema = redemptionPublicSchema;
 
-export const rewardsRequestRedemptionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsRequestRedemptionStatus400Schema = apiErrorSchema;
 
-export const rewardsRequestRedemptionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsRequestRedemptionStatus401Schema = apiErrorSchema;
 
-export const rewardsRequestRedemptionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsRequestRedemptionStatus403Schema = apiErrorSchema;
 
-export const rewardsRequestRedemptionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsRequestRedemptionStatus404Schema = apiErrorSchema;
 
-export const rewardsRequestRedemptionStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsRequestRedemptionStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const rewardsRequestRedemptionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const rewardsRequestRedemptionResponseSchema =
   rewardsRequestRedemptionStatus201Schema;
@@ -48,4 +63,7 @@ export const rewardsRequestRedemptionErrorSchema = z.union([
   rewardsRequestRedemptionStatus422Schema,
 ]);
 
+/**
+ * RedemptionRequest
+ */
 export const rewardsRequestRedemptionBodySchema = redemptionRequestSchema;

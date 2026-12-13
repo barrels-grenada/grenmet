@@ -6,8 +6,10 @@
 import * as z from "zod";
 import { notificationPreferenceUpdateSchema } from "./notificationPreferenceUpdateSchema.js";
 
-export const notificationPreferenceUpdateListSchema = z
-  .array(notificationPreferenceUpdateSchema)
-  .describe(
-    "The bare JSON array of preference changes (the wire format is unchanged)."
-  );
+/**
+ * NotificationPreferenceUpdateList
+ * The bare JSON array of preference changes (the wire format is unchanged).
+ */
+export const notificationPreferenceUpdateListSchema = z.array(
+  notificationPreferenceUpdateSchema
+);

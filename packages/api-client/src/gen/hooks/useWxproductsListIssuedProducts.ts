@@ -11,13 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsListIssuedProducts } from "../clients/wxproductsListIssuedProducts.js";
-import type {
-  WxproductsListIssuedProductsOptions,
-  WxproductsListIssuedProductsStatus200,
-  WxproductsListIssuedProductsStatus422,
-  WxproductsListIssuedProductsStatus503,
-} from "../models/WxproductsListIssuedProducts.js";
+import type { IssuedProducts } from "../models/IssuedProducts.js";
+import type { ProductFeedError } from "../models/ProductFeedError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsListIssuedProductsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const wxproductsListIssuedProductsQueryKey = ({
   query,
@@ -27,24 +34,24 @@ export const wxproductsListIssuedProductsQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type WxproductsListIssuedProductsQueryKey = ReturnType<
+export type WxproductsListIssuedProductsQueryKey = ReturnType<
   typeof wxproductsListIssuedProductsQueryKey
 >;
 
 export function wxproductsListIssuedProductsQueryOptions(
   { query }: WxproductsListIssuedProductsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsListIssuedProductsQueryKey({ query });
   return queryOptions<
-    WxproductsListIssuedProductsStatus200,
-    ResponseErrorConfig<
-      | WxproductsListIssuedProductsStatus422
-      | WxproductsListIssuedProductsStatus503
-    >,
-    WxproductsListIssuedProductsStatus200,
+    IssuedProducts,
+    ResponseErrorConfig<ValidationErrorResponse | ProductFeedError>,
+    IssuedProducts,
     typeof queryKey
   >({
     queryKey,
@@ -60,13 +67,13 @@ export function wxproductsListIssuedProductsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/public/issued-products`
  * @description Anonymous list of the most recently published products, newest first, including expired ones (`current` says which are in force), for the public archive and RSS feed. Withdrawn products are not listed.
  * @summary List recently issued weather products
- * {@link /api/v1/wxproducts/public/issued-products}
  */
 export function useWxproductsListIssuedProducts<
-  TData = WxproductsListIssuedProductsStatus200,
-  TQueryData = WxproductsListIssuedProductsStatus200,
+  TData = IssuedProducts,
+  TQueryData = IssuedProducts,
   TQueryKey extends QueryKey = WxproductsListIssuedProductsQueryKey,
 >(
   {
@@ -79,18 +86,24 @@ export function useWxproductsListIssuedProducts<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsListIssuedProductsStatus200,
-        ResponseErrorConfig<
-          | WxproductsListIssuedProductsStatus422
-          | WxproductsListIssuedProductsStatus503
-        >,
+        IssuedProducts,
+        ResponseErrorConfig<ValidationErrorResponse | ProductFeedError>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -112,13 +125,8 @@ export function useWxproductsListIssuedProducts<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | WxproductsListIssuedProductsStatus422
-      | WxproductsListIssuedProductsStatus503
-    >
+    ResponseErrorConfig<ValidationErrorResponse | ProductFeedError>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -8,32 +8,47 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { gradeSetupSchema } from "./gradeSetupSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrGetSetupGradesQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Response Hrgetsetupgrades
+ */
 export const hrGetSetupGradesStatus200Schema = z.array(gradeSetupSchema);
 
-export const hrGetSetupGradesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupGradesStatus401Schema = apiErrorSchema;
 
-export const hrGetSetupGradesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupGradesStatus403Schema = apiErrorSchema;
 
-export const hrGetSetupGradesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupGradesStatus404Schema = apiErrorSchema;
 
-export const hrGetSetupGradesStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetSetupGradesStatus409Schema = apiErrorSchema;
 
-export const hrGetSetupGradesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrGetSetupGradesStatus422Schema = validationErrorResponseSchema;
 
 export const hrGetSetupGradesResponseSchema = hrGetSetupGradesStatus200Schema;
 
@@ -46,5 +61,5 @@ export const hrGetSetupGradesErrorSchema = z.union([
 ]);
 
 export const hrGetSetupGradesQuerySchema = z.object({
-  organisation_id: z.union([z.string(), z.null()]).optional(),
+  organisation_id: hrGetSetupGradesQueryOrganisationIdSchema,
 });

@@ -6,17 +6,14 @@
 /**
  * @description Whether a business can sign itself up right now (ADR-0066). Public, so the home
  * page and the Studio can offer the sign-up only while it works.
- * @type object
  */
 export type BookingBusinessSignupStatus = {
   /**
    * @description True while self sign-up is switched on (`POST /bookings/me/organisations` answers). False: Barrels staff set businesses up.
-   * @type boolean
    */
   enabled: boolean;
   /**
    * @description Length of the free trial a new business gets.
-   * @type integer
    */
   trial_days: number;
 };

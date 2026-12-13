@@ -8,27 +8,36 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { nhcMarineGuidanceSchema } from "./nhcMarineGuidanceSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const wxwatchMarineGuidanceStatus200Schema =
-  nhcMarineGuidanceSchema.describe(
-    "Latest imported Offshore Waters Forecast zone block, read-only for marine authors."
-  );
+/**
+ * NhcMarineGuidance
+ * Latest imported Offshore Waters Forecast zone block, read-only for marine authors.
+ */
+export const wxwatchMarineGuidanceStatus200Schema = nhcMarineGuidanceSchema;
 
-export const wxwatchMarineGuidanceStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchMarineGuidanceStatus401Schema = apiErrorSchema;
 
-export const wxwatchMarineGuidanceStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchMarineGuidanceStatus403Schema = apiErrorSchema;
 
-export const wxwatchMarineGuidanceStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchMarineGuidanceStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxwatchMarineGuidanceStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const wxwatchMarineGuidanceStatus503Schema = z.unknown();
 

@@ -11,31 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authGetUserMe } from "../clients/authGetUserMe.js";
-import type {
-  AuthGetUserMeStatus200,
-  AuthGetUserMeStatus401,
-  AuthGetUserMeStatus403,
-  AuthGetUserMeStatus422,
-} from "../models/AuthGetUserMe.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserPublic } from "../models/UserPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authGetUserMeQueryKey = () =>
   [{ url: "/api/v1/auth/users/me" }] as const;
 
-type AuthGetUserMeQueryKey = ReturnType<typeof authGetUserMeQueryKey>;
+export type AuthGetUserMeQueryKey = ReturnType<typeof authGetUserMeQueryKey>;
 
 export function authGetUserMeQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authGetUserMeQueryKey();
   return queryOptions<
-    AuthGetUserMeStatus200,
-    ResponseErrorConfig<
-      AuthGetUserMeStatus401 | AuthGetUserMeStatus403 | AuthGetUserMeStatus422
-    >,
-    AuthGetUserMeStatus200,
+    UserPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    UserPublic,
     typeof queryKey
   >({
     queryKey,
@@ -50,31 +49,36 @@ export function authGetUserMeQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/users/me`
  * @description Return the currently authenticated user.
  * @summary Get current user
- * {@link /api/v1/auth/users/me}
  */
 export function useAuthGetUserMe<
-  TData = AuthGetUserMeStatus200,
-  TQueryData = AuthGetUserMeStatus200,
+  TData = UserPublic,
+  TQueryData = UserPublic,
   TQueryKey extends QueryKey = AuthGetUserMeQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthGetUserMeStatus200,
-        ResponseErrorConfig<
-          | AuthGetUserMeStatus401
-          | AuthGetUserMeStatus403
-          | AuthGetUserMeStatus422
-        >,
+        UserPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -91,12 +95,8 @@ export function useAuthGetUserMe<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      AuthGetUserMeStatus401 | AuthGetUserMeStatus403 | AuthGetUserMeStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

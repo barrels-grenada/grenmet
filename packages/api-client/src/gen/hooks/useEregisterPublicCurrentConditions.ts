@@ -11,33 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eregisterPublicCurrentConditions } from "../clients/eregisterPublicCurrentConditions.js";
-import type {
-  EregisterPublicCurrentConditionsStatus200,
-  EregisterPublicCurrentConditionsStatus422,
-  EregisterPublicCurrentConditionsStatus503,
-} from "../models/EregisterPublicCurrentConditions.js";
+import type { PublicCurrentConditions } from "../models/PublicCurrentConditions.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const eregisterPublicCurrentConditionsQueryKey = () =>
   [{ url: "/api/v1/eregister/public/current" }] as const;
 
-type EregisterPublicCurrentConditionsQueryKey = ReturnType<
+export type EregisterPublicCurrentConditionsQueryKey = ReturnType<
   typeof eregisterPublicCurrentConditionsQueryKey
 >;
 
 export function eregisterPublicCurrentConditionsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eregisterPublicCurrentConditionsQueryKey();
   return queryOptions<
-    EregisterPublicCurrentConditionsStatus200,
-    ResponseErrorConfig<
-      | EregisterPublicCurrentConditionsStatus422
-      | EregisterPublicCurrentConditionsStatus503
-    >,
-    EregisterPublicCurrentConditionsStatus200,
+    PublicCurrentConditions,
+    ResponseErrorConfig<ValidationErrorResponse | unknown>,
+    PublicCurrentConditions,
     typeof queryKey
   >({
     queryKey,
@@ -52,30 +50,36 @@ export function eregisterPublicCurrentConditionsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/eregister/public/current`
  * @description Anonymous. The newest SYNOP for station 78958 that has not been rejected or superseded, decoded into public units and labelled provisional until accepted. Returns 503 when the register is unavailable.
  * @summary Latest public observation at MBIA
- * {@link /api/v1/eregister/public/current}
  */
 export function useEregisterPublicCurrentConditions<
-  TData = EregisterPublicCurrentConditionsStatus200,
-  TQueryData = EregisterPublicCurrentConditionsStatus200,
+  TData = PublicCurrentConditions,
+  TQueryData = PublicCurrentConditions,
   TQueryKey extends QueryKey = EregisterPublicCurrentConditionsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EregisterPublicCurrentConditionsStatus200,
-        ResponseErrorConfig<
-          | EregisterPublicCurrentConditionsStatus422
-          | EregisterPublicCurrentConditionsStatus503
-        >,
+        PublicCurrentConditions,
+        ResponseErrorConfig<ValidationErrorResponse | unknown>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -93,13 +97,8 @@ export function useEregisterPublicCurrentConditions<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | EregisterPublicCurrentConditionsStatus422
-      | EregisterPublicCurrentConditionsStatus503
-    >
+    ResponseErrorConfig<ValidationErrorResponse | unknown>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

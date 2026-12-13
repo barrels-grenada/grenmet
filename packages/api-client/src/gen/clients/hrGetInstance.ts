@@ -4,29 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetInstanceOptions,
-  HrGetInstanceResponses,
-} from "../models/HrGetInstance.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowInstanceDetails } from "../models/WorkflowInstanceDetails.js";
+
+type HrGetInstanceResponses = {
+  "200": WorkflowInstanceDetails;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/workflows/instances/{instance_id}`
  * @description Return a workflow instance and its step instances. Requires workflow.instance.view permission.
  * @summary Get workflow instance details
- * {@link /api/v1/hr/workflows/instances/:instance_id}
  */
 export function hrGetInstance<ThrowOnError extends boolean = true>(
-  options: Options<HrGetInstanceOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        instance_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrGetInstanceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetInstanceResponses, ThrowOnError>>(
+    apiClient<HrGetInstanceResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/workflows/instances/{instance_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetInstanceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

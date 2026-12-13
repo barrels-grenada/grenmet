@@ -4,35 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminRevokeRoleAssignmentOptions,
-  AuthAdminRevokeRoleAssignmentResponses,
-} from "../models/AuthAdminRevokeRoleAssignment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminRevokeRoleAssignmentResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/auth/admin/role-assignments/{assignment_id}`
  * @description Revoke any assignment. Superuser with an authenticator only. Audited as role_revoke.
  * @summary Revoke an organisation role assignment
- * {@link /api/v1/auth/admin/role-assignments/:assignment_id}
  */
 export function authAdminRevokeRoleAssignment<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthAdminRevokeRoleAssignmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        assignment_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthAdminRevokeRoleAssignmentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminRevokeRoleAssignmentResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminRevokeRoleAssignmentResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/auth/admin/role-assignments/{assignment_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAdminRevokeRoleAssignmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

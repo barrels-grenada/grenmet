@@ -9,19 +9,16 @@ export type DeductionTypeCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
    * @minLength 1
    * @maxLength 40
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 120
-   * @type string
    */
   name: string;
   kind: DeductionKind;
@@ -33,13 +30,10 @@ export type DeductionTypeCreate = {
   employee_share?: number | string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_active?: boolean;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to?: string | null;

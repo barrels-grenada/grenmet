@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetPersonOptions,
-  EventsGetPersonResponses,
-} from "../models/EventsGetPerson.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProfilePublic } from "../models/ProfilePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetPersonResponses = {
+  "200": ProfilePublic;
+  "401": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/events/people/{handle}`
  * @description Respects profile visibility and blocks; restricted profiles show only name and headline.
  * @summary Get a member profile
- * {@link /api/v1/events/people/:handle}
  */
 export function eventsGetPerson<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetPersonOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        handle: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsGetPersonResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsGetPersonResponses, ThrowOnError>>(
+    apiClient<EventsGetPersonResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/people/{handle}",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsGetPersonResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

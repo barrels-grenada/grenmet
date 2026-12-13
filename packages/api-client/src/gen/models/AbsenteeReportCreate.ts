@@ -8,16 +8,12 @@ import type { AbsenceReason } from "./AbsenceReason.js";
 export type AbsenteeReportCreate = {
   signature_version?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   department_id: string;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   report_date: string;
   expected_shift_code?: string | null;
@@ -27,20 +23,17 @@ export type AbsenteeReportCreate = {
   notes?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   contact_attempted?: boolean;
   contact_method?: string | null;
   /**
    * @default false
-   * @type boolean | undefined
    */
   replacement_arranged?: boolean;
   replacement_user_id?: string | null;
   co_approver_user_ids?: string[];
   /**
    * @default false
-   * @type boolean | undefined
    */
   as_draft?: boolean;
 };

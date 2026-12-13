@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * SalesbusStopPublic
+ */
 export const salesbusStopPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Position
+   */
   position: z.int(),
+  /**
+   * Label
+   */
   label: z.string(),
-  contact_id: z.union([z.string(), z.null()]),
+  /**
+   * Contact Id
+   */
+  contact_id: z.union([z.string(), z.null().nullable()]),
 });

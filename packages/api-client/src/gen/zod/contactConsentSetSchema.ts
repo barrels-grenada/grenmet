@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { consentPurposeSchema } from "./consentPurposeSchema.js";
 
+/**
+ * ContactConsentSet
+ */
 export const contactConsentSetSchema = z.object({
+  /**
+   * ConsentPurpose
+   */
   purpose: consentPurposeSchema,
+  /**
+   * Granted
+   */
   granted: z.boolean(),
 });

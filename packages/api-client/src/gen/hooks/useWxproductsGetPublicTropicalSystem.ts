@@ -11,14 +11,20 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxproductsGetPublicTropicalSystem } from "../clients/wxproductsGetPublicTropicalSystem.js";
-import type {
-  WxproductsGetPublicTropicalSystemOptions,
-  WxproductsGetPublicTropicalSystemStatus200,
-  WxproductsGetPublicTropicalSystemStatus404,
-  WxproductsGetPublicTropicalSystemStatus422,
-  WxproductsGetPublicTropicalSystemStatus503,
-} from "../models/WxproductsGetPublicTropicalSystem.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { TropicalSystemPublicHistory } from "../models/TropicalSystemPublicHistory.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxproductsGetPublicTropicalSystemOptions = {
+  body?: never;
+  path: {
+    system_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxproductsGetPublicTropicalSystemQueryKey = ({
   path,
@@ -30,25 +36,26 @@ export const wxproductsGetPublicTropicalSystemQueryKey = ({
     },
   ] as const;
 
-type WxproductsGetPublicTropicalSystemQueryKey = ReturnType<
+export type WxproductsGetPublicTropicalSystemQueryKey = ReturnType<
   typeof wxproductsGetPublicTropicalSystemQueryKey
 >;
 
 export function wxproductsGetPublicTropicalSystemQueryOptions(
   { path }: WxproductsGetPublicTropicalSystemOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxproductsGetPublicTropicalSystemQueryKey({ path });
   return queryOptions<
-    WxproductsGetPublicTropicalSystemStatus200,
+    TropicalSystemPublicHistory,
     ResponseErrorConfig<
-      | WxproductsGetPublicTropicalSystemStatus404
-      | WxproductsGetPublicTropicalSystemStatus422
-      | WxproductsGetPublicTropicalSystemStatus503
+      AuthoringError | ValidationErrorResponse | AuthoringError
     >,
-    WxproductsGetPublicTropicalSystemStatus200,
+    TropicalSystemPublicHistory,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +71,13 @@ export function wxproductsGetPublicTropicalSystemQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxproducts/public/tropical-systems/{system_id}`
  * @description Anonymous history of positions and formation chances from published outlooks only, oldest first. A system that was never published is 404.
  * @summary Get one tropical system's published history
- * {@link /api/v1/wxproducts/public/tropical-systems/:system_id}
  */
 export function useWxproductsGetPublicTropicalSystem<
-  TData = WxproductsGetPublicTropicalSystemStatus200,
-  TQueryData = WxproductsGetPublicTropicalSystemStatus200,
+  TData = TropicalSystemPublicHistory,
+  TQueryData = TropicalSystemPublicHistory,
   TQueryKey extends QueryKey = WxproductsGetPublicTropicalSystemQueryKey,
 >(
   {
@@ -83,11 +90,9 @@ export function useWxproductsGetPublicTropicalSystem<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxproductsGetPublicTropicalSystemStatus200,
+        TropicalSystemPublicHistory,
         ResponseErrorConfig<
-          | WxproductsGetPublicTropicalSystemStatus404
-          | WxproductsGetPublicTropicalSystemStatus422
-          | WxproductsGetPublicTropicalSystemStatus503
+          AuthoringError | ValidationErrorResponse | AuthoringError
         >,
         TData,
         TQueryData,
@@ -95,7 +100,16 @@ export function useWxproductsGetPublicTropicalSystem<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,13 +130,9 @@ export function useWxproductsGetPublicTropicalSystem<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxproductsGetPublicTropicalSystemStatus404
-      | WxproductsGetPublicTropicalSystemStatus422
-      | WxproductsGetPublicTropicalSystemStatus503
+      AuthoringError | ValidationErrorResponse | AuthoringError
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

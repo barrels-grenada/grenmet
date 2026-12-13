@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListMine } from "../clients/organisationsListMine.js";
-import type {
-  OrganisationsListMineStatus200,
-  OrganisationsListMineStatus401,
-  OrganisationsListMineStatus403,
-  OrganisationsListMineStatus422,
-} from "../models/OrganisationsListMine.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MyMembershipPublic } from "../models/MyMembershipPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListMineStatus200 = MyMembershipPublic[];
 
 export const organisationsListMineQueryKey = () =>
   [{ url: "/api/v1/organisations/mine" }] as const;
 
-type OrganisationsListMineQueryKey = ReturnType<
+export type OrganisationsListMineQueryKey = ReturnType<
   typeof organisationsListMineQueryKey
 >;
 
 export function organisationsListMineQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = organisationsListMineQueryKey();
   return queryOptions<
     OrganisationsListMineStatus200,
-    ResponseErrorConfig<
-      | OrganisationsListMineStatus401
-      | OrganisationsListMineStatus403
-      | OrganisationsListMineStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     OrganisationsListMineStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function organisationsListMineQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/mine`
  * @description The signed-in person's active organisation memberships, each with an organisation summary, ordered by organisation name.
  * @summary List my organisations
- * {@link /api/v1/organisations/mine}
  */
 export function useOrganisationsListMine<
   TData = OrganisationsListMineStatus200,
@@ -67,18 +66,23 @@ export function useOrganisationsListMine<
     query?: Partial<
       QueryObserverOptions<
         OrganisationsListMineStatus200,
-        ResponseErrorConfig<
-          | OrganisationsListMineStatus401
-          | OrganisationsListMineStatus403
-          | OrganisationsListMineStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -95,14 +99,8 @@ export function useOrganisationsListMine<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | OrganisationsListMineStatus401
-      | OrganisationsListMineStatus403
-      | OrganisationsListMineStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

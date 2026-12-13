@@ -11,16 +11,18 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialSetContractorOrganisation } from "../clients/janitorialSetContractorOrganisation.js";
-import type {
-  JanitorialSetContractorOrganisationOptions,
-  JanitorialSetContractorOrganisationStatus200,
-  JanitorialSetContractorOrganisationStatus401,
-  JanitorialSetContractorOrganisationStatus403,
-  JanitorialSetContractorOrganisationStatus404,
-  JanitorialSetContractorOrganisationStatus409,
-  JanitorialSetContractorOrganisationStatus422,
-  JanitorialSetContractorOrganisationStatus503,
-} from "../models/JanitorialSetContractorOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ContractorOrganisationSet } from "../models/ContractorOrganisationSet.js";
+import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+
+type JanitorialSetContractorOrganisationOptions = {
+  body: ContractorOrganisationSet;
+  path: {
+    contractor_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const janitorialSetContractorOrganisationMutationKey = () =>
   [
@@ -31,19 +33,17 @@ export function janitorialSetContractorOrganisationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = janitorialSetContractorOrganisationMutationKey();
   return mutationOptions<
-    JanitorialSetContractorOrganisationStatus200,
+    JanitorialContractor,
     ResponseErrorConfig<
-      | JanitorialSetContractorOrganisationStatus401
-      | JanitorialSetContractorOrganisationStatus403
-      | JanitorialSetContractorOrganisationStatus404
-      | JanitorialSetContractorOrganisationStatus409
-      | JanitorialSetContractorOrganisationStatus422
-      | JanitorialSetContractorOrganisationStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetContractorOrganisationOptions,
     TContext
@@ -61,27 +61,31 @@ export function janitorialSetContractorOrganisationMutationOptions<
 }
 
 /**
+ * `PUT /api/v1/janitorial/contractors/{contractor_id}/organisation`
  * @description Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).
  * @summary Link a cleaning contractor to its organisation
- * {@link /api/v1/janitorial/contractors/:contractor_id/organisation}
  */
 export function useJanitorialSetContractorOrganisation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialSetContractorOrganisationStatus200,
+      JanitorialContractor,
       ResponseErrorConfig<
-        | JanitorialSetContractorOrganisationStatus401
-        | JanitorialSetContractorOrganisationStatus403
-        | JanitorialSetContractorOrganisationStatus404
-        | JanitorialSetContractorOrganisationStatus409
-        | JanitorialSetContractorOrganisationStatus422
-        | JanitorialSetContractorOrganisationStatus503
+        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialSetContractorOrganisationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -94,28 +98,18 @@ export function useJanitorialSetContractorOrganisation<TContext>(
   const baseOptions = janitorialSetContractorOrganisationMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialSetContractorOrganisationStatus200,
+    JanitorialContractor,
     ResponseErrorConfig<
-      | JanitorialSetContractorOrganisationStatus401
-      | JanitorialSetContractorOrganisationStatus403
-      | JanitorialSetContractorOrganisationStatus404
-      | JanitorialSetContractorOrganisationStatus409
-      | JanitorialSetContractorOrganisationStatus422
-      | JanitorialSetContractorOrganisationStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetContractorOrganisationOptions,
     TContext
   >;
 
   return useMutation<
-    JanitorialSetContractorOrganisationStatus200,
+    JanitorialContractor,
     ResponseErrorConfig<
-      | JanitorialSetContractorOrganisationStatus401
-      | JanitorialSetContractorOrganisationStatus403
-      | JanitorialSetContractorOrganisationStatus404
-      | JanitorialSetContractorOrganisationStatus409
-      | JanitorialSetContractorOrganisationStatus422
-      | JanitorialSetContractorOrganisationStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetContractorOrganisationOptions,
     TContext
@@ -127,14 +121,9 @@ export function useJanitorialSetContractorOrganisation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialSetContractorOrganisationStatus200,
+    JanitorialContractor,
     ResponseErrorConfig<
-      | JanitorialSetContractorOrganisationStatus401
-      | JanitorialSetContractorOrganisationStatus403
-      | JanitorialSetContractorOrganisationStatus404
-      | JanitorialSetContractorOrganisationStatus409
-      | JanitorialSetContractorOrganisationStatus422
-      | JanitorialSetContractorOrganisationStatus503
+      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetContractorOrganisationOptions,
     TContext

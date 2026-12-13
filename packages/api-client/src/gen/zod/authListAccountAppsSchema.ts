@@ -9,18 +9,24 @@ import { accountSessionRequestSchema } from "./accountSessionRequestSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Response Authlistaccountapps
+ */
 export const authListAccountAppsStatus200Schema = z.array(
   accountAppPublicSchema
 );
 
-export const authListAccountAppsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authListAccountAppsStatus401Schema = apiErrorSchema;
 
-export const authListAccountAppsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authListAccountAppsStatus422Schema = validationErrorResponseSchema;
 
 export const authListAccountAppsResponseSchema =
   authListAccountAppsStatus200Schema;
@@ -30,4 +36,7 @@ export const authListAccountAppsErrorSchema = z.union([
   authListAccountAppsStatus422Schema,
 ]);
 
+/**
+ * AccountSessionRequest
+ */
 export const authListAccountAppsBodySchema = accountSessionRequestSchema;

@@ -5,8 +5,14 @@
 
 import * as z from "zod";
 
-export const timetableVersionStateSchema = z
-  .enum(["draft", "scheduled", "current", "superseded", "discarded"])
-  .describe(
-    "Lifecycle as seen today: published versions are scheduled, current or superseded."
-  );
+/**
+ * TimetableVersionState
+ * Lifecycle as seen today: published versions are scheduled, current or superseded.
+ */
+export const timetableVersionStateSchema = z.enum([
+  "draft",
+  "scheduled",
+  "current",
+  "superseded",
+  "discarded",
+]);

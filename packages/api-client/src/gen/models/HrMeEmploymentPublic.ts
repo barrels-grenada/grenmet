@@ -9,12 +9,10 @@ import type { HrMeLeaveBalancePublic } from "./HrMeLeaveBalancePublic.js";
 
 /**
  * @description The caller's own live employment in one organisation.
- *
  * Leave balances are held per person, not per organisation. A person has at
  * most one employment record, so the balances are those of this employment.
  * They are returned only while the caller has live employment in the
  * requested organisation.
- * @type object
  */
 export type HrMeEmploymentPublic = {
   organisation_id: string;

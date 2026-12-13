@@ -9,48 +9,71 @@ import { bookingManualDepositCreateSchema } from "./bookingManualDepositCreateSc
 import { bookingStudioDetailSchema } from "./bookingStudioDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const bookingsRecordManualDepositPathBookingIdSchema = z
-  .uuid()
-  .describe("The booking's id.");
+/**
+ * Booking Id
+ * The booking's id.
+ */
+export const bookingsRecordManualDepositPathBookingIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app.
+ */
 export const bookingsRecordManualDepositHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const bookingsRecordManualDepositHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
+/**
+ * BookingStudioDetail
+ * A booking as the business sees it, with the customer's contact details.
+ */
 export const bookingsRecordManualDepositStatus200Schema =
-  bookingStudioDetailSchema.describe(
-    "A booking as the business sees it, with the customer's contact details."
-  );
+  bookingStudioDetailSchema;
 
-export const bookingsRecordManualDepositStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRecordManualDepositStatus400Schema = apiErrorSchema;
 
-export const bookingsRecordManualDepositStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRecordManualDepositStatus401Schema = apiErrorSchema;
 
-export const bookingsRecordManualDepositStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRecordManualDepositStatus403Schema = apiErrorSchema;
 
-export const bookingsRecordManualDepositStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRecordManualDepositStatus404Schema = apiErrorSchema;
 
-export const bookingsRecordManualDepositStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const bookingsRecordManualDepositStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const bookingsRecordManualDepositStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const bookingsRecordManualDepositResponseSchema =
   bookingsRecordManualDepositStatus200Schema;
@@ -64,26 +87,20 @@ export const bookingsRecordManualDepositErrorSchema = z.union([
   bookingsRecordManualDepositStatus422Schema,
 ]);
 
+/**
+ * BookingManualDepositCreate
+ * How a deposit taken outside Stripe was paid (``method``, optional receipt
+ * or transfer ``reference``).
+ */
 export const bookingsRecordManualDepositBodySchema =
-  bookingManualDepositCreateSchema.describe(
-    "How a deposit taken outside Stripe was paid (``method``, optional receipt\nor transfer ``reference``)."
-  );
+  bookingManualDepositCreateSchema;
 
 export const bookingsRecordManualDepositPathSchema = z.object({
-  booking_id: z.uuid().describe("The booking's id."),
+  booking_id: bookingsRecordManualDepositPathBookingIdSchema,
 });
 
 export const bookingsRecordManualDepositHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the bookings app."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation":
+    bookingsRecordManualDepositHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": bookingsRecordManualDepositHeaderIdempotencyKeySchema,
 });

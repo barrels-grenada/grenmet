@@ -8,33 +8,48 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { grantCreateSchema } from "./grantCreateSchema.js";
 import { janitorialGrantSchema } from "./janitorialGrantSchema.js";
 
+/**
+ * Response Janitorialcreategrants
+ */
 export const janitorialCreateGrantsStatus201Schema = z.array(
   janitorialGrantSchema
 );
 
-export const janitorialCreateGrantsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateGrantsStatus401Schema = apiErrorSchema;
 
-export const janitorialCreateGrantsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateGrantsStatus403Schema = apiErrorSchema;
 
-export const janitorialCreateGrantsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateGrantsStatus404Schema = apiErrorSchema;
 
-export const janitorialCreateGrantsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateGrantsStatus409Schema = apiErrorSchema;
 
-export const janitorialCreateGrantsStatus422Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateGrantsStatus422Schema = apiErrorSchema;
 
-export const janitorialCreateGrantsStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialCreateGrantsStatus503Schema = apiErrorSchema;
 
 export const janitorialCreateGrantsResponseSchema =
   janitorialCreateGrantsStatus201Schema;
@@ -48,4 +63,7 @@ export const janitorialCreateGrantsErrorSchema = z.union([
   janitorialCreateGrantsStatus503Schema,
 ]);
 
+/**
+ * GrantCreate
+ */
 export const janitorialCreateGrantsBodySchema = grantCreateSchema;

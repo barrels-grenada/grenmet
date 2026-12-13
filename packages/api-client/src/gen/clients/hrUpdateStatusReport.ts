@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateStatusReportOptions,
-  HrUpdateStatusReportResponses,
-} from "../models/HrUpdateStatusReport.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StatusReportCreate } from "../models/StatusReportCreate.js";
+import type { StatusReportPublic } from "../models/StatusReportPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateStatusReportResponses = {
+  "200": StatusReportPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/status-reports/{report_id}`
  * @description Update a still-DRAFT status report (and its personnel entries) in place. Requires status.report.create permission and ownership.
  * @summary Edit a draft status report
- * {@link /api/v1/hr/status-reports/:report_id}
  */
 export function hrUpdateStatusReport<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateStatusReportOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StatusReportCreate;
+      path: {
+        report_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateStatusReportResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateStatusReportResponses, ThrowOnError>>(
+    apiClient<HrUpdateStatusReportResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/status-reports/{report_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateStatusReportResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

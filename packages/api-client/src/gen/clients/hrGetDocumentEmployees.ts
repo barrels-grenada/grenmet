@@ -4,29 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetDocumentEmployeesOptions,
-  HrGetDocumentEmployeesResponses,
-} from "../models/HrGetDocumentEmployees.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DocumentEmployeeListPublic } from "../models/DocumentEmployeeListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDocumentEmployeesResponses = {
+  "200": DocumentEmployeeListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/document-employees`
  * @description Only employees covered by active document read or management assignments are returned. Search and counts are scoped before pagination.
  * @summary List employees available in the document workspace
- * {@link /api/v1/hr/document-employees}
  */
 export function hrGetDocumentEmployees<ThrowOnError extends boolean = true>(
-  options: Options<HrGetDocumentEmployeesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        search?: string;
+        organisation_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetDocumentEmployeesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrGetDocumentEmployeesResponses, ThrowOnError>
+  >(
+    apiClient<HrGetDocumentEmployeesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/document-employees",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetDocumentEmployeesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

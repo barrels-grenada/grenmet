@@ -4,35 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsNotifyWhenAppOpensOptions,
-  SubscriptionsNotifyWhenAppOpensResponses,
-} from "../models/SubscriptionsNotifyWhenAppOpens.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { SiteSubscribeRequest } from "../models/SiteSubscribeRequest.js";
+import type { SubscribeAccepted } from "../models/SubscribeAccepted.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsNotifyWhenAppOpensResponses = {
+  "202": SubscribeAccepted;
+  "400": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/subscriptions/public/apps/{app_id}/notify`
  * @description Starts a double opt-in sign-up to the notify list of one coming-soon Barrels app and emails a confirmation link. Only apps the catalogue marks coming soon are accepted: a live, hidden or unknown `app_id` gets 404. Applies the store's Turnstile policy. The reply is identical whether or not the address is already known, suppressed or over its sign-up cap.
  * @summary Notify me when a coming-soon app opens
- * {@link /api/v1/subscriptions/public/apps/:app_id/notify}
  */
 export function subscriptionsNotifyWhenAppOpens<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsNotifyWhenAppOpensOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SiteSubscribeRequest;
+      path: {
+        app_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<SubscriptionsNotifyWhenAppOpensResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsNotifyWhenAppOpensResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsNotifyWhenAppOpensResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/subscriptions/public/apps/{app_id}/notify",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsNotifyWhenAppOpensResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

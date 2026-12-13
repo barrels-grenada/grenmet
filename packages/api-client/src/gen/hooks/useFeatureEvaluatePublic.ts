@@ -11,13 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { featureEvaluatePublic } from "../clients/featureEvaluatePublic.js";
-import type {
-  FeatureEvaluatePublicOptions,
-  FeatureEvaluatePublicStatus200,
-  FeatureEvaluatePublicStatus422,
-  FeatureEvaluatePublicStatus429,
-} from "../models/FeatureEvaluatePublic.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { FeatureFlagEvaluation } from "../models/FeatureFlagEvaluation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureEvaluatePublicOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    keys: string;
+  };
+  headers?: never;
+};
+
+type FeatureEvaluatePublicStatus429 = ApiError | ErrorMessage;
 
 export const featureEvaluatePublicQueryKey = ({
   query,
@@ -27,23 +37,26 @@ export const featureEvaluatePublicQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type FeatureEvaluatePublicQueryKey = ReturnType<
+export type FeatureEvaluatePublicQueryKey = ReturnType<
   typeof featureEvaluatePublicQueryKey
 >;
 
 export function featureEvaluatePublicQueryOptions(
   { query }: FeatureEvaluatePublicOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = featureEvaluatePublicQueryKey({ query });
   return queryOptions<
-    FeatureEvaluatePublicStatus200,
+    FeatureFlagEvaluation,
     ResponseErrorConfig<
-      FeatureEvaluatePublicStatus422 | FeatureEvaluatePublicStatus429
+      ValidationErrorResponse | FeatureEvaluatePublicStatus429
     >,
-    FeatureEvaluatePublicStatus200,
+    FeatureFlagEvaluation,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +72,13 @@ export function featureEvaluatePublicQueryOptions(
 }
 
 /**
+ * `GET /api/v1/feature-flags/public/evaluate`
  * @description No authentication. Flag key to on/off for the requested keys (comma separated, at most 20). The visitor is anonymous, so only environment rules and the everyone audience can be on. Unknown and non-exposed keys are absent. Cacheable for 30 seconds; callers should cache about 60 seconds and treat 429 or any error as flag off.
  * @summary Evaluate client-visible flags for an anonymous visitor
- * {@link /api/v1/feature-flags/public/evaluate}
  */
 export function useFeatureEvaluatePublic<
-  TData = FeatureEvaluatePublicStatus200,
-  TQueryData = FeatureEvaluatePublicStatus200,
+  TData = FeatureFlagEvaluation,
+  TQueryData = FeatureFlagEvaluation,
   TQueryKey extends QueryKey = FeatureEvaluatePublicQueryKey,
 >(
   {
@@ -78,9 +91,9 @@ export function useFeatureEvaluatePublic<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        FeatureEvaluatePublicStatus200,
+        FeatureFlagEvaluation,
         ResponseErrorConfig<
-          FeatureEvaluatePublicStatus422 | FeatureEvaluatePublicStatus429
+          ValidationErrorResponse | FeatureEvaluatePublicStatus429
         >,
         TData,
         TQueryData,
@@ -88,7 +101,16 @@ export function useFeatureEvaluatePublic<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -110,11 +132,9 @@ export function useFeatureEvaluatePublic<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      FeatureEvaluatePublicStatus422 | FeatureEvaluatePublicStatus429
+      ValidationErrorResponse | FeatureEvaluatePublicStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

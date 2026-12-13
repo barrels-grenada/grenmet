@@ -7,7 +7,16 @@ import * as z from "zod";
 import { connectionPublicSchema } from "./connectionPublicSchema.js";
 import { personSuggestionSchema } from "./personSuggestionSchema.js";
 
+/**
+ * NetworkPublic
+ */
 export const networkPublicSchema = z.object({
+  /**
+   * Connections
+   */
   connections: z.array(connectionPublicSchema),
+  /**
+   * Suggestions
+   */
   suggestions: z.array(personSuggestionSchema),
 });

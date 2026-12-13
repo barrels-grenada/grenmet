@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAppPasswordLogin } from "../clients/authAppPasswordLogin.js";
-import type {
-  AuthAppPasswordLoginOptions,
-  AuthAppPasswordLoginStatus200,
-  AuthAppPasswordLoginStatus400,
-  AuthAppPasswordLoginStatus403,
-  AuthAppPasswordLoginStatus404,
-  AuthAppPasswordLoginStatus422,
-  AuthAppPasswordLoginStatus429,
-  AuthAppPasswordLoginStatus503,
-} from "../models/AuthAppPasswordLogin.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppPasswordLogin } from "../models/AppPasswordLogin.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppPasswordLoginStatus429 = ApiError | ErrorMessage;
+
+type AuthAppPasswordLoginOptions = {
+  body: AppPasswordLogin;
+  path: {
+    app: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const authAppPasswordLoginMutationKey = () =>
   [{ url: "/api/v1/auth/apps/:app/login" }] as const;
 
 export function authAppPasswordLoginMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAppPasswordLoginMutationKey();
   return mutationOptions<
-    AuthAppPasswordLoginStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppPasswordLoginStatus400
-      | AuthAppPasswordLoginStatus403
-      | AuthAppPasswordLoginStatus404
-      | AuthAppPasswordLoginStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPasswordLoginStatus429
-      | AuthAppPasswordLoginStatus503
+      | unknown
     >,
     AuthAppPasswordLoginOptions,
     TContext
@@ -57,27 +66,36 @@ export function authAppPasswordLoginMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/apps/{app}/login`
  * @description Create an app-scoped session with an email and password.
  * @summary Sign in with email and password
- * {@link /api/v1/auth/apps/:app/login}
  */
 export function useAuthAppPasswordLogin<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAppPasswordLoginStatus200,
+      SessionLoginResponse,
       ResponseErrorConfig<
-        | AuthAppPasswordLoginStatus400
-        | AuthAppPasswordLoginStatus403
-        | AuthAppPasswordLoginStatus404
-        | AuthAppPasswordLoginStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthAppPasswordLoginStatus429
-        | AuthAppPasswordLoginStatus503
+        | unknown
       >,
       AuthAppPasswordLoginOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +107,28 @@ export function useAuthAppPasswordLogin<TContext>(
   const baseOptions = authAppPasswordLoginMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAppPasswordLoginStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppPasswordLoginStatus400
-      | AuthAppPasswordLoginStatus403
-      | AuthAppPasswordLoginStatus404
-      | AuthAppPasswordLoginStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPasswordLoginStatus429
-      | AuthAppPasswordLoginStatus503
+      | unknown
     >,
     AuthAppPasswordLoginOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAppPasswordLoginStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppPasswordLoginStatus400
-      | AuthAppPasswordLoginStatus403
-      | AuthAppPasswordLoginStatus404
-      | AuthAppPasswordLoginStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPasswordLoginStatus429
-      | AuthAppPasswordLoginStatus503
+      | unknown
     >,
     AuthAppPasswordLoginOptions,
     TContext
@@ -122,14 +140,14 @@ export function useAuthAppPasswordLogin<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAppPasswordLoginStatus200,
+    SessionLoginResponse,
     ResponseErrorConfig<
-      | AuthAppPasswordLoginStatus400
-      | AuthAppPasswordLoginStatus403
-      | AuthAppPasswordLoginStatus404
-      | AuthAppPasswordLoginStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthAppPasswordLoginStatus429
-      | AuthAppPasswordLoginStatus503
+      | unknown
     >,
     AuthAppPasswordLoginOptions,
     TContext

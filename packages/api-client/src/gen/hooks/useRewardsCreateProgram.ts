@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsCreateProgram } from "../clients/rewardsCreateProgram.js";
-import type {
-  RewardsCreateProgramOptions,
-  RewardsCreateProgramStatus201,
-  RewardsCreateProgramStatus400,
-  RewardsCreateProgramStatus401,
-  RewardsCreateProgramStatus403,
-  RewardsCreateProgramStatus404,
-  RewardsCreateProgramStatus409,
-  RewardsCreateProgramStatus422,
-} from "../models/RewardsCreateProgram.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProgramCreate } from "../models/ProgramCreate.js";
+import type { ProgramPublic } from "../models/ProgramPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsCreateProgramOptions = {
+  body: ProgramCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsCreateProgramMutationKey = () =>
   [{ url: "/api/v1/rewards/programs" }] as const;
 
 export function rewardsCreateProgramMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsCreateProgramMutationKey();
   return mutationOptions<
-    RewardsCreateProgramStatus201,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsCreateProgramStatus400
-      | RewardsCreateProgramStatus401
-      | RewardsCreateProgramStatus403
-      | RewardsCreateProgramStatus404
-      | RewardsCreateProgramStatus409
-      | RewardsCreateProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsCreateProgramOptions,
     TContext
@@ -57,27 +63,36 @@ export function rewardsCreateProgramMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/programs`
  * @description An organisation admin or owner configures a stamp card: N stamps earn a reward, one stamp per qualifying admission at this organiser.
  * @summary Create a stamp card programme
- * {@link /api/v1/rewards/programs}
  */
 export function useRewardsCreateProgram<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsCreateProgramStatus201,
+      ProgramPublic,
       ResponseErrorConfig<
-        | RewardsCreateProgramStatus400
-        | RewardsCreateProgramStatus401
-        | RewardsCreateProgramStatus403
-        | RewardsCreateProgramStatus404
-        | RewardsCreateProgramStatus409
-        | RewardsCreateProgramStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsCreateProgramOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useRewardsCreateProgram<TContext>(
   const baseOptions = rewardsCreateProgramMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsCreateProgramStatus201,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsCreateProgramStatus400
-      | RewardsCreateProgramStatus401
-      | RewardsCreateProgramStatus403
-      | RewardsCreateProgramStatus404
-      | RewardsCreateProgramStatus409
-      | RewardsCreateProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsCreateProgramOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsCreateProgramStatus201,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsCreateProgramStatus400
-      | RewardsCreateProgramStatus401
-      | RewardsCreateProgramStatus403
-      | RewardsCreateProgramStatus404
-      | RewardsCreateProgramStatus409
-      | RewardsCreateProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsCreateProgramOptions,
     TContext
@@ -122,14 +137,14 @@ export function useRewardsCreateProgram<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsCreateProgramStatus201,
+    ProgramPublic,
     ResponseErrorConfig<
-      | RewardsCreateProgramStatus400
-      | RewardsCreateProgramStatus401
-      | RewardsCreateProgramStatus403
-      | RewardsCreateProgramStatus404
-      | RewardsCreateProgramStatus409
-      | RewardsCreateProgramStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsCreateProgramOptions,
     TContext

@@ -8,29 +8,40 @@ import { adminPersonDetailSchema } from "./adminPersonDetailSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminReadPersonPathUserIdSchema = z.uuid();
 
-export const authAdminReadPersonStatus200Schema =
-  adminPersonDetailSchema.describe(
-    "One person with the plain role links and live assignments behind role_names."
-  );
+/**
+ * AdminPersonDetail
+ * One person with the plain role links and live assignments behind role_names.
+ */
+export const authAdminReadPersonStatus200Schema = adminPersonDetailSchema;
 
-export const authAdminReadPersonStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadPersonStatus401Schema = apiErrorSchema;
 
-export const authAdminReadPersonStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadPersonStatus403Schema = apiErrorSchema;
 
-export const authAdminReadPersonStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminReadPersonStatus404Schema = apiErrorSchema;
 
-export const authAdminReadPersonStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAdminReadPersonStatus422Schema = validationErrorResponseSchema;
 
 export const authAdminReadPersonResponseSchema =
   authAdminReadPersonStatus200Schema;
@@ -43,5 +54,5 @@ export const authAdminReadPersonErrorSchema = z.union([
 ]);
 
 export const authAdminReadPersonPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authAdminReadPersonPathUserIdSchema,
 });

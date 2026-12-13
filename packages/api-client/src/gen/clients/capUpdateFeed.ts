@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapUpdateFeedOptions,
-  CapUpdateFeedResponses,
-} from "../models/CapUpdateFeed.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapFeedImportPublic } from "../models/CapFeedImportPublic.js";
+import type { CapFeedImportUpdate } from "../models/CapFeedImportUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapUpdateFeedResponses = {
+  "200": CapFeedImportPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/cap/feeds/{feed_id}`
  * @description Updates the configuration of an existing external CAP feed source.
  * @summary Update a CAP feed source
- * {@link /api/v1/cap/feeds/:feed_id}
  */
 export function capUpdateFeed<ThrowOnError extends boolean = true>(
-  options: Options<CapUpdateFeedOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CapFeedImportUpdate;
+      path: {
+        feed_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapUpdateFeedResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapUpdateFeedResponses, ThrowOnError>>(
+    apiClient<CapUpdateFeedResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/cap/feeds/{feed_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapUpdateFeedResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

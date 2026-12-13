@@ -7,19 +7,59 @@ import * as z from "zod";
 import { clockPunchKindSchema } from "./clockPunchKindSchema.js";
 import { terminalPunchOutcomeSchema } from "./terminalPunchOutcomeSchema.js";
 
+/**
+ * TerminalPunchPublic
+ */
 export const terminalPunchPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Department Id
+   */
   department_id: z.string(),
+  /**
+   * Terminal
+   */
   terminal: z.string(),
+  /**
+   * Device User Id
+   */
   device_user_id: z.string(),
+  /**
+   * Punched At
+   */
   punched_at: z.iso.datetime(),
-  user_id: z.union([z.uuid(), z.null()]).optional(),
-  employee_name: z.union([z.string(), z.null()]).optional(),
-  roster_assignment_id: z.union([z.uuid(), z.null()]).optional(),
-  kind: z.union([clockPunchKindSchema, z.null()]).optional(),
-  outcome: terminalPunchOutcomeSchema.describe(
-    "What the import decided for one terminal punch (ADR-0040).\n\nPENDING is transient: a row is written first and decided straight after, so it\nsurvives only if an import stopped part way. ``ALREADY_RECORDED`` means the shift\nalready has this arrival or departure (for example from an approved phone punch\nclose in time), so no second record is written."
-  ),
-  detail: z.union([z.string(), z.null()]).optional(),
+  /**
+   * User Id
+   */
+  user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Employee Name
+   */
+  employee_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Roster Assignment Id
+   */
+  roster_assignment_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  kind: z.union([clockPunchKindSchema, z.null().nullable()]).optional(),
+  /**
+   * TerminalPunchOutcome
+   * What the import decided for one terminal punch (ADR-0040).
+   *
+   * PENDING is transient: a row is written first and decided straight after, so it
+   * survives only if an import stopped part way. ``ALREADY_RECORDED`` means the shift
+   * already has this arrival or departure (for example from an approved phone punch
+   * close in time), so no second record is written.
+   */
+  outcome: terminalPunchOutcomeSchema,
+  /**
+   * Detail
+   */
+  detail: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Import Id
+   */
   import_id: z.uuid(),
 });

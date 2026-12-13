@@ -9,30 +9,46 @@ import { capAlertPublicSchema } from "./capAlertPublicSchema.js";
 import { capReviewRecordSchema } from "./capReviewRecordSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Alert Id
+ */
 export const capRecordAlertReviewPathAlertIdSchema = z.uuid();
 
+/**
+ * CapAlertPublic
+ */
 export const capRecordAlertReviewStatus200Schema = capAlertPublicSchema;
 
-export const capRecordAlertReviewStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capRecordAlertReviewStatus401Schema = apiErrorSchema;
 
-export const capRecordAlertReviewStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capRecordAlertReviewStatus403Schema = apiErrorSchema;
 
-export const capRecordAlertReviewStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capRecordAlertReviewStatus404Schema = apiErrorSchema;
 
-export const capRecordAlertReviewStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capRecordAlertReviewStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capRecordAlertReviewStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capRecordAlertReviewResponseSchema =
   capRecordAlertReviewStatus200Schema;
@@ -45,10 +61,12 @@ export const capRecordAlertReviewErrorSchema = z.union([
   capRecordAlertReviewStatus422Schema,
 ]);
 
-export const capRecordAlertReviewBodySchema = capReviewRecordSchema.describe(
-  "An optional colleague review (owner decision 2026-10-23); never blocks."
-);
+/**
+ * CapReviewRecord
+ * An optional colleague review (owner decision 2026-10-23); never blocks.
+ */
+export const capRecordAlertReviewBodySchema = capReviewRecordSchema;
 
 export const capRecordAlertReviewPathSchema = z.object({
-  alert_id: z.uuid(),
+  alert_id: capRecordAlertReviewPathAlertIdSchema,
 });

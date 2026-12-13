@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * StepUpPublic
+ */
 export const stepUpPublicSchema = z.object({
+  /**
+   * Step Up Verified At
+   */
   step_up_verified_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
   expires_at: z.iso.datetime(),
 });

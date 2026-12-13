@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsOrgListTrails } from "../clients/rewardsOrgListTrails.js";
-import type {
-  RewardsOrgListTrailsOptions,
-  RewardsOrgListTrailsStatus200,
-  RewardsOrgListTrailsStatus400,
-  RewardsOrgListTrailsStatus401,
-  RewardsOrgListTrailsStatus403,
-  RewardsOrgListTrailsStatus404,
-  RewardsOrgListTrailsStatus422,
-} from "../models/RewardsOrgListTrails.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsTrailPublic } from "../models/RewardsTrailPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const rewardsOrgListTrailsQueryKey = () =>
-  [{ url: "/api/v1/rewards/org/trails" }] as const;
+type RewardsOrgListTrailsOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type RewardsOrgListTrailsQueryKey = ReturnType<
+type RewardsOrgListTrailsStatus200 = RewardsTrailPublic[];
+
+export const rewardsOrgListTrailsQueryKey = ({
+  headers,
+}: Omit<RewardsOrgListTrailsOptions, "headers"> & {
+  headers?: RewardsOrgListTrailsOptions["headers"];
+} = {}) => [{ url: "/api/v1/rewards/org/trails" }] as const;
+
+export type RewardsOrgListTrailsQueryKey = ReturnType<
   typeof rewardsOrgListTrailsQueryKey
 >;
 
 export function rewardsOrgListTrailsQueryOptions(
   { headers }: RewardsOrgListTrailsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = rewardsOrgListTrailsQueryKey();
+  const queryKey = rewardsOrgListTrailsQueryKey({ headers });
   return queryOptions<
     RewardsOrgListTrailsStatus200,
     ResponseErrorConfig<
-      | RewardsOrgListTrailsStatus400
-      | RewardsOrgListTrailsStatus401
-      | RewardsOrgListTrailsStatus403
-      | RewardsOrgListTrailsStatus404
-      | RewardsOrgListTrailsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsOrgListTrailsStatus200,
     typeof queryKey
@@ -61,9 +69,9 @@ export function rewardsOrgListTrailsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/org/trails`
  * @description Trails owned by the organisation, with their stops.
  * @summary List my organisation's trails
- * {@link /api/v1/rewards/org/trails}
  */
 export function useRewardsOrgListTrails<
   TData = RewardsOrgListTrailsStatus200,
@@ -82,11 +90,7 @@ export function useRewardsOrgListTrails<
       QueryObserverOptions<
         RewardsOrgListTrailsStatus200,
         ResponseErrorConfig<
-          | RewardsOrgListTrailsStatus400
-          | RewardsOrgListTrailsStatus401
-          | RewardsOrgListTrailsStatus403
-          | RewardsOrgListTrailsStatus404
-          | RewardsOrgListTrailsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useRewardsOrgListTrails<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,7 +116,8 @@ export function useRewardsOrgListTrails<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? rewardsOrgListTrailsQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? rewardsOrgListTrailsQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -115,15 +129,9 @@ export function useRewardsOrgListTrails<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsOrgListTrailsStatus400
-      | RewardsOrgListTrailsStatus401
-      | RewardsOrgListTrailsStatus403
-      | RewardsOrgListTrailsStatus404
-      | RewardsOrgListTrailsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

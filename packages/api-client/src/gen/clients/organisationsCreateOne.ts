@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsCreateOneOptions,
-  OrganisationsCreateOneResponses,
-} from "../models/OrganisationsCreateOne.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { PlatformOrganisationCreate } from "../models/PlatformOrganisationCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsCreateOneResponses = {
+  "201": OrganisationAdminDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/organisations`
  * @description Superuser only. Creates an organisation of kind barrels, client or business with an immutable org_<hex> id. The slug is derived from the name unless given; 409 when a given slug is taken.
  * @summary Create an organisation
- * {@link /api/v1/organisations}
  */
 export function organisationsCreateOne<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsCreateOneOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PlatformOrganisationCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<OrganisationsCreateOneResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsCreateOneResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsCreateOneResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/organisations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OrganisationsCreateOneResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

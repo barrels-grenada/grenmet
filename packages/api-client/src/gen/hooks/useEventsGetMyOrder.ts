@@ -11,39 +11,49 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { eventsGetMyOrder } from "../clients/eventsGetMyOrder.js";
-import type {
-  EventsGetMyOrderOptions,
-  EventsGetMyOrderStatus200,
-  EventsGetMyOrderStatus401,
-  EventsGetMyOrderStatus404,
-  EventsGetMyOrderStatus422,
-  EventsGetMyOrderStatus429,
-} from "../models/EventsGetMyOrder.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { OrderPublic } from "../models/OrderPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetMyOrderOptions = {
+  body?: never;
+  path: {
+    order_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
+
+type EventsGetMyOrderStatus429 = ApiError | ErrorMessage;
 
 export const eventsGetMyOrderQueryKey = ({
   path,
 }: Omit<EventsGetMyOrderOptions, "headers">) =>
   [{ url: "/api/v1/events/me/orders/:order_id", params: path }] as const;
 
-type EventsGetMyOrderQueryKey = ReturnType<typeof eventsGetMyOrderQueryKey>;
+export type EventsGetMyOrderQueryKey = ReturnType<
+  typeof eventsGetMyOrderQueryKey
+>;
 
 export function eventsGetMyOrderQueryOptions(
   { path }: EventsGetMyOrderOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = eventsGetMyOrderQueryKey({ path });
   return queryOptions<
-    EventsGetMyOrderStatus200,
+    OrderPublic,
     ResponseErrorConfig<
-      | EventsGetMyOrderStatus401
-      | EventsGetMyOrderStatus404
-      | EventsGetMyOrderStatus422
-      | EventsGetMyOrderStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsGetMyOrderStatus429
     >,
-    EventsGetMyOrderStatus200,
+    OrderPublic,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +69,13 @@ export function eventsGetMyOrderQueryOptions(
 }
 
 /**
+ * `GET /api/v1/events/me/orders/{order_id}`
  * @description The member's own order: its status, the tickets once issued and, while a paid order waits for money, the checkout link. Poll this after returning from checkout.
  * @summary Get one of my orders
- * {@link /api/v1/events/me/orders/:order_id}
  */
 export function useEventsGetMyOrder<
-  TData = EventsGetMyOrderStatus200,
-  TQueryData = EventsGetMyOrderStatus200,
+  TData = OrderPublic,
+  TQueryData = OrderPublic,
   TQueryKey extends QueryKey = EventsGetMyOrderQueryKey,
 >(
   {
@@ -78,11 +88,11 @@ export function useEventsGetMyOrder<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EventsGetMyOrderStatus200,
+        OrderPublic,
         ResponseErrorConfig<
-          | EventsGetMyOrderStatus401
-          | EventsGetMyOrderStatus404
-          | EventsGetMyOrderStatus422
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
           | EventsGetMyOrderStatus429
         >,
         TData,
@@ -91,7 +101,16 @@ export function useEventsGetMyOrder<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -111,14 +130,9 @@ export function useEventsGetMyOrder<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsGetMyOrderStatus401
-      | EventsGetMyOrderStatus404
-      | EventsGetMyOrderStatus422
-      | EventsGetMyOrderStatus429
+      ApiError | ApiError | ValidationErrorResponse | EventsGetMyOrderStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -6,10 +6,25 @@
 import * as z from "zod";
 import { trailStatusSchema } from "./trailStatusSchema.js";
 
+/**
+ * RewardsTrailUpdate
+ */
 export const rewardsTrailUpdateSchema = z.object({
-  name: z.union([z.string().min(1).max(120), z.null()]).optional(),
-  description: z.union([z.string().max(500), z.null()]).optional(),
-  status: z.union([trailStatusSchema, z.null()]).optional(),
-  starts_on: z.union([z.iso.date(), z.null()]).optional(),
-  ends_on: z.union([z.iso.date(), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  status: z.union([trailStatusSchema, z.null().nullable()]).optional(),
+  /**
+   * Starts On
+   */
+  starts_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Ends On
+   */
+  ends_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
 });

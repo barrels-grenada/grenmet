@@ -9,25 +9,36 @@ import { capPredefinedAreaCreateSchema } from "./capPredefinedAreaCreateSchema.j
 import { capPredefinedAreaPublicSchema } from "./capPredefinedAreaPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CapPredefinedAreaPublic
+ */
 export const capCreatePredefinedAreaStatus201Schema =
   capPredefinedAreaPublicSchema;
 
-export const capCreatePredefinedAreaStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreatePredefinedAreaStatus401Schema = apiErrorSchema;
 
-export const capCreatePredefinedAreaStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreatePredefinedAreaStatus403Schema = apiErrorSchema;
 
-export const capCreatePredefinedAreaStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capCreatePredefinedAreaStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capCreatePredefinedAreaStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capCreatePredefinedAreaResponseSchema =
   capCreatePredefinedAreaStatus201Schema;
@@ -39,4 +50,7 @@ export const capCreatePredefinedAreaErrorSchema = z.union([
   capCreatePredefinedAreaStatus422Schema,
 ]);
 
+/**
+ * CapPredefinedAreaCreate
+ */
 export const capCreatePredefinedAreaBodySchema = capPredefinedAreaCreateSchema;

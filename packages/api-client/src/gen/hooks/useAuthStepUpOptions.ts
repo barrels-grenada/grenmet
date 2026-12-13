@@ -11,34 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authStepUpOptions } from "../clients/authStepUpOptions.js";
-import type {
-  AuthStepUpOptionsOptions,
-  AuthStepUpOptionsStatus200,
-  AuthStepUpOptionsStatus400,
-  AuthStepUpOptionsStatus401,
-  AuthStepUpOptionsStatus403,
-  AuthStepUpOptionsStatus404,
-  AuthStepUpOptionsStatus422,
-  AuthStepUpOptionsStatus429,
-} from "../models/AuthStepUpOptions.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { PasskeyOptionsPublic } from "../models/PasskeyOptionsPublic.js";
+import type { StepUpRequestRef } from "../models/StepUpRequestRef.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthStepUpOptionsStatus429 = ApiError | ErrorMessage;
+
+type AuthStepUpOptionsOptions = {
+  body: StepUpRequestRef;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authStepUpOptionsMutationKey = () =>
   [{ url: "/api/v1/auth/passkeys/step-up/options" }] as const;
 
 export function authStepUpOptionsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authStepUpOptionsMutationKey();
   return mutationOptions<
-    AuthStepUpOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthStepUpOptionsStatus400
-      | AuthStepUpOptionsStatus401
-      | AuthStepUpOptionsStatus403
-      | AuthStepUpOptionsStatus404
-      | AuthStepUpOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthStepUpOptionsStatus429
     >,
     AuthStepUpOptionsOptions,
@@ -56,27 +63,36 @@ export function authStepUpOptionsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/options`
  * @description The signed-in auth-site account must be the request's person, else 400 and the request is used up. A signed-out browser is 401. Returns the options for navigator.credentials.get and a ceremony token bound to this request.
  * @summary Start the passkey ceremony for a step-up request
- * {@link /api/v1/auth/passkeys/step-up/options}
  */
 export function useAuthStepUpOptions<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthStepUpOptionsStatus200,
+      PasskeyOptionsPublic,
       ResponseErrorConfig<
-        | AuthStepUpOptionsStatus400
-        | AuthStepUpOptionsStatus401
-        | AuthStepUpOptionsStatus403
-        | AuthStepUpOptionsStatus404
-        | AuthStepUpOptionsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | AuthStepUpOptionsStatus429
       >,
       AuthStepUpOptionsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,13 +104,13 @@ export function useAuthStepUpOptions<TContext>(
   const baseOptions = authStepUpOptionsMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthStepUpOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthStepUpOptionsStatus400
-      | AuthStepUpOptionsStatus401
-      | AuthStepUpOptionsStatus403
-      | AuthStepUpOptionsStatus404
-      | AuthStepUpOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthStepUpOptionsStatus429
     >,
     AuthStepUpOptionsOptions,
@@ -102,13 +118,13 @@ export function useAuthStepUpOptions<TContext>(
   >;
 
   return useMutation<
-    AuthStepUpOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthStepUpOptionsStatus400
-      | AuthStepUpOptionsStatus401
-      | AuthStepUpOptionsStatus403
-      | AuthStepUpOptionsStatus404
-      | AuthStepUpOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthStepUpOptionsStatus429
     >,
     AuthStepUpOptionsOptions,
@@ -121,13 +137,13 @@ export function useAuthStepUpOptions<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthStepUpOptionsStatus200,
+    PasskeyOptionsPublic,
     ResponseErrorConfig<
-      | AuthStepUpOptionsStatus400
-      | AuthStepUpOptionsStatus401
-      | AuthStepUpOptionsStatus403
-      | AuthStepUpOptionsStatus404
-      | AuthStepUpOptionsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | AuthStepUpOptionsStatus429
     >,
     AuthStepUpOptionsOptions,

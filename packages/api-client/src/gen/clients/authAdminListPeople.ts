@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminListPeopleOptions,
-  AuthAdminListPeopleResponses,
-} from "../models/AuthAdminListPeople.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AdminPersonDetailPropertiesStatusEnum } from "../models/AdminPersonDetailPropertiesStatusEnum.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAdminPersonPublic } from "../models/PaginatedResponseAdminPersonPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminListPeopleResponses = {
+  "200": PaginatedResponseAdminPersonPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/admin/people`
  * @description Every account with its organisations, roles and status, newest first. Search matches name, email and username; filter by status. Needs user.read.all while the admin-console-roles flag is on, a superuser while it is off. Returns no secrets. Every read is audited as people_read.
  * @summary List people across organisations
- * {@link /api/v1/auth/admin/people}
  */
 export function authAdminListPeople<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminListPeopleOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        search?: string | null;
+        status?: AdminPersonDetailPropertiesStatusEnum | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthAdminListPeopleResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAdminListPeopleResponses, ThrowOnError>>(
+    apiClient<AuthAdminListPeopleResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/admin/people",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminListPeopleResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

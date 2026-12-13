@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * BadgeKey
+ */
 export const badgeKeySchema = z.enum([
   "verified_organiser",
   "verified_attendee",

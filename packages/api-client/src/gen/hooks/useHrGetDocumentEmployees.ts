@@ -11,14 +11,23 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrGetDocumentEmployees } from "../clients/hrGetDocumentEmployees.js";
-import type {
-  HrGetDocumentEmployeesOptions,
-  HrGetDocumentEmployeesStatus200,
-  HrGetDocumentEmployeesStatus401,
-  HrGetDocumentEmployeesStatus403,
-  HrGetDocumentEmployeesStatus422,
-} from "../models/HrGetDocumentEmployees.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DocumentEmployeeListPublic } from "../models/DocumentEmployeeListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetDocumentEmployeesOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    search?: string;
+    organisation_id?: string | null;
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const hrGetDocumentEmployeesQueryKey = ({
   query,
@@ -28,25 +37,24 @@ export const hrGetDocumentEmployeesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrGetDocumentEmployeesQueryKey = ReturnType<
+export type HrGetDocumentEmployeesQueryKey = ReturnType<
   typeof hrGetDocumentEmployeesQueryKey
 >;
 
 export function hrGetDocumentEmployeesQueryOptions(
   { query }: HrGetDocumentEmployeesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrGetDocumentEmployeesQueryKey({ query });
   return queryOptions<
-    HrGetDocumentEmployeesStatus200,
-    ResponseErrorConfig<
-      | HrGetDocumentEmployeesStatus401
-      | HrGetDocumentEmployeesStatus403
-      | HrGetDocumentEmployeesStatus422
-    >,
-    HrGetDocumentEmployeesStatus200,
+    DocumentEmployeeListPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    DocumentEmployeeListPublic,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +70,13 @@ export function hrGetDocumentEmployeesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/document-employees`
  * @description Only employees covered by active document read or management assignments are returned. Search and counts are scoped before pagination.
  * @summary List employees available in the document workspace
- * {@link /api/v1/hr/document-employees}
  */
 export function useHrGetDocumentEmployees<
-  TData = HrGetDocumentEmployeesStatus200,
-  TQueryData = HrGetDocumentEmployeesStatus200,
+  TData = DocumentEmployeeListPublic,
+  TQueryData = DocumentEmployeeListPublic,
   TQueryKey extends QueryKey = HrGetDocumentEmployeesQueryKey,
 >(
   {
@@ -81,19 +89,24 @@ export function useHrGetDocumentEmployees<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrGetDocumentEmployeesStatus200,
-        ResponseErrorConfig<
-          | HrGetDocumentEmployeesStatus401
-          | HrGetDocumentEmployeesStatus403
-          | HrGetDocumentEmployeesStatus422
-        >,
+        DocumentEmployeeListPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -114,14 +127,8 @@ export function useHrGetDocumentEmployees<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrGetDocumentEmployeesStatus401
-      | HrGetDocumentEmployeesStatus403
-      | HrGetDocumentEmployeesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -4,34 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsConfirmSubscriptionOptions,
-  SubscriptionsConfirmSubscriptionResponses,
-} from "../models/SubscriptionsConfirmSubscription.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type SubscriptionsConfirmSubscriptionResponses = {
+  "303": unknown;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/subscriptions/confirm`
  * @description Follows the emailed confirmation link, then redirects to the list's site with a result in the query string.
  * @summary Confirm a subscription
- * {@link /api/v1/subscriptions/confirm}
  */
 export function subscriptionsConfirmSubscription<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsConfirmSubscriptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        token: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<SubscriptionsConfirmSubscriptionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsConfirmSubscriptionResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsConfirmSubscriptionResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/subscriptions/confirm",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsConfirmSubscriptionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

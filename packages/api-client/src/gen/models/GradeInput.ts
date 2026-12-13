@@ -7,31 +7,26 @@ export type GradeInput = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   department_id: string;
   /**
    * @maxLength 50
    * @pattern ^[A-Z0-9_]+$
-   * @type string
    */
   code: string;
   /**
    * @minLength 1
    * @maxLength 150
-   * @type string
    */
   label: string;
   /**
    * @minimum 1
    * @maximum 1000
-   * @type integer
    */
   rank: number;
   establishment_band?: string | null;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_active?: boolean;
 };

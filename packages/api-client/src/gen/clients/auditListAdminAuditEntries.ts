@@ -4,33 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuditListAdminAuditEntriesOptions,
-  AuditListAdminAuditEntriesResponses,
-} from "../models/AuditListAdminAuditEntries.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuditEntryAdminPage } from "../models/AuditEntryAdminPage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuditListAdminAuditEntriesResponses = {
+  "200": AuditEntryAdminPage;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/audit/admin/entries`
  * @description Every change history entry, newest first, for the admin audit screen. Needs audit.entries.read. Filter by actor, action, entity type, organisation and created_from/created_to (timezone-aware). Pages are keyset: pass next_cursor back as cursor. Values of sensitive fields are masked unless the reader holds audit.view_sensitive. Read-only.
  * @summary Read the global audit log
- * {@link /api/v1/audit/admin/entries}
  */
 export function auditListAdminAuditEntries<ThrowOnError extends boolean = true>(
-  options: Options<AuditListAdminAuditEntriesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        actor_id?: string | null;
+        action?: string | null;
+        entity_type?: string | null;
+        organisation_id?: string | null;
+        created_from?: string | null;
+        created_to?: string | null;
+        cursor?: string | null;
+        limit?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<AuditListAdminAuditEntriesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuditListAdminAuditEntriesResponses, ThrowOnError>
+  >(
+    apiClient<AuditListAdminAuditEntriesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/audit/admin/entries",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuditListAdminAuditEntriesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

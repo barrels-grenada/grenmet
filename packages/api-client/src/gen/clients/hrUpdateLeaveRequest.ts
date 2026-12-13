@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateLeaveRequestOptions,
-  HrUpdateLeaveRequestResponses,
-} from "../models/HrUpdateLeaveRequest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { LeaveRequestCreate } from "../models/LeaveRequestCreate.js";
+import type { LeaveRequestPublic } from "../models/LeaveRequestPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateLeaveRequestResponses = {
+  "200": LeaveRequestPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/leave-requests/{leave_request_id}`
  * @description Update a still-DRAFT leave request in place. Requires leave.request.create.self permission and ownership.
  * @summary Edit a draft leave request
- * {@link /api/v1/hr/leave-requests/:leave_request_id}
  */
 export function hrUpdateLeaveRequest<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateLeaveRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: LeaveRequestCreate;
+      path: {
+        leave_request_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateLeaveRequestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrUpdateLeaveRequestResponses, ThrowOnError>>(
+    apiClient<HrUpdateLeaveRequestResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/leave-requests/{leave_request_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateLeaveRequestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

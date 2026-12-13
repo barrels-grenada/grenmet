@@ -8,10 +8,27 @@ import { rosterRuleSetPublicSchema } from "./rosterRuleSetPublicSchema.js";
 import { rosterRulesPublicSchema } from "./rosterRulesPublicSchema.js";
 import { ruleViolationPublicSchema } from "./ruleViolationPublicSchema.js";
 
+/**
+ * RosterRuleCheckPublic
+ */
 export const rosterRuleCheckPublicSchema = z.object({
+  /**
+   * Period Id
+   */
   period_id: z.uuid(),
+  /**
+   * RosterRulesPublic
+   */
   rules: rosterRulesPublicSchema,
+  /**
+   * Violations
+   */
   violations: z.array(ruleViolationPublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
-  rule_set: z.union([rosterRuleSetPublicSchema, z.null()]).optional(),
+  rule_set: z
+    .union([rosterRuleSetPublicSchema, z.null().nullable()])
+    .optional(),
 });

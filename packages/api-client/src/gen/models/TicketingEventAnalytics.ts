@@ -13,14 +13,11 @@ import type { TicketingRefusalCount } from "./TicketingRefusalCount.js";
 export type TicketingEventAnalytics = {
   event: TicketingEventPublic;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   generated_at: string;
   /**
    * @description The clock all buckets follow: America/Grenada.
-   * @type string
    */
   timezone: string;
   issued: number;
@@ -28,7 +25,6 @@ export type TicketingEventAnalytics = {
   admitted: number;
   /**
    * @description Valid tickets not yet admitted.
-   * @type integer
    */
   not_yet_in: number;
   /**
@@ -40,12 +36,10 @@ export type TicketingEventAnalytics = {
   admitted_last_10_minutes: number;
   /**
    * @description Admissions in the last ten minutes divided by ten.
-   * @type number
    */
   entry_rate_per_minute: number;
   /**
    * @description Admissions per five minutes from the first admission, empty periods included, at most the latest 288 (24 hours).
-   * @type array
    */
   arrivals: TicketingArrivalBucket[];
   busiest_5_minutes?: TicketingBusyPeriod | null;

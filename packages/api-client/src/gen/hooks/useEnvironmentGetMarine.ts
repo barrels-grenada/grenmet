@@ -11,33 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { environmentGetMarine } from "../clients/environmentGetMarine.js";
-import type {
-  EnvironmentGetMarineOptions,
-  EnvironmentGetMarineStatus200,
-  EnvironmentGetMarineStatus422,
-} from "../models/EnvironmentGetMarine.js";
+import type { EnvironmentGetMarineParametersSchemaEnum } from "../models/EnvironmentGetMarineParametersSchemaEnum.js";
+import type { MarineResponse } from "../models/MarineResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EnvironmentGetMarineOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    point?: EnvironmentGetMarineParametersSchemaEnum;
+  };
+  headers?: never;
+};
 
 export const environmentGetMarineQueryKey = ({
   query,
 }: Omit<EnvironmentGetMarineOptions, "headers"> = {}) =>
   [{ url: "/api/v1/environment/marine" }, ...(query ? [query] : [])] as const;
 
-type EnvironmentGetMarineQueryKey = ReturnType<
+export type EnvironmentGetMarineQueryKey = ReturnType<
   typeof environmentGetMarineQueryKey
 >;
 
 export function environmentGetMarineQueryOptions(
   { query }: EnvironmentGetMarineOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = environmentGetMarineQueryKey({ query });
   return queryOptions<
-    EnvironmentGetMarineStatus200,
-    ResponseErrorConfig<EnvironmentGetMarineStatus422>,
-    EnvironmentGetMarineStatus200,
+    MarineResponse,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    MarineResponse,
     typeof queryKey
   >({
     queryKey,
@@ -53,13 +64,13 @@ export function environmentGetMarineQueryOptions(
 }
 
 /**
+ * `GET /api/v1/environment/marine`
  * @description Public. Significant wave height, primary swell height/period/direction and sea surface temperature from the Copernicus Marine global analysis and forecast. External data, not a GMS product. `available` is false when Copernicus credentials are unset or nothing has been fetched; clients must show an unavailable state, never sample data.
  * @summary Marine forecast for a Grenada coastal point
- * {@link /api/v1/environment/marine}
  */
 export function useEnvironmentGetMarine<
-  TData = EnvironmentGetMarineStatus200,
-  TQueryData = EnvironmentGetMarineStatus200,
+  TData = MarineResponse,
+  TQueryData = MarineResponse,
   TQueryKey extends QueryKey = EnvironmentGetMarineQueryKey,
 >(
   {
@@ -72,15 +83,24 @@ export function useEnvironmentGetMarine<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        EnvironmentGetMarineStatus200,
-        ResponseErrorConfig<EnvironmentGetMarineStatus422>,
+        MarineResponse,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -99,12 +119,9 @@ export function useEnvironmentGetMarine<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<EnvironmentGetMarineStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

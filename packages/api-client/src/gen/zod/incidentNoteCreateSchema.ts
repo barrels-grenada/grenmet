@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * IncidentNoteCreate
+ */
 export const incidentNoteCreateSchema = z.object({
+  /**
+   * Text
+   */
   text: z.string().min(1).max(5000),
+  /**
+   * Private
+   */
   private: z.boolean().optional().default(false),
 });

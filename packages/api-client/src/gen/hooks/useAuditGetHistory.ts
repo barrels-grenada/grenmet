@@ -11,15 +11,24 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { auditGetHistory } from "../clients/auditGetHistory.js";
-import type {
-  AuditGetHistoryOptions,
-  AuditGetHistoryStatus200,
-  AuditGetHistoryStatus401,
-  AuditGetHistoryStatus403,
-  AuditGetHistoryStatus404,
-  AuditGetHistoryStatus422,
-} from "../models/AuditGetHistory.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PaginatedResponseAuditEntryPublic } from "../models/PaginatedResponseAuditEntryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuditGetHistoryOptions = {
+  body?: never;
+  path: {
+    entity_type: string;
+    entity_id: string;
+  };
+  query?: {
+    page?: number;
+    size?: number;
+  };
+  headers?: never;
+};
 
 export const auditGetHistoryQueryKey = ({
   path,
@@ -30,24 +39,26 @@ export const auditGetHistoryQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type AuditGetHistoryQueryKey = ReturnType<typeof auditGetHistoryQueryKey>;
+export type AuditGetHistoryQueryKey = ReturnType<
+  typeof auditGetHistoryQueryKey
+>;
 
 export function auditGetHistoryQueryOptions(
   { path, query }: AuditGetHistoryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = auditGetHistoryQueryKey({ path, query });
   return queryOptions<
-    AuditGetHistoryStatus200,
+    PaginatedResponseAuditEntryPublic,
     ResponseErrorConfig<
-      | AuditGetHistoryStatus401
-      | AuditGetHistoryStatus403
-      | AuditGetHistoryStatus404
-      | AuditGetHistoryStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuditGetHistoryStatus200,
+    PaginatedResponseAuditEntryPublic,
     typeof queryKey
   >({
     queryKey,
@@ -64,13 +75,13 @@ export function auditGetHistoryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/audit/{entity_type}/{entity_id}`
  * @description Field-level change history, newest first. Visible to anyone who may read the record itself; values of sensitive fields are masked unless the reader holds audit.view_sensitive.
  * @summary Read a record's change history
- * {@link /api/v1/audit/:entity_type/:entity_id}
  */
 export function useAuditGetHistory<
-  TData = AuditGetHistoryStatus200,
-  TQueryData = AuditGetHistoryStatus200,
+  TData = PaginatedResponseAuditEntryPublic,
+  TQueryData = PaginatedResponseAuditEntryPublic,
   TQueryKey extends QueryKey = AuditGetHistoryQueryKey,
 >(
   {
@@ -87,12 +98,9 @@ export function useAuditGetHistory<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuditGetHistoryStatus200,
+        PaginatedResponseAuditEntryPublic,
         ResponseErrorConfig<
-          | AuditGetHistoryStatus401
-          | AuditGetHistoryStatus403
-          | AuditGetHistoryStatus404
-          | AuditGetHistoryStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -100,7 +108,16 @@ export function useAuditGetHistory<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -123,14 +140,9 @@ export function useAuditGetHistory<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuditGetHistoryStatus401
-      | AuditGetHistoryStatus403
-      | AuditGetHistoryStatus404
-      | AuditGetHistoryStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

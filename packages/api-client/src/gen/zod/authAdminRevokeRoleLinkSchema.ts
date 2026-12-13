@@ -8,31 +8,47 @@ import { adminRoleHolderGrantSchema } from "./adminRoleHolderGrantSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authAdminRevokeRoleLinkPathUserIdSchema = z.uuid();
 
+/**
+ * Role Id
+ */
 export const authAdminRevokeRoleLinkPathRoleIdSchema = z.uuid();
 
+/**
+ * AdminRoleHolderGrant
+ * Result of granting or revoking a plain role link.
+ */
 export const authAdminRevokeRoleLinkStatus200Schema =
-  adminRoleHolderGrantSchema.describe(
-    "Result of granting or revoking a plain role link."
-  );
+  adminRoleHolderGrantSchema;
 
-export const authAdminRevokeRoleLinkStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminRevokeRoleLinkStatus401Schema = apiErrorSchema;
 
-export const authAdminRevokeRoleLinkStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminRevokeRoleLinkStatus403Schema = apiErrorSchema;
 
-export const authAdminRevokeRoleLinkStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAdminRevokeRoleLinkStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authAdminRevokeRoleLinkStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authAdminRevokeRoleLinkResponseSchema =
   authAdminRevokeRoleLinkStatus200Schema;
@@ -45,6 +61,6 @@ export const authAdminRevokeRoleLinkErrorSchema = z.union([
 ]);
 
 export const authAdminRevokeRoleLinkPathSchema = z.object({
-  user_id: z.uuid(),
-  role_id: z.uuid(),
+  user_id: authAdminRevokeRoleLinkPathUserIdSchema,
+  role_id: authAdminRevokeRoleLinkPathRoleIdSchema,
 });

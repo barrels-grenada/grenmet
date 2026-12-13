@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { archiveRetrievalSchema } from "./archiveRetrievalSchema.js";
 
+/**
+ * ArchiveHistory
+ */
 export const archiveHistorySchema = z.object({
+  /**
+   * Items
+   */
   items: z.array(archiveRetrievalSchema),
+  /**
+   * Has More
+   */
   has_more: z.boolean(),
+  /**
+   * Offset
+   */
   offset: z.int(),
 });

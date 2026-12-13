@@ -11,35 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrPublishPeriod } from "../clients/hrPublishPeriod.js";
-import type {
-  HrPublishPeriodOptions,
-  HrPublishPeriodStatus200,
-  HrPublishPeriodStatus400,
-  HrPublishPeriodStatus401,
-  HrPublishPeriodStatus403,
-  HrPublishPeriodStatus404,
-  HrPublishPeriodStatus409,
-  HrPublishPeriodStatus422,
-} from "../models/HrPublishPeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodPublic } from "../models/RosterPeriodPublic.js";
+import type { RosterPublishRequest } from "../models/RosterPublishRequest.js";
+import type { RosterRuleWarningsErrorPublic } from "../models/RosterRuleWarningsErrorPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrPublishPeriodOptions = {
+  body?: RosterPublishRequest;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrPublishPeriodMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/periods/:period_id/publish" }] as const;
 
 export function hrPublishPeriodMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrPublishPeriodMutationKey();
   return mutationOptions<
-    HrPublishPeriodStatus200,
+    RosterPeriodPublic,
     ResponseErrorConfig<
-      | HrPublishPeriodStatus400
-      | HrPublishPeriodStatus401
-      | HrPublishPeriodStatus403
-      | HrPublishPeriodStatus404
-      | HrPublishPeriodStatus409
-      | HrPublishPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrPublishPeriodOptions,
     TContext
@@ -57,27 +64,36 @@ export function hrPublishPeriodMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/rosters/periods/{period_id}/publish`
  * @description Transition a draft roster period to published. If the roster breaks a roster rule the request fails with 409 and the warnings; resend with rule_override_reason to publish anyway (recorded with the supervisor and the rules). Requires roster.manage permission.
  * @summary Publish roster period
- * {@link /api/v1/hr/rosters/periods/:period_id/publish}
  */
 export function useHrPublishPeriod<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrPublishPeriodStatus200,
+      RosterPeriodPublic,
       ResponseErrorConfig<
-        | HrPublishPeriodStatus400
-        | HrPublishPeriodStatus401
-        | HrPublishPeriodStatus403
-        | HrPublishPeriodStatus404
-        | HrPublishPeriodStatus409
-        | HrPublishPeriodStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | RosterRuleWarningsErrorPublic
+        | ValidationErrorResponse
       >,
       HrPublishPeriodOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +105,28 @@ export function useHrPublishPeriod<TContext>(
   const baseOptions = hrPublishPeriodMutationOptions(
     config
   ) as UseMutationOptions<
-    HrPublishPeriodStatus200,
+    RosterPeriodPublic,
     ResponseErrorConfig<
-      | HrPublishPeriodStatus400
-      | HrPublishPeriodStatus401
-      | HrPublishPeriodStatus403
-      | HrPublishPeriodStatus404
-      | HrPublishPeriodStatus409
-      | HrPublishPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrPublishPeriodOptions,
     TContext
   >;
 
   return useMutation<
-    HrPublishPeriodStatus200,
+    RosterPeriodPublic,
     ResponseErrorConfig<
-      | HrPublishPeriodStatus400
-      | HrPublishPeriodStatus401
-      | HrPublishPeriodStatus403
-      | HrPublishPeriodStatus404
-      | HrPublishPeriodStatus409
-      | HrPublishPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrPublishPeriodOptions,
     TContext
@@ -122,14 +138,14 @@ export function useHrPublishPeriod<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrPublishPeriodStatus200,
+    RosterPeriodPublic,
     ResponseErrorConfig<
-      | HrPublishPeriodStatus400
-      | HrPublishPeriodStatus401
-      | HrPublishPeriodStatus403
-      | HrPublishPeriodStatus404
-      | HrPublishPeriodStatus409
-      | HrPublishPeriodStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | RosterRuleWarningsErrorPublic
+      | ValidationErrorResponse
     >,
     HrPublishPeriodOptions,
     TContext

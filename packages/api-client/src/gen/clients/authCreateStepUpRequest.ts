@@ -4,30 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthCreateStepUpRequestOptions,
-  AuthCreateStepUpRequestResponses,
-} from "../models/AuthCreateStepUpRequest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { StepUpRequestCreate } from "../models/StepUpRequestCreate.js";
+import type { StepUpRequestCreated } from "../models/StepUpRequestCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthCreateStepUpRequestResponses = {
+  "201": StepUpRequestCreated;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/step-up/requests`
  * @description Called by the admin app on a barrels-admin session that passed two-step, for privileged staff who are not superusers (superusers step up with the authenticator app). Returns a single-use request id valid for five minutes, bound to this session and person, and the auth page that runs the ceremony. The return address is stored here, never taken from a query. A new request replaces this session's open one.
  * @summary Ask for a passkey step-up of this admin session
- * {@link /api/v1/auth/passkeys/step-up/requests}
  */
 export function authCreateStepUpRequest<ThrowOnError extends boolean = true>(
-  options: Options<AuthCreateStepUpRequestOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StepUpRequestCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthCreateStepUpRequestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthCreateStepUpRequestResponses, ThrowOnError>
+  >(
+    apiClient<AuthCreateStepUpRequestResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/step-up/requests",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthCreateStepUpRequestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

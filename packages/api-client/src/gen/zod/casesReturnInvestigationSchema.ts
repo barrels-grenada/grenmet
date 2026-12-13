@@ -9,48 +9,70 @@ import { investigationPublicSchema } from "./investigationPublicSchema.js";
 import { investigationReturnSchema } from "./investigationReturnSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Case Id
+ */
 export const casesReturnInvestigationPathCaseIdSchema = z.string();
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesReturnInvestigationPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesReturnInvestigationHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * InvestigationPublic
+ */
 export const casesReturnInvestigationStatus200Schema =
   investigationPublicSchema;
 
-export const casesReturnInvestigationStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesReturnInvestigationStatus400Schema = apiErrorSchema;
 
-export const casesReturnInvestigationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesReturnInvestigationStatus401Schema = apiErrorSchema;
 
-export const casesReturnInvestigationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesReturnInvestigationStatus403Schema = apiErrorSchema;
 
-export const casesReturnInvestigationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesReturnInvestigationStatus404Schema = apiErrorSchema;
 
-export const casesReturnInvestigationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesReturnInvestigationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const casesReturnInvestigationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const casesReturnInvestigationResponseSchema =
   casesReturnInvestigationStatus200Schema;
@@ -64,25 +86,18 @@ export const casesReturnInvestigationErrorSchema = z.union([
   casesReturnInvestigationStatus422Schema,
 ]);
 
-export const casesReturnInvestigationBodySchema =
-  investigationReturnSchema.describe(
-    "Why an investigation goes back to draft. Kept on the record."
-  );
+/**
+ * InvestigationReturn
+ * Why an investigation goes back to draft. Kept on the record.
+ */
+export const casesReturnInvestigationBodySchema = investigationReturnSchema;
 
 export const casesReturnInvestigationPathSchema = z.object({
-  case_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesReturnInvestigationPathCaseIdSchema,
+  programme: casesReturnInvestigationPathProgrammeSchema,
 });
 
 export const casesReturnInvestigationHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    casesReturnInvestigationHeaderXBarrelsOrganisationSchema,
 });

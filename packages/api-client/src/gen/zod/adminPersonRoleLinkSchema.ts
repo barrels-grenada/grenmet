@@ -5,9 +5,17 @@
 
 import * as z from "zod";
 
-export const adminPersonRoleLinkSchema = z
-  .object({
-    role_id: z.uuid(),
-    role_name: z.string(),
-  })
-  .describe("A plain role link (no organisation) held by one person.");
+/**
+ * AdminPersonRoleLink
+ * A plain role link (no organisation) held by one person.
+ */
+export const adminPersonRoleLinkSchema = z.object({
+  /**
+   * Role Id
+   */
+  role_id: z.uuid(),
+  /**
+   * Role Name
+   */
+  role_name: z.string(),
+});

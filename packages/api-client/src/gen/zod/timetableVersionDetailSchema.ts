@@ -8,8 +8,20 @@ import { timetableIssueSchema } from "./timetableIssueSchema.js";
 import { timetableTripViewSchema } from "./timetableTripViewSchema.js";
 import { timetableVersionSummarySchema } from "./timetableVersionSummarySchema.js";
 
+/**
+ * TimetableVersionDetail
+ */
 export const timetableVersionDetailSchema = z.object({
+  /**
+   * TimetableVersionSummary
+   */
   version: timetableVersionSummarySchema,
+  /**
+   * Trips
+   */
   trips: z.array(timetableTripViewSchema),
+  /**
+   * Issues
+   */
   issues: z.array(timetableIssueSchema),
 });

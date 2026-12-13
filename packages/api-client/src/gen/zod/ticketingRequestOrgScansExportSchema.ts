@@ -8,45 +8,74 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { ticketingScanExportPublicSchema } from "./ticketingScanExportPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Event Id
+ */
 export const ticketingRequestOrgScansExportPathEventIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.
+ */
 export const ticketingRequestOrgScansExportHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * TicketingScanExportPublic
+ * A scans export built in the background (#3061).
+ */
 export const ticketingRequestOrgScansExportStatus202Schema =
-  ticketingScanExportPublicSchema.describe(
-    "A scans export built in the background (#3061)."
-  );
+  ticketingScanExportPublicSchema;
 
-export const ticketingRequestOrgScansExportStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRequestOrgScansExportStatus400Schema = apiErrorSchema;
 
-export const ticketingRequestOrgScansExportStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRequestOrgScansExportStatus401Schema = apiErrorSchema;
 
-export const ticketingRequestOrgScansExportStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRequestOrgScansExportStatus403Schema = apiErrorSchema;
 
-export const ticketingRequestOrgScansExportStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRequestOrgScansExportStatus404Schema = apiErrorSchema;
 
-export const ticketingRequestOrgScansExportStatus413Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRequestOrgScansExportStatus413Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingRequestOrgScansExportStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const ticketingRequestOrgScansExportStatus429Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRequestOrgScansExportStatus429Schema = apiErrorSchema;
 
-export const ticketingRequestOrgScansExportStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingRequestOrgScansExportStatus503Schema = apiErrorSchema;
 
 export const ticketingRequestOrgScansExportResponseSchema =
   ticketingRequestOrgScansExportStatus202Schema;
@@ -63,14 +92,10 @@ export const ticketingRequestOrgScansExportErrorSchema = z.union([
 ]);
 
 export const ticketingRequestOrgScansExportPathSchema = z.object({
-  event_id: z.uuid(),
+  event_id: ticketingRequestOrgScansExportPathEventIdSchema,
 });
 
 export const ticketingRequestOrgScansExportHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
-    ),
+  "X-Barrels-Organisation":
+    ticketingRequestOrgScansExportHeaderXBarrelsOrganisationSchema,
 });

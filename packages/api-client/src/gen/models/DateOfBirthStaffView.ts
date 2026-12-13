@@ -5,9 +5,7 @@
 
 export type DateOfBirthStaffView = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   date_of_birth: string | null;

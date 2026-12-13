@@ -5,18 +5,14 @@
 
 export type RewardsGiftPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   kind: string;
   venue_name: string;
   counterpart_name: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   reversed_at?: string | null;

@@ -9,52 +9,70 @@ import { salePublicSchema } from "./salePublicSchema.js";
 import { saleVoidCreateSchema } from "./saleVoidCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Sale Id
+ */
 export const commerceOrgVoidSalePathSaleIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgVoidSaleHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const commerceOrgVoidSaleHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
 export const commerceOrgVoidSaleStatus200Schema = z.unknown();
 
-export const commerceOrgVoidSaleStatus201Schema = salePublicSchema.describe(
-  "A receipt. A void carries negative amounts and names the sale it reverses."
-);
+/**
+ * SalePublic
+ * A receipt. A void carries negative amounts and names the sale it reverses.
+ */
+export const commerceOrgVoidSaleStatus201Schema = salePublicSchema;
 
-export const commerceOrgVoidSaleStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgVoidSaleStatus400Schema = apiErrorSchema;
 
-export const commerceOrgVoidSaleStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgVoidSaleStatus401Schema = apiErrorSchema;
 
-export const commerceOrgVoidSaleStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgVoidSaleStatus403Schema = apiErrorSchema;
 
-export const commerceOrgVoidSaleStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgVoidSaleStatus404Schema = apiErrorSchema;
 
-export const commerceOrgVoidSaleStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgVoidSaleStatus409Schema = apiErrorSchema;
 
-export const commerceOrgVoidSaleStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const commerceOrgVoidSaleStatus422Schema = validationErrorResponseSchema;
 
 export const commerceOrgVoidSaleResponseSchema = z.union([
   commerceOrgVoidSaleStatus200Schema,
@@ -70,25 +88,17 @@ export const commerceOrgVoidSaleErrorSchema = z.union([
   commerceOrgVoidSaleStatus422Schema,
 ]);
 
-export const commerceOrgVoidSaleBodySchema = saleVoidCreateSchema.describe(
-  "The client's ID for the void (a reversal sale), so a retry voids once."
-);
+/**
+ * SaleVoidCreate
+ * The client's ID for the void (a reversal sale), so a retry voids once.
+ */
+export const commerceOrgVoidSaleBodySchema = saleVoidCreateSchema;
 
 export const commerceOrgVoidSalePathSchema = z.object({
-  sale_id: z.uuid(),
+  sale_id: commerceOrgVoidSalePathSaleIdSchema,
 });
 
 export const commerceOrgVoidSaleHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation": commerceOrgVoidSaleHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": commerceOrgVoidSaleHeaderIdempotencyKeySchema,
 });

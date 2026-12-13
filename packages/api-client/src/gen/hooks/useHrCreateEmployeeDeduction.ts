@@ -11,35 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrCreateEmployeeDeduction } from "../clients/hrCreateEmployeeDeduction.js";
-import type {
-  HrCreateEmployeeDeductionOptions,
-  HrCreateEmployeeDeductionStatus201,
-  HrCreateEmployeeDeductionStatus400,
-  HrCreateEmployeeDeductionStatus401,
-  HrCreateEmployeeDeductionStatus403,
-  HrCreateEmployeeDeductionStatus404,
-  HrCreateEmployeeDeductionStatus409,
-  HrCreateEmployeeDeductionStatus422,
-} from "../models/HrCreateEmployeeDeduction.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeeDeductionCreate } from "../models/EmployeeDeductionCreate.js";
+import type { EmployeeDeductionPublic } from "../models/EmployeeDeductionPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateEmployeeDeductionOptions = {
+  body: EmployeeDeductionCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const hrCreateEmployeeDeductionMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/employee-deductions" }] as const;
 
 export function hrCreateEmployeeDeductionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrCreateEmployeeDeductionMutationKey();
   return mutationOptions<
-    HrCreateEmployeeDeductionStatus201,
+    EmployeeDeductionPublic,
     ResponseErrorConfig<
-      | HrCreateEmployeeDeductionStatus400
-      | HrCreateEmployeeDeductionStatus401
-      | HrCreateEmployeeDeductionStatus403
-      | HrCreateEmployeeDeductionStatus404
-      | HrCreateEmployeeDeductionStatus409
-      | HrCreateEmployeeDeductionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateEmployeeDeductionOptions,
     TContext
@@ -56,27 +60,36 @@ export function hrCreateEmployeeDeductionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/hr/payroll/employee-deductions`
  * @description A deduction that requires authorisation is only taken once its authorisation reference is recorded. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
  * @summary Enrol an employee in a deduction
- * {@link /api/v1/hr/payroll/employee-deductions}
  */
 export function useHrCreateEmployeeDeduction<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrCreateEmployeeDeductionStatus201,
+      EmployeeDeductionPublic,
       ResponseErrorConfig<
-        | HrCreateEmployeeDeductionStatus400
-        | HrCreateEmployeeDeductionStatus401
-        | HrCreateEmployeeDeductionStatus403
-        | HrCreateEmployeeDeductionStatus404
-        | HrCreateEmployeeDeductionStatus409
-        | HrCreateEmployeeDeductionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreateEmployeeDeductionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,28 +101,28 @@ export function useHrCreateEmployeeDeduction<TContext>(
   const baseOptions = hrCreateEmployeeDeductionMutationOptions(
     config
   ) as UseMutationOptions<
-    HrCreateEmployeeDeductionStatus201,
+    EmployeeDeductionPublic,
     ResponseErrorConfig<
-      | HrCreateEmployeeDeductionStatus400
-      | HrCreateEmployeeDeductionStatus401
-      | HrCreateEmployeeDeductionStatus403
-      | HrCreateEmployeeDeductionStatus404
-      | HrCreateEmployeeDeductionStatus409
-      | HrCreateEmployeeDeductionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateEmployeeDeductionOptions,
     TContext
   >;
 
   return useMutation<
-    HrCreateEmployeeDeductionStatus201,
+    EmployeeDeductionPublic,
     ResponseErrorConfig<
-      | HrCreateEmployeeDeductionStatus400
-      | HrCreateEmployeeDeductionStatus401
-      | HrCreateEmployeeDeductionStatus403
-      | HrCreateEmployeeDeductionStatus404
-      | HrCreateEmployeeDeductionStatus409
-      | HrCreateEmployeeDeductionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateEmployeeDeductionOptions,
     TContext
@@ -121,14 +134,14 @@ export function useHrCreateEmployeeDeduction<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrCreateEmployeeDeductionStatus201,
+    EmployeeDeductionPublic,
     ResponseErrorConfig<
-      | HrCreateEmployeeDeductionStatus400
-      | HrCreateEmployeeDeductionStatus401
-      | HrCreateEmployeeDeductionStatus403
-      | HrCreateEmployeeDeductionStatus404
-      | HrCreateEmployeeDeductionStatus409
-      | HrCreateEmployeeDeductionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateEmployeeDeductionOptions,
     TContext

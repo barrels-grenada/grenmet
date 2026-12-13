@@ -9,31 +9,52 @@ import { nhcEditionPropertiesFamilyEnumSchema } from "./nhcEditionPropertiesFami
 import { nhcPageSchema } from "./nhcPageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Family
+ */
 export const wxwatchEditionsQueryFamilySchema = z
-  .union([nhcEditionPropertiesFamilyEnumSchema, z.null()])
+  .union([nhcEditionPropertiesFamilyEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Product
+ */
 export const wxwatchEditionsQueryProductSchema = z
-  .union([z.string().max(300), z.null()])
+  .union([z.string().max(300), z.null().nullable()])
   .optional();
 
+/**
+ * Storm
+ */
 export const wxwatchEditionsQueryStormSchema = z
-  .union([z.string().regex(/^al\d{6}$/), z.null()])
+  .union([z.string().regex(/^al\d{6}$/), z.null().nullable()])
   .optional();
 
+/**
+ * Start
+ */
 export const wxwatchEditionsQueryStartSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * End
+ */
 export const wxwatchEditionsQueryEndSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * Latest
+ */
 export const wxwatchEditionsQueryLatestSchema = z
   .boolean()
   .optional()
   .default(true);
 
+/**
+ * Offset
+ */
 export const wxwatchEditionsQueryOffsetSchema = z
   .int()
   .min(0)
@@ -41,6 +62,9 @@ export const wxwatchEditionsQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * Limit
+ */
 export const wxwatchEditionsQueryLimitSchema = z
   .int()
   .min(1)
@@ -48,24 +72,34 @@ export const wxwatchEditionsQueryLimitSchema = z
   .optional()
   .default(30);
 
+/**
+ * NhcPage
+ */
 export const wxwatchEditionsStatus200Schema = nhcPageSchema;
 
-export const wxwatchEditionsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchEditionsStatus401Schema = apiErrorSchema;
 
-export const wxwatchEditionsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchEditionsStatus403Schema = apiErrorSchema;
 
-export const wxwatchEditionsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchEditionsStatus404Schema = apiErrorSchema;
 
-export const wxwatchEditionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchEditionsStatus422Schema = validationErrorResponseSchema;
 
 export const wxwatchEditionsStatus503Schema = z.unknown();
 
@@ -80,12 +114,12 @@ export const wxwatchEditionsErrorSchema = z.union([
 ]);
 
 export const wxwatchEditionsQuerySchema = z.object({
-  family: z.union([nhcEditionPropertiesFamilyEnumSchema, z.null()]).optional(),
-  product: z.union([z.string().max(300), z.null()]).optional(),
-  storm: z.union([z.string().regex(/^al\d{6}$/), z.null()]).optional(),
-  start: z.union([z.iso.date(), z.null()]).optional(),
-  end: z.union([z.iso.date(), z.null()]).optional(),
-  latest: z.boolean().optional().default(true),
-  offset: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(100).optional().default(30),
+  family: wxwatchEditionsQueryFamilySchema,
+  product: wxwatchEditionsQueryProductSchema,
+  storm: wxwatchEditionsQueryStormSchema,
+  start: wxwatchEditionsQueryStartSchema,
+  end: wxwatchEditionsQueryEndSchema,
+  latest: wxwatchEditionsQueryLatestSchema,
+  offset: wxwatchEditionsQueryOffsetSchema,
+  limit: wxwatchEditionsQueryLimitSchema,
 });

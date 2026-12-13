@@ -7,12 +7,36 @@ import * as z from "zod";
 import { payItemTotalSchema } from "./payItemTotalSchema.js";
 import { payPeriodPublicSchema } from "./payPeriodPublicSchema.js";
 
+/**
+ * PayPeriodDetail
+ */
 export const payPeriodDetailSchema = z.object({
+  /**
+   * PayPeriodPublic
+   */
   period: payPeriodPublicSchema,
+  /**
+   * Totals
+   */
   totals: z.array(payItemTotalSchema),
+  /**
+   * Employee Count
+   */
   employee_count: z.int(),
+  /**
+   * Line Count
+   */
   line_count: z.int(),
+  /**
+   * Allowed Actions
+   */
   allowed_actions: z.array(z.string()),
+  /**
+   * Prepared By Caller
+   */
   prepared_by_caller: z.boolean(),
+  /**
+   * Overtime Bands Available
+   */
   overtime_bands_available: z.boolean(),
 });

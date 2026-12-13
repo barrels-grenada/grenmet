@@ -8,47 +8,68 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { documentEmployeeListPublicSchema } from "./documentEmployeeListPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Search
+ */
 export const hrGetDocumentEmployeesQuerySearchSchema = z
   .string()
   .max(100)
   .optional()
   .default("");
 
+/**
+ * Organisation Id
+ */
 export const hrGetDocumentEmployeesQueryOrganisationIdSchema = z
-  .union([z.string(), z.null()])
+  .union([z.string(), z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const hrGetDocumentEmployeesQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const hrGetDocumentEmployeesQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * DocumentEmployeeListPublic
+ */
 export const hrGetDocumentEmployeesStatus200Schema =
   documentEmployeeListPublicSchema;
 
-export const hrGetDocumentEmployeesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDocumentEmployeesStatus401Schema = apiErrorSchema;
 
-export const hrGetDocumentEmployeesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrGetDocumentEmployeesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrGetDocumentEmployeesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrGetDocumentEmployeesResponseSchema =
   hrGetDocumentEmployeesStatus200Schema;
@@ -60,20 +81,8 @@ export const hrGetDocumentEmployeesErrorSchema = z.union([
 ]);
 
 export const hrGetDocumentEmployeesQuerySchema = z.object({
-  search: z.string().max(100).optional().default(""),
-  organisation_id: z.union([z.string(), z.null()]).optional(),
-  page: z
-    .int()
-    .min(1)
-    .max(1000000)
-    .optional()
-    .default(1)
-    .describe("Page number (1-indexed)"),
-  size: z
-    .int()
-    .min(1)
-    .max(1000)
-    .optional()
-    .default(100)
-    .describe("Items per page"),
+  search: hrGetDocumentEmployeesQuerySearchSchema,
+  organisation_id: hrGetDocumentEmployeesQueryOrganisationIdSchema,
+  page: hrGetDocumentEmployeesQueryPageSchema,
+  size: hrGetDocumentEmployeesQuerySizeSchema,
 });

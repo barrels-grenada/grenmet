@@ -5,21 +5,42 @@
 
 import * as z from "zod";
 
-export const meteogramSeriesSchema = z
-  .object({
-    valid_times: z.array(z.iso.datetime()),
-    temperature_c: z.array(z.union([z.number(), z.null()])),
-    wind_speed_ms: z.array(z.union([z.number(), z.null()])),
-    wind_direction_deg: z.array(z.union([z.number(), z.null()])),
-    wind_gust_ms: z.array(z.union([z.number(), z.null()])),
-    precipitation_mm: z
-      .array(z.union([z.number(), z.null()]))
-      .describe(
-        "Precipitation accumulated over the interval ending at each time."
-      ),
-    mslp_hpa: z.array(z.union([z.number(), z.null()])),
-    cloud_cover_pct: z.array(z.union([z.number(), z.null()])),
-  })
-  .describe(
-    "Parallel arrays aligned with ``valid_times``; null where the model has no value."
-  );
+/**
+ * MeteogramSeries
+ * Parallel arrays aligned with ``valid_times``; null where the model has no value.
+ */
+export const meteogramSeriesSchema = z.object({
+  /**
+   * Valid Times
+   */
+  valid_times: z.array(z.iso.datetime()),
+  /**
+   * Temperature C
+   */
+  temperature_c: z.array(z.union([z.number(), z.null().nullable()])),
+  /**
+   * Wind Speed Ms
+   */
+  wind_speed_ms: z.array(z.union([z.number(), z.null().nullable()])),
+  /**
+   * Wind Direction Deg
+   */
+  wind_direction_deg: z.array(z.union([z.number(), z.null().nullable()])),
+  /**
+   * Wind Gust Ms
+   */
+  wind_gust_ms: z.array(z.union([z.number(), z.null().nullable()])),
+  /**
+   * Precipitation Mm
+   * Precipitation accumulated over the interval ending at each time.
+   */
+  precipitation_mm: z.array(z.union([z.number(), z.null().nullable()])),
+  /**
+   * Mslp Hpa
+   */
+  mslp_hpa: z.array(z.union([z.number(), z.null().nullable()])),
+  /**
+   * Cloud Cover Pct
+   */
+  cloud_cover_pct: z.array(z.union([z.number(), z.null().nullable()])),
+});

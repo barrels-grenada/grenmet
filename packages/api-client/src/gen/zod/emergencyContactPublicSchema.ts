@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * EmergencyContactPublic
+ */
 export const emergencyContactPublicSchema = z.object({
-  name: z.union([z.string(), z.null()]).optional(),
-  phone: z.union([z.string(), z.null()]).optional(),
-  relationship: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Name
+   */
+  name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Phone
+   */
+  phone: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Relationship
+   */
+  relationship: z.union([z.string(), z.null().nullable()]).optional(),
 });

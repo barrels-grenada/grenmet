@@ -11,35 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingImportTickets } from "../clients/ticketingImportTickets.js";
-import type {
-  TicketingImportTicketsOptions,
-  TicketingImportTicketsStatus200,
-  TicketingImportTicketsStatus401,
-  TicketingImportTicketsStatus403,
-  TicketingImportTicketsStatus404,
-  TicketingImportTicketsStatus409,
-  TicketingImportTicketsStatus413,
-  TicketingImportTicketsStatus422,
-} from "../models/TicketingImportTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BodyTicketingImportTickets } from "../models/BodyTicketingImportTickets.js";
+import type { TicketingImportReport } from "../models/TicketingImportReport.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingImportTicketsOptions = {
+  body: BodyTicketingImportTickets;
+  path: {
+    event_id: string;
+  };
+  query?: {
+    dry_run?: boolean;
+    allow_number_as_barcode?: boolean;
+  };
+  headers?: never;
+};
 
 export const ticketingImportTicketsMutationKey = () =>
   [{ url: "/api/v1/ticketing/admin/events/:event_id/tickets/import" }] as const;
 
 export function ticketingImportTicketsMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingImportTicketsMutationKey();
   return mutationOptions<
-    TicketingImportTicketsStatus200,
+    TicketingImportReport,
     ResponseErrorConfig<
-      | TicketingImportTicketsStatus401
-      | TicketingImportTicketsStatus403
-      | TicketingImportTicketsStatus404
-      | TicketingImportTicketsStatus409
-      | TicketingImportTicketsStatus413
-      | TicketingImportTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingImportTicketsOptions,
     TContext
@@ -58,27 +67,36 @@ export function ticketingImportTicketsMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/events/{event_id}/tickets/import`
  * @description Uploads the printer's CSV (a number column and an optional barcode column). With dry_run (the default) it only checks the file and reports every problem with its line, plus warnings. Without dry_run it writes every row, or nothing when any row has a problem. Refused for a closed event.
  * @summary Import the printer's ticket list
- * {@link /api/v1/ticketing/admin/events/:event_id/tickets/import}
  */
 export function useTicketingImportTickets<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingImportTicketsStatus200,
+      TicketingImportReport,
       ResponseErrorConfig<
-        | TicketingImportTicketsStatus401
-        | TicketingImportTicketsStatus403
-        | TicketingImportTicketsStatus404
-        | TicketingImportTicketsStatus409
-        | TicketingImportTicketsStatus413
-        | TicketingImportTicketsStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       TicketingImportTicketsOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +108,28 @@ export function useTicketingImportTickets<TContext>(
   const baseOptions = ticketingImportTicketsMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingImportTicketsStatus200,
+    TicketingImportReport,
     ResponseErrorConfig<
-      | TicketingImportTicketsStatus401
-      | TicketingImportTicketsStatus403
-      | TicketingImportTicketsStatus404
-      | TicketingImportTicketsStatus409
-      | TicketingImportTicketsStatus413
-      | TicketingImportTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingImportTicketsOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingImportTicketsStatus200,
+    TicketingImportReport,
     ResponseErrorConfig<
-      | TicketingImportTicketsStatus401
-      | TicketingImportTicketsStatus403
-      | TicketingImportTicketsStatus404
-      | TicketingImportTicketsStatus409
-      | TicketingImportTicketsStatus413
-      | TicketingImportTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingImportTicketsOptions,
     TContext
@@ -123,14 +141,14 @@ export function useTicketingImportTickets<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingImportTicketsStatus200,
+    TicketingImportReport,
     ResponseErrorConfig<
-      | TicketingImportTicketsStatus401
-      | TicketingImportTicketsStatus403
-      | TicketingImportTicketsStatus404
-      | TicketingImportTicketsStatus409
-      | TicketingImportTicketsStatus413
-      | TicketingImportTicketsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingImportTicketsOptions,
     TContext

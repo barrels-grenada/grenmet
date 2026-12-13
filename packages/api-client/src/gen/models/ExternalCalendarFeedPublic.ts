@@ -5,24 +5,18 @@
 
 /**
  * @description Studio's view of a feed. The address shows its host only.
- * @type object
  */
 export type ExternalCalendarFeedPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   /**
    * @description The https host; the path and query are hidden.
-   * @type string
    */
   url_masked: string;
   enabled: boolean;
@@ -35,23 +29,18 @@ export type ExternalCalendarFeedPublic = {
   last_error?: string | null;
   /**
    * @description Recurring series in the last read that could not be expanded in full (an unsupported rule, or the feed's occurrence limit). Their first occurrence still blocks slots; the rest may not.
-   * @type integer
    */
   recurring_skipped: number;
   /**
    * @description Events in the last successful read that could not be used and were skipped (for example a duration too long to hold). Other events still block slots.
-   * @type integer
    */
   invalid_events: number;
   /**
    * @description True when this enabled feed's last successful read is older than its stale window, or it has never succeeded. Only enabled feeds can be stale or block slots; the last known busy time still blocks slots while stale.
-   * @type boolean
    */
   stale: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

@@ -4,35 +4,46 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  SubscriptionsStopSubscriptionOptions,
-  SubscriptionsStopSubscriptionResponses,
-} from "../models/SubscriptionsStopSubscription.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+
+type SubscriptionsStopSubscriptionResponses = {
+  "200": string;
+  "400": string;
+  "422": string;
+};
 
 /**
+ * `POST /api/v1/subscriptions/unsubscribe`
  * @description Stops the mailing list behind the token. Used by the confirmation page and by one-click mail clients (`List-Unsubscribe-Post`), so it answers with an HTML page and no redirect. Repeating it is harmless. An invalid token gets a 400 page and changes nothing.
  * @summary Unsubscribe from a mailing list
- * {@link /api/v1/subscriptions/unsubscribe}
  */
 export function subscriptionsStopSubscription<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<SubscriptionsStopSubscriptionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        token: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<SubscriptionsStopSubscriptionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<SubscriptionsStopSubscriptionResponses, ThrowOnError>
+  >(
+    apiClient<SubscriptionsStopSubscriptionResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/subscriptions/unsubscribe",
-      responseType: "text",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<SubscriptionsStopSubscriptionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

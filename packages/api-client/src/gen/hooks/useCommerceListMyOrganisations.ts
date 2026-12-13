@@ -11,34 +11,33 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { commerceListMyOrganisations } from "../clients/commerceListMyOrganisations.js";
-import type {
-  CommerceListMyOrganisationsStatus200,
-  CommerceListMyOrganisationsStatus401,
-  CommerceListMyOrganisationsStatus403,
-  CommerceListMyOrganisationsStatus422,
-} from "../models/CommerceListMyOrganisations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CommerceMyOrganisation } from "../models/CommerceMyOrganisation.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceListMyOrganisationsStatus200 = CommerceMyOrganisation[];
 
 export const commerceListMyOrganisationsQueryKey = () =>
   [{ url: "/api/v1/commerce/me/organisations" }] as const;
 
-type CommerceListMyOrganisationsQueryKey = ReturnType<
+export type CommerceListMyOrganisationsQueryKey = ReturnType<
   typeof commerceListMyOrganisationsQueryKey
 >;
 
 export function commerceListMyOrganisationsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = commerceListMyOrganisationsQueryKey();
   return queryOptions<
     CommerceListMyOrganisationsStatus200,
-    ResponseErrorConfig<
-      | CommerceListMyOrganisationsStatus401
-      | CommerceListMyOrganisationsStatus403
-      | CommerceListMyOrganisationsStatus422
-    >,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
     CommerceListMyOrganisationsStatus200,
     typeof queryKey
   >({
@@ -54,9 +53,9 @@ export function commerceListMyOrganisationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/commerce/me/organisations`
  * @description The caller's own active memberships in active organisations entitled to commerce, with the caller's role, by name. A Shop Keeper session sees only organisations also entitled to Shop Keeper. Names no other person's organisation. Accepts an account session or a Shop Keeper app session.
  * @summary List the organisations I can use commerce in
- * {@link /api/v1/commerce/me/organisations}
  */
 export function useCommerceListMyOrganisations<
   TData = CommerceListMyOrganisationsStatus200,
@@ -67,18 +66,23 @@ export function useCommerceListMyOrganisations<
     query?: Partial<
       QueryObserverOptions<
         CommerceListMyOrganisationsStatus200,
-        ResponseErrorConfig<
-          | CommerceListMyOrganisationsStatus401
-          | CommerceListMyOrganisationsStatus403
-          | CommerceListMyOrganisationsStatus422
-        >,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -96,14 +100,8 @@ export function useCommerceListMyOrganisations<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | CommerceListMyOrganisationsStatus401
-      | CommerceListMyOrganisationsStatus403
-      | CommerceListMyOrganisationsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

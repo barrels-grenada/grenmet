@@ -10,25 +10,39 @@ import { myProfileSchema } from "./myProfileSchema.js";
 import { profileUpdateSchema } from "./profileUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * MyProfile
+ */
 export const eventsUpdateMyProfileStatus200Schema = myProfileSchema;
 
-export const eventsUpdateMyProfileStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateMyProfileStatus401Schema = apiErrorSchema;
 
-export const eventsUpdateMyProfileStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateMyProfileStatus404Schema = apiErrorSchema;
 
-export const eventsUpdateMyProfileStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateMyProfileStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const eventsUpdateMyProfileStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsupdatemyprofile
+ */
 export const eventsUpdateMyProfileStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -45,4 +59,7 @@ export const eventsUpdateMyProfileErrorSchema = z.union([
   eventsUpdateMyProfileStatus429Schema,
 ]);
 
+/**
+ * ProfileUpdate
+ */
 export const eventsUpdateMyProfileBodySchema = profileUpdateSchema;

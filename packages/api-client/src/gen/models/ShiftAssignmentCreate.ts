@@ -5,27 +5,21 @@
 
 export type ShiftAssignmentCreate = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   workDate: string;
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   shiftPatternId: number;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   staffId: string;
   /**
    * @minimum 1
    * @maximum 2147483647
-   * @type integer
    */
   zoneId: number;
   note?: string | null;

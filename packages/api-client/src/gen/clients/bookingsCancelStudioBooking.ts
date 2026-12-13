@@ -4,36 +4,66 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsCancelStudioBookingOptions,
-  BookingsCancelStudioBookingResponses,
-} from "../models/BookingsCancelStudioBooking.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingStudioCancel } from "../models/BookingStudioCancel.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsCancelStudioBookingResponses = {
+  "200": BookingStudioDetail;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/cancel`
  * @description Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished. A member needs `bookings.bookings.cancel` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Cancel a booking as the business
- * {@link /api/v1/bookings/org/bookings/:booking_id/cancel}
  */
 export function bookingsCancelStudioBooking<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsCancelStudioBookingOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingStudioCancel;
+      path: {
+        booking_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsCancelStudioBookingResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsCancelStudioBookingResponses, ThrowOnError>
+  >(
+    apiClient<BookingsCancelStudioBookingResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/bookings/{booking_id}/cancel",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsCancelStudioBookingResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

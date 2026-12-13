@@ -9,27 +9,20 @@ export type IncidentTimelinePublic = {
   id: string;
   /**
    * @description ``action`` is written by a responder; the others record a status change.
-   * @type string
    */
   kind: IncidentTimelineKind;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   occurred_at: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   author_id: string;
   author_name: string | null;
   text: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

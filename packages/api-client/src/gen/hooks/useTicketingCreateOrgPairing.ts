@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingCreateOrgPairing } from "../clients/ticketingCreateOrgPairing.js";
-import type {
-  TicketingCreateOrgPairingOptions,
-  TicketingCreateOrgPairingStatus201,
-  TicketingCreateOrgPairingStatus400,
-  TicketingCreateOrgPairingStatus401,
-  TicketingCreateOrgPairingStatus403,
-  TicketingCreateOrgPairingStatus404,
-  TicketingCreateOrgPairingStatus409,
-  TicketingCreateOrgPairingStatus422,
-} from "../models/TicketingCreateOrgPairing.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingPairingCreate } from "../models/TicketingPairingCreate.js";
+import type { TicketingPairingCreated } from "../models/TicketingPairingCreated.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingCreateOrgPairingOptions = {
+  body: TicketingPairingCreate;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const ticketingCreateOrgPairingMutationKey = () =>
   [{ url: "/api/v1/ticketing/org/events/:event_id/pairings" }] as const;
 
 export function ticketingCreateOrgPairingMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingCreateOrgPairingMutationKey();
   return mutationOptions<
-    TicketingCreateOrgPairingStatus201,
+    TicketingPairingCreated,
     ResponseErrorConfig<
-      | TicketingCreateOrgPairingStatus400
-      | TicketingCreateOrgPairingStatus401
-      | TicketingCreateOrgPairingStatus403
-      | TicketingCreateOrgPairingStatus404
-      | TicketingCreateOrgPairingStatus409
-      | TicketingCreateOrgPairingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingCreateOrgPairingOptions,
     TContext
@@ -58,27 +66,36 @@ export function ticketingCreateOrgPairingMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/ticketing/org/events/{event_id}/pairings`
  * @description Makes a pairing for one gate of the event. The response carries the secret once, for the QR code on the organiser's screen; it is never stored or returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set. Needs ticketing.gates.manage.
  * @summary Make a gate QR code for my organisation's event
- * {@link /api/v1/ticketing/org/events/:event_id/pairings}
  */
 export function useTicketingCreateOrgPairing<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingCreateOrgPairingStatus201,
+      TicketingPairingCreated,
       ResponseErrorConfig<
-        | TicketingCreateOrgPairingStatus400
-        | TicketingCreateOrgPairingStatus401
-        | TicketingCreateOrgPairingStatus403
-        | TicketingCreateOrgPairingStatus404
-        | TicketingCreateOrgPairingStatus409
-        | TicketingCreateOrgPairingStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       TicketingCreateOrgPairingOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useTicketingCreateOrgPairing<TContext>(
   const baseOptions = ticketingCreateOrgPairingMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingCreateOrgPairingStatus201,
+    TicketingPairingCreated,
     ResponseErrorConfig<
-      | TicketingCreateOrgPairingStatus400
-      | TicketingCreateOrgPairingStatus401
-      | TicketingCreateOrgPairingStatus403
-      | TicketingCreateOrgPairingStatus404
-      | TicketingCreateOrgPairingStatus409
-      | TicketingCreateOrgPairingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingCreateOrgPairingOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingCreateOrgPairingStatus201,
+    TicketingPairingCreated,
     ResponseErrorConfig<
-      | TicketingCreateOrgPairingStatus400
-      | TicketingCreateOrgPairingStatus401
-      | TicketingCreateOrgPairingStatus403
-      | TicketingCreateOrgPairingStatus404
-      | TicketingCreateOrgPairingStatus409
-      | TicketingCreateOrgPairingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingCreateOrgPairingOptions,
     TContext
@@ -123,14 +140,14 @@ export function useTicketingCreateOrgPairing<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingCreateOrgPairingStatus201,
+    TicketingPairingCreated,
     ResponseErrorConfig<
-      | TicketingCreateOrgPairingStatus400
-      | TicketingCreateOrgPairingStatus401
-      | TicketingCreateOrgPairingStatus403
-      | TicketingCreateOrgPairingStatus404
-      | TicketingCreateOrgPairingStatus409
-      | TicketingCreateOrgPairingStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     TicketingCreateOrgPairingOptions,
     TContext

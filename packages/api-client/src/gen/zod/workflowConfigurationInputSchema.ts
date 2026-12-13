@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { workflowStepTemplateCreateSchema } from "./workflowStepTemplateCreateSchema.js";
 
+/**
+ * WorkflowConfigurationInput
+ */
 export const workflowConfigurationInputSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(2).max(150),
+  /**
+   * Allow Self Approval
+   */
   allow_self_approval: z.boolean().optional().default(false),
+  /**
+   * Require Distinct Approvers
+   */
   require_distinct_approvers: z.boolean().optional().default(true),
+  /**
+   * Steps
+   */
   steps: z.array(workflowStepTemplateCreateSchema).min(1).max(30),
 });

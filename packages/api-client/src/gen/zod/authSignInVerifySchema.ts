@@ -10,21 +10,32 @@ import { passkeySignInVerifySchema } from "./passkeySignInVerifySchema.js";
 import { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * SessionLoginResponse
+ */
 export const authSignInVerifyStatus200Schema = sessionLoginResponseSchema;
 
-export const authSignInVerifyStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSignInVerifyStatus400Schema = apiErrorSchema;
 
-export const authSignInVerifyStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authSignInVerifyStatus404Schema = apiErrorSchema;
 
-export const authSignInVerifyStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authSignInVerifyStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authsigninverify
+ */
 export const authSignInVerifyStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -39,4 +50,7 @@ export const authSignInVerifyErrorSchema = z.union([
   authSignInVerifyStatus429Schema,
 ]);
 
+/**
+ * PasskeySignInVerify
+ */
 export const authSignInVerifyBodySchema = passkeySignInVerifySchema;

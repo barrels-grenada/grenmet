@@ -7,34 +7,48 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Gift Id
+ */
 export const rewardsReverseGiftPathGiftIdSchema = z.uuid();
 
 export const rewardsReverseGiftStatus204Schema = z.unknown();
 
-export const rewardsReverseGiftStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsReverseGiftStatus400Schema = apiErrorSchema;
 
-export const rewardsReverseGiftStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsReverseGiftStatus401Schema = apiErrorSchema;
 
-export const rewardsReverseGiftStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsReverseGiftStatus403Schema = apiErrorSchema;
 
-export const rewardsReverseGiftStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsReverseGiftStatus404Schema = apiErrorSchema;
 
-export const rewardsReverseGiftStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const rewardsReverseGiftStatus409Schema = apiErrorSchema;
 
-export const rewardsReverseGiftStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const rewardsReverseGiftStatus422Schema = validationErrorResponseSchema;
 
 export const rewardsReverseGiftResponseSchema =
   rewardsReverseGiftStatus204Schema;
@@ -49,5 +63,5 @@ export const rewardsReverseGiftErrorSchema = z.union([
 ]);
 
 export const rewardsReverseGiftPathSchema = z.object({
-  gift_id: z.uuid(),
+  gift_id: rewardsReverseGiftPathGiftIdSchema,
 });

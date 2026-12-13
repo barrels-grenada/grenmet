@@ -4,29 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetCapXmlOptions,
-  CapGetCapXmlResponses,
-} from "../models/CapGetCapXml.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetCapXmlResponses = {
+  "200": Blob;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/cap/{identifier}.xml`
  * @description Returns the latest published CAP XML document for the supplied alert identifier.
  * @summary Get a public CAP XML document
- * {@link /api/cap/:identifier.xml}
  */
 export function capGetCapXml<ThrowOnError extends boolean = true>(
-  options: Options<CapGetCapXmlOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        identifier: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapGetCapXmlResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetCapXmlResponses, ThrowOnError>>(
+    apiClient<CapGetCapXmlResponses, ThrowOnError>({
       method: "GET",
       url: "/api/cap/{identifier}.xml",
-      responseType: "blob",
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetCapXmlResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -9,28 +9,41 @@ import { customerCreateSchema } from "./customerCreateSchema.js";
 import { customerPublicSchema } from "./customerPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CustomerPublic
+ */
 export const billingCreateCustomerStatus201Schema = customerPublicSchema;
 
-export const billingCreateCustomerStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateCustomerStatus401Schema = apiErrorSchema;
 
-export const billingCreateCustomerStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateCustomerStatus403Schema = apiErrorSchema;
 
-export const billingCreateCustomerStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateCustomerStatus404Schema = apiErrorSchema;
 
-export const billingCreateCustomerStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateCustomerStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingCreateCustomerStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingCreateCustomerResponseSchema =
   billingCreateCustomerStatus201Schema;
@@ -43,4 +56,7 @@ export const billingCreateCustomerErrorSchema = z.union([
   billingCreateCustomerStatus422Schema,
 ]);
 
+/**
+ * CustomerCreate
+ */
 export const billingCreateCustomerBodySchema = customerCreateSchema;

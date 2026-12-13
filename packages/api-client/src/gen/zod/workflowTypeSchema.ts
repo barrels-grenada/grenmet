@@ -5,6 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * WorkflowType
+ */
 export const workflowTypeSchema = z.enum([
   "LEAVE_REQUEST",
   "SHIFT_SWAP",

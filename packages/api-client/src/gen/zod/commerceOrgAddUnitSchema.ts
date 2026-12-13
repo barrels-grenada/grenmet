@@ -9,50 +9,69 @@ import { productUnitCreateSchema } from "./productUnitCreateSchema.js";
 import { productUnitPublicSchema } from "./productUnitPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Product Id
+ */
 export const commerceOrgAddUnitPathProductIdSchema = z.uuid();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
+ */
 export const commerceOrgAddUnitHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
 export const commerceOrgAddUnitHeaderIdempotencyKeySchema = z
-  .union([z.string().max(255), z.null()])
-  .optional()
-  .describe(
-    "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-  );
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
 export const commerceOrgAddUnitStatus200Schema = z.unknown();
 
+/**
+ * ProductUnitPublic
+ */
 export const commerceOrgAddUnitStatus201Schema = productUnitPublicSchema;
 
-export const commerceOrgAddUnitStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddUnitStatus400Schema = apiErrorSchema;
 
-export const commerceOrgAddUnitStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddUnitStatus401Schema = apiErrorSchema;
 
-export const commerceOrgAddUnitStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddUnitStatus403Schema = apiErrorSchema;
 
-export const commerceOrgAddUnitStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddUnitStatus404Schema = apiErrorSchema;
 
-export const commerceOrgAddUnitStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const commerceOrgAddUnitStatus409Schema = apiErrorSchema;
 
-export const commerceOrgAddUnitStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const commerceOrgAddUnitStatus422Schema = validationErrorResponseSchema;
 
 export const commerceOrgAddUnitResponseSchema = z.union([
   commerceOrgAddUnitStatus200Schema,
@@ -68,23 +87,16 @@ export const commerceOrgAddUnitErrorSchema = z.union([
   commerceOrgAddUnitStatus422Schema,
 ]);
 
+/**
+ * ProductUnitCreate
+ */
 export const commerceOrgAddUnitBodySchema = productUnitCreateSchema;
 
 export const commerceOrgAddUnitPathSchema = z.object({
-  product_id: z.uuid(),
+  product_id: commerceOrgAddUnitPathProductIdSchema,
 });
 
 export const commerceOrgAddUnitHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
-    ),
-  "Idempotency-Key": z
-    .union([z.string().max(255), z.null()])
-    .optional()
-    .describe(
-      "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
-    ),
+  "X-Barrels-Organisation": commerceOrgAddUnitHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": commerceOrgAddUnitHeaderIdempotencyKeySchema,
 });

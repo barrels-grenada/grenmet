@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * ApiKeyInfoPublic
+ */
 export const apiKeyInfoPublicSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Key Id
+   */
   key_id: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Key Prefix
+   */
   key_prefix: z.string(),
+  /**
+   * Scopes
+   */
   scopes: z.array(z.string()),
-  expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

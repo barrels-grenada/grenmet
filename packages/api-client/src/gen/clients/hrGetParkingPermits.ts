@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrGetParkingPermitsOptions,
-  HrGetParkingPermitsResponses,
-} from "../models/HrGetParkingPermits.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitListPublic } from "../models/ParkingPermitListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrGetParkingPermitsResponses = {
+  "200": ParkingPermitListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/parking-permits`
  * @description List parking permits (own or by department). Department filter requires parking.permit.read.department.
  * @summary List parking permits
- * {@link /api/v1/hr/parking-permits}
  */
 export function hrGetParkingPermits<ThrowOnError extends boolean = true>(
-  options: Options<HrGetParkingPermitsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        department_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrGetParkingPermitsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrGetParkingPermitsResponses, ThrowOnError>>(
+    apiClient<HrGetParkingPermitsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/parking-permits",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrGetParkingPermitsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

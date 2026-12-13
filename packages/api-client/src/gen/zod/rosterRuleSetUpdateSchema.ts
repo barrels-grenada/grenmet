@@ -7,88 +7,150 @@ import * as z from "zod";
 import { workerTypeSchema } from "./workerTypeSchema.js";
 import { workPatternSchema } from "./workPatternSchema.js";
 
-export const rosterRuleSetUpdateSchema = z
-  .object({
-    work_pattern: workPatternSchema
-      .optional()
-      .default("ROTATION")
-      .describe(
-        "ROTATION: consecutive-shift and days-off rules; WEEKDAYS: Monday to Friday."
-      ),
-    worker_type: workerTypeSchema
-      .optional()
-      .default("SHIFT")
-      .describe(
-        "Which hour limits apply: shift workers or non-shift (Monday to Friday) staff."
-      ),
-    max_consecutive_shifts: z
-      .union([z.int().min(1).max(31), z.null()])
-      .optional(),
-    min_days_off_after_run: z
-      .union([z.int().min(1).max(14), z.null()])
-      .optional(),
-    shift_daily_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
-      .optional(),
-    shift_weekly_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
-      .optional(),
-    non_shift_daily_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
-      .optional(),
-    non_shift_weekly_hours: z
-      .union([z.number().max(168).gt(0), z.string(), z.null()])
-      .optional(),
-    weekend_window_weeks: z
-      .union([z.int().min(1).max(13), z.null()])
-      .optional(),
-    notice_days: z.union([z.int().min(1).max(60), z.null()]).optional(),
-    overtime_bands_enabled: z.boolean().optional().default(true),
-    weekday_first_hours: z
-      .union([z.number().min(0).max(24), z.string()])
-      .optional()
-      .default("4"),
-    weekday_first_rate: z
-      .union([z.number().min(1).max(10), z.string()])
-      .optional()
-      .default("1.5"),
-    weekday_after_rate: z
-      .union([z.number().min(1).max(10), z.string()])
-      .optional()
-      .default("2"),
-    saturday_window_start: z
-      .string()
-      .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
-      .optional()
-      .default("08:00"),
-    saturday_window_end: z
-      .string()
-      .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
-      .optional()
-      .default("12:00"),
-    saturday_window_rate: z
-      .union([z.number().min(1).max(10), z.string()])
-      .optional()
-      .default("1.5"),
-    saturday_after_rate: z
-      .union([z.number().min(1).max(10), z.string()])
-      .optional()
-      .default("2"),
-    rest_day_first_hours: z
-      .union([z.number().min(0).max(24), z.string()])
-      .optional()
-      .default("8"),
-    rest_day_first_rate: z
-      .union([z.number().min(1).max(10), z.string()])
-      .optional()
-      .default("2"),
-    rest_day_after_rate: z
-      .union([z.number().min(1).max(10), z.string()])
-      .optional()
-      .default("3"),
-    after_midnight_rate: z
-      .union([z.number().min(1).max(10), z.string()])
-      .optional()
-      .default("2"),
-  })
-  .describe("Replace every rule value; a null limit disables that rule.");
+/**
+ * RosterRuleSetUpdate
+ * Replace every rule value; a null limit disables that rule.
+ */
+export const rosterRuleSetUpdateSchema = z.object({
+  /**
+   * WorkPattern
+   * ROTATION: consecutive-shift and days-off rules; WEEKDAYS: Monday to Friday.
+   */
+  work_pattern: workPatternSchema.optional().default("ROTATION"),
+  /**
+   * WorkerType
+   * Which hour limits apply: shift workers or non-shift (Monday to Friday) staff.
+   */
+  worker_type: workerTypeSchema.optional().default("SHIFT"),
+  /**
+   * Max Consecutive Shifts
+   */
+  max_consecutive_shifts: z
+    .union([z.int().min(1).max(31), z.null().nullable()])
+    .optional(),
+  /**
+   * Min Days Off After Run
+   */
+  min_days_off_after_run: z
+    .union([z.int().min(1).max(14), z.null().nullable()])
+    .optional(),
+  /**
+   * Shift Daily Hours
+   */
+  shift_daily_hours: z
+    .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Shift Weekly Hours
+   */
+  shift_weekly_hours: z
+    .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Non Shift Daily Hours
+   */
+  non_shift_daily_hours: z
+    .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Non Shift Weekly Hours
+   */
+  non_shift_weekly_hours: z
+    .union([z.number().max(168).gt(0), z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Weekend Window Weeks
+   */
+  weekend_window_weeks: z
+    .union([z.int().min(1).max(13), z.null().nullable()])
+    .optional(),
+  /**
+   * Notice Days
+   */
+  notice_days: z
+    .union([z.int().min(1).max(60), z.null().nullable()])
+    .optional(),
+  /**
+   * Overtime Bands Enabled
+   */
+  overtime_bands_enabled: z.boolean().optional().default(true),
+  /**
+   * Weekday First Hours
+   */
+  weekday_first_hours: z
+    .union([z.number().min(0).max(24), z.string()])
+    .optional()
+    .default("4"),
+  /**
+   * Weekday First Rate
+   */
+  weekday_first_rate: z
+    .union([z.number().min(1).max(10), z.string()])
+    .optional()
+    .default("1.5"),
+  /**
+   * Weekday After Rate
+   */
+  weekday_after_rate: z
+    .union([z.number().min(1).max(10), z.string()])
+    .optional()
+    .default("2"),
+  /**
+   * Saturday Window Start
+   */
+  saturday_window_start: z
+    .string()
+    .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
+    .optional()
+    .default("08:00"),
+  /**
+   * Saturday Window End
+   */
+  saturday_window_end: z
+    .string()
+    .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)
+    .optional()
+    .default("12:00"),
+  /**
+   * Saturday Window Rate
+   */
+  saturday_window_rate: z
+    .union([z.number().min(1).max(10), z.string()])
+    .optional()
+    .default("1.5"),
+  /**
+   * Saturday After Rate
+   */
+  saturday_after_rate: z
+    .union([z.number().min(1).max(10), z.string()])
+    .optional()
+    .default("2"),
+  /**
+   * Rest Day First Hours
+   */
+  rest_day_first_hours: z
+    .union([z.number().min(0).max(24), z.string()])
+    .optional()
+    .default("8"),
+  /**
+   * Rest Day First Rate
+   */
+  rest_day_first_rate: z
+    .union([z.number().min(1).max(10), z.string()])
+    .optional()
+    .default("2"),
+  /**
+   * Rest Day After Rate
+   */
+  rest_day_after_rate: z
+    .union([z.number().min(1).max(10), z.string()])
+    .optional()
+    .default("3"),
+  /**
+   * After Midnight Rate
+   */
+  after_midnight_rate: z
+    .union([z.number().min(1).max(10), z.string()])
+    .optional()
+    .default("2"),
+});

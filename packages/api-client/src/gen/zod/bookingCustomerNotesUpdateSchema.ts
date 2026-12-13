@@ -5,10 +5,13 @@
 
 import * as z from "zod";
 
+/**
+ * BookingCustomerNotesUpdate
+ */
 export const bookingCustomerNotesUpdateSchema = z.object({
-  staff_notes: z
-    .union([z.string().max(2000), z.null()])
-    .describe(
-      "Colour formula, allergies, preferences: anything staff should know. Plain text: line endings become `\\n`, control characters are dropped, blank clears it."
-    ),
+  /**
+   * Staff Notes
+   * Colour formula, allergies, preferences: anything staff should know. Plain text: line endings become `\n`, control characters are dropped, blank clears it.
+   */
+  staff_notes: z.union([z.string().max(2000), z.null().nullable()]),
 });

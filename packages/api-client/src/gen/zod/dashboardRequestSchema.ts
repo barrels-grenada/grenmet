@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * DashboardRequest
+ */
 export const dashboardRequestSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
+  /**
+   * Status
+   */
   status: z.string(),
+  /**
+   * Updated At
+   */
   updated_at: z.string(),
 });

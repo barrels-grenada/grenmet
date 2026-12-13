@@ -4,33 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetSetupChecklistOptions,
-  BookingsGetSetupChecklistResponses,
-} from "../models/BookingsGetSetupChecklist.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingSetupChecklist } from "../models/BookingSetupChecklist.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetSetupChecklistResponses = {
+  "200": BookingSetupChecklist;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/bookings/org/setup-checklist`
  * @description What the business still needs before it can open online booking (ADR-0066): `services` (an active service), `hours` (an active provider with working hours who offers an active service) and `contact` (a phone, WhatsApp, Instagram or email) are required; `branding` (a logo or colour) is optional. A business that signed itself up cannot set `enabled` until `missing` is empty: `PUT /org/profile` answers 409 `SETUP_INCOMPLETE` with `missing`.
  * @summary Get my setup checklist
- * {@link /api/v1/bookings/org/setup-checklist}
  */
 export function bookingsGetSetupChecklist<ThrowOnError extends boolean = true>(
-  options: Options<BookingsGetSetupChecklistOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsGetSetupChecklistResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetSetupChecklistResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetSetupChecklistResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/org/setup-checklist",
-      security: [{ type: "http", scheme: "bearer" }, { type: "oauth2" }],
+      security: [
+        securitySchemes.OrganisationApiKey,
+        securitySchemes.OAuth2PasswordBearer,
+      ],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetSetupChecklistResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

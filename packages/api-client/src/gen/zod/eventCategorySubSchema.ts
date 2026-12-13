@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { eventCategoryNodePropertiesAppliesToItemsEnumSchema } from "./eventCategoryNodePropertiesAppliesToItemsEnumSchema.js";
 
+/**
+ * EventCategorySub
+ */
 export const eventCategorySubSchema = z.object({
+  /**
+   * Slug
+   */
   slug: z.string(),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Applies To
+   */
   applies_to: z.array(eventCategoryNodePropertiesAppliesToItemsEnumSchema),
+  /**
+   * Sort Order
+   */
   sort_order: z.int(),
+  /**
+   * Listing Count
+   */
   listing_count: z.int(),
 });

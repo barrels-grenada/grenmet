@@ -5,12 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * OpsLogCategoryPublic
+ */
 export const opsLogCategoryPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Log Id
+   */
   log_id: z.string(),
-  parent_id: z.union([z.string(), z.null()]),
+  /**
+   * Parent Id
+   */
+  parent_id: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Name
+   */
   name: z.string(),
+  /**
+   * Depth
+   */
   depth: z.int(),
-  archived_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Archived At
+   */
+  archived_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

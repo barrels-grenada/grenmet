@@ -8,28 +8,51 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { photoLinkSchema } from "./photoLinkSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Problem Id
+ */
 export const janitorialProblemPhotoLinkPathProblemIdSchema = z.uuid();
 
+/**
+ * Photo Id
+ */
 export const janitorialProblemPhotoLinkPathPhotoIdSchema = z.uuid();
 
+/**
+ * PhotoLink
+ */
 export const janitorialProblemPhotoLinkStatus200Schema = photoLinkSchema;
 
-export const janitorialProblemPhotoLinkStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialProblemPhotoLinkStatus401Schema = apiErrorSchema;
 
-export const janitorialProblemPhotoLinkStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialProblemPhotoLinkStatus403Schema = apiErrorSchema;
 
-export const janitorialProblemPhotoLinkStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialProblemPhotoLinkStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialProblemPhotoLinkStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialProblemPhotoLinkStatus503Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialProblemPhotoLinkStatus503Schema = apiErrorSchema;
 
 export const janitorialProblemPhotoLinkResponseSchema =
   janitorialProblemPhotoLinkStatus200Schema;
@@ -43,6 +66,6 @@ export const janitorialProblemPhotoLinkErrorSchema = z.union([
 ]);
 
 export const janitorialProblemPhotoLinkPathSchema = z.object({
-  problem_id: z.uuid(),
-  photo_id: z.uuid(),
+  problem_id: janitorialProblemPhotoLinkPathProblemIdSchema,
+  photo_id: janitorialProblemPhotoLinkPathPhotoIdSchema,
 });

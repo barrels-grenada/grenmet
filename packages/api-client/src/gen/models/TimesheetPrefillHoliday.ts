@@ -5,9 +5,7 @@
 
 export type TimesheetPrefillHoliday = {
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   holiday_date: string;
   name: string;

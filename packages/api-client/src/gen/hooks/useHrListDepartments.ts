@@ -11,37 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListDepartments } from "../clients/hrListDepartments.js";
-import type {
-  HrListDepartmentsOptions,
-  HrListDepartmentsStatus200,
-  HrListDepartmentsStatus401,
-  HrListDepartmentsStatus403,
-  HrListDepartmentsStatus422,
-} from "../models/HrListDepartments.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DepartmentsPublic } from "../models/DepartmentsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListDepartmentsOptions = {
+  body?: never;
+  path?: never;
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const hrListDepartmentsQueryKey = ({
   query,
 }: Omit<HrListDepartmentsOptions, "headers"> = {}) =>
   [{ url: "/api/v1/hr/departments" }, ...(query ? [query] : [])] as const;
 
-type HrListDepartmentsQueryKey = ReturnType<typeof hrListDepartmentsQueryKey>;
+export type HrListDepartmentsQueryKey = ReturnType<
+  typeof hrListDepartmentsQueryKey
+>;
 
 export function hrListDepartmentsQueryOptions(
   { query }: HrListDepartmentsOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListDepartmentsQueryKey({ query });
   return queryOptions<
-    HrListDepartmentsStatus200,
-    ResponseErrorConfig<
-      | HrListDepartmentsStatus401
-      | HrListDepartmentsStatus403
-      | HrListDepartmentsStatus422
-    >,
-    HrListDepartmentsStatus200,
+    DepartmentsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    DepartmentsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -57,13 +64,13 @@ export function hrListDepartmentsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/departments`
  * @description Return all departments, ordered by name. Requires roster.view permission.
  * @summary List departments
- * {@link /api/v1/hr/departments}
  */
 export function useHrListDepartments<
-  TData = HrListDepartmentsStatus200,
-  TQueryData = HrListDepartmentsStatus200,
+  TData = DepartmentsPublic,
+  TQueryData = DepartmentsPublic,
   TQueryKey extends QueryKey = HrListDepartmentsQueryKey,
 >(
   {
@@ -76,19 +83,24 @@ export function useHrListDepartments<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListDepartmentsStatus200,
-        ResponseErrorConfig<
-          | HrListDepartmentsStatus401
-          | HrListDepartmentsStatus403
-          | HrListDepartmentsStatus422
-        >,
+        DepartmentsPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +121,8 @@ export function useHrListDepartments<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrListDepartmentsStatus401
-      | HrListDepartmentsStatus403
-      | HrListDepartmentsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

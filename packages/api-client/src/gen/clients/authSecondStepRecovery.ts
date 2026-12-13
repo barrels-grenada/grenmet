@@ -4,30 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthSecondStepRecoveryOptions,
-  AuthSecondStepRecoveryResponses,
-} from "../models/AuthSecondStepRecovery.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SecondStepRecovery } from "../models/SecondStepRecovery.js";
+import type { TwoStepPassed } from "../models/TwoStepPassed.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSecondStepRecoveryResponses = {
+  "200": TwoStepPassed;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/passkeys/second-step/recovery`
  * @description For a passkey account whose passkey is lost: one unused recovery code gives this session its two-step stamp. The code is used up. A wrong code counts on the factor lockout (429 when locked).
  * @summary Pass the second step with a recovery code
- * {@link /api/v1/auth/passkeys/second-step/recovery}
  */
 export function authSecondStepRecovery<ThrowOnError extends boolean = true>(
-  options: Options<AuthSecondStepRecoveryOptions, ThrowOnError>
+  options: Options<
+    {
+      body: SecondStepRecovery;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthSecondStepRecoveryResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthSecondStepRecoveryResponses, ThrowOnError>
+  >(
+    apiClient<AuthSecondStepRecoveryResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/passkeys/second-step/recovery",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthSecondStepRecoveryResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

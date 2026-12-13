@@ -9,32 +9,46 @@ import { userPublicSchema } from "./userPublicSchema.js";
 import { userUpdateMeSchema } from "./userUpdateMeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * UserPublic
+ */
 export const authUpdateUserMeStatus200Schema = userPublicSchema;
 
-export const authUpdateUserMeStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserMeStatus400Schema = apiErrorSchema;
 
-export const authUpdateUserMeStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserMeStatus401Schema = apiErrorSchema;
 
-export const authUpdateUserMeStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserMeStatus403Schema = apiErrorSchema;
 
-export const authUpdateUserMeStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserMeStatus409Schema = apiErrorSchema;
 
-export const authUpdateUserMeStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authUpdateUserMeStatus422Schema = validationErrorResponseSchema;
 
-export const authUpdateUserMeStatus429Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authUpdateUserMeStatus429Schema = apiErrorSchema;
 
 export const authUpdateUserMeResponseSchema = authUpdateUserMeStatus200Schema;
 
@@ -47,4 +61,7 @@ export const authUpdateUserMeErrorSchema = z.union([
   authUpdateUserMeStatus429Schema,
 ]);
 
+/**
+ * UserUpdateMe
+ */
 export const authUpdateUserMeBodySchema = userUpdateMeSchema;

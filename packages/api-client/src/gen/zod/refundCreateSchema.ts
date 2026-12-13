@@ -6,8 +6,17 @@
 import * as z from "zod";
 import { refundCreatePropertiesMethodEnumSchema } from "./refundCreatePropertiesMethodEnumSchema.js";
 
+/**
+ * RefundCreate
+ */
 export const refundCreateSchema = z.object({
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int().min(1).max(100000000),
   method: refundCreatePropertiesMethodEnumSchema,
-  reference: z.union([z.string().max(120), z.null()]).optional(),
+  /**
+   * Reference
+   */
+  reference: z.union([z.string().max(120), z.null().nullable()]).optional(),
 });

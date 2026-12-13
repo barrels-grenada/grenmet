@@ -8,18 +8,14 @@ import type { TerminalPunchOutcome } from "./TerminalPunchOutcome.js";
 
 export type TerminalPunchPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   department_id: string;
   terminal: string;
   device_user_id: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   punched_at: string;
   user_id?: string | null;
@@ -33,14 +29,11 @@ export type TerminalPunchPublic = {
    * survives only if an import stopped part way. ``ALREADY_RECORDED`` means the shift
    * already has this arrival or departure (for example from an approved phone punch
    * close in time), so no second record is written.
-   * @type string
    */
   outcome: TerminalPunchOutcome;
   detail?: string | null;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   import_id: string;
 };

@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capCreateEscalation } from "../clients/capCreateEscalation.js";
-import type {
-  CapCreateEscalationOptions,
-  CapCreateEscalationStatus201,
-  CapCreateEscalationStatus401,
-  CapCreateEscalationStatus403,
-  CapCreateEscalationStatus404,
-  CapCreateEscalationStatus422,
-} from "../models/CapCreateEscalation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapEscalationCreate } from "../models/CapEscalationCreate.js";
+import type { CapEscalationPublic } from "../models/CapEscalationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapCreateEscalationOptions = {
+  body: CapEscalationCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const capCreateEscalationMutationKey = () =>
   [{ url: "/api/v1/cap/escalations" }] as const;
 
 export function capCreateEscalationMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = capCreateEscalationMutationKey();
   return mutationOptions<
-    CapCreateEscalationStatus201,
+    CapEscalationPublic,
     ResponseErrorConfig<
-      | CapCreateEscalationStatus401
-      | CapCreateEscalationStatus403
-      | CapCreateEscalationStatus404
-      | CapCreateEscalationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCreateEscalationOptions,
     TContext
@@ -52,25 +55,31 @@ export function capCreateEscalationMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cap/escalations`
  * @description Creates a pre-filled CAP draft from one saved GMS alert revision, linked to it through the GMS source parameters. Returns 200 with the existing warning when a draft, submitted, approved or published CAP alert already links the product; an expired or cancelled one does not block. Needs cap.alert.escalate and product access to the alert's kind.
  * @summary Raise a saved GMS alert to a CAP warning draft
- * {@link /api/v1/cap/escalations}
  */
 export function useCapCreateEscalation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CapCreateEscalationStatus201,
+      CapEscalationPublic,
       ResponseErrorConfig<
-        | CapCreateEscalationStatus401
-        | CapCreateEscalationStatus403
-        | CapCreateEscalationStatus404
-        | CapCreateEscalationStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       CapCreateEscalationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useCapCreateEscalation<TContext>(
   const baseOptions = capCreateEscalationMutationOptions(
     config
   ) as UseMutationOptions<
-    CapCreateEscalationStatus201,
+    CapEscalationPublic,
     ResponseErrorConfig<
-      | CapCreateEscalationStatus401
-      | CapCreateEscalationStatus403
-      | CapCreateEscalationStatus404
-      | CapCreateEscalationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCreateEscalationOptions,
     TContext
   >;
 
   return useMutation<
-    CapCreateEscalationStatus201,
+    CapEscalationPublic,
     ResponseErrorConfig<
-      | CapCreateEscalationStatus401
-      | CapCreateEscalationStatus403
-      | CapCreateEscalationStatus404
-      | CapCreateEscalationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCreateEscalationOptions,
     TContext
@@ -111,12 +114,9 @@ export function useCapCreateEscalation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CapCreateEscalationStatus201,
+    CapEscalationPublic,
     ResponseErrorConfig<
-      | CapCreateEscalationStatus401
-      | CapCreateEscalationStatus403
-      | CapCreateEscalationStatus404
-      | CapCreateEscalationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     CapCreateEscalationOptions,
     TContext

@@ -9,30 +9,45 @@ import { clockPunchPublicSchema } from "./clockPunchPublicSchema.js";
 import { clockPunchRejectSchema } from "./clockPunchRejectSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Punch Id
+ */
 export const hrRejectClockPunchPathPunchIdSchema = z.uuid();
 
+/**
+ * ClockPunchPublic
+ */
 export const hrRejectClockPunchStatus200Schema = clockPunchPublicSchema;
 
-export const hrRejectClockPunchStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRejectClockPunchStatus401Schema = apiErrorSchema;
 
-export const hrRejectClockPunchStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRejectClockPunchStatus403Schema = apiErrorSchema;
 
-export const hrRejectClockPunchStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRejectClockPunchStatus404Schema = apiErrorSchema;
 
-export const hrRejectClockPunchStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrRejectClockPunchStatus409Schema = apiErrorSchema;
 
-export const hrRejectClockPunchStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrRejectClockPunchStatus422Schema = validationErrorResponseSchema;
 
 export const hrRejectClockPunchResponseSchema =
   hrRejectClockPunchStatus200Schema;
@@ -45,8 +60,11 @@ export const hrRejectClockPunchErrorSchema = z.union([
   hrRejectClockPunchStatus422Schema,
 ]);
 
+/**
+ * ClockPunchReject
+ */
 export const hrRejectClockPunchBodySchema = clockPunchRejectSchema;
 
 export const hrRejectClockPunchPathSchema = z.object({
-  punch_id: z.uuid(),
+  punch_id: hrRejectClockPunchPathPunchIdSchema,
 });

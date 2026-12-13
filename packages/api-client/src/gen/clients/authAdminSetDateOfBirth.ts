@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminSetDateOfBirthOptions,
-  AuthAdminSetDateOfBirthResponses,
-} from "../models/AuthAdminSetDateOfBirth.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { DateOfBirthStaffSet } from "../models/DateOfBirthStaffSet.js";
+import type { DateOfBirthStaffView } from "../models/DateOfBirthStaffView.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+
+type AuthAdminSetDateOfBirthResponses = {
+  "200": DateOfBirthStaffView;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ApiError;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `PUT /api/v1/auth/admin/people/{user_id}/date-of-birth`
  * @description Sets any date of birth, including an earlier one or one added again after removal. Needs the `user.date_of_birth.override` permission and a fresh step-up sign-in. A reason (3 to 500 characters) is required and goes in the audit entry only; the date is never audited. Not available for the caller's own account.
  * @summary Set a person's date of birth (support)
- * {@link /api/v1/auth/admin/people/:user_id/date-of-birth}
  */
 export function authAdminSetDateOfBirth<ThrowOnError extends boolean = true>(
-  options: Options<AuthAdminSetDateOfBirthOptions, ThrowOnError>
+  options: Options<
+    {
+      body: DateOfBirthStaffSet;
+      path: {
+        user_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAdminSetDateOfBirthResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminSetDateOfBirthResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminSetDateOfBirthResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/auth/admin/people/{user_id}/date-of-birth",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAdminSetDateOfBirthResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

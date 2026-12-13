@@ -6,19 +6,48 @@
 import * as z from "zod";
 import { grantInactiveReasonSchema } from "./grantInactiveReasonSchema.js";
 
-export const membershipGrantPublicSchema = z
-  .object({
-    id: z.string(),
-    membership_id: z.string(),
-    member_name: z.string(),
-    role_key: z.string(),
-    granted_by_name: z.union([z.string(), z.null()]).optional(),
-    granted_at: z.iso.datetime(),
-    expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    revoked_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    active: z.boolean().optional().default(true),
-    inactive_reason: z.union([grantInactiveReasonSchema, z.null()]).optional(),
-  })
-  .describe(
-    "A role a member holds. Display names only; never email addresses."
-  );
+/**
+ * MembershipGrantPublic
+ * A role a member holds. Display names only; never email addresses.
+ */
+export const membershipGrantPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Membership Id
+   */
+  membership_id: z.string(),
+  /**
+   * Member Name
+   */
+  member_name: z.string(),
+  /**
+   * Role Key
+   */
+  role_key: z.string(),
+  /**
+   * Granted By Name
+   */
+  granted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Granted At
+   */
+  granted_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Revoked At
+   */
+  revoked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Active
+   */
+  active: z.boolean().optional().default(true),
+  inactive_reason: z
+    .union([grantInactiveReasonSchema, z.null().nullable()])
+    .optional(),
+});

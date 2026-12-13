@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateCalendarEventOptions,
-  HrCreateCalendarEventResponses,
-} from "../models/HrCreateCalendarEvent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CalendarEventCreate } from "../models/CalendarEventCreate.js";
+import type { CalendarEventPublic } from "../models/CalendarEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrCreateCalendarEventResponses = {
+  "201": CalendarEventPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/calendar/events`
  * @description Record anything the department needs on its calendar. Any member of staff may add an entry (calendar.event.create) and may edit or cancel their own; changing someone else's needs calendar.manage. Times are department-local wall clock, matching the roster.
  * @summary Add a department calendar event
- * {@link /api/v1/hr/calendar/events}
  */
 export function hrCreateCalendarEvent<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateCalendarEventOptions, ThrowOnError>
+  options: Options<
+    {
+      body: CalendarEventCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateCalendarEventResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrCreateCalendarEventResponses, ThrowOnError>
+  >(
+    apiClient<HrCreateCalendarEventResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/calendar/events",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateCalendarEventResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

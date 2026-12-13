@@ -4,33 +4,51 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EregisterAddStationOptions,
-  EregisterAddStationResponses,
-} from "../models/EregisterAddStation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { StationCreate } from "../models/StationCreate.js";
+import type { StationRecord } from "../models/StationRecord.js";
+
+type EregisterAddStationResponses = {
+  "201": StationRecord;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": unknown;
+};
 
 /**
+ * `POST /api/v1/eregister/stations`
  * @description Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. A `manual` station needs an explicit, non-empty `manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity `eregister_station`). Requires `eregister.stations.manage`.
  * @summary Add a station
- * {@link /api/v1/eregister/stations}
  */
 export function eregisterAddStation<ThrowOnError extends boolean = true>(
-  options: Options<EregisterAddStationOptions, ThrowOnError>
+  options: Options<
+    {
+      body: StationCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EregisterAddStationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EregisterAddStationResponses, ThrowOnError>>(
+    apiClient<EregisterAddStationResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/eregister/stations",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EregisterAddStationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -4,29 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  EventsGetManifestOptions,
-  EventsGetManifestResponses,
-} from "../models/EventsGetManifest.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Manifest } from "../models/Manifest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsGetManifestResponses = {
+  "200": Manifest;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/events/manage/{listing_id}/manifest`
  * @description Every valid ticket for the event with its holder and admission time, plus live counts. Used for the printable door list.
  * @summary Get the door manifest
- * {@link /api/v1/events/manage/:listing_id/manifest}
  */
 export function eventsGetManifest<ThrowOnError extends boolean = true>(
-  options: Options<EventsGetManifestOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        listing_id: string;
+      };
+      query?: {
+        organiser?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<EventsGetManifestResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<EventsGetManifestResponses, ThrowOnError>>(
+    apiClient<EventsGetManifestResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/events/manage/{listing_id}/manifest",
-      security: [{ type: "http", scheme: "bearer" }],
+      security: [securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<EventsGetManifestResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

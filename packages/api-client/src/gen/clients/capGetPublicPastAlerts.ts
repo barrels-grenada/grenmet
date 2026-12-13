@@ -4,28 +4,41 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetPublicPastAlertsOptions,
-  CapGetPublicPastAlertsResponses,
-} from "../models/CapGetPublicPastAlerts.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { CapAlertListPublicView } from "../models/CapAlertListPublicView.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetPublicPastAlertsResponses = {
+  "200": CapAlertListPublicView;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/cap/past`
  * @description Returns previously published public CAP alerts from the public feed.
  * @summary List past public CAP alerts
- * {@link /api/cap/past}
  */
 export function capGetPublicPastAlerts<ThrowOnError extends boolean = true>(
-  options: Options<CapGetPublicPastAlertsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<CapGetPublicPastAlertsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CapGetPublicPastAlertsResponses, ThrowOnError>
+  >(
+    apiClient<CapGetPublicPastAlertsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/cap/past",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetPublicPastAlertsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

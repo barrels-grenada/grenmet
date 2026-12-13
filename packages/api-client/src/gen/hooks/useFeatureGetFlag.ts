@@ -11,39 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { featureGetFlag } from "../clients/featureGetFlag.js";
-import type {
-  FeatureGetFlagOptions,
-  FeatureGetFlagStatus200,
-  FeatureGetFlagStatus401,
-  FeatureGetFlagStatus403,
-  FeatureGetFlagStatus404,
-  FeatureGetFlagStatus422,
-} from "../models/FeatureGetFlag.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FeatureFlagAdmin } from "../models/FeatureFlagAdmin.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureGetFlagOptions = {
+  body?: never;
+  path: {
+    flag_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const featureGetFlagQueryKey = ({
   path,
 }: Omit<FeatureGetFlagOptions, "headers">) =>
   [{ url: "/api/v1/feature-flags/admin/:flag_id", params: path }] as const;
 
-type FeatureGetFlagQueryKey = ReturnType<typeof featureGetFlagQueryKey>;
+export type FeatureGetFlagQueryKey = ReturnType<typeof featureGetFlagQueryKey>;
 
 export function featureGetFlagQueryOptions(
   { path }: FeatureGetFlagOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = featureGetFlagQueryKey({ path });
   return queryOptions<
-    FeatureGetFlagStatus200,
+    FeatureFlagAdmin,
     ResponseErrorConfig<
-      | FeatureGetFlagStatus401
-      | FeatureGetFlagStatus403
-      | FeatureGetFlagStatus404
-      | FeatureGetFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    FeatureGetFlagStatus200,
+    FeatureFlagAdmin,
     typeof queryKey
   >({
     queryKey,
@@ -59,13 +64,13 @@ export function featureGetFlagQueryOptions(
 }
 
 /**
+ * `GET /api/v1/feature-flags/admin/{flag_id}`
  * @description One flag by id. Superuser only.
  * @summary Get a feature flag
- * {@link /api/v1/feature-flags/admin/:flag_id}
  */
 export function useFeatureGetFlag<
-  TData = FeatureGetFlagStatus200,
-  TQueryData = FeatureGetFlagStatus200,
+  TData = FeatureFlagAdmin,
+  TQueryData = FeatureFlagAdmin,
   TQueryKey extends QueryKey = FeatureGetFlagQueryKey,
 >(
   {
@@ -76,12 +81,9 @@ export function useFeatureGetFlag<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        FeatureGetFlagStatus200,
+        FeatureFlagAdmin,
         ResponseErrorConfig<
-          | FeatureGetFlagStatus401
-          | FeatureGetFlagStatus403
-          | FeatureGetFlagStatus404
-          | FeatureGetFlagStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -89,7 +91,16 @@ export function useFeatureGetFlag<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -109,14 +120,9 @@ export function useFeatureGetFlag<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | FeatureGetFlagStatus401
-      | FeatureGetFlagStatus403
-      | FeatureGetFlagStatus404
-      | FeatureGetFlagStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

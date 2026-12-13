@@ -4,29 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrListPayCalendarsOptions,
-  HrListPayCalendarsResponses,
-} from "../models/HrListPayCalendars.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PayCalendarsPublic } from "../models/PayCalendarsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPayCalendarsResponses = {
+  "200": PayCalendarsPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/hr/payroll/calendars`
  * @description Pay calendars of the organisation; the default one applies to anyone without their own.
  * @summary List pay calendars
- * {@link /api/v1/hr/payroll/calendars}
  */
 export function hrListPayCalendars<ThrowOnError extends boolean = true>(
-  options: Options<HrListPayCalendarsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        organisation_id?: string | null;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<HrListPayCalendarsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrListPayCalendarsResponses, ThrowOnError>>(
+    apiClient<HrListPayCalendarsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/hr/payroll/calendars",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrListPayCalendarsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

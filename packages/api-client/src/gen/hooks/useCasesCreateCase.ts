@@ -11,35 +11,43 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesCreateCase } from "../clients/casesCreateCase.js";
-import type {
-  CasesCreateCaseOptions,
-  CasesCreateCaseStatus201,
-  CasesCreateCaseStatus400,
-  CasesCreateCaseStatus401,
-  CasesCreateCaseStatus403,
-  CasesCreateCaseStatus404,
-  CasesCreateCaseStatus409,
-  CasesCreateCaseStatus422,
-} from "../models/CasesCreateCase.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CaseCreate } from "../models/CaseCreate.js";
+import type { CaseDetail } from "../models/CaseDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesCreateCaseOptions = {
+  body: CaseCreate;
+  path: {
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesCreateCaseMutationKey = () =>
   [{ url: "/api/v1/cases/org/:programme/cases" }] as const;
 
 export function casesCreateCaseMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = casesCreateCaseMutationKey();
   return mutationOptions<
-    CasesCreateCaseStatus201,
+    CaseDetail,
     ResponseErrorConfig<
-      | CasesCreateCaseStatus400
-      | CasesCreateCaseStatus401
-      | CasesCreateCaseStatus403
-      | CasesCreateCaseStatus404
-      | CasesCreateCaseStatus409
-      | CasesCreateCaseStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateCaseOptions,
     TContext
@@ -58,27 +66,36 @@ export function casesCreateCaseMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/cases/org/{programme}/cases`
  * @description A concern, or a case raised from another record (`source`, for example an incident the caller may see). References run per programme and year, such as `SAF-2026-0001`.
  * @summary Report a case
- * {@link /api/v1/cases/org/:programme/cases}
  */
 export function useCasesCreateCase<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      CasesCreateCaseStatus201,
+      CaseDetail,
       ResponseErrorConfig<
-        | CasesCreateCaseStatus400
-        | CasesCreateCaseStatus401
-        | CasesCreateCaseStatus403
-        | CasesCreateCaseStatus404
-        | CasesCreateCaseStatus409
-        | CasesCreateCaseStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       CasesCreateCaseOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -90,28 +107,28 @@ export function useCasesCreateCase<TContext>(
   const baseOptions = casesCreateCaseMutationOptions(
     config
   ) as UseMutationOptions<
-    CasesCreateCaseStatus201,
+    CaseDetail,
     ResponseErrorConfig<
-      | CasesCreateCaseStatus400
-      | CasesCreateCaseStatus401
-      | CasesCreateCaseStatus403
-      | CasesCreateCaseStatus404
-      | CasesCreateCaseStatus409
-      | CasesCreateCaseStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateCaseOptions,
     TContext
   >;
 
   return useMutation<
-    CasesCreateCaseStatus201,
+    CaseDetail,
     ResponseErrorConfig<
-      | CasesCreateCaseStatus400
-      | CasesCreateCaseStatus401
-      | CasesCreateCaseStatus403
-      | CasesCreateCaseStatus404
-      | CasesCreateCaseStatus409
-      | CasesCreateCaseStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateCaseOptions,
     TContext
@@ -123,14 +140,14 @@ export function useCasesCreateCase<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    CasesCreateCaseStatus201,
+    CaseDetail,
     ResponseErrorConfig<
-      | CasesCreateCaseStatus400
-      | CasesCreateCaseStatus401
-      | CasesCreateCaseStatus403
-      | CasesCreateCaseStatus404
-      | CasesCreateCaseStatus409
-      | CasesCreateCaseStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     CasesCreateCaseOptions,
     TContext

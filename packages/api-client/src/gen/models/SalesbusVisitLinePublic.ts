@@ -5,9 +5,7 @@
 
 export type SalesbusVisitLinePublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   unit_id: string | null;

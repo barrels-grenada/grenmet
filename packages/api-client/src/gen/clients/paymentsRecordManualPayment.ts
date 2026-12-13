@@ -4,36 +4,63 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsRecordManualPaymentOptions,
-  PaymentsRecordManualPaymentResponses,
-} from "../models/PaymentsRecordManualPayment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ManualPaymentCreate } from "../models/ManualPaymentCreate.js";
+import type { PaymentIntentPublic } from "../models/PaymentIntentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsRecordManualPaymentResponses = {
+  "201": PaymentIntentPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/payments/org/intents/{intent_id}/manual-payments`
  * @description Staff confirm money received outside the card rail; the payment succeeds now. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: record it through that product.
  * @summary Record a cash, bank or cheque payment
- * {@link /api/v1/payments/org/intents/:intent_id/manual-payments}
  */
 export function paymentsRecordManualPayment<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<PaymentsRecordManualPaymentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ManualPaymentCreate;
+      path: {
+        intent_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<PaymentsRecordManualPaymentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsRecordManualPaymentResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsRecordManualPaymentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/payments/org/intents/{intent_id}/manual-payments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsRecordManualPaymentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,14 +6,44 @@
 import * as z from "zod";
 import { deductionLinePublicSchema } from "./deductionLinePublicSchema.js";
 
+/**
+ * EmployeePaySummary
+ */
 export const employeePaySummarySchema = z.object({
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Employee Name
+   */
   employee_name: z.string(),
+  /**
+   * Gross Minor
+   */
   gross_minor: z.int(),
+  /**
+   * Unpriced Line Count
+   */
   unpriced_line_count: z.int(),
+  /**
+   * Deductions
+   */
   deductions: z.array(deductionLinePublicSchema),
+  /**
+   * Employee Deductions Minor
+   */
   employee_deductions_minor: z.int(),
+  /**
+   * Employer Contributions Minor
+   */
   employer_contributions_minor: z.int(),
+  /**
+   * Net Minor
+   */
   net_minor: z.int(),
+  /**
+   * Shortfall Minor
+   */
   shortfall_minor: z.int(),
 });

@@ -9,23 +9,37 @@ import { siteSubscribeRequestSchema } from "./siteSubscribeRequestSchema.js";
 import { subscribeAcceptedSchema } from "./subscribeAcceptedSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App Id
+ */
 export const subscriptionsNotifyWhenAppOpensPathAppIdSchema = z
   .string()
   .max(40);
 
+/**
+ * SubscribeAccepted
+ */
 export const subscriptionsNotifyWhenAppOpensStatus202Schema =
   subscribeAcceptedSchema;
 
-export const subscriptionsNotifyWhenAppOpensStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsNotifyWhenAppOpensStatus400Schema = apiErrorSchema;
 
-export const subscriptionsNotifyWhenAppOpensStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const subscriptionsNotifyWhenAppOpensStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsNotifyWhenAppOpensStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsNotifyWhenAppOpensResponseSchema =
   subscriptionsNotifyWhenAppOpensStatus202Schema;
@@ -36,11 +50,13 @@ export const subscriptionsNotifyWhenAppOpensErrorSchema = z.union([
   subscriptionsNotifyWhenAppOpensStatus422Schema,
 ]);
 
+/**
+ * SiteSubscribeRequest
+ * Subscribe to the list of the public site named in the path.
+ */
 export const subscriptionsNotifyWhenAppOpensBodySchema =
-  siteSubscribeRequestSchema.describe(
-    "Subscribe to the list of the public site named in the path."
-  );
+  siteSubscribeRequestSchema;
 
 export const subscriptionsNotifyWhenAppOpensPathSchema = z.object({
-  app_id: z.string().max(40),
+  app_id: subscriptionsNotifyWhenAppOpensPathAppIdSchema,
 });

@@ -11,37 +11,34 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { authPasskeyEligibility } from "../clients/authPasskeyEligibility.js";
-import type {
-  AuthPasskeyEligibilityStatus200,
-  AuthPasskeyEligibilityStatus401,
-  AuthPasskeyEligibilityStatus403,
-  AuthPasskeyEligibilityStatus404,
-  AuthPasskeyEligibilityStatus422,
-} from "../models/AuthPasskeyEligibility.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PasskeyEligibility } from "../models/PasskeyEligibility.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const authPasskeyEligibilityQueryKey = () =>
   [{ url: "/api/v1/auth/passkeys/eligibility" }] as const;
 
-type AuthPasskeyEligibilityQueryKey = ReturnType<
+export type AuthPasskeyEligibilityQueryKey = ReturnType<
   typeof authPasskeyEligibilityQueryKey
 >;
 
 export function authPasskeyEligibilityQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = authPasskeyEligibilityQueryKey();
   return queryOptions<
-    AuthPasskeyEligibilityStatus200,
+    PasskeyEligibility,
     ResponseErrorConfig<
-      | AuthPasskeyEligibilityStatus401
-      | AuthPasskeyEligibilityStatus403
-      | AuthPasskeyEligibilityStatus404
-      | AuthPasskeyEligibilityStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    AuthPasskeyEligibilityStatus200,
+    PasskeyEligibility,
     typeof queryKey
   >({
     queryKey,
@@ -56,24 +53,21 @@ export function authPasskeyEligibilityQueryOptions(
 }
 
 /**
+ * `GET /api/v1/auth/passkeys/eligibility`
  * @description True when this account is in the passkey pilot, the check registration makes. The auth site asks before it offers the upgrade prompt.
  * @summary Whether you may add a passkey
- * {@link /api/v1/auth/passkeys/eligibility}
  */
 export function useAuthPasskeyEligibility<
-  TData = AuthPasskeyEligibilityStatus200,
-  TQueryData = AuthPasskeyEligibilityStatus200,
+  TData = PasskeyEligibility,
+  TQueryData = PasskeyEligibility,
   TQueryKey extends QueryKey = AuthPasskeyEligibilityQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        AuthPasskeyEligibilityStatus200,
+        PasskeyEligibility,
         ResponseErrorConfig<
-          | AuthPasskeyEligibilityStatus401
-          | AuthPasskeyEligibilityStatus403
-          | AuthPasskeyEligibilityStatus404
-          | AuthPasskeyEligibilityStatus422
+          ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -81,7 +75,16 @@ export function useAuthPasskeyEligibility<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -100,14 +103,9 @@ export function useAuthPasskeyEligibility<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | AuthPasskeyEligibilityStatus401
-      | AuthPasskeyEligibilityStatus403
-      | AuthPasskeyEligibilityStatus404
-      | AuthPasskeyEligibilityStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

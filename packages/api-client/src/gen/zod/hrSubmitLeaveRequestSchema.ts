@@ -9,30 +9,46 @@ import { leaveRequestPublicSchema } from "./leaveRequestPublicSchema.js";
 import { leaveRequestSubmitSchema } from "./leaveRequestSubmitSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Leave Request Id
+ */
 export const hrSubmitLeaveRequestPathLeaveRequestIdSchema = z.uuid();
 
+/**
+ * LeaveRequestPublic
+ */
 export const hrSubmitLeaveRequestStatus200Schema = leaveRequestPublicSchema;
 
-export const hrSubmitLeaveRequestStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitLeaveRequestStatus400Schema = apiErrorSchema;
 
-export const hrSubmitLeaveRequestStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitLeaveRequestStatus401Schema = apiErrorSchema;
 
-export const hrSubmitLeaveRequestStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitLeaveRequestStatus403Schema = apiErrorSchema;
 
-export const hrSubmitLeaveRequestStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSubmitLeaveRequestStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrSubmitLeaveRequestStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrSubmitLeaveRequestResponseSchema =
   hrSubmitLeaveRequestStatus200Schema;
@@ -45,8 +61,11 @@ export const hrSubmitLeaveRequestErrorSchema = z.union([
   hrSubmitLeaveRequestStatus422Schema,
 ]);
 
+/**
+ * LeaveRequestSubmit
+ */
 export const hrSubmitLeaveRequestBodySchema = leaveRequestSubmitSchema;
 
 export const hrSubmitLeaveRequestPathSchema = z.object({
-  leave_request_id: z.uuid(),
+  leave_request_id: hrSubmitLeaveRequestPathLeaveRequestIdSchema,
 });

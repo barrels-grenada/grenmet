@@ -6,19 +6,16 @@
 /**
  * @description One step of the "5 whys". ``answer`` may be empty while the investigation
  * is a draft; submitting needs every step answered.
- * @type object
  */
 export type WhyStep = {
   /**
    * @minLength 1
    * @maxLength 500
-   * @type string
    */
   question: string;
   /**
    * @maxLength 2000
    * @default ''
-   * @type string | undefined
    */
   answer?: string;
 };

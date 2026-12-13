@@ -7,30 +7,43 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Area Id
+ */
 export const capDeletePredefinedAreaPathAreaIdSchema = z.uuid();
 
 export const capDeletePredefinedAreaStatus204Schema = z.unknown();
 
-export const capDeletePredefinedAreaStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capDeletePredefinedAreaStatus401Schema = apiErrorSchema;
 
-export const capDeletePredefinedAreaStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capDeletePredefinedAreaStatus403Schema = apiErrorSchema;
 
-export const capDeletePredefinedAreaStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capDeletePredefinedAreaStatus404Schema = apiErrorSchema;
 
-export const capDeletePredefinedAreaStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capDeletePredefinedAreaStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const capDeletePredefinedAreaStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const capDeletePredefinedAreaResponseSchema =
   capDeletePredefinedAreaStatus204Schema;
@@ -44,5 +57,5 @@ export const capDeletePredefinedAreaErrorSchema = z.union([
 ]);
 
 export const capDeletePredefinedAreaPathSchema = z.object({
-  area_id: z.uuid(),
+  area_id: capDeletePredefinedAreaPathAreaIdSchema,
 });

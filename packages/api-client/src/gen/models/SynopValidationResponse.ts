@@ -12,12 +12,10 @@ export type SynopValidationResponse = {
   issues?: SynopValidationIssue[];
   /**
    * @description Structured FM-12 workbook values before TAC/BUFR encoding.
-   * @type object
    */
   normalized: SynopWorkbook;
   /**
    * @description SI values decoded from the coded groups; missing or unobserved is null.
-   * @type object | undefined
    */
   decoded?: SynopDecoded;
   /**

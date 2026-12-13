@@ -6,18 +6,14 @@
 export type IncidentNotePublic = {
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   author_id: string;
   author_name: string | null;
   text: string;
   private: boolean;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

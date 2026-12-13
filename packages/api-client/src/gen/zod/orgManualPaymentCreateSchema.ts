@@ -6,10 +6,14 @@
 import * as z from "zod";
 import { orgManualPaymentCreatePropertiesMethodEnumSchema } from "./orgManualPaymentCreatePropertiesMethodEnumSchema.js";
 
+/**
+ * OrgManualPaymentCreate
+ */
 export const orgManualPaymentCreateSchema = z.object({
   method: orgManualPaymentCreatePropertiesMethodEnumSchema,
-  reference: z
-    .union([z.string().max(200), z.null()])
-    .optional()
-    .describe("Receipt or transfer number."),
+  /**
+   * Reference
+   * Receipt or transfer number.
+   */
+  reference: z.union([z.string().max(200), z.null().nullable()]).optional(),
 });

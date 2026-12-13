@@ -9,52 +9,75 @@ import { caseRiskAcceptanceSchema } from "./caseRiskAcceptanceSchema.js";
 import { caseRiskAssessmentPublicSchema } from "./caseRiskAssessmentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Case Id
+ */
 export const casesAcceptRiskPathCaseIdSchema = z.string();
 
+/**
+ * Assessment Id
+ */
 export const casesAcceptRiskPathAssessmentIdSchema = z.string();
 
+/**
+ * Programme
+ * The programme: safety.
+ */
 export const casesAcceptRiskPathProgrammeSchema = z
   .string()
   .max(40)
-  .regex(/^[a-z]+(-[a-z]+)*$/)
-  .describe("The programme: safety.");
+  .regex(/^[a-z]+(-[a-z]+)*$/);
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const casesAcceptRiskHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
-export const casesAcceptRiskStatus200Schema =
-  caseRiskAssessmentPublicSchema.describe(
-    "``index`` is the grid index, such as ``4B``. The labels and band are as\nthey were when the assessment was made."
-  );
+/**
+ * CaseRiskAssessmentPublic
+ * ``index`` is the grid index, such as ``4B``. The labels and band are as
+ * they were when the assessment was made.
+ */
+export const casesAcceptRiskStatus200Schema = caseRiskAssessmentPublicSchema;
 
-export const casesAcceptRiskStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesAcceptRiskStatus400Schema = apiErrorSchema;
 
-export const casesAcceptRiskStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesAcceptRiskStatus401Schema = apiErrorSchema;
 
-export const casesAcceptRiskStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesAcceptRiskStatus403Schema = apiErrorSchema;
 
-export const casesAcceptRiskStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesAcceptRiskStatus404Schema = apiErrorSchema;
 
-export const casesAcceptRiskStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const casesAcceptRiskStatus409Schema = apiErrorSchema;
 
-export const casesAcceptRiskStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const casesAcceptRiskStatus422Schema = validationErrorResponseSchema;
 
 export const casesAcceptRiskResponseSchema = casesAcceptRiskStatus200Schema;
 
@@ -67,23 +90,17 @@ export const casesAcceptRiskErrorSchema = z.union([
   casesAcceptRiskStatus422Schema,
 ]);
 
+/**
+ * CaseRiskAcceptance
+ */
 export const casesAcceptRiskBodySchema = caseRiskAcceptanceSchema;
 
 export const casesAcceptRiskPathSchema = z.object({
-  case_id: z.string(),
-  assessment_id: z.string(),
-  programme: z
-    .string()
-    .max(40)
-    .regex(/^[a-z]+(-[a-z]+)*$/)
-    .describe("The programme: safety."),
+  case_id: casesAcceptRiskPathCaseIdSchema,
+  assessment_id: casesAcceptRiskPathAssessmentIdSchema,
+  programme: casesAcceptRiskPathProgrammeSchema,
 });
 
 export const casesAcceptRiskHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation": casesAcceptRiskHeaderXBarrelsOrganisationSchema,
 });

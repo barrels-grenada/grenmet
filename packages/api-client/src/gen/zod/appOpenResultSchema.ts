@@ -5,11 +5,32 @@
 
 import * as z from "zod";
 
+/**
+ * AppOpenResult
+ */
 export const appOpenResultSchema = z.object({
+  /**
+   * App Id
+   */
   app_id: z.string(),
+  /**
+   * Dry Run
+   */
   dry_run: z.boolean(),
+  /**
+   * To Send
+   */
   to_send: z.int(),
+  /**
+   * Already Sent
+   */
   already_sent: z.int(),
+  /**
+   * Suppressed
+   */
   suppressed: z.int(),
+  /**
+   * Queued
+   */
   queued: z.boolean(),
 });

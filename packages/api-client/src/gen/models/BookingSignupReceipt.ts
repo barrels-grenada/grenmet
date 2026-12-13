@@ -8,7 +8,6 @@ import type { BookingSignupCreatePropertiesTemplateAnyOfEnum } from "./BookingSi
 
 /**
  * @description What a sign-up created. ``name_flagged`` means staff will review the name.
- * @type object
  */
 export type BookingSignupReceipt = {
   organisation_id: string;
@@ -19,14 +18,11 @@ export type BookingSignupReceipt = {
    * @description The fixed business types a home page visitor filters by (owner request
    * 24 Nov 2026). Null on the profile means not chosen. Free-text ``category`` is
    * separate and unchanged.
-   * @type string
    */
   business_type: BookingBusinessType;
   template: BookingSignupCreatePropertiesTemplateAnyOfEnum | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   trial_ends_at: string;
   name_flagged: boolean;

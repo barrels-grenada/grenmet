@@ -5,11 +5,36 @@
 
 import * as z from "zod";
 
+/**
+ * TransportStopInput
+ */
 export const transportStopInputSchema = z.object({
+  /**
+   * Code
+   */
   code: z.string().regex(/^[A-Z0-9][A-Z0-9-]{0,31}$/),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(200),
-  landmark: z.union([z.string().max(2000), z.null()]).optional(),
-  latitude: z.union([z.number().min(-90).max(90), z.null()]).optional(),
-  longitude: z.union([z.number().min(-180).max(180), z.null()]).optional(),
+  /**
+   * Landmark
+   */
+  landmark: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Latitude
+   */
+  latitude: z
+    .union([z.number().min(-90).max(90), z.null().nullable()])
+    .optional(),
+  /**
+   * Longitude
+   */
+  longitude: z
+    .union([z.number().min(-180).max(180), z.null().nullable()])
+    .optional(),
+  /**
+   * Active
+   */
   active: z.boolean().optional().default(true),
 });

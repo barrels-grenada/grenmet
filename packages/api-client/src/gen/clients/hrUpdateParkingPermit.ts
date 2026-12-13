@@ -4,30 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrUpdateParkingPermitOptions,
-  HrUpdateParkingPermitResponses,
-} from "../models/HrUpdateParkingPermit.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ParkingPermitCreate } from "../models/ParkingPermitCreate.js";
+import type { ParkingPermitPublic } from "../models/ParkingPermitPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateParkingPermitResponses = {
+  "200": ParkingPermitPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/hr/parking-permits/{permit_id}`
  * @description Reporter-owned draft edits retain the workflow department.
  * @summary Edit a parking application draft
- * {@link /api/v1/hr/parking-permits/:permit_id}
  */
 export function hrUpdateParkingPermit<ThrowOnError extends boolean = true>(
-  options: Options<HrUpdateParkingPermitOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ParkingPermitCreate;
+      path: {
+        permit_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrUpdateParkingPermitResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<HrUpdateParkingPermitResponses, ThrowOnError>
+  >(
+    apiClient<HrUpdateParkingPermitResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/hr/parking-permits/{permit_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrUpdateParkingPermitResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

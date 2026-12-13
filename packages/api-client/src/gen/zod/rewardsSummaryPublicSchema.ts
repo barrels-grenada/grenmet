@@ -7,16 +7,40 @@ import * as z from "zod";
 import { rewardsSummaryActionPublicSchema } from "./rewardsSummaryActionPublicSchema.js";
 import { rewardsSummaryAppPublicSchema } from "./rewardsSummaryAppPublicSchema.js";
 
-export const rewardsSummaryPublicSchema = z
-  .object({
-    points: z.int(),
-    level: z.int(),
-    level_name: z.string(),
-    points_into_level: z.int(),
-    points_for_next_level: z.union([z.int(), z.null()]),
-    by_app: z.array(rewardsSummaryAppPublicSchema),
-    recent: z.array(rewardsSummaryActionPublicSchema),
-  })
-  .describe(
-    "The signed-in person's Barrels-wide level and points (#2729).\n\n``points_for_next_level`` is the band size: the points from this level's\nthreshold to the next one (null at the top level). Progress is\n``points_into_level / points_for_next_level``."
-  );
+/**
+ * RewardsSummaryPublic
+ * The signed-in person's Barrels-wide level and points (#2729).
+ * ``points_for_next_level`` is the band size: the points from this level's
+ * threshold to the next one (null at the top level). Progress is
+ * ``points_into_level / points_for_next_level``.
+ */
+export const rewardsSummaryPublicSchema = z.object({
+  /**
+   * Points
+   */
+  points: z.int(),
+  /**
+   * Level
+   */
+  level: z.int(),
+  /**
+   * Level Name
+   */
+  level_name: z.string(),
+  /**
+   * Points Into Level
+   */
+  points_into_level: z.int(),
+  /**
+   * Points For Next Level
+   */
+  points_for_next_level: z.union([z.int(), z.null().nullable()]),
+  /**
+   * By App
+   */
+  by_app: z.array(rewardsSummaryAppPublicSchema),
+  /**
+   * Recent
+   */
+  recent: z.array(rewardsSummaryActionPublicSchema),
+});

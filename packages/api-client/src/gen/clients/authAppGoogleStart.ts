@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAppGoogleStartOptions,
-  AuthAppGoogleStartResponses,
-} from "../models/AuthAppGoogleStart.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { GoogleStart } from "../models/GoogleStart.js";
+import type { GoogleStartPublic } from "../models/GoogleStartPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAppGoogleStartResponses = {
+  "200": GoogleStartPublic;
+  "400": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/auth/apps/{app}/google/start`
  * @description Return the Google authorisation URL using this app's redirect URI.
  * @summary Start Google sign-in for an app
- * {@link /api/v1/auth/apps/:app/google/start}
  */
 export function authAppGoogleStart<ThrowOnError extends boolean = true>(
-  options: Options<AuthAppGoogleStartOptions, ThrowOnError>
+  options: Options<
+    {
+      body: GoogleStart;
+      path: {
+        app: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthAppGoogleStartResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthAppGoogleStartResponses, ThrowOnError>>(
+    apiClient<AuthAppGoogleStartResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/apps/{app}/google/start",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthAppGoogleStartResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

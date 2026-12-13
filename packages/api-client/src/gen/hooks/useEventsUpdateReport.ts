@@ -11,32 +11,42 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsUpdateReport } from "../clients/eventsUpdateReport.js";
-import type {
-  EventsUpdateReportOptions,
-  EventsUpdateReportStatus200,
-  EventsUpdateReportStatus401,
-  EventsUpdateReportStatus403,
-  EventsUpdateReportStatus404,
-  EventsUpdateReportStatus422,
-  EventsUpdateReportStatus429,
-} from "../models/EventsUpdateReport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ReportPublic } from "../models/ReportPublic.js";
+import type { ReportUpdate } from "../models/ReportUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsUpdateReportStatus429 = ApiError | ErrorMessage;
+
+type EventsUpdateReportOptions = {
+  body: ReportUpdate;
+  path: {
+    report_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsUpdateReportMutationKey = () =>
   [{ url: "/api/v1/events/moderation/reports/:report_id" }] as const;
 
 export function eventsUpdateReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsUpdateReportMutationKey();
   return mutationOptions<
-    EventsUpdateReportStatus200,
+    ReportPublic,
     ResponseErrorConfig<
-      | EventsUpdateReportStatus401
-      | EventsUpdateReportStatus403
-      | EventsUpdateReportStatus404
-      | EventsUpdateReportStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateReportStatus429
     >,
     EventsUpdateReportOptions,
@@ -55,26 +65,35 @@ export function eventsUpdateReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/events/moderation/reports/{report_id}`
  * @description Mark a report actioned or dismissed.
  * @summary Resolve a report
- * {@link /api/v1/events/moderation/reports/:report_id}
  */
 export function useEventsUpdateReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsUpdateReportStatus200,
+      ReportPublic,
       ResponseErrorConfig<
-        | EventsUpdateReportStatus401
-        | EventsUpdateReportStatus403
-        | EventsUpdateReportStatus404
-        | EventsUpdateReportStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsUpdateReportStatus429
       >,
       EventsUpdateReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,12 +105,12 @@ export function useEventsUpdateReport<TContext>(
   const baseOptions = eventsUpdateReportMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsUpdateReportStatus200,
+    ReportPublic,
     ResponseErrorConfig<
-      | EventsUpdateReportStatus401
-      | EventsUpdateReportStatus403
-      | EventsUpdateReportStatus404
-      | EventsUpdateReportStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateReportStatus429
     >,
     EventsUpdateReportOptions,
@@ -99,12 +118,12 @@ export function useEventsUpdateReport<TContext>(
   >;
 
   return useMutation<
-    EventsUpdateReportStatus200,
+    ReportPublic,
     ResponseErrorConfig<
-      | EventsUpdateReportStatus401
-      | EventsUpdateReportStatus403
-      | EventsUpdateReportStatus404
-      | EventsUpdateReportStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateReportStatus429
     >,
     EventsUpdateReportOptions,
@@ -117,12 +136,12 @@ export function useEventsUpdateReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsUpdateReportStatus200,
+    ReportPublic,
     ResponseErrorConfig<
-      | EventsUpdateReportStatus401
-      | EventsUpdateReportStatus403
-      | EventsUpdateReportStatus404
-      | EventsUpdateReportStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsUpdateReportStatus429
     >,
     EventsUpdateReportOptions,

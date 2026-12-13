@@ -8,26 +8,88 @@ import { nhcAssetSchema } from "./nhcAssetSchema.js";
 import { nhcEditionPropertiesFamilyEnumSchema } from "./nhcEditionPropertiesFamilyEnumSchema.js";
 import { nhcEditionPropertiesKindEnumSchema } from "./nhcEditionPropertiesKindEnumSchema.js";
 
+/**
+ * NhcEdition
+ */
 export const nhcEditionSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Product Key
+   */
   product_key: z.string(),
+  /**
+   * Title
+   */
   title: z.string(),
   family: nhcEditionPropertiesFamilyEnumSchema,
   kind: nhcEditionPropertiesKindEnumSchema,
-  storm_id: z.union([z.string(), z.null()]).optional(),
-  issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  header_issued_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  observed_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  reference_time: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_start: z.union([z.iso.datetime(), z.null()]).optional(),
-  valid_end: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Storm Id
+   */
+  storm_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Issued At
+   */
+  issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Header Issued At
+   */
+  header_issued_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Observed At
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Reference Time
+   */
+  reference_time: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid Start
+   */
+  valid_start: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Valid End
+   */
+  valid_end: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * First Received At
+   */
   first_received_at: z.iso.datetime(),
-  last_checked_at: z.union([z.iso.datetime(), z.null()]).optional(),
-  last_attempted_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Last Checked At
+   */
+  last_checked_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Last Attempted At
+   */
+  last_attempted_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Status
+   */
   status: z.string(),
+  /**
+   * Active
+   */
   active: z.boolean(),
-  stale: z.union([z.boolean(), z.null()]).optional(),
+  /**
+   * Stale
+   */
+  stale: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Sha256
+   */
   sha256: z.string(),
-  source_url: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Source Url
+   */
+  source_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Assets
+   */
   assets: z.array(nhcAssetSchema).optional(),
 });

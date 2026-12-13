@@ -4,35 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsListMembersAdminOptions,
-  OrganisationsListMembersAdminResponses,
-} from "../models/OrganisationsListMembersAdmin.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MemberListPublic } from "../models/MemberListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListMembersAdminResponses = {
+  "200": MemberListPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/{organisation_id}/admin/members`
  * @description Superuser only. Active members of any organisation, without needing a membership. The organisation-scoped roster stays admin and owner only.
  * @summary List any organisation's members
- * {@link /api/v1/organisations/:organisation_id/admin/members}
  */
 export function organisationsListMembersAdmin<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<OrganisationsListMembersAdminOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        organisation_id: string;
+      };
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<OrganisationsListMembersAdminResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsListMembersAdminResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsListMembersAdminResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/{organisation_id}/admin/members",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<OrganisationsListMembersAdminResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

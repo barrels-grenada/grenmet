@@ -8,9 +8,7 @@ import type { ProviderKey } from "./ProviderKey.js";
 
 export type PaymentLedgerEntryPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -34,9 +32,7 @@ export type PaymentLedgerEntryPublic = {
    */
   description: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

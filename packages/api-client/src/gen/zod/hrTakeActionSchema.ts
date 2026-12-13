@@ -10,35 +10,53 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 import { workflowActionRequestSchema } from "./workflowActionRequestSchema.js";
 import { workflowInstancePublicSchema } from "./workflowInstancePublicSchema.js";
 
+/**
+ * Instance Id
+ */
 export const hrTakeActionPathInstanceIdSchema = z.uuid();
 
+/**
+ * WorkflowInstancePublic
+ */
 export const hrTakeActionStatus200Schema = workflowInstancePublicSchema;
 
-export const hrTakeActionStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrTakeActionStatus400Schema = apiErrorSchema;
 
-export const hrTakeActionStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrTakeActionStatus401Schema = apiErrorSchema;
 
-export const hrTakeActionStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrTakeActionStatus403Schema = apiErrorSchema;
 
-export const hrTakeActionStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrTakeActionStatus404Schema = apiErrorSchema;
 
-export const hrTakeActionStatus409Schema =
-  rosterRuleWarningsErrorPublicSchema.describe(
-    "409 body. An ordinary conflict carries only ``detail``. Roster rule\nwarnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the\n``violations``; resend with ``rule_override_reason`` to save anyway."
-  );
+/**
+ * RosterRuleWarningsErrorPublic
+ * 409 body. An ordinary conflict carries only ``detail``. Roster rule
+ * warnings add ``code: ROSTER_RULE_WARNINGS``, the ``context`` and the
+ * ``violations``; resend with ``rule_override_reason`` to save anyway.
+ */
+export const hrTakeActionStatus409Schema = rosterRuleWarningsErrorPublicSchema;
 
-export const hrTakeActionStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const hrTakeActionStatus422Schema = validationErrorResponseSchema;
 
 export const hrTakeActionResponseSchema = hrTakeActionStatus200Schema;
 
@@ -51,8 +69,11 @@ export const hrTakeActionErrorSchema = z.union([
   hrTakeActionStatus422Schema,
 ]);
 
+/**
+ * WorkflowActionRequest
+ */
 export const hrTakeActionBodySchema = workflowActionRequestSchema;
 
 export const hrTakeActionPathSchema = z.object({
-  instance_id: z.uuid(),
+  instance_id: hrTakeActionPathInstanceIdSchema,
 });

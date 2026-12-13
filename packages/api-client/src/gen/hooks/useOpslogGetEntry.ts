@@ -11,41 +11,48 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { opslogGetEntry } from "../clients/opslogGetEntry.js";
-import type {
-  OpslogGetEntryOptions,
-  OpslogGetEntryStatus200,
-  OpslogGetEntryStatus400,
-  OpslogGetEntryStatus401,
-  OpslogGetEntryStatus403,
-  OpslogGetEntryStatus404,
-  OpslogGetEntryStatus422,
-} from "../models/OpslogGetEntry.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogEntryDetail } from "../models/OpsLogEntryDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OpslogGetEntryOptions = {
+  body?: never;
+  path: {
+    entry_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const opslogGetEntryQueryKey = ({
   path,
-}: Omit<OpslogGetEntryOptions, "headers">) =>
-  [{ url: "/api/v1/opslog/org/entries/:entry_id", params: path }] as const;
+  headers,
+}: Omit<OpslogGetEntryOptions, "headers"> & {
+  headers?: OpslogGetEntryOptions["headers"];
+}) => [{ url: "/api/v1/opslog/org/entries/:entry_id", params: path }] as const;
 
-type OpslogGetEntryQueryKey = ReturnType<typeof opslogGetEntryQueryKey>;
+export type OpslogGetEntryQueryKey = ReturnType<typeof opslogGetEntryQueryKey>;
 
 export function opslogGetEntryQueryOptions(
   { path, headers }: OpslogGetEntryOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = opslogGetEntryQueryKey({ path });
+  const queryKey = opslogGetEntryQueryKey({ path, headers });
   return queryOptions<
-    OpslogGetEntryStatus200,
+    OpsLogEntryDetail,
     ResponseErrorConfig<
-      | OpslogGetEntryStatus400
-      | OpslogGetEntryStatus401
-      | OpslogGetEntryStatus403
-      | OpslogGetEntryStatus404
-      | OpslogGetEntryStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    OpslogGetEntryStatus200,
+    OpsLogEntryDetail,
     typeof queryKey
   >({
     queryKey,
@@ -62,13 +69,13 @@ export function opslogGetEntryQueryOptions(
 }
 
 /**
+ * `GET /api/v1/opslog/org/entries/{entry_id}`
  * @description Comments oldest first.
  * @summary Read a log entry and its comments
- * {@link /api/v1/opslog/org/entries/:entry_id}
  */
 export function useOpslogGetEntry<
-  TData = OpslogGetEntryStatus200,
-  TQueryData = OpslogGetEntryStatus200,
+  TData = OpsLogEntryDetail,
+  TQueryData = OpsLogEntryDetail,
   TQueryKey extends QueryKey = OpslogGetEntryQueryKey,
 >(
   {
@@ -83,13 +90,9 @@ export function useOpslogGetEntry<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        OpslogGetEntryStatus200,
+        OpsLogEntryDetail,
         ResponseErrorConfig<
-          | OpslogGetEntryStatus400
-          | OpslogGetEntryStatus401
-          | OpslogGetEntryStatus403
-          | OpslogGetEntryStatus404
-          | OpslogGetEntryStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -97,7 +100,16 @@ export function useOpslogGetEntry<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -120,15 +132,9 @@ export function useOpslogGetEntry<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OpslogGetEntryStatus400
-      | OpslogGetEntryStatus401
-      | OpslogGetEntryStatus403
-      | OpslogGetEntryStatus404
-      | OpslogGetEntryStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

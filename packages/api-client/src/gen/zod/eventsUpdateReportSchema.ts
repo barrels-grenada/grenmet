@@ -10,27 +10,43 @@ import { reportPublicSchema } from "./reportPublicSchema.js";
 import { reportUpdateSchema } from "./reportUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Report Id
+ */
 export const eventsUpdateReportPathReportIdSchema = z.uuid();
 
+/**
+ * ReportPublic
+ */
 export const eventsUpdateReportStatus200Schema = reportPublicSchema;
 
-export const eventsUpdateReportStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateReportStatus401Schema = apiErrorSchema;
 
-export const eventsUpdateReportStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateReportStatus403Schema = apiErrorSchema;
 
-export const eventsUpdateReportStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eventsUpdateReportStatus404Schema = apiErrorSchema;
 
-export const eventsUpdateReportStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const eventsUpdateReportStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Eventsupdatereport
+ */
 export const eventsUpdateReportStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -47,8 +63,11 @@ export const eventsUpdateReportErrorSchema = z.union([
   eventsUpdateReportStatus429Schema,
 ]);
 
+/**
+ * ReportUpdate
+ */
 export const eventsUpdateReportBodySchema = reportUpdateSchema;
 
 export const eventsUpdateReportPathSchema = z.object({
-  report_id: z.uuid(),
+  report_id: eventsUpdateReportPathReportIdSchema,
 });

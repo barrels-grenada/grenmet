@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  HrCreateTemplateStepOptions,
-  HrCreateTemplateStepResponses,
-} from "../models/HrCreateTemplateStep.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WorkflowStepTemplateCreate } from "../models/WorkflowStepTemplateCreate.js";
+import type { WorkflowStepTemplatePublic } from "../models/WorkflowStepTemplatePublic.js";
+
+type HrCreateTemplateStepResponses = {
+  "200": unknown;
+  "201": WorkflowStepTemplatePublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/hr/workflows/templates/{template_id}/steps`
  * @description Create a step template for a workflow template. Requires workflow.template.manage permission.
  * @summary Add step to workflow template
- * {@link /api/v1/hr/workflows/templates/:template_id/steps}
  */
 export function hrCreateTemplateStep<ThrowOnError extends boolean = true>(
-  options: Options<HrCreateTemplateStepOptions, ThrowOnError>
+  options: Options<
+    {
+      body: WorkflowStepTemplateCreate;
+      path: {
+        template_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<HrCreateTemplateStepResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<HrCreateTemplateStepResponses, ThrowOnError>>(
+    apiClient<HrCreateTemplateStepResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/hr/workflows/templates/{template_id}/steps",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<HrCreateTemplateStepResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

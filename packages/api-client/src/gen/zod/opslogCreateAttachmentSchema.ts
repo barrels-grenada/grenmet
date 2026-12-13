@@ -9,44 +9,62 @@ import { opsLogAttachmentCreateSchema } from "./opsLogAttachmentCreateSchema.js"
 import { opsLogAttachmentPublicSchema } from "./opsLogAttachmentPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Entry Id
+ */
 export const opslogCreateAttachmentPathEntryIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogCreateAttachmentHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * OpsLogAttachmentPublic
+ * Read the photo with ``GET /storage/files/{file_id}``.
+ */
 export const opslogCreateAttachmentStatus201Schema =
-  opsLogAttachmentPublicSchema.describe(
-    "Read the photo with ``GET /storage/files/{file_id}``."
-  );
+  opsLogAttachmentPublicSchema;
 
-export const opslogCreateAttachmentStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateAttachmentStatus400Schema = apiErrorSchema;
 
-export const opslogCreateAttachmentStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateAttachmentStatus401Schema = apiErrorSchema;
 
-export const opslogCreateAttachmentStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateAttachmentStatus403Schema = apiErrorSchema;
 
-export const opslogCreateAttachmentStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateAttachmentStatus404Schema = apiErrorSchema;
 
-export const opslogCreateAttachmentStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateAttachmentStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const opslogCreateAttachmentStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const opslogCreateAttachmentResponseSchema =
   opslogCreateAttachmentStatus201Schema;
@@ -60,20 +78,17 @@ export const opslogCreateAttachmentErrorSchema = z.union([
   opslogCreateAttachmentStatus422Schema,
 ]);
 
-export const opslogCreateAttachmentBodySchema =
-  opsLogAttachmentCreateSchema.describe(
-    "A finished ``opslog-photo`` upload (``POST /storage/uploads``)."
-  );
+/**
+ * OpsLogAttachmentCreate
+ * A finished ``opslog-photo`` upload (``POST /storage/uploads``).
+ */
+export const opslogCreateAttachmentBodySchema = opsLogAttachmentCreateSchema;
 
 export const opslogCreateAttachmentPathSchema = z.object({
-  entry_id: z.string(),
+  entry_id: opslogCreateAttachmentPathEntryIdSchema,
 });
 
 export const opslogCreateAttachmentHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    opslogCreateAttachmentHeaderXBarrelsOrganisationSchema,
 });

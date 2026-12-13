@@ -11,33 +11,35 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrClosePeriod } from "../clients/hrClosePeriod.js";
-import type {
-  HrClosePeriodOptions,
-  HrClosePeriodStatus200,
-  HrClosePeriodStatus400,
-  HrClosePeriodStatus401,
-  HrClosePeriodStatus403,
-  HrClosePeriodStatus404,
-  HrClosePeriodStatus422,
-} from "../models/HrClosePeriod.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodPublic } from "../models/RosterPeriodPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrClosePeriodOptions = {
+  body?: never;
+  path: {
+    period_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrClosePeriodMutationKey = () =>
   [{ url: "/api/v1/hr/rosters/periods/:period_id/close" }] as const;
 
 export function hrClosePeriodMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrClosePeriodMutationKey();
   return mutationOptions<
-    HrClosePeriodStatus200,
+    RosterPeriodPublic,
     ResponseErrorConfig<
-      | HrClosePeriodStatus400
-      | HrClosePeriodStatus401
-      | HrClosePeriodStatus403
-      | HrClosePeriodStatus404
-      | HrClosePeriodStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrClosePeriodOptions,
     TContext
@@ -50,26 +52,31 @@ export function hrClosePeriodMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PATCH /api/v1/hr/rosters/periods/{period_id}/close`
  * @description Close a published roster period. Requires roster.manage permission.
  * @summary Close roster period
- * {@link /api/v1/hr/rosters/periods/:period_id/close}
  */
 export function useHrClosePeriod<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrClosePeriodStatus200,
+      RosterPeriodPublic,
       ResponseErrorConfig<
-        | HrClosePeriodStatus400
-        | HrClosePeriodStatus401
-        | HrClosePeriodStatus403
-        | HrClosePeriodStatus404
-        | HrClosePeriodStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrClosePeriodOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,26 +87,18 @@ export function useHrClosePeriod<TContext>(
   const baseOptions = hrClosePeriodMutationOptions(
     config
   ) as UseMutationOptions<
-    HrClosePeriodStatus200,
+    RosterPeriodPublic,
     ResponseErrorConfig<
-      | HrClosePeriodStatus400
-      | HrClosePeriodStatus401
-      | HrClosePeriodStatus403
-      | HrClosePeriodStatus404
-      | HrClosePeriodStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrClosePeriodOptions,
     TContext
   >;
 
   return useMutation<
-    HrClosePeriodStatus200,
+    RosterPeriodPublic,
     ResponseErrorConfig<
-      | HrClosePeriodStatus400
-      | HrClosePeriodStatus401
-      | HrClosePeriodStatus403
-      | HrClosePeriodStatus404
-      | HrClosePeriodStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrClosePeriodOptions,
     TContext
@@ -111,13 +110,9 @@ export function useHrClosePeriod<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrClosePeriodStatus200,
+    RosterPeriodPublic,
     ResponseErrorConfig<
-      | HrClosePeriodStatus400
-      | HrClosePeriodStatus401
-      | HrClosePeriodStatus403
-      | HrClosePeriodStatus404
-      | HrClosePeriodStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrClosePeriodOptions,
     TContext

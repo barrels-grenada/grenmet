@@ -7,14 +7,37 @@ import * as z from "zod";
 import { sessionPublicSchema } from "./sessionPublicSchema.js";
 import { sessionUserPublicSchema } from "./sessionUserPublicSchema.js";
 
+/**
+ * SessionLoginResponse
+ */
 export const sessionLoginResponseSchema = z.object({
+  /**
+   * Access Token
+   */
   access_token: z.string(),
+  /**
+   * Token Type
+   */
   token_type: z.enum(["bearer"]).optional().default("bearer"),
+  /**
+   * Access Token Expires At
+   */
   access_token_expires_at: z.iso.datetime(),
+  /**
+   * Session Expires At
+   */
   session_expires_at: z.iso.datetime(),
+  /**
+   * SessionPublic
+   */
   session: sessionPublicSchema,
-  user: sessionUserPublicSchema.describe(
-    "Minimal user projection returned with browser session credentials."
-  ),
+  /**
+   * SessionUserPublic
+   * Minimal user projection returned with browser session credentials.
+   */
+  user: sessionUserPublicSchema,
+  /**
+   * Session Token
+   */
   session_token: z.string(),
 });

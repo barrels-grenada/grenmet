@@ -9,30 +9,46 @@ import { roleConfigurationSchema } from "./roleConfigurationSchema.js";
 import { rolePermissionsInputSchema } from "./rolePermissionsInputSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Role Id
+ */
 export const hrUpdateRoleConfigurationPathRoleIdSchema = z.uuid();
 
+/**
+ * RoleConfiguration
+ */
 export const hrUpdateRoleConfigurationStatus200Schema = roleConfigurationSchema;
 
-export const hrUpdateRoleConfigurationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateRoleConfigurationStatus401Schema = apiErrorSchema;
 
-export const hrUpdateRoleConfigurationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateRoleConfigurationStatus403Schema = apiErrorSchema;
 
-export const hrUpdateRoleConfigurationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateRoleConfigurationStatus404Schema = apiErrorSchema;
 
-export const hrUpdateRoleConfigurationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateRoleConfigurationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrUpdateRoleConfigurationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrUpdateRoleConfigurationResponseSchema =
   hrUpdateRoleConfigurationStatus200Schema;
@@ -45,8 +61,11 @@ export const hrUpdateRoleConfigurationErrorSchema = z.union([
   hrUpdateRoleConfigurationStatus422Schema,
 ]);
 
+/**
+ * RolePermissionsInput
+ */
 export const hrUpdateRoleConfigurationBodySchema = rolePermissionsInputSchema;
 
 export const hrUpdateRoleConfigurationPathSchema = z.object({
-  role_id: z.uuid(),
+  role_id: hrUpdateRoleConfigurationPathRoleIdSchema,
 });

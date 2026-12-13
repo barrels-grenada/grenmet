@@ -11,14 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { notificationsDeleteNotificationSnooze } from "../clients/notificationsDeleteNotificationSnooze.js";
-import type {
-  NotificationsDeleteNotificationSnoozeOptions,
-  NotificationsDeleteNotificationSnoozeStatus204,
-  NotificationsDeleteNotificationSnoozeStatus401,
-  NotificationsDeleteNotificationSnoozeStatus403,
-  NotificationsDeleteNotificationSnoozeStatus404,
-  NotificationsDeleteNotificationSnoozeStatus422,
-} from "../models/NotificationsDeleteNotificationSnooze.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type NotificationsDeleteNotificationSnoozeOptions = {
+  body?: never;
+  path: {
+    snooze_id: string;
+  };
+  query?: {
+    organisation_id?: string | null;
+  };
+  headers?: never;
+};
 
 export const notificationsDeleteNotificationSnoozeMutationKey = () =>
   [{ url: "/api/v1/notifications/snoozes/:snooze_id" }] as const;
@@ -27,17 +32,17 @@ export function notificationsDeleteNotificationSnoozeMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = notificationsDeleteNotificationSnoozeMutationKey();
   return mutationOptions<
-    NotificationsDeleteNotificationSnoozeStatus204,
+    unknown,
     ResponseErrorConfig<
-      | NotificationsDeleteNotificationSnoozeStatus401
-      | NotificationsDeleteNotificationSnoozeStatus403
-      | NotificationsDeleteNotificationSnoozeStatus404
-      | NotificationsDeleteNotificationSnoozeStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsDeleteNotificationSnoozeOptions,
     TContext
@@ -55,25 +60,31 @@ export function notificationsDeleteNotificationSnoozeMutationOptions<
 }
 
 /**
+ * `DELETE /api/v1/notifications/snoozes/{snooze_id}`
  * @description Removes a snooze so the notification resumes. Requires notifications.manage.
  * @summary End a notification snooze
- * {@link /api/v1/notifications/snoozes/:snooze_id}
  */
 export function useNotificationsDeleteNotificationSnooze<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      NotificationsDeleteNotificationSnoozeStatus204,
+      unknown,
       ResponseErrorConfig<
-        | NotificationsDeleteNotificationSnoozeStatus401
-        | NotificationsDeleteNotificationSnoozeStatus403
-        | NotificationsDeleteNotificationSnoozeStatus404
-        | NotificationsDeleteNotificationSnoozeStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       NotificationsDeleteNotificationSnoozeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -86,24 +97,18 @@ export function useNotificationsDeleteNotificationSnooze<TContext>(
   const baseOptions = notificationsDeleteNotificationSnoozeMutationOptions(
     config
   ) as UseMutationOptions<
-    NotificationsDeleteNotificationSnoozeStatus204,
+    unknown,
     ResponseErrorConfig<
-      | NotificationsDeleteNotificationSnoozeStatus401
-      | NotificationsDeleteNotificationSnoozeStatus403
-      | NotificationsDeleteNotificationSnoozeStatus404
-      | NotificationsDeleteNotificationSnoozeStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsDeleteNotificationSnoozeOptions,
     TContext
   >;
 
   return useMutation<
-    NotificationsDeleteNotificationSnoozeStatus204,
+    unknown,
     ResponseErrorConfig<
-      | NotificationsDeleteNotificationSnoozeStatus401
-      | NotificationsDeleteNotificationSnoozeStatus403
-      | NotificationsDeleteNotificationSnoozeStatus404
-      | NotificationsDeleteNotificationSnoozeStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsDeleteNotificationSnoozeOptions,
     TContext
@@ -115,12 +120,9 @@ export function useNotificationsDeleteNotificationSnooze<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    NotificationsDeleteNotificationSnoozeStatus204,
+    unknown,
     ResponseErrorConfig<
-      | NotificationsDeleteNotificationSnoozeStatus401
-      | NotificationsDeleteNotificationSnoozeStatus403
-      | NotificationsDeleteNotificationSnoozeStatus404
-      | NotificationsDeleteNotificationSnoozeStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     NotificationsDeleteNotificationSnoozeOptions,
     TContext

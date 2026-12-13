@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * AppSubscriptionChannel
+ */
 export const appSubscriptionChannelSchema = z.enum(["stripe", "invoice"]);

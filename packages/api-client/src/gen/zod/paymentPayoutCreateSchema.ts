@@ -5,20 +5,38 @@
 
 import * as z from "zod";
 
+/**
+ * PaymentPayoutCreate
+ */
 export const paymentPayoutCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * Amount Minor
+   */
   amount_minor: z.int().min(1).max(1000000000),
+  /**
+   * Currency
+   * @example 'XCD'
+   */
   currency: z
     .string()
     .regex(/^[A-Z]{3}$/)
     .optional()
-    .default("XCD")
-    .meta({ examples: ["XCD"] }),
+    .default("XCD"),
+  /**
+   * Reference
+   */
   reference: z.string().min(1).max(200),
-  note: z.union([z.string().max(500), z.null()]).optional(),
-  request_id: z
-    .uuid()
-    .describe(
-      "Client-generated id for this payout. Sending the same id again returns the original entry instead of recording a second payout; the same id with different details is a 409."
-    ),
+  /**
+   * Note
+   */
+  note: z.union([z.string().max(500), z.null().nullable()]).optional(),
+  /**
+   * Request Id
+   * Client-generated id for this payout. Sending the same id again returns the original entry instead of recording a second payout; the same id with different details is a 409.
+   */
+  request_id: z.uuid(),
 });

@@ -4,35 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsGetPublicCalendarFeedOptions,
-  BookingsGetPublicCalendarFeedResponses,
-} from "../models/BookingsGetPublicCalendarFeed.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsGetPublicCalendarFeedResponses = {
+  "200": string;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `GET /api/v1/bookings/public/calendar/{token}.ics`
  * @description The business's private calendar feed (text/calendar): its bookings from a week ago to the booking horizon, first names only. Unknown, rotated, disabled and unentitled feeds answer one 404. Calendar apps poll it; the response may be cached privately for five minutes.
  * @summary Subscribe to a business's bookings calendar
- * {@link /api/v1/bookings/public/calendar/:token.ics}
  */
 export function bookingsGetPublicCalendarFeed<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsGetPublicCalendarFeedOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        token: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsGetPublicCalendarFeedResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsGetPublicCalendarFeedResponses, ThrowOnError>
+  >(
+    apiClient<BookingsGetPublicCalendarFeedResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/bookings/public/calendar/{token}.ics",
-      responseType: "text",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsGetPublicCalendarFeedResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

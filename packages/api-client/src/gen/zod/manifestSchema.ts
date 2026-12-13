@@ -6,14 +6,44 @@
 import * as z from "zod";
 import { manifestRowSchema } from "./manifestRowSchema.js";
 
+/**
+ * Manifest
+ */
 export const manifestSchema = z.object({
+  /**
+   * Listing Id
+   */
   listing_id: z.uuid(),
+  /**
+   * Title
+   */
   title: z.string(),
+  /**
+   * Starts At
+   */
   starts_at: z.iso.datetime(),
+  /**
+   * Generated At
+   */
   generated_at: z.iso.datetime(),
+  /**
+   * Issued
+   */
   issued: z.int(),
+  /**
+   * Admitted
+   */
   admitted: z.int(),
+  /**
+   * Waiting
+   */
   waiting: z.int(),
+  /**
+   * Cancelled
+   */
   cancelled: z.int(),
+  /**
+   * Rows
+   */
   rows: z.array(manifestRowSchema),
 });

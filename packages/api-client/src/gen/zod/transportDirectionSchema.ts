@@ -5,4 +5,7 @@
 
 import * as z from "zod";
 
+/**
+ * TransportDirection
+ */
 export const transportDirectionSchema = z.enum(["inbound", "outbound"]);

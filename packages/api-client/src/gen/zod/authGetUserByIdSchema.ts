@@ -8,22 +8,33 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { userPublicSchema } from "./userPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * User Id
+ */
 export const authGetUserByIdPathUserIdSchema = z.uuid();
 
+/**
+ * UserPublic
+ */
 export const authGetUserByIdStatus200Schema = userPublicSchema;
 
-export const authGetUserByIdStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetUserByIdStatus401Schema = apiErrorSchema;
 
-export const authGetUserByIdStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authGetUserByIdStatus403Schema = apiErrorSchema;
 
-export const authGetUserByIdStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authGetUserByIdStatus422Schema = validationErrorResponseSchema;
 
 export const authGetUserByIdResponseSchema = authGetUserByIdStatus200Schema;
 
@@ -34,5 +45,5 @@ export const authGetUserByIdErrorSchema = z.union([
 ]);
 
 export const authGetUserByIdPathSchema = z.object({
-  user_id: z.uuid(),
+  user_id: authGetUserByIdPathUserIdSchema,
 });

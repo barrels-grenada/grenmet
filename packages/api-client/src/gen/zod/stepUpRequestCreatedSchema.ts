@@ -5,16 +5,22 @@
 
 import * as z from "zod";
 
+/**
+ * StepUpRequestCreated
+ */
 export const stepUpRequestCreatedSchema = z.object({
-  request_id: z
-    .string()
-    .describe(
-      "Single use, five minutes, bound to the admin session that made it."
-    ),
-  auth_url: z
-    .string()
-    .describe(
-      "The page on the auth site that runs the passkey ceremony. The request id is not part of it: the admin app passes it on."
-    ),
+  /**
+   * Request Id
+   * Single use, five minutes, bound to the admin session that made it.
+   */
+  request_id: z.string(),
+  /**
+   * Auth Url
+   * The page on the auth site that runs the passkey ceremony. The request id is not part of it: the admin app passes it on.
+   */
+  auth_url: z.string(),
+  /**
+   * Expires In Seconds
+   */
   expires_in_seconds: z.int(),
 });

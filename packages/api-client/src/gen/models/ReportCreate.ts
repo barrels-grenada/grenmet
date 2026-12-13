@@ -10,13 +10,11 @@ export type ReportCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   subject_id: string;
   /**
    * @minLength 3
    * @maxLength 1000
-   * @type string
    */
   reason: string;
 };

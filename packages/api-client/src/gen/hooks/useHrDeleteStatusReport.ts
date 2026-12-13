@@ -11,33 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrDeleteStatusReport } from "../clients/hrDeleteStatusReport.js";
-import type {
-  HrDeleteStatusReportOptions,
-  HrDeleteStatusReportStatus204,
-  HrDeleteStatusReportStatus400,
-  HrDeleteStatusReportStatus401,
-  HrDeleteStatusReportStatus403,
-  HrDeleteStatusReportStatus404,
-  HrDeleteStatusReportStatus422,
-} from "../models/HrDeleteStatusReport.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrDeleteStatusReportOptions = {
+  body?: never;
+  path: {
+    report_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrDeleteStatusReportMutationKey = () =>
   [{ url: "/api/v1/hr/status-reports/:report_id" }] as const;
 
 export function hrDeleteStatusReportMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrDeleteStatusReportMutationKey();
   return mutationOptions<
-    HrDeleteStatusReportStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteStatusReportStatus400
-      | HrDeleteStatusReportStatus401
-      | HrDeleteStatusReportStatus403
-      | HrDeleteStatusReportStatus404
-      | HrDeleteStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteStatusReportOptions,
     TContext
@@ -54,26 +55,31 @@ export function hrDeleteStatusReportMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/hr/status-reports/{report_id}`
  * @description Delete an own DRAFT status report. Requires status.report.create permission and ownership.
  * @summary Delete a draft status report
- * {@link /api/v1/hr/status-reports/:report_id}
  */
 export function useHrDeleteStatusReport<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrDeleteStatusReportStatus204,
+      unknown,
       ResponseErrorConfig<
-        | HrDeleteStatusReportStatus400
-        | HrDeleteStatusReportStatus401
-        | HrDeleteStatusReportStatus403
-        | HrDeleteStatusReportStatus404
-        | HrDeleteStatusReportStatus422
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrDeleteStatusReportOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +91,18 @@ export function useHrDeleteStatusReport<TContext>(
   const baseOptions = hrDeleteStatusReportMutationOptions(
     config
   ) as UseMutationOptions<
-    HrDeleteStatusReportStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteStatusReportStatus400
-      | HrDeleteStatusReportStatus401
-      | HrDeleteStatusReportStatus403
-      | HrDeleteStatusReportStatus404
-      | HrDeleteStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteStatusReportOptions,
     TContext
   >;
 
   return useMutation<
-    HrDeleteStatusReportStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteStatusReportStatus400
-      | HrDeleteStatusReportStatus401
-      | HrDeleteStatusReportStatus403
-      | HrDeleteStatusReportStatus404
-      | HrDeleteStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteStatusReportOptions,
     TContext
@@ -116,13 +114,9 @@ export function useHrDeleteStatusReport<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrDeleteStatusReportStatus204,
+    unknown,
     ResponseErrorConfig<
-      | HrDeleteStatusReportStatus400
-      | HrDeleteStatusReportStatus401
-      | HrDeleteStatusReportStatus403
-      | HrDeleteStatusReportStatus404
-      | HrDeleteStatusReportStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrDeleteStatusReportOptions,
     TContext

@@ -4,36 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAdminGrantRoleAssignmentOptions,
-  AuthAdminGrantRoleAssignmentResponses,
-} from "../models/AuthAdminGrantRoleAssignment.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { UserRoleAssignmentCreate } from "../models/UserRoleAssignmentCreate.js";
+import type { UserRoleAssignmentPublic } from "../models/UserRoleAssignmentPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAdminGrantRoleAssignmentResponses = {
+  "201": UserRoleAssignmentPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/admin/role-assignments`
  * @description Grant a role in any organisation. Superuser with an authenticator only. Audited as role_grant.
  * @summary Grant an organisation role assignment
- * {@link /api/v1/auth/admin/role-assignments}
  */
 export function authAdminGrantRoleAssignment<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<AuthAdminGrantRoleAssignmentOptions, ThrowOnError>
+  options: Options<
+    {
+      body: UserRoleAssignmentCreate;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthAdminGrantRoleAssignmentResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAdminGrantRoleAssignmentResponses, ThrowOnError>
+  >(
+    apiClient<AuthAdminGrantRoleAssignmentResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/admin/role-assignments",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAdminGrantRoleAssignmentResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

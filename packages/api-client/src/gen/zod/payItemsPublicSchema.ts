@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { payItemPublicSchema } from "./payItemPublicSchema.js";
 
+/**
+ * PayItemsPublic
+ */
 export const payItemsPublicSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(payItemPublicSchema),
+  /**
+   * Overtime Bands Available
+   */
   overtime_bands_available: z.boolean(),
 });

@@ -4,33 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxwatchPullOptions,
-  WxwatchPullResponses,
-} from "../models/WxwatchPull.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcJob } from "../models/NhcJob.js";
+import type { NhcPullRequest } from "../models/NhcPullRequest.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchPullResponses = {
+  "202": NhcJob;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": unknown;
+};
 
 /**
+ * `POST /api/v1/wxwatch/nhc/pulls`
  * @description Queue an on-demand collection. Concurrent pulls coalesce; no periodic collection is installed.
  * @summary Pull latest NHC guidance
- * {@link /api/v1/wxwatch/nhc/pulls}
  */
 export function wxwatchPull<ThrowOnError extends boolean = true>(
-  options: Options<WxwatchPullOptions, ThrowOnError>
+  options: Options<
+    {
+      body: NhcPullRequest;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxwatchPullResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<WxwatchPullResponses, ThrowOnError>>(
+    apiClient<WxwatchPullResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/wxwatch/nhc/pulls",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<WxwatchPullResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

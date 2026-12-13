@@ -5,16 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * EmployeeDeductionCreate
+ */
 export const employeeDeductionCreateSchema = z.object({
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string().min(1).max(100),
+  /**
+   * User Id
+   */
   user_id: z.uuid(),
+  /**
+   * Deduction Type Id
+   */
   deduction_type_id: z.uuid(),
+  /**
+   * Employee Amount Minor
+   */
   employee_amount_minor: z
-    .union([z.int().min(0).max(10000000000), z.null()])
+    .union([z.int().min(0).max(10000000000), z.null().nullable()])
     .optional(),
+  /**
+   * Effective From
+   */
   effective_from: z.iso.date(),
-  effective_to: z.union([z.iso.date(), z.null()]).optional(),
+  /**
+   * Effective To
+   */
+  effective_to: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Authorisation Reference
+   */
   authorisation_reference: z
-    .union([z.string().min(3).max(200), z.null()])
+    .union([z.string().min(3).max(200), z.null().nullable()])
     .optional(),
 });

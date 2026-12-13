@@ -11,13 +11,10 @@ import type { BookingStatus } from "./BookingStatus.js";
 
 /**
  * @description A booking as its customer sees it.
- * @type object
  */
 export type BookingPublicDetail = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
@@ -28,33 +25,24 @@ export type BookingPublicDetail = {
   /**
    * @description The business's display name, as its public booking page shows it.
    * @default ''
-   * @type string | undefined
    */
   business_name?: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   service_id: string;
   service_name: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   provider_id: string;
   provider_name: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   starts_at: string;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   ends_at: string;
   timezone: string;
@@ -63,7 +51,6 @@ export type BookingPublicDetail = {
   /**
    * @description The price is a starting price: show it as "From <price>". The final amount can be higher and is agreed at the business.
    * @default false
-   * @type boolean | undefined
    */
   price_varies?: boolean;
   deposit_minor: number;
@@ -72,7 +59,6 @@ export type BookingPublicDetail = {
   /**
    * @description This booking's terms: true when a deposit paid on a confirmed booking is kept on cancellation. Set when the booking was made.
    * @default false
-   * @type boolean | undefined
    */
   deposit_non_refundable?: boolean;
   /**
@@ -82,7 +68,6 @@ export type BookingPublicDetail = {
   /**
    * @description The deposit the customer pays the business by hand, outside Barrels (0 = none). Set when the booking was made.
    * @default 0
-   * @type integer | undefined
    */
   deposit_to_business_minor?: number;
   /**
@@ -92,7 +77,6 @@ export type BookingPublicDetail = {
   /**
    * @description The business has confirmed the deposit paid to it by hand (`deposit_to_business_minor`) arrived. Show it as paid; no method or reference is shown to the customer.
    * @default false
-   * @type boolean | undefined
    */
   deposit_received?: boolean;
   /**
@@ -101,12 +85,10 @@ export type BookingPublicDetail = {
   late_fee?: BookingLateFee | null;
   /**
    * @description True while the booking is active and before the cancellation cutoff.
-   * @type boolean
    */
   can_cancel: boolean;
   /**
    * @description How to reach the business when the booking cannot be changed online.
-   * @type object
    */
   contact: BookingBusinessContact;
   /**
@@ -120,7 +102,6 @@ export type BookingPublicDetail = {
   /**
    * @description The service is for first-time clients only.
    * @default false
-   * @type boolean | undefined
    */
   new_clients_only?: boolean;
   /**
@@ -143,12 +124,10 @@ export type BookingPublicDetail = {
   /**
    * @description A request paid by card only after the business accepts it. While `status` is `pending`: nothing to pay yet, `payment` is null and `deposit_minor` is what becomes due on acceptance. While `status` is `pending_payment`: the business accepted, and the customer pays by `hold_ends_at`.
    * @default false
-   * @type boolean | undefined
    */
   pay_after_acceptance?: boolean;
   /**
    * @description The add-ons booked with the service. `starts_at`..`ends_at` include them.
-   * @type array | undefined
    */
   add_ons?: BookingAddOnLine[];
 };

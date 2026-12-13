@@ -4,32 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CommerceOrgCreateProductOptions,
-  CommerceOrgCreateProductResponses,
-} from "../models/CommerceOrgCreateProduct.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProductCreate } from "../models/ProductCreate.js";
+import type { ProductPublic } from "../models/ProductPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CommerceOrgCreateProductResponses = {
+  "201": ProductPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/commerce/org/products`
  * @description Adds a product to the organisation. Names are unique per organisation.
  * @summary Create product
- * {@link /api/v1/commerce/org/products}
  */
 export function commerceOrgCreateProduct<ThrowOnError extends boolean = true>(
-  options: Options<CommerceOrgCreateProductOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProductCreate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CommerceOrgCreateProductResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<CommerceOrgCreateProductResponses, ThrowOnError>
+  >(
+    apiClient<CommerceOrgCreateProductResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/commerce/org/products",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<CommerceOrgCreateProductResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

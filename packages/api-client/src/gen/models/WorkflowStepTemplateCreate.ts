@@ -9,36 +9,30 @@ import type { WorkflowStepInstancePublicPropertiesPurposeEnum } from "./Workflow
 export type WorkflowStepTemplateCreate = {
   /**
    * @minimum 1
-   * @type integer
    */
   step_order: number;
   required_role_id?: string | null;
   required_user_id?: string | null;
   /**
    * @default 'SELF'
-   * @type string | undefined
    */
   required_scope?: RoleAssignmentScope;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_required?: boolean;
   /**
    * @default true
-   * @type boolean | undefined
    */
   scope_enforced?: boolean;
   /**
    * @default 'APPROVAL'
-   * @type string | undefined
    */
   purpose?: WorkflowStepInstancePublicPropertiesPurposeEnum;
   /**
    * @minLength 1
    * @maxLength 150
    * @default 'Approval'
-   * @type string | undefined
    */
   label?: string;
 };

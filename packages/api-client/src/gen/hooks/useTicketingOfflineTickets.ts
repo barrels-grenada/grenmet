@@ -11,39 +11,42 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { ticketingOfflineTickets } from "../clients/ticketingOfflineTickets.js";
-import type {
-  TicketingOfflineTicketsStatus200,
-  TicketingOfflineTicketsStatus401,
-  TicketingOfflineTicketsStatus403,
-  TicketingOfflineTicketsStatus409,
-  TicketingOfflineTicketsStatus422,
-  TicketingOfflineTicketsStatus429,
-} from "../models/TicketingOfflineTickets.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { TicketingOfflineList } from "../models/TicketingOfflineList.js";
+import type { TicketingOfflineUnavailableBody } from "../models/TicketingOfflineUnavailableBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingOfflineTicketsStatus429 = ApiError | ErrorMessage;
 
 export const ticketingOfflineTicketsQueryKey = () =>
   [{ url: "/api/v1/ticketing/public/offline-tickets" }] as const;
 
-type TicketingOfflineTicketsQueryKey = ReturnType<
+export type TicketingOfflineTicketsQueryKey = ReturnType<
   typeof ticketingOfflineTicketsQueryKey
 >;
 
 export function ticketingOfflineTicketsQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = ticketingOfflineTicketsQueryKey();
   return queryOptions<
-    TicketingOfflineTicketsStatus200,
+    TicketingOfflineList,
     ResponseErrorConfig<
-      | TicketingOfflineTicketsStatus401
-      | TicketingOfflineTicketsStatus403
-      | TicketingOfflineTicketsStatus409
-      | TicketingOfflineTicketsStatus422
+      | ApiError
+      | ApiError
+      | TicketingOfflineUnavailableBody
+      | ValidationErrorResponse
       | TicketingOfflineTicketsStatus429
     >,
-    TicketingOfflineTicketsStatus200,
+    TicketingOfflineList,
     typeof queryKey
   >({
     queryKey,
@@ -58,24 +61,24 @@ export function ticketingOfflineTicketsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/ticketing/public/offline-tickets`
  * @description Every ticket on the pairing's event, so a phone can check tickets while it has no signal. Barcodes are never sent: each is an HMAC-SHA256 keyed with this pairing's hash_key, cut to 32 hex characters. States: valid, void, admitted (with the first admission's time and gate). No personal data. Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters, since the hashes could then be reversed. The key is known to the phone, so this stops correlation across pairings only, not guessing weak barcodes. Limited to 4 reads a minute per pairing.
  * @summary The event's ticket list for offline checking
- * {@link /api/v1/ticketing/public/offline-tickets}
  */
 export function useTicketingOfflineTickets<
-  TData = TicketingOfflineTicketsStatus200,
-  TQueryData = TicketingOfflineTicketsStatus200,
+  TData = TicketingOfflineList,
+  TQueryData = TicketingOfflineList,
   TQueryKey extends QueryKey = TicketingOfflineTicketsQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        TicketingOfflineTicketsStatus200,
+        TicketingOfflineList,
         ResponseErrorConfig<
-          | TicketingOfflineTicketsStatus401
-          | TicketingOfflineTicketsStatus403
-          | TicketingOfflineTicketsStatus409
-          | TicketingOfflineTicketsStatus422
+          | ApiError
+          | ApiError
+          | TicketingOfflineUnavailableBody
+          | ValidationErrorResponse
           | TicketingOfflineTicketsStatus429
         >,
         TData,
@@ -84,7 +87,16 @@ export function useTicketingOfflineTickets<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,15 +115,13 @@ export function useTicketingOfflineTickets<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TicketingOfflineTicketsStatus401
-      | TicketingOfflineTicketsStatus403
-      | TicketingOfflineTicketsStatus409
-      | TicketingOfflineTicketsStatus422
+      | ApiError
+      | ApiError
+      | TicketingOfflineUnavailableBody
+      | ValidationErrorResponse
       | TicketingOfflineTicketsStatus429
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

@@ -5,7 +5,6 @@
 
 /**
  * @description The aerodrome weather report nearest the incident's time.
- * @type object
  */
 export type IncidentWeather = {
   station: string;

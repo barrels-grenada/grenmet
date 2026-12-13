@@ -9,47 +9,76 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { paginatedResponseAdminListSubscriberSchema } from "./paginatedResponseAdminListSubscriberSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * List Key
+ */
 export const subscriptionsAdminListMailingListSubscribersPathListKeySchema = z
   .string()
   .max(40)
   .regex(/^[a-z0-9-]+$/);
 
+/**
+ * Status
+ */
 export const subscriptionsAdminListMailingListSubscribersQueryStatusSchema = z
-  .union([adminListSubscriberPropertiesStatusEnumSchema, z.null()])
+  .union([adminListSubscriberPropertiesStatusEnumSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Page
+ * Page number (1-indexed)
+ */
 export const subscriptionsAdminListMailingListSubscribersQueryPageSchema = z
   .int()
   .min(1)
   .max(1000000)
   .optional()
-  .default(1)
-  .describe("Page number (1-indexed)");
+  .default(1);
 
+/**
+ * Size
+ * Items per page
+ */
 export const subscriptionsAdminListMailingListSubscribersQuerySizeSchema = z
   .int()
   .min(1)
   .max(1000)
   .optional()
-  .default(100)
-  .describe("Items per page");
+  .default(100);
 
+/**
+ * PaginatedResponse[AdminListSubscriber]
+ */
 export const subscriptionsAdminListMailingListSubscribersStatus200Schema =
   paginatedResponseAdminListSubscriberSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const subscriptionsAdminListMailingListSubscribersStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const subscriptionsAdminListMailingListSubscribersStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
 export const subscriptionsAdminListMailingListSubscribersStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+  apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const subscriptionsAdminListMailingListSubscribersStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const subscriptionsAdminListMailingListSubscribersResponseSchema =
   subscriptionsAdminListMailingListSubscribersStatus200Schema;
@@ -62,30 +91,13 @@ export const subscriptionsAdminListMailingListSubscribersErrorSchema = z.union([
 ]);
 
 export const subscriptionsAdminListMailingListSubscribersPathSchema = z.object({
-  list_key: z
-    .string()
-    .max(40)
-    .regex(/^[a-z0-9-]+$/),
+  list_key: subscriptionsAdminListMailingListSubscribersPathListKeySchema,
 });
 
 export const subscriptionsAdminListMailingListSubscribersQuerySchema = z.object(
   {
-    status: z
-      .union([adminListSubscriberPropertiesStatusEnumSchema, z.null()])
-      .optional(),
-    page: z
-      .int()
-      .min(1)
-      .max(1000000)
-      .optional()
-      .default(1)
-      .describe("Page number (1-indexed)"),
-    size: z
-      .int()
-      .min(1)
-      .max(1000)
-      .optional()
-      .default(100)
-      .describe("Items per page"),
+    status: subscriptionsAdminListMailingListSubscribersQueryStatusSchema,
+    page: subscriptionsAdminListMailingListSubscribersQueryPageSchema,
+    size: subscriptionsAdminListMailingListSubscribersQuerySizeSchema,
   }
 );

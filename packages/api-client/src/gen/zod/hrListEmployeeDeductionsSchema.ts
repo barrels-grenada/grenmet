@@ -8,41 +8,62 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { employeeDeductionsPublicSchema } from "./employeeDeductionsPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListEmployeeDeductionsQueryOrganisationIdSchema = z
   .string()
   .max(100);
 
+/**
+ * User Id
+ */
 export const hrListEmployeeDeductionsQueryUserIdSchema = z
-  .union([z.uuid(), z.null()])
+  .union([z.uuid(), z.null().nullable()])
   .optional();
 
+/**
+ * EmployeeDeductionsPublic
+ */
 export const hrListEmployeeDeductionsStatus200Schema =
   employeeDeductionsPublicSchema;
 
-export const hrListEmployeeDeductionsStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeDeductionsStatus400Schema = apiErrorSchema;
 
-export const hrListEmployeeDeductionsStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeDeductionsStatus401Schema = apiErrorSchema;
 
-export const hrListEmployeeDeductionsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeDeductionsStatus403Schema = apiErrorSchema;
 
-export const hrListEmployeeDeductionsStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeDeductionsStatus404Schema = apiErrorSchema;
 
-export const hrListEmployeeDeductionsStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeeDeductionsStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListEmployeeDeductionsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListEmployeeDeductionsResponseSchema =
   hrListEmployeeDeductionsStatus200Schema;
@@ -57,6 +78,6 @@ export const hrListEmployeeDeductionsErrorSchema = z.union([
 ]);
 
 export const hrListEmployeeDeductionsQuerySchema = z.object({
-  organisation_id: z.string().max(100),
-  user_id: z.union([z.uuid(), z.null()]).optional(),
+  organisation_id: hrListEmployeeDeductionsQueryOrganisationIdSchema,
+  user_id: hrListEmployeeDeductionsQueryUserIdSchema,
 });

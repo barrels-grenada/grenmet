@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * TwoFactorSetupResponse
+ */
 export const twoFactorSetupResponseSchema = z.object({
+  /**
+   * Secret
+   */
   secret: z.string(),
+  /**
+   * Provisioning Uri
+   */
   provisioning_uri: z.string(),
+  /**
+   * Email Code Required
+   */
   email_code_required: z.boolean().optional().default(false),
 });

@@ -8,10 +8,16 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { employeePayProfilesPublicSchema } from "./employeePayProfilesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Organisation Id
+ */
 export const hrListEmployeePayProfilesQueryOrganisationIdSchema = z
-  .union([z.string().max(100), z.null()])
+  .union([z.string().max(100), z.null().nullable()])
   .optional();
 
+/**
+ * Skip
+ */
 export const hrListEmployeePayProfilesQuerySkipSchema = z
   .int()
   .min(0)
@@ -19,6 +25,9 @@ export const hrListEmployeePayProfilesQuerySkipSchema = z
   .optional()
   .default(0);
 
+/**
+ * Limit
+ */
 export const hrListEmployeePayProfilesQueryLimitSchema = z
   .int()
   .min(1)
@@ -26,33 +35,48 @@ export const hrListEmployeePayProfilesQueryLimitSchema = z
   .optional()
   .default(200);
 
+/**
+ * EmployeePayProfilesPublic
+ */
 export const hrListEmployeePayProfilesStatus200Schema =
   employeePayProfilesPublicSchema;
 
-export const hrListEmployeePayProfilesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeePayProfilesStatus400Schema = apiErrorSchema;
 
-export const hrListEmployeePayProfilesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeePayProfilesStatus401Schema = apiErrorSchema;
 
-export const hrListEmployeePayProfilesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeePayProfilesStatus403Schema = apiErrorSchema;
 
-export const hrListEmployeePayProfilesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeePayProfilesStatus404Schema = apiErrorSchema;
 
-export const hrListEmployeePayProfilesStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListEmployeePayProfilesStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListEmployeePayProfilesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListEmployeePayProfilesResponseSchema =
   hrListEmployeePayProfilesStatus200Schema;
@@ -67,7 +91,7 @@ export const hrListEmployeePayProfilesErrorSchema = z.union([
 ]);
 
 export const hrListEmployeePayProfilesQuerySchema = z.object({
-  organisation_id: z.union([z.string().max(100), z.null()]).optional(),
-  skip: z.int().min(0).max(100000).optional().default(0),
-  limit: z.int().min(1).max(500).optional().default(200),
+  organisation_id: hrListEmployeePayProfilesQueryOrganisationIdSchema,
+  skip: hrListEmployeePayProfilesQuerySkipSchema,
+  limit: hrListEmployeePayProfilesQueryLimitSchema,
 });

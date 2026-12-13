@@ -7,7 +7,6 @@ import type { OpsLogEntryPublic } from "./OpsLogEntryPublic.js";
 
 /**
  * @description Newest first. Pass ``next_cursor`` back as ``cursor`` for the next page.
- * @type object
  */
 export type OpsLogEntryPage = {
   data: OpsLogEntryPublic[];

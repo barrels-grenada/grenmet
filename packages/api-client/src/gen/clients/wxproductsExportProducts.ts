@@ -4,35 +4,66 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WxproductsExportProductsOptions,
-  WxproductsExportProductsResponses,
-} from "../models/WxproductsExportProducts.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ExportFormat } from "../models/ExportFormat.js";
+
+type WxproductsExportProductsResponses = {
+  "200":
+    | {
+        contentType: "application/json";
+        data: unknown[];
+      }
+    | {
+        contentType: "text/csv";
+        data: string;
+      };
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "413": AuthoringError;
+  "422": AuthoringError;
+  "429": ApiError | ErrorMessage;
+  "503": AuthoringError;
+};
 
 /**
+ * `GET /api/v1/wxproducts/export`
  * @description Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.products.export`. Each export writes an audit entry when it starts.
  * @summary Export published weather products
- * {@link /api/v1/wxproducts/export}
  */
 export function wxproductsExportProducts<ThrowOnError extends boolean = true>(
-  options: Options<WxproductsExportProductsOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        start: string;
+        end: string;
+        format?: ExportFormat;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<WxproductsExportProductsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WxproductsExportProductsResponses, ThrowOnError>
+  >(
+    apiClient<WxproductsExportProductsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/wxproducts/export",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
-      responseType: { "application/json": "json", "text/csv": "text" },
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsExportProductsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

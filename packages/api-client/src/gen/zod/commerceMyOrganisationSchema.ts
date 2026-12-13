@@ -6,12 +6,21 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
-export const commerceMyOrganisationSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    role: membershipRoleSchema,
-  })
-  .describe(
-    "An organisation the caller belongs to and may use commerce in (the picker)."
-  );
+/**
+ * CommerceMyOrganisation
+ * An organisation the caller belongs to and may use commerce in (the picker).
+ */
+export const commerceMyOrganisationSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Name
+   */
+  name: z.string(),
+  /**
+   * MembershipRole
+   */
+  role: membershipRoleSchema,
+});

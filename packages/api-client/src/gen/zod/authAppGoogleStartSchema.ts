@@ -10,29 +10,45 @@ import { googleStartPublicSchema } from "./googleStartPublicSchema.js";
 import { googleStartSchema } from "./googleStartSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * App
+ */
 export const authAppGoogleStartPathAppSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,30}$/);
 
+/**
+ * GoogleStartPublic
+ */
 export const authAppGoogleStartStatus200Schema = googleStartPublicSchema;
 
-export const authAppGoogleStartStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleStartStatus400Schema = apiErrorSchema;
 
-export const authAppGoogleStartStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleStartStatus403Schema = apiErrorSchema;
 
-export const authAppGoogleStartStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authAppGoogleStartStatus404Schema = apiErrorSchema;
 
-export const authAppGoogleStartStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const authAppGoogleStartStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Authappgooglestart
+ */
 export const authAppGoogleStartStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -52,8 +68,11 @@ export const authAppGoogleStartErrorSchema = z.union([
   authAppGoogleStartStatus503Schema,
 ]);
 
+/**
+ * GoogleStart
+ */
 export const authAppGoogleStartBodySchema = googleStartSchema;
 
 export const authAppGoogleStartPathSchema = z.object({
-  app: z.string().regex(/^[a-z][a-z0-9-]{1,30}$/),
+  app: authAppGoogleStartPathAppSchema,
 });

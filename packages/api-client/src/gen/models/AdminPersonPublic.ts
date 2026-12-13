@@ -9,13 +9,10 @@ import type { AdminPersonOrganisation } from "./AdminPersonOrganisation.js";
 /**
  * @description One person row for the admin people screen. Contains no secrets, password
  * hashes, phone numbers or authenticator data.
- * @type object
  */
 export type AdminPersonPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   full_name: string;
@@ -25,9 +22,7 @@ export type AdminPersonPublic = {
   organisations?: AdminPersonOrganisation[];
   role_names?: string[];
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   last_login_at?: string | null;

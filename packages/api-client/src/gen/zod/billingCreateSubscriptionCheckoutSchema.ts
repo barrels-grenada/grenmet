@@ -8,19 +8,30 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * CheckoutSessionPublic
+ */
 export const billingCreateSubscriptionCheckoutStatus201Schema =
   checkoutSessionPublicSchema;
 
-export const billingCreateSubscriptionCheckoutStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateSubscriptionCheckoutStatus401Schema = apiErrorSchema;
 
-export const billingCreateSubscriptionCheckoutStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const billingCreateSubscriptionCheckoutStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const billingCreateSubscriptionCheckoutStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const billingCreateSubscriptionCheckoutStatus502Schema = z.unknown();
 

@@ -4,30 +4,53 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthRenamePasskeyOptions,
-  AuthRenamePasskeyResponses,
-} from "../models/AuthRenamePasskey.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { PasskeyPublic } from "../models/PasskeyPublic.js";
+import type { PasskeyRename } from "../models/PasskeyRename.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthRenamePasskeyResponses = {
+  "200": PasskeyPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PATCH /api/v1/auth/passkeys/{passkey_id}`
  * @description Needs only the session. Someone else's passkey is 404.
  * @summary Rename a passkey
- * {@link /api/v1/auth/passkeys/:passkey_id}
  */
 export function authRenamePasskey<ThrowOnError extends boolean = true>(
-  options: Options<AuthRenamePasskeyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: PasskeyRename;
+      path: {
+        passkey_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthRenamePasskeyResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthRenamePasskeyResponses, ThrowOnError>>(
+    apiClient<AuthRenamePasskeyResponses, ThrowOnError>({
       method: "PATCH",
       url: "/api/v1/auth/passkeys/{passkey_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthRenamePasskeyResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

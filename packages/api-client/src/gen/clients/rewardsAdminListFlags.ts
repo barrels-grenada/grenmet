@@ -4,29 +4,52 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsAdminListFlagsOptions,
-  RewardsAdminListFlagsResponses,
-} from "../models/RewardsAdminListFlags.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { FlagPublic } from "../models/FlagPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsAdminListFlagsResponses = {
+  "200": FlagPublic[];
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/admin/flags`
  * @description Open suspicious-activity flags, newest first.
  * @summary List accounts flagged for review
- * {@link /api/v1/rewards/admin/flags}
  */
 export function rewardsAdminListFlags<ThrowOnError extends boolean = true>(
-  options: Options<RewardsAdminListFlagsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        include_resolved?: boolean;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<RewardsAdminListFlagsResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsAdminListFlagsResponses, ThrowOnError>
+  >(
+    apiClient<RewardsAdminListFlagsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/admin/flags",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<RewardsAdminListFlagsResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

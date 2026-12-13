@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * TillOpen
+ */
 export const tillOpenSchema = z.object({
+  /**
+   * Opening Float Minor
+   */
   opening_float_minor: z.int().min(0).max(100000000),
 });

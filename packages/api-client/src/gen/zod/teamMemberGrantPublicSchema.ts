@@ -6,16 +6,36 @@
 import * as z from "zod";
 import { grantInactiveReasonSchema } from "./grantInactiveReasonSchema.js";
 
-export const teamMemberGrantPublicSchema = z
-  .object({
-    id: z.string(),
-    role_key: z.string(),
-    granted_by_name: z.union([z.string(), z.null()]).optional(),
-    granted_at: z.iso.datetime(),
-    expires_at: z.union([z.iso.datetime(), z.null()]).optional(),
-    active: z.boolean().optional().default(true),
-    inactive_reason: z.union([grantInactiveReasonSchema, z.null()]).optional(),
-  })
-  .describe(
-    "A live role on the roster. Only products the caller manages are listed."
-  );
+/**
+ * TeamMemberGrantPublic
+ * A live role on the roster. Only products the caller manages are listed.
+ */
+export const teamMemberGrantPublicSchema = z.object({
+  /**
+   * Id
+   */
+  id: z.string(),
+  /**
+   * Role Key
+   */
+  role_key: z.string(),
+  /**
+   * Granted By Name
+   */
+  granted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Granted At
+   */
+  granted_at: z.iso.datetime(),
+  /**
+   * Expires At
+   */
+  expires_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Active
+   */
+  active: z.boolean().optional().default(true),
+  inactive_reason: z
+    .union([grantInactiveReasonSchema, z.null().nullable()])
+    .optional(),
+});

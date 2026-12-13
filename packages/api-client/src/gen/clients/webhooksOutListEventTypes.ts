@@ -4,33 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutListEventTypesOptions,
-  WebhooksOutListEventTypesResponses,
-} from "../models/WebhooksOutListEventTypes.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+import type { WebhookEventTypeList } from "../models/WebhookEventTypeList.js";
+
+type WebhooksOutListEventTypesResponses = {
+  "200": WebhookEventTypeList;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/webhooks-out/org/event-types`
  * @description Every event an endpoint can subscribe to, with its data schema.
  * @summary List webhook event types
- * {@link /api/v1/webhooks-out/org/event-types}
  */
 export function webhooksOutListEventTypes<ThrowOnError extends boolean = true>(
-  options: Options<WebhooksOutListEventTypesOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<WebhooksOutListEventTypesResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutListEventTypesResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutListEventTypesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/webhooks-out/org/event-types",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WebhooksOutListEventTypesResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

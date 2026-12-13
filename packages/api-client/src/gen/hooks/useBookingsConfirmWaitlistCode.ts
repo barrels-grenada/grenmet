@@ -11,15 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsConfirmWaitlistCode } from "../clients/bookingsConfirmWaitlistCode.js";
-import type {
-  BookingsConfirmWaitlistCodeOptions,
-  BookingsConfirmWaitlistCodeStatus200,
-  BookingsConfirmWaitlistCodeStatus400,
-  BookingsConfirmWaitlistCodeStatus404,
-  BookingsConfirmWaitlistCodeStatus422,
-  BookingsConfirmWaitlistCodeStatus429,
-  BookingsConfirmWaitlistCodeStatus503,
-} from "../models/BookingsConfirmWaitlistCode.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistCodeConfirm } from "../models/BookingWaitlistCodeConfirm.js";
+import type { BookingWaitlistProof } from "../models/BookingWaitlistProof.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsConfirmWaitlistCodeStatus429 = ApiError | ErrorMessage;
+
+type BookingsConfirmWaitlistCodeOptions = {
+  body: BookingWaitlistCodeConfirm;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const bookingsConfirmWaitlistCodeMutationKey = () =>
   [
@@ -28,18 +35,21 @@ export const bookingsConfirmWaitlistCodeMutationKey = () =>
 
 export function bookingsConfirmWaitlistCodeMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsConfirmWaitlistCodeMutationKey();
   return mutationOptions<
-    BookingsConfirmWaitlistCodeStatus200,
+    BookingWaitlistProof,
     ResponseErrorConfig<
-      | BookingsConfirmWaitlistCodeStatus400
-      | BookingsConfirmWaitlistCodeStatus404
-      | BookingsConfirmWaitlistCodeStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsConfirmWaitlistCodeStatus429
-      | BookingsConfirmWaitlistCodeStatus503
+      | unknown
     >,
     BookingsConfirmWaitlistCodeOptions,
     TContext
@@ -57,26 +67,35 @@ export function bookingsConfirmWaitlistCodeMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/public/{slug}/waitlist/email-code/confirm`
  * @description Checks the code from `waitlist/email-code`. A correct code is single use and returns a proof to send as `email_proof` when joining, valid 15 minutes. A wrong or expired code is 400; five wrong answers lock the email for 15 minutes.
  * @summary Exchange the waitlist code for a proof
- * {@link /api/v1/bookings/public/:slug/waitlist/email-code/confirm}
  */
 export function useBookingsConfirmWaitlistCode<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsConfirmWaitlistCodeStatus200,
+      BookingWaitlistProof,
       ResponseErrorConfig<
-        | BookingsConfirmWaitlistCodeStatus400
-        | BookingsConfirmWaitlistCodeStatus404
-        | BookingsConfirmWaitlistCodeStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | BookingsConfirmWaitlistCodeStatus429
-        | BookingsConfirmWaitlistCodeStatus503
+        | unknown
       >,
       BookingsConfirmWaitlistCodeOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -88,26 +107,26 @@ export function useBookingsConfirmWaitlistCode<TContext>(
   const baseOptions = bookingsConfirmWaitlistCodeMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsConfirmWaitlistCodeStatus200,
+    BookingWaitlistProof,
     ResponseErrorConfig<
-      | BookingsConfirmWaitlistCodeStatus400
-      | BookingsConfirmWaitlistCodeStatus404
-      | BookingsConfirmWaitlistCodeStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsConfirmWaitlistCodeStatus429
-      | BookingsConfirmWaitlistCodeStatus503
+      | unknown
     >,
     BookingsConfirmWaitlistCodeOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsConfirmWaitlistCodeStatus200,
+    BookingWaitlistProof,
     ResponseErrorConfig<
-      | BookingsConfirmWaitlistCodeStatus400
-      | BookingsConfirmWaitlistCodeStatus404
-      | BookingsConfirmWaitlistCodeStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsConfirmWaitlistCodeStatus429
-      | BookingsConfirmWaitlistCodeStatus503
+      | unknown
     >,
     BookingsConfirmWaitlistCodeOptions,
     TContext
@@ -119,13 +138,13 @@ export function useBookingsConfirmWaitlistCode<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsConfirmWaitlistCodeStatus200,
+    BookingWaitlistProof,
     ResponseErrorConfig<
-      | BookingsConfirmWaitlistCodeStatus400
-      | BookingsConfirmWaitlistCodeStatus404
-      | BookingsConfirmWaitlistCodeStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | BookingsConfirmWaitlistCodeStatus429
-      | BookingsConfirmWaitlistCodeStatus503
+      | unknown
     >,
     BookingsConfirmWaitlistCodeOptions,
     TContext

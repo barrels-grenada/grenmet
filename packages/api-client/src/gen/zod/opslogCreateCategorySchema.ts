@@ -9,41 +9,60 @@ import { opsLogCategoryCreateSchema } from "./opsLogCategoryCreateSchema.js";
 import { opsLogCategoryPublicSchema } from "./opsLogCategoryPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Log Id
+ */
 export const opslogCreateCategoryPathLogIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opslogCreateCategoryHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * OpsLogCategoryPublic
+ */
 export const opslogCreateCategoryStatus201Schema = opsLogCategoryPublicSchema;
 
-export const opslogCreateCategoryStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCategoryStatus400Schema = apiErrorSchema;
 
-export const opslogCreateCategoryStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCategoryStatus401Schema = apiErrorSchema;
 
-export const opslogCreateCategoryStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCategoryStatus403Schema = apiErrorSchema;
 
-export const opslogCreateCategoryStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCategoryStatus404Schema = apiErrorSchema;
 
-export const opslogCreateCategoryStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opslogCreateCategoryStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const opslogCreateCategoryStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const opslogCreateCategoryResponseSchema =
   opslogCreateCategoryStatus201Schema;
@@ -57,17 +76,16 @@ export const opslogCreateCategoryErrorSchema = z.union([
   opslogCreateCategoryStatus422Schema,
 ]);
 
+/**
+ * OpsLogCategoryCreate
+ */
 export const opslogCreateCategoryBodySchema = opsLogCategoryCreateSchema;
 
 export const opslogCreateCategoryPathSchema = z.object({
-  log_id: z.string(),
+  log_id: opslogCreateCategoryPathLogIdSchema,
 });
 
 export const opslogCreateCategoryHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    opslogCreateCategoryHeaderXBarrelsOrganisationSchema,
 });

@@ -11,39 +11,47 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { rewardsOrgListVenues } from "../clients/rewardsOrgListVenues.js";
-import type {
-  RewardsOrgListVenuesOptions,
-  RewardsOrgListVenuesStatus200,
-  RewardsOrgListVenuesStatus400,
-  RewardsOrgListVenuesStatus401,
-  RewardsOrgListVenuesStatus403,
-  RewardsOrgListVenuesStatus404,
-  RewardsOrgListVenuesStatus422,
-} from "../models/RewardsOrgListVenues.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsVenuePublic } from "../models/RewardsVenuePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const rewardsOrgListVenuesQueryKey = () =>
-  [{ url: "/api/v1/rewards/org/venues" }] as const;
+type RewardsOrgListVenuesOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
-type RewardsOrgListVenuesQueryKey = ReturnType<
+type RewardsOrgListVenuesStatus200 = RewardsVenuePublic[];
+
+export const rewardsOrgListVenuesQueryKey = ({
+  headers,
+}: Omit<RewardsOrgListVenuesOptions, "headers"> & {
+  headers?: RewardsOrgListVenuesOptions["headers"];
+} = {}) => [{ url: "/api/v1/rewards/org/venues" }] as const;
+
+export type RewardsOrgListVenuesQueryKey = ReturnType<
   typeof rewardsOrgListVenuesQueryKey
 >;
 
 export function rewardsOrgListVenuesQueryOptions(
   { headers }: RewardsOrgListVenuesOptions = {},
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = rewardsOrgListVenuesQueryKey();
+  const queryKey = rewardsOrgListVenuesQueryKey({ headers });
   return queryOptions<
     RewardsOrgListVenuesStatus200,
     ResponseErrorConfig<
-      | RewardsOrgListVenuesStatus400
-      | RewardsOrgListVenuesStatus401
-      | RewardsOrgListVenuesStatus403
-      | RewardsOrgListVenuesStatus404
-      | RewardsOrgListVenuesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RewardsOrgListVenuesStatus200,
     typeof queryKey
@@ -61,9 +69,9 @@ export function rewardsOrgListVenuesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/rewards/org/venues`
  * @description Check-in venues of the organisation named in X-Barrels-Organisation.
  * @summary List my organisation's venues
- * {@link /api/v1/rewards/org/venues}
  */
 export function useRewardsOrgListVenues<
   TData = RewardsOrgListVenuesStatus200,
@@ -82,11 +90,7 @@ export function useRewardsOrgListVenues<
       QueryObserverOptions<
         RewardsOrgListVenuesStatus200,
         ResponseErrorConfig<
-          | RewardsOrgListVenuesStatus400
-          | RewardsOrgListVenuesStatus401
-          | RewardsOrgListVenuesStatus403
-          | RewardsOrgListVenuesStatus404
-          | RewardsOrgListVenuesStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -94,7 +98,16 @@ export function useRewardsOrgListVenues<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -103,7 +116,8 @@ export function useRewardsOrgListVenues<
   const resolvedParams = {
     headers: typeof headers === "function" ? headers() : headers,
   };
-  const queryKey = resolvedOptions?.queryKey ?? rewardsOrgListVenuesQueryKey();
+  const queryKey =
+    resolvedOptions?.queryKey ?? rewardsOrgListVenuesQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
@@ -115,15 +129,9 @@ export function useRewardsOrgListVenues<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | RewardsOrgListVenuesStatus400
-      | RewardsOrgListVenuesStatus401
-      | RewardsOrgListVenuesStatus403
-      | RewardsOrgListVenuesStatus404
-      | RewardsOrgListVenuesStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

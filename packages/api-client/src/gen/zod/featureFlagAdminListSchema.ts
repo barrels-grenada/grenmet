@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { featureFlagAdminSchema } from "./featureFlagAdminSchema.js";
 
+/**
+ * FeatureFlagAdminList
+ */
 export const featureFlagAdminListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(featureFlagAdminSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

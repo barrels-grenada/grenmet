@@ -9,7 +9,6 @@ export type CapProfileSave = {
   /**
    * @minimum 0
    * @default 0
-   * @type integer | undefined
    */
   base_version?: number;
   definition: CapProfileDefinition;

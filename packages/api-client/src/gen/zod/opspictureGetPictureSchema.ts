@@ -8,31 +8,43 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { opsPictureSchema } from "./opsPictureSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const opspictureGetPictureHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * OpsPicture
+ */
 export const opspictureGetPictureStatus200Schema = opsPictureSchema;
 
-export const opspictureGetPictureStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opspictureGetPictureStatus400Schema = apiErrorSchema;
 
-export const opspictureGetPictureStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opspictureGetPictureStatus401Schema = apiErrorSchema;
 
-export const opspictureGetPictureStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const opspictureGetPictureStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const opspictureGetPictureStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const opspictureGetPictureResponseSchema =
   opspictureGetPictureStatus200Schema;
@@ -45,10 +57,6 @@ export const opspictureGetPictureErrorSchema = z.union([
 ]);
 
 export const opspictureGetPictureHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    opspictureGetPictureHeaderXBarrelsOrganisationSchema,
 });

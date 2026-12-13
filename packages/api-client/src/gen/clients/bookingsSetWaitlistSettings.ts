@@ -4,36 +4,61 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsSetWaitlistSettingsOptions,
-  BookingsSetWaitlistSettingsResponses,
-} from "../models/BookingsSetWaitlistSettings.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingWaitlistSettings } from "../models/BookingWaitlistSettings.js";
+import type { BookingWaitlistSettingsUpdate } from "../models/BookingWaitlistSettingsUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsSetWaitlistSettingsResponses = {
+  "200": BookingWaitlistSettings;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/bookings/org/waitlist/settings`
  * @description Off by default. Off stops new joins and new mails; entries held stay and resume if it is switched on again before their date ends.
  * @summary Switch the waitlist on or off
- * {@link /api/v1/bookings/org/waitlist/settings}
  */
 export function bookingsSetWaitlistSettings<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<BookingsSetWaitlistSettingsOptions, ThrowOnError>
+  options: Options<
+    {
+      body: BookingWaitlistSettingsUpdate;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BookingsSetWaitlistSettingsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsSetWaitlistSettingsResponses, ThrowOnError>
+  >(
+    apiClient<BookingsSetWaitlistSettingsResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/bookings/org/waitlist/settings",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsSetWaitlistSettingsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

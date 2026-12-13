@@ -7,13 +7,39 @@ import * as z from "zod";
 import { workingDayHolidaySchema } from "./workingDayHolidaySchema.js";
 import { workingDaysPublicPropertiesMethodEnumSchema } from "./workingDaysPublicPropertiesMethodEnumSchema.js";
 
+/**
+ * WorkingDaysPublic
+ */
 export const workingDaysPublicSchema = z.object({
+  /**
+   * Start
+   */
   start: z.iso.date(),
+  /**
+   * End
+   */
   end: z.iso.date(),
+  /**
+   * Calendar Days
+   */
   calendar_days: z.int(),
+  /**
+   * Working Days
+   */
   working_days: z.int(),
   method: workingDaysPublicPropertiesMethodEnumSchema,
+  /**
+   * Holidays
+   */
   holidays: z.array(workingDayHolidaySchema),
+  /**
+   * Suggested Extra Days
+   */
   suggested_extra_days: z.int().optional().default(0),
-  suggested_extra_days_note: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Suggested Extra Days Note
+   */
+  suggested_extra_days_note: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
 });

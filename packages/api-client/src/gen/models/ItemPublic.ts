@@ -5,9 +5,7 @@
 
 export type ItemPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   sku: string;
@@ -17,7 +15,6 @@ export type ItemPublic = {
   is_active: boolean;
   /**
    * @description Total on hand across all store locations
-   * @type integer
    */
   on_hand: number;
 };

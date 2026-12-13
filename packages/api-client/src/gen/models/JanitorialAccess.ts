@@ -5,7 +5,6 @@
 
 /**
  * @description What the signed-in user may do; the API still enforces every rule.
- * @type object
  */
 export type JanitorialAccess = {
   canView: boolean;

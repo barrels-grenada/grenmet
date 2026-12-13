@@ -6,11 +6,29 @@
 import * as z from "zod";
 import { parishSchema } from "./parishSchema.js";
 
+/**
+ * AddressPublic
+ */
 export const addressPublicSchema = z.object({
-  line_1: z.union([z.string(), z.null()]).optional(),
-  line_2: z.union([z.string(), z.null()]).optional(),
-  city: z.union([z.string(), z.null()]).optional(),
-  parish: z.union([parishSchema, z.null()]).optional(),
-  postal_code: z.union([z.string(), z.null()]).optional(),
-  country: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Line 1
+   */
+  line_1: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Line 2
+   */
+  line_2: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * City
+   */
+  city: z.union([z.string(), z.null().nullable()]).optional(),
+  parish: z.union([parishSchema, z.null().nullable()]).optional(),
+  /**
+   * Postal Code
+   */
+  postal_code: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Country
+   */
+  country: z.union([z.string(), z.null().nullable()]).optional(),
 });

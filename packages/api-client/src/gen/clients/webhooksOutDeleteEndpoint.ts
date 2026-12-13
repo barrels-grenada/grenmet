@@ -4,33 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  WebhooksOutDeleteEndpointOptions,
-  WebhooksOutDeleteEndpointResponses,
-} from "../models/WebhooksOutDeleteEndpoint.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WebhooksOutDeleteEndpointResponses = {
+  "204": unknown;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/webhooks-out/org/endpoints/{endpoint_id}`
  * @description Removes the endpoint and its delivery history; queued events are dropped.
  * @summary Delete a webhook endpoint
- * {@link /api/v1/webhooks-out/org/endpoints/:endpoint_id}
  */
 export function webhooksOutDeleteEndpoint<ThrowOnError extends boolean = true>(
-  options: Options<WebhooksOutDeleteEndpointOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        endpoint_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<WebhooksOutDeleteEndpointResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<WebhooksOutDeleteEndpointResponses, ThrowOnError>
+  >(
+    apiClient<WebhooksOutDeleteEndpointResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/webhooks-out/org/endpoints/{endpoint_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WebhooksOutDeleteEndpointResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

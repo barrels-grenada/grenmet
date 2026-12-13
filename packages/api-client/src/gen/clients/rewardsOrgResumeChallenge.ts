@@ -4,33 +4,59 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgResumeChallengeOptions,
-  RewardsOrgResumeChallengeResponses,
-} from "../models/RewardsOrgResumeChallenge.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsChallengePublic } from "../models/RewardsChallengePublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgResumeChallengeResponses = {
+  "200": RewardsChallengePublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/rewards/org/challenges/{challenge_id}/resume`
  * @description Idempotent. Answers 404 while its feature flag is off.
  * @summary Resume a challenge
- * {@link /api/v1/rewards/org/challenges/:challenge_id/resume}
  */
 export function rewardsOrgResumeChallenge<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgResumeChallengeOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        challenge_id: string;
+      };
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<RewardsOrgResumeChallengeResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgResumeChallengeResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgResumeChallengeResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/rewards/org/challenges/{challenge_id}/resume",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOrgResumeChallengeResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

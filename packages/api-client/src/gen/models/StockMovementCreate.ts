@@ -7,26 +7,20 @@ import type { MovementKind } from "./MovementKind.js";
 
 /**
  * @description RECEIPT adds ``quantity``; ISSUE removes it; ADJUSTMENT sets the counted level.
- * @type object
  */
 export type StockMovementCreate = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   item_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   location_id: string;
   kind: MovementKind;
   /**
    * @minimum 0
    * @maximum 1000000
-   * @type integer
    */
   quantity: number;
   reason?: string | null;

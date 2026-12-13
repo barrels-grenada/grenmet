@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { incidentsCreateCategory } from "../clients/incidentsCreateCategory.js";
-import type {
-  IncidentsCreateCategoryOptions,
-  IncidentsCreateCategoryStatus201,
-  IncidentsCreateCategoryStatus400,
-  IncidentsCreateCategoryStatus401,
-  IncidentsCreateCategoryStatus403,
-  IncidentsCreateCategoryStatus404,
-  IncidentsCreateCategoryStatus409,
-  IncidentsCreateCategoryStatus422,
-} from "../models/IncidentsCreateCategory.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { IncidentCategoryCreate } from "../models/IncidentCategoryCreate.js";
+import type { IncidentCategoryPublic } from "../models/IncidentCategoryPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type IncidentsCreateCategoryOptions = {
+  body: IncidentCategoryCreate;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const incidentsCreateCategoryMutationKey = () =>
   [{ url: "/api/v1/incidents/org/categories" }] as const;
 
 export function incidentsCreateCategoryMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = incidentsCreateCategoryMutationKey();
   return mutationOptions<
-    IncidentsCreateCategoryStatus201,
+    IncidentCategoryPublic,
     ResponseErrorConfig<
-      | IncidentsCreateCategoryStatus400
-      | IncidentsCreateCategoryStatus401
-      | IncidentsCreateCategoryStatus403
-      | IncidentsCreateCategoryStatus404
-      | IncidentsCreateCategoryStatus409
-      | IncidentsCreateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateCategoryOptions,
     TContext
@@ -57,27 +63,36 @@ export function incidentsCreateCategoryMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/incidents/org/categories`
  * @description `manager_user_id` must be an active member. Names are unique per organisation, ignoring case.
  * @summary Create an incident category
- * {@link /api/v1/incidents/org/categories}
  */
 export function useIncidentsCreateCategory<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      IncidentsCreateCategoryStatus201,
+      IncidentCategoryPublic,
       ResponseErrorConfig<
-        | IncidentsCreateCategoryStatus400
-        | IncidentsCreateCategoryStatus401
-        | IncidentsCreateCategoryStatus403
-        | IncidentsCreateCategoryStatus404
-        | IncidentsCreateCategoryStatus409
-        | IncidentsCreateCategoryStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       IncidentsCreateCategoryOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useIncidentsCreateCategory<TContext>(
   const baseOptions = incidentsCreateCategoryMutationOptions(
     config
   ) as UseMutationOptions<
-    IncidentsCreateCategoryStatus201,
+    IncidentCategoryPublic,
     ResponseErrorConfig<
-      | IncidentsCreateCategoryStatus400
-      | IncidentsCreateCategoryStatus401
-      | IncidentsCreateCategoryStatus403
-      | IncidentsCreateCategoryStatus404
-      | IncidentsCreateCategoryStatus409
-      | IncidentsCreateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateCategoryOptions,
     TContext
   >;
 
   return useMutation<
-    IncidentsCreateCategoryStatus201,
+    IncidentCategoryPublic,
     ResponseErrorConfig<
-      | IncidentsCreateCategoryStatus400
-      | IncidentsCreateCategoryStatus401
-      | IncidentsCreateCategoryStatus403
-      | IncidentsCreateCategoryStatus404
-      | IncidentsCreateCategoryStatus409
-      | IncidentsCreateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateCategoryOptions,
     TContext
@@ -122,14 +137,14 @@ export function useIncidentsCreateCategory<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    IncidentsCreateCategoryStatus201,
+    IncidentCategoryPublic,
     ResponseErrorConfig<
-      | IncidentsCreateCategoryStatus400
-      | IncidentsCreateCategoryStatus401
-      | IncidentsCreateCategoryStatus403
-      | IncidentsCreateCategoryStatus404
-      | IncidentsCreateCategoryStatus409
-      | IncidentsCreateCategoryStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     IncidentsCreateCategoryOptions,
     TContext

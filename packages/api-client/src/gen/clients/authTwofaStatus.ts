@@ -4,29 +4,48 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthTwofaStatusOptions,
-  AuthTwofaStatusResponses,
-} from "../models/AuthTwofaStatus.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TwoFactorStatusPublic } from "../models/TwoFactorStatusPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthTwofaStatusResponses = {
+  "200": TwoFactorStatusPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/auth/users/me/security/2fa`
  * @description Returns whether two-factor authentication is enabled for the current account.
  * @summary Get 2FA status
- * {@link /api/v1/auth/users/me/security/2fa}
  */
 export function authTwofaStatus<ThrowOnError extends boolean = true>(
-  options: Options<AuthTwofaStatusOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<AuthTwofaStatusResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthTwofaStatusResponses, ThrowOnError>>(
+    apiClient<AuthTwofaStatusResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/auth/users/me/security/2fa",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthTwofaStatusResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

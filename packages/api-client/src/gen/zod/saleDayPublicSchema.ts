@@ -6,18 +6,47 @@
 import * as z from "zod";
 import { salePublicSchema } from "./salePublicSchema.js";
 
-export const saleDayPublicSchema = z
-  .object({
-    date: z.iso.date(),
-    sale_count: z.int(),
-    void_count: z.int(),
-    total_minor: z.int(),
-    vat_minor: z.int(),
-    data: z.array(salePublicSchema),
-    count: z.int(),
-    page: z.int(),
-    size: z.int(),
-  })
-  .describe(
-    "One Grenada calendar day of sales: a page of receipts and the day's totals.\n\n``total_minor`` is the net takings of the whole day (voids subtract), not of\nthe page."
-  );
+/**
+ * SaleDayPublic
+ * One Grenada calendar day of sales: a page of receipts and the day's totals.
+ * ``total_minor`` is the net takings of the whole day (voids subtract), not of
+ * the page.
+ */
+export const saleDayPublicSchema = z.object({
+  /**
+   * Date
+   */
+  date: z.iso.date(),
+  /**
+   * Sale Count
+   */
+  sale_count: z.int(),
+  /**
+   * Void Count
+   */
+  void_count: z.int(),
+  /**
+   * Total Minor
+   */
+  total_minor: z.int(),
+  /**
+   * Vat Minor
+   */
+  vat_minor: z.int(),
+  /**
+   * Data
+   */
+  data: z.array(salePublicSchema),
+  /**
+   * Count
+   */
+  count: z.int(),
+  /**
+   * Page
+   */
+  page: z.int(),
+  /**
+   * Size
+   */
+  size: z.int(),
+});

@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { membershipRoleSchema } from "./membershipRoleSchema.js";
 
+/**
+ * InvitationCreate
+ */
 export const invitationCreateSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * MembershipRole
+   */
   role: membershipRoleSchema.optional().default("member"),
 });

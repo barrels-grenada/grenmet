@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * PhotoLink
+ */
 export const photoLinkSchema = z.object({
+  /**
+   * Url
+   */
   url: z.string(),
+  /**
+   * Expiresin
+   */
   expiresIn: z.int(),
 });

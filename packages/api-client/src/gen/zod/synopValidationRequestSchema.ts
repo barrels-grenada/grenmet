@@ -6,12 +6,18 @@
 import * as z from "zod";
 import { synopWorkbookSchema } from "./synopWorkbookSchema.js";
 
+/**
+ * SynopValidationRequest
+ */
 export const synopValidationRequestSchema = z.object({
-  workbook: synopWorkbookSchema.describe(
-    "Structured FM-12 workbook values before TAC/BUFR encoding."
-  ),
-  observed_at: z
-    .union([z.iso.datetime(), z.null()])
-    .optional()
-    .describe("When given, the keyed day and hour must match this UTC time."),
+  /**
+   * SynopWorkbook
+   * Structured FM-12 workbook values before TAC/BUFR encoding.
+   */
+  workbook: synopWorkbookSchema,
+  /**
+   * Observed At
+   * When given, the keyed day and hour must match this UTC time.
+   */
+  observed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

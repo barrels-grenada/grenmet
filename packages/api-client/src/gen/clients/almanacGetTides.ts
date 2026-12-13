@@ -4,28 +4,43 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AlmanacGetTidesOptions,
-  AlmanacGetTidesResponses,
-} from "../models/AlmanacGetTides.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { TidesResponse } from "../models/TidesResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AlmanacGetTidesResponses = {
+  "200": TidesResponse;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/almanac/public/tides`
  * @description Public. Predicted high and low water times (UTC with Grenada local times) and heights in metres relative to provisional MLLW. PREDICTED, PROVISIONAL AND NOT FOR NAVIGATION: every response carries that note. Maximum range 366 days.
  * @summary Predicted high and low tides for a Grenada station
- * {@link /api/v1/almanac/public/tides}
  */
 export function almanacGetTides<ThrowOnError extends boolean = true>(
-  options: Options<AlmanacGetTidesOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        station: "pric";
+        from: string;
+        to: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AlmanacGetTidesResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AlmanacGetTidesResponses, ThrowOnError>>(
+    apiClient<AlmanacGetTidesResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/almanac/public/tides",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AlmanacGetTidesResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

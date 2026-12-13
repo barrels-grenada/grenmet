@@ -8,6 +8,9 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { clockPunchesPublicSchema } from "./clockPunchesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Limit
+ */
 export const hrListPendingClockPunchesQueryLimitSchema = z
   .int()
   .min(1)
@@ -15,6 +18,9 @@ export const hrListPendingClockPunchesQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * Offset
+ */
 export const hrListPendingClockPunchesQueryOffsetSchema = z
   .int()
   .min(0)
@@ -22,21 +28,30 @@ export const hrListPendingClockPunchesQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * ClockPunchesPublic
+ */
 export const hrListPendingClockPunchesStatus200Schema =
   clockPunchesPublicSchema;
 
-export const hrListPendingClockPunchesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPendingClockPunchesStatus401Schema = apiErrorSchema;
 
-export const hrListPendingClockPunchesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListPendingClockPunchesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListPendingClockPunchesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListPendingClockPunchesResponseSchema =
   hrListPendingClockPunchesStatus200Schema;
@@ -48,6 +63,6 @@ export const hrListPendingClockPunchesErrorSchema = z.union([
 ]);
 
 export const hrListPendingClockPunchesQuerySchema = z.object({
-  limit: z.int().min(1).max(200).optional().default(50),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  limit: hrListPendingClockPunchesQueryLimitSchema,
+  offset: hrListPendingClockPunchesQueryOffsetSchema,
 });

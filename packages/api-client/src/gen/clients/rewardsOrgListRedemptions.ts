@@ -4,33 +4,60 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  RewardsOrgListRedemptionsOptions,
-  RewardsOrgListRedemptionsResponses,
-} from "../models/RewardsOrgListRedemptions.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RewardsOrgEntryListPublic } from "../models/RewardsOrgEntryListPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsOrgListRedemptionsResponses = {
+  "200": RewardsOrgEntryListPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/rewards/org/redemptions`
  * @description Pending and confirmed redemptions of the organisation's programmes.
  * @summary List my organisation's redemptions
- * {@link /api/v1/rewards/org/redemptions}
  */
 export function rewardsOrgListRedemptions<ThrowOnError extends boolean = true>(
-  options: Options<RewardsOrgListRedemptionsOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: {
+        program_id?: string | null;
+        page?: number;
+        size?: number;
+      };
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<RewardsOrgListRedemptionsResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<RewardsOrgListRedemptionsResponses, ThrowOnError>
+  >(
+    apiClient<RewardsOrgListRedemptionsResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/rewards/org/redemptions",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<RewardsOrgListRedemptionsResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

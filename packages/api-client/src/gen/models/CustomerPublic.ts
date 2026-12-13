@@ -5,9 +5,7 @@
 
 export type CustomerPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   organisation_id: string;
@@ -15,9 +13,7 @@ export type CustomerPublic = {
   billing_email: string;
   address: string | null;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

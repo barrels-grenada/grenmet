@@ -11,16 +11,22 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { bookingsRecordManualDeposit } from "../clients/bookingsRecordManualDeposit.js";
-import type {
-  BookingsRecordManualDepositOptions,
-  BookingsRecordManualDepositStatus200,
-  BookingsRecordManualDepositStatus400,
-  BookingsRecordManualDepositStatus401,
-  BookingsRecordManualDepositStatus403,
-  BookingsRecordManualDepositStatus404,
-  BookingsRecordManualDepositStatus409,
-  BookingsRecordManualDepositStatus422,
-} from "../models/BookingsRecordManualDeposit.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingManualDepositCreate } from "../models/BookingManualDepositCreate.js";
+import type { BookingStudioDetail } from "../models/BookingStudioDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRecordManualDepositOptions = {
+  body: BookingManualDepositCreate;
+  path: {
+    booking_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
+  };
+};
 
 export const bookingsRecordManualDepositMutationKey = () =>
   [
@@ -29,19 +35,22 @@ export const bookingsRecordManualDepositMutationKey = () =>
 
 export function bookingsRecordManualDepositMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = bookingsRecordManualDepositMutationKey();
   return mutationOptions<
-    BookingsRecordManualDepositStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsRecordManualDepositStatus400
-      | BookingsRecordManualDepositStatus401
-      | BookingsRecordManualDepositStatus403
-      | BookingsRecordManualDepositStatus404
-      | BookingsRecordManualDepositStatus409
-      | BookingsRecordManualDepositStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRecordManualDepositOptions,
     TContext
@@ -60,27 +69,36 @@ export function bookingsRecordManualDepositMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/bookings/org/bookings/{booking_id}/manual-deposit`
  * @description Owner or admin records a deposit paid in cash, by bank transfer or by cheque. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking's deposit is captured through the payments manual rail, so `deposit_captured_minor` in the detail shows it and a `pending_payment` booking is confirmed. 409 when the booking has no deposit, is closed, its deposit is already paid, or an online payment is still open. Needs the `payments` entitlement too. API keys are not accepted.
  * @summary Record a deposit taken outside Stripe
- * {@link /api/v1/bookings/org/bookings/:booking_id/manual-deposit}
  */
 export function useBookingsRecordManualDeposit<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      BookingsRecordManualDepositStatus200,
+      BookingStudioDetail,
       ResponseErrorConfig<
-        | BookingsRecordManualDepositStatus400
-        | BookingsRecordManualDepositStatus401
-        | BookingsRecordManualDepositStatus403
-        | BookingsRecordManualDepositStatus404
-        | BookingsRecordManualDepositStatus409
-        | BookingsRecordManualDepositStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       BookingsRecordManualDepositOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,28 +110,28 @@ export function useBookingsRecordManualDeposit<TContext>(
   const baseOptions = bookingsRecordManualDepositMutationOptions(
     config
   ) as UseMutationOptions<
-    BookingsRecordManualDepositStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsRecordManualDepositStatus400
-      | BookingsRecordManualDepositStatus401
-      | BookingsRecordManualDepositStatus403
-      | BookingsRecordManualDepositStatus404
-      | BookingsRecordManualDepositStatus409
-      | BookingsRecordManualDepositStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRecordManualDepositOptions,
     TContext
   >;
 
   return useMutation<
-    BookingsRecordManualDepositStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsRecordManualDepositStatus400
-      | BookingsRecordManualDepositStatus401
-      | BookingsRecordManualDepositStatus403
-      | BookingsRecordManualDepositStatus404
-      | BookingsRecordManualDepositStatus409
-      | BookingsRecordManualDepositStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRecordManualDepositOptions,
     TContext
@@ -125,14 +143,14 @@ export function useBookingsRecordManualDeposit<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    BookingsRecordManualDepositStatus200,
+    BookingStudioDetail,
     ResponseErrorConfig<
-      | BookingsRecordManualDepositStatus400
-      | BookingsRecordManualDepositStatus401
-      | BookingsRecordManualDepositStatus403
-      | BookingsRecordManualDepositStatus404
-      | BookingsRecordManualDepositStatus409
-      | BookingsRecordManualDepositStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     BookingsRecordManualDepositOptions,
     TContext

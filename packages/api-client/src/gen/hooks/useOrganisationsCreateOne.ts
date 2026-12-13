@@ -11,31 +11,34 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { organisationsCreateOne } from "../clients/organisationsCreateOne.js";
-import type {
-  OrganisationsCreateOneOptions,
-  OrganisationsCreateOneStatus201,
-  OrganisationsCreateOneStatus401,
-  OrganisationsCreateOneStatus403,
-  OrganisationsCreateOneStatus409,
-  OrganisationsCreateOneStatus422,
-} from "../models/OrganisationsCreateOne.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { OrganisationAdminDetail } from "../models/OrganisationAdminDetail.js";
+import type { PlatformOrganisationCreate } from "../models/PlatformOrganisationCreate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsCreateOneOptions = {
+  body: PlatformOrganisationCreate;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const organisationsCreateOneMutationKey = () =>
   [{ url: "/api/v1/organisations" }] as const;
 
 export function organisationsCreateOneMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = organisationsCreateOneMutationKey();
   return mutationOptions<
-    OrganisationsCreateOneStatus201,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsCreateOneStatus401
-      | OrganisationsCreateOneStatus403
-      | OrganisationsCreateOneStatus409
-      | OrganisationsCreateOneStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateOneOptions,
     TContext
@@ -52,25 +55,31 @@ export function organisationsCreateOneMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/organisations`
  * @description Superuser only. Creates an organisation of kind barrels, client or business with an immutable org_<hex> id. The slug is derived from the name unless given; 409 when a given slug is taken.
  * @summary Create an organisation
- * {@link /api/v1/organisations}
  */
 export function useOrganisationsCreateOne<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      OrganisationsCreateOneStatus201,
+      OrganisationAdminDetail,
       ResponseErrorConfig<
-        | OrganisationsCreateOneStatus401
-        | OrganisationsCreateOneStatus403
-        | OrganisationsCreateOneStatus409
-        | OrganisationsCreateOneStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       OrganisationsCreateOneOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,24 +91,18 @@ export function useOrganisationsCreateOne<TContext>(
   const baseOptions = organisationsCreateOneMutationOptions(
     config
   ) as UseMutationOptions<
-    OrganisationsCreateOneStatus201,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsCreateOneStatus401
-      | OrganisationsCreateOneStatus403
-      | OrganisationsCreateOneStatus409
-      | OrganisationsCreateOneStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateOneOptions,
     TContext
   >;
 
   return useMutation<
-    OrganisationsCreateOneStatus201,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsCreateOneStatus401
-      | OrganisationsCreateOneStatus403
-      | OrganisationsCreateOneStatus409
-      | OrganisationsCreateOneStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateOneOptions,
     TContext
@@ -111,12 +114,9 @@ export function useOrganisationsCreateOne<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    OrganisationsCreateOneStatus201,
+    OrganisationAdminDetail,
     ResponseErrorConfig<
-      | OrganisationsCreateOneStatus401
-      | OrganisationsCreateOneStatus403
-      | OrganisationsCreateOneStatus409
-      | OrganisationsCreateOneStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsCreateOneOptions,
     TContext

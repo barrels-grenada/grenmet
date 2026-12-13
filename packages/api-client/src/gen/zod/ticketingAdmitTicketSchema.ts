@@ -10,21 +10,33 @@ import { ticketingScanRequestSchema } from "./ticketingScanRequestSchema.js";
 import { ticketingScanResultSchema } from "./ticketingScanResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * TicketingScanResult
+ */
 export const ticketingAdmitTicketStatus200Schema = ticketingScanResultSchema;
 
-export const ticketingAdmitTicketStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingAdmitTicketStatus401Schema = apiErrorSchema;
 
-export const ticketingAdmitTicketStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const ticketingAdmitTicketStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const ticketingAdmitTicketStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * Response 429 Ticketingadmitticket
+ */
 export const ticketingAdmitTicketStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -40,4 +52,7 @@ export const ticketingAdmitTicketErrorSchema = z.union([
   ticketingAdmitTicketStatus429Schema,
 ]);
 
+/**
+ * TicketingScanRequest
+ */
 export const ticketingAdmitTicketBodySchema = ticketingScanRequestSchema;

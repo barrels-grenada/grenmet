@@ -6,7 +6,16 @@
 import * as z from "zod";
 import { deliveryAdminSchema } from "./deliveryAdminSchema.js";
 
+/**
+ * DeliveryAdminList
+ */
 export const deliveryAdminListSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(deliveryAdminSchema),
+  /**
+   * Count
+   */
   count: z.int(),
 });

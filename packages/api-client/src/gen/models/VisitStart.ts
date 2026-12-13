@@ -6,7 +6,6 @@
 export type VisitStart = {
   /**
    * @maxLength 100
-   * @type string
    */
   qrToken: string;
   idempotencyKey?: string | null;

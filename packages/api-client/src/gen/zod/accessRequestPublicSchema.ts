@@ -5,13 +5,40 @@
 
 import * as z from "zod";
 
+/**
+ * AccessRequestPublic
+ */
 export const accessRequestPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Organisation Id
+   */
   organisation_id: z.string(),
+  /**
+   * Organisation Name
+   */
   organisation_name: z.string(),
+  /**
+   * Status
+   */
   status: z.string(),
-  note: z.union([z.string(), z.null()]),
-  decision_note: z.union([z.string(), z.null()]),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Decision Note
+   */
+  decision_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
-  decided_at: z.union([z.iso.datetime(), z.null()]),
+  /**
+   * Decided At
+   */
+  decided_at: z.union([z.iso.datetime(), z.null().nullable()]),
 });

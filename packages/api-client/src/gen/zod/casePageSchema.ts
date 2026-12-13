@@ -6,10 +6,28 @@
 import * as z from "zod";
 import { casePublicSchema } from "./casePublicSchema.js";
 
+/**
+ * CasePage
+ */
 export const casePageSchema = z.object({
+  /**
+   * Data
+   */
   data: z.array(casePublicSchema),
+  /**
+   * Count
+   */
   count: z.int(),
+  /**
+   * Page
+   */
   page: z.int(),
+  /**
+   * Size
+   */
   size: z.int(),
+  /**
+   * Total Pages
+   */
   total_pages: z.int(),
 });

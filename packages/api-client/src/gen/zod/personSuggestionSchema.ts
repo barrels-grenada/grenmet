@@ -6,9 +6,24 @@
 import * as z from "zod";
 import { myProfilePropertiesIntentsItemsEnumSchema } from "./myProfilePropertiesIntentsItemsEnumSchema.js";
 
+/**
+ * PersonSuggestion
+ */
 export const personSuggestionSchema = z.object({
+  /**
+   * Handle
+   */
   handle: z.string(),
+  /**
+   * Display Name
+   */
   display_name: z.string(),
+  /**
+   * Headline
+   */
   headline: z.string(),
+  /**
+   * Intents
+   */
   intents: z.array(myProfilePropertiesIntentsItemsEnumSchema),
 });

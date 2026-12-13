@@ -8,7 +8,6 @@ import type { BookingWaitlistEntry } from "./BookingWaitlistEntry.js";
 export type BookingWaitlistList = {
   /**
    * @description Whether the business takes waitlist requests.
-   * @type boolean
    */
   enabled: boolean;
   entries: BookingWaitlistEntry[];

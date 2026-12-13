@@ -6,33 +6,34 @@
 import * as z from "zod";
 import { bookingPublicDetailSchema } from "./bookingPublicDetailSchema.js";
 
-export const bookingPublicReceiptSchema = z
-  .object({
-    booking: bookingPublicDetailSchema.describe(
-      "A booking as its customer sees it."
-    ),
-    manage_token: z
-      .string()
-      .describe(
-        "Secret for the manage, cancel, reschedule and ICS endpoints, given once. For a booking with a reference it reads `<REFERENCE>-<secret>` (such as `BBB-1001-` and 22 characters); the reference alone opens nothing."
-      ),
-    manage_url: z
-      .union([z.string(), z.null()])
-      .describe("The business's own manage page, when it configured one."),
-    payment_required: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe(
-        "True when the booking holds the slot but waits for a payment (a deposit or the full price; `status` is `pending_payment`). It is cancelled and the slot released if it is not paid in time. False for a request paid after the business accepts (`booking.pay_after_acceptance`)."
-      ),
-    checkout_url: z
-      .union([z.string(), z.null()])
-      .optional()
-      .describe(
-        "Hosted page where the customer pays. Null when no online payment is available and the business records the payment itself."
-      ),
-  })
-  .describe(
-    "The answer to a new booking. Only the token's hash is stored with the booking."
-  );
+/**
+ * BookingPublicReceipt
+ * The answer to a new booking. Only the token's hash is stored with the booking.
+ */
+export const bookingPublicReceiptSchema = z.object({
+  /**
+   * BookingPublicDetail
+   * A booking as its customer sees it.
+   */
+  booking: bookingPublicDetailSchema,
+  /**
+   * Manage Token
+   * Secret for the manage, cancel, reschedule and ICS endpoints, given once. For a booking with a reference it reads `<REFERENCE>-<secret>` (such as `BBB-1001-` and 22 characters); the reference alone opens nothing.
+   */
+  manage_token: z.string(),
+  /**
+   * Manage Url
+   * The business's own manage page, when it configured one.
+   */
+  manage_url: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Payment Required
+   * True when the booking holds the slot but waits for a payment (a deposit or the full price; `status` is `pending_payment`). It is cancelled and the slot released if it is not paid in time. False for a request paid after the business accepts (`booking.pay_after_acceptance`).
+   */
+  payment_required: z.boolean().optional().default(false),
+  /**
+   * Checkout Url
+   * Hosted page where the customer pays. Null when no online payment is available and the business records the payment itself.
+   */
+  checkout_url: z.union([z.string(), z.null().nullable()]).optional(),
+});

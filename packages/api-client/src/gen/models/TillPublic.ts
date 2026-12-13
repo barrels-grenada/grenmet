@@ -7,30 +7,22 @@ import type { TillPublicPropertiesStatusEnum } from "./TillPublicPropertiesStatu
 
 export type TillPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   staff_id: string;
   staff_name?: string | null;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   day: string;
   status: TillPublicPropertiesStatusEnum;
   opening_float_minor: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   opened_at: string;
   closed_at?: string | null;
@@ -39,7 +31,6 @@ export type TillPublic = {
   collected_minor: number;
   /**
    * @default 0
-   * @type integer | undefined
    */
   cash_refunds_minor?: number;
   expected_minor: number;

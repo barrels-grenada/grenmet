@@ -8,37 +8,55 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { webhookEndpointPublicSchema } from "./webhookEndpointPublicSchema.js";
 import { webhookEndpointUpdateSchema } from "./webhookEndpointUpdateSchema.js";
 
+/**
+ * Endpoint Id
+ */
 export const webhooksOutUpdateEndpointPathEndpointIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const webhooksOutUpdateEndpointHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * WebhookEndpointPublic
+ * Never carries the signing secret.
+ */
 export const webhooksOutUpdateEndpointStatus200Schema =
-  webhookEndpointPublicSchema.describe("Never carries the signing secret.");
+  webhookEndpointPublicSchema;
 
-export const webhooksOutUpdateEndpointStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutUpdateEndpointStatus400Schema = apiErrorSchema;
 
-export const webhooksOutUpdateEndpointStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutUpdateEndpointStatus401Schema = apiErrorSchema;
 
-export const webhooksOutUpdateEndpointStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutUpdateEndpointStatus403Schema = apiErrorSchema;
 
-export const webhooksOutUpdateEndpointStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutUpdateEndpointStatus404Schema = apiErrorSchema;
 
-export const webhooksOutUpdateEndpointStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const webhooksOutUpdateEndpointStatus409Schema = apiErrorSchema;
 
 export const webhooksOutUpdateEndpointStatus422Schema = z.unknown();
 
@@ -54,17 +72,16 @@ export const webhooksOutUpdateEndpointErrorSchema = z.union([
   webhooksOutUpdateEndpointStatus422Schema,
 ]);
 
+/**
+ * WebhookEndpointUpdate
+ */
 export const webhooksOutUpdateEndpointBodySchema = webhookEndpointUpdateSchema;
 
 export const webhooksOutUpdateEndpointPathSchema = z.object({
-  endpoint_id: z.string(),
+  endpoint_id: webhooksOutUpdateEndpointPathEndpointIdSchema,
 });
 
 export const webhooksOutUpdateEndpointHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    webhooksOutUpdateEndpointHeaderXBarrelsOrganisationSchema,
 });

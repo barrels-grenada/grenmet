@@ -7,7 +7,6 @@
  * @description A Stripe Customer Portal session URL. The studio only redirects to it after
  * checking the host is billing.stripe.com. A plain string: the URL is Stripe's own,
  * so it is returned exactly as Stripe sent it.
- * @type object
  */
 export type BillingPortalSessionPublic = {
   url: string;

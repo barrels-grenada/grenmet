@@ -5,13 +5,19 @@
 
 import * as z from "zod";
 
-export const bookingLateFeeSchema = z
-  .object({
-    amount_minor: z.int(),
-    grace_min: z
-      .int()
-      .describe("Minutes of lateness allowed first (0 = none)."),
-  })
-  .describe(
-    "The business's late-arrival rule: the fee, paid at the appointment, applies\nonce the customer is more than `grace_min` minutes late."
-  );
+/**
+ * BookingLateFee
+ * The business's late-arrival rule: the fee, paid at the appointment, applies
+ * once the customer is more than `grace_min` minutes late.
+ */
+export const bookingLateFeeSchema = z.object({
+  /**
+   * Amount Minor
+   */
+  amount_minor: z.int(),
+  /**
+   * Grace Min
+   * Minutes of lateness allowed first (0 = none).
+   */
+  grace_min: z.int(),
+});

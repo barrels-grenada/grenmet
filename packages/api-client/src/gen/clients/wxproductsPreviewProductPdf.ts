@@ -3,41 +3,79 @@
  * Do not edit manually.
  */
 
-import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
 import type {
-  WxproductsPreviewProductPdfOptions,
-  WxproductsPreviewProductPdfResponses,
-} from "../models/WxproductsPreviewProductPdf.js";
+  Options,
+  RequestResultWithHeaders,
+  Unwrappable,
+} from "../.kubb/client.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { AuthoringError } from "../models/AuthoringError.js";
+import type { ProductPreviewBody } from "../models/ProductPreviewBody.js";
+
+type WxproductsPreviewProductPdfResponses = {
+  "200": Blob;
+  "401": AuthoringError;
+  "403": AuthoringError;
+  "422": AuthoringError;
+};
+
+type WxproductsPreviewProductPdfResponseHeaders = {
+  "200": {
+    "X-Sheet-Pages"?: number;
+    "X-Sheet-Warning"?: string;
+  };
+};
 
 /**
+ * `POST /api/v1/wxproducts/products/preview/pdf`
  * @description Renders unsaved forecast (including the Marine Forecast), bulletin, outlook or Climate Bulletin content with the issued PDF layout, watermarked as a draft preview. Nothing is saved or published. A sheet designed for a fixed page count (the two-page Climate Bulletin) that runs longer is still rendered; `X-Sheet-Warning` says so in plain words.
  * @summary Render a draft product PDF preview
- * {@link /api/v1/wxproducts/products/preview/pdf}
  */
 export function wxproductsPreviewProductPdf<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WxproductsPreviewProductPdfOptions, ThrowOnError>
+  options: Options<
+    {
+      body: ProductPreviewBody;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
-  RequestResult<WxproductsPreviewProductPdfResponses, ThrowOnError>
+  RequestResultWithHeaders<
+    WxproductsPreviewProductPdfResponses,
+    WxproductsPreviewProductPdfResponseHeaders,
+    ThrowOnError
+  >
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResultWithHeaders<
+      WxproductsPreviewProductPdfResponses,
+      WxproductsPreviewProductPdfResponseHeaders,
+      ThrowOnError
+    >
+  >(
+    apiClient<
+      WxproductsPreviewProductPdfResponses,
+      ThrowOnError,
+      WxproductsPreviewProductPdfResponseHeaders
+    >({
       method: "POST",
       url: "/api/v1/wxproducts/products/preview/pdf",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       contentType: { request: "application/json" },
-      responseType: "blob",
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<WxproductsPreviewProductPdfResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

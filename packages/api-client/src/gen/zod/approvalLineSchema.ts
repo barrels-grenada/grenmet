@@ -5,7 +5,16 @@
 
 import * as z from "zod";
 
+/**
+ * ApprovalLine
+ */
 export const approvalLineSchema = z.object({
+  /**
+   * Line Id
+   */
   line_id: z.uuid(),
+  /**
+   * Approved Quantity
+   */
   approved_quantity: z.int().min(0).max(1000000),
 });

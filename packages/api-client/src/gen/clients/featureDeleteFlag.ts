@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  FeatureDeleteFlagOptions,
-  FeatureDeleteFlagResponses,
-} from "../models/FeatureDeleteFlag.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type FeatureDeleteFlagResponses = {
+  "204": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `DELETE /api/v1/feature-flags/admin/{flag_id}`
  * @description Removes a flag once the code it guarded is gone. Superuser only.
  * @summary Delete a feature flag
- * {@link /api/v1/feature-flags/admin/:flag_id}
  */
 export function featureDeleteFlag<ThrowOnError extends boolean = true>(
-  options: Options<FeatureDeleteFlagOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        flag_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<FeatureDeleteFlagResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<FeatureDeleteFlagResponses, ThrowOnError>>(
+    apiClient<FeatureDeleteFlagResponses, ThrowOnError>({
       method: "DELETE",
       url: "/api/v1/feature-flags/admin/{flag_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<FeatureDeleteFlagResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

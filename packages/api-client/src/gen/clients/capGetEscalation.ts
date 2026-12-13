@@ -4,29 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  CapGetEscalationOptions,
-  CapGetEscalationResponses,
-} from "../models/CapGetEscalation.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CapEscalationLookup } from "../models/CapEscalationLookup.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CapGetEscalationResponses = {
+  "200": CapEscalationLookup;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/cap/escalations`
  * @description Returns the open or published CAP alert linked to a GMS alert product, or nulls when none was raised. Needs cap.alert.read.
  * @summary Find the warning raised from a GMS alert
- * {@link /api/v1/cap/escalations}
  */
 export function capGetEscalation<ThrowOnError extends boolean = true>(
-  options: Options<CapGetEscalationOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query: {
+        product_id: string;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<CapGetEscalationResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<CapGetEscalationResponses, ThrowOnError>>(
+    apiClient<CapGetEscalationResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/cap/escalations",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<CapGetEscalationResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

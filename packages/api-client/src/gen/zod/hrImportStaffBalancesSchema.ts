@@ -9,28 +9,41 @@ import { balanceImportRequestSchema } from "./balanceImportRequestSchema.js";
 import { balanceImportResultSchema } from "./balanceImportResultSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * BalanceImportResult
+ */
 export const hrImportStaffBalancesStatus200Schema = balanceImportResultSchema;
 
-export const hrImportStaffBalancesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportStaffBalancesStatus401Schema = apiErrorSchema;
 
-export const hrImportStaffBalancesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportStaffBalancesStatus403Schema = apiErrorSchema;
 
-export const hrImportStaffBalancesStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportStaffBalancesStatus404Schema = apiErrorSchema;
 
-export const hrImportStaffBalancesStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrImportStaffBalancesStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrImportStaffBalancesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrImportStaffBalancesResponseSchema =
   hrImportStaffBalancesStatus200Schema;
@@ -43,7 +56,11 @@ export const hrImportStaffBalancesErrorSchema = z.union([
   hrImportStaffBalancesStatus422Schema,
 ]);
 
-export const hrImportStaffBalancesBodySchema =
-  balanceImportRequestSchema.describe(
-    "Opening leave balances from a spreadsheet export (for example HrPlus).\n\nThe CSV needs the columns ``employee_number``, ``leave_type`` (an exact leave\ntype code) and ``balance``; other columns, such as names, are ignored and never\nstored. Nothing is posted unless ``apply`` is true and every row is valid."
-  );
+/**
+ * BalanceImportRequest
+ * Opening leave balances from a spreadsheet export (for example HrPlus).
+ * The CSV needs the columns ``employee_number``, ``leave_type`` (an exact leave
+ * type code) and ``balance``; other columns, such as names, are ignored and never
+ * stored. Nothing is posted unless ``apply`` is true and every row is valid.
+ */
+export const hrImportStaffBalancesBodySchema = balanceImportRequestSchema;

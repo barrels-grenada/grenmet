@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { rewardsConfirmRedemption } from "../clients/rewardsConfirmRedemption.js";
-import type {
-  RewardsConfirmRedemptionOptions,
-  RewardsConfirmRedemptionStatus200,
-  RewardsConfirmRedemptionStatus400,
-  RewardsConfirmRedemptionStatus401,
-  RewardsConfirmRedemptionStatus403,
-  RewardsConfirmRedemptionStatus404,
-  RewardsConfirmRedemptionStatus409,
-  RewardsConfirmRedemptionStatus422,
-} from "../models/RewardsConfirmRedemption.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RedemptionConfirm } from "../models/RedemptionConfirm.js";
+import type { RedemptionConfirmed } from "../models/RedemptionConfirmed.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type RewardsConfirmRedemptionOptions = {
+  body: RedemptionConfirm;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const rewardsConfirmRedemptionMutationKey = () =>
   [{ url: "/api/v1/rewards/redemptions/confirm" }] as const;
 
 export function rewardsConfirmRedemptionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = rewardsConfirmRedemptionMutationKey();
   return mutationOptions<
-    RewardsConfirmRedemptionStatus200,
+    RedemptionConfirmed,
     ResponseErrorConfig<
-      | RewardsConfirmRedemptionStatus400
-      | RewardsConfirmRedemptionStatus401
-      | RewardsConfirmRedemptionStatus403
-      | RewardsConfirmRedemptionStatus404
-      | RewardsConfirmRedemptionStatus409
-      | RewardsConfirmRedemptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsConfirmRedemptionOptions,
     TContext
@@ -57,27 +63,36 @@ export function rewardsConfirmRedemptionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/rewards/redemptions/confirm`
  * @description Staff of the funding organisation confirm a one-time code. A code from another organisation answers 404.
  * @summary Confirm a customer's redemption code
- * {@link /api/v1/rewards/redemptions/confirm}
  */
 export function useRewardsConfirmRedemption<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      RewardsConfirmRedemptionStatus200,
+      RedemptionConfirmed,
       ResponseErrorConfig<
-        | RewardsConfirmRedemptionStatus400
-        | RewardsConfirmRedemptionStatus401
-        | RewardsConfirmRedemptionStatus403
-        | RewardsConfirmRedemptionStatus404
-        | RewardsConfirmRedemptionStatus409
-        | RewardsConfirmRedemptionStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       RewardsConfirmRedemptionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useRewardsConfirmRedemption<TContext>(
   const baseOptions = rewardsConfirmRedemptionMutationOptions(
     config
   ) as UseMutationOptions<
-    RewardsConfirmRedemptionStatus200,
+    RedemptionConfirmed,
     ResponseErrorConfig<
-      | RewardsConfirmRedemptionStatus400
-      | RewardsConfirmRedemptionStatus401
-      | RewardsConfirmRedemptionStatus403
-      | RewardsConfirmRedemptionStatus404
-      | RewardsConfirmRedemptionStatus409
-      | RewardsConfirmRedemptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsConfirmRedemptionOptions,
     TContext
   >;
 
   return useMutation<
-    RewardsConfirmRedemptionStatus200,
+    RedemptionConfirmed,
     ResponseErrorConfig<
-      | RewardsConfirmRedemptionStatus400
-      | RewardsConfirmRedemptionStatus401
-      | RewardsConfirmRedemptionStatus403
-      | RewardsConfirmRedemptionStatus404
-      | RewardsConfirmRedemptionStatus409
-      | RewardsConfirmRedemptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsConfirmRedemptionOptions,
     TContext
@@ -122,14 +137,14 @@ export function useRewardsConfirmRedemption<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    RewardsConfirmRedemptionStatus200,
+    RedemptionConfirmed,
     ResponseErrorConfig<
-      | RewardsConfirmRedemptionStatus400
-      | RewardsConfirmRedemptionStatus401
-      | RewardsConfirmRedemptionStatus403
-      | RewardsConfirmRedemptionStatus404
-      | RewardsConfirmRedemptionStatus409
-      | RewardsConfirmRedemptionStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     RewardsConfirmRedemptionOptions,
     TContext

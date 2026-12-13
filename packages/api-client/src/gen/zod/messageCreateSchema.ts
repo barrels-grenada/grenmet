@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * MessageCreate
+ */
 export const messageCreateSchema = z.object({
+  /**
+   * Body
+   */
   body: z.string().min(1).max(4000),
 });

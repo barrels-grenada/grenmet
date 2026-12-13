@@ -11,45 +11,58 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListInvitations } from "../clients/organisationsListInvitations.js";
-import type {
-  OrganisationsListInvitationsOptions,
-  OrganisationsListInvitationsStatus200,
-  OrganisationsListInvitationsStatus400,
-  OrganisationsListInvitationsStatus401,
-  OrganisationsListInvitationsStatus403,
-  OrganisationsListInvitationsStatus404,
-  OrganisationsListInvitationsStatus409,
-  OrganisationsListInvitationsStatus422,
-} from "../models/OrganisationsListInvitations.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvitationPublic } from "../models/InvitationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListInvitationsOptions = {
+  body?: never;
+  path: {
+    organisation_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type OrganisationsListInvitationsStatus200 = InvitationPublic[];
 
 export const organisationsListInvitationsQueryKey = ({
   path,
-}: Omit<OrganisationsListInvitationsOptions, "headers">) =>
+  headers,
+}: Omit<OrganisationsListInvitationsOptions, "headers"> & {
+  headers?: OrganisationsListInvitationsOptions["headers"];
+}) =>
   [
     { url: "/api/v1/organisations/:organisation_id/invitations", params: path },
   ] as const;
 
-type OrganisationsListInvitationsQueryKey = ReturnType<
+export type OrganisationsListInvitationsQueryKey = ReturnType<
   typeof organisationsListInvitationsQueryKey
 >;
 
 export function organisationsListInvitationsQueryOptions(
   { path, headers }: OrganisationsListInvitationsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = organisationsListInvitationsQueryKey({ path });
+  const queryKey = organisationsListInvitationsQueryKey({ path, headers });
   return queryOptions<
     OrganisationsListInvitationsStatus200,
     ResponseErrorConfig<
-      | OrganisationsListInvitationsStatus400
-      | OrganisationsListInvitationsStatus401
-      | OrganisationsListInvitationsStatus403
-      | OrganisationsListInvitationsStatus404
-      | OrganisationsListInvitationsStatus409
-      | OrganisationsListInvitationsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     OrganisationsListInvitationsStatus200,
     typeof queryKey
@@ -68,9 +81,9 @@ export function organisationsListInvitationsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/{organisation_id}/invitations`
  * @description Invitations that are not yet accepted, revoked or expired.
  * @summary List pending invitations
- * {@link /api/v1/organisations/:organisation_id/invitations}
  */
 export function useOrganisationsListInvitations<
   TData = OrganisationsListInvitationsStatus200,
@@ -93,12 +106,12 @@ export function useOrganisationsListInvitations<
       QueryObserverOptions<
         OrganisationsListInvitationsStatus200,
         ResponseErrorConfig<
-          | OrganisationsListInvitationsStatus400
-          | OrganisationsListInvitationsStatus401
-          | OrganisationsListInvitationsStatus403
-          | OrganisationsListInvitationsStatus404
-          | OrganisationsListInvitationsStatus409
-          | OrganisationsListInvitationsStatus422
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ApiError
+          | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -106,7 +119,16 @@ export function useOrganisationsListInvitations<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -130,16 +152,14 @@ export function useOrganisationsListInvitations<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsListInvitationsStatus400
-      | OrganisationsListInvitationsStatus401
-      | OrganisationsListInvitationsStatus403
-      | OrganisationsListInvitationsStatus404
-      | OrganisationsListInvitationsStatus409
-      | OrganisationsListInvitationsStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

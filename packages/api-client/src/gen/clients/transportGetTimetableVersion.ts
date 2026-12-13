@@ -4,38 +4,58 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  TransportGetTimetableVersionOptions,
-  TransportGetTimetableVersionResponses,
-} from "../models/TransportGetTimetableVersion.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TimetableVersionDetail } from "../models/TimetableVersionDetail.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TransportGetTimetableVersionResponses = {
+  "200": TimetableVersionDetail;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/transport/timetable/versions/{version_id}`
  * @description Returns a version with its trips, stop times and validation issues.
  * @summary Get a timetable version
- * {@link /api/v1/transport/timetable/versions/:version_id}
  */
 export function transportGetTimetableVersion<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<TransportGetTimetableVersionOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        version_id: number;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<TransportGetTimetableVersionResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<TransportGetTimetableVersionResponses, ThrowOnError>
+  >(
+    apiClient<TransportGetTimetableVersionResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/transport/timetable/versions/{version_id}",
-      security: [
-        { type: "apiKey", name: "admin_session", in: "cookie" },
-        { type: "http", scheme: "bearer" },
-      ],
+      security: [securitySchemes.APIKeyCookie, securitySchemes.HTTPBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<TransportGetTimetableVersionResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

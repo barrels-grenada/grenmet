@@ -6,33 +6,41 @@
 import * as z from "zod";
 import { merchantEnvironmentSchema } from "./merchantEnvironmentSchema.js";
 
-export const merchantAccountUpsertSchema = z
-  .object({
-    environment: merchantEnvironmentSchema.describe(
-      "`sandbox` for test payments; `live` only after the owner approves it."
-    ),
-    enabled: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe("Off: no checkout is started."),
-    account_number: z
-      .union([z.string().regex(/^[0-9]{1,12}$/), z.null()])
-      .optional()
-      .describe("The WiPay merchant account number (digits)."),
-    api_key: z
-      .union([z.string().min(8).max(200).regex(/^\S+$/), z.null()])
-      .optional()
-      .describe(
-        "The WiPay API key, used only on the server to verify returns."
-      ),
-    webhook_secret: z
-      .union([z.string().min(8).max(200).regex(/^\S+$/), z.null()])
-      .optional()
-      .describe(
-        "The signing secret WiPay shows once for the webhook endpoint."
-      ),
-  })
-  .describe(
-    "Set the business's WiPay account. A blank (omitted) secret keeps the stored one;\na new account needs its ``api_key``. Secrets are never returned."
-  );
+/**
+ * MerchantAccountUpsert
+ * Set the business's WiPay account. A blank (omitted) secret keeps the stored one;
+ * a new account needs its ``api_key``. Secrets are never returned.
+ */
+export const merchantAccountUpsertSchema = z.object({
+  /**
+   * MerchantEnvironment
+   * `sandbox` for test payments; `live` only after the owner approves it.
+   */
+  environment: merchantEnvironmentSchema,
+  /**
+   * Enabled
+   * Off: no checkout is started.
+   */
+  enabled: z.boolean().optional().default(false),
+  /**
+   * Account Number
+   * The WiPay merchant account number (digits).
+   */
+  account_number: z
+    .union([z.string().regex(/^[0-9]{1,12}$/), z.null().nullable()])
+    .optional(),
+  /**
+   * Api Key
+   * The WiPay API key, used only on the server to verify returns.
+   */
+  api_key: z
+    .union([z.string().min(8).max(200).regex(/^\S+$/), z.null().nullable()])
+    .optional(),
+  /**
+   * Webhook Secret
+   * The signing secret WiPay shows once for the webhook endpoint.
+   */
+  webhook_secret: z
+    .union([z.string().min(8).max(200).regex(/^\S+$/), z.null().nullable()])
+    .optional(),
+});

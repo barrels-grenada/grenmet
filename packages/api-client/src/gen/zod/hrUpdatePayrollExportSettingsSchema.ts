@@ -9,28 +9,48 @@ import { payrollExportSettingsPublicSchema } from "./payrollExportSettingsPublic
 import { payrollExportSettingsUpdateSchema } from "./payrollExportSettingsUpdateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * PayrollExportSettingsPublic
+ */
 export const hrUpdatePayrollExportSettingsStatus200Schema =
   payrollExportSettingsPublicSchema;
 
-export const hrUpdatePayrollExportSettingsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdatePayrollExportSettingsStatus400Schema = apiErrorSchema;
 
-export const hrUpdatePayrollExportSettingsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdatePayrollExportSettingsStatus401Schema = apiErrorSchema;
 
-export const hrUpdatePayrollExportSettingsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdatePayrollExportSettingsStatus403Schema = apiErrorSchema;
 
-export const hrUpdatePayrollExportSettingsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdatePayrollExportSettingsStatus404Schema = apiErrorSchema;
 
-export const hrUpdatePayrollExportSettingsStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdatePayrollExportSettingsStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrUpdatePayrollExportSettingsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrUpdatePayrollExportSettingsResponseSchema =
   hrUpdatePayrollExportSettingsStatus200Schema;
@@ -44,5 +64,8 @@ export const hrUpdatePayrollExportSettingsErrorSchema = z.union([
   hrUpdatePayrollExportSettingsStatus422Schema,
 ]);
 
+/**
+ * PayrollExportSettingsUpdate
+ */
 export const hrUpdatePayrollExportSettingsBodySchema =
   payrollExportSettingsUpdateSchema;

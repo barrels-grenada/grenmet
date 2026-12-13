@@ -8,7 +8,6 @@ export type TwoFactorSetupResponse = {
   provisioning_uri: string;
   /**
    * @default false
-   * @type boolean | undefined
    */
   email_code_required?: boolean;
 };

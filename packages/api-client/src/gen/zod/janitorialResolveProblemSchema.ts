@@ -9,34 +9,52 @@ import { problemResolveSchema } from "./problemResolveSchema.js";
 import { supervisorProblemSchema } from "./supervisorProblemSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Problem Id
+ */
 export const janitorialResolveProblemPathProblemIdSchema = z.uuid();
 
+/**
+ * SupervisorProblem
+ */
 export const janitorialResolveProblemStatus200Schema = supervisorProblemSchema;
 
-export const janitorialResolveProblemStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialResolveProblemStatus401Schema = apiErrorSchema;
 
-export const janitorialResolveProblemStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialResolveProblemStatus403Schema = apiErrorSchema;
 
-export const janitorialResolveProblemStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialResolveProblemStatus404Schema = apiErrorSchema;
 
-export const janitorialResolveProblemStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialResolveProblemStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const janitorialResolveProblemStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
-export const janitorialResolveProblemStatus503Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const janitorialResolveProblemStatus503Schema = apiErrorSchema;
 
 export const janitorialResolveProblemResponseSchema =
   janitorialResolveProblemStatus200Schema;
@@ -50,8 +68,11 @@ export const janitorialResolveProblemErrorSchema = z.union([
   janitorialResolveProblemStatus503Schema,
 ]);
 
+/**
+ * ProblemResolve
+ */
 export const janitorialResolveProblemBodySchema = problemResolveSchema;
 
 export const janitorialResolveProblemPathSchema = z.object({
-  problem_id: z.uuid(),
+  problem_id: janitorialResolveProblemPathProblemIdSchema,
 });

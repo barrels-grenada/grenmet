@@ -9,17 +9,13 @@ import type { PaymentPublic } from "./PaymentPublic.js";
 
 export type InvoiceDetailPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   number: string | null;
   status: InvoiceStatus;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   customer_id: string;
   organisation_id: string;
@@ -31,9 +27,7 @@ export type InvoiceDetailPublic = {
   paid_minor: number;
   outstanding_minor: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
   billing_email: string;

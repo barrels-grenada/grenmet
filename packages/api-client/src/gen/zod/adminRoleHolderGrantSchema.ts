@@ -5,10 +5,21 @@
 
 import * as z from "zod";
 
-export const adminRoleHolderGrantSchema = z
-  .object({
-    user_id: z.uuid(),
-    role_id: z.uuid(),
-    granted: z.boolean(),
-  })
-  .describe("Result of granting or revoking a plain role link.");
+/**
+ * AdminRoleHolderGrant
+ * Result of granting or revoking a plain role link.
+ */
+export const adminRoleHolderGrantSchema = z.object({
+  /**
+   * User Id
+   */
+  user_id: z.uuid(),
+  /**
+   * Role Id
+   */
+  role_id: z.uuid(),
+  /**
+   * Granted
+   */
+  granted: z.boolean(),
+});

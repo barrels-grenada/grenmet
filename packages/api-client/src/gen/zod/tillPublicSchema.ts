@@ -6,21 +6,69 @@
 import * as z from "zod";
 import { tillPublicPropertiesStatusEnumSchema } from "./tillPublicPropertiesStatusEnumSchema.js";
 
+/**
+ * TillPublic
+ */
 export const tillPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Staff Id
+   */
   staff_id: z.uuid(),
-  staff_name: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Staff Name
+   */
+  staff_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Day
+   */
   day: z.iso.date(),
   status: tillPublicPropertiesStatusEnumSchema,
+  /**
+   * Opening Float Minor
+   */
   opening_float_minor: z.int(),
+  /**
+   * Opened At
+   */
   opened_at: z.iso.datetime(),
-  closed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Closed At
+   */
+  closed_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Sales Count
+   */
   sales_count: z.int(),
+  /**
+   * Tickets Sold
+   */
   tickets_sold: z.int(),
+  /**
+   * Collected Minor
+   */
   collected_minor: z.int(),
+  /**
+   * Cash Refunds Minor
+   */
   cash_refunds_minor: z.int().optional().default(0),
+  /**
+   * Expected Minor
+   */
   expected_minor: z.int(),
-  counted_minor: z.union([z.int(), z.null()]).optional(),
-  difference_minor: z.union([z.int(), z.null()]).optional(),
-  close_note: z.union([z.string(), z.null()]).optional(),
+  /**
+   * Counted Minor
+   */
+  counted_minor: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Difference Minor
+   */
+  difference_minor: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Close Note
+   */
+  close_note: z.union([z.string(), z.null().nullable()]).optional(),
 });

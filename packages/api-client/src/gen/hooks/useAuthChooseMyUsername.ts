@@ -11,33 +11,36 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authChooseMyUsername } from "../clients/authChooseMyUsername.js";
-import type {
-  AuthChooseMyUsernameOptions,
-  AuthChooseMyUsernameStatus200,
-  AuthChooseMyUsernameStatus401,
-  AuthChooseMyUsernameStatus403,
-  AuthChooseMyUsernameStatus409,
-  AuthChooseMyUsernameStatus422,
-  AuthChooseMyUsernameStatus429,
-} from "../models/AuthChooseMyUsername.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { UsernameChoose } from "../models/UsernameChoose.js";
+import type { UsernameStatus } from "../models/UsernameStatus.js";
+
+type AuthChooseMyUsernameStatus429 = ApiError | ErrorMessage;
+
+type AuthChooseMyUsernameOptions = {
+  body: UsernameChoose;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authChooseMyUsernameMutationKey = () =>
   [{ url: "/api/v1/auth/users/me/username" }] as const;
 
 export function authChooseMyUsernameMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authChooseMyUsernameMutationKey();
   return mutationOptions<
-    AuthChooseMyUsernameStatus200,
+    UsernameStatus,
     ResponseErrorConfig<
-      | AuthChooseMyUsernameStatus401
-      | AuthChooseMyUsernameStatus403
-      | AuthChooseMyUsernameStatus409
-      | AuthChooseMyUsernameStatus422
-      | AuthChooseMyUsernameStatus429
+      ApiError | ApiError | ApiError | ApiError | AuthChooseMyUsernameStatus429
     >,
     AuthChooseMyUsernameOptions,
     TContext
@@ -54,26 +57,35 @@ export function authChooseMyUsernameMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/auth/users/me/username`
  * @description Save the signed-in person's own username. The first choice is free; one change is allowed within 14 days of it; after that only Barrels support can change it. The name is trimmed and lower-cased, then must be 3 to 30 characters of letters, numbers, dots and underscores, start with a letter, have no two dots in a row and not be a reserved word. It must be unique ignoring case and not held (an old username is held for 90 days). Accepts an account token or the account app's session.
  * @summary Choose my username
- * {@link /api/v1/auth/users/me/username}
  */
 export function useAuthChooseMyUsername<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthChooseMyUsernameStatus200,
+      UsernameStatus,
       ResponseErrorConfig<
-        | AuthChooseMyUsernameStatus401
-        | AuthChooseMyUsernameStatus403
-        | AuthChooseMyUsernameStatus409
-        | AuthChooseMyUsernameStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | AuthChooseMyUsernameStatus429
       >,
       AuthChooseMyUsernameOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,26 +97,18 @@ export function useAuthChooseMyUsername<TContext>(
   const baseOptions = authChooseMyUsernameMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthChooseMyUsernameStatus200,
+    UsernameStatus,
     ResponseErrorConfig<
-      | AuthChooseMyUsernameStatus401
-      | AuthChooseMyUsernameStatus403
-      | AuthChooseMyUsernameStatus409
-      | AuthChooseMyUsernameStatus422
-      | AuthChooseMyUsernameStatus429
+      ApiError | ApiError | ApiError | ApiError | AuthChooseMyUsernameStatus429
     >,
     AuthChooseMyUsernameOptions,
     TContext
   >;
 
   return useMutation<
-    AuthChooseMyUsernameStatus200,
+    UsernameStatus,
     ResponseErrorConfig<
-      | AuthChooseMyUsernameStatus401
-      | AuthChooseMyUsernameStatus403
-      | AuthChooseMyUsernameStatus409
-      | AuthChooseMyUsernameStatus422
-      | AuthChooseMyUsernameStatus429
+      ApiError | ApiError | ApiError | ApiError | AuthChooseMyUsernameStatus429
     >,
     AuthChooseMyUsernameOptions,
     TContext
@@ -116,13 +120,9 @@ export function useAuthChooseMyUsername<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthChooseMyUsernameStatus200,
+    UsernameStatus,
     ResponseErrorConfig<
-      | AuthChooseMyUsernameStatus401
-      | AuthChooseMyUsernameStatus403
-      | AuthChooseMyUsernameStatus409
-      | AuthChooseMyUsernameStatus422
-      | AuthChooseMyUsernameStatus429
+      ApiError | ApiError | ApiError | ApiError | AuthChooseMyUsernameStatus429
     >,
     AuthChooseMyUsernameOptions,
     TContext

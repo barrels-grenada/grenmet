@@ -9,7 +9,6 @@ export type CaseCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @type string
    */
   title: string;
   description?: string | null;

@@ -8,12 +8,36 @@ import { rewardsTrailStopCreateSchema } from "./rewardsTrailStopCreateSchema.js"
 import { trailKindSchema } from "./trailKindSchema.js";
 import { trailStatusSchema } from "./trailStatusSchema.js";
 
+/**
+ * RewardsTrailCreate
+ */
 export const rewardsTrailCreateSchema = z.object({
+  /**
+   * Name
+   */
   name: z.string().min(1).max(120),
+  /**
+   * Description
+   */
   description: z.string().max(500).optional().default(""),
+  /**
+   * TrailKind
+   */
   kind: trailKindSchema.optional().default("custom"),
-  starts_on: z.union([z.iso.date(), z.null()]).optional(),
-  ends_on: z.union([z.iso.date(), z.null()]).optional(),
+  /**
+   * Starts On
+   */
+  starts_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * Ends On
+   */
+  ends_on: z.union([z.iso.date(), z.null().nullable()]).optional(),
+  /**
+   * TrailStatus
+   */
   status: trailStatusSchema.optional().default("active"),
+  /**
+   * Stops
+   */
   stops: z.array(rewardsTrailStopCreateSchema).max(50).optional(),
 });

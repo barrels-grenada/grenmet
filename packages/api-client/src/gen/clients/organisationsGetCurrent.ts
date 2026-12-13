@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  OrganisationsGetCurrentOptions,
-  OrganisationsGetCurrentResponses,
-} from "../models/OrganisationsGetCurrent.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { CurrentOrganisationPublic } from "../models/CurrentOrganisationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsGetCurrentResponses = {
+  "200": CurrentOrganisationPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/organisations/current`
  * @description The organisation named by the X-Barrels-Organisation header and the caller's role in it. 400 when the header is missing; 404 when the organisation is unknown or the caller is not an active member; 403 when the organisation is suspended.
  * @summary Read the active organisation
- * {@link /api/v1/organisations/current}
  */
 export function organisationsGetCurrent<ThrowOnError extends boolean = true>(
-  options: Options<OrganisationsGetCurrentOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<OrganisationsGetCurrentResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<OrganisationsGetCurrentResponses, ThrowOnError>
+  >(
+    apiClient<OrganisationsGetCurrentResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/organisations/current",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<OrganisationsGetCurrentResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

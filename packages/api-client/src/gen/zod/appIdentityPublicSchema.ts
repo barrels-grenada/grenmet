@@ -5,10 +5,28 @@
 
 import * as z from "zod";
 
+/**
+ * AppIdentityPublic
+ */
 export const appIdentityPublicSchema = z.object({
+  /**
+   * Id
+   */
   id: z.string(),
+  /**
+   * Username
+   */
   username: z.string(),
+  /**
+   * Email
+   */
   email: z.string(),
+  /**
+   * Is Superuser
+   */
   is_superuser: z.boolean(),
+  /**
+   * Permission Keys
+   */
   permission_keys: z.array(z.string()),
 });

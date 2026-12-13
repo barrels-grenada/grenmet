@@ -6,8 +6,20 @@
 import * as z from "zod";
 import { ageingBucketSchema } from "./ageingBucketSchema.js";
 
+/**
+ * AgeingBucketPublic
+ */
 export const ageingBucketPublicSchema = z.object({
+  /**
+   * AgeingBucket
+   */
   bucket: ageingBucketSchema,
+  /**
+   * Invoice Count
+   */
   invoice_count: z.int(),
+  /**
+   * Outstanding Minor
+   */
   outstanding_minor: z.int(),
 });

@@ -9,24 +9,35 @@ import { parkingPermitCreateSchema } from "./parkingPermitCreateSchema.js";
 import { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ParkingPermitPublic
+ */
 export const hrCreateParkingPermitStatus201Schema = parkingPermitPublicSchema;
 
-export const hrCreateParkingPermitStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateParkingPermitStatus400Schema = apiErrorSchema;
 
-export const hrCreateParkingPermitStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateParkingPermitStatus401Schema = apiErrorSchema;
 
-export const hrCreateParkingPermitStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrCreateParkingPermitStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrCreateParkingPermitStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrCreateParkingPermitResponseSchema =
   hrCreateParkingPermitStatus201Schema;
@@ -38,4 +49,7 @@ export const hrCreateParkingPermitErrorSchema = z.union([
   hrCreateParkingPermitStatus422Schema,
 ]);
 
+/**
+ * ParkingPermitCreate
+ */
 export const hrCreateParkingPermitBodySchema = parkingPermitCreateSchema;

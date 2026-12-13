@@ -6,17 +6,58 @@
 import * as z from "zod";
 import { securitySessionPublicSchema } from "./securitySessionPublicSchema.js";
 
+/**
+ * AccountSecurityPublic
+ */
 export const accountSecurityPublicSchema = z.object({
+  /**
+   * Privileged Mfa Required
+   */
   privileged_mfa_required: z.boolean().optional().default(false),
+  /**
+   * Privileged Mfa Enforced
+   */
   privileged_mfa_enforced: z.boolean().optional().default(false),
+  /**
+   * Authenticator Storage Ready
+   */
   authenticator_storage_ready: z.boolean().optional().default(false),
+  /**
+   * Recovery Codes Remaining
+   */
   recovery_codes_remaining: z.int().optional().default(0),
+  /**
+   * Email Verified
+   */
   email_verified: z.boolean(),
+  /**
+   * Google Configured
+   */
   google_configured: z.boolean(),
+  /**
+   * Google Linked
+   */
   google_linked: z.boolean(),
+  /**
+   * Totp Enabled
+   */
   totp_enabled: z.boolean(),
-  password_changed_at: z.union([z.iso.datetime(), z.null()]).optional(),
+  /**
+   * Password Changed At
+   */
+  password_changed_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Has Password
+   */
   has_password: z.boolean(),
+  /**
+   * Password Proof Fresh
+   */
   password_proof_fresh: z.boolean().optional().default(false),
+  /**
+   * Sessions
+   */
   sessions: z.array(securitySessionPublicSchema),
 });

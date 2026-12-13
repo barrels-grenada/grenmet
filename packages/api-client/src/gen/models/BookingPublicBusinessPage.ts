@@ -10,22 +10,18 @@ export type BookingPublicBusinessPage = {
   items: BookingPublicBusiness[];
   /**
    * @minimum 1
-   * @type integer
    */
   page: number;
   /**
    * @description True when a later page holds more businesses.
-   * @type boolean
    */
   has_more: boolean;
   /**
    * @description The distinct categories of every listed business, case folded, for the filter chips. Not narrowed by the search.
-   * @type array
    */
   categories: string[];
   /**
    * @description The business types that at least one listed business has, in the fixed list's order. Counts the same businesses the list shows; not narrowed by the search, category or type.
-   * @type array | undefined
    */
   types_available?: BookingBusinessType[];
 };

@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * AppPhoneCodeVerify
+ */
 export const appPhoneCodeVerifySchema = z.object({
-  totp_code: z.union([z.string().max(64), z.null()]).optional(),
+  /**
+   * Totp Code
+   */
+  totp_code: z.union([z.string().max(64), z.null().nullable()]).optional(),
+  /**
+   * Phone
+   */
   phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
+  /**
+   * Code
+   */
   code: z.string().regex(/^\d{6}$/),
 });

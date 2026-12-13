@@ -5,9 +5,9 @@
 
 import * as z from "zod";
 
+/**
+ * Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept.
+ */
 export const bookingProfilePublicPropertiesReminderLeadHoursEnumSchema = z
   .union([z.literal(2), z.literal(12), z.literal(24), z.literal(48)])
-  .default(24)
-  .describe(
-    "Hours before the appointment the customer's reminder email goes out: 2, 12, 24 or 48 (anything else is 422). Confirmed and pending bookings are reminded once; a booking already reminded is not reminded again when this changes. Left out, the stored value is kept."
-  );
+  .default(24);

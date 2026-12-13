@@ -11,14 +11,19 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { ticketingSetEventOrganisation } from "../clients/ticketingSetEventOrganisation.js";
-import type {
-  TicketingSetEventOrganisationOptions,
-  TicketingSetEventOrganisationStatus200,
-  TicketingSetEventOrganisationStatus401,
-  TicketingSetEventOrganisationStatus403,
-  TicketingSetEventOrganisationStatus404,
-  TicketingSetEventOrganisationStatus422,
-} from "../models/TicketingSetEventOrganisation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { TicketingEventOrganisationUpdate } from "../models/TicketingEventOrganisationUpdate.js";
+import type { TicketingEventPublic } from "../models/TicketingEventPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type TicketingSetEventOrganisationOptions = {
+  body: TicketingEventOrganisationUpdate;
+  path: {
+    event_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const ticketingSetEventOrganisationMutationKey = () =>
   [{ url: "/api/v1/ticketing/admin/events/:event_id/organisation" }] as const;
@@ -27,17 +32,17 @@ export function ticketingSetEventOrganisationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = ticketingSetEventOrganisationMutationKey();
   return mutationOptions<
-    TicketingSetEventOrganisationStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingSetEventOrganisationStatus401
-      | TicketingSetEventOrganisationStatus403
-      | TicketingSetEventOrganisationStatus404
-      | TicketingSetEventOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingSetEventOrganisationOptions,
     TContext
@@ -55,25 +60,31 @@ export function ticketingSetEventOrganisationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/ticketing/admin/events/{event_id}/organisation`
  * @description Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here. Needs a fresh step-up (403 `step_up_required`).
  * @summary Set the organisation that owns a Printix event
- * {@link /api/v1/ticketing/admin/events/:event_id/organisation}
  */
 export function useTicketingSetEventOrganisation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      TicketingSetEventOrganisationStatus200,
+      TicketingEventPublic,
       ResponseErrorConfig<
-        | TicketingSetEventOrganisationStatus401
-        | TicketingSetEventOrganisationStatus403
-        | TicketingSetEventOrganisationStatus404
-        | TicketingSetEventOrganisationStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       TicketingSetEventOrganisationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -85,24 +96,18 @@ export function useTicketingSetEventOrganisation<TContext>(
   const baseOptions = ticketingSetEventOrganisationMutationOptions(
     config
   ) as UseMutationOptions<
-    TicketingSetEventOrganisationStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingSetEventOrganisationStatus401
-      | TicketingSetEventOrganisationStatus403
-      | TicketingSetEventOrganisationStatus404
-      | TicketingSetEventOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingSetEventOrganisationOptions,
     TContext
   >;
 
   return useMutation<
-    TicketingSetEventOrganisationStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingSetEventOrganisationStatus401
-      | TicketingSetEventOrganisationStatus403
-      | TicketingSetEventOrganisationStatus404
-      | TicketingSetEventOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingSetEventOrganisationOptions,
     TContext
@@ -114,12 +119,9 @@ export function useTicketingSetEventOrganisation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    TicketingSetEventOrganisationStatus200,
+    TicketingEventPublic,
     ResponseErrorConfig<
-      | TicketingSetEventOrganisationStatus401
-      | TicketingSetEventOrganisationStatus403
-      | TicketingSetEventOrganisationStatus404
-      | TicketingSetEventOrganisationStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     TicketingSetEventOrganisationOptions,
     TContext

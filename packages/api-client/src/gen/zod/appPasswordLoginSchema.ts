@@ -5,8 +5,20 @@
 
 import * as z from "zod";
 
+/**
+ * AppPasswordLogin
+ */
 export const appPasswordLoginSchema = z.object({
+  /**
+   * Email
+   */
   email: z.email(),
+  /**
+   * Password
+   */
   password: z.string().min(8).max(128),
-  totp_code: z.union([z.string().max(64), z.null()]).optional(),
+  /**
+   * Totp Code
+   */
+  totp_code: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

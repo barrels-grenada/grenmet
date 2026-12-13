@@ -5,10 +5,21 @@
 
 import * as z from "zod";
 
-export const validationErrorItemSchema = z
-  .object({
-    type: z.string(),
-    loc: z.array(z.union([z.string(), z.int()])),
-    msg: z.string(),
-  })
-  .describe("A single request validation failure.");
+/**
+ * ValidationErrorItem
+ * A single request validation failure.
+ */
+export const validationErrorItemSchema = z.object({
+  /**
+   * Type
+   */
+  type: z.string(),
+  /**
+   * Loc
+   */
+  loc: z.array(z.union([z.string(), z.int()])),
+  /**
+   * Msg
+   */
+  msg: z.string(),
+});

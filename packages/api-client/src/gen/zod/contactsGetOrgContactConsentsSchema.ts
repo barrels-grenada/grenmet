@@ -8,36 +8,56 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { contactConsentHistoryPublicSchema } from "./contactConsentHistoryPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Contact Id
+ */
 export const contactsGetOrgContactConsentsPathContactIdSchema = z.string();
 
+/**
+ * X-Barrels-Organisation
+ * Id of the organisation the request acts for. The caller must be an active member.
+ */
 export const contactsGetOrgContactConsentsHeaderXBarrelsOrganisationSchema = z
-  .union([z.string(), z.null()])
-  .optional()
-  .describe(
-    "Id of the organisation the request acts for. The caller must be an active member."
-  );
+  .union([z.string(), z.null().nullable()])
+  .optional();
 
+/**
+ * ContactConsentHistoryPublic
+ * Current decision per purpose, then every decision oldest first.
+ */
 export const contactsGetOrgContactConsentsStatus200Schema =
-  contactConsentHistoryPublicSchema.describe(
-    "Current decision per purpose, then every decision oldest first."
-  );
+  contactConsentHistoryPublicSchema;
 
-export const contactsGetOrgContactConsentsStatus400Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsGetOrgContactConsentsStatus400Schema = apiErrorSchema;
 
-export const contactsGetOrgContactConsentsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsGetOrgContactConsentsStatus401Schema = apiErrorSchema;
 
-export const contactsGetOrgContactConsentsStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsGetOrgContactConsentsStatus403Schema = apiErrorSchema;
 
-export const contactsGetOrgContactConsentsStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactsGetOrgContactConsentsStatus404Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const contactsGetOrgContactConsentsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const contactsGetOrgContactConsentsResponseSchema =
   contactsGetOrgContactConsentsStatus200Schema;
@@ -51,14 +71,10 @@ export const contactsGetOrgContactConsentsErrorSchema = z.union([
 ]);
 
 export const contactsGetOrgContactConsentsPathSchema = z.object({
-  contact_id: z.string(),
+  contact_id: contactsGetOrgContactConsentsPathContactIdSchema,
 });
 
 export const contactsGetOrgContactConsentsHeadersSchema = z.object({
-  "X-Barrels-Organisation": z
-    .union([z.string(), z.null()])
-    .optional()
-    .describe(
-      "Id of the organisation the request acts for. The caller must be an active member."
-    ),
+  "X-Barrels-Organisation":
+    contactsGetOrgContactConsentsHeaderXBarrelsOrganisationSchema,
 });

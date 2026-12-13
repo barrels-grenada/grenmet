@@ -11,29 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { capGetAlertsGeojson } from "../clients/capGetAlertsGeojson.js";
-import type {
-  CapGetAlertsGeojsonStatus200,
-  CapGetAlertsGeojsonStatus422,
-} from "../models/CapGetAlertsGeojson.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const capGetAlertsGeojsonQueryKey = () =>
   [{ url: "/api/cap/alerts.geojson" }] as const;
 
-type CapGetAlertsGeojsonQueryKey = ReturnType<
+export type CapGetAlertsGeojsonQueryKey = ReturnType<
   typeof capGetAlertsGeojsonQueryKey
 >;
 
 export function capGetAlertsGeojsonQueryOptions(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = capGetAlertsGeojsonQueryKey();
   return queryOptions<
-    CapGetAlertsGeojsonStatus200,
-    ResponseErrorConfig<CapGetAlertsGeojsonStatus422>,
-    CapGetAlertsGeojsonStatus200,
+    unknown,
+    ResponseErrorConfig<ValidationErrorResponse>,
+    unknown,
     typeof queryKey
   >({
     queryKey,
@@ -48,27 +49,36 @@ export function capGetAlertsGeojsonQueryOptions(
 }
 
 /**
+ * `GET /api/cap/alerts.geojson`
  * @description Returns active Actual public CAP alerts as a GeoJSON feature collection for map clients.
  * @summary Get active CAP alerts as GeoJSON
- * {@link /api/cap/alerts.geojson}
  */
 export function useCapGetAlertsGeojson<
-  TData = CapGetAlertsGeojsonStatus200,
-  TQueryData = CapGetAlertsGeojsonStatus200,
+  TData = unknown,
+  TQueryData = unknown,
   TQueryKey extends QueryKey = CapGetAlertsGeojsonQueryKey,
 >(
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CapGetAlertsGeojsonStatus200,
-        ResponseErrorConfig<CapGetAlertsGeojsonStatus422>,
+        unknown,
+        ResponseErrorConfig<ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -83,12 +93,9 @@ export function useCapGetAlertsGeojson<
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
-  ) as UseQueryResult<
-    TData,
-    ResponseErrorConfig<CapGetAlertsGeojsonStatus422>
-  > & { queryKey: TQueryKey };
+  ) as UseQueryResult<TData, ResponseErrorConfig<ValidationErrorResponse>> & {
+    queryKey: TQueryKey;
+  };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

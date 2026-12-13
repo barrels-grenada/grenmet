@@ -4,30 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingUpdateInvoiceOptions,
-  BillingUpdateInvoiceResponses,
-} from "../models/BillingUpdateInvoice.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvoiceDetailPublic } from "../models/InvoiceDetailPublic.js";
+import type { InvoiceDraftWrite } from "../models/InvoiceDraftWrite.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingUpdateInvoiceResponses = {
+  "200": InvoiceDetailPublic;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `PUT /api/v1/billing/invoices/{invoice_id}`
  * @description Replace the customer, notes and lines of a draft. Issued invoices are immutable (409).
  * @summary Replace a draft invoice
- * {@link /api/v1/billing/invoices/:invoice_id}
  */
 export function billingUpdateInvoice<ThrowOnError extends boolean = true>(
-  options: Options<BillingUpdateInvoiceOptions, ThrowOnError>
+  options: Options<
+    {
+      body: InvoiceDraftWrite;
+      path: {
+        invoice_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<BillingUpdateInvoiceResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<BillingUpdateInvoiceResponses, ThrowOnError>>(
+    apiClient<BillingUpdateInvoiceResponses, ThrowOnError>({
       method: "PUT",
       url: "/api/v1/billing/invoices/{invoice_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<BillingUpdateInvoiceResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

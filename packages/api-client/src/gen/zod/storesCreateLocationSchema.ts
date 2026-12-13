@@ -9,32 +9,47 @@ import { locationCreateSchema } from "./locationCreateSchema.js";
 import { locationPublicSchema } from "./locationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * LocationPublic
+ */
 export const storesCreateLocationStatus201Schema = locationPublicSchema;
 
-export const storesCreateLocationStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateLocationStatus400Schema = apiErrorSchema;
 
-export const storesCreateLocationStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateLocationStatus401Schema = apiErrorSchema;
 
-export const storesCreateLocationStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateLocationStatus403Schema = apiErrorSchema;
 
-export const storesCreateLocationStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateLocationStatus404Schema = apiErrorSchema;
 
-export const storesCreateLocationStatus409Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesCreateLocationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const storesCreateLocationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const storesCreateLocationResponseSchema =
   storesCreateLocationStatus201Schema;
@@ -48,4 +63,7 @@ export const storesCreateLocationErrorSchema = z.union([
   storesCreateLocationStatus422Schema,
 ]);
 
+/**
+ * LocationCreate
+ */
 export const storesCreateLocationBodySchema = locationCreateSchema;

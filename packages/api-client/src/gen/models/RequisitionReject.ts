@@ -6,7 +6,6 @@
 export type RequisitionReject = {
   /**
    * @maxLength 500
-   * @type string
    */
   note: string;
 };

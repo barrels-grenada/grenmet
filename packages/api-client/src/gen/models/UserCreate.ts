@@ -7,9 +7,7 @@ import type { Title } from "./Title.js";
 
 export type UserCreate = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   username: string;
@@ -19,19 +17,16 @@ export type UserCreate = {
   last_name: string;
   /**
    * @default true
-   * @type boolean | undefined
    */
   is_active?: boolean;
   /**
    * @default false
-   * @type boolean | undefined
    */
   is_superuser?: boolean;
   /**
    * @description At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte.
    * @minLength 8
    * @maxLength 128
-   * @type string
    */
   password: string;
 };

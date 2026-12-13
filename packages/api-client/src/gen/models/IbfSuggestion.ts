@@ -10,7 +10,6 @@ import type { GmsColour } from "./GmsColour.js";
 
 /**
  * @description The colour and starting wording for one likelihood and impact.
- * @type object
  */
 export type IbfSuggestion = {
   colour: GmsColour;
@@ -26,7 +25,6 @@ export type IbfSuggestion = {
   impacts?: string[];
   /**
    * @default ''
-   * @type string | undefined
    */
   response?: string;
   library_key?: string | null;

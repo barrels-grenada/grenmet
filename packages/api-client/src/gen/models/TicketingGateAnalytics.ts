@@ -10,17 +10,14 @@ export type TicketingGateAnalytics = {
   admitted: number;
   /**
    * @description Scans that did not admit anyone.
-   * @type integer
    */
   refused: number;
   /**
    * @description Admitted plus refused.
-   * @type integer
    */
   scans: number;
   /**
    * @description Scans made by typing a printed number.
-   * @type integer
    */
   typed_scans: number;
   /**

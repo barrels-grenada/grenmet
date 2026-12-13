@@ -11,20 +11,31 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { organisationsListIssuedGrants } from "../clients/organisationsListIssuedGrants.js";
-import type {
-  OrganisationsListIssuedGrantsOptions,
-  OrganisationsListIssuedGrantsStatus200,
-  OrganisationsListIssuedGrantsStatus400,
-  OrganisationsListIssuedGrantsStatus401,
-  OrganisationsListIssuedGrantsStatus403,
-  OrganisationsListIssuedGrantsStatus404,
-  OrganisationsListIssuedGrantsStatus422,
-} from "../models/OrganisationsListIssuedGrants.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { MembershipGrantPublic } from "../models/MembershipGrantPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type OrganisationsListIssuedGrantsOptions = {
+  body?: never;
+  path: {
+    membership_id: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+type OrganisationsListIssuedGrantsStatus200 = MembershipGrantPublic[];
 
 export const organisationsListIssuedGrantsQueryKey = ({
   path,
-}: Omit<OrganisationsListIssuedGrantsOptions, "headers">) =>
+  headers,
+}: Omit<OrganisationsListIssuedGrantsOptions, "headers"> & {
+  headers?: OrganisationsListIssuedGrantsOptions["headers"];
+}) =>
   [
     {
       url: "/api/v1/organisations/org/members/:membership_id/issued-grants",
@@ -32,25 +43,24 @@ export const organisationsListIssuedGrantsQueryKey = ({
     },
   ] as const;
 
-type OrganisationsListIssuedGrantsQueryKey = ReturnType<
+export type OrganisationsListIssuedGrantsQueryKey = ReturnType<
   typeof organisationsListIssuedGrantsQueryKey
 >;
 
 export function organisationsListIssuedGrantsQueryOptions(
   { path, headers }: OrganisationsListIssuedGrantsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = organisationsListIssuedGrantsQueryKey({ path });
+  const queryKey = organisationsListIssuedGrantsQueryKey({ path, headers });
   return queryOptions<
     OrganisationsListIssuedGrantsStatus200,
     ResponseErrorConfig<
-      | OrganisationsListIssuedGrantsStatus400
-      | OrganisationsListIssuedGrantsStatus401
-      | OrganisationsListIssuedGrantsStatus403
-      | OrganisationsListIssuedGrantsStatus404
-      | OrganisationsListIssuedGrantsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     OrganisationsListIssuedGrantsStatus200,
     typeof queryKey
@@ -69,9 +79,9 @@ export function organisationsListIssuedGrantsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/organisations/org/members/{membership_id}/issued-grants`
  * @description For reviewing a demoted member's handouts. Direct grants only: grants made by the people they granted to are not followed. Removing a member revokes them automatically; a demotion does not. Admins and owners only.
  * @summary List live grants a member issued
- * {@link /api/v1/organisations/org/members/:membership_id/issued-grants}
  */
 export function useOrganisationsListIssuedGrants<
   TData = OrganisationsListIssuedGrantsStatus200,
@@ -94,11 +104,7 @@ export function useOrganisationsListIssuedGrants<
       QueryObserverOptions<
         OrganisationsListIssuedGrantsStatus200,
         ResponseErrorConfig<
-          | OrganisationsListIssuedGrantsStatus400
-          | OrganisationsListIssuedGrantsStatus401
-          | OrganisationsListIssuedGrantsStatus403
-          | OrganisationsListIssuedGrantsStatus404
-          | OrganisationsListIssuedGrantsStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -106,7 +112,16 @@ export function useOrganisationsListIssuedGrants<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -130,15 +145,9 @@ export function useOrganisationsListIssuedGrants<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | OrganisationsListIssuedGrantsStatus400
-      | OrganisationsListIssuedGrantsStatus401
-      | OrganisationsListIssuedGrantsStatus403
-      | OrganisationsListIssuedGrantsStatus404
-      | OrganisationsListIssuedGrantsStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

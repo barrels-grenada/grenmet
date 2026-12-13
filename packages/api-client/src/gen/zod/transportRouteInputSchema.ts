@@ -5,9 +5,24 @@
 
 import * as z from "zod";
 
+/**
+ * TransportRouteInput
+ */
 export const transportRouteInputSchema = z.object({
+  /**
+   * Number
+   */
   number: z.int().min(1).max(999),
+  /**
+   * Name
+   */
   name: z.string().min(1).max(200),
-  description: z.union([z.string().max(2000), z.null()]).optional(),
+  /**
+   * Description
+   */
+  description: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Active
+   */
   active: z.boolean().optional().default(true),
 });

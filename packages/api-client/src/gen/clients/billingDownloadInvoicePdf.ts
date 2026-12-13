@@ -4,34 +4,55 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BillingDownloadInvoicePdfOptions,
-  BillingDownloadInvoicePdfResponses,
-} from "../models/BillingDownloadInvoicePdf.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BillingDownloadInvoicePdfResponses = {
+  "200": Blob;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `GET /api/v1/billing/invoices/{invoice_id}/pdf`
  * @description Render the invoice as a PDF on demand (drafts are watermarked).
  * @summary Download the invoice PDF
- * {@link /api/v1/billing/invoices/:invoice_id/pdf}
  */
 export function billingDownloadInvoicePdf<ThrowOnError extends boolean = true>(
-  options: Options<BillingDownloadInvoicePdfOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        invoice_id: string;
+      };
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<BillingDownloadInvoicePdfResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BillingDownloadInvoicePdfResponses, ThrowOnError>
+  >(
+    apiClient<BillingDownloadInvoicePdfResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/billing/invoices/{invoice_id}/pdf",
-      security: [{ type: "oauth2" }],
-      responseType: "blob",
+      security: [securitySchemes.OAuth2PasswordBearer],
+      parseAs: "blob",
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BillingDownloadInvoicePdfResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

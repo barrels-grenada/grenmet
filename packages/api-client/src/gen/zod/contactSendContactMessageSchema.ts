@@ -9,17 +9,24 @@ import { contactMessageAcceptedSchema } from "./contactMessageAcceptedSchema.js"
 import { contactMessageCreateSchema } from "./contactMessageCreateSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * ContactMessageAccepted
+ */
 export const contactSendContactMessageStatus202Schema =
   contactMessageAcceptedSchema;
 
-export const contactSendContactMessageStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const contactSendContactMessageStatus400Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const contactSendContactMessageStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const contactSendContactMessageResponseSchema =
   contactSendContactMessageStatus202Schema;
@@ -29,7 +36,8 @@ export const contactSendContactMessageErrorSchema = z.union([
   contactSendContactMessageStatus422Schema,
 ]);
 
-export const contactSendContactMessageBodySchema =
-  contactMessageCreateSchema.describe(
-    "Deprecated body for ``POST /contact/messages``: the site is a body field."
-  );
+/**
+ * ContactMessageCreate
+ * Deprecated body for ``POST /contact/messages``: the site is a body field.
+ */
+export const contactSendContactMessageBodySchema = contactMessageCreateSchema;

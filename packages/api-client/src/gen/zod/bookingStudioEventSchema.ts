@@ -7,20 +7,30 @@ import * as z from "zod";
 import { bookingEventReasonSchema } from "./bookingEventReasonSchema.js";
 import { bookingStatusSchema } from "./bookingStatusSchema.js";
 
+/**
+ * BookingStudioEvent
+ */
 export const bookingStudioEventSchema = z.object({
-  from_status: z.union([bookingStatusSchema, z.null()]),
+  from_status: z.union([bookingStatusSchema, z.null().nullable()]),
+  /**
+   * BookingStatus
+   */
   to_status: bookingStatusSchema,
-  actor_user_id: z
-    .union([z.uuid(), z.null()])
-    .describe(
-      "The member who acted; null for the customer, an API key or the system."
-    ),
-  note: z.union([z.string(), z.null()]),
-  reason: z
-    .union([bookingEventReasonSchema, z.null()])
-    .optional()
-    .describe(
-      "Why staff declined or cancelled, from a fixed list; null when not given."
-    ),
+  /**
+   * Actor User Id
+   * The member who acted; null for the customer, an API key or the system.
+   */
+  actor_user_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Note
+   */
+  note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Why staff declined or cancelled, from a fixed list; null when not given.
+   */
+  reason: z.union([bookingEventReasonSchema, z.null().nullable()]).optional(),
+  /**
+   * Created At
+   */
   created_at: z.iso.datetime(),
 });

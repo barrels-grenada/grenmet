@@ -5,6 +5,8 @@
 
 import * as z from "zod";
 
-export const opsLogEditRuleSchema = z
-  .enum(["open", "append_only", "locked"])
-  .describe("What may change after an entry is written.");
+/**
+ * OpsLogEditRule
+ * What may change after an entry is written.
+ */
+export const opsLogEditRuleSchema = z.enum(["open", "append_only", "locked"]);

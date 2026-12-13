@@ -5,12 +5,24 @@
 
 import * as z from "zod";
 
-export const passkeyOptionsPublicSchema = z
-  .object({
-    options: z.looseObject({}),
-    ceremony_token: z.string(),
-    expires_in_seconds: z.int(),
-  })
-  .describe(
-    "The options for ``navigator.credentials.create`` or ``get`` and the ceremony token.\n\nThe auth site keeps ``ceremony_token`` in a ``__Host-`` cookie (Secure, HttpOnly,\nSameSite=Lax) for ``expires_in_seconds`` and sends it back with the browser's answer.\nA different browser has no such cookie, so its answer is refused."
-  );
+/**
+ * PasskeyOptionsPublic
+ * The options for ``navigator.credentials.create`` or ``get`` and the ceremony token.
+ * The auth site keeps ``ceremony_token`` in a ``__Host-`` cookie (Secure, HttpOnly,
+ * SameSite=Lax) for ``expires_in_seconds`` and sends it back with the browser's answer.
+ * A different browser has no such cookie, so its answer is refused.
+ */
+export const passkeyOptionsPublicSchema = z.object({
+  /**
+   * Options
+   */
+  options: z.looseObject({}),
+  /**
+   * Ceremony Token
+   */
+  ceremony_token: z.string(),
+  /**
+   * Expires In Seconds
+   */
+  expires_in_seconds: z.int(),
+});

@@ -4,29 +4,54 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  ProfileImagesShowOptions,
-  ProfileImagesShowResponses,
-} from "../models/ProfileImagesShow.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ProfileImageSize } from "../models/ProfileImageSize.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type ProfileImagesShowResponses = {
+  "307": unknown;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "422": ValidationErrorResponse;
+  "503": ApiError;
+};
 
 /**
+ * `GET /api/v1/profile-images/org/{user_id}`
  * @description Redirects to a short-lived link to the image. Visible to the person, superusers and people who share an organisation with them (active membership of the same organisation, or active employment in the same HR organisation). Otherwise, or when there is no photo, 404: show initials instead.
  * @summary Show a person's profile photo
- * {@link /api/v1/profile-images/org/:user_id}
  */
 export function profileImagesShow<ThrowOnError extends boolean = true>(
-  options: Options<ProfileImagesShowOptions, ThrowOnError>
+  options: Options<
+    {
+      body?: never;
+      path: {
+        user_id: string;
+      };
+      query?: {
+        size?: ProfileImageSize;
+      };
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<ProfileImagesShowResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<ProfileImagesShowResponses, ThrowOnError>>(
+    apiClient<ProfileImagesShowResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/profile-images/org/{user_id}",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<ProfileImagesShowResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

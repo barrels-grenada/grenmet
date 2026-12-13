@@ -4,31 +4,56 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  PaymentsGetConnectStatusOptions,
-  PaymentsGetConnectStatusResponses,
-} from "../models/PaymentsGetConnectStatus.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ConnectStatusPublic } from "../models/ConnectStatusPublic.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type PaymentsGetConnectStatusResponses = {
+  "200": ConnectStatusPublic;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+  "503": unknown;
+};
 
 /**
+ * `GET /api/v1/payments/org/connect`
  * @description Whether the business can take card payments, what Stripe still needs from it, and the platform fee. Reads Stripe when the business has an account; `synced` is false when Stripe could not be read and the last stored state is shown.
  * @summary Card payment set-up status
- * {@link /api/v1/payments/org/connect}
  */
 export function paymentsGetConnectStatus<ThrowOnError extends boolean = true>(
-  options: Options<PaymentsGetConnectStatusOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<RequestResult<PaymentsGetConnectStatusResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<PaymentsGetConnectStatusResponses, ThrowOnError>
+  >(
+    apiClient<PaymentsGetConnectStatusResponses, ThrowOnError>({
       method: "GET",
       url: "/api/v1/payments/org/connect",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<PaymentsGetConnectStatusResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

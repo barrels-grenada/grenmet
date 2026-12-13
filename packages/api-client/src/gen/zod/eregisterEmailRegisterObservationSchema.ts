@@ -9,26 +9,46 @@ import { observationSendSchema } from "./observationSendSchema.js";
 import { sendObservationBodySchema } from "./sendObservationBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Observation Id
+ */
 export const eregisterEmailRegisterObservationPathObservationIdSchema =
   z.uuid();
 
+/**
+ * ObservationSend
+ * One email or WIS2 hand-off of a register observation.
+ */
 export const eregisterEmailRegisterObservationStatus202Schema =
-  observationSendSchema.describe(
-    "One email or WIS2 hand-off of a register observation."
-  );
+  observationSendSchema;
 
-export const eregisterEmailRegisterObservationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterEmailRegisterObservationStatus401Schema = apiErrorSchema;
 
-export const eregisterEmailRegisterObservationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterEmailRegisterObservationStatus403Schema = apiErrorSchema;
 
-export const eregisterEmailRegisterObservationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterEmailRegisterObservationStatus404Schema = apiErrorSchema;
 
-export const eregisterEmailRegisterObservationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterEmailRegisterObservationStatus409Schema = apiErrorSchema;
 
+/**
+ * Response 422 Eregisteremailregisterobservation
+ */
 export const eregisterEmailRegisterObservationStatus422Schema = z.union([
   apiErrorSchema,
   validationErrorResponseSchema,
@@ -45,13 +65,13 @@ export const eregisterEmailRegisterObservationErrorSchema = z.union([
   eregisterEmailRegisterObservationStatus422Schema,
 ]);
 
+/**
+ * SendObservationBody
+ * Optional send options. An absent body and null are both accepted.
+ */
 export const eregisterEmailRegisterObservationBodySchema =
-  sendObservationBodySchema
-    .optional()
-    .describe(
-      "Optional send options. An absent body and null are both accepted."
-    );
+  sendObservationBodySchema.optional();
 
 export const eregisterEmailRegisterObservationPathSchema = z.object({
-  observation_id: z.uuid(),
+  observation_id: eregisterEmailRegisterObservationPathObservationIdSchema,
 });

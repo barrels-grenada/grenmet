@@ -5,7 +5,6 @@
 
 /**
  * @description Consecutive Grenada calendar days with a venue check-in.
- * @type object
  */
 export type StreakPublic = {
   current_days: number;

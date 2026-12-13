@@ -5,13 +5,10 @@
 
 /**
  * @description Add staff: the whole onboarding in one action (#3237).
- * @type object
  */
 export type StaffAddInput = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   /**

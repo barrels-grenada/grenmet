@@ -11,43 +11,45 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { janitorialGetShiftBoard } from "../clients/janitorialGetShiftBoard.js";
-import type {
-  JanitorialGetShiftBoardOptions,
-  JanitorialGetShiftBoardStatus200,
-  JanitorialGetShiftBoardStatus401,
-  JanitorialGetShiftBoardStatus403,
-  JanitorialGetShiftBoardStatus404,
-  JanitorialGetShiftBoardStatus422,
-  JanitorialGetShiftBoardStatus503,
-} from "../models/JanitorialGetShiftBoard.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { JanitorialShiftBoard } from "../models/JanitorialShiftBoard.js";
+
+type JanitorialGetShiftBoardOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    site: string;
+    from: string;
+    to: string;
+  };
+  headers?: never;
+};
 
 export const janitorialGetShiftBoardQueryKey = ({
   query,
 }: Omit<JanitorialGetShiftBoardOptions, "headers">) =>
   [{ url: "/api/v1/janitorial/shifts" }, ...(query ? [query] : [])] as const;
 
-type JanitorialGetShiftBoardQueryKey = ReturnType<
+export type JanitorialGetShiftBoardQueryKey = ReturnType<
   typeof janitorialGetShiftBoardQueryKey
 >;
 
 export function janitorialGetShiftBoardQueryOptions(
   { query }: JanitorialGetShiftBoardOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = janitorialGetShiftBoardQueryKey({ query });
   return queryOptions<
-    JanitorialGetShiftBoardStatus200,
-    ResponseErrorConfig<
-      | JanitorialGetShiftBoardStatus401
-      | JanitorialGetShiftBoardStatus403
-      | JanitorialGetShiftBoardStatus404
-      | JanitorialGetShiftBoardStatus422
-      | JanitorialGetShiftBoardStatus503
-    >,
-    JanitorialGetShiftBoardStatus200,
+    JanitorialShiftBoard,
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>,
+    JanitorialShiftBoard,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +65,13 @@ export function janitorialGetShiftBoardQueryOptions(
 }
 
 /**
+ * `GET /api/v1/janitorial/shifts`
  * @description Returns a site's shift patterns, the zones the user may see, and assignments between two dates (at most 62 days).
  * @summary Get the shift board for a site
- * {@link /api/v1/janitorial/shifts}
  */
 export function useJanitorialGetShiftBoard<
-  TData = JanitorialGetShiftBoardStatus200,
-  TQueryData = JanitorialGetShiftBoardStatus200,
+  TData = JanitorialShiftBoard,
+  TQueryData = JanitorialShiftBoard,
   TQueryKey extends QueryKey = JanitorialGetShiftBoardQueryKey,
 >(
   {
@@ -82,13 +84,9 @@ export function useJanitorialGetShiftBoard<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        JanitorialGetShiftBoardStatus200,
+        JanitorialShiftBoard,
         ResponseErrorConfig<
-          | JanitorialGetShiftBoardStatus401
-          | JanitorialGetShiftBoardStatus403
-          | JanitorialGetShiftBoardStatus404
-          | JanitorialGetShiftBoardStatus422
-          | JanitorialGetShiftBoardStatus503
+          ApiError | ApiError | ApiError | ApiError | ApiError
         >,
         TData,
         TQueryData,
@@ -96,7 +94,16 @@ export function useJanitorialGetShiftBoard<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -118,16 +125,8 @@ export function useJanitorialGetShiftBoard<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | JanitorialGetShiftBoardStatus401
-      | JanitorialGetShiftBoardStatus403
-      | JanitorialGetShiftBoardStatus404
-      | JanitorialGetShiftBoardStatus422
-      | JanitorialGetShiftBoardStatus503
-    >
+    ResponseErrorConfig<ApiError | ApiError | ApiError | ApiError | ApiError>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

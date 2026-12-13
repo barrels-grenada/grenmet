@@ -4,29 +4,44 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthGoogleFinishOptions,
-  AuthGoogleFinishResponses,
-} from "../models/AuthGoogleFinish.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { GoogleFinish } from "../models/GoogleFinish.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthGoogleFinishResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/auth/google/finish`
  * @description Finish Google sign-in with MFA. Intentionally public; proof of account ownership is required to establish a session.
  * @summary Finish Google sign-in with MFA
- * {@link /api/v1/auth/google/finish}
  */
 export function authGoogleFinish<ThrowOnError extends boolean = true>(
-  options: Options<AuthGoogleFinishOptions, ThrowOnError>
+  options: Options<
+    {
+      body: GoogleFinish;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<RequestResult<AuthGoogleFinishResponses, ThrowOnError>> {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<RequestResult<AuthGoogleFinishResponses, ThrowOnError>>(
+    apiClient<AuthGoogleFinishResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/google/finish",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<RequestResult<AuthGoogleFinishResponses, ThrowOnError>>
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

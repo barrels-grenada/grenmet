@@ -7,9 +7,7 @@ import type { AuditChangePublic } from "./AuditChangePublic.js";
 
 export type AuditEntryPublic = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   record_type: string;
@@ -22,9 +20,7 @@ export type AuditEntryPublic = {
   actor_app?: string | null;
   changes: AuditChangePublic[];
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   created_at: string;
 };

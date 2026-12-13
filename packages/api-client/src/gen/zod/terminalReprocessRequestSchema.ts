@@ -5,6 +5,12 @@
 
 import * as z from "zod";
 
+/**
+ * TerminalReprocessRequest
+ */
 export const terminalReprocessRequestSchema = z.object({
+  /**
+   * Department Id
+   */
   department_id: z.string().min(1).max(64),
 });

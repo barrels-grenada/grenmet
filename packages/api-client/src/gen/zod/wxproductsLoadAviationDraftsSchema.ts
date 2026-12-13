@@ -13,23 +13,40 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const wxproductsLoadAviationDraftsQueryKindSchema =
   aviationDraftReadPropertiesKindEnumSchema;
 
+/**
+ * Station
+ */
 export const wxproductsLoadAviationDraftsQueryStationSchema = z
   .string()
   .regex(/^[A-Z]{4}$/);
 
+/**
+ * AviationDraftList
+ */
 export const wxproductsLoadAviationDraftsStatus200Schema =
   aviationDraftListSchema;
 
-export const wxproductsLoadAviationDraftsStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxproductsLoadAviationDraftsStatus401Schema = apiErrorSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadAviationDraftsStatus403Schema = authoringErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const wxproductsLoadAviationDraftsStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
+/**
+ * AuthoringError
+ */
 export const wxproductsLoadAviationDraftsStatus503Schema = authoringErrorSchema;
 
 export const wxproductsLoadAviationDraftsResponseSchema =
@@ -43,6 +60,6 @@ export const wxproductsLoadAviationDraftsErrorSchema = z.union([
 ]);
 
 export const wxproductsLoadAviationDraftsQuerySchema = z.object({
-  kind: aviationDraftReadPropertiesKindEnumSchema,
-  station: z.string().regex(/^[A-Z]{4}$/),
+  kind: wxproductsLoadAviationDraftsQueryKindSchema,
+  station: wxproductsLoadAviationDraftsQueryStationSchema,
 });

@@ -4,33 +4,57 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  BookingsRotateCalendarFeedOptions,
-  BookingsRotateCalendarFeedResponses,
-} from "../models/BookingsRotateCalendarFeed.js";
+import {
+  client,
+  resolveThrowOnError,
+  securitySchemes,
+  withUnwrap,
+} from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { BookingCalendarFeedLink } from "../models/BookingCalendarFeedLink.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type BookingsRotateCalendarFeedResponses = {
+  "200": BookingCalendarFeedLink;
+  "400": ApiError;
+  "401": ApiError;
+  "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
+  "422": ValidationErrorResponse;
+};
 
 /**
+ * `POST /api/v1/bookings/org/calendar-feed/rotate`
  * @description Replaces the feed's address and returns the new one once. The old address stops working at once; subscribers must add the new one. A member needs `bookings.calendar_feed.rotate` (owners and admins hold it).
  * @summary Rotate my calendar feed address
- * {@link /api/v1/bookings/org/calendar-feed/rotate}
  */
 export function bookingsRotateCalendarFeed<ThrowOnError extends boolean = true>(
-  options: Options<BookingsRotateCalendarFeedOptions, ThrowOnError> = {}
+  options: Options<
+    {
+      body?: never;
+      path?: never;
+      query?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
+    },
+    ThrowOnError
+  > = {}
 ): Unwrappable<
   RequestResult<BookingsRotateCalendarFeedResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<BookingsRotateCalendarFeedResponses, ThrowOnError>
+  >(
+    apiClient<BookingsRotateCalendarFeedResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/bookings/org/calendar-feed/rotate",
-      security: [{ type: "oauth2" }],
+      security: [securitySchemes.OAuth2PasswordBearer],
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<BookingsRotateCalendarFeedResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

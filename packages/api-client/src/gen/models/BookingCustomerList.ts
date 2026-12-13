@@ -8,7 +8,6 @@ import type { BookingCustomerListItem } from "./BookingCustomerListItem.js";
 /**
  * @description One page of the business's customers. `total` counts every match so a
  * client can page with `limit` and `offset`.
- * @type object
  */
 export type BookingCustomerList = {
   total: number;

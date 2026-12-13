@@ -8,13 +8,31 @@ import { legacyProductWritePropertiesActionEnumSchema } from "./legacyProductWri
 import { outlookValuesDraftSchema } from "./outlookValuesDraftSchema.js";
 import { productGuidanceSchema } from "./productGuidanceSchema.js";
 
+/**
+ * OutlookProductWrite
+ */
 export const outlookProductWriteSchema = z.strictObject({
-  guidance: z.union([productGuidanceSchema, z.null()]).optional(),
+  guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
+  /**
+   * Id
+   */
   id: z.uuid(),
+  /**
+   * Expectedrevision
+   */
   expectedRevision: z.int().min(0),
+  /**
+   * OutlookValuesDraft
+   */
   values: outlookValuesDraftSchema,
   action: legacyProductWritePropertiesActionEnumSchema,
+  /**
+   * Changesummary
+   */
   changeSummary: z.string().max(1000),
+  /**
+   * Reviewed
+   */
   reviewed: z.boolean(),
   kind: z.enum(["outlook"]),
 });

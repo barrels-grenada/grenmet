@@ -7,7 +7,6 @@ import type { BookingsPriceQuote } from "./BookingsPriceQuote.js";
 
 /**
  * @description The Bookings price list in XCD minor units, with an optional worked quote.
- * @type object
  */
 export type BookingsPricing = {
   currency: "XCD";

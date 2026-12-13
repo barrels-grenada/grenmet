@@ -11,35 +11,44 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListPeriods } from "../clients/hrListPeriods.js";
-import type {
-  HrListPeriodsOptions,
-  HrListPeriodsStatus200,
-  HrListPeriodsStatus401,
-  HrListPeriodsStatus403,
-  HrListPeriodsStatus422,
-} from "../models/HrListPeriods.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterPeriodStatus } from "../models/RosterPeriodStatus.js";
+import type { RosterPeriodsPublic } from "../models/RosterPeriodsPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListPeriodsOptions = {
+  body?: never;
+  path?: never;
+  query: {
+    department_id: string;
+    period_status?: RosterPeriodStatus | null;
+  };
+  headers?: never;
+};
 
 export const hrListPeriodsQueryKey = ({
   query,
 }: Omit<HrListPeriodsOptions, "headers">) =>
   [{ url: "/api/v1/hr/rosters/periods" }, ...(query ? [query] : [])] as const;
 
-type HrListPeriodsQueryKey = ReturnType<typeof hrListPeriodsQueryKey>;
+export type HrListPeriodsQueryKey = ReturnType<typeof hrListPeriodsQueryKey>;
 
 export function hrListPeriodsQueryOptions(
   { query }: HrListPeriodsOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListPeriodsQueryKey({ query });
   return queryOptions<
-    HrListPeriodsStatus200,
-    ResponseErrorConfig<
-      HrListPeriodsStatus401 | HrListPeriodsStatus403 | HrListPeriodsStatus422
-    >,
-    HrListPeriodsStatus200,
+    RosterPeriodsPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RosterPeriodsPublic,
     typeof queryKey
   >({
     queryKey,
@@ -55,13 +64,13 @@ export function hrListPeriodsQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/periods`
  * @description Return roster periods for a department, newest first. Requires roster.view permission.
  * @summary List roster periods
- * {@link /api/v1/hr/rosters/periods}
  */
 export function useHrListPeriods<
-  TData = HrListPeriodsStatus200,
-  TQueryData = HrListPeriodsStatus200,
+  TData = RosterPeriodsPublic,
+  TQueryData = RosterPeriodsPublic,
   TQueryKey extends QueryKey = HrListPeriodsQueryKey,
 >(
   {
@@ -74,19 +83,24 @@ export function useHrListPeriods<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListPeriodsStatus200,
-        ResponseErrorConfig<
-          | HrListPeriodsStatus401
-          | HrListPeriodsStatus403
-          | HrListPeriodsStatus422
-        >,
+        RosterPeriodsPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -107,12 +121,8 @@ export function useHrListPeriods<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      HrListPeriodsStatus401 | HrListPeriodsStatus403 | HrListPeriodsStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

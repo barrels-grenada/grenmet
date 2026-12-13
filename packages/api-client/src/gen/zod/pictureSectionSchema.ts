@@ -6,12 +6,22 @@
 import * as z from "zod";
 import { pictureItemPublicSchema } from "./pictureItemPublicSchema.js";
 
-export const pictureSectionSchema = z
-  .object({
-    key: z.string(),
-    enabled: z.boolean(),
-    items: z.array(pictureItemPublicSchema),
-  })
-  .describe(
-    "One section of the picture. ``enabled`` is false when the organisation\ndoes not hold the entitlement that feeds it; ``items`` is then empty."
-  );
+/**
+ * PictureSection
+ * One section of the picture. ``enabled`` is false when the organisation
+ * does not hold the entitlement that feeds it; ``items`` is then empty.
+ */
+export const pictureSectionSchema = z.object({
+  /**
+   * Key
+   */
+  key: z.string(),
+  /**
+   * Enabled
+   */
+  enabled: z.boolean(),
+  /**
+   * Items
+   */
+  items: z.array(pictureItemPublicSchema),
+});

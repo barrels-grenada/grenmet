@@ -8,31 +8,46 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Storage Path
+ */
 export const wxwatchWeatherImagePathStoragePathSchema = z.string();
 
 export const wxwatchWeatherImageStatus307Schema = z.unknown();
 
-export const wxwatchWeatherImageStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchWeatherImageStatus400Schema = apiErrorSchema;
 
-export const wxwatchWeatherImageStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchWeatherImageStatus401Schema = apiErrorSchema;
 
-export const wxwatchWeatherImageStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchWeatherImageStatus403Schema = apiErrorSchema;
 
-export const wxwatchWeatherImageStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const wxwatchWeatherImageStatus404Schema = apiErrorSchema;
 
-export const wxwatchWeatherImageStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
+export const wxwatchWeatherImageStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Wxwatchweatherimage
+ */
 export const wxwatchWeatherImageStatus429Schema = z.union([
   apiErrorSchema,
   errorMessageSchema,
@@ -51,5 +66,5 @@ export const wxwatchWeatherImageErrorSchema = z.union([
 ]);
 
 export const wxwatchWeatherImagePathSchema = z.object({
-  storage_path: z.string(),
+  storage_path: wxwatchWeatherImagePathStoragePathSchema,
 });

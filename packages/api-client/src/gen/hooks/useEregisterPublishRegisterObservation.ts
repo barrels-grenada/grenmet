@@ -11,15 +11,23 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eregisterPublishRegisterObservation } from "../clients/eregisterPublishRegisterObservation.js";
-import type {
-  EregisterPublishRegisterObservationOptions,
-  EregisterPublishRegisterObservationStatus202,
-  EregisterPublishRegisterObservationStatus401,
-  EregisterPublishRegisterObservationStatus403,
-  EregisterPublishRegisterObservationStatus404,
-  EregisterPublishRegisterObservationStatus409,
-  EregisterPublishRegisterObservationStatus422,
-} from "../models/EregisterPublishRegisterObservation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ObservationSend } from "../models/ObservationSend.js";
+import type { SendObservationBody } from "../models/SendObservationBody.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EregisterPublishRegisterObservationStatus422 =
+  | ApiError
+  | ValidationErrorResponse;
+
+type EregisterPublishRegisterObservationOptions = {
+  body?: SendObservationBody;
+  path: {
+    observation_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eregisterPublishRegisterObservationMutationKey = () =>
   [{ url: "/api/v1/eregister/observations/:observation_id/publish" }] as const;
@@ -28,17 +36,20 @@ export function eregisterPublishRegisterObservationMutationOptions<
   TContext = unknown,
 >(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eregisterPublishRegisterObservationMutationKey();
   return mutationOptions<
-    EregisterPublishRegisterObservationStatus202,
+    ObservationSend,
     ResponseErrorConfig<
-      | EregisterPublishRegisterObservationStatus401
-      | EregisterPublishRegisterObservationStatus403
-      | EregisterPublishRegisterObservationStatus404
-      | EregisterPublishRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterPublishRegisterObservationStatus422
     >,
     EregisterPublishRegisterObservationOptions,
@@ -57,26 +68,35 @@ export function eregisterPublishRegisterObservationMutationOptions<
 }
 
 /**
+ * `POST /api/v1/eregister/observations/{observation_id}/publish`
  * @description Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).
  * @summary Queue a register observation for WIS2
- * {@link /api/v1/eregister/observations/:observation_id/publish}
  */
 export function useEregisterPublishRegisterObservation<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EregisterPublishRegisterObservationStatus202,
+      ObservationSend,
       ResponseErrorConfig<
-        | EregisterPublishRegisterObservationStatus401
-        | EregisterPublishRegisterObservationStatus403
-        | EregisterPublishRegisterObservationStatus404
-        | EregisterPublishRegisterObservationStatus409
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
         | EregisterPublishRegisterObservationStatus422
       >,
       EregisterPublishRegisterObservationOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,12 +109,12 @@ export function useEregisterPublishRegisterObservation<TContext>(
   const baseOptions = eregisterPublishRegisterObservationMutationOptions(
     config
   ) as UseMutationOptions<
-    EregisterPublishRegisterObservationStatus202,
+    ObservationSend,
     ResponseErrorConfig<
-      | EregisterPublishRegisterObservationStatus401
-      | EregisterPublishRegisterObservationStatus403
-      | EregisterPublishRegisterObservationStatus404
-      | EregisterPublishRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterPublishRegisterObservationStatus422
     >,
     EregisterPublishRegisterObservationOptions,
@@ -102,12 +122,12 @@ export function useEregisterPublishRegisterObservation<TContext>(
   >;
 
   return useMutation<
-    EregisterPublishRegisterObservationStatus202,
+    ObservationSend,
     ResponseErrorConfig<
-      | EregisterPublishRegisterObservationStatus401
-      | EregisterPublishRegisterObservationStatus403
-      | EregisterPublishRegisterObservationStatus404
-      | EregisterPublishRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterPublishRegisterObservationStatus422
     >,
     EregisterPublishRegisterObservationOptions,
@@ -120,12 +140,12 @@ export function useEregisterPublishRegisterObservation<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EregisterPublishRegisterObservationStatus202,
+    ObservationSend,
     ResponseErrorConfig<
-      | EregisterPublishRegisterObservationStatus401
-      | EregisterPublishRegisterObservationStatus403
-      | EregisterPublishRegisterObservationStatus404
-      | EregisterPublishRegisterObservationStatus409
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
       | EregisterPublishRegisterObservationStatus422
     >,
     EregisterPublishRegisterObservationOptions,

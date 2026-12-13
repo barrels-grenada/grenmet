@@ -11,29 +11,37 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authAccountEmailCodeStart } from "../clients/authAccountEmailCodeStart.js";
-import type {
-  AuthAccountEmailCodeStartOptions,
-  AuthAccountEmailCodeStartStatus200,
-  AuthAccountEmailCodeStartStatus400,
-  AuthAccountEmailCodeStartStatus422,
-  AuthAccountEmailCodeStartStatus429,
-} from "../models/AuthAccountEmailCodeStart.js";
+import type { AccountEmailCodeStart } from "../models/AccountEmailCodeStart.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { Message } from "../models/Message.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAccountEmailCodeStartStatus429 = ApiError | ErrorMessage;
+
+type AuthAccountEmailCodeStartOptions = {
+  body: AccountEmailCodeStart;
+  path?: never;
+  query?: never;
+  headers?: never;
+};
 
 export const authAccountEmailCodeStartMutationKey = () =>
   [{ url: "/api/v1/auth/email-code/start" }] as const;
 
 export function authAccountEmailCodeStartMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = authAccountEmailCodeStartMutationKey();
   return mutationOptions<
-    AuthAccountEmailCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAccountEmailCodeStartStatus400
-      | AuthAccountEmailCodeStartStatus422
-      | AuthAccountEmailCodeStartStatus429
+      ApiError | ValidationErrorResponse | AuthAccountEmailCodeStartStatus429
     >,
     AuthAccountEmailCodeStartOptions,
     TContext
@@ -50,24 +58,31 @@ export function authAccountEmailCodeStartMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/auth/email-code/start`
  * @description Email a 6-digit code for signing in at auth.barrels.gd. The reply is the same for every address and never waits on mail. A request past the limits (one code per mailbox per minute, five per mailbox per hour, twenty per client per hour) gets the same reply and sends nothing. While the API has AUTH_TURNSTILE_SECRET_KEY set, a Cloudflare Turnstile token (turnstile_token) is needed only on a risk signal the server decides (repeated requests, a flagged network, or no Redis, which always needs it); then a missing or rejected token is 400 "Verification failed" for every address, before any lookup.
  * @summary Send a Barrels account sign-in code
- * {@link /api/v1/auth/email-code/start}
  */
 export function useAuthAccountEmailCodeStart<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      AuthAccountEmailCodeStartStatus200,
+      Message,
       ResponseErrorConfig<
-        | AuthAccountEmailCodeStartStatus400
-        | AuthAccountEmailCodeStartStatus422
-        | AuthAccountEmailCodeStartStatus429
+        ApiError | ValidationErrorResponse | AuthAccountEmailCodeStartStatus429
       >,
       AuthAccountEmailCodeStartOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -79,22 +94,18 @@ export function useAuthAccountEmailCodeStart<TContext>(
   const baseOptions = authAccountEmailCodeStartMutationOptions(
     config
   ) as UseMutationOptions<
-    AuthAccountEmailCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAccountEmailCodeStartStatus400
-      | AuthAccountEmailCodeStartStatus422
-      | AuthAccountEmailCodeStartStatus429
+      ApiError | ValidationErrorResponse | AuthAccountEmailCodeStartStatus429
     >,
     AuthAccountEmailCodeStartOptions,
     TContext
   >;
 
   return useMutation<
-    AuthAccountEmailCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAccountEmailCodeStartStatus400
-      | AuthAccountEmailCodeStartStatus422
-      | AuthAccountEmailCodeStartStatus429
+      ApiError | ValidationErrorResponse | AuthAccountEmailCodeStartStatus429
     >,
     AuthAccountEmailCodeStartOptions,
     TContext
@@ -106,11 +117,9 @@ export function useAuthAccountEmailCodeStart<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    AuthAccountEmailCodeStartStatus200,
+    Message,
     ResponseErrorConfig<
-      | AuthAccountEmailCodeStartStatus400
-      | AuthAccountEmailCodeStartStatus422
-      | AuthAccountEmailCodeStartStatus429
+      ApiError | ValidationErrorResponse | AuthAccountEmailCodeStartStatus429
     >,
     AuthAccountEmailCodeStartOptions,
     TContext

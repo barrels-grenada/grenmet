@@ -11,14 +11,22 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListRuleOverrides } from "../clients/hrListRuleOverrides.js";
-import type {
-  HrListRuleOverridesOptions,
-  HrListRuleOverridesStatus200,
-  HrListRuleOverridesStatus401,
-  HrListRuleOverridesStatus403,
-  HrListRuleOverridesStatus422,
-} from "../models/HrListRuleOverrides.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { RosterRuleOverridesPublic } from "../models/RosterRuleOverridesPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrListRuleOverridesOptions = {
+  body?: never;
+  path: {
+    department_id: string;
+  };
+  query?: {
+    limit?: number;
+  };
+  headers?: never;
+};
 
 export const hrListRuleOverridesQueryKey = ({
   path,
@@ -32,25 +40,24 @@ export const hrListRuleOverridesQueryKey = ({
     ...(query ? [query] : []),
   ] as const;
 
-type HrListRuleOverridesQueryKey = ReturnType<
+export type HrListRuleOverridesQueryKey = ReturnType<
   typeof hrListRuleOverridesQueryKey
 >;
 
 export function hrListRuleOverridesQueryOptions(
   { path, query }: HrListRuleOverridesOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = hrListRuleOverridesQueryKey({ path, query });
   return queryOptions<
-    HrListRuleOverridesStatus200,
-    ResponseErrorConfig<
-      | HrListRuleOverridesStatus401
-      | HrListRuleOverridesStatus403
-      | HrListRuleOverridesStatus422
-    >,
-    HrListRuleOverridesStatus200,
+    RosterRuleOverridesPublic,
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    RosterRuleOverridesPublic,
     typeof queryKey
   >({
     queryKey,
@@ -67,13 +74,13 @@ export function hrListRuleOverridesQueryOptions(
 }
 
 /**
+ * `GET /api/v1/hr/rosters/departments/{department_id}/rule-overrides`
  * @description Return the latest saves made despite roster rule warnings in a department: who, when, which rules and the reason. Requires roster.rules.manage or roster.manage within the department scope.
  * @summary List roster rule overrides
- * {@link /api/v1/hr/rosters/departments/:department_id/rule-overrides}
  */
 export function useHrListRuleOverrides<
-  TData = HrListRuleOverridesStatus200,
-  TQueryData = HrListRuleOverridesStatus200,
+  TData = RosterRuleOverridesPublic,
+  TQueryData = RosterRuleOverridesPublic,
   TQueryKey extends QueryKey = HrListRuleOverridesQueryKey,
 >(
   {
@@ -90,19 +97,24 @@ export function useHrListRuleOverrides<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        HrListRuleOverridesStatus200,
-        ResponseErrorConfig<
-          | HrListRuleOverridesStatus401
-          | HrListRuleOverridesStatus403
-          | HrListRuleOverridesStatus422
-        >,
+        RosterRuleOverridesPublic,
+        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
         TData,
         TQueryData,
         TQueryKey
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -124,14 +136,8 @@ export function useHrListRuleOverrides<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<
-      | HrListRuleOverridesStatus401
-      | HrListRuleOverridesStatus403
-      | HrListRuleOverridesStatus422
-    >
+    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

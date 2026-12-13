@@ -11,37 +11,44 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { storageCreateUpload } from "../clients/storageCreateUpload.js";
-import type {
-  StorageCreateUploadOptions,
-  StorageCreateUploadStatus201,
-  StorageCreateUploadStatus400,
-  StorageCreateUploadStatus401,
-  StorageCreateUploadStatus403,
-  StorageCreateUploadStatus404,
-  StorageCreateUploadStatus422,
-  StorageCreateUploadStatus429,
-  StorageCreateUploadStatus503,
-} from "../models/StorageCreateUpload.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { UploadRequest } from "../models/UploadRequest.js";
+import type { UploadTicket } from "../models/UploadTicket.js";
+
+type StorageCreateUploadStatus429 = ApiError | ErrorMessage;
+
+type StorageCreateUploadOptions = {
+  body: UploadRequest;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const storageCreateUploadMutationKey = () =>
   [{ url: "/api/v1/storage/uploads" }] as const;
 
 export function storageCreateUploadMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = storageCreateUploadMutationKey();
   return mutationOptions<
-    StorageCreateUploadStatus201,
+    UploadTicket,
     ResponseErrorConfig<
-      | StorageCreateUploadStatus400
-      | StorageCreateUploadStatus401
-      | StorageCreateUploadStatus403
-      | StorageCreateUploadStatus404
-      | StorageCreateUploadStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | unknown
       | StorageCreateUploadStatus429
-      | StorageCreateUploadStatus503
+      | unknown
     >,
     StorageCreateUploadOptions,
     TContext
@@ -59,28 +66,37 @@ export function storageCreateUploadMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `POST /api/v1/storage/uploads`
  * @description Returns a short-lived presigned PUT for `org/{organisation}/{app}/{purpose}/{id}.{ext}`. The signature covers the content type and exact size. Send the bytes, then call `complete`. At most 30 a minute per account, and the declared sizes count against a daily byte budget per account (429 after either).
  * @summary Start an organisation upload
- * {@link /api/v1/storage/uploads}
  */
 export function useStorageCreateUpload<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      StorageCreateUploadStatus201,
+      UploadTicket,
       ResponseErrorConfig<
-        | StorageCreateUploadStatus400
-        | StorageCreateUploadStatus401
-        | StorageCreateUploadStatus403
-        | StorageCreateUploadStatus404
-        | StorageCreateUploadStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | unknown
         | StorageCreateUploadStatus429
-        | StorageCreateUploadStatus503
+        | unknown
       >,
       StorageCreateUploadOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -92,30 +108,30 @@ export function useStorageCreateUpload<TContext>(
   const baseOptions = storageCreateUploadMutationOptions(
     config
   ) as UseMutationOptions<
-    StorageCreateUploadStatus201,
+    UploadTicket,
     ResponseErrorConfig<
-      | StorageCreateUploadStatus400
-      | StorageCreateUploadStatus401
-      | StorageCreateUploadStatus403
-      | StorageCreateUploadStatus404
-      | StorageCreateUploadStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | unknown
       | StorageCreateUploadStatus429
-      | StorageCreateUploadStatus503
+      | unknown
     >,
     StorageCreateUploadOptions,
     TContext
   >;
 
   return useMutation<
-    StorageCreateUploadStatus201,
+    UploadTicket,
     ResponseErrorConfig<
-      | StorageCreateUploadStatus400
-      | StorageCreateUploadStatus401
-      | StorageCreateUploadStatus403
-      | StorageCreateUploadStatus404
-      | StorageCreateUploadStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | unknown
       | StorageCreateUploadStatus429
-      | StorageCreateUploadStatus503
+      | unknown
     >,
     StorageCreateUploadOptions,
     TContext
@@ -127,15 +143,15 @@ export function useStorageCreateUpload<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    StorageCreateUploadStatus201,
+    UploadTicket,
     ResponseErrorConfig<
-      | StorageCreateUploadStatus400
-      | StorageCreateUploadStatus401
-      | StorageCreateUploadStatus403
-      | StorageCreateUploadStatus404
-      | StorageCreateUploadStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | unknown
       | StorageCreateUploadStatus429
-      | StorageCreateUploadStatus503
+      | unknown
     >,
     StorageCreateUploadOptions,
     TContext

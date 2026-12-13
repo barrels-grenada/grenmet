@@ -7,10 +7,8 @@ import type { PublicProductDetail } from "./PublicProductDetail.js";
 
 /**
  * @description Recently published products, newest first, current or expired (#1197).
- *
  * The public archive and RSS feed read this; each item has a permanent page and
  * PDF. Withdrawn products are not listed.
- * @type object
  */
 export type IssuedProducts = {
   products: PublicProductDetail[];

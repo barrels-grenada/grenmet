@@ -5,20 +5,15 @@
 
 /**
  * @description Minimal user projection returned with browser session credentials.
- * @type object
  */
 export type SessionUserPublic = {
   /**
-   * @description
    * Format: `email`
-   * @type string
    */
   email: string;
   full_name: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   is_active: boolean;

@@ -11,30 +11,25 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { profileImagesRemoveMine } from "../clients/profileImagesRemoveMine.js";
-import type {
-  ProfileImagesRemoveMineStatus204,
-  ProfileImagesRemoveMineStatus401,
-  ProfileImagesRemoveMineStatus403,
-  ProfileImagesRemoveMineStatus404,
-  ProfileImagesRemoveMineStatus422,
-} from "../models/ProfileImagesRemoveMine.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 export const profileImagesRemoveMineMutationKey = () =>
   [{ url: "/api/v1/profile-images/me" }] as const;
 
 export function profileImagesRemoveMineMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = profileImagesRemoveMineMutationKey();
   return mutationOptions<
-    ProfileImagesRemoveMineStatus204,
+    unknown,
     ResponseErrorConfig<
-      | ProfileImagesRemoveMineStatus401
-      | ProfileImagesRemoveMineStatus403
-      | ProfileImagesRemoveMineStatus404
-      | ProfileImagesRemoveMineStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
@@ -50,25 +45,31 @@ export function profileImagesRemoveMineMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/profile-images/me`
  * @description Deletes the photo and its stored images; 404 when you have none.
  * @summary Remove your profile photo
- * {@link /api/v1/profile-images/me}
  */
 export function useProfileImagesRemoveMine<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      ProfileImagesRemoveMineStatus204,
+      unknown,
       ResponseErrorConfig<
-        | ProfileImagesRemoveMineStatus401
-        | ProfileImagesRemoveMineStatus403
-        | ProfileImagesRemoveMineStatus404
-        | ProfileImagesRemoveMineStatus422
+        ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       undefined,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -80,24 +81,18 @@ export function useProfileImagesRemoveMine<TContext>(
   const baseOptions = profileImagesRemoveMineMutationOptions(
     config
   ) as UseMutationOptions<
-    ProfileImagesRemoveMineStatus204,
+    unknown,
     ResponseErrorConfig<
-      | ProfileImagesRemoveMineStatus401
-      | ProfileImagesRemoveMineStatus403
-      | ProfileImagesRemoveMineStatus404
-      | ProfileImagesRemoveMineStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
   >;
 
   return useMutation<
-    ProfileImagesRemoveMineStatus204,
+    unknown,
     ResponseErrorConfig<
-      | ProfileImagesRemoveMineStatus401
-      | ProfileImagesRemoveMineStatus403
-      | ProfileImagesRemoveMineStatus404
-      | ProfileImagesRemoveMineStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext
@@ -109,12 +104,9 @@ export function useProfileImagesRemoveMine<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    ProfileImagesRemoveMineStatus204,
+    unknown,
     ResponseErrorConfig<
-      | ProfileImagesRemoveMineStatus401
-      | ProfileImagesRemoveMineStatus403
-      | ProfileImagesRemoveMineStatus404
-      | ProfileImagesRemoveMineStatus422
+      ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     undefined,
     TContext

@@ -11,43 +11,46 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { wxwatchRequestStatus } from "../clients/wxwatchRequestStatus.js";
-import type {
-  WxwatchRequestStatusOptions,
-  WxwatchRequestStatusStatus200,
-  WxwatchRequestStatusStatus401,
-  WxwatchRequestStatusStatus403,
-  WxwatchRequestStatusStatus404,
-  WxwatchRequestStatusStatus422,
-  WxwatchRequestStatusStatus503,
-} from "../models/WxwatchRequestStatus.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { NhcJob } from "../models/NhcJob.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type WxwatchRequestStatusOptions = {
+  body?: never;
+  path: {
+    job_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const wxwatchRequestStatusQueryKey = ({
   path,
 }: Omit<WxwatchRequestStatusOptions, "headers">) =>
   [{ url: "/api/v1/wxwatch/nhc/jobs/:job_id", params: path }] as const;
 
-type WxwatchRequestStatusQueryKey = ReturnType<
+export type WxwatchRequestStatusQueryKey = ReturnType<
   typeof wxwatchRequestStatusQueryKey
 >;
 
 export function wxwatchRequestStatusQueryOptions(
   { path }: WxwatchRequestStatusOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const queryKey = wxwatchRequestStatusQueryKey({ path });
   return queryOptions<
-    WxwatchRequestStatusStatus200,
+    NhcJob,
     ResponseErrorConfig<
-      | WxwatchRequestStatusStatus401
-      | WxwatchRequestStatusStatus403
-      | WxwatchRequestStatusStatus404
-      | WxwatchRequestStatusStatus422
-      | WxwatchRequestStatusStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >,
-    WxwatchRequestStatusStatus200,
+    NhcJob,
     typeof queryKey
   >({
     queryKey,
@@ -63,13 +66,13 @@ export function wxwatchRequestStatusQueryOptions(
 }
 
 /**
+ * `GET /api/v1/wxwatch/nhc/jobs/{job_id}`
  * @description Read durable collection or point-query progress and per-product outcomes.
  * @summary Read NHC request progress
- * {@link /api/v1/wxwatch/nhc/jobs/:job_id}
  */
 export function useWxwatchRequestStatus<
-  TData = WxwatchRequestStatusStatus200,
-  TQueryData = WxwatchRequestStatusStatus200,
+  TData = NhcJob,
+  TQueryData = NhcJob,
   TQueryKey extends QueryKey = WxwatchRequestStatusQueryKey,
 >(
   {
@@ -82,13 +85,9 @@ export function useWxwatchRequestStatus<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        WxwatchRequestStatusStatus200,
+        NhcJob,
         ResponseErrorConfig<
-          | WxwatchRequestStatusStatus401
-          | WxwatchRequestStatusStatus403
-          | WxwatchRequestStatusStatus404
-          | WxwatchRequestStatusStatus422
-          | WxwatchRequestStatusStatus503
+          ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
         >,
         TData,
         TQueryData,
@@ -96,7 +95,16 @@ export function useWxwatchRequestStatus<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -116,15 +124,9 @@ export function useWxwatchRequestStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | WxwatchRequestStatusStatus401
-      | WxwatchRequestStatusStatus403
-      | WxwatchRequestStatusStatus404
-      | WxwatchRequestStatusStatus422
-      | WxwatchRequestStatusStatus503
+      ApiError | ApiError | ApiError | ValidationErrorResponse | unknown
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

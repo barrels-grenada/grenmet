@@ -10,14 +10,12 @@ export type TicketingScanItem = {
    * @description The scan's own id, for listing. Not the barcode.
    *
    * Format: `uuid`
-   * @type string
    */
   id: string;
   /**
    * @description When the scan happened at the gate (the phone's time for an offline scan).
    *
    * Format: `date-time`
-   * @type string
    */
   scanned_at: string;
   gate: string;
@@ -29,17 +27,14 @@ export type TicketingScanItem = {
    * @description Stable machine codes returned to the scanner. ``unknown`` covers both a
    * value that is not on the event and one that is on another event, so a
    * pairing never learns whether another event's ticket exists.
-   * @type string
    */
   outcome: TicketingScanOutcome;
   /**
    * @description True when a printed number was typed, not scanned.
-   * @type boolean
    */
   typed: boolean;
   /**
    * @description True when the scan was made offline and synced later.
-   * @type boolean
    */
   offline: boolean;
 };

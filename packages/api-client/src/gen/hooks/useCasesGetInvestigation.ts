@@ -11,20 +11,30 @@ import type {
 } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
+import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { casesGetInvestigation } from "../clients/casesGetInvestigation.js";
-import type {
-  CasesGetInvestigationOptions,
-  CasesGetInvestigationStatus200,
-  CasesGetInvestigationStatus400,
-  CasesGetInvestigationStatus401,
-  CasesGetInvestigationStatus403,
-  CasesGetInvestigationStatus404,
-  CasesGetInvestigationStatus422,
-} from "../models/CasesGetInvestigation.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { InvestigationPublic } from "../models/InvestigationPublic.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type CasesGetInvestigationOptions = {
+  body?: never;
+  path: {
+    case_id: string;
+    programme: string;
+  };
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
 
 export const casesGetInvestigationQueryKey = ({
   path,
-}: Omit<CasesGetInvestigationOptions, "headers">) =>
+  headers,
+}: Omit<CasesGetInvestigationOptions, "headers"> & {
+  headers?: CasesGetInvestigationOptions["headers"];
+}) =>
   [
     {
       url: "/api/v1/cases/org/:programme/cases/:case_id/investigation",
@@ -32,27 +42,26 @@ export const casesGetInvestigationQueryKey = ({
     },
   ] as const;
 
-type CasesGetInvestigationQueryKey = ReturnType<
+export type CasesGetInvestigationQueryKey = ReturnType<
   typeof casesGetInvestigationQueryKey
 >;
 
 export function casesGetInvestigationQueryOptions(
   { path, headers }: CasesGetInvestigationOptions,
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
-  const queryKey = casesGetInvestigationQueryKey({ path });
+  const queryKey = casesGetInvestigationQueryKey({ path, headers });
   return queryOptions<
-    CasesGetInvestigationStatus200,
+    InvestigationPublic,
     ResponseErrorConfig<
-      | CasesGetInvestigationStatus400
-      | CasesGetInvestigationStatus401
-      | CasesGetInvestigationStatus403
-      | CasesGetInvestigationStatus404
-      | CasesGetInvestigationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    CasesGetInvestigationStatus200,
+    InvestigationPublic,
     typeof queryKey
   >({
     queryKey,
@@ -69,13 +78,13 @@ export function casesGetInvestigationQueryOptions(
 }
 
 /**
+ * `GET /api/v1/cases/org/{programme}/cases/{case_id}/investigation`
  * @description One per case. 404 until it is first written.
  * @summary Read the investigation of a case
- * {@link /api/v1/cases/org/:programme/cases/:case_id/investigation}
  */
 export function useCasesGetInvestigation<
-  TData = CasesGetInvestigationStatus200,
-  TQueryData = CasesGetInvestigationStatus200,
+  TData = InvestigationPublic,
+  TQueryData = InvestigationPublic,
   TQueryKey extends QueryKey = CasesGetInvestigationQueryKey,
 >(
   {
@@ -92,13 +101,9 @@ export function useCasesGetInvestigation<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        CasesGetInvestigationStatus200,
+        InvestigationPublic,
         ResponseErrorConfig<
-          | CasesGetInvestigationStatus400
-          | CasesGetInvestigationStatus401
-          | CasesGetInvestigationStatus403
-          | CasesGetInvestigationStatus404
-          | CasesGetInvestigationStatus422
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -106,7 +111,16 @@ export function useCasesGetInvestigation<
       >
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -129,15 +143,9 @@ export function useCasesGetInvestigation<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | CasesGetInvestigationStatus400
-      | CasesGetInvestigationStatus401
-      | CasesGetInvestigationStatus403
-      | CasesGetInvestigationStatus404
-      | CasesGetInvestigationStatus422
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 
-  queryResult.queryKey = queryKey as TQueryKey;
-
-  return queryResult;
+  return withQueryKey(queryResult, queryKey as TQueryKey);
 }

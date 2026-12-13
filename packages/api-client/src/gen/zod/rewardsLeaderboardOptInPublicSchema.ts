@@ -6,11 +6,32 @@
 import * as z from "zod";
 import { scopeKindSchema } from "./scopeKindSchema.js";
 
+/**
+ * RewardsLeaderboardOptInPublic
+ */
 export const rewardsLeaderboardOptInPublicSchema = z.object({
+  /**
+   * ScopeKind
+   */
   scope_kind: scopeKindSchema,
+  /**
+   * Scope Id
+   */
   scope_id: z.string(),
-  display_alias: z.union([z.string(), z.null()]),
+  /**
+   * Display Alias
+   */
+  display_alias: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Show Name
+   */
   show_name: z.boolean(),
+  /**
+   * Opted In At
+   */
   opted_in_at: z.iso.datetime(),
+  /**
+   * Active
+   */
   active: z.boolean(),
 });

@@ -7,26 +7,19 @@ export type EmployeeDeductionCreate = {
   /**
    * @minLength 1
    * @maxLength 100
-   * @type string
    */
   organisation_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   user_id: string;
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   deduction_type_id: string;
   employee_amount_minor?: number | null;
   /**
-   * @description
    * Format: `date`
-   * @type string
    */
   effective_from: string;
   effective_to?: string | null;

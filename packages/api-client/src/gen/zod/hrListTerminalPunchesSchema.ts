@@ -9,27 +9,45 @@ import { terminalAttentionOutcomeSchema } from "./terminalAttentionOutcomeSchema
 import { terminalPunchesPublicSchema } from "./terminalPunchesPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Department Id
+ */
 export const hrListTerminalPunchesQueryDepartmentIdSchema = z
   .string()
   .min(1)
   .max(64);
 
+/**
+ * Outcome
+ */
 export const hrListTerminalPunchesQueryOutcomeSchema = z
-  .union([terminalAttentionOutcomeSchema, z.null()])
+  .union([terminalAttentionOutcomeSchema, z.null().nullable()])
   .optional();
 
+/**
+ * Terminal
+ */
 export const hrListTerminalPunchesQueryTerminalSchema = z
-  .union([z.string().min(1).max(60), z.null()])
+  .union([z.string().min(1).max(60), z.null().nullable()])
   .optional();
 
+/**
+ * From Date
+ */
 export const hrListTerminalPunchesQueryFromDateSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * To Date
+ */
 export const hrListTerminalPunchesQueryToDateSchema = z
-  .union([z.iso.date(), z.null()])
+  .union([z.iso.date(), z.null().nullable()])
   .optional();
 
+/**
+ * Limit
+ */
 export const hrListTerminalPunchesQueryLimitSchema = z
   .int()
   .min(1)
@@ -37,6 +55,9 @@ export const hrListTerminalPunchesQueryLimitSchema = z
   .optional()
   .default(50);
 
+/**
+ * Offset
+ */
 export const hrListTerminalPunchesQueryOffsetSchema = z
   .int()
   .min(0)
@@ -44,24 +65,35 @@ export const hrListTerminalPunchesQueryOffsetSchema = z
   .optional()
   .default(0);
 
+/**
+ * TerminalPunchesPublic
+ */
 export const hrListTerminalPunchesStatus200Schema = terminalPunchesPublicSchema;
 
-export const hrListTerminalPunchesStatus400Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListTerminalPunchesStatus400Schema = apiErrorSchema;
 
-export const hrListTerminalPunchesStatus401Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListTerminalPunchesStatus401Schema = apiErrorSchema;
 
-export const hrListTerminalPunchesStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrListTerminalPunchesStatus403Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const hrListTerminalPunchesStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const hrListTerminalPunchesResponseSchema =
   hrListTerminalPunchesStatus200Schema;
@@ -74,11 +106,11 @@ export const hrListTerminalPunchesErrorSchema = z.union([
 ]);
 
 export const hrListTerminalPunchesQuerySchema = z.object({
-  department_id: z.string().min(1).max(64),
-  outcome: z.union([terminalAttentionOutcomeSchema, z.null()]).optional(),
-  terminal: z.union([z.string().min(1).max(60), z.null()]).optional(),
-  from_date: z.union([z.iso.date(), z.null()]).optional(),
-  to_date: z.union([z.iso.date(), z.null()]).optional(),
-  limit: z.int().min(1).max(200).optional().default(50),
-  offset: z.int().min(0).max(100000).optional().default(0),
+  department_id: hrListTerminalPunchesQueryDepartmentIdSchema,
+  outcome: hrListTerminalPunchesQueryOutcomeSchema,
+  terminal: hrListTerminalPunchesQueryTerminalSchema,
+  from_date: hrListTerminalPunchesQueryFromDateSchema,
+  to_date: hrListTerminalPunchesQueryToDateSchema,
+  limit: hrListTerminalPunchesQueryLimitSchema,
+  offset: hrListTerminalPunchesQueryOffsetSchema,
 });

@@ -7,20 +7,15 @@ import type { GuidanceSystemPropertiesFeatureTypeEnum } from "./GuidanceSystemPr
 
 /**
  * @description One published outlook issue's view of a system.
- * @type object
  */
 export type TropicalSystemPublicEntry = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   product_id: string;
   revision: number;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   issued_at: string;
   name: string;

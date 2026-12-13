@@ -11,30 +11,39 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { eventsRemoveConnection } from "../clients/eventsRemoveConnection.js";
-import type {
-  EventsRemoveConnectionOptions,
-  EventsRemoveConnectionStatus204,
-  EventsRemoveConnectionStatus401,
-  EventsRemoveConnectionStatus404,
-  EventsRemoveConnectionStatus422,
-  EventsRemoveConnectionStatus429,
-} from "../models/EventsRemoveConnection.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type EventsRemoveConnectionStatus429 = ApiError | ErrorMessage;
+
+type EventsRemoveConnectionOptions = {
+  body?: never;
+  path: {
+    connection_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const eventsRemoveConnectionMutationKey = () =>
   [{ url: "/api/v1/events/connections/:connection_id" }] as const;
 
 export function eventsRemoveConnectionMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = eventsRemoveConnectionMutationKey();
   return mutationOptions<
-    EventsRemoveConnectionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsRemoveConnectionStatus401
-      | EventsRemoveConnectionStatus404
-      | EventsRemoveConnectionStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRemoveConnectionStatus429
     >,
     EventsRemoveConnectionOptions,
@@ -52,25 +61,34 @@ export function eventsRemoveConnectionMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `DELETE /api/v1/events/connections/{connection_id}`
  * @description Remove a connection, cancel your request or decline theirs.
  * @summary Remove a connection
- * {@link /api/v1/events/connections/:connection_id}
  */
 export function useEventsRemoveConnection<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      EventsRemoveConnectionStatus204,
+      unknown,
       ResponseErrorConfig<
-        | EventsRemoveConnectionStatus401
-        | EventsRemoveConnectionStatus404
-        | EventsRemoveConnectionStatus422
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
         | EventsRemoveConnectionStatus429
       >,
       EventsRemoveConnectionOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -82,11 +100,11 @@ export function useEventsRemoveConnection<TContext>(
   const baseOptions = eventsRemoveConnectionMutationOptions(
     config
   ) as UseMutationOptions<
-    EventsRemoveConnectionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsRemoveConnectionStatus401
-      | EventsRemoveConnectionStatus404
-      | EventsRemoveConnectionStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRemoveConnectionStatus429
     >,
     EventsRemoveConnectionOptions,
@@ -94,11 +112,11 @@ export function useEventsRemoveConnection<TContext>(
   >;
 
   return useMutation<
-    EventsRemoveConnectionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsRemoveConnectionStatus401
-      | EventsRemoveConnectionStatus404
-      | EventsRemoveConnectionStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRemoveConnectionStatus429
     >,
     EventsRemoveConnectionOptions,
@@ -111,11 +129,11 @@ export function useEventsRemoveConnection<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    EventsRemoveConnectionStatus204,
+    unknown,
     ResponseErrorConfig<
-      | EventsRemoveConnectionStatus401
-      | EventsRemoveConnectionStatus404
-      | EventsRemoveConnectionStatus422
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
       | EventsRemoveConnectionStatus429
     >,
     EventsRemoveConnectionOptions,

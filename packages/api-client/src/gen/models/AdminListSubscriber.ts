@@ -7,21 +7,16 @@ import type { AdminListSubscriberPropertiesStatusEnum } from "./AdminListSubscri
 
 /**
  * @description One sign-up on a list. ``email`` is null once the address unsubscribed.
- * @type object
  */
 export type AdminListSubscriber = {
   /**
-   * @description
    * Format: `uuid`
-   * @type string
    */
   id: string;
   email: string | null;
   status: AdminListSubscriberPropertiesStatusEnum;
   /**
-   * @description
    * Format: `date-time`
-   * @type string
    */
   requested_at: string;
   confirmed_at: string | null;

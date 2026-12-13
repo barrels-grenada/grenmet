@@ -4,33 +4,50 @@
  */
 
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
-import { client, withUnwrap } from "../.kubb/client.js";
-import type {
-  AuthAccountEmailCodeVerifyOptions,
-  AuthAccountEmailCodeVerifyResponses,
-} from "../models/AuthAccountEmailCodeVerify.js";
+import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { AppEmailCodeVerify } from "../models/AppEmailCodeVerify.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
+import type { SessionLoginResponse } from "../models/SessionLoginResponse.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthAccountEmailCodeVerifyResponses = {
+  "200": SessionLoginResponse;
+  "400": ApiError;
+  "403": ApiError;
+  "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
+};
 
 /**
+ * `POST /api/v1/auth/email-code/verify`
  * @description Verify the code and open an account session (ADR-0017); the first verified code creates the account when sign-up is open.
  * @summary Sign in to the Barrels account with an email code
- * {@link /api/v1/auth/email-code/verify}
  */
 export function authAccountEmailCodeVerify<ThrowOnError extends boolean = true>(
-  options: Options<AuthAccountEmailCodeVerifyOptions, ThrowOnError>
+  options: Options<
+    {
+      body: AppEmailCodeVerify;
+      path?: never;
+      query?: never;
+      headers?: never;
+    },
+    ThrowOnError
+  >
 ): Unwrappable<
   RequestResult<AuthAccountEmailCodeVerifyResponses, ThrowOnError>
 > {
-  const { client: request = client, ...config } = options;
+  const { client: apiClient = client, ...config } = options;
 
-  return withUnwrap(
-    request({
+  return withUnwrap<
+    RequestResult<AuthAccountEmailCodeVerifyResponses, ThrowOnError>
+  >(
+    apiClient<AuthAccountEmailCodeVerifyResponses, ThrowOnError>({
       method: "POST",
       url: "/api/v1/auth/email-code/verify",
       contentType: { request: "application/json" },
       ...config,
-      throwOnError: config.throwOnError ?? true,
-    }) as Promise<
-      RequestResult<AuthAccountEmailCodeVerifyResponses, ThrowOnError>
-    >
+      throwOnError: resolveThrowOnError(config.throwOnError, true),
+    })
   );
 }

@@ -6,9 +6,15 @@
 import * as z from "zod";
 import { capAlertImportRequestPropertiesSourceEnumSchema } from "./capAlertImportRequestPropertiesSourceEnumSchema.js";
 
+/**
+ * CapAlertImportRequest
+ */
 export const capAlertImportRequestSchema = z.object({
   source: capAlertImportRequestPropertiesSourceEnumSchema
     .optional()
     .default("xml"),
+  /**
+   * Value
+   */
   value: z.string().min(1).max(5242880),
 });

@@ -8,27 +8,47 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { superuserInvitationPublicSchema } from "./superuserInvitationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
+/**
+ * Invitation Id
+ */
 export const authRevokeSuperuserInvitationPathInvitationIdSchema = z.uuid();
 
+/**
+ * SuperuserInvitationPublic
+ */
 export const authRevokeSuperuserInvitationStatus200Schema =
   superuserInvitationPublicSchema;
 
-export const authRevokeSuperuserInvitationStatus401Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeSuperuserInvitationStatus401Schema = apiErrorSchema;
 
-export const authRevokeSuperuserInvitationStatus403Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeSuperuserInvitationStatus403Schema = apiErrorSchema;
 
-export const authRevokeSuperuserInvitationStatus404Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeSuperuserInvitationStatus404Schema = apiErrorSchema;
 
-export const authRevokeSuperuserInvitationStatus409Schema =
-  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authRevokeSuperuserInvitationStatus409Schema = apiErrorSchema;
 
+/**
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
+ */
 export const authRevokeSuperuserInvitationStatus422Schema =
-  validationErrorResponseSchema.describe(
-    "Validation error envelope returned for malformed requests."
-  );
+  validationErrorResponseSchema;
 
 export const authRevokeSuperuserInvitationResponseSchema =
   authRevokeSuperuserInvitationStatus200Schema;
@@ -42,5 +62,5 @@ export const authRevokeSuperuserInvitationErrorSchema = z.union([
 ]);
 
 export const authRevokeSuperuserInvitationPathSchema = z.object({
-  invitation_id: z.uuid(),
+  invitation_id: authRevokeSuperuserInvitationPathInvitationIdSchema,
 });

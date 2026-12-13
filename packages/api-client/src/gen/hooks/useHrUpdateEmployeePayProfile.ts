@@ -11,35 +11,41 @@ import type {
 import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateEmployeePayProfile } from "../clients/hrUpdateEmployeePayProfile.js";
-import type {
-  HrUpdateEmployeePayProfileOptions,
-  HrUpdateEmployeePayProfileStatus200,
-  HrUpdateEmployeePayProfileStatus400,
-  HrUpdateEmployeePayProfileStatus401,
-  HrUpdateEmployeePayProfileStatus403,
-  HrUpdateEmployeePayProfileStatus404,
-  HrUpdateEmployeePayProfileStatus409,
-  HrUpdateEmployeePayProfileStatus422,
-} from "../models/HrUpdateEmployeePayProfile.js";
+import type { ApiError } from "../models/ApiError.js";
+import type { EmployeePayProfilePublic } from "../models/EmployeePayProfilePublic.js";
+import type { EmployeePayProfileUpdate } from "../models/EmployeePayProfileUpdate.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type HrUpdateEmployeePayProfileOptions = {
+  body: EmployeePayProfileUpdate;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  headers?: never;
+};
 
 export const hrUpdateEmployeePayProfileMutationKey = () =>
   [{ url: "/api/v1/hr/payroll/profiles/:user_id" }] as const;
 
 export function hrUpdateEmployeePayProfileMutationOptions<TContext = unknown>(
   config: Partial<
-    Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+    Omit<
+      RequestConfig,
+      "path" | "query" | "body" | "headers" | "cookies" | "url" | "throwOnError"
+    >
   > = {}
 ) {
   const mutationKey = hrUpdateEmployeePayProfileMutationKey();
   return mutationOptions<
-    HrUpdateEmployeePayProfileStatus200,
+    EmployeePayProfilePublic,
     ResponseErrorConfig<
-      | HrUpdateEmployeePayProfileStatus400
-      | HrUpdateEmployeePayProfileStatus401
-      | HrUpdateEmployeePayProfileStatus403
-      | HrUpdateEmployeePayProfileStatus404
-      | HrUpdateEmployeePayProfileStatus409
-      | HrUpdateEmployeePayProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateEmployeePayProfileOptions,
     TContext
@@ -57,27 +63,36 @@ export function hrUpdateEmployeePayProfileMutationOptions<TContext = unknown>(
 }
 
 /**
+ * `PUT /api/v1/hr/payroll/profiles/{user_id}`
  * @description Needs organisation-wide hr.payroll.prepare. Empty values fall back to the defaults.
  * @summary Set an employee's pay profile
- * {@link /api/v1/hr/payroll/profiles/:user_id}
  */
 export function useHrUpdateEmployeePayProfile<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      HrUpdateEmployeePayProfileStatus200,
+      EmployeePayProfilePublic,
       ResponseErrorConfig<
-        | HrUpdateEmployeePayProfileStatus400
-        | HrUpdateEmployeePayProfileStatus401
-        | HrUpdateEmployeePayProfileStatus403
-        | HrUpdateEmployeePayProfileStatus404
-        | HrUpdateEmployeePayProfileStatus409
-        | HrUpdateEmployeePayProfileStatus422
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrUpdateEmployeePayProfileOptions,
       TContext
     > & { client?: QueryClient };
     client?: Partial<
-      Omit<RequestConfig, "path" | "query" | "body" | "headers" | "url">
+      Omit<
+        RequestConfig,
+        | "path"
+        | "query"
+        | "body"
+        | "headers"
+        | "cookies"
+        | "url"
+        | "throwOnError"
+      >
     >;
   } = {}
 ) {
@@ -89,28 +104,28 @@ export function useHrUpdateEmployeePayProfile<TContext>(
   const baseOptions = hrUpdateEmployeePayProfileMutationOptions(
     config
   ) as UseMutationOptions<
-    HrUpdateEmployeePayProfileStatus200,
+    EmployeePayProfilePublic,
     ResponseErrorConfig<
-      | HrUpdateEmployeePayProfileStatus400
-      | HrUpdateEmployeePayProfileStatus401
-      | HrUpdateEmployeePayProfileStatus403
-      | HrUpdateEmployeePayProfileStatus404
-      | HrUpdateEmployeePayProfileStatus409
-      | HrUpdateEmployeePayProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateEmployeePayProfileOptions,
     TContext
   >;
 
   return useMutation<
-    HrUpdateEmployeePayProfileStatus200,
+    EmployeePayProfilePublic,
     ResponseErrorConfig<
-      | HrUpdateEmployeePayProfileStatus400
-      | HrUpdateEmployeePayProfileStatus401
-      | HrUpdateEmployeePayProfileStatus403
-      | HrUpdateEmployeePayProfileStatus404
-      | HrUpdateEmployeePayProfileStatus409
-      | HrUpdateEmployeePayProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateEmployeePayProfileOptions,
     TContext
@@ -122,14 +137,14 @@ export function useHrUpdateEmployeePayProfile<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    HrUpdateEmployeePayProfileStatus200,
+    EmployeePayProfilePublic,
     ResponseErrorConfig<
-      | HrUpdateEmployeePayProfileStatus400
-      | HrUpdateEmployeePayProfileStatus401
-      | HrUpdateEmployeePayProfileStatus403
-      | HrUpdateEmployeePayProfileStatus404
-      | HrUpdateEmployeePayProfileStatus409
-      | HrUpdateEmployeePayProfileStatus422
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrUpdateEmployeePayProfileOptions,
     TContext

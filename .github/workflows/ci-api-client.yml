@@ -3,6 +3,10 @@ name: API Client Generation
 on:
   pull_request:
     branches: [ main, staging, dev ]
+  # The merge queue on dev tests each group of queued PRs on top of dev
+  # (#3268). Required checks must report here or the queue waits forever.
+  merge_group:
+    types: [checks_requested]
   # No staging push trigger: pipeline-staging calls this workflow on staging
   # pushes (Phase 3c cutover), so a standalone run would be a duplicate.
   push:

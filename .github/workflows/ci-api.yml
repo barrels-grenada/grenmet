@@ -34,6 +34,10 @@ on:
       - main
       - staging
       - dev
+  # The merge queue on dev tests each group of queued PRs on top of dev
+  # (#3268). Required checks must report here or the queue waits forever.
+  merge_group:
+    types: [checks_requested]
 
 # Cancel in-progress runs when a new workflow on the same PR is triggered
 # Hardcoded per-file prefix: inside a workflow_call child, github.workflow is the
@@ -79,7 +83,7 @@ jobs:
       - name: Select affected images (full set when comparison is unavailable)
         id: select
         env:
-          IMAGE_BUILD_MODE: ${{ inputs.deployment-builds && 'deployment' || ((github.event_name == 'push' && github.ref == 'refs/heads/dev' || github.event_name == 'pull_request' && github.base_ref == 'dev') && 'affected' || (github.event_name == 'pull_request' && 'promotion' || 'full')) }}
+          IMAGE_BUILD_MODE: ${{ inputs.deployment-builds && 'deployment' || ((github.event_name == 'push' && github.ref == 'refs/heads/dev' || github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.base_ref == 'dev') && 'affected' || (github.event_name == 'pull_request' && 'promotion' || 'full')) }}
           # Promotion mode reads the dev commit's check-runs (#1239).
           GH_TOKEN: ${{ github.token }}
           # off | shadow | on; unset means shadow (docs/operations/release-runbook.md).

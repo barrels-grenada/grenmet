@@ -14,6 +14,10 @@ on:
     branches: [dev]
   pull_request:
     branches: [main, staging, dev]
+  # The merge queue on dev tests each group of queued PRs on top of dev
+  # (#3268). Required checks must report here or the queue waits forever.
+  merge_group:
+    types: [checks_requested]
   workflow_call:
     inputs:
       deployment-builds:
@@ -61,7 +65,7 @@ jobs:
       - name: Select affected images (full set when comparison is unavailable)
         id: select
         env:
-          IMAGE_BUILD_MODE: ${{ inputs.deployment-builds && 'deployment' || ((github.event_name == 'push' && github.ref == 'refs/heads/dev' || github.event_name == 'pull_request' && github.base_ref == 'dev') && 'affected' || (github.event_name == 'pull_request' && 'promotion' || 'full')) }}
+          IMAGE_BUILD_MODE: ${{ inputs.deployment-builds && 'deployment' || ((github.event_name == 'push' && github.ref == 'refs/heads/dev' || github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.base_ref == 'dev') && 'affected' || (github.event_name == 'pull_request' && 'promotion' || 'full')) }}
           # Promotion mode reads the dev commit's check-runs (#1239).
           GH_TOKEN: ${{ github.token }}
           # off | shadow | on; unset means shadow (docs/operations/release-runbook.md).
@@ -98,8 +102,8 @@ jobs:
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
       # Signed remote cache on trusted events only; pull requests keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -278,8 +282,16 @@ jobs:
           --base "${{ github.event.before }}"
           --head "${{ github.sha }}"
 
+      # A merge group is the queued PRs on top of dev: check everything they add.
+      - name: Check merge group range
+        if: github.event_name == 'merge_group'
+        run: >-
+          pnpm guardrails
+          --base "${{ github.event.merge_group.base_sha }}"
+          --head "${{ github.event.merge_group.head_sha }}"
+
       - name: Check manually dispatched range
-        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        if: github.event_name != 'pull_request' && github.event_name != 'push' && github.event_name != 'merge_group'
         run: |
           base="$(git rev-parse "${GITHUB_SHA}^")" || {
             echo "Unable to determine a base commit for the manual guardrail run." >&2
@@ -327,8 +339,8 @@ jobs:
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
       # Signed remote cache on trusted events only; pull requests keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -369,8 +381,8 @@ jobs:
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
       # Signed remote cache on trusted events only; pull requests keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

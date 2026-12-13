@@ -595,16 +595,21 @@ export const ARM_RETRY_MS = 30_000;
 // being created or are pending ("Pull request is in unstable status", #3734).
 // That clears by itself, so it is retried; every other error is final.
 const ARM_RETRYABLE =
-  /unstable status|unknown mergeable|not mergeable|mergeability|in (?:blocked|behind) status|try again/iu;
+  /unstable status|unknown mergeable/iu;
 // With every required check already green GitHub has nothing to wait for and
 // refuses auto-merge: the PR is mergeable now.
 const ARM_CLEAN = /clean status/iu;
 
-const armedNow = (number) =>
-  Boolean(
-    JSON.parse(gh(["pr", "view", String(number), "--json", "autoMergeRequest"]))
-      .autoMergeRequest
+/** "armed", "merged" (gh merged it at once) or "" when neither. */
+const armState = (number) => {
+  const view = JSON.parse(
+    gh(["pr", "view", String(number), "--json", "autoMergeRequest,state"])
   );
+  if (view.state === "MERGED") {
+    return "merged";
+  }
+  return view.autoMergeRequest ? "armed" : "";
+};
 
 const mergeArgs = (number, sha, auto) => [
   "pr",
@@ -626,17 +631,25 @@ function arm(number, sha) {
   for (let attempt = 1; attempt <= ARM_ATTEMPTS; attempt += 1) {
     try {
       gh(mergeArgs(number, sha, true));
-      if (armedNow(number)) {
-        return;
+      const state = armState(number);
+      if (state) {
+        return state;
       }
       lastError = new Error("gh reported success but autoMergeRequest is null");
     } catch (error) {
       lastError = error;
       const text = String(error.message);
       if (ARM_CLEAN.test(text)) {
+        // Irreversible, so re-check dev (still green, same tip) first.
+        const check = plan();
+        if (check.skip || check.missing.length > 0 || check.sha !== sha) {
+          throw new Error(
+            `PR #${number} is clean but dev changed or went red before the direct merge: ${check.skip ?? "head moved or Security review missing"}`
+          );
+        }
         gh(mergeArgs(number, sha, false));
         console.log(`Promotion PR #${number} was already clean; merged directly.`);
-        return;
+        return "merged";
       }
       if (!ARM_RETRYABLE.test(text)) {
         break;
@@ -774,7 +787,10 @@ function main() {
     );
     return;
   }
-  arm(number, first.sha);
+  if (arm(number, first.sha) === "merged") {
+    summary(`Promotion PR #${number} merged at once (head ${first.sha.slice(0, 9)}).`);
+    return;
+  }
   try {
     // Re-check: dev may have moved or gone red while we were arming.
     let armed = first;
@@ -796,7 +812,10 @@ function main() {
         "--body",
         again.body,
       ]);
-      arm(number, again.sha);
+      if (arm(number, again.sha) === "merged") {
+        summary(`Promotion PR #${number} merged at once (head ${again.sha.slice(0, 9)}).`);
+        return;
+      }
       armed = again;
     }
     gh([

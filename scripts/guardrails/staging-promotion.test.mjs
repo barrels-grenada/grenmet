@@ -1067,6 +1067,8 @@ test("a clean PR that auto-merge refuses is merged directly", () => {
   const calls = fakeGh({ armFails: ["GraphQL: Pull request is in clean status"] });
   withEnv(() => main());
   assert.ok(calls.some((c) => c.startsWith("pr merge 9 --merge --match-head-commit")));
+  // A merged PR is not re-checked, edited or re-armed.
+  assert.equal(calls.some((c) => c.startsWith("pr edit") && c.includes("Auto-merge armed")), false);
 });
 
 test("a missing Security review leaves a warning annotation", () => {

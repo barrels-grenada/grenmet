@@ -419,7 +419,7 @@ export function lookupHeadChecks(args, sha, spawn = spawnSync) {
       `repos/${slug}/commits/${sha}/check-runs?per_page=100`,
       "--paginate",
       "--jq",
-      ".check_runs[] | {name, status, conclusion, id, started_at}",
+      ".check_runs[] | select(.app.id == 15368) | {name, status, conclusion, id, started_at}",
     ],
     { encoding: "utf8", timeout: GH_LOOKUP_TIMEOUT_MS }
   );

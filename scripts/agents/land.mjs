@@ -39,6 +39,9 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   findBlockedPattern,
+  findUnfinishedRequiredCheck,
+  lookupHeadChecks,
+  requiredCheckNames,
   lookupMergeFiles,
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
@@ -870,6 +873,18 @@ export function merge(report, gh = defaultGh, wait = pause) {
     return {
       exitCode: EXIT.BLOCKED,
       line: `REFUSED: the PR changed after it was read (now ${clean(now.state)}, base ${clean(now.baseRefName)}, head ${clean(now.headRefOid)}); nothing was changed, run land again`,
+    };
+  // `gh pr checks` omits a required check that has not started, and with a
+  // merge queue a merge before the checks pass arms auto-merge: read the
+  // required checks by name on this head, as the merge hook does.
+  const unfinished = findUnfinishedRequiredCheck(
+    requiredCheckNames(),
+    lookupHeadChecks(target, report.head, (_command, ghArgs) => gh(ghArgs))
+  );
+  if (unfinished !== undefined)
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: required checks have not passed on ${report.head}: ${clean(unfinished)}; nothing was changed`,
     };
   const [, ...args] = mergeArgs(report.number, report.repo, report.head);
   const result = gh(args);

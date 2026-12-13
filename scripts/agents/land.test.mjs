@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   findBlockedPattern,
   missingReviewLines,
+  requiredCheckNames,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { PR_ONLY_CHECKS } from "../ci/promotion-checks.mjs";
 import { REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
@@ -166,6 +167,14 @@ function pull(overrides = {}) {
   };
 }
 
+const passRun = (name, id) => ({
+  conclusion: "success",
+  id,
+  name,
+  started_at: "2026-12-13T10:00:00Z",
+  status: "completed",
+});
+
 /**
  * A fake `gh`: answers the reads land makes from one scenario, records every
  * call, and flips the PR to MERGED when the merge command runs.
@@ -191,6 +200,7 @@ function fakeGh({
   graphqlFailsAlways = false,
   mergedHead,
   queuedHead,
+  headChecks,
 } = {}) {
   const calls = [];
   const state = { enqueued: false, merged: false, polls: 0, views: 0 };
@@ -291,6 +301,13 @@ function fakeGh({
           },
         },
       });
+    }
+    if (group === "api" && action.includes("/check-runs")) {
+      // The required checks by name on the head: all passing unless a test says.
+      const runs =
+        headChecks ??
+        requiredCheckNames().map((name, id) => passRun(name, id + 1));
+      return ok(runs.map((run) => JSON.stringify(run)).join("\n"));
     }
     if (group === "api" && action.includes("/timeline"))
       return timelineFails
@@ -614,6 +631,26 @@ test("--merge on READY merges alone, pinned to the head, and confirms", () => {
   ]);
   assert.ok(!calls.flat().includes("--auto"), "never arms auto-merge");
   assert.ok(!calls.flat().includes("--admin"));
+});
+
+test("--merge refuses while a required check has not passed on the head, and merges nothing", () => {
+  const [first, ...rest] = requiredCheckNames();
+  const pending = {
+    ...passRun(first, 1),
+    conclusion: null,
+    status: "in_progress",
+  };
+  const others = rest.map((name, id) => passRun(name, id + 2));
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    headChecks: [pending, ...others],
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /required checks have not passed/u);
+  assert.match(text, new RegExp(`${first} \\(pending\\)`, "u"));
+  assert.deepEqual(merges, []);
+  const missing = land(["7", "--merge"], { headChecks: others });
+  assert.equal(missing.exitCode, EXIT.BLOCKED);
+  assert.match(missing.text, /\(not started\)/u);
 });
 
 test("--merge cleans the merged worktree only after MERGED, and a throw keeps the exit", () => {

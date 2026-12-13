@@ -25,7 +25,7 @@ and `tests/auth/test_app_handoff.py`.
     minted from a refused session afterwards.
 - **`require_authenticator`**. A person with `totp_enabled` false is refused, with
   `apps.authenticator_required_error`:
-  - HTTP 403, with the sentence "Add an authenticator at auth.barrels.gd/security to
+  - HTTP 403, with the sentence "Add an authenticator at account.barrels.gd/security to
     sign in to <app label>." in `detail` and the stable code `authenticator_required`
     in the body's `code` field. The code is not in the OpenAPI schema, which still
     documents only `detail`; the change is additive.

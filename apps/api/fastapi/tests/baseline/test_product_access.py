@@ -4,7 +4,7 @@ import pytest
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 
-from src.audit.models import SetupAudit
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.baseline import product_access
@@ -61,7 +61,10 @@ async def test_grade_policy_changes_apply_immediately_and_stay_product_specific(
     assert (
         (
             await db_async.execute(
-                select(SetupAudit).where(SetupAudit.action == "product.access")
+                select(AuditEntry).where(
+                    AuditEntry.entity_type == "setup",
+                    AuditEntry.record_type == "product.access",
+                )
             )
         )
         .scalars()

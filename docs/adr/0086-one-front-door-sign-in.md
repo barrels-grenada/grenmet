@@ -6,8 +6,8 @@ Accepted 11 Dec 2026 (owner decision, #3611). Step 1 built: public clients and
 PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. Step 2
 built for Salesbus (#3611): it is the first public client and keeps everyday
 session lengths. Shop Keeper has switched too (#3750): same PKCE handoff, scrubbed return address,
-`localStorage` session and `prompt=login` after sign-out; its 12-hour API cap is
-kept until the owner decides to lift it. Janitor has switched too (#3751), the same way, with its 12-hour cap kept until the owner lifts it. The Events Scanner organiser has switched too (#3753): public client `ticketing`, return address `/organiser`, authenticator still required, 12 hours and `sessionStorage` kept. The remaining steps
+`localStorage` session and `prompt=login` after sign-out; its API cap is now 24 hours with a 4-hour idle timeout
+(owner decision, #3630). Janitor has switched too (#3751), the same way, with the same 24-hour cap and 4-hour idle timeout (#3630). The Events Scanner organiser has switched too (#3753): public client `ticketing`, return address `/organiser`, authenticator still required, 12 hours and `sessionStorage` kept. The remaining steps
 are tracked as #3749-#3757 under #3611. Amends
 [ADR-0016](0016-app-scoped-accounts-and-sessions.md) (an app can be a public
 client), [ADR-0017](0017-single-sign-on-handoff.md) (decision 3: "Apps without a
@@ -43,8 +43,10 @@ decided that one front door is worth it.
    `code_verifier` and the same `redirect_uri`, with no `client_secret`.
    Confidential clients (web apps with a server) are unchanged.
 3. **Session length and "Continue as"** (built in later steps, not here): phone
-   apps keep people signed in like everyday apps (30 days absolute, 14 days idle)
-   instead of ending with the tab; the Events Scanner stays at 12 hours
+   apps keep people signed in instead of ending with the tab: Salesbus like everyday
+   apps (30 days absolute, 14 days idle), Janitor and Shop Keeper for at most 24 hours
+   from sign-in and 4 hours unused (NIST SP 800-63B-4 AAL2 ceiling; owner decision on
+   #3630, 14 Dec 2026); the Events Scanner stays at 12 hours
    (privileged); registered tills keep device sign-in (ADR-0063);
    `auth.barrels.gd` offers "Continue as <name>" for everyday apps, while staff
    tools still ask for a fresh code.

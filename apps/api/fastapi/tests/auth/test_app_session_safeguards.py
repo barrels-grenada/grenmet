@@ -413,7 +413,8 @@ def test_every_other_registered_app_defaults_to_the_unchanged_behaviour():
 
 def test_shopkeeper_has_the_session_cap_and_email_code_only():
     shopkeeper = apps.get_app("shopkeeper")
-    assert shopkeeper.max_session_hours == 12
+    assert shopkeeper.max_session_hours == 24  # #3630: at most a day
+    assert shopkeeper.max_idle_minutes == 240
     assert shopkeeper.require_authenticator is False
     assert shopkeeper.methods == frozenset({"email_code"})
 
@@ -842,15 +843,16 @@ def test_scanner_return_address_follows_its_own_url_and_local_is_dev_only(
     )
 
 
-def test_shopkeeper_is_a_public_client_that_keeps_its_cap_until_the_app_switches():
+def test_shopkeeper_is_a_public_client_that_has_the_day_cap():
     """#3749 (ADR-0086 step 2): registered for the PKCE handoff with exact return
-    addresses; the 12-hour cap stays until the app itself switches (#3750)."""
+    addresses; 24 hours at most and 4 idle (#3630)."""
     shopkeeper = apps.get_app("shopkeeper")
     assert shopkeeper.public_client is True
     assert shopkeeper.sso is True
     assert shopkeeper.client_secret == ""
     assert shopkeeper.scope == "app"
-    assert shopkeeper.max_session_hours == 12
+    assert shopkeeper.max_session_hours == 24  # #3630: at most a day
+    assert shopkeeper.max_idle_minutes == 240
     assert set(shopkeeper.redirect_uris) == {
         "https://shopkeeper.barrels.gd/",
         "http://localhost:3043/",
@@ -871,15 +873,16 @@ def test_shopkeeper_return_address_follows_its_own_url_and_local_is_dev_only(
     )
 
 
-def test_janitor_is_a_public_client_that_keeps_its_cap_until_the_owner_lifts_it():
-    """#3751 (ADR-0086 step 2): a public client with exact return addresses; the
-    12-hour cap stays until the owner lifts it."""
+def test_janitor_is_a_public_client_that_has_the_day_cap():
+    """#3751 (ADR-0086 step 2): a public client with exact return addresses; 24 hours
+    at most and 4 idle (#3630)."""
     janitor = apps.get_app("janitor")
     assert janitor.public_client is True
     assert janitor.sso is True
     assert janitor.client_secret == ""
     assert janitor.scope == "app"
-    assert janitor.max_session_hours == 12
+    assert janitor.max_session_hours == 24  # #3630: at most a day
+    assert janitor.max_idle_minutes == 240
     assert set(janitor.redirect_uris) == {
         "https://janitor.barrels.gd/",
         "http://localhost:3061/",

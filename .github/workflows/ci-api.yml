@@ -79,7 +79,7 @@ jobs:
       # which the merge queue and every other event always run.
       # Only a pull request narrows; every other event (merge queue, push) gets
       # the full suite here, whatever the script printed.
-      api_targets: ${{ github.event_name == 'pull_request' && steps.select.outputs.api_targets || '' }}
+      api_targets: ${{ github.event_name == 'pull_request' && steps.select.outputs.api_targets || '[]' }}
       api_matrix: ${{ github.event_name == 'pull_request' && steps.select.outputs.api_matrix || steps.select.outputs.api_full_matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -305,8 +305,8 @@ jobs:
           API_TARGETS: ${{ needs.image-selection.outputs.api_targets }}
           MATRIX_ID: ${{ matrix.id }}
         run: |
-          if [ -n "$API_TARGETS" ] && [ "$MATRIX_ID" = "shard-1" ]; then
-            read -r -a targets <<< "$API_TARGETS"
+          if [ "$API_TARGETS" != "[]" ] && [ "$MATRIX_ID" = "shard-1" ]; then
+            mapfile -t targets < <(jq -r '.[]' <<< "$API_TARGETS")
             bash ../../../scripts/verification/backend.sh -m 'not fuzz' "${targets[@]}"
           else
             bash ../../../scripts/verification/backend.sh ${{ matrix.pytest }}
@@ -320,7 +320,7 @@ jobs:
           path: apps/api/fastapi/reports/pytest.xml
 
       - name: Upload endpoint ledger
-        if: matrix.id != 'fuzz' && needs.image-selection.outputs.api_targets == ''
+        if: matrix.id != 'fuzz' && needs.image-selection.outputs.api_targets == '[]'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-endpoint-ledger-${{ matrix.id }}
@@ -341,7 +341,7 @@ jobs:
   endpoint-ledger:
     name: API Endpoint Ledger
     needs: [image-selection, test-shard]
-    if: needs.image-selection.outputs.api_targets == ''
+    if: needs.image-selection.outputs.api_targets == '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -400,7 +400,7 @@ jobs:
   coverage:
     name: API Coverage Floor
     needs: [image-selection, test-shard]
-    if: needs.image-selection.outputs.api_targets == ''
+    if: needs.image-selection.outputs.api_targets == '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -495,7 +495,7 @@ jobs:
           # whole-suite coverage floor and endpoint ledger; the merge queue
           # runs them on the merged result.
           if [ "${{ github.event_name }}" = "pull_request" ] &&
-             [ -n "${{ needs.image-selection.outputs.api_targets }}" ] &&
+             [ "${{ needs.image-selection.outputs.api_targets }}" != "[]" ] &&
              [ "${{ needs.test-shard.result }}" = "success" ] &&
              [ "${{ needs.coverage.result }}" = "skipped" ] &&
              [ "${{ needs.endpoint-ledger.result }}" = "skipped" ]; then

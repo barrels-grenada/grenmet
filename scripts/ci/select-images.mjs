@@ -368,7 +368,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     appendFileSync(output, "coverage=[]\nwebchecks=true\n");
     appendFileSync(
       output,
-      `api_targets=\napi_matrix=${JSON.stringify(apiMatrix("", true))}\napi_full_matrix=${JSON.stringify(apiMatrix("", true))}\n`
+      `api_targets=[]\napi_matrix=${JSON.stringify(apiMatrix("", true))}\napi_full_matrix=${JSON.stringify(apiMatrix("", true))}\n`
     );
     process.exit(0);
   }
@@ -448,7 +448,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   appendFileSync(
     output,
-    `api_targets=${apiTargets}\napi_matrix=${JSON.stringify(apiMatrix(apiTargets, apiFuzz))}\napi_full_matrix=${JSON.stringify(apiMatrix("", true))}\n`
+    `api_targets=${JSON.stringify(apiTargets ? apiTargets.split(" ") : [])}\napi_matrix=${JSON.stringify(apiMatrix(apiTargets, apiFuzz))}\napi_full_matrix=${JSON.stringify(apiMatrix("", true))}\n`
   );
   appendFileSync(output, `webchecks=${JSON.stringify(webchecks)}\n`);
   for (const [key, value] of Object.entries(selection))

@@ -70,7 +70,7 @@ class AppDefinition:
     #: Longest a session of this app may last, counted from the original sign-in and
     #: carried through every refresh (ADR-0061). None keeps the normal session length.
     max_session_hours: int | None = None
-    #: Step-up (ADR-0086 decision f, OIDC ``max_age``): the account session that hands
+    #: Step-up (ADR-0086 amendment, item 2, OIDC ``max_age``): the account session that hands
     #: off to this app must have been signed in with a credential this recently
     #: (``auth_time``). None keeps the "Continue as" convenience. Staff-scope apps
     #: default to ``FRESH_LOGIN_SECONDS``, see ``fresh_login_seconds``.

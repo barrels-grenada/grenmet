@@ -1060,7 +1060,7 @@ def _pkce_challenge(verifier: str) -> str:
 def _require_fresh_login(
     app: AppDefinition, source: LoginSession, *, slack: timedelta = timedelta(0)
 ) -> None:
-    """Step-up (ADR-0086 decision f): the privileged app checks ``auth_time`` itself.
+    """Step-up (ADR-0086 amendment, item 2): the privileged app checks ``auth_time`` itself.
 
     ``auth_time`` is when the account session's credential was presented
     (``signed_in_at``; a refresh carries it, a fresh sign-in makes a new session). It

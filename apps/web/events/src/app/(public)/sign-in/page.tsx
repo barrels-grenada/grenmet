@@ -1,6 +1,7 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
 import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
+import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { env } from "@/env";
 
@@ -20,7 +21,7 @@ export default async function SignInPage({
   // sign-in form of its own. A failed attempt lands back here with
   // sign_in=expired rather than looping.
   if (env.EVENTS_SSO_CLIENT_SECRET && signIn !== "expired") {
-    redirect(start);
+    redirect(start as Route);
   }
   return (
     <section className="mx-auto max-w-sm space-y-6 py-10">

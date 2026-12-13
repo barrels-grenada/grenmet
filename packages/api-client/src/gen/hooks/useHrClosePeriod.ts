@@ -50,7 +50,7 @@ export function hrClosePeriodMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Close a published roster period. Requires roster.manage permission.
+ * @description Close a published roster period. Requires roster.period.close permission.
  * @summary Close roster period
  * {@link /api/v1/hr/rosters/periods/:period_id/close}
  */

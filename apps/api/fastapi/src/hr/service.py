@@ -863,14 +863,38 @@ async def update_profile_for_current_user(
 
 
 async def _can_manage_employment(
-    *, session: AsyncSession, current_user: User, target_user_id: uuid.UUID
+    *,
+    session: AsyncSession,
+    current_user: User,
+    target_user_id: uuid.UUID,
+    permission_key: str = "hr.employment.manage",
 ) -> bool:
     return await can_act_on_user(
         session=session,
         current_user=current_user,
         target_user_id=target_user_id,
-        permission_key="hr.employment.manage",
+        permission_key=permission_key,
     )
+
+
+async def _require_employment_action_key(
+    *,
+    session: AsyncSession,
+    current_user: User,
+    target_user_id: uuid.UUID,
+    permission_key: str,
+) -> None:
+    """A transfer or an end needs its own key as well as ``hr.employment.manage``
+    (#3424, D3), over the same person."""
+    if not await _can_manage_employment(
+        session=session,
+        current_user=current_user,
+        target_user_id=target_user_id,
+        permission_key=permission_key,
+    ):
+        raise HRPermissionDeniedError(
+            hr_constants.ERROR_SUPERVISOR_CAN_ONLY_MANAGE_DEPARTMENT
+        )
 
 
 def _apply_employment_update(
@@ -978,6 +1002,24 @@ async def update_employment_for_user(
             employment_update.department_id is not None
             and employment_update.department_id != employment.department_id
         )
+        end_date_changed = (
+            "end_date" in employment_update.model_fields_set
+            and employment_update.end_date != employment.end_date
+        )
+        if transfer:
+            await _require_employment_action_key(
+                session=session,
+                current_user=current_user,
+                target_user_id=target_user_id,
+                permission_key="hr.employment.transfer",
+            )
+        if status_changed or end_date_changed:
+            await _require_employment_action_key(
+                session=session,
+                current_user=current_user,
+                target_user_id=target_user_id,
+                permission_key="hr.employment.end",
+            )
         if employment_update.department_id:
             destination = await department_for(session, employment_update.department_id)
             if destination.organisation_id != employment.organisation_id:
@@ -991,6 +1033,14 @@ async def update_employment_for_user(
                 "hr.employment.manage",
                 destination.id,
             )
+            if transfer:
+                await require_organisation_permission(
+                    session,
+                    current_user,
+                    destination.organisation_id,
+                    "hr.employment.transfer",
+                    destination.id,
+                )
         # Ending organisation-wide (ALL-scope) roles needs organisation-wide HR
         # authority (#794). Decided before anything changes, so a refusal leaves
         # the record and its roles exactly as they were.
@@ -1029,10 +1079,6 @@ async def update_employment_for_user(
         # Setting, moving or clearing an end date changes when the person's roles
         # end, so it needs the same authority as a transfer when they hold
         # organisation-wide roles (#794, #797). Clearing one is covered too.
-        end_date_changed = (
-            "end_date" in employment_update.model_fields_set
-            and employment_update.end_date != employment.end_date
-        )
         if (
             end_date_changed
             and not organisation_wide

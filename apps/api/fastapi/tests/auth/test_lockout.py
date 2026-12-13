@@ -1,5 +1,6 @@
 """Login lockout tests (fakeredis — no live Redis, no DB)."""
 
+import pytest
 from fakeredis import FakeAsyncRedis
 
 from src.auth.lockout import LoginLockout
@@ -57,3 +58,33 @@ async def test_allow_counts_atomically_under_concurrency() -> None:
     results = await asyncio.gather(*(lo.allow("race@x.com") for _ in range(10)))
     assert results.count(True) == 3
     assert results.count(False) == 7
+
+
+class _BrokenRedis:
+    """A store whose every call fails with a message that quotes the key."""
+
+    def __getattr__(self, name: str):
+        async def fail(*args: object, **_kwargs: object) -> None:
+            raise ConnectionError(f"{name} failed for {args}")
+
+        return fail
+
+    def pipeline(self, **_kwargs: object):
+        raise ConnectionError("pipeline failed for login:fail:log.victim@example.test")
+
+
+async def test_store_failures_never_log_the_address(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    address = "log.victim@example.test"
+    lo = _lockout(_BrokenRedis(), max_attempts=3)  # type: ignore[arg-type]
+
+    with caplog.at_level("WARNING"):
+        assert await lo.is_locked(address) is False
+        assert await lo.record_failure(address) is False
+        assert await lo.allow(address) is True
+        await lo.reset(address)
+
+    assert sum(r.name == "src.auth.lockout" for r in caplog.records) == 4
+    assert address not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)

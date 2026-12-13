@@ -111,6 +111,29 @@ async def test_alert_failure_never_raises(monkeypatch: pytest.MonkeyPatch) -> No
     )
 
 
+@pytest.mark.asyncio
+async def test_alert_failure_never_logs_the_address(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    address = "alert.victim@example.test"
+
+    async def broken(**_kwargs: object) -> EmailData:
+        raise RuntimeError(f"cannot render for {address}")
+
+    monkeypatch.setattr(devices, "_new_sign_in_email", broken)
+    with caplog.at_level("WARNING"):
+        await devices._send_new_sign_in_alert(
+            email_to=address,
+            device="Safari on iOS",
+            ip_address=None,
+            signed_in_at=datetime(2026, 9, 23, tzinfo=UTC),
+        )
+
+    assert "could not be sent" in caplog.text
+    assert address not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)
+
+
 def test_no_alert_without_email_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         type(email_settings), "emails_enabled", property(lambda _self: False)

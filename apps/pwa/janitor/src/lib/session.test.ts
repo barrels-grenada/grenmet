@@ -303,3 +303,26 @@ describe("JanitorSession after another instance signed out", () => {
     expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
   });
 });
+
+describe("JanitorSession with storage that refuses a write", () => {
+  it("does not treat a missing stored token as another tab's sign-out after a sign-out and a refused write", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    routeFetch({ [LOGOUT]: () => json(200, {}) });
+    await session.signOut();
+    // The next sign-in cannot be stored (quota or a refusing browser).
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-2" })));
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-3" })),
+    });
+
+    await session.refresh(null);
+
+    expect(countCalls(spy, REFRESH)).toBe(1);
+    expect(session.hasSession()).toBe(true);
+  });
+});

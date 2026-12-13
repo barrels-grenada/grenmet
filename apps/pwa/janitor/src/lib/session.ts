@@ -378,6 +378,7 @@ export class JanitorSession {
     this.signedIn = null;
     this.pending = null;
     this.refreshMayBeLost = false;
+    this.persisted = false;
     try {
       this.storage?.removeItem(SESSION_STORAGE_KEY);
     } catch (error) {

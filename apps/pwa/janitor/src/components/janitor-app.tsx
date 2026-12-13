@@ -237,11 +237,12 @@ export function JanitorApp({
     // account session too (ADR-0086): otherwise the next person on a shared phone
     // would still find the account signed in. Offline, the fresh-credential flag
     // set by `signOut` makes the next sign-in ask for one.
+    // The screen leaves the signed-in view first, so a Back from the next page
+    // (page cache) cannot show the last cleaner's name or areas to the next person.
+    setScreen({ name: "sign-in", notice: null });
     if (navigator.onLine) {
       navigate(signedOutAddress(env.AUTH_URL));
-      return;
     }
-    setScreen({ name: "sign-in", notice: null });
   }
 
   return (

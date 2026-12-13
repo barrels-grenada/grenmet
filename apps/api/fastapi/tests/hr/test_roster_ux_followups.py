@@ -3,10 +3,12 @@ the notice to staff whose shifts change on a published roster."""
 
 from datetime import date
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope
+from src.config import settings
 from src.hr.roster import service as roster_service
 from src.hr.roster.models import RosterPeriodStatus, ShiftCatalog, ShiftCategory
 from src.hr.roster.schemas import (
@@ -171,6 +173,79 @@ async def test_editing_a_published_roster_tells_only_the_changed_staff(
     assert await _told(db_async, manager, "roster.changed") == []
     # First publish told both once; the edit did not repeat that event.
     assert len(await _told(db_async, moved, "roster.published")) == 1
+
+
+async def test_two_saves_in_a_row_tell_a_person_once(
+    db_async: AsyncSession,
+) -> None:
+    department = await make_department(db_async, "ux_notify_twice")
+    manager, period = await _published_period(db_async, department.id)
+    person = await make_user(db_async)
+    await make_employee(db_async, user=person, department_id=department.id)
+    await roster_service.bulk_upsert_roster_assignments(
+        session=db_async, current_user=manager, payload=_bulk(period, person, "UXD")
+    )
+    await roster_service.publish_roster_period(
+        session=db_async, current_user=manager, period_id=period.id
+    )
+    for code in ("UXE", "UXD"):
+        await roster_service.bulk_upsert_roster_assignments(
+            session=db_async,
+            current_user=manager,
+            payload=_bulk(period, person, code).model_copy(
+                update={"rule_override_reason": "Cover for sickness"}
+            ),
+        )
+    assert len(await _told(db_async, person, "roster.changed")) == 1
+
+
+async def test_publish_key_held_only_in_another_department_is_not_offered(
+    db_async: AsyncSession,
+) -> None:
+    here = await make_department(db_async, "ux_split_here")
+    there = await make_department(db_async, "ux_split_there")
+    user = await make_user(db_async)
+    await make_employee(db_async, user=user, department_id=here.id)
+    manage, _ = await make_role_with_permission(db_async, "roster.manage")
+    publish, _ = await make_role_with_permission(
+        db_async, "roster.manage", "roster.period.publish"
+    )
+    await assign_role(
+        db_async,
+        user=user,
+        role=manage,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=here.id,
+    )
+    await assign_role(
+        db_async,
+        user=user,
+        role=publish,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=there.id,
+    )
+    assert await roster_service.caller_roster_actions(db_async, user, here.id) == [
+        "edit"
+    ]
+    assert await roster_service.caller_roster_actions(db_async, user, there.id) == [
+        "edit",
+        "publish",
+    ]
+
+
+async def test_periods_route_returns_caller_actions(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    department = await make_department(db_async, "ux_route_actions")
+    response = await async_client.get(
+        f"{settings.API_V1_STR}/hr/rosters/periods",
+        params={"department_id": department.id},
+        headers=superuser_token_headers_async,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["caller_actions"] == ["edit", "publish", "close"]
 
 
 async def test_editing_a_draft_roster_tells_nobody(db_async: AsyncSession) -> None:

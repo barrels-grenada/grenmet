@@ -6,7 +6,7 @@ approver comments and restricted document titles stay behind the login.
 
 import logging
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -75,6 +75,10 @@ HR_RECEIVERS = events.Audience(
     employees=True, permissions=("workflow.instance.action",)
 )
 RETURNED_VARIABLES = (*REQUEST_VARIABLES, "reason")
+
+
+# A person hears of changes to one roster period at most this often.
+ROSTER_CHANGED_QUIET = timedelta(minutes=30)
 
 
 def _day(value: date | datetime | None) -> str:
@@ -606,6 +610,8 @@ async def roster_changed(
         entity_type="roster_period",
         entity_id=str(period.id),
         exclude=(actor_id,),
+        # Several saves in a row tell each person once (and email once).
+        suppress_within=ROSTER_CHANGED_QUIET,
     )
 
 

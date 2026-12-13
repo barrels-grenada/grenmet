@@ -717,6 +717,7 @@ No runtime variables. The Pages build passes the Turnstile site key to `build.mj
 | Variable | Purpose |
 |---|---|
 | `VITE_API_URL` | Origin of the FastAPI service the scanner calls with its pairing secret. Build time: Vite writes `VITE_*` values into the browser bundle, so it is never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`apps/pwa/printix/src/env.ts`); anything else, or unset, becomes empty and the scanner shows "not connected". Production build: `VITE_API_URL=https://api.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`. The example file sets the local API |
+| `VITE_AUTH_URL` | Origin of auth.barrels.gd, where scanner organisers sign in (ADR-0086). Build time, never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`apps/pwa/printix/src/env.ts`); a bad or unset value falls back to `https://auth.barrels.gd`. Staging build: `VITE_AUTH_URL=https://auth.staging.barrels.gd`. The example file leaves it unset |
 
 ### Shop Keeper, Salesbus and Janitor (`apps/pwa/shopkeeper`, `apps/pwa/salesbus`, `apps/pwa/janitor`, Cloudflare Pages)
 

@@ -196,6 +196,16 @@ def _public_redirect_uris(app_url: str, dev_port: int) -> tuple[str, ...]:
     return tuple(uris)
 
 
+def _ticketing_redirect_uris() -> tuple[str, ...]:
+    """The Events Scanner's exact return addresses: the organiser screens at
+    ``/organiser`` (the gate's ``/`` has no sign-in), on its own address
+    (``TICKETING_APP_URL``) and, only when the API runs locally, the dev server."""
+    uris = [f"{auth_settings.TICKETING_APP_URL.rstrip('/')}/organiser"]
+    if auth_settings.ENVIRONMENT == "local":
+        uris.append("http://localhost:3064/organiser")
+    return tuple(uris)
+
+
 def _salesbus_redirect_uris() -> tuple[str, ...]:
     return _public_redirect_uris(auth_settings.SALESBUS_APP_URL, 3030)
 
@@ -290,9 +300,12 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret=auth_settings.HR_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
-    # Printix (ADR-0060 organiser amendment, ADR-0061): browser-only, no client
-    # secret. Sign-in is by emailed code, and the enrolled authenticator is the
-    # second factor. No self sign-up: a Barrels admin gives the ticketing-member role.
+    # Events Scanner organiser (ADR-0060 organiser amendment, ADR-0061, ADR-0086): a
+    # public client (PKCE, no secret, exact return addresses) since #3753. Sign-in is at
+    # auth.barrels.gd, and the enrolled authenticator is the second factor, checked
+    # there. It stays privileged: 12-hour sessions, an authenticator required, app
+    # scope (a public client can never be staff scope). No self sign-up: a Barrels
+    # admin gives the ticketing-member role.
     ticketing = AppDefinition(
         key="ticketing",
         label="Printix",
@@ -306,6 +319,8 @@ def _apps() -> dict[str, AppDefinition]:
         max_session_hours=12,
         require_authenticator=True,
         privileged_members=True,
+        public_client=True,
+        redirect_uris=_ticketing_redirect_uris(),
     )
     # Shop Keeper (ADR-0063 section 5): browser-only, no client secret. Sign-in is by
     # emailed code (and, since #3750, the PKCE handoff), sessions last at most 12

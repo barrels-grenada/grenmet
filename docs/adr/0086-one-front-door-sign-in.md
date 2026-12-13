@@ -7,7 +7,7 @@ PKCE in the handoff, and the shared sign-in client in `packages/pwa-kit`. Step 2
 built for Salesbus (#3611): it is the first public client and keeps everyday
 session lengths. Shop Keeper has switched too (#3750): same PKCE handoff, scrubbed return address,
 `localStorage` session and `prompt=login` after sign-out; its 12-hour API cap is
-kept until the owner decides to lift it. Janitor has switched too (#3751), the same way, with its 12-hour cap kept until the owner lifts it. The Events Scanner has not switched. The remaining steps
+kept until the owner decides to lift it. Janitor has switched too (#3751), the same way, with its 12-hour cap kept until the owner lifts it. The Events Scanner organiser has switched too (#3753): public client `ticketing`, return address `/organiser`, authenticator still required, 12 hours and `sessionStorage` kept. The remaining steps
 are tracked as #3749-#3757 under #3611. Amends
 [ADR-0016](0016-app-scoped-accounts-and-sessions.md) (an app can be a public
 client), [ADR-0017](0017-single-sign-on-handoff.md) (decision 3: "Apps without a

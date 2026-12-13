@@ -13,9 +13,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   reactCompiler: true,
   // HSTS, nosniff, X-Frame-Options and Referrer-Policy: Traefik sends them on
-  // Docker, a Worker has no Traefik (#3366). CSP is Report-Only until a clean
-  // report window (docs/security.md); outside production its helper returns
-  // none.
+  // Docker, a Worker has no Traefik (#3366). CSP is enforced (ENFORCED_APPS, #2348) and
+  // reported (docs/security.md); outside production its helper returns none.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "events",

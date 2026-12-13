@@ -289,7 +289,8 @@ overrides:
   # pins 5.46.0 exactly. Remove once it moves on.
   "@node-minify/terser>terser": "5.51.4"
   # minimatch < 11.0.8 is affected (Dependabot #267, #283). @stryker-mutator/core
-  # 10.1.1 pins 10.2.6 exactly (mutation testing, developer machines only).
+  # 10.1.1 declares ~10.2.4 (mutation testing, developer machines only); the
+  # override crosses a major, and the API it uses was checked compatible.
   # Remove once it moves on.
   "@stryker-mutator/core>minimatch": "11.0.10"
 

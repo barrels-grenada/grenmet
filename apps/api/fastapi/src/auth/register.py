@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="auth",
@@ -27,6 +27,12 @@ DOMAIN = Domain(
         Mount("auth.account_apps", "src.auth.app_router:account_router"),
         Mount("auth.role_configuration", "src.auth.routers.governance:roles_router"),
         Mount("auth.governance", "src.auth.routers.governance:router"),
+    ),
+    # Published through the outbox by ``profile_completed.py`` (#3796).
+    events=(
+        EventDef(
+            "auth.profile_completed", "src.auth.profile_completed:ProfileCompleted"
+        ),
     ),
     permissions=(
         # Accounts — delegated administration (superuser-only actions are enforced

@@ -126,8 +126,10 @@ async def record_failed_sign_in(
     An address with no account writes nothing (see the module docstring)."""
     try:
         user = await get_user_by_email(session=session, email=email)
-    except Exception:
-        logger.warning("Audit lookup failed for an auth event", exc_info=True)
+    except Exception as exc:
+        # No exc_info: a database error quotes its bound parameters, and the
+        # parameter here is the address being looked up (#3160).
+        logger.warning("Audit lookup failed for an auth event (%s)", type(exc).__name__)
         return
     if user is None:
         return

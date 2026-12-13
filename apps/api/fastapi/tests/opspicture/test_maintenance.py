@@ -328,3 +328,16 @@ async def test_the_job_records_a_failure_and_raises(
     with pytest.raises(RuntimeError, match="catch-up failed"):
         await jobs.maintain_opspicture({"job_id": "j1"})
     assert recorded == [False]
+
+
+async def test_catch_up_rearms_a_row_once_and_leaves_the_rest_to_the_operator(
+    db_async: AsyncSession,
+) -> None:
+    org = (await _org(db_async, "opspicture", "aviationmet"))[0]
+    once = await _publish(db_async, org, "w-once")
+    await _set(db_async, once, status="dead", rearms=maintenance.AUTO_REARMS)
+    result = await maintenance.catch_up(db_async, organisation_id=org)
+    await db_async.commit()
+    assert (result.rearmed, result.refused) == (0, 1)
+    row = await _row(db_async, org, "w-once")
+    assert (row.status, row.rearms) == ("dead", maintenance.AUTO_REARMS)

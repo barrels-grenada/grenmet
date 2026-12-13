@@ -37,6 +37,11 @@ PRUNE_BATCH = 1000
 #: A pending row is brought forward only when it waits longer than the outbox's
 #: longest back-off (one hour), so a normal retry delay is respected.
 ADVANCE_AFTER = timedelta(hours=1)
+#: Re-arms the hourly catch-up may spend on one row. The rest of ``outbox.MAX_REARMS``
+#: stays with the operator, so a row still failing after a fix ships can be retried,
+#: and a bad row fires the dead-letter alert again at most once from this job.
+AUTO_REARMS = 1
+
 #: ``last_error`` of a row the outbox dead-lettered at once (``TerminalFailure``):
 #: no retry can fix it, so a replay would only fire the dead-letter signal again.
 _TERMINAL = "TerminalFailure"
@@ -72,7 +77,8 @@ async def catch_up(
     """Re-arm the dead event rows of the last ``WINDOW`` and bring forward the
     pending ones that wait over an hour, for one organisation and/or section or for all. Does not commit.
     A row with no payload left (erased) or dead-lettered at once (terminal) is not touched; one that has used its
-    re-arms stays dead and is counted in ``refused``."""
+    re-arms stays dead and is counted in ``refused``; catch-up spends at most
+    ``AUTO_REARMS`` per row and leaves the rest to the operator."""
     moment = now or utc_now()
     scope: list[ColumnElement[bool]] = [
         _topic_filter(section),
@@ -93,6 +99,9 @@ async def catch_up(
     )
     rearmed = refused = 0
     for row in dead:
+        if row.rearms >= AUTO_REARMS:
+            refused += 1
+            continue
         try:
             outbox.rearm(row, moment)
         except outbox.RearmRefused:

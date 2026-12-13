@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.permissions import (
     DEFAULT_ROLES,
+    EMPLOYMENT_SPLIT_KEYS,
     ORGANISATION_BOUND_KEYS,
     seed_permissions_and_roles_async,
 )
@@ -515,7 +516,9 @@ async def test_setup_move_of_an_organisation_wide_role_holder_needs_hr_authority
     await db_async.refresh(wide)
     assert wide.effective_to is None
 
-    hr_role, _ = await make_role_with_permission(db_async, "hr.employment.manage")
+    hr_role, _ = await make_role_with_permission(
+        db_async, "hr.employment.manage", *EMPLOYMENT_SPLIT_KEYS
+    )
     await assign_role(db_async, user=admin, role=hr_role, scope=RoleAssignmentScope.ALL)
     allowed = await async_client.put(
         f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=move

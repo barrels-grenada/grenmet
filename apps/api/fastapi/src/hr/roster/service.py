@@ -438,9 +438,11 @@ async def publish_roster_period(
     on the published revision and in the override log."""
     from . import rule_service
 
-    require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key="roster.publish")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
-    await require_roster_manage_scope(session, current_user, period.department_id)
+    await require_roster_manage_scope(
+        session, current_user, period.department_id, "roster.publish"
+    )
     transitions.require_move(period.status, "publish")
     _, rule_warnings = await rule_service.period_violations(session, period)
     override = await rule_service.enforce(
@@ -519,9 +521,11 @@ async def publish_roster_period(
 async def close_roster_period(
     *, session: AsyncSession, current_user: User, period_id: uuid.UUID
 ) -> RosterPeriod:
-    require_permission(current_user=current_user, permission_key="roster.manage")
+    require_permission(current_user=current_user, permission_key="roster.close")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
-    await require_roster_manage_scope(session, current_user, period.department_id)
+    await require_roster_manage_scope(
+        session, current_user, period.department_id, "roster.close"
+    )
     transitions.move_period(period, "close")
     period.updated_at = utc_now()
     session.add(period)
@@ -1162,6 +1166,12 @@ async def import_roster_grid(
 ) -> RosterGridImportResult:
     require_permission(current_user=current_user, permission_key="roster.manage")
     await require_roster_manage_scope(session, current_user, payload.department_id)
+    if payload.publish:
+        # Publishing is its own key (#3424): refuse before the import writes anything.
+        require_permission(current_user=current_user, permission_key="roster.publish")
+        await require_roster_manage_scope(
+            session, current_user, payload.department_id, "roster.publish"
+        )
     if payload.period_end < payload.period_start:
         raise HRValidationError(ERROR_ROSTER_PERIOD_END_BEFORE_START)
     assignments, preview = await _resolve_grid(session, payload)

@@ -11,7 +11,7 @@ import type {
 } from "../models/HrClosePeriod.js";
 
 /**
- * @description Close a published roster period. Requires roster.manage permission.
+ * @description Close a published roster period. Requires roster.close permission.
  * @summary Close roster period
  * {@link /api/v1/hr/rosters/periods/:period_id/close}
  */

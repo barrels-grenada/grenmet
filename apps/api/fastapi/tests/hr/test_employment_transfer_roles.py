@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
+from src.auth.permissions import EMPLOYMENT_SPLIT_KEYS
 from src.auth.policy import STAFF_ROLE, _active_assignments
 from src.baseline import service as baseline_service
 from src.baseline.console_guard import TRUSTED
@@ -66,7 +67,9 @@ async def _hr_admin(
     """An administrator with hr.employment.manage at the given scope and departments."""
     admin = await make_user(db)
     await make_employee(db, user=admin, department_id=departments[0].id)
-    role, _ = await make_role_with_permission(db, "hr.employment.manage")
+    role, _ = await make_role_with_permission(
+        db, "hr.employment.manage", *EMPLOYMENT_SPLIT_KEYS
+    )
     for department in departments:
         await assign_role(
             db,

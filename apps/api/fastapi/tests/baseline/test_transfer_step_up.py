@@ -19,6 +19,7 @@ from src.auth.models import (
     UserRoleAssignment,
     UserRoleLink,
 )
+from src.auth.permissions import EMPLOYMENT_SPLIT_KEYS
 from src.auth.utils import create_access_token
 from src.baseline import add_staff, employment_status
 from src.baseline import service as baseline_service
@@ -530,7 +531,9 @@ async def test_a_department_admin_status_change_of_organisation_wide_holder_is_r
         organisation_id="gaa",
     )
     admin = await make_user(db_async)
-    hr_role, _ = await make_role_with_permission(db_async, "hr.employment.manage")
+    hr_role, _ = await make_role_with_permission(
+        db_async, "hr.employment.manage", *EMPLOYMENT_SPLIT_KEYS
+    )
     await assign_role(
         db_async,
         user=admin,

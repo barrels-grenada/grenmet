@@ -2,8 +2,10 @@
 // to the GitHub Actions app does not stop forgery: a workflow on any pushed
 // branch that can ask for `checks: write` or `statuses: write` can create a
 // check or status named like a required one, and the app is "GitHub Actions".
-// So no workflow may request either permission, every workflow declares its
-// token permissions explicitly, and the workflow files need an owner review.
+// So no workflow may request either permission and every workflow declares its
+// token permissions explicitly. This test and CODEOWNERS act only at merge
+// time: a pushed branch runs its own workflow copies, so only the ruleset rule
+// below actually stops forgery.
 //
 // Owner step (cannot be done from a branch): in the "Protect dev" ruleset add
 // the rule "Require workflows to pass before merging" (repository rulesets,
@@ -19,13 +21,21 @@ const WORKFLOWS = new URL(".github/workflows/", ROOT);
 const FILES = readdirSync(WORKFLOWS).filter((name) => /\.ya?ml$/u.test(name));
 
 const FORBIDDEN = new Set(["checks", "statuses"]);
-const KEY = /^(\s*)["']?([\w-]+)["']?:\s*(\S.*?)?\s*(?:#.*)?$/u;
+const KEY = /^(\s*)["']?([\w-]+)["']?\s*:\s*(\S.*?)?\s*(?:#.*)?$/u;
+const BLOCK_START = /^(\s*)["']?permissions["']?\s*:\s*(\S.*?)?\s*(?:#.*)?$/u;
+// `permissions` as a key inside a flow map earlier on the same line, e.g.
+// `a: { permissions: { statuses: write } }` or `{"permissions": {...}}`.
+const FLOW_KEY = /[{,]\s*["']?permissions["']?\s*:\s*(\{[^{}]*\}|[^\s,{}]+)/gu;
+// No YAML library is a direct dependency of the repo, so this stays a line
+// scanner; the tests at the bottom pin the shapes it must read.
 const unquote = (value) => value.replace(/^["']|["']$/gu, "");
 
 // File, job-level scope, and why. Smokeshow posts its coverage link as a commit
-// status named "smokeshow", which is not a required context of any ruleset
-// (asserted below). The workflow runs only for pushes to main, from a
-// branch-locked environment.
+// status with context "coverage" (SMOKESHOW_GITHUB_CONTEXT), which is not a
+// required context of any ruleset (asserted below). The workflow runs only for
+// pushes to main, from a branch-locked environment. Pre-existing risk:
+// `statuses: write` can set ANY context, so this exception relies on the job
+// staying branch-locked and on the ruleset (layer 3) pinning required checks.
 export const ALLOWED_FORBIDDEN = new Map([
   ["smokeshow.yml", new Set(["statuses"])], // job level only: see below
 ]);
@@ -43,9 +53,20 @@ export function permissionBlocks(text) {
   const lines = text.split("\n");
   const blocks = [];
   for (let index = 0; index < lines.length; index += 1) {
-    const match = /^(\s*)permissions:\s*(\S.*?)?\s*(?:#.*)?$/u.exec(
-      lines[index]
-    );
+    for (const flow of lines[index].matchAll(FLOW_KEY)) {
+      const scopes = new Map();
+      const body = unquote(flow[1]);
+      if (body.startsWith("{")) {
+        for (const pair of body.replace(/^\{|\}$/gu, "").split(",")) {
+          const [key, value = ""] = pair.split(":");
+          if (key.trim()) scopes.set(unquote(key.trim()), unquote(value.trim()));
+        }
+      } else {
+        scopes.set("*", body);
+      }
+      blocks.push({ level: "job", scopes });
+    }
+    const match = BLOCK_START.exec(lines[index]);
     if (!match) continue;
     const indent = match[1].length;
     const scopes = new Map();
@@ -157,7 +178,7 @@ test("the allow-listed status is not a required context of any ruleset", () => {
     }
   };
   visit(rulesets);
-  assert.ok(!required.has("smokeshow"), "smokeshow became a required context");
+  assert.ok(!required.has("coverage"), "coverage became a required context");
   assert.ok(required.size > 0, "no required contexts read from the snapshot");
 });
 
@@ -185,4 +206,27 @@ test("the parser reads flow-style, quoted and nested permission blocks", () => {
   const blocks = permissionBlocks("permissions: {}\njobs:\n  a:\n    permissions:\n      checks: write\n");
   assert.deepEqual(blocks.map((b) => b.level), ["workflow", "job"]);
   assert.equal(blocks[1].scopes.get("checks"), "write");
+});
+
+test("the parser catches quoted keys, spaced colons and flow-style job maps", () => {
+  const [quotedKey] = permissionBlocks('"permissions":\n  statuses: write\n');
+  assert.equal(quotedKey.level, "workflow");
+  assert.equal(quotedKey.scopes.get("statuses"), "write");
+  const [singleQuoted] = permissionBlocks("'permissions':\n  checks: write\n");
+  assert.equal(singleQuoted.scopes.get("checks"), "write");
+  const [spaced] = permissionBlocks("permissions :\n  checks : write\n");
+  assert.equal(spaced.scopes.get("checks"), "write");
+  const [spacedFlow] = permissionBlocks("permissions : { statuses : write }\n");
+  assert.equal(spacedFlow.scopes.get("statuses"), "write");
+  const [flowJob] = permissionBlocks(
+    "jobs: { a: { permissions: { statuses: write } } }\n"
+  );
+  assert.equal(flowJob.level, "job");
+  assert.equal(flowJob.scopes.get("statuses"), "write");
+  const [flowQuoted] = permissionBlocks(
+    'jobs: {a: {"permissions": {"checks": "write"}}}\n'
+  );
+  assert.equal(flowQuoted.scopes.get("checks"), "write");
+  const [flowAll] = permissionBlocks("jobs: { a: { permissions: write-all } }\n");
+  assert.equal(flowAll.scopes.get("*"), "write-all");
 });

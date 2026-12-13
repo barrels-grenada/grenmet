@@ -15,12 +15,32 @@ import pytest
 
 from src.auth import service
 from src.auth.apps import FRESH_LOGIN_REQUIRED_CODE, FRESH_LOGIN_SECONDS
+from src.auth.config import auth_settings
 from src.auth.models import Session as LoginSession
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
 STAFF_ME = "/api/v1/auth/staff/me"
 OWN_ACCOUNT = "/api/v1/auth/users/me"
+
+
+BROWSER_SESSION = "/api/v1/auth/browser/session"
+REFRESH = "/api/v1/auth/sessions/access-token"
+
+
+async def _session(
+    db_async, *, app_name: str | None, signed_in_minutes_ago: float
+) -> tuple[LoginSession, str]:
+    """A session of ``app_name`` whose credential was presented that long ago."""
+    user = await make_user(db_async)
+    signed_in_at = utc_now() - timedelta(minutes=signed_in_minutes_ago)
+    return await service.create_session(
+        session=db_async,
+        user=user,
+        app_name=app_name,
+        enforce_approval=False,
+        signed_in_at=signed_in_at,
+    )
 
 
 async def _token(
@@ -113,3 +133,50 @@ async def test_without_signed_in_at_the_session_start_is_the_sign_in(
 
     assert response.status_code == 403, response.text
     assert response.json()["code"] == FRESH_LOGIN_REQUIRED_CODE
+
+
+@pytest.mark.asyncio
+async def test_a_copied_account_secret_refreshed_into_a_token_is_refused(
+    async_client, db_async
+):
+    """The reported path: the session secret is exchanged at the refresh route
+    (which still answers) and the new token is sent to a staff route."""
+    _, secret = await _session(db_async, app_name="auth", signed_in_minutes_ago=11)
+
+    refreshed = await async_client.post(REFRESH, json={"session_token": secret})
+    assert refreshed.status_code == 200, refreshed.text
+    token = refreshed.json()["access_token"]
+    response = await async_client.get(
+        STAFF_ME, headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == FRESH_LOGIN_REQUIRED_CODE
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("app_name", "minutes", "status"),
+    [
+        ("auth", 11, 403),
+        (None, 11, 403),
+        ("auth", 9, 200),
+        ("gaa-admin", 120, 200),
+    ],
+)
+async def test_the_browser_cookie_path_applies_the_same_rule(
+    async_client, db_async, app_name, minutes, status
+):
+    """A copied account secret sent as the browser cookie is refused once its
+    sign-in is old; GAA Admin's cookie holds its own staff session and keeps
+    working for the session's normal length."""
+    _, secret = await _session(
+        db_async, app_name=app_name, signed_in_minutes_ago=minutes
+    )
+    async_client.cookies.set(auth_settings.BROWSER_SESSION_COOKIE_NAME, secret)
+
+    response = await async_client.get(BROWSER_SESSION)
+
+    assert response.status_code == status, response.text
+    if status == 403:
+        assert response.json()["code"] == FRESH_LOGIN_REQUIRED_CODE

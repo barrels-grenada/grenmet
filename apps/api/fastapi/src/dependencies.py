@@ -183,6 +183,14 @@ async def require_fresh_account_session(session: AsyncSession, token: str) -> No
     login_session = await session.get(LoginSession, session_id)
     if login_session is None:
         raise _unauthorized(ERROR_SESSION_ENDED)
+    require_fresh_staff_session(login_session)
+
+
+def require_fresh_staff_session(login_session: LoginSession) -> None:
+    """The freshness rule of ``require_fresh_account_session`` for a loaded session.
+
+    Also used by the browser-cookie path (``browser.get_cookie_user``), which takes
+    the session secret itself rather than a token (#3842)."""
     app = find_app(login_session.app_name)
     if app is not None and app.scope == "staff":
         return

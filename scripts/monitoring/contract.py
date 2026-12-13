@@ -436,7 +436,8 @@ def refresh(origin, session, transport):
 def sign_in_again(spec, origin, creds, held, transport):
     """Replace an ageing account session with a new sign-in. False on failure.
 
-    The old session is signed out either way, so a run never leaves one behind."""
+    On success the old session is signed out at once; on failure it stays in
+    ``held`` and the sweep's ``finally`` signs it out, so a run leaves none behind."""
     fresh = sign_in(spec, origin, creds, transport)
     if fresh.problems:
         sign_out(origin, fresh, transport)

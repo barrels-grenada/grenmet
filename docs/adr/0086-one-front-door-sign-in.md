@@ -188,12 +188,15 @@ Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
    `auth.barrels.gd` answers it by sending the person to sign in again (the same
    `reauth` screen as the second-step case) and back to `/continue`. The
    check is made where the app session is minted, and the screen only makes it
-   convenient. Staff routes (`CurrentUser`) check `auth_time` themselves too
-   (#3842): an account session (the hub's, a password sign-in's, anything that is
-   not a staff app's own session) is accepted there only while its sign-in is
-   under 10 minutes old, so a copied account-session cookie refreshed into an
-   access token no longer opens staff routes; the refusal is the same 403
-   `fresh_login_required`. A staff app's own session was fresh at its handoff and
+   convenient. Staff routes check `auth_time` themselves too (#3842): the bearer
+   path (`CurrentUser`) and the browser-cookie path (`browser.get_cookie_user`,
+   behind `BrowserUser` and `CookieUser`) accept an account session (the hub's, a
+   password sign-in's, anything that is not a staff app's own session) only while
+   its sign-in is under 10 minutes old, with the same 403 `fresh_login_required`.
+   So a copied account-session secret, refreshed into an access token or sent as
+   the browser cookie, opens staff routes only within those 10 minutes. Routes
+   on other dependencies (own-account `AccountUser`/`OwnAccount*`, organisation
+   callers, app-scoped `app_user`) do not apply this rule. A staff app's own session was fresh at its handoff and
    lives its normal length; the caller's-own-account routes are unaffected. CMS,
    which is not staff scope, has no freshness check yet and is an owner policy
    question (follow-up issue). Everyday apps keep

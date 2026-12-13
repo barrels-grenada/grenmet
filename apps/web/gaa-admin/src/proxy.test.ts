@@ -210,6 +210,18 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
     }
   });
 
+  it("keeps no-store on the plain answer", () => {
+    const response = clientFetch("/signin?returnTo=%2Fhr", { rsc: "1" });
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("lets the expired sign-in page render on a client fetch", () => {
+    const response = clientFetch("/signin?sign_in=expired", { rsc: "1" });
+    expect(response.headers.get("content-type") ?? "").not.toContain(
+      "text/plain"
+    );
+  });
+
   it("leaves client fetches of other pages, and CAP before the cutover, alone", () => {
     expect(
       clientFetch("/cap/audit", { rsc: "1" }).headers.get("location")

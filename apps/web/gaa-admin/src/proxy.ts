@@ -109,7 +109,8 @@ function isClientFetch(request: NextRequest): boolean {
  */
 function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
   const crossOrigin =
-    path === "/signin" ||
+    (path === "/signin" &&
+      request.nextUrl.searchParams.get("sign_in") !== "expired") ||
     path === "/auth/start" ||
     capDeskDestination(path, getCapDeskCutoverUrl()) !== null;
   if (!(crossOrigin && isClientFetch(request))) {

@@ -61,12 +61,11 @@ export interface StagingOptions {
    */
   networkProfile: NetworkProfileName;
   /**
-   * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The files
-   * hold the emailed sign-in code and the authenticator secret; never printed.
+   * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The file
+   * holds the authenticator secret; never printed.
    */
   printixRehearsal:
     | {
-        emailCodeFile: string;
         totpFile: string;
         /** PRINTIX_SECOND_GATE_BROWSER: "webkit" (default) or "chromium". */
         secondGateBrowser: "webkit" | "chromium";

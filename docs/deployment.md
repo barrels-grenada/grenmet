@@ -154,7 +154,7 @@ Go into each environment and add the following secrets. Staging and production u
 | `GMSDASH_SSO_CLIENT_SECRET` | GMS Dashboard single sign-on secret (optional; empty keeps sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
 | `BOOKINGS_SSO_CLIENT_SECRET` | Bookings single sign-on secret (optional; empty keeps sign-in off; the API must register `bookings` first) | `openssl rand -base64 32` (different per environment and per app) |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Account single sign-on secret (optional; empty keeps sign-in off; the API must register `account` first). Compose passes it to `api` and `web-account`; `render-env.py` and `deploy.yml` carry it (PR #1360). Account sign-in was reported live on production in a 2 Dec 2026 audit (not re-verified); that the secret is set on each host is unconfirmed, since agents cannot read it. The API and `web-account` must get the same value. | `openssl rand -base64 32` (different per environment and per app) |
-| `EVENTS_SSO_CLIENT_SECRET` | Events single sign-on secret (optional) | `openssl rand -base64 32` (different per environment)        |
+| `EVENTS_SSO_CLIENT_SECRET` | Events single sign-on secret (required for anyone to sign in) | `openssl rand -base64 32` (different per environment)        |
 | `RESEND_API_KEY`           | Email sending via Resend              | From your resend.com dashboard                                 |
 | `EMAIL`                    | Let's Encrypt registration email      | Your real email address                                        |
 | `USERNAME`                 | Traefik dashboard login (SSH tunnel only) | e.g. `admin`                                               |

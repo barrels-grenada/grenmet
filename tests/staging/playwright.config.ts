@@ -41,16 +41,15 @@ function adminAccount(): StagingOptions["adminAccount"] {
 }
 
 function printixRehearsal(): StagingOptions["printixRehearsal"] {
-  const emailCodeFile = process.env.PRINTIX_EMAIL_CODE_FILE;
   const totpFile = process.env.PRINTIX_TOTP_FILE;
-  if (process.env.PRINTIX_REHEARSAL !== "1" || !emailCodeFile || !totpFile) {
+  if (process.env.PRINTIX_REHEARSAL !== "1" || !totpFile) {
     return undefined;
   }
   const secondGateBrowser =
     process.env.PRINTIX_SECOND_GATE_BROWSER === "chromium"
       ? "chromium"
       : "webkit";
-  return { emailCodeFile, totpFile, secondGateBrowser };
+  return { totpFile, secondGateBrowser };
 }
 
 const productionOnly = process.env.SITE_SMOKE === "production";

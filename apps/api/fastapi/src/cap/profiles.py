@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import require_permission
-from src.cap import ibf, service, transitions
+from src.cap import service, transitions
 from src.cap.exceptions import CapStateError, CapValidationFailedError
 from src.cap.levels import (
     GmsProduct,
@@ -26,6 +26,7 @@ from src.cap.profile_schemas import (
 )
 from src.cap.schemas import CapAlertCreate, CapAlertPublic, CapInfoCreate, CapNameValue
 from src.exceptions import AuthorizationError, NotFoundError
+from src.utils import risk_matrix as ibf
 from src.utils.datetime import utc_now
 
 

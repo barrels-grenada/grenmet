@@ -46,6 +46,7 @@ export function authAppEmailCodeVerifyMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | AuthAppEmailCodeVerifyStatus429
       | unknown
@@ -75,6 +76,7 @@ export function useAuthAppEmailCodeVerify<TContext>(
     mutation?: UseMutationOptions<
       SessionLoginResponse,
       ResponseErrorConfig<
+        | ApiError
         | ApiError
         | ApiError
         | ApiError
@@ -112,6 +114,7 @@ export function useAuthAppEmailCodeVerify<TContext>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | AuthAppEmailCodeVerifyStatus429
       | unknown
@@ -123,6 +126,7 @@ export function useAuthAppEmailCodeVerify<TContext>(
   return useMutation<
     SessionLoginResponse,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError
@@ -142,6 +146,7 @@ export function useAuthAppEmailCodeVerify<TContext>(
   ) as UseMutationResult<
     SessionLoginResponse,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError

@@ -291,7 +291,7 @@ async def test_refuses_a_person_without_an_authenticator_and_creates_no_session(
 
     assert response.status_code == 403
     detail = response.json()["detail"]
-    assert "auth.barrels.gd" in detail
+    assert "account.barrels.gd" in detail
     assert "(" not in detail  # the code lives in the body, not in the sentence
     assert response.json()["code"] == SIGN_IN_REFUSAL
     rows = (
@@ -413,7 +413,8 @@ def test_every_other_registered_app_defaults_to_the_unchanged_behaviour():
 
 def test_shopkeeper_has_the_session_cap_and_email_code_only():
     shopkeeper = apps.get_app("shopkeeper")
-    assert shopkeeper.max_session_hours == 12
+    assert shopkeeper.max_session_hours == 24  # #3630: at most a day
+    assert shopkeeper.max_idle_minutes == 240
     assert shopkeeper.require_authenticator is False
     assert shopkeeper.methods == frozenset({"email_code"})
 
@@ -689,7 +690,7 @@ async def test_a_new_address_is_refused_before_an_account_exists_and_the_code_is
     assert first.status_code == 403
     assert first.json()["code"] == SIGN_IN_REFUSAL
     assert first.json()["detail"] == (
-        "Add an authenticator at auth.barrels.gd/security to sign in to Barrels Events."
+        "Add an authenticator at account.barrels.gd/security to sign in to Barrels Events."
     )
     assert await db_async.scalar(select(User.id).where(User.email == email)) is None
     # The code was not spent, so a second try gets the same refusal, not "wrong code".
@@ -750,7 +751,7 @@ async def test_a_printix_member_without_an_authenticator_cannot_sign_in(
     assert refused.status_code == 403
     assert refused.json()["code"] == SIGN_IN_REFUSAL
     assert refused.json()["detail"] == (
-        "Add an authenticator at auth.barrels.gd/security to sign in to Printix."
+        "Add an authenticator at account.barrels.gd/security to sign in to Printix."
     )
     assert (
         await db_async.scalars(
@@ -842,15 +843,16 @@ def test_scanner_return_address_follows_its_own_url_and_local_is_dev_only(
     )
 
 
-def test_shopkeeper_is_a_public_client_that_keeps_its_cap_until_the_app_switches():
+def test_shopkeeper_is_a_public_client_that_has_the_day_cap():
     """#3749 (ADR-0086 step 2): registered for the PKCE handoff with exact return
-    addresses; the 12-hour cap stays until the app itself switches (#3750)."""
+    addresses; 24 hours at most and 4 idle (#3630)."""
     shopkeeper = apps.get_app("shopkeeper")
     assert shopkeeper.public_client is True
     assert shopkeeper.sso is True
     assert shopkeeper.client_secret == ""
     assert shopkeeper.scope == "app"
-    assert shopkeeper.max_session_hours == 12
+    assert shopkeeper.max_session_hours == 24  # #3630: at most a day
+    assert shopkeeper.max_idle_minutes == 240
     assert set(shopkeeper.redirect_uris) == {
         "https://shopkeeper.barrels.gd/",
         "http://localhost:3043/",
@@ -871,15 +873,16 @@ def test_shopkeeper_return_address_follows_its_own_url_and_local_is_dev_only(
     )
 
 
-def test_janitor_is_a_public_client_that_keeps_its_cap_until_the_owner_lifts_it():
-    """#3751 (ADR-0086 step 2): a public client with exact return addresses; the
-    12-hour cap stays until the owner lifts it."""
+def test_janitor_is_a_public_client_that_has_the_day_cap():
+    """#3751 (ADR-0086 step 2): a public client with exact return addresses; 24 hours
+    at most and 4 idle (#3630)."""
     janitor = apps.get_app("janitor")
     assert janitor.public_client is True
     assert janitor.sso is True
     assert janitor.client_secret == ""
     assert janitor.scope == "app"
-    assert janitor.max_session_hours == 12
+    assert janitor.max_session_hours == 24  # #3630: at most a day
+    assert janitor.max_idle_minutes == 240
     assert set(janitor.redirect_uris) == {
         "https://janitor.barrels.gd/",
         "http://localhost:3061/",

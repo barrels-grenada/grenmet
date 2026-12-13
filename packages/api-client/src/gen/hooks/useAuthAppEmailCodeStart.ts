@@ -46,6 +46,7 @@ export function authAppEmailCodeStartMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | AuthAppEmailCodeStartStatus429
       | unknown
@@ -75,6 +76,7 @@ export function useAuthAppEmailCodeStart<TContext>(
     mutation?: UseMutationOptions<
       Message,
       ResponseErrorConfig<
+        | ApiError
         | ApiError
         | ApiError
         | ApiError
@@ -112,6 +114,7 @@ export function useAuthAppEmailCodeStart<TContext>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | AuthAppEmailCodeStartStatus429
       | unknown
@@ -123,6 +126,7 @@ export function useAuthAppEmailCodeStart<TContext>(
   return useMutation<
     Message,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError
@@ -142,6 +146,7 @@ export function useAuthAppEmailCodeStart<TContext>(
   ) as UseMutationResult<
     Message,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError

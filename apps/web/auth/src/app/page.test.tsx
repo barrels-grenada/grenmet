@@ -411,3 +411,52 @@ it("sends a signed-in visitor to the Agree screen first when the Terms changed (
     "/continue?app=events"
   );
 });
+
+it("shows the app's icon and a row of the other Barrels apps for a Barrels app (#3754)", async () => {
+  session.mockResolvedValue(null);
+  exchange.mockResolvedValue(null);
+  directoryName.mockReturnValueOnce(null);
+  fetchAppLabel.mockResolvedValueOnce("Shop Keeper");
+  render(
+    await Home({
+      searchParams: Promise.resolve({
+        app: "shopkeeper",
+        returnTo: `/continue?app=shopkeeper&state=${"s".repeat(32)}`,
+      }),
+    })
+  );
+  expect(screen.getByTestId("app-identity")).toHaveTextContent(
+    "You are signing in to Shop Keeper with your Barrels account."
+  );
+  const row = screen.getByRole("region", { name: "Barrels apps" });
+  expect(row).toHaveTextContent("Bookings");
+  expect(row).not.toHaveTextContent("Shop Keeper");
+});
+
+it("shows the icon and the row on the password screen too", async () => {
+  session.mockResolvedValue(null);
+  exchange.mockResolvedValue(null);
+  directoryName.mockReturnValueOnce(null);
+  render(
+    await Home({
+      searchParams: Promise.resolve({ app: "janitor", method: "password" }),
+    })
+  );
+  expect(screen.getByTestId("app-identity")).toHaveTextContent("Janitor");
+  expect(screen.getByRole("region", { name: "Barrels apps" })).toBeVisible();
+});
+
+it("shows no icon or app row for another organisation's app or no app", async () => {
+  session.mockResolvedValue(null);
+  exchange.mockResolvedValue(null);
+  render(
+    await Home({
+      searchParams: Promise.resolve({
+        app: "gaa-admin",
+        returnTo: "/dashboard",
+      }),
+    })
+  );
+  expect(screen.queryByTestId("app-identity")).toBeNull();
+  expect(screen.queryByRole("region", { name: "Barrels apps" })).toBeNull();
+});

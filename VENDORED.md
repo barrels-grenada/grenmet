@@ -55,7 +55,7 @@ Since #1287 the lock is pinned by hash, and `Dockerfile.deploy` installs with
 ### Upgrade pins (#722)
 
 Step 1 moved SURFACE from Django 3.2.13 to Django 4.2. Step 2 moved it to
-Django 5.2 LTS (`>=5.2.8,<5.3`, resolved 5.2.18; supported to April 2028) and
+Django 5.2 LTS (`>=5.2.8,<5.3`, resolved 5.2.20; supported to April 2028) and
 the database to PostgreSQL 17, because Django 5.2 needs PostgreSQL 14 or newer.
 
 | Package | Upstream | Ours | Note |

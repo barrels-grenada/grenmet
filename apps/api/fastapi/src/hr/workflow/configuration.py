@@ -6,7 +6,7 @@ import uuid
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.service import stage_setup_entry
 from src.auth.access import require_admin
 from src.auth.models import Role, User
 from src.baseline.models import ApprovalPolicy
@@ -118,16 +118,15 @@ async def save(
         session.add(policy)
     policy.allow_self_approval = body.allow_self_approval
     policy.require_distinct_approvers = body.require_distinct_approvers
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            action="workflow.configure",
-            details={
-                "template_id": str(template_id),
-                "before": before.model_dump(mode="json"),
-                "after": body.model_dump(mode="json"),
-            },
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        action="workflow.configure",
+        details={
+            "template_id": str(template_id),
+            "before": before.model_dump(mode="json"),
+            "after": body.model_dump(mode="json"),
+        },
     )
     await session.commit()
     logging.getLogger(__name__).info(

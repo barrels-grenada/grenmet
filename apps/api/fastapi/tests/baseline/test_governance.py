@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from src.audit.models import SetupAudit
+from src.audit.models import AuditEntry
 from src.auth import access
 from src.auth import service as auth_service
 from src.auth.models import (
@@ -342,11 +342,17 @@ async def test_policy_update_audits_the_policy_key(db_async):
     assert policy.require_distinct_approvers is False
     audit = (
         await db_async.execute(
-            select(SetupAudit).where(SetupAudit.action == "approval.policy")
+            select(AuditEntry).where(
+                AuditEntry.entity_type == "setup",
+                AuditEntry.record_type == "approval.policy",
+            )
         )
     ).scalar_one()
-    assert audit.details["key"] == "hr:gms:LEAVE_REQUEST"
-    assert audit.details["allow_self_approval"] is True
+    details = audit.changes[0]["new"]
+    assert audit.actor_user_id == admin.id
+    assert audit.changes[0]["sensitive"] is True
+    assert details["key"] == "hr:gms:LEAVE_REQUEST"
+    assert details["allow_self_approval"] is True
 
 
 @pytest.mark.asyncio

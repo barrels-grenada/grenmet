@@ -12,6 +12,7 @@ const MAX_RETRY_SECONDS = 3600;
 export type Problem =
   | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number }
   | { readonly kind: "wrong-code" }
+  | { readonly kind: "sign-in-expired" }
   | { readonly kind: "authenticator-needed" }
   | { readonly kind: "forbidden" }
   | { readonly kind: "label-unknown" }
@@ -89,6 +90,18 @@ function hasName(error: unknown, names: readonly string[]): boolean {
   );
 }
 
+/** What a refused sign-in redeem means: only the status is known. */
+function redeemProblem(status: number): Problem {
+  switch (status) {
+    case 429:
+      return { kind: "rate-limited", retryAfterSeconds: DEFAULT_RETRY_SECONDS };
+    case 403:
+      return { kind: "forbidden" };
+    default:
+      return { kind: "sign-in-expired" };
+  }
+}
+
 /** The Retry-After header in seconds, bounded; a default when it is missing or odd. */
 function retryAfterSeconds(response: Response): number {
   const value = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
@@ -124,6 +137,9 @@ export function problemOf(error: unknown, area: string): Problem {
         break;
     }
   }
+  if (hasName(error, ["RedeemError"]) && "status" in (error as object)) {
+    return redeemProblem((error as { status: number }).status);
+  }
   if (hasName(error, ["SessionEndedError"])) {
     return { kind: "session-ended" };
   }
@@ -154,6 +170,8 @@ export function problemMessage(problem: Problem): string {
       return `Too many tries. Try again in ${problem.retryAfterSeconds} seconds.`;
     case "wrong-code":
       return "That code is wrong or has expired. Check the email and try again.";
+    case "sign-in-expired":
+      return "That sign-in did not finish or has expired. Try again.";
     case "authenticator-needed":
       return "Enter the 6-digit code from your authenticator app, as well as the code from the email.";
     case "forbidden":

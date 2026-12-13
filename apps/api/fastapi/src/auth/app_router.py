@@ -116,7 +116,10 @@ async def app_email_code_start(
         app=app,
         body=body,
         client_ip=mail_limit_address(request),
-        agreement=terms.Agreement(body.terms_version, body.privacy_version),
+        # Only a form that shows the agreement line can send versions (#3695).
+        agreement=terms.Agreement(body.terms_version, body.privacy_version)
+        if app.shows_agreement
+        else None,
     )
 
 

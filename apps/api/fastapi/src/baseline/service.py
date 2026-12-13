@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
-from src.audit.models import SetupAudit
+from src.audit.service import stage_setup_entry
 from src.auth import assignments as auth_assignments
 from src.auth import service as auth_service
 from src.auth.exceptions import LastSuperuserError
@@ -482,13 +482,12 @@ async def save_staff(
         if field in body.model_fields_set:
             setattr(employment, field, getattr(body, field))
     session.add(employment)
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            subject_id=user_id,
-            action="staff.setup",
-            details=body.model_dump(mode="json"),
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        subject_id=user_id,
+        action="staff.setup",
+        details=body.model_dump(mode="json"),
     )
     if commit:
         await session.commit()
@@ -522,12 +521,11 @@ async def save_grade(
             setattr(grade, key, value)
         grade.updated_at = utc_now()
     session.add(grade)
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            action="grade.update",
-            details={"id": grade_id, **body.model_dump()},
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        action="grade.update",
+        details={"id": grade_id, **body.model_dump()},
     )
     try:
         await session.commit()
@@ -645,13 +643,12 @@ async def offboard(
     await session.execute(delete(link).where(link.c.user_id == user_id))
     session.add(user)
     session.add(credential)
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            subject_id=user_id,
-            action="staff.offboard",
-            details={"external_accounts_require_verification": ["SURFACE", "wis2box"]},
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        subject_id=user_id,
+        action="staff.offboard",
+        details={"external_accounts_require_verification": ["SURFACE", "wis2box"]},
     )
     await session.commit()
 
@@ -736,12 +733,11 @@ async def update_setup_policy(
     for field, value in body.model_dump().items():
         setattr(policy, field, value)
     session.add(policy)
-    session.add(
-        SetupAudit(
-            actor_id=current_user.id,
-            action="approval.policy",
-            details={"key": key, **body.model_dump()},
-        )
+    stage_setup_entry(
+        session,
+        actor_id=current_user.id,
+        action="approval.policy",
+        details={"key": key, **body.model_dump()},
     )
     await session.commit()
     await session.refresh(policy)
@@ -885,16 +881,15 @@ async def approve_registration(
     await ensure_staff_access(session, actor, user_id, employment.organisation_id)
     user.registration_pending = False
     session.add(user)
-    session.add(
-        SetupAudit(
-            actor_id=actor.id,
-            subject_id=user_id,
-            action="registration.approved",
-            details={
-                "department_id": employment.department_id,
-                "grade_id": employment.grade_id,
-            },
-        )
+    stage_setup_entry(
+        session,
+        actor_id=actor.id,
+        subject_id=user_id,
+        action="registration.approved",
+        details={
+            "department_id": employment.department_id,
+            "grade_id": employment.grade_id,
+        },
     )
     if commit:
         await session.commit()

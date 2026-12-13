@@ -70,7 +70,7 @@ jobs:
           fi
           printf '{"version":1,"environment":"%s","observedAt":"%s","sources":{}}\n' "$TARGET" "$now" > "$receipt"
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: steps.target.outputs.enabled == 'true'
         with:
           persist-credentials: false
@@ -129,7 +129,7 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

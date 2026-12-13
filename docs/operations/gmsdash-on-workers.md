@@ -44,7 +44,7 @@ Remove the Custom Domain from the Worker and re-create the DNS record for the ho
 
 ## Observability and sign-in URLs (#3638)
 
-Workers observability stays **on** here (unlike account, whose `/signin?returnTo=` can carry a full return address). The URLs it logs are `/auth/callback?code=`, a one-use code that is only good with this app's client secret and expires within minutes, and `/signin?returnTo=`, which for gmsdash is an in-app path. Neither is personal data or a usable credential after the redirect. Revisit if `returnTo` ever carries more than a path.
+Workers observability stays **on** here (unlike account, whose `/signin?returnTo=` can carry a full return address). The URLs it logs are `/auth/callback?code=`, a one-use code that is only good with this app's client secret and expires within minutes, and `/signin?returnTo=`, which for gmsdash is an in-app path and query. Neither is personal data or a usable credential after the redirect. Revisit if `returnTo` ever carries more than an in-app path and query.
 
 ## Not verified
 

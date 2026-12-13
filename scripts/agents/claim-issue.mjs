@@ -3,16 +3,17 @@
 // adding it is a race; creating a git ref is not. Each claim pushes a fresh
 // parentless commit to refs/heads/agent-lock/<issue>. A second claimant's commit
 // is unrelated, so the remote rejects it as a non-fast-forward: exactly one wins.
-// A lock older than --stale-hours (default 12) is replaced with a compare-and-swap
+// A lock older than --stale-hours (default 24) is replaced with a compare-and-swap
 // (force-with-lease against the exact old SHA), so a crashed run cannot block an
-// issue forever.
+// issue forever. A lock whose issue has an open PR is never replaced, and if the
+// PR check itself fails the lock is kept.
 //
 // Cloud sandboxes can create refs but their remote refuses to delete them, so a
 // lock cannot always be released by the run that took it. `sweep` is for a
 // maintainer's machine: it deletes the lock of every closed issue.
 //
 // Usage: node scripts/agents/claim-issue.mjs claim|release <issue> [--remote origin]
-//          [--as <name>] [--stale-hours 12] [--no-label]
+//          [--as <name>] [--stale-hours 24] [--no-label]
 //        node scripts/agents/claim-issue.mjs sweep [--dry-run] [--remote origin]
 // Exit codes: 0 claimed/released, 3 already claimed, 2 usage or git error.
 
@@ -22,7 +23,7 @@ import { fileURLToPath } from "node:url";
 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const LOCK_PREFIX = "refs/heads/agent-lock/";
-const DEFAULT_STALE_HOURS = 12;
+const DEFAULT_STALE_HOURS = 24;
 const HOUR_MS = 3_600_000;
 const EXIT_CLAIMED_BY_OTHER = 3;
 const EXIT_ERROR = 2;
@@ -104,6 +105,7 @@ export function claimLock({
   claimant,
   staleHours = DEFAULT_STALE_HOURS,
   now = Date.now(),
+  hasOpenPr = () => false,
 }) {
   assertIssue(issue);
   const ref = lockRef(issue);
@@ -116,6 +118,15 @@ export function claimLock({
   const ageHours = (now - existing.time) / HOUR_MS;
   if (ageHours < staleHours)
     return { ageHours, claimed: false, heldBy: existing.heldBy };
+
+  // A lock with an open PR belongs to live work. If we cannot tell, keep it.
+  let openPr = true;
+  try {
+    openPr = hasOpenPr(issue);
+  } catch {
+    openPr = true;
+  }
+  if (openPr) return { ageHours, claimed: false, heldBy: existing.heldBy };
 
   // Compare-and-swap: succeeds only if the lock is still the stale one we read.
   const swap = git(
@@ -230,6 +241,35 @@ function issueIsClosed(issue) {
   return result.stdout.trim() === "CLOSED";
 }
 
+// Open PR that references the issue (Fixes/Refs/Closes #N in title or body, or an
+// agent/<n>-* branch). Throws when gh fails so the caller keeps the lock.
+function issueHasOpenPr(issue) {
+  const result = spawnSync(
+    "gh",
+    [
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--search",
+      `#${issue}`,
+      "--json",
+      "title,body,headRefName",
+      "--limit",
+      "50",
+    ],
+    { encoding: "utf8" }
+  );
+  if (result.status !== 0) throw new Error("could not list PRs with gh");
+  const mention = new RegExp(`#${issue}(?!\\d)`, "u");
+  const branch = new RegExp(`^agent/${issue}-`, "u");
+  return JSON.parse(result.stdout).some(
+    (pr) =>
+      mention.test(`${pr.title}\n${pr.body ?? ""}`) ||
+      branch.test(pr.headRefName)
+  );
+}
+
 function describeRelease(issue, result) {
   if (result.released) return `released #${issue}`;
   if (result.reason === "refused")
@@ -264,18 +304,19 @@ function main() {
   const result = claimLock({
     ...common,
     claimant: options.claimant,
+    hasOpenPr: issueHasOpenPr,
     staleHours: options.staleHours,
   });
   if (!result.claimed) {
     console.log(
-      `#${options.issue} is already claimed (${result.heldBy}, ${result.ageHours.toFixed(1)}h ago)`
+      `#${options.issue} is already claimed (${result.heldBy}, ${result.ageHours.toFixed(1)}h ago; taken over only after ${options.staleHours}h with no open PR)`
     );
     process.exitCode = EXIT_CLAIMED_BY_OTHER;
     return;
   }
   if (options.label) setLabel(options.issue, true);
   console.log(
-    `${result.stolen ? "took over a stale lock for" : "claimed"} #${options.issue}`
+    `${result.stolen ? `took over a stale lock (over ${options.staleHours}h old, no open PR) for` : "claimed"} #${options.issue}`
   );
 }
 

@@ -35,9 +35,10 @@ washrooms with poor signal. So:
 
 ## Screens
 
-1. **Sign in:** a work email and an emailed 6-digit code. "Sign in", not a
-   personal-account brand: an account switcher for people with more than one
-   work account comes later (#2925), so the screen keeps room above the form.
+1. **Sign in:** one "Sign in with Barrels" button; the email and code step happens at
+   auth.barrels.gd (ADR-0086, #3751) and the cleaner comes back to Today. An account
+   switcher for people with more than one work account comes later (#2925), so the
+   screen keeps room above the button.
 2. **Today:** the cleaner's shifts and areas for today (done, open, not yet), a "Clock in" button on each shift while its window is open (15 minutes before the start to 30 after the end), a button to scan an area label and one to report a problem. No shift says "No shift today"; it never shows sample shifts.
 3. **Me:** name, email and Sign out, then "Coming to Me" listing clock-in, roster,
    leave, payslip (employees only) and notices. The shared Me tab in

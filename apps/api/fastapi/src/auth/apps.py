@@ -204,6 +204,10 @@ def _shopkeeper_redirect_uris() -> tuple[str, ...]:
     return _public_redirect_uris(auth_settings.SHOPKEEPER_APP_URL, 3043)
 
 
+def _janitor_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.JANITOR_APP_URL, 3061)
+
+
 def _apps() -> dict[str, AppDefinition]:
     methods: set[SignInMethod] = {"email_code", "password"}
     if auth_settings.GOOGLE_CLIENT_ID and auth_settings.EVENTS_GOOGLE_REDIRECT_URI:
@@ -339,8 +343,10 @@ def _apps() -> dict[str, AppDefinition]:
         public_client=True,
         redirect_uris=_salesbus_redirect_uris(),
     )
-    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only with
-    # an emailed code and a 12-hour cap (Salesbus left these rules in ADR-0086 step 2).
+    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only. Since
+    # ADR-0086 step 2 (#3751) it signs in at auth.barrels.gd as a public client (PKCE, no
+    # secret, exact return addresses). The 12-hour cap stays until the owner lifts it
+    # (drop `max_session_hours` for the everyday 30 days / 14 idle), as for Shop Keeper.
     # A contractor admin or a Barrels admin gives the janitor-member role.
     janitor = AppDefinition(
         key="janitor",
@@ -353,6 +359,8 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret="",
         scope="app",
         max_session_hours=12,
+        public_client=True,
+        redirect_uris=_janitor_redirect_uris(),
     )
     sites = [
         AppDefinition(

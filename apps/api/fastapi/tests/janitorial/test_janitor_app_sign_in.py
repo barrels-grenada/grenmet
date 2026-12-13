@@ -44,12 +44,13 @@ async def grant_janitor_member(db, user) -> None:
     await db.commit()
 
 
-def test_janitor_is_a_browser_only_app_with_the_salesbus_safeguards():
+def test_janitor_is_a_browser_only_public_client_with_the_salesbus_safeguards():
     janitor = apps.get_app("janitor")
     assert janitor.scope == "app"
     assert janitor.methods == frozenset({"email_code"})
     assert janitor.self_signup is False
-    assert janitor.sso is False
+    assert janitor.sso is True
+    assert janitor.public_client is True
     assert janitor.max_session_hours == 12
     assert janitor.default_role == "janitor-member"
     assert janitor.access_permission == "app.janitor.access"

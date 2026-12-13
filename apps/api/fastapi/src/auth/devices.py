@@ -21,7 +21,6 @@ from src.email import (
     SendFailure,
     _render_jinja2,
     classify_send_failure,
-    is_mail_provider_error,
     render_remote,
     run_send,
     send_email,
@@ -138,9 +137,8 @@ async def _deliver_alert(
     """Build and send one alert email; a failure is logged and never raised.
 
     ``user_id`` (the internal id, allowed in logs by ADR-0037) says whose alert
-    failed; the address is never logged. A mail provider's error is logged by
-    class only, because its message can quote the address; any other failure
-    keeps its traceback."""
+    failed; the address is never logged. A failure is logged by class only, with
+    no traceback, because its message can quote the address."""
     try:
         message = await build()
         await run_send(
@@ -158,11 +156,10 @@ async def _deliver_alert(
             # The provider refused the address for good: nothing to fix on our
             # side. Only the class: the message quotes the address.
             logger.warning("%s refused by the provider", what, extra=extra)
-        elif is_mail_provider_error(exc):
-            # Still an error, but no traceback or message text (as the outbox does).
-            logger.error("%s could not be sent", what, extra=extra)
         else:
-            logger.exception("%s could not be sent", what, extra=extra)
+            # No traceback or message text, whatever the failure: while building
+            # or sending, the message can quote the address (#3767).
+            logger.error("%s could not be sent", what, extra=extra)
 
 
 async def wait_for_pending_alerts() -> None:

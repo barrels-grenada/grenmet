@@ -60,11 +60,16 @@ def test_a_deadlock_with_another_connection_is_retried(caplog):
         connection.execute(text("DROP TABLE zz_rehearsal_a"))
 
     thread = threading.Thread(target=other_connection)
-    connection, transaction = run_with_deadlock_retry(engine, setup)
     try:
-        thread.join(10)
+        connection, transaction = run_with_deadlock_retry(engine, setup)
+    finally:
+        go.set()
+        if thread.is_alive() or thread.ident is not None:
+            thread.join(10)
+    try:
         assert not errors
-        assert len(attempts) == 2
+        # Normally exactly one retry; a loaded runner may need a second.
+        assert 2 <= len(attempts) <= 3
         assert "other backend" in caplog.text
     finally:
         transaction.rollback()

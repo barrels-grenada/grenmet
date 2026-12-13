@@ -13,7 +13,7 @@ import logging
 from collections.abc import Callable
 
 from sqlalchemy import text
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import OperationalError
 
 logger = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ def _report_other_backends(connection: Connection) -> None:
 
 
 def run_with_deadlock_retry(
-    engine, setup: Callable[[Connection], None], attempts: int = MAX_ATTEMPTS
+    engine: Engine, setup: Callable[[Connection], None], attempts: int = MAX_ATTEMPTS
 ):
     """Open a connection and transaction, run ``setup`` and return both.
 
@@ -51,16 +51,21 @@ def run_with_deadlock_retry(
         try:
             setup(connection)
         except OperationalError as error:
-            transaction.rollback()
-            if attempt == attempts or not _is_deadlock(error):
+            retry = attempt < attempts and _is_deadlock(error)
+            try:
+                transaction.rollback()
+                if retry:
+                    _report_other_backends(connection)
+            finally:
                 connection.close()
+            if not retry:
                 raise
-            _report_other_backends(connection)
-            connection.close()
             continue
         except BaseException:
-            transaction.rollback()
-            connection.close()
+            try:
+                transaction.rollback()
+            finally:
+                connection.close()
             raise
         return connection, transaction
     raise AssertionError("unreachable")

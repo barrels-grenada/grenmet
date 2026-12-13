@@ -30,9 +30,9 @@ readiness and closeout summaries from recorded rehearsal evidence.
       organisation, App access, then "Printix access" and "Add person to Printix".
 - [ ] Each person has a Barrels account and **adds an authenticator** at
       auth.barrels.gd/security. Without one, sign-in at the scanner is refused.
-- [ ] Each person signs in at `scan.barrels.gd/organiser`: type the email, tap "Send the
-      code", then type the 6-digit code from the email and the 6-digit code from the
-      authenticator app, and tap "Sign in". A sign-in lasts at most 12 hours.
+- [ ] Each person signs in at `scan.barrels.gd/organiser`: tap "Sign in with
+      Barrels", sign in on auth.barrels.gd (emailed code or password) and enter the
+      6-digit code from the authenticator app. A sign-in lasts at most 12 hours.
 
 ### 2. The event (an organiser)
 

@@ -52,7 +52,7 @@ assessment, not the CAP Alert
 **Warning Threshold**:
 The decision point at which a Hazard Bulletin's IBF assessment gets escalated
 into a CAP Alert. The CAP domain suggests a colour from the WMO impact matrix
-(`src/cap/ibf.py`, or an approved `ibf-<kind>` hazard profile); the forecaster
+(`src/utils/risk_matrix.py`, or an approved `ibf-<kind>` hazard profile); the forecaster
 decides, and a colour that differs from the suggestion needs an override
 reason. See "Warning Threshold" below.
 
@@ -111,7 +111,7 @@ publish an alert for GMS.
 
 **Warning Threshold** (decided: modular, not a hard gate):
 No single system-enforced rule for when a bulletin's IBF assessment escalates
-to a CAP Alert. The WMO matrix in `src/cap/ibf.py` suggests a colour, and a
+to a CAP Alert. The WMO matrix in `src/utils/risk_matrix.py` suggests a colour, and a
 hazard may adopt its own grid through an approved `ibf-<kind>` hazard profile
 (`src/cap/ibf_suggest.py`); the suggestion guides but never blocks the
 forecaster, who records a reason when choosing a different colour.

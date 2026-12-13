@@ -1659,7 +1659,9 @@ test("settled records round-trip through a private file", () => {
     assert.deepEqual(readSettled(path), settled);
     assert.equal(readSettled(join(dir, "missing.json")).size, 0);
     writeFileSync(path, "[]");
-    assert.throws(() => readSettled(path));
+    assert.equal(readSettled(path).size, 0);
+    writeFileSync(path, "{not json");
+    assert.equal(readSettled(path).size, 0);
     assert.match(
       settledPath("/repo", true, () => ({ status: 0, stdout: "/x/.git\n" })),
       ADVISORY_SETTLED_FILE
@@ -1667,4 +1669,31 @@ test("settled records round-trip through a private file", () => {
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
+});
+
+test("a PR that lost the per-run sync budget is not backed off", () => {
+  const settled = new Map();
+  const { api } = fake({ mergeBase: "d".repeat(40), files: ["docs/a.md"] });
+  const result = processPull(
+    588,
+    { merge: true, settled, allowBranchSync: false },
+    api,
+    CI
+  );
+  assert.equal(result.outcome, "waiting");
+  assert.equal(settled.size, 0);
+});
+
+test("only a line-leading hold phrase holds; --pr overrides a hold", () => {
+  const now = Date.parse("2026-12-14T00:00:00Z");
+  assert.equal(
+    reviewHold({ body: "we cannot hold until 2027-01-01 for this" }, now),
+    null
+  );
+  assert.ok(
+    reviewHold({ body: "Notes\n**Do not merge before 2026-12-16**" }, now)
+  );
+  const held = fake({ labels: [{ name: "hold" }] });
+  processPull(588, { explicit: true }, held.api, CI);
+  assert.ok(held.calls.includes("claim"));
 });

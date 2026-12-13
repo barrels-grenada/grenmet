@@ -104,8 +104,10 @@ const HOLD_LABELS = new Set([
   "on-hold",
   "waiting-on-client",
 ]);
+// "do not merge before" is the repo's own wording and may sit mid-sentence;
+// the looser phrases only count at the start of a line.
 const HOLD_DATE =
-  /(?:do not merge before|hold(?:ing)? until|held until)[\s:*_`]*(\d{4}-\d{2}-\d{2})/iu;
+  /(?:do not merge before|^[\s>*_`#-]*(?:hold(?:ing)? until|held until))[\s:*_`]*(\d{4}-\d{2}-\d{2})/imu;
 const MINUTE_MS = 60_000;
 const BACKOFF_FIRST_MS = 5 * MINUTE_MS;
 const BACKOFF_MAX_MS = 60 * MINUTE_MS;
@@ -128,16 +130,16 @@ export function settledPath(root, advisory = false, spawn = spawnSync) {
   );
 }
 
+// The state only saves lock churn, so an unreadable file starts empty.
 export function readSettled(path) {
   let records;
   try {
     records = JSON.parse(readFileSync(path, "utf8"));
-  } catch (error) {
-    if (error?.code === "ENOENT") return new Map();
-    throw new Error("Could not read the local settled-review state.");
+  } catch {
+    return new Map();
   }
   if (!records || typeof records !== "object" || Array.isArray(records))
-    throw new Error("Local settled-review state is malformed.");
+    return new Map();
   return new Map(
     Object.entries(records).flatMap(([number, entry]) => {
       const pr = Number(number);
@@ -217,7 +219,11 @@ function recordSettled(settled, pr, options, result, now) {
       attempts: 0,
       retryAt: null,
     });
-  } else if (result.outcome === "waiting" && !result.reviewAttempted) {
+  } else if (
+    result.outcome === "waiting" &&
+    !result.reviewAttempted &&
+    !result.deferred
+  ) {
     const attempts = sameRevision ? previous.attempts + 1 : 1;
     settled.set(pr.number, {
       head: pr.head.sha,
@@ -986,7 +992,7 @@ export function processPull(number, options, api, requiredCi) {
     };
   const now = options.now ?? Date.now();
   const hold = reviewHold(pr, now);
-  if (hold && !options.retry)
+  if (hold && !(options.retry || options.explicit))
     return { outcome: "skipped", reason: hold.reason };
   const settled = options.settled;
   if (!options.retry && isSettled(settled, pr, options, now))
@@ -1084,6 +1090,7 @@ function staleBaseOutcome(
     return {
       outcome: "waiting",
       reason: "A branch sync was already attempted during this queue run.",
+      deferred: true,
     };
   state.branchSyncAttempted = true;
   const sync = updateBranch(api, pr.number);
@@ -1355,7 +1362,12 @@ function recordQueueError(candidate, error, stats, log) {
 }
 
 function recordQueueResult(candidate, result, stats, log) {
-  const { reviewAttempted, final: _final, ...loggedResult } = result;
+  const {
+    reviewAttempted,
+    final: _final,
+    deferred: _deferred,
+    ...loggedResult
+  } = result;
   log(JSON.stringify({ pr: candidate, ...loggedResult }));
   if (["reviewed", "merged"].includes(result.outcome)) stats.reviewed++;
   if (reviewAttempted) stats.reviewAttempts++;
@@ -1475,6 +1487,7 @@ export function run(argv, root = ROOT, api = services(root)) {
     retry: values.retry,
     includeDraft: values["include-draft"],
     dryRun: values["dry-run"],
+    explicit: number !== undefined,
   };
   if (!(options.dryRun || options.advisory)) assertReviewStatusApp(root);
   const candidates =
@@ -1517,6 +1530,8 @@ export function run(argv, root = ROOT, api = services(root)) {
         ? undefined
         : settledPath(root, options.advisory);
     const settled = settledFile ? readSettled(settledFile) : undefined;
+    for (const key of settled?.keys() ?? [])
+      if (!candidates.includes(key)) settled.delete(key);
     const errors = processQueue(
       candidates,
       options,

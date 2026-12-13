@@ -66,16 +66,32 @@ export function loadRosterDepartments(
   );
 }
 
-/** Roster periods of one department, newest first (drafts only for managers). */
+/**
+ * Roster periods of one department, newest first (drafts only for managers),
+ * with what the caller may do in that department (`callerActions`: edit,
+ * publish, close; #3869). The actions only decide which controls to show;
+ * FastAPI checks every write.
+ */
+export interface RosterPeriods {
+  callerActions: string[];
+  periods: RosterPeriodPublic[];
+}
+
 export function loadRosterPeriods(
   accessToken: string,
   departmentId: string
-): Promise<RosterLoad<RosterPeriodPublic[]>> {
+): Promise<RosterLoad<RosterPeriods>> {
   const query = new URLSearchParams({ department_id: departmentId });
   return read(
     accessToken,
     `/hr/rosters/periods?${query}`,
-    (payload) => hrListPeriodsStatus200Schema.parse(payload).data,
+    (payload) => {
+      const parsed = hrListPeriodsStatus200Schema.parse(payload);
+      return {
+        callerActions: parsed.caller_actions ?? [],
+        periods: parsed.data,
+      };
+    },
     "hr-roster-periods"
   );
 }

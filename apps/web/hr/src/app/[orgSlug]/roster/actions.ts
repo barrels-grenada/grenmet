@@ -4,13 +4,18 @@ import type { RosterPeriodPublic } from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { loadRosterDepartments, loadRosterPeriods } from "@/lib/hr-roster";
 import {
+  loadRosterPeople,
   moveRosterPeriod,
   type RosterChangeOutcome,
   saveRosterAssignments,
 } from "@/lib/hr-roster-edit";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import type { RosterEditState } from "@/lib/roster-edit-state";
+import type {
+  RosterEditState,
+  RosterFormValues,
+} from "@/lib/roster-edit-state";
 import { eachDate } from "@/lib/roster-format";
+import { warningLines } from "@/lib/roster-warnings";
 import { requireSession } from "@/lib/session";
 
 const NO_ACCESS = "You cannot change this roster.";
@@ -20,6 +25,11 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 function text(data: FormData, key: string): string {
   const value = data.get(key);
   return typeof value === "string" ? value.trim() : "";
+}
+
+interface FoundPeriod {
+  callerActions: string[];
+  period: RosterPeriodPublic;
 }
 
 /**
@@ -32,7 +42,7 @@ async function findPeriod(
   orgSlug: string,
   departmentId: string,
   periodId: string
-): Promise<RosterPeriodPublic | null> {
+): Promise<FoundPeriod | null> {
   const access = await resolveOrganisationAccess(accessToken, orgSlug);
   if (access.state !== "granted") {
     return null;
@@ -53,23 +63,50 @@ async function findPeriod(
   if (!periods.ok) {
     return null;
   }
-  return periods.value.find((period) => period.id === periodId) ?? null;
+  const period = periods.value.periods.find(
+    (candidate) => candidate.id === periodId
+  );
+  return period ? { callerActions: periods.value.callerActions, period } : null;
 }
 
-function stateFrom(
+/** Names for the warnings, from the department's own people list; a failed read just means "A colleague". */
+async function namesFor(
+  accessToken: string,
+  departmentId: string
+): Promise<Map<string, string>> {
+  const people = await loadRosterPeople(accessToken, departmentId);
+  return new Map(
+    people.ok ? people.value.map((person) => [person.userId, person.name]) : []
+  );
+}
+
+async function stateFrom(
   outcome: RosterChangeOutcome,
-  done: string
-): RosterEditState {
+  done: string,
+  keep: {
+    accessToken: string;
+    departmentId: string;
+    values?: RosterFormValues;
+  }
+): Promise<RosterEditState> {
   if (outcome.ok) {
     return { status: "done", message: done };
   }
   if (outcome.reason === "unavailable") {
-    return { status: "error", message: UNAVAILABLE };
+    return { status: "error", message: UNAVAILABLE, values: keep.values };
   }
   if (outcome.reason === "needs-reason") {
-    return { status: "needs-reason", message: outcome.message };
+    return {
+      status: "needs-reason",
+      message: outcome.message,
+      values: keep.values,
+      warnings: warningLines(
+        outcome.violations,
+        await namesFor(keep.accessToken, keep.departmentId)
+      ),
+    };
   }
-  return { status: "error", message: outcome.message };
+  return { status: "error", message: outcome.message, values: keep.values };
 }
 
 /** Put one shift on the chosen people for the chosen days (`roster.manage`, checked by FastAPI). */
@@ -80,13 +117,19 @@ export async function saveAssignmentsAction(
 ): Promise<RosterEditState> {
   const { departmentId, orgSlug, periodId } = scope;
   const session = await requireSession(`/${orgSlug}/roster`);
-  const period = await findPeriod(
+  const found = await findPeriod(
     session.accessToken,
     orgSlug,
     departmentId,
     periodId
   );
-  if (!period?.allowed_actions?.includes("edit")) {
+  const period = found?.period;
+  if (
+    !(
+      period?.allowed_actions?.includes("edit") &&
+      found?.callerActions.includes("edit")
+    )
+  ) {
     return { status: "error", message: NO_ACCESS };
   }
   const userIds = data
@@ -95,16 +138,24 @@ export async function saveAssignmentsAction(
   const from = text(data, "from");
   const to = text(data, "to") || from;
   const shiftCode = text(data, "shift");
+  const values: RosterFormValues = {
+    from,
+    people: userIds,
+    shift: shiftCode,
+    to: text(data, "to"),
+  };
   if (!(userIds.length && shiftCode && DATE.test(from) && DATE.test(to))) {
     return {
       status: "error",
       message: "Choose at least one person, a shift and the days.",
+      values,
     };
   }
   if (to < from || from < period.period_start || to > period.period_end) {
     return {
       status: "error",
       message: `Choose days from ${period.period_start} to ${period.period_end}, with the last day not before the first.`,
+      values,
     };
   }
   const outcome = await saveRosterAssignments(session.accessToken, {
@@ -117,7 +168,11 @@ export async function saveAssignmentsAction(
   if (outcome.ok) {
     revalidatePath(`/${orgSlug}/roster`);
   }
-  return stateFrom(outcome, "Roster saved.");
+  return stateFrom(outcome, "Roster saved.", {
+    accessToken: session.accessToken,
+    departmentId,
+    values,
+  });
 }
 
 /**
@@ -136,13 +191,19 @@ export async function movePeriodAction(
 ): Promise<RosterEditState> {
   const { departmentId, move, orgSlug, periodId } = scope;
   const session = await requireSession(`/${orgSlug}/roster`);
-  const period = await findPeriod(
+  const found = await findPeriod(
     session.accessToken,
     orgSlug,
     departmentId,
     periodId
   );
-  if (!period?.allowed_actions?.includes(move)) {
+  const period = found?.period;
+  if (
+    !(
+      period?.allowed_actions?.includes(move) &&
+      found?.callerActions.includes(move)
+    )
+  ) {
     return { status: "error", message: NO_ACCESS };
   }
   const outcome = await moveRosterPeriod(
@@ -158,6 +219,7 @@ export async function movePeriodAction(
     outcome,
     move === "publish"
       ? "Roster published. Staff on it are told."
-      : "Roster closed."
+      : "Roster closed.",
+    { accessToken: session.accessToken, departmentId }
   );
 }

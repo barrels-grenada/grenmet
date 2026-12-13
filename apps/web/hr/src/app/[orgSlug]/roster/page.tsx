@@ -136,7 +136,8 @@ export default async function RosterPage({
             accessToken,
             department,
             orgSlug: organisation.slug,
-            periods: periods.value,
+            callerActions: periods.value.callerActions,
+            periods: periods.value.periods,
             requestedPeriod: query.period,
             today,
           })
@@ -192,6 +193,7 @@ function DepartmentLinks({
 
 async function periodView({
   accessToken,
+  callerActions,
   department,
   orgSlug,
   periods,
@@ -199,6 +201,7 @@ async function periodView({
   today,
 }: {
   accessToken: string;
+  callerActions: string[];
   department: DepartmentPublic;
   orgSlug: string;
   periods: RosterPeriodPublic[];
@@ -217,6 +220,7 @@ async function periodView({
   });
   const changes = await periodChanges({
     accessToken,
+    callerActions,
     department,
     orgSlug,
     period,
@@ -260,39 +264,42 @@ async function periodView({
 }
 
 /**
- * Edit, publish and close controls for one period. `allowed_actions` comes
- * from the status alone, so edit is also offered only to a person whose
- * `roster.manage` read of the shift list succeeds; publish and close show for
- * the statuses that allow them and the API answers 403 to anyone without the
- * key (drafts are hidden from everyone without `roster.manage` anyway).
+ * Edit, publish and close controls for one period. A control shows when the
+ * period's status allows it (`allowed_actions`) and the person holds its key in
+ * this department (`callerActions` from the periods read, #3869): `roster.manage`
+ * to edit, `roster.period.publish`, `roster.period.close`. FastAPI still checks
+ * every write. The edit form also needs the shift list, which only a
+ * `roster.manage` holder can read.
  */
 async function periodChanges({
   accessToken,
+  callerActions,
   department,
   orgSlug,
   period,
 }: {
   accessToken: string;
+  callerActions: string[];
   department: DepartmentPublic;
   orgSlug: string;
   period: RosterPeriodPublic;
 }) {
-  const actions = period.allowed_actions ?? [];
+  const allowed = (action: string) =>
+    (period.allowed_actions ?? []).includes(action) &&
+    callerActions.includes(action);
+  const canEdit = allowed("edit");
+  const canPublish = allowed("publish");
+  const canClose = allowed("close");
+  if (!(canEdit || canPublish || canClose)) {
+    return null;
+  }
   const scope = {
     departmentId: department.id,
     orgSlug,
     periodId: period.id,
   };
-  const shifts = await loadAssignableShifts(accessToken);
-  if (!shifts.ok) {
-    return shifts.reason === "unavailable" ? (
-      <p className="text-muted-foreground text-sm" role="alert">
-        We could not check whether you can change this roster. Refresh the page
-        to try again.
-      </p>
-    ) : null;
-  }
-  const people = actions.includes("edit")
+  const shifts = canEdit ? await loadAssignableShifts(accessToken) : null;
+  const people = shifts?.ok
     ? await loadRosterPeople(accessToken, department.id)
     : null;
   return (
@@ -300,7 +307,7 @@ async function periodChanges({
       <h3 className="text-base font-semibold" id="roster-changes">
         Change this roster
       </h3>
-      {people?.ok ? (
+      {shifts?.ok && people?.ok ? (
         <RosterEdit
           people={people.value}
           periodEnd={period.period_end}
@@ -309,18 +316,20 @@ async function periodChanges({
           shifts={shifts.value}
         />
       ) : null}
+      {shifts && !shifts.ok && shifts.reason === "unavailable" ? (
+        <p className="text-muted-foreground text-sm" role="alert">
+          We could not check whether you can change this roster. Refresh the
+          page to try again.
+        </p>
+      ) : null}
       {people && !people.ok ? (
         <p className="text-muted-foreground text-sm" role="alert">
           We could not load the department's people. Refresh the page to try
           again.
         </p>
       ) : null}
-      {actions.includes("publish") ? (
-        <RosterMove move="publish" scope={scope} />
-      ) : null}
-      {actions.includes("close") ? (
-        <RosterMove move="close" scope={scope} />
-      ) : null}
+      {canPublish ? <RosterMove move="publish" scope={scope} /> : null}
+      {canClose ? <RosterMove move="close" scope={scope} /> : null}
     </section>
   );
 }

@@ -6,6 +6,8 @@ import {
   hrListDepartmentMembersStatus200Schema,
   hrListShiftCatalogStatus200Schema,
   hrPublishPeriodStatus200Schema,
+  type RuleViolationPublic,
+  rosterRuleWarningsErrorPublicSchema,
   type ShiftCatalogPublic,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
@@ -34,8 +36,16 @@ export type RosterChangeOutcome =
   | { ok: true }
   /** 403, 404 or 400: a reason the person can act on. Expected, not reported. */
   | { ok: false; reason: "refused"; message: string }
-  /** 409 with `ROSTER_RULE_WARNINGS`: saving needs a written reason, then resend. */
-  | { ok: false; reason: "needs-reason"; message: string }
+  /**
+   * 409 with `ROSTER_RULE_WARNINGS`: saving needs a written reason, then resend.
+   * `violations` are the specific warnings, to show before asking (#3869).
+   */
+  | {
+      ok: false;
+      reason: "needs-reason";
+      message: string;
+      violations: RuleViolationPublic[];
+    }
   /** Another 409, or a 422. */
   | { ok: false; reason: "invalid"; message: string }
   | { ok: false; reason: "unavailable" };
@@ -107,7 +117,13 @@ export async function loadRosterPeople(
 function outcomeFromError(error: unknown, source: string): RosterChangeOutcome {
   if (isAuthApiError(error)) {
     if (error.status === 409 && error.code === RULE_WARNINGS) {
-      return { ok: false, reason: "needs-reason", message: error.detail };
+      const body = rosterRuleWarningsErrorPublicSchema.safeParse(error.body);
+      return {
+        ok: false,
+        reason: "needs-reason",
+        message: error.detail,
+        violations: body.success ? (body.data.violations ?? []) : [],
+      };
     }
     if (error.status === 409 || error.status === 422) {
       return { ok: false, reason: "invalid", message: error.detail };

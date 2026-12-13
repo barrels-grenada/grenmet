@@ -204,6 +204,16 @@ def register() -> None:
             receivers=HR_RECEIVERS,
         ),
         EventDef(
+            key="roster.changed",
+            label="Roster changed",
+            description="Your shifts on a published duty roster were changed.",
+            audience="Staff whose shifts were changed on a published roster",
+            title="{{ department }} roster changed",
+            body="Your shifts for {{ period }} were changed. Check them.",
+            variables=("department", "period"),
+            receivers=HR_RECEIVERS,
+        ),
+        EventDef(
             key="document.expiring",
             label="Document expiring",
             description="An employee document is close to its expiry date.",
@@ -560,6 +570,32 @@ async def roster_published(
     await notification_service.notify(
         session,
         event_key="roster.published",
+        organisation_id=department.organisation_id if department else None,
+        recipients=recipients,
+        context={
+            "department": department.name if department else period.department_id,
+            "period": f"{_day(period.period_start)} to {_day(period.period_end)}",
+        },
+        link_path="/roster",
+        entity_type="roster_period",
+        entity_id=str(period.id),
+        exclude=(actor_id,),
+    )
+
+
+async def roster_changed(
+    session: AsyncSession,
+    *,
+    period: RosterPeriod,
+    recipients: set[uuid.UUID],
+    actor_id: uuid.UUID,
+) -> None:
+    """Tell staff whose shifts changed on a published roster (#3869). The body
+    names no shifts or dates: the roster screen is behind the login."""
+    department = await session.get(Department, period.department_id)
+    await notification_service.notify(
+        session,
+        event_key="roster.changed",
         organisation_id=department.organisation_id if department else None,
         recipients=recipients,
         context={

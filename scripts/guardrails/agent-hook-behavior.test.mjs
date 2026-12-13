@@ -32,12 +32,15 @@ import {
   redactSecrets,
 } from "../../.claude/hooks/audit-log.mjs";
 import {
-  findBlockedPattern,
+  findBlockedPattern as findBlockedPatternWithLookups,
+  findUnfinishedRequiredCheck,
+  lookupHeadChecks,
   lookupMergeBase,
   lookupMergeBody,
   lookupMergeFiles,
   lookupPushTargets,
   missingReviewLines,
+  requiredCheckNames,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { isInsideRepo } from "../../.claude/hooks/format-changed-file.mjs";
 import { mainCheckoutRoot } from "../../.claude/hooks/main-checkout.mjs";
@@ -63,6 +66,24 @@ import {
 } from "../../scripts/verification/receipt.mjs";
 
 const BLOCKED_MESSAGE = /BLOCKED/u;
+// Required checks as the hook reads them from infra/github/rulesets.json. Every
+// merge test runs with all of them passing unless it says otherwise; the merge
+// checks section below covers pending, failed and missing ones.
+const REQUIRED_CHECKS = requiredCheckNames() ?? [];
+const passing = (name, id) => ({
+  conclusion: "success",
+  id,
+  name,
+  started_at: "2026-12-13T10:00:00Z",
+  status: "completed",
+});
+const allGreen = () => REQUIRED_CHECKS.map((name, id) => passing(name, id + 1));
+const findBlockedPattern = (command, lookups = {}) =>
+  findBlockedPatternWithLookups(command, {
+    lookupChecks: allGreen,
+    required: REQUIRED_CHECKS,
+    ...lookups,
+  });
 const baseIs = (base, files = ["apps/web/docs/page.tsx"], body = "") => ({
   lookupBase: () => base,
   lookupFiles: () => files,
@@ -2108,4 +2129,124 @@ test("verify-before-stop: a rename back onto a verified path still needs verific
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// A merge into dev with a merge queue arms auto-merge when checks are pending,
+// so the pinned merge is allowed only once every required check passed.
+const MERGE_ARGS = `--repo Marcus100/grenmet --merge --match-head-commit ${HEAD_SHA}`;
+const MERGE_COMMAND = `gh pr merge 3279 ${MERGE_ARGS}`;
+const NOT_PASSED = /required checks have not passed/u;
+const checkedWith = (checks, extra = {}) =>
+  findBlockedPatternWithLookups(MERGE_COMMAND, {
+    ...baseIs("dev"),
+    lookupChecks: () => checks,
+    required: REQUIRED_CHECKS,
+    ...extra,
+  });
+
+test("the required checks come from the Protect dev ruleset", () => {
+  assert.equal(REQUIRED_CHECKS.length, 7);
+  assert.ok(REQUIRED_CHECKS.includes("CI Success"));
+  assert.equal(requiredCheckNames("/nonexistent/rulesets.json"), null);
+});
+
+test("merge: allowed when every required check passed on the head", () => {
+  assert.equal(checkedWith(allGreen()), undefined);
+  // The REST merge meets the same rule.
+  assert.equal(
+    findBlockedPatternWithLookups(
+      `gh api -X PUT repos/Marcus100/grenmet/pulls/3279/merge -f sha=${HEAD_SHA} -f merge_method=merge`,
+      {
+        ...baseIs("dev"),
+        lookupChecks: allGreen,
+        required: REQUIRED_CHECKS,
+      }
+    ),
+    undefined
+  );
+});
+
+test("merge: refused while one required check is pending", () => {
+  const checks = allGreen();
+  checks[2] = { ...checks[2], conclusion: null, status: "in_progress" };
+  const hit = checkedWith(checks);
+  assert.match(hit, NOT_PASSED);
+  assert.match(hit, new RegExp(`${REQUIRED_CHECKS[2]} \\(pending\\)`, "u"));
+});
+
+test("merge: refused when one required check failed", () => {
+  const checks = allGreen();
+  checks[4] = { ...checks[4], conclusion: "failure" };
+  const hit = checkedWith(checks);
+  assert.match(hit, NOT_PASSED);
+  assert.match(hit, new RegExp(`${REQUIRED_CHECKS[4]} \\(failed\\)`, "u"));
+});
+
+test("merge: refused when a required check has not started", () => {
+  const hit = checkedWith(allGreen().slice(1));
+  assert.match(hit, NOT_PASSED);
+  assert.match(hit, /\(not started\)/u);
+});
+
+test("merge: only the newest run of a check counts", () => {
+  const rerun = { ...passing(REQUIRED_CHECKS[0], 99) };
+  const stale = { ...rerun, conclusion: "failure", id: 1 };
+  assert.equal(checkedWith([stale, ...allGreen().slice(1), rerun]), undefined);
+  const failedRerun = { ...rerun, conclusion: "failure", id: 100 };
+  assert.match(checkedWith([...allGreen(), failedRerun]), NOT_PASSED);
+});
+
+test("merge: refused when checks or the ruleset cannot be read", () => {
+  assert.match(checkedWith(null), NOT_PASSED);
+  assert.match(checkedWith(allGreen(), { required: null }), NOT_PASSED);
+  assert.equal(
+    findUnfinishedRequiredCheck(["a"], [passing("a", 1)]),
+    undefined
+  );
+});
+
+test("merge: --disable-auto is allowed alone, --auto stays refused", () => {
+  const lookups = { ...baseIs("dev"), lookupChecks: () => [] };
+  assert.equal(
+    findBlockedPatternWithLookups(
+      "gh pr merge 3279 --repo Marcus100/grenmet --disable-auto",
+      lookups
+    ),
+    undefined
+  );
+  assert.match(
+    findBlockedPatternWithLookups(
+      "gh pr merge 3279 --repo Other/repo --disable-auto",
+      lookups
+    ),
+    OTHER_REPO
+  );
+  assert.ok(
+    findBlockedPatternWithLookups(
+      `gh pr merge 3279 ${MERGE_ARGS} --auto`,
+      lookups
+    )
+  );
+});
+
+test("lookupHeadChecks reads the check runs of the head commit", () => {
+  const calls = [];
+  const spawn = (command, args) => {
+    calls.push([command, ...args]);
+    return {
+      status: 0,
+      stdout: `${JSON.stringify(passing("CI Success", 7))}\n`,
+    };
+  };
+  const checks = lookupHeadChecks(
+    ["3279", "--repo", "Marcus100/grenmet"],
+    HEAD_SHA,
+    spawn
+  );
+  assert.equal(checks[0].name, "CI Success");
+  assert.match(calls[0][2], new RegExp(`commits/${HEAD_SHA}/check-runs`, "u"));
+  assert.equal(
+    lookupHeadChecks(["3279"], HEAD_SHA, () => ({ status: 1, stdout: "" })),
+    null
+  );
 });

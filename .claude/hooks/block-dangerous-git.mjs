@@ -13,6 +13,8 @@
 // .claude/settings.json, which Claude Code enforces even when a hook allows.
 
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { badness, newestChecks } from "../../scripts/lib/newest-checks.mjs";
 
 // `[^;&|]*` keeps a match inside one subcommand, so `git push && rm -f x`
 // does not read as a forced push.
@@ -378,6 +380,89 @@ function lookupPullField(args, jq, spawn) {
     : null;
 }
 
+const RULESETS_FILE = new URL("../../infra/github/rulesets.json", import.meta.url);
+
+/**
+ * The check names the "Protect dev" ruleset requires, read from the snapshot
+ * in this checkout; null when the file or the rule cannot be read.
+ */
+export function requiredCheckNames(file = RULESETS_FILE) {
+  try {
+    const rulesets = JSON.parse(readFileSync(file, "utf8"));
+    const checks = rulesets
+      .find((rule) => rule.name === "Protect dev")
+      ?.rules.find(
+        (rule) => rule.type === "required_status_checks"
+      )?.parameters.required_status_checks;
+    const names = checks?.map((check) => check.context);
+    return names?.length && names.every((name) => typeof name === "string")
+      ? names
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every check run on a commit, as [{name, status, conclusion, id,
+ * started_at}], so the merge hook can read required checks by name (a
+ * `--required` filter omits contexts that have not started); null when GitHub
+ * can't say.
+ */
+export function lookupHeadChecks(args, sha, spawn = spawnSync) {
+  const { prRef, repo } = parseMergeTarget(args);
+  const slug = repo ?? PR_URL.exec(prRef ?? "")?.[1] ?? "{owner}/{repo}";
+  const result = spawn(
+    "gh",
+    [
+      "api",
+      `repos/${slug}/commits/${sha}/check-runs?per_page=100`,
+      "--paginate",
+      "--jq",
+      ".check_runs[] | {name, status, conclusion, id, started_at}",
+    ],
+    { encoding: "utf8", timeout: GH_LOOKUP_TIMEOUT_MS }
+  );
+  if (result.status !== 0 || typeof result.stdout !== "string") return null;
+  try {
+    return result.stdout
+      .split("\n")
+      .filter((line) => line.trim() !== "")
+      .map((line) => JSON.parse(line));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Why a head may not be merged yet: a required check missing, still running
+ * or not passing (only its newest run counts); undefined when all pass. A
+ * merge into a protected dev with a merge queue would otherwise arm auto-merge
+ * on pending checks.
+ */
+export function findUnfinishedRequiredCheck(required, checks) {
+  if (required === null) {
+    return "the required checks in infra/github/rulesets.json could not be read";
+  }
+  if (!Array.isArray(checks)) {
+    return "the checks on the head commit could not be read";
+  }
+  const newest = new Map(
+    newestChecks(checks, (check) => check.name).map((check) => [
+      check.name,
+      check,
+    ])
+  );
+  const problems = [];
+  for (const name of required) {
+    const check = newest.get(name);
+    if (check === undefined) problems.push(`${name} (not started)`);
+    else if (badness(check) === 2) problems.push(`${name} (pending)`);
+    else if (badness(check) !== 0) problems.push(`${name} (failed)`);
+  }
+  return problems.length > 0 ? problems.join(", ") : undefined;
+}
+
 /** Ask GitHub which branch a PR merges into; null when it can't tell. */
 export function lookupMergeBase(args, spawn = spawnSync) {
   return lookupPullField(args, ".base.ref", spawn)?.trim() || null;
@@ -600,6 +685,7 @@ function prMergeArguments(gh) {
  * The only accepted shape of `gh pr merge`:
  *   gh pr merge <number|url> [--repo Marcus100/grenmet] [--merge]
  *     [--delete-branch] --match-head-commit <sha>
+ * (`--disable-auto` alone is allowed too: it disarms auto-merge, merges nothing.)
  * Anything else (--admin, --auto, --squash, --body, an extra word) is returned
  * as `problem`.
  */
@@ -607,6 +693,7 @@ function parsePrMerge(words) {
   let ref;
   let repo;
   let sha;
+  let disableAuto = false;
   for (let index = 0; index < words.length; index++) {
     const word = words[index];
     if (REDIRECT.test(word)) {
@@ -615,6 +702,10 @@ function parsePrMerge(words) {
       continue;
     }
     if (["--merge", "-m", "--delete-branch", "-d"].includes(word)) continue;
+    if (word === "--disable-auto") {
+      disableAuto = true;
+      continue;
+    }
     if (word === "--match-head-commit") {
       sha = words[++index];
     } else if (word.startsWith("--match-head-commit=")) {
@@ -631,7 +722,7 @@ function parsePrMerge(words) {
       return { problem: word };
     }
   }
-  return { ref, repo, sha };
+  return { disableAuto, ref, repo, sha };
 }
 
 /**
@@ -644,7 +735,7 @@ function parsePrMerge(words) {
 function findBlockedPrMerge(words, whole, lookups) {
   const hit = findUnsafeMergeContext(whole);
   if (hit) return hit;
-  const { problem, ref, repo, sha } = parsePrMerge(words);
+  const { disableAuto, problem, ref, repo, sha } = parsePrMerge(words);
   if (problem !== undefined) {
     return `gh pr merge with '${problem}' (agents may only run: gh pr merge <number> --repo Marcus100/grenmet --merge --match-head-commit <full sha>)`;
   }
@@ -652,6 +743,22 @@ function findBlockedPrMerge(words, whole, lookups) {
   // read the same PR wherever the command runs.
   if (repo === undefined) {
     return "gh pr merge without --repo Marcus100/grenmet (name the repository in the command)";
+  }
+  if (disableAuto) {
+    // Disarming auto-merge merges nothing: it needs only a named PR in this
+    // repository, and no passing checks.
+    const named = [repo, PR_URL.exec(ref ?? "")?.[1]].find(
+      (value) => value !== undefined && !ALLOWED_REPOS.includes(value.toLowerCase())
+    );
+    if (named !== undefined) {
+      return `gh pr merge in '${named}' (only ${ALLOWED_REPOS.join(" or ")} merges are authorized)`;
+    }
+    if (sha !== undefined) {
+      return "gh pr merge --disable-auto with --match-head-commit (disarm on its own)";
+    }
+    return ref && (PR_NUMBER.test(ref) || PR_URL.test(ref))
+      ? undefined
+      : "gh pr merge without a PR number or URL (the PR must be named in the command)";
   }
   return findBlockedMergeTarget({ ref, repo, sha }, lookups);
 }
@@ -678,7 +785,7 @@ function findUnsafeMergeContext(whole) {
  */
 function findBlockedMergeTarget(
   { ref, repo, sha },
-  { lookupBase, lookupFiles, lookupBody, lookupHead }
+  { lookupBase, lookupFiles, lookupBody, lookupHead, lookupChecks, required }
 ) {
   // Both the --repo flag and the repository inside a PR URL must be ours.
   for (const named of [repo, PR_URL.exec(ref ?? "")?.[1]]) {
@@ -706,6 +813,18 @@ function findBlockedMergeTarget(
   }
   if (head.toLowerCase() !== sha.toLowerCase()) {
     return `gh pr merge of ${sha} while the PR head is ${head} (review and pin the current head)`;
+  }
+  // With a merge queue on dev, GitHub accepts a merge before the checks pass
+  // and arms auto-merge instead; so the merge is allowed only when every
+  // required check has already passed on this head.
+  // (A caller that only classifies paths passes `required: []` and no check
+  // lookup is made.)
+  const unfinished = findUnfinishedRequiredCheck(
+    required,
+    required?.length === 0 ? [] : lookupChecks(lookupArgs, sha)
+  );
+  if (unfinished !== undefined) {
+    return `gh pr merge while required checks have not passed on ${sha}: ${unfinished} (wait for green; a merge now would arm auto-merge, which agents never do)`;
   }
   const files = lookupFiles(lookupArgs);
   if (files === null) {
@@ -1169,6 +1288,8 @@ export function findBlockedPattern(
     lookupFiles = lookupMergeFiles,
     lookupBody,
     lookupHead,
+    lookupChecks = lookupHeadChecks,
+    required = requiredCheckNames(),
     lookupTargets = lookupPushTargets,
     cwd,
   } = {}
@@ -1185,6 +1306,8 @@ export function findBlockedPattern(
     lookupHead: lookupHead ?? ((args) => pull(args)?.head ?? null),
     lookupBody: lookupBody ?? ((args) => pull(args)?.body ?? null),
     lookupFiles,
+    lookupChecks,
+    required,
     allowedRestMerges: { count: 0 },
   };
   const allowedRestMerges = lookups.allowedRestMerges;

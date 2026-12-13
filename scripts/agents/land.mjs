@@ -541,6 +541,9 @@ function hookRefusal(pull, files, repo, find) {
     lookupBody: () => String(pull.body ?? ""),
     lookupFiles: () => files,
     lookupHead: () => pull.headRefOid,
+    // land reads the required checks itself (WAIT or BLOCKED before this
+    // point), so the hook is asked about the PR, not about check state.
+    required: [],
   });
   return hit === undefined
     ? null

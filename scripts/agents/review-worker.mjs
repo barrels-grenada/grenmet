@@ -47,6 +47,9 @@ const FACTORY_PATH =
   /^(?:\.(?:claude|codex|agents|github|husky)\/|docs\/agents\/|scripts\/(?:agents|guardrails|verification|ci|production)\/|infra\/github\/)|(?:^|\/)AGENTS\.md$/u;
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const COMMAND_TIMEOUT_MS = 60_000;
+// land.mjs waits up to 9 minutes for the merge queue.
+const LAND_TIMEOUT_MS = 11 * 60_000;
+const LAND_QUEUED = 4;
 const MERGE_CONFLICT = /conflict|not mergeable/iu;
 const MAX_TRUSTED_INSTRUCTIONS = 128 * 1024;
 
@@ -640,17 +643,33 @@ export function services(root = ROOT, spawn = spawnSync, env = process.env) {
         { head, context, state, description, number },
         spawn
       ),
-    merge: (number, head) =>
-      gh([
-        "pr",
-        "merge",
-        String(number),
-        "--repo",
-        REPO,
-        "--merge",
-        "--match-head-commit",
-        head,
-      ]),
+    // The only merge path is land.mjs: it re-runs the review gate, waits for
+    // required checks, enqueues into the merge queue and pins the exact head.
+    merge: (number, head) => {
+      const result = spawn(
+        process.execPath,
+        [
+          join(root, "scripts", "agents", "land.mjs"),
+          String(number),
+          "--repo",
+          REPO,
+          "--head",
+          head,
+          "--merge",
+        ],
+        {
+          cwd: root,
+          encoding: "utf8",
+          timeout: LAND_TIMEOUT_MS,
+          maxBuffer: 16 * 1024 * 1024,
+        }
+      );
+      // 4 = still queued: GitHub merges it when the queue's checks pass.
+      if (result.status !== 0 && result.status !== LAND_QUEUED)
+        throw new Error(
+          `land.mjs refused or could not confirm the merge (exit ${result.status}); no merge is assumed.`
+        );
+    },
   };
 }
 

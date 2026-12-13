@@ -50,6 +50,18 @@ describe("organisation home (/<orgSlug>)", () => {
     ).toHaveAttribute("href", "/gaa/staff");
   });
 
+  it("links to the roster of the organisation it shows", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA, GMS],
+    });
+    render(await OrganisationHomePage(params("gaa")));
+
+    expect(
+      screen.getByRole("link", { name: "View the roster" })
+    ).toHaveAttribute("href", "/gaa/roster");
+  });
+
   it("shows the organisation the person belongs to, with their access", async () => {
     vi.mocked(loadMyOrganisations).mockResolvedValue({
       ok: true,

@@ -71,6 +71,13 @@ describe("HR setup (/<orgSlug>/setup)", () => {
       screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
     ).toEqual(["1. Structure", "2. People", "3. Calendar and rules"]);
     expect(loadSetupDepartments).toHaveBeenCalledWith("tok-1", GAA.id);
+    const ids = screen
+      .getAllByRole("region")
+      .map((region) => region.getAttribute("aria-labelledby"));
+    expect(new Set(ids).size).toBe(3);
+    for (const id of ids) {
+      expect(document.getElementById(id ?? "")).not.toBeEmptyDOMElement();
+    }
     expect(screen.getByText("1 department")).toBeInTheDocument();
     expect(screen.getByText("0 active grades")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Departments" })).toHaveAttribute(
@@ -119,6 +126,25 @@ describe("HR setup (/<orgSlug>/setup)", () => {
 
     expect(screen.getByText("1. Structure")).toBeInTheDocument();
     expect(screen.queryByText(DEPARTMENT_COUNT)).not.toBeInTheDocument();
+  });
+
+  it("shows the no-access page when the API says the organisation is not found", async () => {
+    vi.mocked(loadSetupDepartments).mockResolvedValue({
+      ok: false,
+      reason: "not-found",
+    });
+    vi.mocked(loadOrganisationGrades).mockResolvedValue({
+      ok: false,
+      reason: "not-found",
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: false,
+      reason: "not-found",
+    });
+    render(await SetupPage(params("gaa")));
+
+    expect(screen.queryByText("1. Structure")).not.toBeInTheDocument();
+    expect(screen.queryByText(ADMINS_ONLY)).not.toBeInTheDocument();
   });
 
   it("gives a foreign slug the same no-access page and reads nothing", async () => {

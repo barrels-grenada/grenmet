@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-12  
 
 Agents merge their own PRs into `dev` once CI is green on the head and a
 fresh-context review has no open blocking finding (owner, 21 Nov and 3 Dec 2026);
@@ -78,7 +78,7 @@ request → planner (spec, slices)
         → api-engineer / web-engineer (make them pass, API first)
         → code-reviewer + security-reviewer on every PR
         → /commit (gates) → PR → CI + fresh-context review
-        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging hourly on weekdays (08:17 to 17:17) → owner approves the nightly production release
+        → agent merges into dev (owner merges enforcement files) → phone alert → promote-staging.yml cuts dev → staging on its schedule (workflow.md → Staging and production) → owner approves the nightly production release
 ```
 
 Use it for work that spans roles. A small fix needs one role or none. Name the
@@ -174,7 +174,8 @@ unresolved goes to the owner.
    the owner says so.
 2. **Integration.** Both tools land work the same way (workflow.md → Merging
    into dev). The author never counts its own review as the fresh-context one.
-3. **Promotion.** `promote-staging.yml` cuts `dev → staging` daily; while that
+3. **Promotion.** `promote-staging.yml` cuts `dev → staging` on the schedule in
+   workflow.md → Staging and production; while that
    automation is on, agents never open or merge the staging PR by hand nor arm
    auto-merge (only when the owner turns it off or holds it and asks for a manual
    promotion does the release skill apply), and `staging → main`

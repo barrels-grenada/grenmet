@@ -93,134 +93,133 @@
       "establishment_band": "Junior Professional/Trainee"
     }
   ],
-  "_people": "roster_name is exactly as printed on the PDF (minus any * marker). official_name is only set where the roster uses a different given name than the personnel record.",
+  "_people": "EXAMPLE DATA ONLY: every person below is made up. Replace this list with the department's real roster in a private copy (kept under /private/, never committed) and pass it with --profile or to seed_production.py. roster_name is exactly as printed on the PDF (minus any * marker). official_name is only set where the roster uses a different given name than the personnel record. The username `ewhint` must stay: the baseline seed treats it as the approved administrator.",
   "people": [
     {
-      "roster_name": "G. Tamar",
-      "username": "gtamar",
-      "full_name": "Gerard Tamar",
+      "roster_name": "A. Example01",
+      "username": "aexample01",
+      "full_name": "Alder Example01",
       "grade": "MANAGER"
     },
     {
-      "roster_name": "J. Charles",
-      "username": "acharles",
-      "full_name": "Jude Andre Charles",
+      "roster_name": "B. Example02",
+      "username": "bexample02",
+      "full_name": "Briar Example02",
       "grade": "ASSISTANT_MANAGER",
-      "official_name": "A. Charles"
+      "official_name": "Q. Example02"
     },
     {
-      "roster_name": "V. Cyrus",
-      "username": "vcyrus",
-      "full_name": "Vondi Cyrus",
+      "roster_name": "C. Example03",
+      "username": "cexample03",
+      "full_name": "Cedar Example03",
       "grade": "SENIOR_TECH"
     },
     {
-      "roster_name": "F. Frank",
-      "username": "ffrank",
-      "full_name": "Fimber Frank",
+      "roster_name": "D. Example04",
+      "username": "dexample04",
+      "full_name": "Dune Example04",
       "grade": "SENIOR_TECH"
     },
     {
-      "roster_name": "K. Johnson",
-      "username": "kjohnson",
-      "full_name": "Kassia Johnson",
+      "roster_name": "E. Example05",
+      "username": "eexample05",
+      "full_name": "Ember Example05",
       "grade": "SENIOR_TECH"
     },
     {
-      "roster_name": "N. Jones",
-      "username": "njones",
-      "full_name": "Nicole Jones",
+      "roster_name": "F. Example06",
+      "username": "fexample06",
+      "full_name": "Fern Example06",
       "grade": "SENIOR_TECH"
     },
     {
-      "roster_name": "T. Miller",
-      "username": "tmiller",
-      "full_name": "Trisha Miller",
+      "roster_name": "G. Example07",
+      "username": "gexample07",
+      "full_name": "Grove Example07",
       "grade": "SENIOR_TECH"
     },
     {
-      "roster_name": "J. Pryce",
-      "username": "jpryce",
-      "full_name": "Johnathan Pryce",
+      "roster_name": "H. Example08",
+      "username": "hexample08",
+      "full_name": "Heath Example08",
       "grade": "SENIOR_TECH"
     },
     {
-      "roster_name": "E. Whint",
+      "roster_name": "E. Admin",
       "username": "ewhint",
-      "full_name": "Eugine Whint",
+      "full_name": "Example Admin",
       "grade": "SENIOR_TECH"
     },
     {
-      "roster_name": "K. Bedeau",
-      "username": "dbedeau",
-      "full_name": "Kenrick Dieonne Bedeau",
-      "grade": "MID_TECH",
-      "official_name": "D. Bedeau"
-    },
-    {
-      "roster_name": "K. Clarke",
-      "username": "kclarke",
-      "full_name": "Kendra Clarke",
+      "roster_name": "I. Example10",
+      "username": "iexample10",
+      "full_name": "Iris Example10",
       "grade": "MID_TECH"
     },
     {
-      "roster_name": "S. Cummings",
-      "username": "scummings",
-      "full_name": "Swayne Cummings",
+      "roster_name": "J. Example11",
+      "username": "jexample11",
+      "full_name": "Juniper Example11",
       "grade": "MID_TECH"
     },
     {
-      "roster_name": "J. Fleming",
-      "username": "jfleming",
-      "full_name": "Jeriann Fleming",
+      "roster_name": "K. Example12",
+      "username": "kexample12",
+      "full_name": "Kestrel Example12",
       "grade": "MID_TECH"
     },
     {
-      "roster_name": "Z. Barry",
-      "username": "zbarry",
-      "full_name": "Zadie Barry",
+      "roster_name": "L. Example13",
+      "username": "lexample13",
+      "full_name": "Linden Example13",
+      "grade": "MID_TECH"
+    },
+    {
+      "roster_name": "M. Example14",
+      "username": "mexample14",
+      "full_name": "Maple Example14",
       "grade": "ENTRY_TECH"
     },
     {
-      "roster_name": "G. Charles",
-      "username": "gcharles",
-      "full_name": "Gennel Charles",
+      "roster_name": "N. Example15",
+      "username": "nexample15",
+      "full_name": "Nettle Example15",
       "grade": "ENTRY_TECH"
     },
     {
-      "roster_name": "T. Mitchell",
-      "username": "tmitchell",
-      "full_name": "Tevaugn Mitchell",
+      "roster_name": "O. Example16",
+      "username": "oexample16",
+      "full_name": "Olive Example16",
       "grade": "ENTRY_TECH"
     },
     {
-      "roster_name": "T. Teka",
-      "username": "tteka",
-      "full_name": "Theron Teka",
+      "roster_name": "P. Example17",
+      "username": "pexample17",
+      "full_name": "Poppy Example17",
       "grade": "ENTRY_TECH"
     },
     {
-      "roster_name": "J. McLeod",
-      "username": "jmcleod",
-      "full_name": "Jordan McLeod",
+      "roster_name": "Q. Example18",
+      "username": "qexample18",
+      "full_name": "Quill Example18",
       "grade": "ENTRY_TECH"
     },
     {
-      "roster_name": "S. Paterson",
-      "username": "spaterson",
-      "full_name": "Shaunte Paterson",
+      "roster_name": "R. Example19",
+      "username": "rexample19",
+      "full_name": "Rowan Example19",
       "grade": "ENTRY_TECH"
     },
     {
-      "roster_name": "T. Clovey",
-      "username": "tclovey",
-      "full_name": "Tafon Clovey",
+      "roster_name": "S. Example20",
+      "username": "sexample20",
+      "full_name": "Sorrel Example20",
       "grade": "CADET"
     },
     {
-      "roster_name": "D. Williams",
-      "username": "dwilliams",
-      "full_name": "Dieonne Williams",
+      "roster_name": "T. Example21",
+      "username": "texample21",
+      "full_name": "Thistle Example21",
       "grade": "CADET"
     }
   ]

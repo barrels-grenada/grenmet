@@ -2,7 +2,7 @@
 
 **Status:** Active reference
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12
 
 The scheduled worker runs in advisory mode: it reviews every open, non-draft,
 same-repository PR into `dev`, `staging`, or `main`, regardless of label, CI
@@ -13,6 +13,23 @@ existing Codex wrapper with ChatGPT login and claims each PR through the shared
 lock-ref mechanism so local and cloud workers cannot both take it. Stale claims
 are not automatically taken over. Each invocation still starts at most one new
 model review.
+
+## What runs on a schedule, where
+
+These are the only agent jobs on a schedule; no build routine runs
+([routines.md](routines.md)). Both run on the owner's always-on Linux host,
+MARCUS100, as systemd user timers, each from its own reviewed checkout under
+`~/.local/share/grenmet-factory/`.
+
+| Job | Checkout | Timer | Command | Effect |
+| --- | --- | --- | --- | --- |
+| Review worker | `runner` | `grenmet-review`, 2 minutes after the previous run ends | `node scripts/agents/review-worker.mjs --once --advisory` | Advisory PR comments only |
+| Audit worker | `audit-runner` | `grenmet-audit-daily` 05:30 UTC, `grenmet-audit-weekly` Sunday 07:30 UTC | `node scripts/agents/audit-worker.mjs --mode daily\|weekly --publish` | Issues from [advisory-audit.md](advisory-audit.md) checks |
+
+On 12 Dec 2026 the hourly and six-hourly audit timers described in
+advisory-audit.md were not installed on that host. Check what is installed
+there with `systemctl --user list-timers 'grenmet-*'`, and a run's output with
+`journalctl --user -u grenmet-review.service -n 50`.
 
 ## Run and recover
 

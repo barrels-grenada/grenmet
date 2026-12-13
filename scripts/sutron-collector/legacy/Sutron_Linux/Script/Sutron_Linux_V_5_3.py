@@ -217,7 +217,7 @@ def Create_HTML(sensor_html):
        print sensor1 
 
     if (float(sensor1) < 10.0) and (float(sensor1) > -0.1):
-      html_row = """<h2 style="color:red;"> Battery Level Critically Low - """ + sensor1 + """ V Contact Swayne @ 416-8831 </h2>"""
+      html_row = """<h2 style="color:red;"> Battery Level Critically Low - """ + sensor1 + """ V Contact the station technician </h2>"""
       html.write(html_row)
     header = """<h3>Daily Graphs</h3>\n"""
     html.write(header)		

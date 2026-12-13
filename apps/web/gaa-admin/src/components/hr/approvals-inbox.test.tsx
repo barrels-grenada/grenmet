@@ -28,7 +28,7 @@ const ITEM = {
   entity_id: "e1",
   department_id: "dept_met",
   requested_by_user_id: "u1",
-  requester_name: "Gerad Tamar",
+  requester_name: "Grove Example07",
   submitted_at: "2026-07-06T09:40:00Z",
   current_step_order: 1,
   step_is_named: false,
@@ -171,7 +171,7 @@ describe("ApprovalsInbox approving against roster rules", () => {
     renderInbox();
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     const warnings = await screen.findByRole("list", { name: "Rule warnings" });
-    expect(warnings).toHaveTextContent("Gerad Tamar");
+    expect(warnings).toHaveTextContent("Grove Example07");
     expect(warnings).toHaveTextContent("Weekly hours over limit");
     fireEvent.change(screen.getByLabelText("Reason for saving anyway"), {
       target: { value: "Leave withdrawn at the officer's request" },

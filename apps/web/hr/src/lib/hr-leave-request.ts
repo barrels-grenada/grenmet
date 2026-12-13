@@ -24,6 +24,8 @@ export type LeaveRequestOutcome =
   | { ok: false; reason: "unavailable" };
 
 export interface LeaveRequestFields {
+  /** Colleagues who must all approve first; may be empty. The API checks each one. */
+  coApproverUserIds: string[];
   /** Days as typed; null asks the API's working-day count for the range. */
   daysRequested: number | null;
   /** From the person's own employment read, never from the form. */
@@ -31,6 +33,8 @@ export interface LeaveRequestFields {
   endDate: string;
   leaveType: LeaveType;
   note: string;
+  /** The saved signature version the person saw and agreed to apply. */
+  signatureVersion: string;
   startDate: string;
 }
 
@@ -75,8 +79,9 @@ async function workingDays(
  * The API creates it for the caller only, checks `leave.request.create.self`,
  * and refuses a department that is not the caller's live employment. When the
  * person leaves the days blank, the API's working-day count for the range
- * (`GET /hr/leave/working-days`) is sent. No signature or co-approvers are sent
- * yet (#2273): the request goes straight to the department's approval chain.
+ * (`GET /hr/leave/working-days`) is sent. The saved signature version is the
+ * person's consent to sign; the API refuses it if the signature changed. Named
+ * co-approvers, when chosen, must all approve before the department's chain.
  */
 export async function submitLeaveRequest(
   accessToken: string,
@@ -95,6 +100,8 @@ export async function submitLeaveRequest(
       end_date: fields.endDate,
       days_requested: String(days),
       reason: fields.note || null,
+      signature_version: fields.signatureVersion,
+      co_approver_user_ids: fields.coApproverUserIds,
     });
     if (!parsed.success) {
       return { ok: false, reason: "invalid" };
@@ -114,7 +121,7 @@ export async function submitLeaveRequest(
     if (expected) {
       return expected;
     }
-    // Only the failure goes to Sentry; dates, leave type and note never do.
+    // Only the failure goes to Sentry; dates, leave type, note and people never do.
     reportError(error, "hr-leave-request");
     return { ok: false, reason: "unavailable" };
   }

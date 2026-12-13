@@ -48,6 +48,15 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef("janitorial.work", "Record cleaning work in the janitor app"),
+        # Opens the photo a cleaner attached to an area visit (#2892). Global key held
+        # by no role by default; whoever manages global roles decides who may see
+        # visit photos.
+        PermissionDef(
+            "janitorial.visit_photos.open",
+            "Open the photos cleaners attach to area visits, in granted buildings",
+            # Controls who sees proof photos, like janitorial.scope.manage.
+            risk="elevated",
+        ),
         # API key scopes every platform product has (ADR-0029): janitorial is one.
         PermissionDef(
             "janitorial.read",

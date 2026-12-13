@@ -67551,6 +67551,110 @@
         }
       }
     },
+    "/api/v1/janitorial/visits/{visit_id}/photos/{photo_id}/link": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Get a short-lived link to a visit photo",
+        "description": "Returns a signed link (5 minutes) to one photo of an area visit. Needs janitorial.visit_photos.open (not janitorial.shifts.manage) and the area's building in scope; it does not need membership of the contractor's organisation. Without the key 403; an unknown photo or a building out of scope is a 404. At most 120 a minute per account.",
+        "operationId": "janitorialVisitPhotoLink",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          },
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoLink"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/janitorial/me/shift-assignments": {
       "get": {
         "tags": [
@@ -113470,6 +113574,13 @@
             "type": "array",
             "title": "Premium Features"
           },
+          "premium_features_available": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Premium Features Available"
+          },
           "quote": {
             "anyOf": [
               {
@@ -113488,7 +113599,8 @@
           "extra_login_monthly_minor",
           "premium_monthly_minor",
           "premium_messages_included",
-          "premium_features"
+          "premium_features",
+          "premium_features_available"
         ],
         "title": "BookingsPricing",
         "description": "The Bookings price list in XCD minor units, with an optional worked quote."

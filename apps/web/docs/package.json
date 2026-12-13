@@ -18,7 +18,7 @@
   "type": "module",
   "browserslist": "defaults, not ie <= 11",
   "dependencies": {
-    "@algolia/autocomplete-core": "^1.19.13",
+    "@algolia/autocomplete-core": "^1.19.14",
     "@barrelsgd/api-client": "workspace:*",
     "@barrelsgd/auth": "workspace:*",
     "@barrelsgd/gms": "workspace:*",
@@ -45,7 +45,7 @@
     "remark-gfm": "catalog:",
     "remark-mdx": "^3.1.1",
     "server-only": "catalog:",
-    "shiki": "^4.6.0",
+    "shiki": "^4.6.1",
     "unist-util-visit": "^5.2.0",
     "zod": "catalog:",
     "zustand": "catalog:"

@@ -14,6 +14,7 @@ export const bookingsPricingSchema = z
     premium_monthly_minor: z.int(),
     premium_messages_included: z.int(),
     premium_features: z.array(z.string()),
+    premium_features_available: z.array(z.string()),
     quote: z.union([bookingsPriceQuoteSchema, z.null()]).optional(),
   })
   .describe(

@@ -128,8 +128,9 @@ const OWNER_ONLY_PATHS = [
 ];
 // Agent rules: skills, role briefs, agent docs, the root AGENTS.md and the
 // guardrail tests. An agent may merge a PR that changes them into dev only
-// when the PR body carries both review lines for the exact head being merged:
-// a clean Claude security review.
+// when the PR body carries the Security review line for the exact head being
+// merged: a clean Claude security review. (The Codex review has been advisory
+// since 3 Dec 2026 and is not a line.)
 const SAFETY_PATHS = [
   /^\.claude\//,
   /^\.agents\//,
@@ -140,8 +141,8 @@ const SAFETY_PATHS = [
   /^AGENTS\.md$/,
   /^scripts\/guardrails\//,
 ];
-// The two lines a safety-file PR carries in its body, each alone on its line
-// and each ending in the full head sha:
+// The line a safety-file PR carries in its body, alone on its line and ending
+// in the full head sha:
 //   Security review: no open findings (<reviewer>, <full head sha>)
 const REVIEW_LINES = [
   {
@@ -637,7 +638,7 @@ function parsePrMerge(words) {
  * `gh pr merge` is allowed only as the exact shape in parsePrMerge, into dev
  * (AGENTS.md: agents merge their own green, reviewed PRs into dev; the owner
  * merges staging and main), only in this repository. A PR that changes a
- * safety file also needs both review lines for its head. Fails closed:
+ * safety file also needs the Security review line for its head. Fails closed:
  * an unknown base, file list or PR body blocks.
  */
 function findBlockedPrMerge(words, whole, lookups) {
@@ -672,7 +673,7 @@ function findUnsafeMergeContext(whole) {
 
 /**
  * The rules every agent merge meets, whichever command asks for it: this
- * repository, a named PR, a pinned head, base dev, and both review lines when
+ * repository, a named PR, a pinned head, base dev, and the Security review line when
  * the PR changes a safety file.
  */
 function findBlockedMergeTarget(
@@ -726,7 +727,7 @@ function findBlockedMergeTarget(
   }
   const missing = missingReviewLines(body, sha);
   if (missing.length > 0) {
-    return `gh pr merge of a PR that changes '${safetyFile}' without both review lines for this head (after a clean security-reviewer pass and a clean Codex review of this exact head, the PR body needs: ${missing.join(" and ")})`;
+    return `gh pr merge of a PR that changes '${safetyFile}' without the Security review line for this head (after a clean security-reviewer pass of this exact head, the PR body needs: ${missing.join(" and ")})`;
   }
   return undefined;
 }

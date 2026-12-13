@@ -4,7 +4,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from src.audit.models import SetupAudit
+from src.audit.models import AuditEntry
 from src.baseline import service as setup_service
 from src.baseline.console_guard import TRUSTED
 from src.baseline.schemas import StaffInput
@@ -70,9 +70,10 @@ async def test_recorded_service_facts_setup_profile_and_authorized_api(
     )
     assert employment.continuous_service_date == date(2020, 4, 1)
     assert await db_async.scalar(
-        select(SetupAudit.id).where(
-            SetupAudit.subject_id == employee.id,
-            SetupAudit.action == "staff.setup",
+        select(AuditEntry.id).where(
+            AuditEntry.entity_type == "setup",
+            AuditEntry.entity_id == str(employee.id),
+            AuditEntry.record_type == "staff.setup",
         )
     )
     response = await async_client.get(

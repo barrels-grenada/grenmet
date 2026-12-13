@@ -547,6 +547,7 @@ function fakeGh({
   files = [{ filename: "docs/readme.md" }],
   logLines = [REAL_MERGE],
   mergeOid = MERGE_SHA,
+  armFails = [],
 } = {}) {
   const calls = [];
   let clock = 0;
@@ -625,6 +626,7 @@ function fakeGh({
       return "";
     }
     if (line.includes("--auto")) {
+      if (armFails.length > 0) throw new Error(armFails.shift());
       isArmed = true;
       return "";
     }
@@ -1028,4 +1030,54 @@ test("a disarm that also fails is reported, and the original error is rethrown (
   assert.ok(
     logged.some((l) => l.startsWith("::error::") && l.includes("list failed"))
   );
+});
+
+test("arming retries while GitHub says the PR is unstable (#3734)", () => {
+  const calls = fakeGh({
+    armFails: [
+      "GraphQL: Pull request Pull request is in unstable status (enablePullRequestAutoMerge)",
+    ],
+  });
+  withEnv(() => main());
+  assert.equal(calls.filter((c) => c.includes("--auto")).length, 2);
+  assert.ok(calls.includes(`sleep 30000`));
+});
+
+test("arming that never works fails the run loudly, with an annotation", () => {
+  const unstable = "GraphQL: Pull request is in unstable status";
+  fakeGh({ armFails: Array(10).fill(unstable) });
+  const logged = [];
+  const log = console.log;
+  console.log = (text) => logged.push(String(text));
+  try {
+    assert.throws(() => withEnv(() => main()), /Could not arm auto-merge/u);
+  } finally {
+    console.log = log;
+  }
+  assert.ok(logged.some((l) => l.startsWith("::error::Could not arm")));
+});
+
+test("a final arming error is not retried", () => {
+  const calls = fakeGh({ armFails: ["GraphQL: Resource not accessible by personal access token"] });
+  assert.throws(() => withEnv(() => main()), /Could not arm/u);
+  assert.equal(calls.filter((c) => c.includes("--auto")).length, 1);
+});
+
+test("a clean PR that auto-merge refuses is merged directly", () => {
+  const calls = fakeGh({ armFails: ["GraphQL: Pull request is in clean status"] });
+  withEnv(() => main());
+  assert.ok(calls.some((c) => c.startsWith("pr merge 9 --merge --match-head-commit")));
+});
+
+test("a missing Security review leaves a warning annotation", () => {
+  fakeGh({ securityMissing: true });
+  const logged = [];
+  const log = console.log;
+  console.log = (text) => logged.push(String(text));
+  try {
+    withEnv(() => main());
+  } finally {
+    console.log = log;
+  }
+  assert.ok(logged.some((l) => l.startsWith("::warning::")));
 });

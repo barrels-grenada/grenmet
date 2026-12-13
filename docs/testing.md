@@ -222,11 +222,16 @@ suite was not needed.
   A pull request into dev that touches only API domain sources and tests runs just
   the affected tests (`scripts/ci/select-api-tests.mjs`: the changed domains, every
   domain that imports them, and the tests that import those, plus the flat guard
-  tests) in `shard 1/8`, and the fuzz entry only when routes, schemas or migrations
-  changed. The coverage floor and endpoint ledger need the whole suite, so they run
-  in the merge queue, which always runs everything; `Run Tests` accepts their skip
-  only when the selection narrowed. Shared modules, `conftest`, migrations, non-API
-  code or a `ci:full` label run the whole suite on the pull request too.
+  tests) in one job (`shard 1/8 (selected)`), and the fuzz entry only when routes,
+  schemas or migrations changed. The job matrix comes from the `api_matrix` output of
+  `image-selection`; only the `pull_request` event narrows it, in the workflow itself,
+  so the merge queue and pushes always run all nine legs. The coverage floor and
+  endpoint ledger need the whole suite, so they skip on a narrowed pull request and run
+  in the queue. `Run Tests` accepts that skip only for a `pull_request` event with
+  selected targets and a successful `test-shard`; any other skip fails. Shared modules,
+  `conftest`, migrations, non-API code or a `ci:full` label run the whole suite on the
+  pull request too. Adding the `ci:full` label does not re-trigger CI: re-run the
+  workflow (or push) afterwards for the label to take effect.
 - **gaa-admin (`ci-web.yml`).** `gaa-admin-tests` runs
   `turbo run test --filter=@barrelsgd/web-gaa-admin -- --shard=i/3` for i = 1..3 (Vitest
   splits across its `node` and `dom` projects). The `tests` job runs every other

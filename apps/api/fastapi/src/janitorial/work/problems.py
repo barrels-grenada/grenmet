@@ -350,7 +350,11 @@ async def resolve(
 
 
 async def photo_link(
-    session: AsyncSession, user: User, problem_id: UUID, photo_id: UUID
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    problem_id: UUID,
+    photo_id: UUID,
 ) -> schemas.PhotoLink:
     """A short-lived link to one photo of a problem the supervisor can see.
 
@@ -374,11 +378,11 @@ async def photo_link(
         photo.file_id,
         organisation_id=photo.organisation_id,
         purpose=photos_module.PURPOSE,
-        session=session,
+        session=main,
         actor_id=user.id,
         subject=f"janitorial.problem:{problem_id}",
     )
-    await session.commit()
+    await main.commit()
     return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)
 
 
@@ -386,7 +390,11 @@ VISIT_PHOTOS_OPEN = "janitorial.visit_photos.open"
 
 
 async def visit_photo_link(
-    session: AsyncSession, user: User, visit_id: UUID, photo_id: UUID
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    visit_id: UUID,
+    photo_id: UUID,
 ) -> schemas.PhotoLink:
     """A short-lived link to one photo of a visit the supervisor can see.
 
@@ -412,9 +420,9 @@ async def visit_photo_link(
         photo.file_id,
         organisation_id=photo.organisation_id,
         purpose=photos_module.PURPOSE,
-        session=session,
+        session=main,
         actor_id=user.id,
         subject=f"janitorial.visit:{visit_id}",
     )
-    await session.commit()
+    await main.commit()
     return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)

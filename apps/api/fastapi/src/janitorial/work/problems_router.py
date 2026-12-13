@@ -206,11 +206,12 @@ async def problem_photo_link(
     request: Request,
     user: RateLimitedBrowserUser,
     session: JanitorialSession,
+    main: SessionDep,
     problem_id: UUID,
     photo_id: UUID,
 ) -> Any:
     _ = request
-    return await problems.photo_link(session, user, problem_id, photo_id)
+    return await problems.photo_link(session, main, user, problem_id, photo_id)
 
 
 @router.get(
@@ -228,8 +229,9 @@ async def visit_photo_link(
     request: Request,
     user: RateLimitedBrowserUser,
     session: JanitorialSession,
+    main: SessionDep,
     visit_id: UUID,
     photo_id: UUID,
 ) -> Any:
     _ = request
-    return await problems.visit_photo_link(session, user, visit_id, photo_id)
+    return await problems.visit_photo_link(session, main, user, visit_id, photo_id)

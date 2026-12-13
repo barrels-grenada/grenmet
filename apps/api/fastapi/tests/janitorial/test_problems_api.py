@@ -8,9 +8,13 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import rate_limit
+from src.audit import service as audit_service
+from src.audit.models import AuditEntry
+from src.database import async_session_factory
 from src.janitorial.work import problems, qr
 from src.janitorial.work import problems_router as router_module
 from src.main import app
@@ -793,9 +797,25 @@ async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
     served: list[tuple[UUID, str, str]] = []
 
     async def link(
-        file_id: UUID, *, organisation_id: str, purpose: str, **_audit: object
+        file_id: UUID,
+        *,
+        organisation_id: str,
+        purpose: str,
+        session: AsyncSession,
+        **_audit: object,  # actor and subject; test accounts are not main users
     ) -> str:
         served.append((file_id, organisation_id, purpose))
+        # What the real helper does: stage on the session it is given. The route must
+        # hand it the main database session (the janitorial one has no audit table).
+        audit_service.stage_entry(
+            session,
+            entity_type="storage.upload",
+            entity_id=str(file_id),
+            record_type=purpose,
+            record_id=str(file_id),
+            action="link_issued",
+            changes=[],
+        )
         return f"https://files.example.test/{file_id}"
 
     monkeypatch.setattr(uploads, "authorised_private_link", link)
@@ -827,6 +847,13 @@ async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
     assert own.status_code == 200
     assert own.json()["url"] == f"https://files.example.test/{file_ids['tower']}"
     assert served == [(file_ids["tower"], orgs["other-cleaners"], "janitorial-photo")]
+    async with async_session_factory() as check:
+        stored = (
+            await check.scalars(
+                select(AuditEntry).where(AuditEntry.action == "link_issued")
+            )
+        ).all()
+    assert [e.entity_id for e in stored] == [str(file_ids["tower"])]
     assert other_site.status_code == 404
     assert crossed.status_code == 404
     assert unknown.status_code == 404
@@ -867,9 +894,25 @@ async def test_a_supervisor_with_the_building_can_fetch_its_visit_photo(
     served: list[tuple[UUID, str, str]] = []
 
     async def link(
-        file_id: UUID, *, organisation_id: str, purpose: str, **_audit: object
+        file_id: UUID,
+        *,
+        organisation_id: str,
+        purpose: str,
+        session: AsyncSession,
+        **_audit: object,  # actor and subject; test accounts are not main users
     ) -> str:
         served.append((file_id, organisation_id, purpose))
+        # What the real helper does: stage on the session it is given. The route must
+        # hand it the main database session (the janitorial one has no audit table).
+        audit_service.stage_entry(
+            session,
+            entity_type="storage.upload",
+            entity_id=str(file_id),
+            record_type=purpose,
+            record_id=str(file_id),
+            action="link_issued",
+            changes=[],
+        )
         return f"https://files.example.test/{file_id}"
 
     monkeypatch.setattr(uploads, "authorised_private_link", link)

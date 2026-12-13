@@ -41,7 +41,7 @@ DOMAIN = Domain(
         # every holder of hr.setup.manage by migration hrstaffread20261218.
         PermissionDef(
             "hr.staff.read",
-            "View the staff list and staff records of the organisation you administer (names, department, grade, service dates, supervisor)",
+            "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)",
         ),
         PermissionDef(
             "hr.catalogue.apply",

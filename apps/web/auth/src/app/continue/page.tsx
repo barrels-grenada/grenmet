@@ -4,6 +4,11 @@ import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
+import {
+  AppIdentity,
+  FRONT_DOOR_APPS,
+  frontDoorKey,
+} from "@/components/front-door-apps";
 import { accountPageHref } from "@/lib/account-links";
 import {
   continuePath,
@@ -14,9 +19,12 @@ import {
   withoutPrompt,
 } from "@/lib/handoff";
 import { readQueryParam } from "@/lib/return-to";
-import { readSessionCookie } from "@/lib/session";
+import {
+  exchangeSessionForAccessToken,
+  readSessionCookie,
+} from "@/lib/session";
 import { agreeDestinationForSession } from "@/lib/terms-api";
-import { joinApp, signInAgain } from "./actions";
+import { continueAsAccount, joinApp, signInAgain } from "./actions";
 
 const ACCOUNT_APP = "account";
 
@@ -113,6 +121,77 @@ export default async function ContinuePage({ searchParams }: PageProps) {
       ? null
       : await agreeDestinationForSession(sessionToken, continuePath(request));
   if (agree) redirect(agree);
+
+  // An everyday phone app asks "Continue as <name>" first, so a shared phone
+  // never opens the app as the last account by accident (#3755). A person who
+  // confirmed comes back with `continue=1`. Staff tools and the scanner are not
+  // in this list, and `prompt=login` was handled above.
+  const appKey = frontDoorKey(request.app);
+  if (
+    appKey &&
+    FRONT_DOOR_APPS[appKey].continueAs &&
+    request.codeChallenge &&
+    readQueryParam(params.continue) !== "1"
+  ) {
+    let name: string;
+    try {
+      const { user } = await exchangeSessionForAccessToken(sessionToken);
+      name = user.full_name.trim() || user.email;
+    } catch {
+      redirect(signInPath(request));
+    }
+    return (
+      <AuthShell>
+        <AppIdentity appKey={appKey} />
+        <AuthHeading title={`Continue as ${name}`}>
+          Open {FRONT_DOOR_APPS[appKey].label} with this Barrels account, or use
+          a different one.
+        </AuthHeading>
+        <form action={continueAsAccount} className="grid gap-3">
+          <input name="app" type="hidden" value={request.app} />
+          <input name="state" type="hidden" value={request.state} />
+          <input
+            name="code_challenge"
+            type="hidden"
+            value={request.codeChallenge}
+          />
+          <input name="code_challenge_method" type="hidden" value="S256" />
+          <input
+            name="redirect_uri"
+            type="hidden"
+            value={request.redirectUri}
+          />
+          <button
+            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium"
+            type="submit"
+          >
+            Continue as {name}
+          </button>
+        </form>
+        <form action={signInAgain} className="grid gap-3">
+          <input name="app" type="hidden" value={request.app} />
+          <input name="state" type="hidden" value={request.state} />
+          <input
+            name="code_challenge"
+            type="hidden"
+            value={request.codeChallenge}
+          />
+          <input name="code_challenge_method" type="hidden" value="S256" />
+          <input
+            name="redirect_uri"
+            type="hidden"
+            value={request.redirectUri}
+          />
+          <button
+            className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
+            type="submit"
+          >
+            Use another account
+          </button>
+        </form>
+      </AuthShell>
+    );
+  }
 
   // A self-service app needs no question: the API hands the code over and the
   // app's own callback (which checks `state`) does the joining (#3081). Only a

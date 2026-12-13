@@ -19,6 +19,12 @@ import {
 interface FrontDoorApp {
   /** Tailwind classes for the tile: a semantic background and its foreground. */
   readonly colour: string;
+  /**
+   * Signed in already? Ask "Continue as <name>" before handing a code to a
+   * phone app (#3755). Everyday phone apps only: the scanner and staff tools
+   * are not listed here, so their rules are unchanged.
+   */
+  readonly continueAs: boolean;
   readonly icon: LucideIcon;
   readonly label: string;
   /** In the "more Barrels apps" row. The scanner is a work tool, not advertised. */
@@ -28,36 +34,42 @@ interface FrontDoorApp {
 export const FRONT_DOOR_APPS = {
   bookings: {
     colour: "bg-info text-info-foreground",
+    continueAs: false,
     icon: CalendarCheck,
     label: "Bookings",
     listed: true,
   },
   events: {
     colour: "bg-warning text-warning-foreground",
+    continueAs: false,
     icon: Ticket,
     label: "Events",
     listed: true,
   },
   shopkeeper: {
     colour: "bg-success text-success-foreground",
+    continueAs: true,
     icon: Store,
     label: "Shop Keeper",
     listed: true,
   },
   salesbus: {
     colour: "bg-primary text-primary-foreground",
+    continueAs: true,
     icon: Truck,
     label: "Salesbus",
     listed: true,
   },
   janitor: {
     colour: "bg-accent text-accent-foreground",
+    continueAs: true,
     icon: Sparkles,
     label: "Janitor",
     listed: true,
   },
   ticketing: {
     colour: "bg-success text-success-foreground",
+    continueAs: false,
     icon: ScanLine,
     label: "Events Scanner",
     listed: false,

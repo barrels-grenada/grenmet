@@ -20,7 +20,7 @@ vi.mock("@/lib/handoff", async () => {
   return { ...actual, startHandoff: vi.fn() };
 });
 
-import { signInAgain } from "./actions";
+import { continueAsAccount, signInAgain } from "./actions";
 
 const STATE = "s".repeat(32);
 
@@ -66,5 +66,51 @@ describe("signInAgain (prompt=login)", () => {
     expect(await run({ app: "salesbus", state: "short" })).toBe("/");
     expect(logoutSession).not.toHaveBeenCalled();
     expect(clearSessionCookie).not.toHaveBeenCalled();
+  });
+});
+
+describe("continueAsAccount (#3755)", () => {
+  const CHALLENGE = "c".repeat(43);
+  const REDIRECT = "https://salesbus.barrels.gd/";
+
+  async function confirm(values: Record<string, string>) {
+    try {
+      await continueAsAccount(form(values));
+    } catch (error) {
+      return (error as Error).message.replace("redirect:", "");
+    }
+    return null;
+  }
+
+  it("returns to /continue marked as confirmed, keeping the PKCE request", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    const target = await confirm({
+      app: "salesbus",
+      state: STATE,
+      code_challenge: CHALLENGE,
+      code_challenge_method: "S256",
+      redirect_uri: REDIRECT,
+    });
+    const url = new URL(`https://x${target}`);
+    expect(url.pathname).toBe("/continue");
+    expect(url.searchParams.get("continue")).toBe("1");
+    expect(url.searchParams.get("code_challenge")).toBe(CHALLENGE);
+    expect(url.searchParams.get("redirect_uri")).toBe(REDIRECT);
+  });
+
+  it("does not mark a request confirmed when there is no session", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    const target = await confirm({ app: "salesbus", state: STATE });
+    expect(target).not.toContain("continue=1");
+  });
+
+  it("drops prompt=login rather than carrying it", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    const target = await confirm({ app: "salesbus", state: STATE });
+    expect(target).not.toContain("prompt");
+  });
+
+  it("ignores a malformed request", async () => {
+    expect(await confirm({ app: "salesbus", state: "short" })).toBe("/");
   });
 });

@@ -1,6 +1,6 @@
 # docs (`@barrelsgd/web-docs`)
 
-Hurricane preparedness documentation site for GMS. Port **3002**. No database. A static export: `pnpm build`, then `pnpm start` serves `out/` on port 3002 (`next start` does not work with `output: "export"`).
+Barrels documentation site (one docs host, #2908). The GAA and GMS documents live in `apps/web/gaa-admin` at `/docs`; `public/_redirects` forwards the old paths. Port **3002**. No database. A static export: `pnpm build`, then `pnpm start` serves `out/` on port 3002 (`next start` does not work with `output: "export"`).
 
 MDX content site with in-browser search (Algolia Autocomplete UI), Shiki syntax highlighting, and Turbopack. No sign-in (removed 30 Nov 2026); page feedback posts to FastAPI.
 

@@ -8,8 +8,9 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ownerMergeRequired } from "./review-worker.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { requiredContextsFrom } from "../lib/required-contexts.mjs";
+import { ownerMergeRequired } from "./review-worker.mjs";
 
 const DEFAULT_REPO = GRENMET_REPO;
 const RULESETS_PATH = fileURLToPath(
@@ -225,23 +226,6 @@ export function render({ rows, shared }) {
 export function requiredContexts(path = RULESETS_PATH) {
   try {
     return requiredContextsFrom(JSON.parse(readFileSync(path, "utf8")));
-  } catch {
-    return null;
-  }
-}
-
-/** The same, from rulesets already parsed (for example read from dev on GitHub). */
-export function requiredContextsFrom(rulesets) {
-  try {
-    // Same fallback as the review worker: until the snapshot lists `Protect dev`,
-    // `Protect staging` carries the same required checks.
-    const ruleset =
-      rulesets.find((rule) => rule.name === "Protect dev") ??
-      rulesets.find((rule) => rule.name === "Protect staging");
-    const checks = ruleset?.rules.find(
-      (rule) => rule.type === "required_status_checks"
-    )?.parameters.required_status_checks;
-    return checks ? new Set(checks.map((check) => check.context)) : null;
   } catch {
     return null;
   }

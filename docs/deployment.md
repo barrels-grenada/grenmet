@@ -154,7 +154,7 @@ Go into each environment and add the following secrets. Staging and production u
 | `GMSDASH_SSO_CLIENT_SECRET` | GMS Dashboard single sign-on secret (optional; empty keeps sign-in off) | `openssl rand -base64 32` (different per environment and per app) |
 | `BOOKINGS_SSO_CLIENT_SECRET` | Bookings single sign-on secret (optional; empty keeps sign-in off; the API must register `bookings` first) | `openssl rand -base64 32` (different per environment and per app) |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Account single sign-on secret (optional; empty keeps sign-in off; the API must register `account` first). Compose passes it to `api` and `web-account`; `render-env.py` and `deploy.yml` carry it (PR #1360). Account sign-in was reported live on production in a 2 Dec 2026 audit (not re-verified); that the secret is set on each host is unconfirmed, since agents cannot read it. The API and `web-account` must get the same value. | `openssl rand -base64 32` (different per environment and per app) |
-| `EVENTS_SSO_CLIENT_SECRET` | Events single sign-on secret (optional) | `openssl rand -base64 32` (different per environment)        |
+| `EVENTS_SSO_CLIENT_SECRET` | Events single sign-on secret (required for anyone to sign in) | `openssl rand -base64 32` (different per environment)        |
 | `RESEND_API_KEY`           | Email sending via Resend              | From your resend.com dashboard                                 |
 | `EMAIL`                    | Let's Encrypt registration email      | Your real email address                                        |
 | `USERNAME`                 | Traefik dashboard login (SSH tunnel only) | e.g. `admin`                                               |
@@ -576,7 +576,12 @@ Assess migration compatibility before reverting application code.
 
 ## Docs static export (Cloudflare Pages)
 
-`apps/web/docs` (docs.barrels.gd) is a static export (`output: "export"`), like Elections.
+`apps/web/docs` (docs.barrels.gd) is the one docs host and carries Barrels documentation
+only (#2908). The GAA and GMS documents (hurricane plan, department checklists, staff guides)
+are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `public/_redirects`
+sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
+keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
+The docs app is a static export (`output: "export"`), like Elections.
 Cloudflare Pages builds it; the DigitalOcean `web-docs` container keeps serving the same
 `out/` until its removal release.
 
@@ -791,11 +796,12 @@ How a build gets its environment:
 
 - **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).
   Unset, the app opens as "not connected" and calls nothing.
-- **Sign-in address (Salesbus, ADR-0086).** Salesbus signs in at auth.barrels.gd and
-  returns to its own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
-  `https://auth.staging.barrels.gd` in `barrels-salesbus-staging` (unset, a build signs in
-  at `https://auth.barrels.gd`), and make sure the API's `SALESBUS_APP_URL` names the same
-  environment's Salesbus address (`https://salesbus.staging.barrels.gd` on staging): the
+- **Sign-in address (Salesbus, Shop Keeper and Janitor, ADR-0086).** All three sign in at auth.barrels.gd and
+  return to their own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
+  `https://auth.staging.barrels.gd` in `barrels-salesbus-staging`,
+  `barrels-shopkeeper-staging` and `barrels-janitor-staging` (unset, a build signs in at `https://auth.barrels.gd`), and
+  make sure the API's `SALESBUS_APP_URL`, `SHOPKEEPER_APP_URL` and `JANITOR_APP_URL` name the same
+  environment's app address (`https://shopkeeper.staging.barrels.gd` on staging): the
   API registers that address plus `/` as the only return address. Real-phone check on an
   iPhone and an Android home-screen install before production.
 - **Content-Security-Policy.** `public/_headers` allows the production API in `connect-src`
@@ -1011,12 +1017,12 @@ the end of this section after a host change.
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | GMS Dashboard (`apps/web/gmsdash`) | 3013 | https://gmsdash.barrels.gd | https://gmsdash.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
-| Docs (`apps/web/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean | Live: 200; staging 401 |
 | MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | DigitalOcean | Live: 200; staging 401 |
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |
-| Barrels HR (`apps/web/hr`), scaffolded | 3016 | https://hr.barrels.gd (not deployed) | https://hr.staging.barrels.gd (not deployed) | Barrels | DigitalOcean, planned | 302 to barrels.gd (Cloudflare rule) on production and staging; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
+| Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (not deployed) | https://hr.staging.barrels.gd (not deployed) | Barrels | Cloudflare Workers, planned (ADR-0073); no Workers build or compose service yet | 302 to barrels.gd (Cloudflare rule) on production and staging; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage for a browser GET (HEAD: 307, Traefik's redirect answers non-GET with 307); staging 401 |
 | Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; `status.staging.barrels.gd` gets the edge 302 to barrels.gd (off the allowlist 11 Dec 2026, #3054) |

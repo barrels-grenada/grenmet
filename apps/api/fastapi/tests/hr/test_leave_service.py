@@ -218,3 +218,69 @@ def test_jury_duty_submission_accepts_a_summons_reference():
         travel_to_date=None,
         submitting=True,
     )
+
+
+async def _ready_requester(db_async: AsyncSession, dept_id: str):
+    from tests.factories import assign_role, make_department, make_role_with_permission
+
+    user = await make_user(db_async)
+    dept = await make_department(db_async, dept_id)
+    role, _ = await make_role_with_permission(db_async, "leave.request.create.self")
+    await assign_role(db_async, user=user, role=role)
+    await make_ready_staff(db_async, user, dept.id)
+    await _setup_leave_template(db_async, dept.id)
+    return user, dept
+
+
+async def test_create_leave_request_refuses_days_above_the_range(
+    db_async: AsyncSession,
+) -> None:
+    """Two calendar days (no roster published) cannot hold five days."""
+    user, dept = await _ready_requester(db_async, "dept_leave_days_cap")
+
+    with pytest.raises(HRValidationError, match="cannot exceed the 2 days available"):
+        await create_leave_request(
+            session=db_async,
+            current_user=user,
+            payload=LeaveRequestCreate(
+                department_id=dept.id,
+                leave_type="VACATION",
+                start_date="2026-07-01",
+                end_date="2026-07-02",
+                days_requested=Decimal("5"),
+            ),
+        )
+
+
+async def test_create_leave_request_refuses_foreign_department(
+    db_async: AsyncSession,
+) -> None:
+    """A department that is not the caller's employment one is refused (409)."""
+    from src.exceptions import AppException
+    from tests.factories import make_department
+
+    user, _ = await _ready_requester(db_async, "dept_leave_own")
+    other = await make_department(db_async, "dept_leave_foreign")
+
+    with pytest.raises(AppException) as raised:
+        await create_leave_request(
+            session=db_async,
+            current_user=user,
+            payload=LeaveRequestCreate(
+                department_id=other.id,
+                leave_type="VACATION",
+                start_date="2026-07-01",
+                end_date="2026-07-02",
+                days_requested=Decimal("1"),
+            ),
+        )
+    assert raised.value.status_code == 409
+
+
+async def test_employment_for_filters_by_organisation(db_async: AsyncSession) -> None:
+    from src.staff.service import employment_for
+
+    user, _dept = await _ready_requester(db_async, "dept_leave_org_filter")
+
+    assert await employment_for(db_async, user.id, "gaa") is not None
+    assert await employment_for(db_async, user.id, "no-such-org") is None

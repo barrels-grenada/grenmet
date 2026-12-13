@@ -33,6 +33,11 @@ class LeaveType(str, Enum):
 # need no opening balance and approval posts no ledger debit.
 UNTRACKED_LEAVE_TYPES = frozenset({LeaveType.JURY_DUTY})
 
+# Leave types whose submission needs a reason (`validate_leave_fields`). Staff
+# apps read this through `HrMeEmploymentPublic.leave_note_required_types`
+# instead of copying it (#3725).
+NOTE_REQUIRED_LEAVE_TYPES = frozenset({LeaveType.OTHER, LeaveType.JURY_DUTY})
+
 
 class LeaveEntryKind(str, Enum):
     """Why a ledger entry exists. Posted only through ``hr.leave.ledger``."""

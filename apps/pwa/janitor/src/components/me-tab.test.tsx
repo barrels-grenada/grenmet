@@ -216,12 +216,12 @@ describe("Me tab in Janitor", () => {
 
   it("signs out through the host and wipes this person's queued punches", () => {
     routeFetch(allRoutes);
-    window.sessionStorage.setItem(`pwa-kit.punches.${USER_ID}`, "[]");
+    window.localStorage.setItem(`pwa-kit.punches.${USER_ID}`, "[]");
     const onSignOut = renderMe(session());
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
     expect(
-      window.sessionStorage.getItem(`pwa-kit.punches.${USER_ID}`)
+      window.localStorage.getItem(`pwa-kit.punches.${USER_ID}`)
     ).toBeNull();
     expect(window.localStorage.length).toBe(0);
   });
@@ -336,8 +336,32 @@ describe("shiftTimes", () => {
 describe("usePunchOutbox", () => {
   const KEY = `pwa-kit.punches.${USER_ID}`;
 
+  it("keeps a queued punch when the app is closed and opened again, for the same person only (#3822)", async () => {
+    routeFetch({});
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const active = session();
+    const first = renderHook(() => usePunchOutbox(active, USER_ID));
+    await first.result.current?.enqueue({
+      token: "terminal-code",
+      accuracyMeters: 5,
+    });
+    first.unmount();
+
+    // A new load of the app: nothing in memory, only what is on the phone.
+    expect(window.sessionStorage.length).toBe(0);
+    const reopened = renderHook(() => usePunchOutbox(session(), USER_ID));
+    expect(reopened.result.current?.list()).toHaveLength(1);
+    // Never the session or access token.
+    const stored = window.localStorage.getItem(KEY) ?? "";
+    expect(stored).not.toContain("s".repeat(43));
+    expect(stored).not.toContain("access-token-one");
+    // Another person on the phone starts with nothing.
+    const other = renderHook(() => usePunchOutbox(session(), "someone-else"));
+    expect(other.result.current?.list()).toEqual([]);
+  });
+
   it("wipes queued punches when the session ends by itself", async () => {
-    window.sessionStorage.setItem(KEY, "[]");
+    window.localStorage.setItem(KEY, "[]");
     routeFetch({
       "POST /api/v1/auth/sessions/refresh": () => json(401, { detail: "no" }),
     });
@@ -354,19 +378,39 @@ describe("usePunchOutbox", () => {
         )
       )
     ).rejects.toThrow();
-    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("wipes a queue left by someone else on an earlier load, keeping this person's own", () => {
+    window.localStorage.setItem("pwa-kit.punches.old-user", "[]");
+    window.localStorage.setItem(KEY, "[]");
+    renderHook(() => usePunchOutbox(session(), USER_ID));
+    expect(window.localStorage.getItem("pwa-kit.punches.old-user")).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toBe("[]");
   });
 
   it("wipes the earlier person's punches when a different person signs in", () => {
     const active = session();
-    window.sessionStorage.setItem("pwa-kit.punches.old-user", "[]");
+    window.localStorage.setItem("pwa-kit.punches.old-user", "[]");
     const { rerender } = renderHook(
       ({ id }: { id: string }) => usePunchOutbox(active, id),
       { initialProps: { id: "old-user" } }
     );
     rerender({ id: USER_ID });
-    expect(
-      window.sessionStorage.getItem("pwa-kit.punches.old-user")
-    ).toBeNull();
+    expect(window.localStorage.getItem("pwa-kit.punches.old-user")).toBeNull();
+  });
+
+  it("does not wipe storage while rendering, only in an effect", () => {
+    const active = session();
+    window.localStorage.setItem("pwa-kit.punches.old-user", "[]");
+    const spy = vi.spyOn(Storage.prototype, "removeItem");
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string }) => usePunchOutbox(active, id),
+      { initialProps: { id: "old-user" } }
+    );
+    expect(spy).not.toHaveBeenCalled();
+    rerender({ id: USER_ID });
+    expect(result.current?.list()).toEqual([]);
+    spy.mockRestore();
   });
 });

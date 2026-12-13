@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope
+from src.auth.permissions import EMPLOYMENT_SPLIT_KEYS
 from src.auth.policy import _active_assignments
 from src.baseline.console_guard import TRUSTED
 from src.exceptions import AppException, AuthorizationError
@@ -231,7 +232,9 @@ async def _department_hr_admin(db: AsyncSession, department_id: str):
     """An administrator with hr.employment.manage for one department only."""
     admin = await make_user(db)
     await make_employee(db, user=admin, department_id=department_id)
-    role, _ = await make_role_with_permission(db, "hr.employment.manage")
+    role, _ = await make_role_with_permission(
+        db, "hr.employment.manage", *EMPLOYMENT_SPLIT_KEYS
+    )
     await assign_role(
         db,
         user=admin,
@@ -245,7 +248,9 @@ async def _department_hr_admin(db: AsyncSession, department_id: str):
 async def _organisation_wide_hr_admin(db: AsyncSession, department_id: str):
     admin = await make_user(db)
     await make_employee(db, user=admin, department_id=department_id)
-    role, _ = await make_role_with_permission(db, "hr.employment.manage")
+    role, _ = await make_role_with_permission(
+        db, "hr.employment.manage", *EMPLOYMENT_SPLIT_KEYS
+    )
     await assign_role(db, user=admin, role=role, scope=RoleAssignmentScope.ALL)
     return admin
 

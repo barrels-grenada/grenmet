@@ -1,65 +1,65 @@
-// The two sign-in calls (ADR-0061): the emailed code, then the emailed code and
-// the authenticator code together. Both use the app-scoped routes for `printix`.
+// The organiser's sign-in (ADR-0086): the PKCE round trip to auth.barrels.gd, then
+// one redeem. The emailed code and the authenticator code are asked for at
+// auth.barrels.gd, never here.
 
-import {
-  authAppEmailCodeStart,
-  authAppEmailCodeVerify,
-} from "@barrelsgd/api-client";
+import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { failed, type Outcome } from "@/organiser/errors";
+import { ORGANISER_PATH } from "@/organiser/routing";
 import type { OrganiserSession } from "@/organiser/session";
 import { parseLogin } from "@/organiser/session";
 
-/** The app's name in the sign-in routes (`/auth/apps/{app}/...`). */
-export const ORGANISER_APP = "printix";
+/** The app's key in the registry (`AppDefinition.key`; the retired name is `printix`). */
+export const ORGANISER_APP = "ticketing";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** Asks for a 6-digit code by email. The reply is the same for every address. */
-export async function requestEmailCode(
-  session: OrganiserSession,
-  email: string
-): Promise<Outcome<true>> {
-  session.prepare();
-  try {
-    await authAppEmailCodeStart({
-      path: { app: ORGANISER_APP },
-      body: { email },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    return { ok: true, value: true };
-  } catch (error) {
-    return failed(error, "organiser-sign-in");
-  }
+/** What the return from auth.barrels.gd gave back, checked by `readCallback`. */
+export interface SignInReturn {
+  readonly code: string;
+  readonly state: string;
+  readonly verifier: string;
 }
 
-export interface SignInCodes {
-  /** The 6-digit code from the email. */
-  readonly code: string;
-  readonly email: string;
-  /** The 6-digit code from the person's authenticator app. */
-  readonly totpCode: string;
+/** The return address: the organiser page, which the registry lists exactly. */
+export function returnAddress(): string {
+  return `${window.location.origin}${ORGANISER_PATH}`;
+}
+
+/** auth.barrels.gd's "you signed out" page for this app. */
+export function signedOutAddress(authUrl: string): string {
+  const url = new URL("/signed-out", authUrl);
+  url.searchParams.set("app", ORGANISER_APP);
+  url.searchParams.set("device", "1");
+  return url.toString();
 }
 
 /**
- * Checks both codes and, when they pass, stores the session on `session`. The
- * server checks the emailed code first, then the authenticator.
+ * Swaps the one-use code and the PKCE verifier for the organiser session and
+ * stores it on `session`. Called only after the address was cleaned.
  */
-export async function verifySignIn(
+export async function redeemSignIn(
   session: OrganiserSession,
-  codes: SignInCodes
+  origin: string,
+  authUrl: string,
+  result: SignInReturn
 ): Promise<Outcome<true>> {
-  session.prepare();
   try {
-    const { data } = await authAppEmailCodeVerify({
-      path: { app: ORGANISER_APP },
-      body: {
-        email: codes.email,
-        code: codes.code,
-        totp_code: codes.totpCode,
-      },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    const login = await redeemCode({
+      apiUrl: `${origin}/api/v1`,
+      code: result.code,
+      config: { app: ORGANISER_APP, authUrl, redirectUri: returnAddress() },
+      fetcher: (url, init) =>
+        fetch(
+          new Request(url, {
+            ...init,
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          })
+        ),
+      parse: parseLogin,
+      state: result.state,
+      verifier: result.verifier,
     });
-    session.adopt(parseLogin(data));
+    session.adopt(login);
     return { ok: true, value: true };
   } catch (error) {
     return failed(error, "organiser-sign-in");

@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import grants, role_bundles, service
 from src.organisations.dependencies import OrgContext
-from src.organisations.models import Membership, MembershipGrant, MembershipRole
+from src.organisations.models import Membership, MembershipRole
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 

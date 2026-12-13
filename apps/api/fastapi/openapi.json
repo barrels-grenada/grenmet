@@ -3573,7 +3573,7 @@
           "role-assignments"
         ],
         "summary": "List role assignments",
-        "description": "Return role assignments, optionally filtered by user_id (within active user.manage scope).",
+        "description": "Return role assignments, optionally filtered by user_id (within active user.roles.assign scope).",
         "operationId": "authGetRoleAssignments",
         "security": [
           {
@@ -3714,7 +3714,7 @@
           "role-assignments"
         ],
         "summary": "Get role assignment by ID",
-        "description": "Return a role assignment by ID (within active user.manage scope).",
+        "description": "Return a role assignment by ID (within active user.roles.assign scope).",
         "operationId": "authGetRoleAssignment",
         "security": [
           {
@@ -3791,7 +3791,7 @@
           "role-assignments"
         ],
         "summary": "Update role assignment",
-        "description": "Update a user-role assignment (within active user.manage scope).",
+        "description": "Update a user-role assignment (within active user.roles.assign scope).",
         "operationId": "authUpdateRoleAssignment",
         "security": [
           {
@@ -12782,7 +12782,7 @@
           "payments"
         ],
         "summary": "Save the business's own WiPay account",
-        "description": "Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts.",
+        "description": "Stores the business's WiPay account number, API key and webhook secret, encrypted. A blank secret keeps the stored one. 503 while the platform has no secret keys. Live payments need the owner's approval before a checkout starts. Needs a fresh \"Confirm it's you\" on the session (`POST /auth/users/me/confirm`, within AUTH_STEP_UP_MAX_AGE_MINUTES); 403 `recent_sign_in_required` otherwise.",
         "operationId": "paymentsSaveMerchantAccount",
         "security": [
           {
@@ -23949,7 +23949,7 @@
           "hr"
         ],
         "summary": "Create department",
-        "description": "Create a department. Requires user.manage permission.",
+        "description": "Create a department. Requires hr.departments.manage permission.",
         "operationId": "hrCreateDepartment",
         "security": [
           {
@@ -24026,7 +24026,7 @@
           "hr"
         ],
         "summary": "Rename department",
-        "description": "Update a department's name. Requires user.manage permission.",
+        "description": "Update a department's name. Requires hr.departments.manage permission.",
         "operationId": "hrUpdateDepartment",
         "security": [
           {
@@ -26219,7 +26219,7 @@
           "hr-rosters"
         ],
         "summary": "Publish roster period",
-        "description": "Transition a draft roster period to published. If the roster breaks a roster rule the request fails with 409 and the warnings; resend with rule_override_reason to publish anyway (recorded with the supervisor and the rules). Requires roster.manage permission.",
+        "description": "Transition a draft roster period to published. If the roster breaks a roster rule the request fails with 409 and the warnings; resend with rule_override_reason to publish anyway (recorded with the supervisor and the rules). Requires roster.period.publish permission.",
         "operationId": "hrPublishPeriod",
         "security": [
           {
@@ -26328,7 +26328,7 @@
           "hr-rosters"
         ],
         "summary": "Close roster period",
-        "description": "Close a published roster period. Requires roster.manage permission.",
+        "description": "Close a published roster period. Requires roster.period.close permission.",
         "operationId": "hrClosePeriod",
         "security": [
           {
@@ -36175,6 +36175,16 @@
               }
             }
           },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -36279,6 +36289,16 @@
               }
             }
           },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -36370,6 +36390,16 @@
           },
           "404": {
             "description": "Leave request not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Dates overlap another pending or approved request of the person (body code leave_overlap)",
             "content": {
               "application/json": {
                 "schema": {
@@ -60067,7 +60097,7 @@
           "eregister"
         ],
         "summary": "Correct a register observation",
-        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
         "operationId": "eregisterCorrectRegisterObservation",
         "security": [
           {
@@ -60139,7 +60169,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.observations.correct`",
             "content": {
               "application/json": {
                 "schema": {
@@ -60177,7 +60207,7 @@
           "eregister"
         ],
         "summary": "Email a register observation",
-        "description": "Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.send`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).",
+        "description": "Queues the SYNOP text and a decoded summary for every address in EREGISTER_OBS_RECIPIENTS through the email outbox. Requires `eregister.observations.email`. 409 when no recipients are configured or the observation was already emailed (send `resend: true` to repeat).",
         "operationId": "eregisterEmailRegisterObservation",
         "security": [
           {
@@ -60286,7 +60316,7 @@
           "eregister"
         ],
         "summary": "Queue a register observation for WIS2",
-        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.send`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
+        "description": "Writes the observation as a csv2bufr (Surface-RA-IV-100) CSV into the wis2box incoming drop through an ARQ job with retries. Requires `eregister.observations.publish`. Only observations accepted by their observer are published: 409 otherwise, unless WIS2BOX_* is configured. The station-hour publish gate (ADR-0032) must give the hour to the manual source: 409 when the schedule gives it to the automatic source, when another observation holds the hour, or when this one is already queued (WIS2 is never repeated; `resend` is ignored).",
         "operationId": "eregisterPublishRegisterObservation",
         "security": [
           {
@@ -60395,7 +60425,7 @@
           "eregister"
         ],
         "summary": "Accept a register observation",
-        "description": "Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. Audited.",
+        "description": "Moves a draft or qc_pending SYNOP to accepted after validation. The observer who keyed it may accept it alone; other register staff may too. Acceptance queues the WIS2 file and the email at once (a refused hand-off never undoes the acceptance; see the send history). Requires `eregister.observations.accept`. Audited.",
         "operationId": "eregisterAcceptRegisterObservation",
         "security": [
           {
@@ -60466,7 +60496,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -60504,7 +60534,7 @@
           "eregister"
         ],
         "summary": "Record a review of every reviewable SYNOP of one day",
-        "description": "Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.qc`.",
+        "description": "Marks every reviewable SYNOP of the station on one Grenada local day (UTC-4) that is not yet reviewed, as `reviewed` or `query` (a note is required for a query). Historical and accepted records are included; records you recorded yourself and records already reviewed are skipped and counted. When `seen` (id and `updated_at` as loaded) is sent, a record saved or added since is skipped and counted as `skipped_changed`, not marked. Problems in a record do not exclude it. It changes no state and never holds back sending; each mark is audited. Requires `eregister.days.review` (held by `eregister.qc` holders; the per-record review key does not allow it).",
         "operationId": "eregisterReviewRegisterDay",
         "requestBody": {
           "content": {
@@ -60556,7 +60586,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.qc`",
+            "description": "Missing `eregister.days.review`",
             "content": {
               "application/json": {
                 "schema": {
@@ -60582,7 +60612,7 @@
           "eregister"
         ],
         "summary": "Record a review of a register observation",
-        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "description": "Optional second look by register staff other than the observer: `reviewed` or `query` with a note (required for a query). Shown on the record and audited; it changes no state and never holds back WIS2 or email. Send the `updated_at` of the record you opened: if it was saved or decided since, the review is refused with 409 (changes within the same second are not detected). Allowed on draft, qc_pending and accepted observations; a new review replaces the previous one on the record (every one is audited). Requires `eregister.observations.review`.",
         "operationId": "eregisterReviewRegisterObservation",
         "security": [
           {
@@ -60654,7 +60684,7 @@
             }
           },
           "403": {
-            "description": "Not register staff, or the observer reviewing their own",
+            "description": "Missing `eregister.observations.review`, or the observer reviewing their own",
             "content": {
               "application/json": {
                 "schema": {
@@ -60692,7 +60722,7 @@
           "eregister"
         ],
         "summary": "Reject a register observation (QC)",
-        "description": "Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires register staff access. Audited.",
+        "description": "Moves a draft or qc_pending observation to rejected; a reason is required. Rejected observations are never sent or shown publicly. Rejecting a correction releases the held WIS2 file of the observation it replaced and puts that observation back to the state it had before the correction (for example `accepted`), live and correctable again. Requires `eregister.observations.reject`. Audited.",
         "operationId": "eregisterRejectRegisterObservation",
         "security": [
           {
@@ -60763,7 +60793,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -60801,7 +60831,7 @@
           "eregister"
         ],
         "summary": "Let a failed BUFR check be sent anyway (reviewer override)",
-        "description": "Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.qc`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.",
+        "description": "Records a reviewer override of a failed or mismatched BUFR check on the observation's current BUFR record: who, when and a required reason (10 to 500 characters after cleaning). With the override, WIS2 and email may send that record. It never changes the BUFR message or its validity, and a correction or a re-encoding of the record ends it. Requires `eregister.bufr.override`; the observer who recorded the observation, or any observation it corrects, is refused. 409 when the BUFR check passed, the observation is rejected or superseded, or it is not a SYNOP. Audited.",
         "operationId": "eregisterOverrideRegisterObservationBufr",
         "security": [
           {
@@ -60873,7 +60903,7 @@
             }
           },
           "403": {
-            "description": "Not an eRegister QC reviewer, or the observer of this observation or of an observation it corrects",
+            "description": "Missing `eregister.bufr.override`, or the observer of this observation or of an observation it corrects",
             "content": {
               "application/json": {
                 "schema": {
@@ -60911,7 +60941,7 @@
           "eregister"
         ],
         "summary": "Reopen an accepted or rejected observation",
-        "description": "Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires register staff access. Audited.",
+        "description": "Moves an accepted or rejected observation back to qc_pending (any review is cleared); a reason is required. 409 once the observation was queued or sent to WIS2. Requires `eregister.observations.reopen`. Audited.",
         "operationId": "eregisterReopenRegisterObservation",
         "security": [
           {
@@ -60982,7 +61012,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing the action's key (`eregister.observations.accept`, `.reject`, `.reopen` or `.review`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -61162,7 +61192,7 @@
           "eregister"
         ],
         "summary": "Add a station",
-        "description": "Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. A `manual` station needs an explicit, non-empty `manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity `eregister_station`). Requires `eregister.qc`.",
+        "description": "Adds a station. `wigos_id` must look like `0-20000-0-78958` and be unique. A `manual` station needs an explicit, non-empty `manual_hours_utc`; an `automatic` station has none. Recorded in the change history (entity `eregister_station`). Requires `eregister.stations.manage`.",
         "operationId": "eregisterAddStation",
         "security": [
           {
@@ -61207,7 +61237,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {
@@ -61324,7 +61354,7 @@
           "eregister"
         ],
         "summary": "Edit a station",
-        "description": "Changes the keys sent (`station_id` is fixed). An explicit null clears `name`. A `wigos_id` can be set once, while empty, and never changed or cleared. Station 78958 can only be renamed (422 otherwise). Switching to `manual` needs explicit hours; `automatic` has none. An inactive station is refused by the WIS2 publish gate. Recorded in the change history (entity `eregister_station`) with the fields before and after. Requires `eregister.qc`.",
+        "description": "Changes the keys sent (`station_id` is fixed). An explicit null clears `name`. A `wigos_id` can be set once, while empty, and never changed or cleared. Station 78958 can only be renamed (422 otherwise). Switching to `manual` needs explicit hours; `automatic` has none. An inactive station is refused by the WIS2 publish gate. Recorded in the change history (entity `eregister_station`) with the fields before and after. Requires `eregister.stations.manage`.",
         "operationId": "eregisterEditStation",
         "security": [
           {
@@ -61380,7 +61410,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {
@@ -61497,7 +61527,7 @@
           "eregister"
         ],
         "summary": "Set the station pressure amounts",
-        "description": "Replaces all four amounts; every key is required and an explicit null clears one. The change is recorded in the change history (entity `eregister_station_settings`) with the amounts before and after and the actor. Requires `eregister.qc`.",
+        "description": "Replaces all four amounts; every key is required and an explicit null clears one. The change is recorded in the change history (entity `eregister_station_settings`) with the amounts before and after and the actor. Requires `eregister.stations.manage`.",
         "operationId": "eregisterPutStationSettings",
         "security": [
           {
@@ -61560,7 +61590,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.stations.manage`",
             "content": {
               "application/json": {
                 "schema": {
@@ -67474,6 +67504,110 @@
               "type": "string",
               "format": "uuid",
               "title": "Problem Id"
+            }
+          },
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoLink"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/visits/{visit_id}/photos/{photo_id}/link": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Get a short-lived link to a visit photo",
+        "description": "Returns a signed link (5 minutes) to one photo of an area visit. Needs janitorial.visit_photos.open (not janitorial.shifts.manage) and the area's building in scope; it does not need membership of the contractor's organisation. Without the key 403; an unknown photo or a building out of scope is a 404. At most 120 a minute per account.",
+        "operationId": "janitorialVisitPhotoLink",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
             }
           },
           {
@@ -78121,7 +78255,7 @@
           "onboarding"
         ],
         "summary": "Issue a one-use sign-in setup link",
-        "description": "Manager with `user.manage` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.",
+        "description": "Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session issues a 24-hour one-use link. The person opens it and chooses a password; the administrator never sees the password. Replaces earlier sign-in links. Never verifies email, grants roles or app access. Refused for the caller's own account, for owners unless the caller is a superuser, and for inactive or ended-employment accounts. A reason is required unless the email is unverified or password setup is pending: 3 to 500 characters, or at least 10 when the email is verified. Confirming the link also signs the account out everywhere (sessions, Google links, remembered devices, API keys) but keeps its authenticator. A courtesy notice goes to the address on file. Only a superuser can set up privileged accounts. Rate limited per administrator and per account.",
         "operationId": "authIssueSignInSetup",
         "security": [
           {
@@ -78238,7 +78372,7 @@
           "onboarding"
         ],
         "summary": "Revoke a sign-in setup link",
-        "description": "Manager with `user.manage` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.",
+        "description": "Holder of `user.sign_in_setup.issue` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.",
         "operationId": "authRevokeSignInSetup",
         "security": [
           {
@@ -81309,6 +81443,16 @@
           },
           "503": {
             "description": "Sign-in method not available"
+          },
+          "410": {
+            "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -81414,6 +81558,16 @@
           },
           "503": {
             "description": "Sign-in method not available"
+          },
+          "410": {
+            "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -84173,7 +84327,7 @@
           "staff-setup"
         ],
         "summary": "Add a staff member in one step",
-        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.manage and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.accounts.create, user.roles.assign and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
         "operationId": "hrAddStaffMember",
         "requestBody": {
           "content": {
@@ -101802,18 +101956,6 @@
             ],
             "title": "Last Name"
           },
-          "turnstile_token": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2048
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Turnstile Token"
-          },
           "terms_version": {
             "anyOf": [
               {
@@ -101837,6 +101979,18 @@
               }
             ],
             "title": "Privacy Version"
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
           }
         },
         "type": "object",
@@ -103891,6 +104045,30 @@
               }
             ],
             "title": "Last Name"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
           }
         },
         "type": "object",
@@ -113678,6 +113856,13 @@
             "type": "array",
             "title": "Premium Features"
           },
+          "premium_features_available": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Premium Features Available"
+          },
           "quote": {
             "anyOf": [
               {
@@ -113696,7 +113881,8 @@
           "extra_login_monthly_minor",
           "premium_monthly_minor",
           "premium_messages_included",
-          "premium_features"
+          "premium_features",
+          "premium_features_available"
         ],
         "title": "BookingsPricing",
         "description": "The Bookings price list in XCD minor units, with an optional worked quote."
@@ -127271,6 +127457,17 @@
             ],
             "title": "Position"
           },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
           "department_name": {
             "type": "string",
             "title": "Department Name"
@@ -127315,6 +127512,13 @@
             },
             "type": "array",
             "title": "Leave Balances"
+          },
+          "leave_note_required_types": {
+            "items": {
+              "$ref": "#/components/schemas/LeaveType"
+            },
+            "type": "array",
+            "title": "Leave Note Required Types"
           }
         },
         "type": "object",
@@ -127322,7 +127526,8 @@
           "organisation_id",
           "status",
           "department_name",
-          "leave_balances"
+          "leave_balances",
+          "leave_note_required_types"
         ],
         "title": "HrMeEmploymentPublic",
         "description": "The caller's own live employment in one organisation.\n\nLeave balances are held per person, not per organisation. A person has at\nmost one employment record, so the balances are those of this employment.\nThey are returned only while the caller has live employment in the\nrequested organisation."
@@ -149473,6 +149678,22 @@
             ],
             "title": "Note",
             "description": "Required for a query; optional for reviewed."
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReviewDaySeen"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen",
+            "description": "The records and `updated_at` values the reviewer loaded for the day. When sent, a record missing from the list or saved since is skipped and counted in `skipped_changed`, never marked. Omit it to mark every unreviewed record (no stale-record guard)."
           }
         },
         "type": "object",
@@ -149499,6 +149720,12 @@
             "type": "integer",
             "title": "Skipped Already",
             "description": "Left alone: already reviewed (reviewed or query)."
+          },
+          "skipped_changed": {
+            "type": "integer",
+            "title": "Skipped Changed",
+            "description": "Left alone: saved or added after the reviewer loaded the day (only when `seen` was sent); open the day again to review them.",
+            "default": 0
           }
         },
         "type": "object",
@@ -149508,6 +149735,26 @@
           "skipped_already"
         ],
         "title": "ReviewDayResult"
+      },
+      "ReviewDaySeen": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "updated_at"
+        ],
+        "title": "ReviewDaySeen"
       },
       "ReviewInput": {
         "properties": {
@@ -151724,6 +151971,14 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "caller_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Caller Actions",
+            "description": "What the caller may do to this department's rosters: edit (roster.manage), publish (roster.period.publish) and close (roster.period.close), each held in the department. Combine with a period's allowed_actions; the write routes still check."
           }
         },
         "type": "object",

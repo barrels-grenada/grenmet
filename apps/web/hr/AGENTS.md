@@ -63,6 +63,13 @@ src/app/
   [orgSlug]/staff/page.tsx ← staff list for HR admins; Add staff form (grades read first; API decides access)
   [orgSlug]/staff/[userId]/page.tsx ← one staff record, read from that org's list (no per-person route)
   [orgSlug]/me/page.tsx    ← own employment and leave balances (slug checked first)
+  [orgSlug]/me/leave/page.tsx ← own leave requests (`GET /hr/leave-requests/me`), links to the form
+  [orgSlug]/me/leave/new/page.tsx ← request leave: department from `/hr/me/employment`, Server Action posts `POST /hr/leave-requests` (days blank = `/hr/leave/working-days`); signs with the saved signature version (`/hr/signature/me`, consent box; saving one is still in the portal) and optional co-approvers from the own department (`/hr/departments/{id}/members`, `roster.view`)
+  [orgSlug]/me/timesheets/page.tsx ← own timesheets (`GET /hr/timesheets/me`, no organisation filter; read only)
+  [orgSlug]/me/documents/page.tsx ← own documents (`GET /hr/documents?organisation_id=`); each Download link goes to `[documentId]/download/route.ts`, which asks `GET /hr/documents/{id}/download` with the session token and redirects to the short-lived storage link (404 for every refusal, never a standing link)
+  [orgSlug]/me/payslips/page.tsx ← own payslips (`GET /hr/payroll/me/payslips`, no organisation filter; needs a two-step-verified session, 403 explains that and shows no amounts); each PDF link goes to `[payslipId]/pdf/route.ts`, which streams `GET /hr/payroll/payslips/{id}/pdf` with the session token (private, no-store, nosniff; 404 for refusals, 429 passed through)
+  [orgSlug]/roster/page.tsx ← read-only roster (#3844): departments from `GET /hr/departments?organisation_id=`, periods `GET /hr/rosters/periods`, shifts `GET /hr/rosters/assignments?scope=department` as a person-by-day grid (`components/roster-grid.tsx`); `?department=&period=` are plain links. FastAPI applies SELF/DEPARTMENT/ALL scope and hides drafts from non-managers; a 403 on departments (no `roster.view`) shows the person's own shifts (`scope=me`) instead. Under the grid (#3845), Server Actions in `roster/actions.ts` re-read the slug, department and period from the person's own lists, then call `lib/hr-roster-edit.ts`: bulk shifts (`POST /hr/rosters/assignments/bulk`, `roster.manage`), publish (`roster.period.publish`) and close (`roster.period.close`), each its own key; each control shows only when the period's status allows it (`allowed_actions`) and the periods read's `caller_actions` (the caller's `roster.manage`, `roster.period.publish`, `roster.period.close` in that department, #3869) include it; the edit form also needs the shift list (`GET /hr/rosters/shifts?include_inactive=true`). A 409 `ROSTER_RULE_WARNINGS` lists the specific warnings (`AuthApiError.body.violations`, names from the department's people), keeps the picked people, days and shift (returned in the action state as `values`), then asks for a written reason and the form is sent again. Viewers see colleagues' Leave and Absent marks (owner, 13 Dec 2026)
+  [orgSlug]/advanced/page.tsx ← advanced settings, each linking to its portal screen (GAA_ADMIN_APP_URL; slice 8)
   signin/page.tsx          ← hand-off to auth; `sign_in=expired` says so
   auth/start|callback|logout
   api/health/route.ts
@@ -78,7 +85,7 @@ folders here.
 ## Not built yet
 
 - Add staff has no role choice: the role list route is superuser-only. It needs an org-zone roles read with its own key.
-- HR screens (roster, approvals, leave, timesheet, documents, setup) move here
+- The HR screens (roster, approvals, timesheet entry, document upload, setup) move here
   from gaa-admin in later slices.
 - Deployment: no Dockerfile, release-scope entry, Compose service, Traefik route
   or Cloudflare origin rule. These are owner-merge deploy changes.

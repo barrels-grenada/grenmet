@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   findBlockedPattern,
   missingReviewLines,
+  requiredCheckNames,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { PR_ONLY_CHECKS } from "../ci/promotion-checks.mjs";
 import { REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
@@ -46,7 +47,28 @@ const HIGH_RISK = "apps/api/fastapi/src/auth/service.py";
 const SKILL = ".claude/skills/land/SKILL.md";
 const OWNER_SCRIPT = "scripts/agents/land.mjs";
 
+const QUEUED_STILL = /^QUEUED: the PR is still in the merge queue/mu;
+const NOT_MERGED_OPEN = /^NOT MERGED: the PR state is OPEN/mu;
+const QUEUED_IN = /^QUEUED: the PR is in the merge queue/mu;
+const QUEUED_UNKNOWN = /^QUEUED-UNKNOWN:/mu;
+const STALE_HEAD = /^REFUSED: the PR head is a{40}, not the reviewed b{40}/mu;
+const FULL_HEAD = /full 40-character/u;
+const NOT_CONFIRMED_MERGED =
+  /^NOT CONFIRMED: the PR head is b{40} \(state MERGED\), not the reviewed a{40}/mu;
+const NOT_CONFIRMED_QUEUED = /NOT CONFIRMED: the PR head is b{40}/u;
+const STILL_QUEUED =
+  /the PR is still queued, remove it from the merge queue by hand/u;
+const REVIEWED_HINT = /land\.mjs 7 --head <reviewed sha>/u;
+const QUEUE_UNREADABLE = /the merge queue could not be read, check by hand/u;
 const READY = /^READY$/mu;
+const DISABLED_OK = /auto-merge was disabled/u;
+const ARMED =
+  /^REFUSED: the PR is armed for auto-merge but not in the merge queue/mu;
+const ARMED_NOT_MERGED = /^NOT MERGED: the PR is armed for auto-merge/mu;
+const NOT_DISABLED = /auto-merge is STILL armed/u;
+const ARMED_READ_ONLY = /^ARMED: .*Run with --merge to disarm/mu;
+const UNREADABLE_NOT_MERGED =
+  /^NOT MERGED: GitHub could not say whether the PR is queued/mu;
 const MERGED = /^MERGED 2026-12-05T18:00:00Z$/mu;
 const REFUSED = /^REFUSED: --merge only merges a READY pull request/mu;
 const WAIT_RUNNING = /^WAIT: 1 check\(s\) still running: Build Web Apps$/mu;
@@ -64,13 +86,12 @@ const BLOCKED_DRAFT = /BLOCKED: the PR is a draft/u;
 const BLOCKED_LABEL = /^BLOCKED: no risk:\* label/mu;
 const BLOCKED_FILES = /changed-file list is unavailable/u;
 const BLOCKED_STATE = /^BLOCKED: GitHub reports merge state BLOCKED/mu;
-const BLOCKED_MERGED = /^BLOCKED: already merged/mu;
 const BLOCKED_REPO =
   /^BLOCKED: the merge hook refuses: .*only marcus100\/grenmet/mu;
 const OWNER_MERGE = /^OWNER-MERGE: scripts\/agents\/land\.mjs$/mu;
 const ALSO_FAILING = /^Also: {5}1 failing check/mu;
 const MERGE_FAILED = /^MERGE FAILED: head changed$/mu;
-const NOT_MERGED = /^NOT MERGED: the PR state is OPEN/mu;
+const NOT_MERGED = NOT_MERGED_OPEN;
 const HIDDEN_CHARACTER = /[\u200b-\u200f\u061c]/u;
 const SECRET = /do-not-print-this-body-text/u;
 const USAGE = /Usage: node scripts\/agents\/land\.mjs/u;
@@ -80,6 +101,7 @@ const OWNER_LIST = /const OWNER_ONLY_PATHS = \[\n([\s\S]*?)\n\];/u;
 const SAFETY_LIST = /const SAFETY_PATHS = \[\n([\s\S]*?)\n\];/u;
 const PATTERN_LINE = /^\s*\/(.+)\/([a-z]*),$/u;
 const HEAD_ROW = /^Head: {5}a{40}$/mu;
+const STALE_ROW = /stale: Trivy/u;
 const CHECKS_ROW = /^Checks: {3}2 pass \(2 total\)$/mu;
 const RISK_ROW = /^Risk: {5}label risk:standard/mu;
 const PENDING_ROW = /^ {10}pending: Build Web Apps$/mu;
@@ -145,6 +167,14 @@ function pull(overrides = {}) {
   };
 }
 
+const passRun = (name, id) => ({
+  conclusion: "success",
+  id,
+  name,
+  started_at: "2026-12-13T10:00:00Z",
+  status: "completed",
+});
+
 /**
  * A fake `gh`: answers the reads land makes from one scenario, records every
  * call, and flips the PR to MERGED when the merge command runs.
@@ -161,9 +191,22 @@ function fakeGh({
   timeline = [],
   runs,
   timelineFails = false,
+  queue,
+  armed = false,
+  disableFails = false,
+  stuckArmed = false,
+  alreadyQueued = false,
+  graphqlFails = false,
+  graphqlFailsAlways = false,
+  mergedHead,
+  queuedHead,
+  headChecks,
+  liveRequired,
+  updatedAts,
+  armedBefore = false,
 } = {}) {
   const calls = [];
-  const state = { merged: false, views: 0 };
+  const state = { enqueued: false, merged: false, polls: 0, views: 0 };
   const entries = (files ?? []).map((file) =>
     typeof file === "string" ? { filename: file, status: "modified" } : file
   );
@@ -179,10 +222,46 @@ function fakeGh({
   const gh = (args) => {
     calls.push(args);
     const [group, action] = args;
+    if (
+      group === "pr" &&
+      action === "view" &&
+      args.some((arg) => arg.startsWith("autoMergeRequest"))
+    )
+      return ok({
+        updatedAt:
+          updatedAts?.length > 1
+            ? updatedAts.shift()
+            : (updatedAts?.[0] ?? "2026-12-13T09:00:00Z"),
+        autoMergeRequest:
+          !state.disarmed &&
+          (armedBefore || armed || (state.enqueued && queue?.armed))
+            ? { enabledAt: MERGED_AT }
+            : null,
+      });
     if (group === "pr" && action === "view") {
       state.views++;
+      if (
+        state.enqueued &&
+        args.some((arg) => arg.startsWith("state,mergedAt"))
+      ) {
+        state.polls++;
+        if (state.polls > queue.polls && !queue.forever)
+          return ok({
+            ...pr,
+            ...(mergedHead ? { headRefOid: mergedHead } : {}),
+            mergedAt: MERGED_AT,
+            state: "MERGED",
+          });
+      }
       if (state.merged)
-        return ok({ ...pr, mergedAt: MERGED_AT, state: "MERGED" });
+        return ok({
+          ...pr,
+          ...(mergedHead ? { headRefOid: mergedHead } : {}),
+          mergedAt: MERGED_AT,
+          state: "MERGED",
+        });
+      if (state.enqueued && queuedHead)
+        return ok({ ...pr, headRefOid: queuedHead });
       return ok(state.views >= 2 && secondView ? { ...pr, ...secondView } : pr);
     }
     if (group === "pr" && action === "checks")
@@ -193,11 +272,55 @@ function fakeGh({
             stdout: "",
           }
         : ok(checks);
+    if (
+      group === "pr" &&
+      action === "merge" &&
+      args.includes("--disable-auto")
+    ) {
+      if (!(stuckArmed || disableFails)) state.disarmed = true;
+      return disableFails ? { status: 1, stderr: "403\n", stdout: "" } : ok("");
+    }
     if (group === "pr" && action === "merge") {
       if (mergeFails)
         return { status: 1, stderr: "head changed\n", stdout: "" };
-      state.merged = !mergeIgnored;
+      if (queue) state.enqueued = true;
+      else state.merged = !mergeIgnored;
       return ok("");
+    }
+    if (group === "api" && action === "graphql") {
+      if (graphqlFailsAlways || (graphqlFails && state.enqueued))
+        return { status: 1, stderr: "502", stdout: "" };
+      state.graphqlCalls = (state.graphqlCalls ?? 0) + 1;
+      const late = queue?.appearsAfter ?? 0;
+      const queued =
+        alreadyQueued ||
+        (state.enqueued &&
+          !queue.armed &&
+          !queue.dropped &&
+          state.graphqlCalls > late);
+      return ok({
+        data: {
+          resource: {
+            autoMergeRequest:
+              !state.disarmed && (armed || (state.enqueued && queue?.armed))
+                ? { enabledAt: MERGED_AT }
+                : null,
+            isInMergeQueue: queued,
+          },
+        },
+      });
+    }
+    if (group === "api" && action.includes("/rules/branches/dev")) {
+      if (liveRequired === null)
+        return { status: 1, stderr: "502", stdout: "" };
+      return ok((liveRequired ?? requiredCheckNames()).join("\n"));
+    }
+    if (group === "api" && action.includes("/check-runs")) {
+      // The required checks by name on the head: all passing unless a test says.
+      const runs =
+        (typeof headChecks === "function" ? headChecks(state) : headChecks) ??
+        requiredCheckNames().map((name, id) => passRun(name, id + 1));
+      return ok(runs.map((run) => JSON.stringify(run)).join("\n"));
     }
     if (group === "api" && action.includes("/timeline"))
       return timelineFails
@@ -269,9 +392,15 @@ function land(argv, scenario = {}) {
     wait: () => waits.push(1),
   });
   const merges = calls.filter(
-    ([group, action]) => group === "pr" && action === "merge"
+    ([group, action, ...rest]) =>
+      group === "pr" && action === "merge" && !rest.includes("--disable-auto")
+  );
+  const disables = calls.filter(
+    ([group, action, ...rest]) =>
+      group === "pr" && action === "merge" && rest.includes("--disable-auto")
   );
   return {
+    disables,
     calls,
     cleanups,
     exitCode,
@@ -324,6 +453,57 @@ test("WAIT: checks still running, and --merge refuses", () => {
   assert.equal(merge.exitCode, EXIT.WAIT);
   assert.match(merge.text, REFUSED);
   assert.deepEqual(merge.merges, []);
+});
+
+test("READY: a non-required check queued for over 45 minutes is STALE, not WAIT (#3508)", () => {
+  const NOW = Date.parse("2026-12-11T12:00:00Z");
+  const queued = (startedAt) => ({
+    ...check("Trivy", "pending"),
+    startedAt,
+  });
+  const old = summariseChecks([...GREEN, queued("2026-12-11T04:22:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(old.pending, []);
+  assert.deepEqual(old.stale, ["Trivy"]);
+  const fresh = summariseChecks([...GREEN, queued("2026-12-11T11:50:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(fresh.pending, ["Trivy"]);
+  // GitHub's zero start date (a queued run) is never stale.
+  const zero = summariseChecks([...GREEN, queued("0001-01-01T00:00:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(zero.pending, ["Trivy"]);
+  assert.deepEqual(zero.stale, []);
+  // A required check never goes stale, however long it has run.
+  const required = summariseChecks(
+    [
+      check("CI Success", "pass"),
+      {
+        ...check("Build Web Apps", "pending"),
+        startedAt: "2026-12-11T04:22:00Z",
+      },
+    ],
+    { now: NOW }
+  );
+  assert.deepEqual(required.pending, ["Build Web Apps"]);
+  // Unknown required list: nothing is judged stale.
+  const unknown = summariseChecks([queued("2026-12-11T04:22:00Z")], {
+    now: NOW,
+    required: null,
+  });
+  assert.deepEqual(unknown.pending, ["Trivy"]);
+});
+
+test("READY: evaluate does not wait on a long-queued non-required check", () => {
+  const stuck = {
+    ...check("Trivy", "pending"),
+    startedAt: "2020-01-01T00:00:00Z",
+  };
+  const { exitCode, text } = land(["7"], { checks: [...GREEN, stuck] });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, STALE_ROW);
 });
 
 test("WAIT: no checks have reported yet", () => {
@@ -386,7 +566,6 @@ test("BLOCKED: conflicts, draft, missing risk label, unknown files, merge state"
     [{ pr: pull({ labels: [] }) }, BLOCKED_LABEL],
     [{ files: null }, BLOCKED_FILES],
     [{ pr: pull({ mergeStateStatus: "BLOCKED" }) }, BLOCKED_STATE],
-    [{ pr: pull({ mergedAt: MERGED_AT, state: "MERGED" }) }, BLOCKED_MERGED],
   ];
   for (const [scenario, expected] of cases) {
     const { exitCode, text, merges } = land(["7", "--merge"], scenario);
@@ -467,6 +646,26 @@ test("--merge on READY merges alone, pinned to the head, and confirms", () => {
   assert.ok(!calls.flat().includes("--admin"));
 });
 
+test("--merge refuses while a required check has not passed on the head, and merges nothing", () => {
+  const [first, ...rest] = requiredCheckNames();
+  const pending = {
+    ...passRun(first, 1),
+    conclusion: null,
+    status: "in_progress",
+  };
+  const others = rest.map((name, id) => passRun(name, id + 2));
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    headChecks: [pending, ...others],
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /required checks have not passed/u);
+  assert.match(text, new RegExp(`${first} \\(pending\\)`, "u"));
+  assert.deepEqual(merges, []);
+  const missing = land(["7", "--merge"], { headChecks: others });
+  assert.equal(missing.exitCode, EXIT.BLOCKED);
+  assert.match(missing.text, /\(not started\)/u);
+});
+
 test("--merge cleans the merged worktree only after MERGED, and a throw keeps the exit", () => {
   const done = land(["7", "--merge"]);
   assert.deepEqual(done.cleanups, [7]);
@@ -483,6 +682,104 @@ test("--merge reports a failed or unconfirmed merge with its own exit code", () 
   const ignored = land(["7", "--merge"], { mergeIgnored: true });
   assert.equal(ignored.exitCode, EXIT.MERGE_UNCONFIRMED);
   assert.match(ignored.text, NOT_MERGED);
+});
+
+test("--merge in a merge queue waits for the queue and prints MERGED", () => {
+  const { exitCode, text, waits } = land(["7", "--merge"], {
+    queue: { polls: 3 },
+  });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, MERGED);
+  assert.equal(waits.length, 3);
+});
+
+test("--merge reports QUEUED (exit 4) while the queue still holds the PR", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    queue: { forever: true, polls: 0 },
+  });
+  assert.equal(exitCode, EXIT.WAIT);
+  assert.match(text, QUEUED_STILL);
+});
+
+test("--merge reports a PR the queue dropped as not merged", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    queue: { dropped: true, polls: 99 },
+  });
+  assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(text, NOT_MERGED_OPEN);
+});
+
+test("an already merged PR reports MERGED and runs no merge command", () => {
+  for (const argv of [["7"], ["7", "--merge"]]) {
+    const { exitCode, text, merges } = land(argv, {
+      pr: pull({ mergedAt: MERGED_AT, state: "MERGED" }),
+    });
+    assert.equal(exitCode, EXIT.READY);
+    assert.match(text, MERGED);
+    assert.deepEqual(merges, []);
+  }
+});
+
+test("a queued PR reports QUEUED and --merge never re-issues the merge", () => {
+  for (const argv of [["7"], ["7", "--merge"]]) {
+    const { exitCode, text, merges } = land(argv, { alreadyQueued: true });
+    assert.equal(exitCode, EXIT.WAIT);
+    assert.match(text, QUEUED_IN);
+    assert.deepEqual(merges, []);
+  }
+});
+
+test("a merged or queued head that is not the reviewed head is never reported as landed", () => {
+  const stale = land(["7", "--head", OLD], { alreadyQueued: true });
+  assert.equal(stale.exitCode, EXIT.BLOCKED);
+  assert.match(stale.text, STALE_HEAD);
+  const same = land(["7", "--head", HEAD], { alreadyQueued: true });
+  assert.equal(same.exitCode, EXIT.WAIT);
+  assert.match(same.text, QUEUED_IN);
+  assert.throws(() => land(["7", "--head", "abc"]), FULL_HEAD);
+  const other = land(["7", "--merge"], { mergedHead: OLD });
+  assert.equal(other.exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(other.text, NOT_CONFIRMED_MERGED);
+  const queued = land(["7", "--merge"], {
+    queue: { polls: 3 },
+    mergedHead: OLD,
+  });
+  assert.equal(queued.exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(queued.text, NOT_CONFIRMED_QUEUED);
+  // A push to a queued PR: say it is still queued, never only "disabled".
+  const pushed = land(["7", "--merge"], {
+    queue: { forever: true, polls: 3 },
+    queuedHead: OLD,
+  });
+  assert.equal(pushed.exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(pushed.text, STILL_QUEUED);
+  const unreadable = land(["7", "--merge"], {
+    graphqlFails: true,
+    queue: { forever: true, polls: 3 },
+    queuedHead: OLD,
+  });
+  assert.equal(unreadable.exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(unreadable.text, QUEUE_UNREADABLE);
+  assert.match(land(["7"], { alreadyQueued: true }).text, REVIEWED_HINT);
+});
+
+test("a queue entry that appears late is found within the grace polls", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    queue: { appearsAfter: 3, polls: 6 },
+  });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, MERGED);
+});
+
+test("--merge with an unreadable queue state does not issue the merge", () => {
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    graphqlFailsAlways: true,
+  });
+  assert.equal(exitCode, EXIT.WAIT);
+  assert.match(text, QUEUED_UNKNOWN);
+  assert.deepEqual(merges, []);
+  const plain = land(["7"], { graphqlFailsAlways: true });
+  assert.equal(plain.exitCode, EXIT.READY);
 });
 
 test("--merge runs the review gate for the head and refuses when it fails", () => {
@@ -1065,6 +1362,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     ".husky/pre-commit",
     "package.json",
     "scripts/guardrails/risk-tier.mjs",
+    "infra/backups/age-recipients.txt",
     "scripts/verification/receipt.mjs",
     ".claude/skills/land/SKILL.md",
     ".agents/rules/ultracite.mdc",
@@ -1125,4 +1423,138 @@ test("run as a command: bad arguments exit 2 with the usage line", () => {
   const result = spawnSync("node", [SCRIPT, "--merge"], { encoding: "utf8" });
   assert.equal(result.status, EXIT.USAGE);
   assert.match(result.stderr, USAGE);
+});
+
+test("--merge refuses a PR armed but not queued and disarms it, verified", () => {
+  const { exitCode, text, merges, disables } = land(["7", "--merge"], {
+    armed: true,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, ARMED);
+  assert.match(text, DISABLED_OK);
+  assert.deepEqual(merges, []);
+  assert.equal(disables.length, 1);
+});
+
+test("a plain run never disarms: it reports ARMED and exits non-zero", () => {
+  const { exitCode, text, merges, disables } = land(["7"], { armed: true });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, ARMED_READ_ONLY);
+  assert.deepEqual(merges, []);
+  assert.deepEqual(disables, []);
+});
+
+test("a disable that did not take effect fails loudly (re-read still armed)", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    armed: true,
+    stuckArmed: true,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, NOT_DISABLED);
+});
+
+test("an unreadable queue state after the merge command disarms and is NOT MERGED", () => {
+  const { exitCode, text, disables } = land(["7", "--merge"], {
+    graphqlFails: true,
+    queue: { polls: 99, forever: true },
+  });
+  assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(text, UNREADABLE_NOT_MERGED);
+  assert.equal(disables.length, 1);
+});
+
+test("an armed PR whose auto-merge cannot be disabled says so", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    armed: true,
+    disableFails: true,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, NOT_DISABLED);
+});
+
+test("a merge command that only armed auto-merge is disarmed, never left armed", () => {
+  const { exitCode, text, disables } = land(["7", "--merge"], {
+    queue: { armed: true, polls: 99 },
+  });
+  assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(text, ARMED_NOT_MERGED);
+  assert.equal(disables.length, 1);
+});
+
+const NEW_RUN = (name, id, done) => ({
+  ...passRun(name, id),
+  started_at: "2026-12-13T10:31:00Z",
+  ...(done ? {} : { conclusion: null, status: "in_progress" }),
+});
+
+test("--merge waits for the run a body edit re-triggered, then re-checks before merging", () => {
+  const names = requiredCheckNames();
+  let reads = 0;
+  const { exitCode, text, merges, waits } = land(["7", "--merge"], {
+    // The PR was edited at 10:30, after the green runs started at 10:00; the
+    // new run is not there yet, then pending, then green.
+    updatedAts: ["2026-12-13T10:30:00Z"],
+    headChecks: () => {
+      reads++;
+      const old = names.map((name, id) => passRun(name, id + 1));
+      if (reads <= 2) return old;
+      const [first, ...rest] = old;
+      return [first, ...rest, NEW_RUN(names[0], 99, reads > 4)];
+    },
+  });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, MERGED);
+  assert.ok(waits.length >= 2, "waited for the edit's run");
+  assert.equal(merges.length, 1);
+});
+
+test("--merge refuses when the re-triggered run fails, and merges nothing", () => {
+  const names = requiredCheckNames();
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    updatedAts: ["2026-12-13T10:30:00Z"],
+    headChecks: () => [
+      ...names.map((name, id) => passRun(name, id + 1)),
+      { ...NEW_RUN(names[0], 99, true), conclusion: "failure" },
+    ],
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /\(failed\)/u);
+  assert.deepEqual(merges, []);
+});
+
+test("--merge refuses and disarms a PR that is already armed for auto-merge", () => {
+  const { exitCode, text, merges, calls } = land(["7", "--merge"], {
+    armedBefore: true,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /armed for auto-merge/u);
+  assert.deepEqual(merges, []);
+  assert.ok(calls.some((call) => call.includes("--disable-auto")));
+});
+
+test("--merge also requires checks that only GitHub's live rule lists", () => {
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    liveRequired: [...requiredCheckNames(), "Brand New Gate"],
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /Brand New Gate \(not started\)/u);
+  assert.deepEqual(merges, []);
+});
+
+test("--merge refuses when the live required checks cannot be read", () => {
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    liveRequired: null,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /could not be read from GitHub/u);
+  assert.deepEqual(merges, []);
+});
+
+test("--merge waits the whole grace for an edit's run, then relies on the final re-check when none comes", () => {
+  const { exitCode, merges, waits } = land(["7", "--merge"], {
+    updatedAts: ["2026-12-13T10:30:00Z"],
+  });
+  assert.equal(exitCode, EXIT.READY);
+  assert.equal(waits.length, 8, "eight polls of grace, no longer");
+  assert.equal(merges.length, 1);
 });

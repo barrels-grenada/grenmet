@@ -18,6 +18,7 @@ import type {
   HrSubmitLeaveRequestStatus401,
   HrSubmitLeaveRequestStatus403,
   HrSubmitLeaveRequestStatus404,
+  HrSubmitLeaveRequestStatus409,
   HrSubmitLeaveRequestStatus422,
 } from "../models/HrSubmitLeaveRequest.js";
 
@@ -37,6 +38,7 @@ export function hrSubmitLeaveRequestMutationOptions<TContext = unknown>(
       | HrSubmitLeaveRequestStatus401
       | HrSubmitLeaveRequestStatus403
       | HrSubmitLeaveRequestStatus404
+      | HrSubmitLeaveRequestStatus409
       | HrSubmitLeaveRequestStatus422
     >,
     HrSubmitLeaveRequestOptions,
@@ -68,6 +70,7 @@ export function useHrSubmitLeaveRequest<TContext>(
         | HrSubmitLeaveRequestStatus401
         | HrSubmitLeaveRequestStatus403
         | HrSubmitLeaveRequestStatus404
+        | HrSubmitLeaveRequestStatus409
         | HrSubmitLeaveRequestStatus422
       >,
       HrSubmitLeaveRequestOptions,
@@ -92,6 +95,7 @@ export function useHrSubmitLeaveRequest<TContext>(
       | HrSubmitLeaveRequestStatus401
       | HrSubmitLeaveRequestStatus403
       | HrSubmitLeaveRequestStatus404
+      | HrSubmitLeaveRequestStatus409
       | HrSubmitLeaveRequestStatus422
     >,
     HrSubmitLeaveRequestOptions,
@@ -105,6 +109,7 @@ export function useHrSubmitLeaveRequest<TContext>(
       | HrSubmitLeaveRequestStatus401
       | HrSubmitLeaveRequestStatus403
       | HrSubmitLeaveRequestStatus404
+      | HrSubmitLeaveRequestStatus409
       | HrSubmitLeaveRequestStatus422
     >,
     HrSubmitLeaveRequestOptions,
@@ -123,6 +128,7 @@ export function useHrSubmitLeaveRequest<TContext>(
       | HrSubmitLeaveRequestStatus401
       | HrSubmitLeaveRequestStatus403
       | HrSubmitLeaveRequestStatus404
+      | HrSubmitLeaveRequestStatus409
       | HrSubmitLeaveRequestStatus422
     >,
     HrSubmitLeaveRequestOptions,

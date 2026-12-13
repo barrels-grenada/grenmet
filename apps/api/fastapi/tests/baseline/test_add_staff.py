@@ -8,7 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.models import AuditEntry
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import create_access_token
 from src.baseline import service
@@ -31,7 +31,8 @@ DEPT = "dept_add_staff"
 GRADE = "GRADE_ADD_STAFF"
 ALL_KEYS = (
     "hr.employment.manage",
-    "user.manage",
+    "user.accounts.create",
+    "user.roles.assign",
     "hr.setup.manage",
     "hr.staff.approve_registration",
 )
@@ -239,12 +240,14 @@ async def test_superuser_grants_a_role_to_a_verified_account_and_audits(
     )
     assert assigned is not None
     audit = await db_async.scalar(
-        select(SetupAudit).where(
-            SetupAudit.subject_id == target.id, SetupAudit.action == "staff.added"
+        select(AuditEntry).where(
+            AuditEntry.entity_type == "setup",
+            AuditEntry.entity_id == str(target.id),
+            AuditEntry.record_type == "staff.added",
         )
     )
     assert audit is not None
-    assert audit.actor_id == superuser.id
+    assert audit.actor_user_id == superuser.id
 
     again = await async_client.post(
         URL,
@@ -703,12 +706,14 @@ async def test_restoring_staff_access_is_recorded_in_the_setup_audit(
 
     audit = (
         await db_async.scalars(
-            select(SetupAudit).where(
-                SetupAudit.subject_id == person.id, SetupAudit.action == "staff.added"
+            select(AuditEntry).where(
+                AuditEntry.entity_type == "setup",
+                AuditEntry.entity_id == str(person.id),
+                AuditEntry.record_type == "staff.added",
             )
         )
     ).one()
-    assert audit.details["staff_access_restored"] is True
+    assert audit.changes[0]["new"]["staff_access_restored"] is True
 
 
 @pytest.mark.asyncio

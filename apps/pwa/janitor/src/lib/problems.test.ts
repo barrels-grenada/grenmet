@@ -43,6 +43,17 @@ describe("problemOf", () => {
     expect(problemOf(httpError(403), "t")).toEqual({ kind: "forbidden" });
   });
 
+  it("maps a refused sign-in redeem by its status alone", () => {
+    const refused = (status: number) =>
+      Object.assign(named("RedeemError"), { status });
+    expect(problemOf(refused(400), "t")).toEqual({ kind: "sign-in-expired" });
+    expect(problemOf(refused(403), "t")).toEqual({ kind: "forbidden" });
+    expect(problemOf(refused(429), "t")).toEqual({
+      kind: "rate-limited",
+      retryAfterSeconds: 60,
+    });
+  });
+
   it("tells a missing authenticator code apart from a wrong emailed code", () => {
     const needed = httpError(400, undefined, {
       detail: "Two-factor authentication code required or invalid",
@@ -109,6 +120,7 @@ describe("problemMessage", () => {
     const kinds: Problem[] = [
       { kind: "rate-limited", retryAfterSeconds: 5 },
       { kind: "wrong-code" },
+      { kind: "sign-in-expired" },
       { kind: "forbidden" },
       { kind: "session-ended" },
       { kind: "no-signal" },

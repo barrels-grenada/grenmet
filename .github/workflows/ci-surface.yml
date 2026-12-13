@@ -36,7 +36,7 @@ jobs:
         # Same tag and digest as surface/docker-compose.yml (a guardrail test
         # keeps them equal): PostgreSQL 17, TimescaleDB, PostGIS and tablefunc,
         # which SURFACE's migrations need.
-        image: timescale/timescaledb-ha:pg17.11-ts2.31.0@sha256:3f0b3f6bdf4912878444a36e6113a18346309583c4d1a61d81a0c511342a1afd
+        image: timescale/timescaledb-ha:pg17.11-ts2.31.0@sha256:13da447e61af81b7c37eefcd320a0146c86f3f0e363994258bfdc18dafa35d09
         credentials:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -55,7 +55,7 @@ jobs:
 
     steps:
       - name: Check out SURFACE
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The image needs surface/ only; skip the rest of the monorepo.
           sparse-checkout: surface

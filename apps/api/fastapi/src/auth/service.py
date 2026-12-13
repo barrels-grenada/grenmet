@@ -8,7 +8,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
-from src.auth import account_notices, breached_passwords, dob, placeholders, usernames
+from src.auth import (
+    account_notices,
+    breached_passwords,
+    dob,
+    placeholders,
+    profile_completed,
+    usernames,
+)
 from src.auth.account_deletion import AccountDeletion
 from src.auth.account_security import (
     has_usable_password,
@@ -30,6 +37,7 @@ from src.auth.audit_events import PASSWORD_CHANGED, record_auth_event
 from src.auth.config import auth_settings
 from src.auth.eligibility import (
     has_effective_permission,
+    holds_user_admin_key,
     is_eligible_for_app,
     is_staff_eligible,
     request_staff_access,
@@ -146,6 +154,7 @@ __all__ = [
     "get_users",
     "get_users_by_ids",
     "has_effective_permission",
+    "holds_user_admin_key",
     "is_eligible_for_app",
     "is_session_active",
     "is_staff_eligible",
@@ -628,6 +637,9 @@ async def update_account_profile(
     fields = profile_in.model_fields_set
     before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
     address_before = _address_of(user)
+    was_complete = profile_completed.is_complete(
+        user, name_given=not name_is_placeholder(user)
+    )
     if "date_of_birth" in fields:
         # Checked first: a refusal saves nothing else from this request.
         await dob.apply_own(session=session, user=user, new=profile_in.date_of_birth)
@@ -663,6 +675,11 @@ async def update_account_profile(
         after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
     )
     await _audit_address_change(session, user, before=address_before)
+    if not was_complete and profile_completed.is_complete(
+        user, name_given=not name_is_placeholder(user)
+    ):
+        # Once per account while the outbox keeps the row, no values (#3796).
+        await profile_completed.publish(session, user)
     session.add(user)
     await session.commit()
     await session.refresh(user)

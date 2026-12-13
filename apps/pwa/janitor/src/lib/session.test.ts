@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  browserLocalStorage,
   browserSessionStorage,
   type EndReason,
+  FRESH_SIGN_IN_KEY,
   JanitorSession,
   parseLogin,
   SESSION_STORAGE_KEY,
@@ -46,7 +48,7 @@ afterEach(() => {
 });
 
 describe("JanitorSession storage", () => {
-  it("keeps the session token in sessionStorage and the person in memory only", () => {
+  it("keeps the session token in the injected storage and the person in memory only", () => {
     const storage = fakeStorage();
     const session = sessionWith(storage);
 
@@ -69,7 +71,8 @@ describe("JanitorSession storage", () => {
     expect(sessionWith(null).hasSession()).toBe(false);
   });
 
-  it("uses this tab's sessionStorage in the browser", () => {
+  it("uses localStorage for the session and sessionStorage for the sign-in attempt", () => {
+    expect(browserLocalStorage()).toBe(window.localStorage);
     expect(browserSessionStorage()).toBe(window.sessionStorage);
   });
 });
@@ -165,6 +168,8 @@ describe("JanitorSession refresh", () => {
     expect(session.person()).toBeNull();
     expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
     expect(reasons).toEqual(["expired"]);
+    // A server-ended session asks for a fresh sign-in next time (#3630).
+    expect(storage.map.get(FRESH_SIGN_IN_KEY)).toBe("1");
   });
 
   it("keeps the session when there is no signal, then ends it as dropped", async () => {
@@ -181,6 +186,8 @@ describe("JanitorSession refresh", () => {
     routeFetch({ [REFRESH]: () => json(401, {}) });
     await expect(session.refresh(null)).rejects.toThrow();
     expect(reasons).toEqual(["dropped"]);
+    // Dropped sessions also force a fresh sign-in (#3630).
+    expect(storage.map.get(FRESH_SIGN_IN_KEY)).toBe("1");
   });
 });
 
@@ -196,6 +203,130 @@ describe("JanitorSession sign-out", () => {
     expect(countCalls(spy, LOGOUT)).toBe(1);
     expect(session.hasSession()).toBe(false);
     expect(session.person()).toBeNull();
-    expect(storage.map.size).toBe(0);
+    // Only the not-a-secret flag stays: the next sign-in asks for a fresh credential.
+    expect([...storage.map.keys()]).toEqual([FRESH_SIGN_IN_KEY]);
+    expect(session.needsFreshCredential()).toBe(true);
+  });
+
+  it("clears the fresh-credential flag once a sign-in is adopted", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "one" })));
+    routeFetch({ [LOGOUT]: () => json(200, {}) });
+    await session.signOut();
+    expect(session.needsFreshCredential()).toBe(true);
+
+    session.adopt(parseLogin(loginBody({ sessionToken: "two" })));
+    expect(session.needsFreshCredential()).toBe(false);
+  });
+
+  it("does not ask for a fresh credential on a first sign-in", () => {
+    expect(sessionWith(fakeStorage()).needsFreshCredential()).toBe(false);
+  });
+});
+
+describe("JanitorSession with two instances on one phone", () => {
+  it("refreshes with the token another instance stored, not its own stale copy", async () => {
+    const storage = fakeStorage();
+    const first = sessionWith(storage);
+    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    // The second instance (another tab) rotated the token.
+    storage.map.set(SESSION_STORAGE_KEY, "s-2");
+    const sent: string[] = [];
+    routeFetch({
+      [REFRESH]: async (request) => {
+        sent.push(
+          ((await request.json()) as { session_token: string }).session_token
+        );
+        return json(200, loginBody({ sessionToken: "s-3" }));
+      },
+    });
+
+    await first.refresh(null);
+
+    expect(sent).toEqual(["s-2"]);
+    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-3");
+  });
+
+  it("adopts a new token on a storage event, and ends when another instance signed out", () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const reasons: EndReason[] = [];
+    session.onEnded((reason) => reasons.push(reason));
+    const stop = session.watchStorage(window);
+
+    storage.map.set(SESSION_STORAGE_KEY, "s-2");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
+    );
+    expect(session.hasSession()).toBe(true);
+    expect(reasons).toEqual([]);
+
+    storage.map.delete(SESSION_STORAGE_KEY);
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
+    );
+    expect(session.hasSession()).toBe(false);
+    expect(reasons).toEqual(["expired"]);
+    stop();
+  });
+
+  it("ignores storage events for other keys and after it stops watching", () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const stop = session.watchStorage(window);
+    storage.map.delete(SESSION_STORAGE_KEY);
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "something-else" })
+    );
+    expect(session.hasSession()).toBe(true);
+    stop();
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
+    );
+    expect(session.hasSession()).toBe(true);
+  });
+});
+
+describe("JanitorSession after another instance signed out", () => {
+  it("does not refresh a session whose stored token was removed", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    storage.map.delete(SESSION_STORAGE_KEY);
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+    });
+
+    await expect(session.refresh(null)).rejects.toThrow();
+
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(false);
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+});
+
+describe("JanitorSession with storage that refuses a write", () => {
+  it("does not treat a missing stored token as another tab's sign-out after a sign-out and a refused write", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    routeFetch({ [LOGOUT]: () => json(200, {}) });
+    await session.signOut();
+    // The next sign-in cannot be stored (quota or a refusing browser).
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-2" })));
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-3" })),
+    });
+
+    await session.refresh(null);
+
+    expect(countCalls(spy, REFRESH)).toBe(1);
+    expect(session.hasSession()).toBe(true);
   });
 });

@@ -16,10 +16,13 @@ Extends:
 - [ADR-0069](0069-case-engine.md): the case engine.
 
 The operations log, incidents, cases, janitorial and transport backends are
-built. Since this record (checked 11 Dec 2026): the aviation met module
+built. Since this record (checked 12 Dec 2026): the aviation met module
 (`src/aviationmet`, aerodrome and wind-shear warnings, API only), typed
-integration events (`src/integration_events.py`, #2886) and the Janitor app
-scaffold (`apps/pwa/janitor`, Today and Me tabs). The Operations Center and the
+integration events (`src/integration_events.py`, #2886; aviation met publishes
+`aviationmet.*` events), the ops picture read model (`src/opspicture`,
+`GET /opspicture/org/picture`, API only, #2887; fed by aviation met warnings,
+ops log entries and incidents) and the Janitor app scaffold
+(`apps/pwa/janitor`, Today and Me tabs). The Operations Center front end and the
 Bus app do not exist yet. The build order is at the end.
 
 ### Amendment (7 Dec 2026)
@@ -175,7 +178,8 @@ On 7 Dec 2026 the repository had:
    - SIGMETs from Piarco are received and shown, never written.
 6. **Weather reaches operations as events.**
    - Every issue, amendment and cancellation is a typed event declared in the
-     module manifest (ADR-0078), for example `met.aerodrome_warning.issued`. The
+     module manifest (ADR-0078), for example `aviationmet.aerodrome_warning_issued`
+     (the plain `met.*` topics were removed on 10 Dec 2026). The
      outbox carries it.
    - The ops picture shows a banner and writes an ops log entry.
    - Department apps push the warning to the roles it names.

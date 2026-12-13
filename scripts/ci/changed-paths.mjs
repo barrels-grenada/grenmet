@@ -9,8 +9,11 @@ export function changedPaths(
   git = (args) =>
     execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
 ) {
-  let base = event.before;
-  const head = event.pull_request?.head?.sha ?? event.after;
+  // A merge group (merge queue) carries its own base and head: the queued PRs
+  // on top of dev. It is read like a dev push of those commits.
+  let base = event.merge_group?.base_sha ?? event.before;
+  const head =
+    event.merge_group?.head_sha ?? event.pull_request?.head?.sha ?? event.after;
   if (event.pull_request)
     base = git(["merge-base", event.pull_request.base.sha, head]).trim();
   if (!(base && head) || zeroSha.test(base))

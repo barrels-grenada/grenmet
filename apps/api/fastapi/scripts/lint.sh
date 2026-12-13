@@ -43,7 +43,7 @@ echo ""
 
 # Linting
 echo "🔎 Linting with ruff..."
-if "${UV_RUN[@]}" ruff check src scripts; then
+if "${UV_RUN[@]}" ruff check src scripts tests; then
     echo "✅ Linting passed"
 else
     echo "❌ Linting failed"
@@ -53,7 +53,7 @@ echo ""
 
 # Format checking
 echo "🎨 Checking code formatting..."
-if "${UV_RUN[@]}" ruff format src scripts --check; then
+if "${UV_RUN[@]}" ruff format src scripts tests --check; then
     echo "✅ Format checking passed"
 else
     echo "❌ Format checking failed - run ./scripts/format.sh"

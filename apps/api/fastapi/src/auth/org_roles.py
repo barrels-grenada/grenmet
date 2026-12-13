@@ -23,7 +23,7 @@ async def _grantor_sources(
     """One key set per source the actor could grant from in ``organisation_id``.
 
     The same checks ``assignments.delegation_authority`` makes for a grant: an
-    organisation-wide assignment holding ``user.manage``, not itself delegated, with
+    organisation-wide assignment holding ``user.roles.assign``, not itself delegated, with
     the actor in live employment in that organisation. Sources are kept apart, so a
     role is listed only when one source covers all of its keys.
     """
@@ -50,7 +50,7 @@ async def _grantor_sources(
         ):
             continue
         held = permission_keys(role)
-        if "user.manage" in held:
+        if "user.roles.assign" in held:
             sources.append(held)
     return sources
 

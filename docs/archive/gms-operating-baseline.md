@@ -180,26 +180,16 @@ The repository relationship trace is complete for this documentation step. A rea
 
 ## WMO Caribbean CAP workshop source
 
-Reviewed the [WMO event page](https://wmo.int/events/common-alerting-protocol-caribbean-dominica-saint-lucia-grenada) on 2026-09-10. It records the Grenada workshop on 3–4 February 2025, hosted by GMS/GAA within CMO/WMO-supported training funded through CREWS Caribbean 2.0. The page lists Grenada's concept note, agenda and Day 1/Day 2 presentations. It does not provide a linked Grenada report.
+The WMO's [event page](https://wmo.int/events/common-alerting-protocol-caribbean-dominica-saint-lucia-grenada) records the Grenada CAP workshop of 3–4 February 2025, hosted within CMO/WMO-supported training funded through CREWS Caribbean 2.0. Planning consequence: review the training materials for existing national decisions, procedures, exercises and implementation work before inventing replacements. Training participation alone does not establish an approved national profile, issuing-authority register, complete hazard catalogue or production acceptance. Keep the 2025 workshop evidence distinct from the February 2026 regional drafts and the user's forthcoming schema.
 
-| Grenada material | Retrieval status |
-| --- | --- |
-| [Concept note](https://wmoomm.sharepoint.com/:b:/s/wmocpdb/ETJ8Vk93W69Ct9v01CWJMDQB87xRfye69GwYI8G_S85I4g?e=HGVwaj) | Browser fetch failed; direct header request returned SharePoint HTML, not inspected document content. |
-| [Agenda](https://wmoomm.sharepoint.com/:b:/s/wmocpdb/EduISnhoNRBFkM5j59_e3IABQrAel4RugbLnlnBhA-V_9w?e=RWUCYP) | Browser fetch failed; contents unreviewed. |
-| [Day 1 presentations](https://wmoomm.sharepoint.com/:f:/s/wmocpdb/EriPdG460w5PsRDUEQ9eUwABGhlShOBdhXMPMc3UrcjQ9A?e=LOCE5m) | Folder fetch failed; files not enumerated or reviewed. |
-| [Day 2 presentations](https://wmoomm.sharepoint.com/:f:/s/wmocpdb/EvGsPWcgWZ5NvRseFxMFngwBby2CyTD1Ok5qbhvwRW2vMw?e=mPXHhO) | Folder fetch failed; files not enumerated or reviewed. |
+## Source correspondence and METLAB assessment
 
-Planning consequence: review the training materials for existing national decisions, procedures, exercises and implementation work before inventing replacements. Training participation alone does not establish an approved national profile, issuing-authority register, complete hazard catalogue or production acceptance. Keep the 2025 workshop evidence distinct from the February 2026 regional drafts and the user's forthcoming schema. Unavailable links do not block independent catalogue and lifecycle analysis.
+Correspondence and vendor mail threads reviewed in September 2026 are client-internal and are not reproduced in this repository (they are kept privately by the owner). Planning consequences only:
 
-## Email evidence and METLAB assessment
-
-Reviewed Gmail context on 2026-09-10. These are source-reported facts and draft guidance, not operational acceptance or procurement decisions. Preserve this dated summary if a message later becomes unavailable; its disappearance must not change a service rule automatically. Original attachment bytes have not been archived in the repository. Private contact details and mail headers are omitted.
-
-| Source | Review status | Planning consequence |
-| --- | --- | --- |
-| Draft Caribbean-Adapted CAP Guidance (private mail thread, kept by the owner), forwarded 2026-09-10; original correspondence 2026-02-20; attachment `Caribbean CAP Guidance_V0 (2).pdf` | Email body and attachment text preview reviewed. Connector marked extraction incomplete; full PDF/visual verification remains pending. The material is explicitly draft. | Candidate operational guidance for urgency, severity, certainty, coordination and a five-level trigger framework. It is not a nationally approved all-hazards catalogue or the user's forthcoming schema. |
-| Caribbean Context CAP-Ready Phrase Examples of Disaster Impacts (private mail thread, kept by the owner), forwarded 2026-09-10; original correspondence 2026-02-20; DOCX of the same title | Full connector text extraction reviewed (five rendered pages). Email explicitly calls the document a draft intended to help develop pre-approved phrases. | Build a reviewed phrase-library proposal with source/version, hazard, severity, impact, action, applicability and approval status. Received examples are not already approved phrases or automatic issue rules. |
-| METLAB correspondence: August 3 (private mail thread, kept by the owner), forwarded 2026-09-10; thread includes January, May, August and September 2026 messages | Plain-text thread reviewed. User also confirms METLAB exists in the office and its practical use is unclear. January's referenced upgrade attachment was not present in this forwarded message. | Evaluate existing METLAB capabilities before duplicating acquisition, flight briefing or transmission. Do not assume offered upgrades were installed or will remain in the final architecture. |
+- Regional draft CAP guidance and a draft set of CAP-ready impact phrases exist. Both are drafts, not nationally approved catalogues or automatic issue rules. Build a reviewed phrase-library proposal with source/version, hazard, severity, impact, action, applicability and approval status.
+- The office runs a METLAB briefing system whose practical use is unclear. Evaluate its capabilities before duplicating acquisition, flight briefing or transmission, and do not assume offered upgrades were installed or will remain in the final architecture.
+- Message prefix and framing details for any replacement transmission route still need to be supplied by the receiver. Examples from another country are not a Grenada configuration. Do not drop files into a live sending directory.
+- Warranty and support status are unverified; do not infer present support or renewal cost.
 
 ### CAP guidance decisions that remain open
 
@@ -209,29 +199,19 @@ The draft discourages `Unknown`, while the [OASIS CAP 1.2 specification](https:/
 
 The phrase draft covers heavy rain, tropical-storm/hurricane winds, surge/coastal flooding, rough seas, heat, low rainfall/drought, bushfire, lightning and fog/haze. It also distinguishes cascading hazards and primary/secondary impacts. This is useful weather/impact vocabulary, not an exhaustive national event-code list. Review causal groupings, local applicability and health/emergency instructions before reuse; do not encode every association as a causal or threshold rule. Model observed impacts separately from possible forecast impacts.
 
-### What the METLAB email establishes
-
-- Vendor correspondence identifies observer and forecaster workstations (`sr1` and `sr2`) and reports both accessible/current with data on 2026-09-01. These are workstations, not evidence of two automatic weather stations. Their present status and relationship to planned model/GEONETCast equipment remain unverified.
-- An August message describes BriefNet flight documentation as working. This is dated vendor evidence, not a local acceptance test.
-- September correspondence reports an existing VFIDS process sending hourly TGPY heartbeat messages to NOAA's NWSTG gateway and suggests using it for observation bulletins.
-- The reported incoming directory is `/db.run/receive_proc/vfids`; outgoing messages are reported under `/db.run/vfids`. These are vendor-described paths on office equipment, not paths to write in this workspace.
-- The vendor explicitly says the required message prefix/framing details still need to be supplied. Examples from Aruba are not a Grenada configuration or proof that GMS METAR/SPECI/SYNOP/TAF or IWXXM delivery is accepted. Do not copy sample framing or drop files into a live sending directory.
-- January correspondence offers newer SIGWX IWXXM viewing, additional WIFS model data, wave guidance and later system/data-collection upgrades. Installation, licensing, support, storage/bandwidth suitability and current availability are unverified. Consuming IWXXM SIGWX is distinct from generating and transmitting GMS TAF/METAR IWXXM.
-- The thread reports an expired one-year software warranty in January. Confirm current support arrangements; do not infer present support or renewal cost from that historical statement.
-
 ### Recommended METLAB discovery sequence
 
-1. Inventory each workstation's role, installed METLAB/BriefNet version, operating system, storage, current data feeds, recent data times, network access, support and backup arrangements. Use read-only inspection; keep accepted operations running.
-2. Conduct a guided walkthrough of one familiar task: open current guidance, select the appropriate forecast/valid time and prepare a flight briefing. Record which steps already work and which require configuration or training.
-3. Inspect VFIDS status/logs and existing heartbeat history without submitting any message. Obtain the vendor's actual framing, bulletin-header, pickup, retry, acknowledgement and supported-format documentation.
-4. Agree a vendor/receiver-coordinated test for each intended product and verify the exact downstream report and timestamp. Distinguish a heartbeat, local queue pickup, gateway acceptance and availability in ADDS or the agreed destination. Preserve manual EDIS until the replacement route is accepted; avoid duplicate operational submissions.
-5. Compare the accepted METLAB functions with our planned notebooks, own WIS2 platform and IWXXM work. Decide what to retain, integrate or replace based on measured value, interfaces, rights and support costs. METLAB is neither a presumed replacement for the national CAP platform nor an assumed mandatory long-term dependency.
+1. Inventory each workstation's role, installed software version, operating system, storage, current data feeds, recent data times, network access, support and backup arrangements. Use read-only inspection; keep accepted operations running.
+2. Conduct a guided walkthrough of one familiar task and record which steps already work and which require configuration or training.
+3. Inspect existing transmission status and logs without submitting any message. Obtain the vendor's framing, bulletin-header, pickup, retry, acknowledgement and supported-format documentation.
+4. Agree a vendor/receiver-coordinated test for each intended product and verify the exact downstream report and timestamp. Preserve manual EDIS until the replacement route is accepted; avoid duplicate operational submissions.
+5. Compare the accepted METLAB functions with our planned notebooks, own WIS2 platform and IWXXM work. Decide what to retain, integrate or replace based on measured value, interfaces, rights and support costs.
 
-This assessment is a next-step checklist, not authorization to access office equipment, transmit test reports, contact the vendor, purchase support or change configurations. No emails were sent, moved or deleted during review. Missing documents do not prevent continuing the national CAP catalogue and source/phrase mapping work.
+This assessment is a next-step checklist, not authorization to access office equipment, transmit test reports, contact the vendor, purchase support or change configurations.
 
 ## Infrastructure and data continuity
 
-Use DigitalOcean until an AWS account is available. AWS remains the intended destination. No procurement, provisioning, deployment or configuration migration is established by this conversation. The supplied AWS and wider operating budget allocations (figures kept privately by the owner) are planning figures, not a verified DigitalOcean bill or updated quotation.
+Use DigitalOcean until an AWS account is available. AWS remains the intended destination. No procurement, provisioning, deployment or configuration migration is established by this conversation. Budget figures are client-internal, are not recorded here and are not a verified DigitalOcean bill or quotation.
 
 Preserve staging and production boundaries for the proposed Kenton, web/core and weather-operations groups. Kenton's reported requirement is Ubuntu LTS, at least 16 GB RAM, 512 GB storage, public IP and SSH. Application details and reduced staging sizing need confirmation. Do not provision from this baseline. Repository membership does not establish GMS ownership of other applications.
 

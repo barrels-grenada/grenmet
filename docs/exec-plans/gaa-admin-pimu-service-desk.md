@@ -26,18 +26,15 @@ confirmation before their dependent implementation begins.
 
 ## Evidence and source limitations
 
-### PIMU memorandum
+### PIMU scope
 
-The supplied image (kept privately by the owner, not in the repository) contains an all-employee memorandum
-dated 11 September 2026 from the GAA Human Resources Director.
-It renames the Stores Department to the **Procurement and Inventory Management
-Unit (PIMU)**, effective immediately. All departments must use the new name in
-correspondence, forms, records, and other relevant documentation.
-
-Its seven stated responsibilities are:
+The client renamed its Stores Department to the **Procurement and Inventory
+Management Unit (PIMU)** in September 2026. The source announcements are
+client-internal and are not kept in this repository. The unit's responsibilities,
+as the client stated them, are:
 
 1. Procurement: coordinate purchasing under approved procedures.
-2. Inventory management: receive, store, issue, and maintain accurate stock records.
+2. Inventory management: receive, store, issue and maintain accurate stock records.
 3. Customs clearance: coordinate brokerage and clearance of imported goods.
 4. Vendor management: manage suppliers and follow up orders and deliveries.
 5. Invoice verification: verify and reconcile invoices for financial processing.
@@ -45,28 +42,22 @@ Its seven stated responsibilities are:
 7. Compliance and audit support: retain documentation, follow procurement and
    customs requirements, and support audits.
 
-The HR announcement email (kept privately by the owner)
-corroborates the name, immediate effect, and documentation requirements. The memo
-does not establish spending thresholds, approver assignments, approval stages,
-stock valuation rules, or service-level targets. Do not infer those policies.
+The announcement does not establish spending thresholds, approver assignments,
+approval stages, stock valuation rules, or service-level targets. Do not infer
+those policies.
 
-### Existing requisition example
+### Existing requisition workflow
 
-A forwarded requisition thread (kept privately by the owner)
-provides a real example of the current workflow:
-
-| Date | Recorded event |
-| --- | --- |
-| 8 September 2026 | MET submitted a service-desk ticket for maintenance supplies and protective equipment, with quantities and specifications. |
-| 9 September 2026 | Quotations were updated, followed by ticket acknowledgement. |
-| 10 September 2026 | A purchase order was reported as created. |
+A real requisition seen in September 2026 (evidence kept privately by the owner,
+not in this repository) shows the current workflow: a department submits a
+service-desk ticket with line items and specifications, quotations are revised,
+the ticket is acknowledged and a purchase-order reference is reported.
 
 This demonstrates line items, quotation revisions, acknowledgement, conversation
 history, and a purchase-order reference. It does **not** establish approval,
-receipt, issue, invoice settlement, or delivery completion. The quotation PDFs
-were linked from an internal osTicket host; their contents were not read or
-archived. Email evidence is contextual input, not an imported production record.
-The private mail threads require access and are not a durable migration archive.
+receipt, issue, invoice settlement, or delivery completion. Email evidence is
+contextual input, not an imported production record, and is not a durable
+migration archive.
 
 ### osTicket research
 
@@ -194,7 +185,7 @@ Do not infer authority from job grade or import old privileges automatically.
 Inspect the installed osTicket version, departments, topics, custom fields,
 status definitions, queues, mailbox routing, plugins, and attachment storage.
 Obtain a source snapshot and assess data volumes and identity mappings.
-Confirm request approval rules and service ownership with GAA.
+Confirm request approval rules and service ownership with the client.
 
 Deliver a field mapping, permission matrix, state diagrams, migration inventory,
 and representative interface designs. Unresolved policy blocks only its dependent
@@ -230,7 +221,7 @@ multiple locations, and opening balances before enabling those behaviours.
 
 Acceptance: ordering does not increase stock; receipt and issue quantities are
 independently traceable; simultaneous issues cannot violate the agreed stock
-policy; quotation history remains available. Use the SDR202601170 email scenario
+policy; quotation history remains available. Use a representative requisition scenario
 to check that PO creation alone never marks goods delivered or issued.
 
 ### 3. Remaining PIMU responsibilities

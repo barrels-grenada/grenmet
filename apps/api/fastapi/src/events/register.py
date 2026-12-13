@@ -75,7 +75,11 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "events.ops.refunds",
-            "Staff: refund and cancel orders for any organiser's event (needs two-step sign-in)",
+            "Staff: refund orders for any organiser's event, including the refund of an order cancel (with events.ops.cancel) or of an event cancel with paid online sales (with events.ops.listings) (needs two-step sign-in)",
+        ),
+        PermissionDef(
+            "events.ops.cancel",
+            "Staff: cancel orders for any organiser's event; a cancel that refunds money also needs events.ops.refunds (needs two-step sign-in)",
         ),
         PermissionDef(
             "events.ops.settlement",
@@ -119,13 +123,13 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "events.refunds.issue",
-            "Record manual refunds of outlet tickets (cancelling an order is events.orders.cancel)",
+            "Record manual refunds of outlet tickets and refund online orders, including the refund of an order cancel (cancelling an order is events.orders.cancel)",
             binding="organisation",
             entitlement="events",
         ),
         PermissionDef(
             "events.orders.cancel",
-            "Cancel the organisation's ticket orders",
+            "Cancel the organisation's ticket orders; a cancel that refunds money also needs events.refunds.issue",
             binding="organisation",
             entitlement="events",
         ),

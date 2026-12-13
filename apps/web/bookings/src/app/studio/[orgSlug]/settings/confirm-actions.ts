@@ -80,7 +80,11 @@ function field(formData: FormData, name: string): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-/** Check the proof; the API stamps this session for ten minutes. */
+/**
+ * Check the proof. The API stamps this session for its own window
+ * (`AUTH_STEP_UP_MAX_AGE_MINUTES`) and answers when it ends as `expires_at`;
+ * nothing here assumes a length.
+ */
 export async function confirmItsYouAction(
   formData: FormData
 ): Promise<ConfirmResult> {

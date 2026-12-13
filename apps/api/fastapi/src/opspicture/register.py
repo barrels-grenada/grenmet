@@ -3,7 +3,7 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef
+from src.domain_manifest import Domain, EventConsumer, Mount, PermissionDef, WorkerJob
 
 #: The aviationmet events the picture follows (``src.aviationmet.register``).
 _STEPS = ("issued", "cancelled", "expired", "amended")
@@ -34,6 +34,10 @@ DOMAIN = Domain(
             for event in _INCIDENT_EVENTS
         ),
         EventConsumer(_OPSLOG_ENTRY_POSTED, "src.opspicture.handlers:on_opslog_entry"),
+    ),
+    jobs=(
+        # Catch-up replay of stored events and 48-hour pruning (#2887 slice 4).
+        WorkerJob("src.opspicture.jobs:maintain_opspicture", cron={"minute": {25}}),
     ),
     permissions=(
         PermissionDef(

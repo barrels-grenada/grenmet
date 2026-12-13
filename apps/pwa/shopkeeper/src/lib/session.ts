@@ -2,11 +2,14 @@
 // Printix organiser does it: docs/adr/0060).
 //
 // - The access token lives in memory only and is renewed before it ends.
-// - The session token lives in this tab's sessionStorage under one key, so a
-//   reload keeps the person signed in and closing the tab ends it.
+// - The session token lives in localStorage under one key (ADR-0086, owner
+//   decision 11 Dec 2026: not tab-close), so a reload or a restart of the
+//   home-screen app keeps the person signed in. The server ends it at its
+//   limits (Shop Keeper: 24 hours at most, 4 idle, #3630), and every
+//   refresh replaces it.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
-// - Nothing goes in localStorage, IndexedDB, a cache or a URL.
+// - Nothing else goes in localStorage, and nothing in IndexedDB, a cache or a URL.
 
 import {
   authLogoutSession,
@@ -17,11 +20,19 @@ import {
 } from "@barrelsgd/api-client";
 import { invalidResponse, isHttpError, sessionEnded } from "@/lib/problems";
 import { reportError } from "@/lib/report-error";
+import { clearSaleAttempts } from "@/lib/sale-attempt";
 
-/** The only sessionStorage key for the session token. */
+/** The only localStorage key for the session token. */
 export const SESSION_STORAGE_KEY = "shopkeeper.session";
-/** The business the person chose in this tab. An id, never a secret. */
+/** The business the person chose on this phone. An id, never a secret. */
 export const BUSINESS_STORAGE_KEY = "shopkeeper.business";
+
+/**
+ * Set by Sign out, cleared by the next sign-in (ADR-0086): while it is set the
+ * round trip asks auth.barrels.gd for a fresh credential (`prompt=login`), so the
+ * next person on a shared phone cannot continue as the last. Not a secret.
+ */
+export const FRESH_SIGN_IN_KEY = "shopkeeper.fresh-sign-in";
 
 /** Renew this long before the access token ends. */
 const RENEW_MARGIN_MS = 60_000;
@@ -31,11 +42,26 @@ const LOGOUT_TIMEOUT_MS = 10_000;
 /** The part of Web Storage the session needs; tests pass a Map-backed fake. */
 export interface SessionStorageLike {
   getItem: (key: string) => string | null;
+  /** Optional: only the sign-out sweep of stored sales needs to list keys. */
+  key?: (index: number) => string | null;
+  readonly length?: number;
   removeItem: (key: string) => void;
   setItem: (key: string, value: string) => void;
 }
 
-/** This tab's sessionStorage, or null where the browser blocks it. */
+/** This browser's localStorage, or null where it blocks it. */
+export function browserLocalStorage(): SessionStorageLike | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * This tab's sessionStorage, or null where it blocks it. Holds the sign-in
+ * attempt for the round trip and the sale in flight, never the session token.
+ */
 export function browserSessionStorage(): SessionStorageLike | null {
   try {
     return typeof window === "undefined" ? null : window.sessionStorage;
@@ -73,6 +99,8 @@ export class ShopSession {
   private access: AccessToken | null = null;
   private email: string | null = null;
   private user: string | null = null;
+  /** True once the session token was written to storage (or read from it). */
+  private persisted = false;
   private pending: Promise<void> | null = null;
   /** Set when a refresh answer was lost; cleared on a good answer or sign-out. */
   private refreshMayBeLost = false;
@@ -88,6 +116,7 @@ export class ShopSession {
     this.storage = options.storage;
     this.now = options.now ?? Date.now;
     this.token = this.readStoredToken();
+    this.persisted = this.token !== null;
   }
 
   /** Whether this tab holds a session token (possibly from before a reload). */
@@ -121,18 +150,63 @@ export class ShopSession {
     };
   }
 
-  /** The business id this tab last chose, if any. */
-  chosenBusiness(): string | null {
+  /**
+   * Follows the token another instance of the app writes (a second tab, or the
+   * installed app beside the browser): localStorage is shared, and each refresh
+   * replaces the token, so using a stale copy would look like a replay and end
+   * the session. A new token is adopted; a removed one means the other instance
+   * signed out or was refused, so this one ends too. Returns the stop function.
+   */
+  watchStorage(target: {
+    addEventListener: (
+      type: "storage",
+      listener: (e: StorageEvent) => void
+    ) => void;
+    removeEventListener: (
+      type: "storage",
+      listener: (e: StorageEvent) => void
+    ) => void;
+  }): () => void {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== SESSION_STORAGE_KEY) {
+        return;
+      }
+      const stored = this.readStoredToken();
+      if (stored === this.token) {
+        return;
+      }
+      if (stored === null) {
+        this.end(this.epoch);
+        return;
+      }
+      this.token = stored;
+      this.persisted = true;
+    };
+    target.addEventListener("storage", onStorage);
+    return () => target.removeEventListener("storage", onStorage);
+  }
+
+  /** Whether the next sign-in must show a fresh credential (set by Sign out). */
+  needsFreshCredential(): boolean {
     try {
-      return this.storage?.getItem(BUSINESS_STORAGE_KEY) ?? null;
+      return this.storage?.getItem(FRESH_SIGN_IN_KEY) === "1";
     } catch {
-      return null;
+      return false;
     }
   }
 
   /** The signed-in person's id, known once a sign-in or refresh answered. */
   userId(): string | null {
     return this.user;
+  }
+
+  /** The business id this phone last chose, if any. */
+  chosenBusiness(): string | null {
+    try {
+      return this.storage?.getItem(BUSINESS_STORAGE_KEY) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   chooseBusiness(organisationId: string): void {
@@ -143,7 +217,7 @@ export class ShopSession {
     }
   }
 
-  /** Stores a sign-in: the session token in sessionStorage, the rest in memory. */
+  /** Stores a sign-in: the session token in localStorage, the rest in memory. */
   adopt(login: SessionLoginResponse): void {
     this.token = login.session_token;
     this.access = {
@@ -154,7 +228,9 @@ export class ShopSession {
     this.user = login.user.id;
     this.refreshMayBeLost = false;
     try {
+      this.storage?.removeItem(FRESH_SIGN_IN_KEY);
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
+      this.persisted = this.storage !== null;
     } catch (error) {
       // The session still works in memory; only a reload would lose it.
       reportError(error, "shopkeeper-storage");
@@ -189,19 +265,37 @@ export class ShopSession {
     }
   }
 
-  /** Signs out: revokes the session on the server, then clears this tab even if that fails. */
+  /**
+   * Signs out: revokes the session on the server, then clears this tab even if
+   * that fails. It runs inside the refresh lock and revokes the token read from
+   * storage under that lock, so a refresh in another instance finishes first and
+   * its new token is the one revoked, not the old one it replaced (#3780).
+   */
   async signOut(): Promise<void> {
     this.prepare();
-    const token = this.token;
     this.epoch += 1;
     try {
-      if (token !== null) {
-        await requestLogout(token);
-      }
+      await withRefreshLock(async () => {
+        const token = this.readStoredToken() ?? this.token;
+        // Out of storage first: a refresh in another instance that was waiting
+        // for the lock then finds it empty and ends, and one that answers later
+        // is revoked (it only adopts a token that is still stored).
+        this.removeStoredToken();
+        if (token !== null) {
+          await requestLogout(token);
+        }
+      });
     } catch (error) {
       reportError(error, "shopkeeper-sign-out");
     } finally {
       this.clear();
+      // A shared phone keeps nothing of the last person's sale (#3778).
+      clearSaleAttempts(this.storage);
+      try {
+        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+      } catch (error) {
+        reportError(error, "shopkeeper-storage");
+      }
     }
   }
 
@@ -234,7 +328,23 @@ export class ShopSession {
 
   private async renew(): Promise<void> {
     this.prepare();
+    // One refresh at a time across every instance on this phone (Web Locks),
+    // and the newest stored token each time, never a copy another instance has
+    // already replaced.
+    await withRefreshLock(() => this.renewWithLatestToken());
+  }
+
+  private async renewWithLatestToken(): Promise<void> {
     const epoch = this.epoch;
+    const stored = this.readStoredToken();
+    if (stored !== null) {
+      this.token = stored;
+    } else if (this.persisted) {
+      // The stored token was removed: another instance signed out (or was
+      // refused). Do not bring a signed-out session back from memory.
+      this.end(epoch);
+      throw sessionEnded();
+    }
     const sessionToken = this.token;
     if (sessionToken === null) {
       throw sessionEnded();
@@ -255,9 +365,18 @@ export class ShopSession {
     }
     if (epoch !== this.epoch) {
       // Signed out while this request was in flight: revoke what it issued.
-      void requestLogout(login.session_token).catch((error: unknown) =>
-        reportError(error, "shopkeeper-sign-out")
-      );
+      revokeIssued(login.session_token);
+      throw sessionEnded();
+    }
+    const now = this.readStoredToken();
+    if ((this.persisted || now !== null) && now !== sessionToken) {
+      // Another instance signed out (or signed someone else in) while this request
+      // was in flight (#3780): the storage no longer holds the token this refresh
+      // replaced. Revoke the new one rather than write it back over theirs.
+      revokeIssued(login.session_token);
+      if (now === null) {
+        this.end(epoch);
+      }
       throw sessionEnded();
     }
     this.adopt(login);
@@ -271,6 +390,13 @@ export class ShopSession {
     const hadSession = this.token !== null;
     const reason: EndReason = this.refreshMayBeLost ? "dropped" : "expired";
     this.clear();
+    // The server ended it (idle, day cap, or a lost refresh answer): the next person on a
+    // shared phone must not get a one-tap "Continue as <previous person>" (#3630).
+    try {
+      this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+    } catch (error) {
+      reportError(error, "shopkeeper-storage");
+    }
     if (hadSession) {
       for (const listener of this.listeners) {
         listener(reason);
@@ -284,11 +410,20 @@ export class ShopSession {
     this.access = null;
     this.email = null;
     this.user = null;
+    this.persisted = false;
     this.pending = null;
     this.refreshMayBeLost = false;
     try {
       this.storage?.removeItem(SESSION_STORAGE_KEY);
       this.storage?.removeItem(BUSINESS_STORAGE_KEY);
+    } catch (error) {
+      reportError(error, "shopkeeper-storage");
+    }
+  }
+
+  private removeStoredToken(): void {
+    try {
+      this.storage?.removeItem(SESSION_STORAGE_KEY);
     } catch (error) {
       reportError(error, "shopkeeper-storage");
     }
@@ -301,6 +436,25 @@ export class ShopSession {
       return null;
     }
   }
+}
+
+/** Runs `task` under a cross-instance lock where the browser has Web Locks. */
+async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks =
+    typeof navigator === "undefined"
+      ? undefined
+      : (navigator as { locks?: LockManager }).locks;
+  if (!locks) {
+    return await task();
+  }
+  return await locks.request("shopkeeper.session.refresh", task);
+}
+
+/** Revokes a session token a refresh issued but this instance will not keep. */
+function revokeIssued(sessionToken: string): void {
+  void requestLogout(sessionToken).catch((error: unknown) =>
+    reportError(error, "shopkeeper-sign-out")
+  );
 }
 
 /** No answer, or a request the phone gave up on: the server may have acted anyway. */

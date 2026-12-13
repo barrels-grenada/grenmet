@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="auth",
@@ -28,12 +28,41 @@ DOMAIN = Domain(
         Mount("auth.role_configuration", "src.auth.routers.governance:roles_router"),
         Mount("auth.governance", "src.auth.routers.governance:router"),
     ),
+    # Published through the outbox by ``profile_completed.py`` (#3796).
+    events=(
+        EventDef(
+            "auth.profile_completed", "src.auth.profile_completed:ProfileCompleted"
+        ),
+    ),
     permissions=(
         # Accounts — delegated administration (superuser-only actions are enforced
         # in routes: granting superuser, editing role/permission definitions)
         PermissionDef(
             "user.manage",
             "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
+            risk="privileged",
+        ),
+        # One key per account-administration action, split from user.manage (#3424,
+        # D2). Each copies its risk, so two-step sign-in never drops; migration
+        # usermanagesplits20261212 copies them to every role holding user.manage.
+        PermissionDef(
+            "user.accounts.create",
+            "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.accounts.deactivate",
+            "Deactivate an account; still superuser-only until an organisation route uses it",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.roles.assign",
+            "Grant and revoke ordinary staff roles in your scope, never above your own access",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.sign_in_setup.issue",
+            "Issue or cancel a one-use sign-in setup link for an account in your scope (needs a two-step session)",
             risk="privileged",
         ),
         PermissionDef(

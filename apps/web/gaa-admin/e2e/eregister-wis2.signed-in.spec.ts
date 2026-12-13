@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { processEnv, storageStatePath } from "../../../../tests/kit";
+import { accountPool, processEnv } from "../../../../tests/kit";
 import { REGISTER_ACCOUNT_INDEX } from "./eregister-accounts";
+import { freshStorageState } from "./fresh-session";
 import { isJourneyStack } from "./journey-stack";
 
 // An observer keys a SYNOP for station 78958 in the eRegister (gaa-admin
@@ -87,7 +88,10 @@ test("an approved observation reaches the wis2box drop as a WIS2 file", {
     "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh)."
   );
   const context = await browser.newContext({
-    storageState: storageStatePath(REGISTER_ACCOUNT_INDEX),
+    storageState: await freshStorageState(
+      REGISTER_ACCOUNT_INDEX,
+      accountPool(processEnv)[0]
+    ),
   });
   let drop: string | undefined;
 

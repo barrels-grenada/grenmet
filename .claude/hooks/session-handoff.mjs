@@ -7,6 +7,10 @@
 // its *start*; Codex previews anything over ~2,500 tokens. The previous
 // `tail -n 40` printed ~21 KB oldest-first, so agents saw the oldest
 // entries and never the latest one.
+//
+// Order comes from each entry's own date and time, not its position: the
+// log is meant to be newest at the top, but older parts were appended at the
+// bottom, so file position alone shows the wrong end (audit, 12 Dec 2026).
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,12 +22,27 @@ const LOG_NAME = "SESSION_LOG.md";
 // Below both clients' preview thresholds (10,000 chars; ~2,500 tokens).
 export const MAX_OUTPUT_CHARS = 8000;
 
+// Date, then an optional time ("T21:52:15Z", " ~20:45 UTC") at the start.
+const ENTRY_STAMP =
+  /^(?:- )?(\d{4}-\d{2}-\d{2})(?:[T ]~?(\d{1,2}):(\d{2})(?::(\d{2}))?)?/u;
+
+/** Sortable "YYYY-MM-DDTHH:MM:SS" key; an entry without a time sorts at 00:00. */
+export function entrySortKey(text) {
+  const match = ENTRY_STAMP.exec(text);
+  if (!match) return "";
+  const [, date, hour = "0", minute = "00", second = "00"] = match;
+  return `${date}T${hour.padStart(2, "0")}:${minute}:${second}`;
+}
+
 /** Newest entries first, whole entries only, within `budget` characters. */
 export function renderHandoff(logText, logPath, budget = MAX_OUTPUT_CHARS) {
+  // Newest by each entry's own stamp; equal stamps keep their file order.
   const entries = parseEntries(logText)
     .entries.map((entry) => entry.lines.join("\n").trim())
     .filter(Boolean)
-    .reverse();
+    .map((text) => ({ key: entrySortKey(text), text }))
+    .sort((a, b) => b.key.localeCompare(a.key))
+    .map((entry) => entry.text);
   const header = `Latest ${LOG_NAME} entries, newest first. Older entries: ${logPath}\n`;
   const shown = [];
   let used = header.length;

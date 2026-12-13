@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.policy import has_permission
 from src.baseline import product_access
-from src.cap import ibf
 from src.cap.levels import GmsColour, awareness_value, severity_for
 from src.cap.models import CapHazardProfile, CapProfileState
 from src.cap.profile_schemas import (
@@ -24,6 +23,7 @@ from src.cap.profile_schemas import (
     IbfSuggestion,
 )
 from src.exceptions import AuthorizationError, NotFoundError
+from src.utils import risk_matrix as ibf
 
 
 def library_key(kind: str) -> str:

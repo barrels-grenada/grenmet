@@ -52,12 +52,12 @@ allowedDeprecatedVersions:
 
 catalog:
   # GMS editorial CMS (keep Payload packages on the same exact version)
-  payload: 3.94.2
-  "@payloadcms/next": 3.94.2
-  "@payloadcms/db-postgres": 3.94.2
-  "@payloadcms/ui": 3.94.2
-  "@payloadcms/email-resend": 3.94.2
-  "@payloadcms/richtext-lexical": 3.94.2
+  payload: 3.95.0
+  "@payloadcms/next": 3.95.0
+  "@payloadcms/db-postgres": 3.95.0
+  "@payloadcms/ui": 3.95.0
+  "@payloadcms/email-resend": 3.95.0
+  "@payloadcms/richtext-lexical": 3.95.0
   # Payload 3.90.2 supports GraphQL 16; revisit when its peer range allows 17.
   graphql: ^16.15.0
   react-markdown: "^10.1.0"
@@ -65,7 +65,7 @@ catalog:
   # Core
   react: ^19.3.1
   react-dom: ^19.3.1
-  next: 16.5.0
+  next: 16.5.1
   babel-plugin-react-compiler: "^1.0.0"
   server-only: "0.0.1"
   # Barcode reading where the browser has no BarcodeDetector (iPhone Safari):
@@ -90,7 +90,7 @@ catalog:
 
   # HR app (apps/web/hr; owner approved 22 Nov 2026): typed forms and error boundaries.
   "@tanstack/react-form": ^1.33.6
-  react-error-boundary: ^6.1.6
+  react-error-boundary: ^6.1.7
 
   # Weather and GIS maps
   "maplibre-gl": ^6.21.0
@@ -99,10 +99,10 @@ catalog:
   "@turf/boolean-point-in-polygon": "^7.5.1"
 
   # Data fetching
-  "@tanstack/react-query": ^5.108.6
+  "@tanstack/react-query": ^5.108.7
 
   # UI
-  lucide-react: ^1.88.0
+  lucide-react: ^1.89.0
 
   # Brand marks for the GMS footer social links (CC0). Pinned exactly.
   simple-icons: 16.40.0
@@ -114,7 +114,7 @@ catalog:
   sonner: "^2.0.8"
   recharts: "^3.11.3"
   vaul: "^1.1.2"
-  react-resizable-panels: "^4.27.1"
+  react-resizable-panels: "^4.27.2"
   input-otp: "^1.5.0"
   qrcode: "^1.5.4"
   "@types/qrcode": "^1.5.6"
@@ -128,7 +128,7 @@ catalog:
   "@tanstack/react-table": "^9.3.1"
 
   # Animation — motion (successor to framer-motion); import from "motion/react"
-  motion: ^14.14.0
+  motion: ^15.0.2
 
   # Types
   "@types/node": ^26.6.11
@@ -162,11 +162,11 @@ catalog:
   "@kubb/plugin-zod": 5.8.3
 
   # Repository tooling
-  "@biomejs/biome": "2.6.8"
+  "@biomejs/biome": "2.6.10"
   turbo: "^2.11.14"
   ultracite: "8.2.1"
   husky: "^9.1.7"
-  knip: "^6.53.0"
+  knip: "^6.55.0"
   lint-staged: 17.6.2
 
   # MDX — content-collections stack (docs, signal)
@@ -185,21 +185,21 @@ catalog:
   "react-day-picker": "^10.0.2"
 
   # Error tracking
-  "@sentry/nextjs": ^11.23.0
+  "@sentry/nextjs": ^11.24.0
 
   # Next.js on Cloudflare Workers (ADR-0073 phase 2, #2652). Owner approved
   # 9 Dec 2026. Exact versions, each at least two weeks old when added, except
   # 1.20.20 and its @opennextjs/aws 4.2.2 (both 4 Dec 2026): the owner approved it on 10 Dec 2026 as an exception
   # to the age rule because it fixes #3415 (Next 16.5 500s on 1.20.18).
   "@opennextjs/cloudflare": "1.20.20"
-  wrangler: "4.168.0"
+  wrangler: "4.172.1"
 
   # Passkeys (ADR-0082): browser side of WebAuthn
-  "@simplewebauthn/browser": ^14.0.0
+  "@simplewebauthn/browser": ^14.2.0
 
   # Analytics
-  "posthog-js": ^1.457.11
-  "posthog-node": ^6.7.0
+  "posthog-js": ^1.457.14
+  "posthog-node": ^6.8.2
 
   # Testing
   vitest: ^5.1.2
@@ -281,6 +281,18 @@ overrides:
   # postcss-selector-parser < 6.1.5 (medium, quadratic parsing):
   # @tailwindcss/typography 0.5.20 pins 6.0.10 exactly. Remove once it moves.
   "@tailwindcss/typography>postcss-selector-parser": "6.1.5"
+  # qs <= 6.16.0 is affected (Dependabot #360 to #363); 6.17.1 is already in
+  # the lockfile. typed-rest-client 2.3.1 pins 6.15.1 exactly (dev tooling for
+  # vsce). Remove once it moves on.
+  "typed-rest-client>qs": "6.17.1"
+  # terser < 5.51.3 is affected (Dependabot #285). @node-minify/terser 10.5.0
+  # pins 5.46.0 exactly. Remove once it moves on.
+  "@node-minify/terser>terser": "5.51.4"
+  # minimatch < 11.0.8 is affected (Dependabot #267, #283). @stryker-mutator/core
+  # 10.1.1 declares ~10.2.4 (mutation testing, developer machines only); the
+  # override crosses a major, and the API it uses was checked compatible.
+  # Remove once it moves on.
+  "@stryker-mutator/core>minimatch": "11.0.10"
 
 # Accepted `pnpm audit --prod --audit-level high` findings, so only a NEW
 # advisory fails the daily CVE watch (issue #563). Empty: toml and

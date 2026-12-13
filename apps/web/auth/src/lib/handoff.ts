@@ -15,6 +15,8 @@ export type HandoffResult =
   | { kind: "denied"; label: string; detail: string }
   | { kind: "mfa-enrol" }
   | { kind: "mfa-sign-in" }
+  /** A staff tool or the scanner wants a sign-in from the last few minutes (ADR-0086 f). */
+  | { kind: "reauth" }
   | { kind: "sign-in" }
   | { kind: "unavailable" };
 
@@ -204,39 +206,54 @@ export async function startHandoff(
     url.searchParams.set("state", request.state);
     return { kind: "redirect", url: url.toString() as Route };
   } catch (error) {
-    if (!isAuthApiError(error)) throw error;
-    switch (error.status) {
-      case 401:
-        return { kind: "sign-in" };
-      case 403:
-        if (error.detail.startsWith("Set up two-step verification"))
-          return { kind: "mfa-enrol" };
-        if (
-          error.detail.startsWith("Sign in again with your authenticator") ||
-          // A passkey holder with no authenticator app (a code sign-in has no stamp).
-          (error.code === "authenticator_required" &&
-            error.detail.startsWith("Sign in on auth.barrels.gd with your"))
-        )
-          return { kind: "mfa-sign-in" };
-        if (error.detail.startsWith(STAFF_REQUEST_PENDING)) {
-          return { kind: "pending", label: await appLabel(request.app) };
-        }
-        return {
-          kind: "denied",
-          label: await appLabel(request.app),
-          detail: error.detail,
-        };
-      case 400: // A public client's unregistered return address or challenge.
-      case 404:
-        return { kind: "unavailable" };
-      case 409:
-        return {
-          kind: "join",
-          label: await appLabel(request.app),
-          request: error.detail.startsWith("Request access"),
-        };
-      default:
-        throw error;
-    }
+    return await handoffFailure(error, request.app);
+  }
+}
+
+/** True when a 403 means a two-step sign-in is needed (see `handoffFailure`). */
+function needsMfaSignIn(error: { code?: string; detail: string }): boolean {
+  return (
+    error.detail.startsWith("Sign in again with your authenticator") ||
+    // A passkey holder with no authenticator app (a code sign-in has no stamp).
+    (error.code === "authenticator_required" &&
+      error.detail.startsWith("Sign in on auth.barrels.gd with your"))
+  );
+}
+
+async function forbiddenResult(
+  error: { code?: string; detail: string },
+  app: string
+): Promise<HandoffResult> {
+  if (error.code === "fresh_login_required") return { kind: "reauth" };
+  if (error.detail.startsWith("Set up two-step verification"))
+    return { kind: "mfa-enrol" };
+  if (needsMfaSignIn(error)) return { kind: "mfa-sign-in" };
+  if (error.detail.startsWith(STAFF_REQUEST_PENDING)) {
+    return { kind: "pending", label: await appLabel(app) };
+  }
+  return { kind: "denied", label: await appLabel(app), detail: error.detail };
+}
+
+async function handoffFailure(
+  error: unknown,
+  app: string
+): Promise<HandoffResult> {
+  if (!isAuthApiError(error)) throw error;
+  switch (error.status) {
+    case 401:
+      return { kind: "sign-in" };
+    case 403:
+      return await forbiddenResult(error, app);
+    case 400: // A public client's unregistered return address or challenge.
+    case 404:
+      return { kind: "unavailable" };
+    case 409:
+      return {
+        kind: "join",
+        label: await appLabel(app),
+        request: error.detail.startsWith("Request access"),
+      };
+    default:
+      throw error;
   }
 }

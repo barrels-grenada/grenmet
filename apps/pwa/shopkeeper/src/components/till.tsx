@@ -17,7 +17,7 @@ import {
   type Receipt,
   recordSale,
 } from "@/lib/sales-api";
-import { browserSessionStorage, type ShopSession } from "@/lib/session";
+import { browserLocalStorage, type ShopSession } from "@/lib/session";
 import type { BusinessChoice } from "@/lib/shop-api";
 
 type View =
@@ -54,10 +54,10 @@ export function Till({
 }: TillProps) {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  // A sale that may already exist is restored from this tab's sessionStorage, and
+  // A sale that may already exist is restored from localStorage (it survives an app restart), and
   // counts as sent: the server is asked about it before anything else happens.
   const [slot] = useState(() =>
-    saleSlot(browserSessionStorage(), session.userId(), business.id)
+    saleSlot(browserLocalStorage(), session.userId(), business.id)
   );
   const [cart, setCart] = useState<Cart>(() => slot.current?.cart ?? []);
   const [paying, setPaying] = useState(() => slot.current !== null);

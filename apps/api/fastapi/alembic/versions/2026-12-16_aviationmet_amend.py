@@ -11,7 +11,7 @@ writes ``superseded`` or ``discarded``), so it is declared as the contract step 
 that expand, dated after it. The DROP and ADD run in one transaction on a small table.
 
 Revision ID: aviationmetamend20261210
-Revises: preferredname20261212
+Revises: hremploymentrostersplits20261217
 """
 
 import sqlalchemy as sa
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "aviationmetamend20261210"
-down_revision = "preferredname20261212"
+down_revision = "hremploymentrostersplits20261217"
 branch_labels = None
 depends_on = None
 CONTRACT = {"expand_revision": "aviationmet20261209", "contract_after": "2026-12-16"}

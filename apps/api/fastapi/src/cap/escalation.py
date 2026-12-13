@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.baseline import product_access
-from src.cap import ibf, ibf_suggest, service
+from src.cap import ibf_suggest, service
 from src.cap.levels import (
     OVERRIDE_REASON,
     GmsColour,
@@ -50,6 +50,7 @@ from src.cap.schemas import (
 )
 from src.cap.transitions import OPEN_STATES
 from src.exceptions import AppValidationError, AuthorizationError
+from src.utils import risk_matrix as ibf
 from src.wxproducts import service as wxproducts_service
 from src.wxproducts.schemas import ProductPdfSource, values_as_dict
 from src.wxproducts.validation import local_time
@@ -57,7 +58,7 @@ from src.wxproducts.validation import local_time
 SOURCE_KIND = "GMS:source-bulletin-kind"
 SOURCE_ID = "GMS:source-bulletin-id"
 SOURCE_REVISION = "GMS:source-bulletin-revision"
-# How the colour relates to the impact-based matrix (src/cap/ibf.py).
+# How the colour relates to the impact-based matrix (src/utils/risk_matrix.py).
 SUGGESTED_COLOUR = "GMS:suggested-colour"
 IBF_LIBRARY = "GMS:ibf-library"
 LIKELIHOOD_PARAMETER = "GMS:likelihood"

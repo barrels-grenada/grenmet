@@ -9,4 +9,10 @@ import { rosterPeriodPublicSchema } from "./rosterPeriodPublicSchema.js";
 export const rosterPeriodsPublicSchema = z.object({
   data: z.array(rosterPeriodPublicSchema),
   count: z.int(),
+  caller_actions: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "What the caller may do to this department's rosters: edit (roster.manage), publish (roster.period.publish) and close (roster.period.close), each held in the department. Combine with a period's allowed_actions; the write routes still check."
+    ),
 });

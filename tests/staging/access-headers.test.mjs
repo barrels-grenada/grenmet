@@ -4,7 +4,9 @@ import { test } from "node:test";
 import {
   accessHeadersFor,
   EVENTS_ACCESS_USE,
-  routeEventsRequest,
+  GMSDASH_ACCESS_USE,
+  parseSetCookie,
+  routeAccessRequest as routeEventsRequest,
 } from "./access-headers.ts";
 
 const DOMAIN = "staging.example.test";
@@ -124,6 +126,42 @@ test("the Events origin is fetched with Node, with the headers, never following 
   assert.equal(new TextDecoder().decode(decision.body), "<h1>Events</h1>");
 });
 
+test("the staging basic-auth gate behind Access is answered too (#3718 follow-up)", async () => {
+  // Traefik checks basic auth on every staging web host; the browser answers only
+  // a challenge, which a routed request never sees, so the proxy adds it.
+  const basicAuth = { username: "journey-user", password: "journey-pass" };
+  const expected = `Basic ${Buffer.from("journey-user:journey-pass").toString("base64")}`;
+  const stub = fetchStub(ok);
+  await routeEventsRequest(routed(EVENTS_URL), {
+    domain: DOMAIN,
+    credentials: CREDENTIALS,
+    basicAuth,
+    fetchImpl: stub.fetchImpl,
+  });
+  assert.equal(stub.calls[0].init.headers.Authorization, expected);
+
+  const own = fetchStub(ok);
+  await routeEventsRequest(
+    routed(EVENTS_URL, { authorization: "Basic browser-own" }),
+    {
+      domain: DOMAIN,
+      credentials: CREDENTIALS,
+      basicAuth,
+      fetchImpl: own.fetchImpl,
+    }
+  );
+  assert.equal(own.calls[0].init.headers.authorization, "Basic browser-own");
+  assert.equal(own.calls[0].init.headers.Authorization, undefined);
+
+  const none = fetchStub(ok);
+  await routeEventsRequest(routed(EVENTS_URL), {
+    domain: DOMAIN,
+    credentials: CREDENTIALS,
+    fetchImpl: none.fetchImpl,
+  });
+  assert.equal(none.calls[0].init.headers.Authorization, undefined);
+});
+
 test("other origins and missing credentials fall back, and nothing is fetched", async () => {
   const urls = [
     `https://api.${DOMAIN}/api/v1/health`,
@@ -199,24 +237,143 @@ test("a timeout or unreadable body aborts too", async () => {
   assert.deepEqual(decision, { kind: "abort" });
 });
 
-test("the Events spec is the only spec that opts in to the token, at file level before its describes", () => {
+test("the gmsdash origin gets the headers only when the journey names that app", () => {
+  const url = `https://gmsdash.${DOMAIN}/meteogram`;
+  assert.deepEqual(
+    accessHeadersFor(url, DOMAIN, CREDENTIALS, "gmsdash"),
+    EXPECTED
+  );
+  assert.equal(accessHeadersFor(url, DOMAIN, CREDENTIALS), null);
+  assert.equal(
+    accessHeadersFor(EVENTS_URL, DOMAIN, CREDENTIALS, "gmsdash"),
+    null
+  );
+  for (const other of [
+    `https://auth.${DOMAIN}/signin`,
+    `https://api.${DOMAIN}/api/v1/health`,
+    `https://gmsdash.${DOMAIN}.evil.example.test/`,
+    `http://gmsdash.${DOMAIN}/`,
+  ]) {
+    assert.equal(
+      accessHeadersFor(other, DOMAIN, CREDENTIALS, "gmsdash"),
+      null,
+      other
+    );
+  }
+});
+
+test("a gmsdash journey records nothing and its redirect to sign-in is not followed", async () => {
+  assert.equal(GMSDASH_ACCESS_USE.gmsdashAccess, true);
+  assert.equal(GMSDASH_ACCESS_USE.trace, "off");
+  assert.equal(GMSDASH_ACCESS_USE.screenshot, "off");
+  assert.equal(GMSDASH_ACCESS_USE.video, "off");
+  const login = `https://auth.${DOMAIN}/signin?next=x`;
+  const stub = fetchStub(
+    () => new Response(null, { status: 307, headers: { location: login } })
+  );
+  const decision = await routeEventsRequest(
+    routed(`https://gmsdash.${DOMAIN}/signin`),
+    {
+      app: "gmsdash",
+      domain: DOMAIN,
+      credentials: CREDENTIALS,
+      keepCookies: true,
+      fetchImpl: stub.fetchImpl,
+    }
+  );
+  assert.equal(stub.calls.length, 1);
+  assert.equal(stub.calls[0].init.redirect, "manual");
+  assert.equal(
+    stub.calls[0].init.headers["CF-Access-Client-Id"],
+    CREDENTIALS.clientId
+  );
+  assert.equal(decision.status, 307);
+  assert.equal(decision.headers.location, login);
+});
+
+test("set-cookie values are returned only when the route keeps cookies", async () => {
+  const reply = () => {
+    const headers = new Headers();
+    headers.append("set-cookie", "a=1; Path=/; HttpOnly");
+    headers.append("set-cookie", "b=2; Secure");
+    return new Response("x", { status: 200, headers });
+  };
+  const url = `https://gmsdash.${DOMAIN}/auth/callback`;
+  const kept = await routeEventsRequest(routed(url), {
+    app: "gmsdash",
+    domain: DOMAIN,
+    credentials: CREDENTIALS,
+    keepCookies: true,
+    fetchImpl: () => Promise.resolve(reply()),
+  });
+  assert.deepEqual(kept.setCookies, ["a=1; Path=/; HttpOnly", "b=2; Secure"]);
+  assert.equal(kept.headers["set-cookie"], undefined);
+  const dropped = await routeEventsRequest(routed(url), {
+    app: "gmsdash",
+    domain: DOMAIN,
+    credentials: CREDENTIALS,
+    fetchImpl: () => Promise.resolve(reply()),
+  });
+  assert.deepEqual(dropped.setCookies, []);
+});
+
+test("parseSetCookie reads a session cookie, and a host-only one stays host-only", () => {
+  const url = `https://gmsdash.${DOMAIN}/auth/callback?code=x`;
+  assert.deepEqual(
+    parseSetCookie("sid=abc=1; Path=/; HttpOnly; Secure; SameSite=Lax", url),
+    {
+      name: "sid",
+      value: "abc=1",
+      domain: `gmsdash.${DOMAIN}`,
+      path: "/",
+      httpOnly: true,
+      secure: true,
+      sameSite: "Lax",
+    }
+  );
+  assert.equal(parseSetCookie("=novalue", url), null);
+  assert.equal(parseSetCookie("junk", url), null);
+});
+
+test("parseSetCookie reads Domain, Max-Age and Expires", () => {
+  const url = `https://gmsdash.${DOMAIN}/`;
+  const domain = parseSetCookie(`s=1; Domain=.${DOMAIN}; Path=/x`, url);
+  assert.equal(domain.domain, `.${DOMAIN}`);
+  assert.equal(domain.path, "/x");
+  const now = Date.UTC(2026, 11, 13);
+  assert.equal(
+    parseSetCookie("s=1; Max-Age=60", url, now).expires,
+    now / 1000 + 60
+  );
+  assert.equal(
+    parseSetCookie("s=1; Expires=Mon, 14 Dec 2026 00:00:00 GMT", url, now)
+      .expires,
+    Date.UTC(2026, 11, 14) / 1000
+  );
+});
+
+test("each Access spec opts in to its own app only, at file level before its describes", () => {
   const specs = readdirSync(new URL("./", import.meta.url)).filter((name) =>
     name.endsWith(".spec.ts")
   );
-  const optingIn = specs.filter((name) =>
-    readFileSync(new URL(`./${name}`, import.meta.url), "utf8").includes(
-      "EVENTS_ACCESS_USE"
-    )
-  );
-  assert.deepEqual(optingIn, ["products.spec.ts"]);
-  const source = readFileSync(
-    new URL("./products.spec.ts", import.meta.url),
-    "utf8"
-  );
-  const use = source.indexOf("test.use(EVENTS_ACCESS_USE)");
-  assert.ok(use >= 0, "the Events spec sets the options");
-  assert.ok(
-    use < source.indexOf("test.describe("),
-    "set at file level, before the describes"
-  );
+  const read = (name) =>
+    readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+  const optingIn = (constant) =>
+    specs.filter((name) => read(name).includes(constant));
+  assert.deepEqual(optingIn("EVENTS_ACCESS_USE"), ["products.spec.ts"]);
+  const gmsdashSpecs = specs.filter((name) => name.startsWith("gmsdash-"));
+  assert.ok(gmsdashSpecs.length >= 4);
+  assert.deepEqual(optingIn("GMSDASH_ACCESS_USE"), gmsdashSpecs);
+  for (const [name, constant] of [
+    ["products.spec.ts", "EVENTS_ACCESS_USE"],
+    ...gmsdashSpecs.map((spec) => [spec, "GMSDASH_ACCESS_USE"]),
+  ]) {
+    const source = read(name);
+    const use = source.indexOf(`test.use(${constant})`);
+    assert.ok(use >= 0, `${name} sets the options`);
+    assert.ok(
+      use < source.indexOf("test.describe("),
+      `${name}: set at file level, before the describes`
+    );
+  }
 });

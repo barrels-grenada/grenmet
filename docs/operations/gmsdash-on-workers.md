@@ -15,7 +15,7 @@ only what differs for gmsdash.
 - Workers `gmsdash-web` (production) and `gmsdash-web-staging`; R2 buckets `gmsdash-web-opennext-cache` and `gmsdash-web-staging-opennext-cache`.
 - Two Worker secrets: `GMSDASH_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off) and `TRUSTED_WEB_SECRET` (same value as the API; lets the Worker send the visitor address on the sign-in hand-off).
 - Vars in `wrangler.jsonc`: `AUTH_API_URL`, `AUTH_API_V1_STR`, `AUTH_APP_URL`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. The deploy passes `NEXT_PUBLIC_RELEASE` and, when set, `NEXT_PUBLIC_SENTRY_DSN` (variable `SENTRY_DSN_GMSDASH`).
-- Security headers: the Report-Only CSP is sent by the app (`next.config.ts` `headers()`), so it does not depend on Traefik. Traefik's other headers do not apply to a Worker; Cloudflare adds HSTS only if enabled on the zone, so check `curl -sI` on staging against the Docker response before cutover.
+- Security headers: the Report-Only CSP is sent by the app (`next.config.ts` `headers()`), so it does not depend on Traefik. The four baseline headers Traefik adds on Docker (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) are now sent by the app on pages (`baselineSecurityHeaders()`) and by `public/_headers` on static files and `/_next/static/*`, which Workers Static Assets serve before the Worker runs. `src/static-headers.test.ts` pins both to the same list. Still check `curl -sI` on staging for a page and a static file before cutover.
 - The staging Access gate (Traefik basic-auth today) does not apply: create a Cloudflare Access application for `gmsdash.staging.barrels.gd` before attaching the domain.
 - Workflow: `.github/workflows/deploy-gmsdash-workers.yml` (staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer; manual run from `staging` or a tag). The staging environment has its Cloudflare token (the staging deploy succeeded on 10 Dec 2026); without a token the deploy step fails and changes nothing.
 
@@ -41,6 +41,14 @@ only what differs for gmsdash.
 ## Rollback
 
 Remove the Custom Domain from the Worker and re-create the DNS record for the host pointing at the droplet (proxied, as the other web hosts); the Docker service still answers. Sessions are host-only cookies exchanged for API tokens, so visitors stay signed in. Older Worker build: `pnpm exec wrangler rollback --env staging` (no `--env` for production).
+
+## Observability and sign-in URLs (#3638)
+
+Workers observability stays **on** here (unlike account, whose `/signin?returnTo=` can carry a full return address). The URLs it logs are `/auth/callback?code=`, a one-use code that is only good with this app's client secret and expires within minutes, and `/signin?returnTo=`, which for gmsdash is an in-app path and query. Neither is personal data or a usable credential after the redirect. Revisit if `returnTo` ever carries more than an in-app path and query.
+
+## Staging journeys behind Access (#3638)
+
+The Staging Smoke journeys reach `gmsdash.staging.barrels.gd` with a Cloudflare Access service token, not the owner's email policy. `tests/staging/access-headers.ts` adds `CF-Access-Client-Id` and `CF-Access-Client-Secret` to requests for that exact origin only (never the API or the Barrels sign-in host), through Node's fetch so no Playwright log holds them; the four `gmsdash-*` journeys record no trace, screenshot or video. The signed-out journeys still assert the hand-off to the Barrels sign-in behind the gate. One-time owner setup: Zero Trust, Access controls, Service credentials, create a service token; add a Service Auth policy for it on the gmsdash.staging application; store `CF_ACCESS_GMSDASH_CLIENT_ID` and `CF_ACCESS_GMSDASH_CLIENT_SECRET` as secrets of the GitHub `staging-e2e` environment.
 
 ## Not verified
 

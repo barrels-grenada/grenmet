@@ -354,10 +354,7 @@ async def status(
     if user.password_setup_pending and user.email_verified_at is None:
         common.append(AccessBlocker.PASSWORD_SETUP)
     requires_mfa = auth_settings.AUTH_PRIVILEGED_MFA_MODE == "enforce" and (
-        user.is_superuser
-        or await service.has_effective_permission(
-            session=session, user=user, permission_key="user.manage"
-        )
+        await service.holds_user_admin_key(session, user)
     )
     if requires_mfa and not (user.totp_enabled and totp.is_encrypted(user.totp_secret)):
         common.append(AccessBlocker.MFA_ENROLMENT)

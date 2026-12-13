@@ -52,6 +52,12 @@ class AuthConfig(BaseSettings):
     GOOGLE_SIGNUP_REQUIRE_HD: bool = False
     AUTH_FRONTEND_URL: str = "http://localhost:3000"
     ALLOW_PUBLIC_SIGNUP: bool = True
+    # The phone apps' own sign-in routes (`/auth/apps/{app}/email-code/*`, ADR-0061)
+    # for public clients (ADR-0086). Every phone app now signs in at auth.barrels.gd,
+    # so these answer 410 once this is off. Leave it on until no installed copy of a
+    # phone app calls them (ADR-0086 step 5, #3777); Events and the other web apps are
+    # not public clients and are never affected.
+    PUBLIC_CLIENT_EMAIL_CODE_ENABLED: bool = True
     # Refuse a new password found in a known breach (src/auth/breached_passwords.py,
     # #2422). Unset: on in production only, off in local and staging.
     BREACH_CHECK_ENABLED: bool | None = None
@@ -99,7 +105,7 @@ class AuthConfig(BaseSettings):
     TICKETING_APP_URL: str = ""
     PRINTIX_APP_URL: str = ""
     # Shop Keeper till app (ADR-0063): browser-only, no client secret, email-code
-    # sign-in, 12-hour session cap. Its own pages, never single sign-on.
+    # sign-in, 24-hour session cap, 4 hours idle. Its own pages, never single sign-on.
     SHOPKEEPER_APP_URL: str = "https://shopkeeper.barrels.gd"
     # Salesbus van-sales app (ADR-0063, #2670): the same kind of app as Shop Keeper.
     SALESBUS_APP_URL: str = "https://salesbus.barrels.gd"

@@ -51,7 +51,7 @@ that screen.
   The return address is scrubbed before any request and only this tab's own attempt
   is redeemed. The access token is in memory
   only, the session token in `sessionStorage` (`printix-organiser.session`), nothing
-  in `localStorage`, IndexedDB, the service worker cache or a URL. A refresh the
+  in `localStorage` (except the not-secret `printix-organiser.fresh-sign-in` flag set by Sign out), IndexedDB, the service worker cache or a URL. A refresh the
   server refuses ends the session; a lost refresh response also signs the person
   out (server revokes the old token first). The server is the only judge of a
   rule; gate leads get no event-writing controls. A QR code for a new gate code is

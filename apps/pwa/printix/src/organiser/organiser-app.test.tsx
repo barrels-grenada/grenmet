@@ -383,7 +383,7 @@ describe("sign-in at auth.barrels.gd", () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.searchParams.get("prompt")).toBe("login");
-    expect(window.sessionStorage.getItem(FRESH_SIGN_IN_KEY)).toBe("1");
+    expect(window.localStorage.getItem(FRESH_SIGN_IN_KEY)).toBe("1");
 
     // The return signs in and clears the flag.
     const { state } = JSON.parse(
@@ -395,7 +395,22 @@ describe("sign-in at auth.barrels.gd", () => {
       <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
     );
     await screen.findByText(EVENTS_SHOWN);
-    expect(window.sessionStorage.getItem(FRESH_SIGN_IN_KEY)).toBeNull();
+    expect(window.localStorage.getItem(FRESH_SIGN_IN_KEY)).toBeNull();
+  });
+
+  it("asks for a fresh credential in a new tab after another tab signed out", async () => {
+    // Another tab signed out: only the not-secret flag is shared, through localStorage.
+    window.localStorage.setItem(FRESH_SIGN_IN_KEY, "1");
+    routeFetch(signInRoutes());
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign in with Barrels" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.searchParams.get("prompt")).toBe("login");
   });
 
   it("is not connected when the build has no API address, and calls nothing", () => {
@@ -636,9 +651,10 @@ describe("a reload and the session", () => {
     expect(url.origin).toBe(AUTH);
     expect(url.pathname).toBe("/signed-out");
     expect(url.searchParams.get("app")).toBe("ticketing");
-    // Only the not-secret flag stays, so the next sign-in asks for a fresh credential.
-    expect(storedKeys(window.sessionStorage)).toEqual([FRESH_SIGN_IN_KEY]);
-    expect(window.localStorage.length).toBe(0);
+    // Only the not-secret flag stays, in localStorage so a new tab sees it too: the
+    // next sign-in, in any tab, asks for a fresh credential.
+    expect(window.sessionStorage.length).toBe(0);
+    expect(storedKeys(window.localStorage)).toEqual([FRESH_SIGN_IN_KEY]);
   });
 });
 

@@ -18,6 +18,7 @@ import { EventsScreen } from "@/organiser/events-screen";
 import { OrganiserHeader } from "@/organiser/header";
 import { listOrganisations } from "@/organiser/organiser-api";
 import {
+  browserLocalStorage,
   browserSessionStorage,
   type EndReason,
   OrganiserSession,
@@ -156,6 +157,7 @@ function ConnectedOrganiser({
       new OrganiserSession({
         origin: apiOrigin,
         storage: browserSessionStorage(),
+        flagStorage: browserLocalStorage(),
       })
   );
   const [phase, setPhase] = useState<Phase>(() =>

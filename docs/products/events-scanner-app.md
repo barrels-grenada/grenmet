@@ -204,7 +204,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
   privileged: app scope, an authenticator checked at sign-in, 12-hour sessions
   and `sessionStorage`. Sign out revokes the session, then (online) opens
   `auth.barrels.gd/signed-out?app=ticketing&device=1`; `printix-organiser.fresh-sign-in`
-  (`sessionStorage`, not a secret) makes the next sign-in send `prompt=login`.
+  (`localStorage`, not a secret, so a new tab sees it too) makes the next sign-in send `prompt=login`.
   The build setting `VITE_AUTH_URL` is the sign-in site (default
   `https://auth.barrels.gd`; staging builds set `https://auth.staging.barrels.gd`).
   Errors map to plain
@@ -238,8 +238,10 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
     signs out. Nothing coordinates the tabs; use one tab per person.
   - Sign-out revokes the session on the server, then clears memory and
     `sessionStorage` even if that call fails (the failure is reported).
-  - Nothing goes in `localStorage`, IndexedDB, the service worker cache or a URL.
-    `localStorage` is untouched by sign-in (a test checks this).
+  - Nothing goes in IndexedDB, the service worker cache or a URL, and nothing in
+    `localStorage` except the not-secret `printix-organiser.fresh-sign-in` flag
+    that Sign out sets and the next sign-in clears. Sign-in itself writes nothing
+    to `localStorage` (a test checks this).
   - The chosen organisation id is kept in `sessionStorage` under
     `printix-organiser.organisation`, per tab.
 - **Screens** (`organiser-app.tsx`): choose an organisation (none: "no Printix role

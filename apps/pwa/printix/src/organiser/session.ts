@@ -42,6 +42,15 @@ export interface SessionStorageLike {
   setItem: (key: string, value: string) => void;
 }
 
+/** This browser's localStorage, or null where it blocks it. Holds only the not-secret fresh-sign-in flag. */
+export function browserLocalStorage(): SessionStorageLike | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** This tab's sessionStorage, or null where the browser blocks it. */
 export function browserSessionStorage(): SessionStorageLike | null {
   try {
@@ -100,6 +109,7 @@ function configureFor(origin: string, session: OrganiserSession): void {
 export class OrganiserSession {
   private readonly origin: string;
   private readonly storage: SessionStorageLike | null;
+  private readonly flagStorage: SessionStorageLike | null;
   private readonly now: () => number;
   private readonly listeners = new Set<(reason: EndReason) => void>();
   private token: string | null;
@@ -114,10 +124,16 @@ export class OrganiserSession {
   constructor(options: {
     readonly origin: string;
     readonly storage: SessionStorageLike | null;
+    /**
+     * Where the fresh-sign-in flag lives. The browser's localStorage in the app, so
+     * a new tab cannot continue as the last organiser; defaults to `storage`.
+     */
+    readonly flagStorage?: SessionStorageLike | null;
     readonly now?: () => number;
   }) {
     this.origin = options.origin;
     this.storage = options.storage;
+    this.flagStorage = options.flagStorage ?? options.storage;
     this.now = options.now ?? Date.now;
     this.token = this.readStoredToken();
   }
@@ -130,7 +146,7 @@ export class OrganiserSession {
   /** Whether the next sign-in must show a fresh credential (set by Sign out). */
   needsFreshCredential(): boolean {
     try {
-      return this.storage?.getItem(FRESH_SIGN_IN_KEY) === "1";
+      return this.flagStorage?.getItem(FRESH_SIGN_IN_KEY) === "1";
     } catch {
       return false;
     }
@@ -186,7 +202,7 @@ export class OrganiserSession {
     this.person = { email: login.user.email };
     this.refreshMayBeLost = false;
     try {
-      this.storage?.removeItem(FRESH_SIGN_IN_KEY);
+      this.flagStorage?.removeItem(FRESH_SIGN_IN_KEY);
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
     } catch (error) {
       // The session still works in memory; only a reload would lose it.
@@ -239,7 +255,7 @@ export class OrganiserSession {
     } finally {
       this.clear();
       try {
-        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
+        this.flagStorage?.setItem(FRESH_SIGN_IN_KEY, "1");
       } catch (error) {
         reportError(error, "organiser-storage");
       }

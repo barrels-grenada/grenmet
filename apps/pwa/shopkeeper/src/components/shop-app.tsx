@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  cleanCallbackUrl,
+  PENDING_KEY,
+  type PendingStorage,
+  readCallback,
+  startSignIn,
+} from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useEffect, useRef, useState } from "react";
 import { BusinessPicker } from "@/components/business-picker";
 import { SignInScreen } from "@/components/sign-in-screen";
@@ -7,17 +14,28 @@ import { Till } from "@/components/till";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
 import {
+  browserLocalStorage,
   browserSessionStorage,
   type EndReason,
   ShopSession,
 } from "@/lib/session";
-import { type BusinessChoice, listBusinesses } from "@/lib/shop-api";
+import {
+  type BusinessChoice,
+  listBusinesses,
+  redeemSignIn,
+  returnAddress,
+  SHOP_APP,
+} from "@/lib/shop-api";
 
 /** What the one screen on the phone shows. Only one is ever on screen. */
 type Screen =
   | { readonly name: "checking" }
   | { readonly name: "not-connected" }
-  | { readonly name: "sign-in"; readonly notice: string | null }
+  | {
+      readonly name: "sign-in";
+      readonly notice: string | null;
+      readonly problem?: Problem | null;
+    }
   | {
       readonly name: "businesses";
       readonly businesses: BusinessChoice[] | null;
@@ -25,17 +43,50 @@ type Screen =
     }
   | { readonly name: "till"; readonly business: BusinessChoice };
 
+const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
+
+/** This tab's sessionStorage (the sign-in attempt lives only for the round trip). */
+function attemptStorage(): PendingStorage | null {
+  return browserSessionStorage();
+}
+
+/** auth.barrels.gd's "you signed out" page for a phone app (`device=1`). */
+export function signedOutAddress(authUrl: string): string {
+  const url = new URL("/signed-out", authUrl);
+  url.searchParams.set("app", SHOP_APP);
+  url.searchParams.set("device", "1");
+  return url.toString();
+}
+
+/** A storage that holds nothing: a return is still read and its address cleaned. */
+const NO_STORAGE: PendingStorage = {
+  getItem: () => null,
+  removeItem: () => undefined,
+  setItem: () => undefined,
+};
+
+/** Whether the address carries a sign-in return (`code` or `error`). */
+function hasReturnParams(): boolean {
+  const params = new URL(window.location.href).searchParams;
+  return params.has("code") || params.has("error");
+}
+
 const ENDED_NOTICE: Record<EndReason, string> = {
   expired: "Your Shop Keeper session has ended. Sign in again.",
   dropped: "You were signed out because the connection dropped. Sign in again.",
 };
 
 /**
- * Shop Keeper: sign in, pick a business, then the till (sell, receipt, today).
- * Session state lives in this tab only (sessionStorage); nothing is stored in
- * localStorage or IndexedDB (docs/design/shopkeeper.md).
+ * Shop Keeper: sign in at auth.barrels.gd (ADR-0086), pick a business, then the
+ * till (sell, receipt, today). The session token is kept in localStorage (the
+ * server ends it); the access token stays in memory. The sign-in attempt
+ * (verifier and state) and the sale in flight live in sessionStorage.
  */
-export function ShopApp() {
+export function ShopApp({
+  navigate = (url: string) => window.location.assign(url),
+}: {
+  readonly navigate?: (url: string) => void;
+}) {
   // Renders the same placeholder on the server and the first browser paint; the
   // session is read only after mount, so no stored value reaches the server render.
   const [screen, setScreen] = useState<Screen>({ name: "checking" });
@@ -43,6 +94,7 @@ export function ShopApp() {
   const sessionRef = useRef<ShopSession | null>(null);
   // True while a sale may exist on the server: signing out waits until it is settled.
   const [salePending, setSalePending] = useState(false);
+  const returnHandled = useRef(false);
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -55,20 +107,87 @@ export function ShopApp() {
     // treats as a replay and ends (#3047).
     sessionRef.current ??= new ShopSession({
       origin,
-      storage: browserSessionStorage(),
+      storage: browserLocalStorage(),
     });
-    const session = sessionRef.current;
-    setSession(session);
-    const stop = session.onEnded((reason) =>
+    const next = sessionRef.current;
+    setSession(next);
+    const stopEnded = next.onEnded((reason) =>
       setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })
     );
-    if (session.hasSession()) {
-      void openBusinesses(session, setScreen, true);
+    const stopWatching = next.watchStorage(window);
+    const stop = () => {
+      stopEnded();
+      stopWatching();
+    };
+    // A return from auth.barrels.gd is read once, even where React runs this
+    // effect twice. The address is cleaned inside readCallback, before any request.
+    const handledBefore = returnHandled.current;
+    const attempt = attemptStorage();
+    // A pasted or stale `?code=` or `?error=` while signed in is ignored: the
+    // session stays, the address is cleaned, the attempt (if any) is dropped.
+    if (!handledBefore && next.hasSession() && hasReturnParams()) {
+      returnHandled.current = true;
+      window.history.replaceState(
+        null,
+        "",
+        cleanCallbackUrl(window.location.href)
+      );
+      attempt?.removeItem(PENDING_KEY);
+      void openBusinesses(next, setScreen, true);
+      return stop;
+    }
+    const returned = handledBefore
+      ? { kind: "none" as const }
+      : readCallback(window.location.href, attempt ?? NO_STORAGE, (url) =>
+          window.history.replaceState(null, "", url)
+        );
+    if (returned.kind !== "none") {
+      returnHandled.current = true;
+    }
+    if (handledBefore) {
+      return stop; // the first run is already working on this return
+    }
+    if (returned.kind === "code") {
+      setScreen({ name: "checking" });
+      void redeemSignIn(next, origin, env.AUTH_URL, returned).then(
+        (outcome) => {
+          if (outcome.ok) {
+            void openBusinesses(next, setScreen, true);
+          } else {
+            setScreen({
+              name: "sign-in",
+              notice: null,
+              problem: outcome.problem,
+            });
+          }
+        }
+      );
+    } else if (returned.kind === "invalid") {
+      setScreen({ name: "sign-in", notice: NOT_FINISHED_NOTICE });
+    } else if (next.hasSession()) {
+      void openBusinesses(next, setScreen, true);
     } else {
       setScreen({ name: "sign-in", notice: null });
     }
     return stop;
   }, []);
+
+  async function beginSignIn() {
+    const attempt = attemptStorage();
+    if (!attempt) {
+      throw new Error("No storage for the sign-in attempt");
+    }
+    await startSignIn(
+      {
+        app: SHOP_APP,
+        authUrl: env.AUTH_URL,
+        freshCredential: session?.needsFreshCredential() ?? false,
+        redirectUri: returnAddress(),
+      },
+      attempt,
+      navigate
+    );
+  }
 
   function pickBusiness(business: BusinessChoice) {
     if (!session) {
@@ -81,6 +200,14 @@ export function ShopApp() {
   async function signOut() {
     if (session) {
       await session.signOut();
+    }
+    // Online, go on to auth.barrels.gd, which offers to end this browser's Barrels
+    // account session too (ADR-0086): otherwise the next person on a shared phone
+    // would still find the account signed in. Offline, the fresh-credential flag
+    // set by `signOut` makes the next sign-in ask for one.
+    if (navigator.onLine) {
+      navigate(signedOutAddress(env.AUTH_URL));
+      return;
     }
     setScreen({ name: "sign-in", notice: null });
   }
@@ -117,8 +244,8 @@ export function ShopApp() {
       {screen.name === "sign-in" && session ? (
         <SignInScreen
           notice={screen.notice}
-          onSignedIn={() => void openBusinesses(session, setScreen, true)}
-          session={session}
+          onStart={beginSignIn}
+          problem={screen.problem}
         />
       ) : null}
 

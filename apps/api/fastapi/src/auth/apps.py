@@ -304,8 +304,8 @@ def _apps() -> dict[str, AppDefinition]:
         privileged_members=True,
     )
     # Shop Keeper (ADR-0063 section 5): browser-only, no client secret. Sign-in is by
-    # emailed code, sessions last at most 12 hours, and a Barrels admin gives the
-    # shopkeeper-member role (no self sign-up).
+    # emailed code (and, since #3750, the PKCE handoff), sessions last at most 12
+    # hours, and a Barrels admin gives the shopkeeper-member role (no self sign-up).
     shopkeeper = AppDefinition(
         key="shopkeeper",
         label="Shop Keeper",
@@ -317,8 +317,9 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret="",
         scope="app",
         max_session_hours=12,
-        # ADR-0086 step 2 (#3749): registered for the PKCE handoff ahead of the app
-        # switching (#3750); the 12-hour cap goes when the app itself switches.
+        # ADR-0086 step 2 (#3749): a public client for the PKCE handoff. The app
+        # switched in #3750; the 12-hour cap stays until the owner lifts it (drop
+        # `max_session_hours` for the everyday 30 days / 14 idle).
         public_client=True,
         redirect_uris=_shopkeeper_redirect_uris(),
     )

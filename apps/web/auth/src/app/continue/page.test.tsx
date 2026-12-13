@@ -10,11 +10,15 @@ const redirect = vi.hoisted(() =>
 const startHandoff = vi.hoisted(() => vi.fn());
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
+const isAuthApiError = vi.hoisted(() =>
+  vi.fn((e: unknown) => typeof (e as { status?: unknown })?.status === "number")
+);
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/cache", () => ({ unstable_noStore: () => undefined }));
 vi.mock("@/lib/session", () => ({
   readSessionCookie,
   exchangeSessionForAccessToken,
+  isAuthApiError,
 }));
 vi.mock("@/lib/handoff", () => ({
   continuePath: ({ app, state }: { app: string; state: string }) =>
@@ -421,7 +425,13 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
 
   it("sends a dead session to sign-in", async () => {
     readSessionCookie.mockResolvedValue("account-session");
-    exchangeSessionForAccessToken.mockRejectedValue(new Error("401"));
+    exchangeSessionForAccessToken.mockRejectedValue({ status: 401 });
     expect(await redirectedTo(phone)).toContain("/?app=salesbus");
+  });
+
+  it("does not treat an outage as a dead session", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue({ status: 503 });
+    await expect(page(phone)).rejects.toEqual({ status: 503 });
   });
 });

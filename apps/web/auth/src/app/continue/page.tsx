@@ -21,6 +21,7 @@ import {
 import { readQueryParam } from "@/lib/return-to";
 import {
   exchangeSessionForAccessToken,
+  isAuthApiError,
   readSessionCookie,
 } from "@/lib/session";
 import { agreeDestinationForSession } from "@/lib/terms-api";
@@ -137,8 +138,12 @@ export default async function ContinuePage({ searchParams }: PageProps) {
     try {
       const { user } = await exchangeSessionForAccessToken(sessionToken);
       name = user.full_name.trim() || user.email;
-    } catch {
-      redirect(signInPath(request));
+    } catch (error) {
+      // Only a dead session means "sign in"; an outage must not look like one.
+      if (isAuthApiError(error) && error.status === 401) {
+        redirect(signInPath(request));
+      }
+      throw error;
     }
     return (
       <AuthShell>

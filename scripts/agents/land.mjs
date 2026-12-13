@@ -86,7 +86,7 @@ const QUEUE_GRACE_SECONDS = 3;
 // ("Apply risk tier" runs again on every edit) to start and finish.
 const SETTLE_POLL_SECONDS = 15;
 const SETTLE_MAX_POLLS = 20;
-const SETTLE_GRACE_POLLS = 4;
+const SETTLE_GRACE_POLLS = 8;
 const GH_TIMEOUT_MS = 60_000;
 const GH_MAX_BUFFER = 64 * 1024 * 1024;
 // GitHub works out a PR's merge state on first request and answers UNKNOWN
@@ -860,11 +860,14 @@ function readRequired(gh, target, head) {
   const live = lookupLiveRequiredChecks(target, (_command, ghArgs) =>
     gh(ghArgs)
   );
+  if (live === null)
+    return {
+      problem: "the required checks could not be read from GitHub",
+      unreadable: true,
+    };
   const checks = lookupHeadChecks(target, head, (_command, ghArgs) =>
     gh(ghArgs)
   );
-  if (live === null)
-    return { problem: "the required checks could not be read from GitHub" };
   const required = local === null ? null : [...new Set([...local, ...live])];
   return {
     checks,
@@ -916,18 +919,21 @@ function settleChecks(report, gh, wait) {
         exitCode: EXIT.BLOCKED,
         line: `REFUSED: the PR is armed for auto-merge (a later push would merge unreviewed); ${disarm(gh, report)}; wait for green checks, run land again`,
       };
-    const { checks, problem, required } = readRequired(gh, target, report.head);
-    const unreadable =
-      problem !== undefined &&
-      (!Array.isArray(checks) ||
-        !Array.isArray(required) ||
-        /could not be read/u.test(problem));
+    const { checks, problem, required, unreadable } = readRequired(
+      gh,
+      target,
+      report.head
+    );
+    const unreadableChecks =
+      unreadable === true ||
+      (problem !== undefined &&
+        (!Array.isArray(checks) || !Array.isArray(required)));
     const edited =
       poll < SETTLE_GRACE_POLLS &&
       Date.parse(pr.updatedAt) > newestRequiredStart(required, checks);
     const failed = problem !== undefined && /\(failed\)/u.test(problem);
     if (problem === undefined && !edited) return null;
-    if (unreadable || failed || poll >= SETTLE_MAX_POLLS)
+    if (unreadableChecks || failed || poll >= SETTLE_MAX_POLLS)
       return {
         exitCode: EXIT.BLOCKED,
         line: `REFUSED: required checks have not passed on ${report.head}: ${clean(problem ?? "a check run started by an edit is still to come")}; nothing was changed`,

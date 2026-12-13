@@ -1549,3 +1549,12 @@ test("--merge refuses when the live required checks cannot be read", () => {
   assert.match(text, /could not be read from GitHub/u);
   assert.deepEqual(merges, []);
 });
+
+test("--merge waits the whole grace for an edit's run, then relies on the final re-check when none comes", () => {
+  const { exitCode, merges, waits } = land(["7", "--merge"], {
+    updatedAts: ["2026-12-13T10:30:00Z"],
+  });
+  assert.equal(exitCode, EXIT.READY);
+  assert.equal(waits.length, 8, "eight polls of grace, no longer");
+  assert.equal(merges.length, 1);
+});

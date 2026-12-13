@@ -17,7 +17,7 @@ Compares the public pages with the code, for #2354 (part of #2341). Pages checke
 
 The "Last updated" date on the Barrels pages is 13 December 2026 and a site test pins it; if the wording changes again, update the date and that test together when the owner approves.
 
-Account fields (#3524): the Barrels policy now also lists the optional contact phone number and profile photo next to the date of birth and postal address that it already covered. The preferred name is now on the Barrels policy page (#3796): optional, what your account calls you, only you, and authorised Barrels staff in the account's change history, see it; removed when you delete your account. The onboarding skip time is a UI state with no personal content and is not listed. PR #3525 merged on 11 December 2026. The page date stays 11 December 2026, the day these pages were last changed.
+Account fields (#3524): the Barrels policy now also lists the optional contact phone number and profile photo next to the date of birth and postal address that it already covered. The preferred name is now on the Barrels policy page (#3796): optional, what your account calls you, only you, and authorised Barrels staff in the account's change history, see it; removed when you delete your account. The onboarding skip time is a UI state with no personal content and is not listed. PR #3525 merged on 11 December 2026. The page date is 13 December 2026 (owner approved, 13 Dec 2026), the day these pages were last changed.
 
 ## Still open: facts the code makes true but the page does not say
 

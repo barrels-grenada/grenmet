@@ -15,6 +15,8 @@ export type DepartmentsLoad =
   | { ok: true; departments: DepartmentSetup[] }
   /** FastAPI refused: not an HR administrator here. Expected, not reported. */
   | { ok: false; reason: "not-admin" }
+  /** The organisation is not one the API will show this person. Same wording as a foreign slug. */
+  | { ok: false; reason: "not-found" }
   /** Any other failure. Never shown as an empty list. */
   | { ok: false; reason: "unavailable" };
 
@@ -38,8 +40,13 @@ export async function loadSetupDepartments(
     );
     return { ok: true, departments };
   } catch (error) {
-    if (isAuthApiError(error) && [403, 404].includes(error.status)) {
-      return { ok: false, reason: "not-admin" };
+    if (isAuthApiError(error)) {
+      if (error.status === 403) {
+        return { ok: false, reason: "not-admin" };
+      }
+      if (error.status === 404) {
+        return { ok: false, reason: "not-found" };
+      }
     }
     reportError(error, "hr-setup-departments");
     return { ok: false, reason: "unavailable" };
@@ -55,12 +62,14 @@ export type DepartmentAddOutcome =
   | { ok: false; reason: "unavailable" };
 
 /** A department code from its name: lower-case letters, digits, `-` and `_`. */
-export function departmentCode(name: string): string {
-  return name
+export function departmentCode(orgSlug: string, name: string): string {
+  const base = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/gu, "-")
-    .replace(/^-+|-+$/gu, "")
-    .slice(0, 100);
+    .replace(/^-+|-+$/gu, "");
+  // The id is a global primary key: the organisation slug keeps two
+  // organisations' "Operations" apart.
+  return base ? `${orgSlug}-${base}`.slice(0, 100) : "";
 }
 
 /**
@@ -71,10 +80,11 @@ export function departmentCode(name: string): string {
 export async function addDepartment(
   accessToken: string,
   organisationId: string,
+  orgSlug: string,
   name: string
 ): Promise<DepartmentAddOutcome> {
   const parsed = departmentCreateSchema.safeParse({
-    id: departmentCode(name),
+    id: departmentCode(orgSlug, name),
     name,
     organisation_id: organisationId,
   });

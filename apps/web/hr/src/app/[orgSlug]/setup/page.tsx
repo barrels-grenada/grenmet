@@ -1,7 +1,10 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
-import { OrganisationPage } from "@/components/organisation-page";
+import {
+  NotGrantedOrganisation,
+  OrganisationPage,
+} from "@/components/organisation-page";
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
 import { loadSetupDepartments } from "@/lib/hr-setup";
@@ -40,6 +43,14 @@ export default async function SetupPage({ params }: SetupProps) {
     loadOrganisationGrades(accessToken, organisation.id),
     loadOrganisationStaff(accessToken, organisation.id),
   ]);
+
+  if (!departments.ok && departments.reason === "not-found") {
+    return (
+      <OrganisationPage>
+        <NotGrantedOrganisation count={organisations.length} />
+      </OrganisationPage>
+    );
+  }
 
   if (!departments.ok && departments.reason === "not-admin") {
     return (
@@ -86,11 +97,11 @@ export default async function SetupPage({ params }: SetupProps) {
       </MyScreenHeader>
       {SETUP_GROUPS.map((group) => (
         <section
-          aria-labelledby={"setup-"}
+          aria-labelledby={`setup-${group.id}`}
           className="space-y-3"
           key={group.id}
         >
-          <h2 className="text-lg font-semibold" id={"setup-"}>
+          <h2 className="text-lg font-semibold" id={`setup-${group.id}`}>
             {group.label}
           </h2>
           <ul className="space-y-4">

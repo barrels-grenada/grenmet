@@ -35,6 +35,7 @@ export async function addDepartmentAction(
   const outcome = await addDepartment(
     session.accessToken,
     access.organisation.id,
+    access.organisation.slug,
     name
   );
   if (outcome.ok) {

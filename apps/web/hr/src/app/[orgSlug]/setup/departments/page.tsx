@@ -2,7 +2,10 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { AddDepartment } from "@/components/add-department";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
-import { OrganisationPage } from "@/components/organisation-page";
+import {
+  NotGrantedOrganisation,
+  OrganisationPage,
+} from "@/components/organisation-page";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 
 export const metadata: Metadata = {
@@ -29,6 +32,14 @@ export default async function SetupDepartmentsPage({
   }
   const { accessToken, organisation, organisations } = gate;
   const load = await loadSetupDepartments(accessToken, organisation.id);
+
+  if (!load.ok && load.reason === "not-found") {
+    return (
+      <OrganisationPage>
+        <NotGrantedOrganisation count={organisations.length} />
+      </OrganisationPage>
+    );
+  }
 
   return (
     <OrganisationPage>

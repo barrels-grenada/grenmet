@@ -42,8 +42,10 @@ function problem(status: number, detail: string) {
 
 describe("departmentCode", () => {
   it("makes a lower-case code of letters, digits, dashes", () => {
-    expect(departmentCode("  Air Traffic & Fire  ")).toBe("air-traffic-fire");
-    expect(departmentCode("!!!")).toBe("");
+    expect(departmentCode("gaa", "  Air Traffic & Fire  ")).toBe(
+      "gaa-air-traffic-fire"
+    );
+    expect(departmentCode("gaa", "!!!")).toBe("");
   });
 });
 
@@ -75,6 +77,17 @@ describe("loadSetupDepartments", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it("says not-found on 404 without reporting", async () => {
+    server.use(
+      http.get(`${API}/setup/departments`, () => problem(404, "Not found"))
+    );
+    expect(await loadSetupDepartments("tok-1", ORGANISATION_ID)).toEqual({
+      ok: false,
+      reason: "not-found",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("is unavailable, and reported, on a server failure", async () => {
     server.use(
       http.get(`${API}/setup/departments`, () => problem(500, "Boom"))
@@ -96,21 +109,36 @@ describe("addDepartment", () => {
         return HttpResponse.json(DEPARTMENT, { status: 201 });
       })
     );
-    expect(await addDepartment("tok-1", ORGANISATION_ID, "Operations")).toEqual(
-      { ok: true, name: "Operations" }
-    );
+    expect(
+      await addDepartment("tok-1", ORGANISATION_ID, "gaa", "Operations")
+    ).toEqual({ ok: true, name: "Operations" });
     expect(body).toMatchObject({
-      id: "operations",
+      id: "gaa-operations",
       name: "Operations",
       organisation_id: ORGANISATION_ID,
     });
   });
 
+  it("gives two organisations adding the same name different ids", async () => {
+    const ids: string[] = [];
+    server.use(
+      http.post(`${API}/departments`, async ({ request }) => {
+        ids.push(((await request.json()) as { id: string }).id);
+        return HttpResponse.json(DEPARTMENT, { status: 201 });
+      })
+    );
+    await addDepartment("tok-1", ORGANISATION_ID, "gaa", "Operations");
+    await addDepartment("tok-1", ORGANISATION_ID, "gms", "Operations");
+    expect(ids).toEqual(["gaa-operations", "gms-operations"]);
+  });
+
   it("refuses a name with no letters or digits before calling the API", async () => {
-    expect(await addDepartment("tok-1", ORGANISATION_ID, "!!!")).toEqual({
-      ok: false,
-      reason: "invalid",
-    });
+    expect(await addDepartment("tok-1", ORGANISATION_ID, "gaa", "!!!")).toEqual(
+      {
+        ok: false,
+        reason: "invalid",
+      }
+    );
   });
 
   it("passes on the API's reason for a 400 or 403 and does not report it", async () => {
@@ -119,17 +147,21 @@ describe("addDepartment", () => {
         problem(400, "Department already exists")
       )
     );
-    expect(await addDepartment("tok-1", ORGANISATION_ID, "Operations")).toEqual(
-      { ok: false, reason: "refused", message: "Department already exists" }
-    );
+    expect(
+      await addDepartment("tok-1", ORGANISATION_ID, "gaa", "Operations")
+    ).toEqual({
+      ok: false,
+      reason: "refused",
+      message: "Department already exists",
+    });
     expect(reportError).not.toHaveBeenCalled();
   });
 
   it("is unavailable, and reported, on a server failure", async () => {
     server.use(http.post(`${API}/departments`, () => problem(500, "Boom")));
-    expect(await addDepartment("tok-1", ORGANISATION_ID, "Operations")).toEqual(
-      { ok: false, reason: "unavailable" }
-    );
+    expect(
+      await addDepartment("tok-1", ORGANISATION_ID, "gaa", "Operations")
+    ).toEqual({ ok: false, reason: "unavailable" });
     expect(reportError).toHaveBeenCalledOnce();
   });
 });

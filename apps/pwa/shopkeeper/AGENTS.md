@@ -49,8 +49,8 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   - **No double sale: the server is the source of truth.** A sale has a client id (also sent as
     `Idempotency-Key`), one send or check at a time (a ref guard in `Till`, which owns the work so a tab
     switch cannot lose an answer; a success that lands on Today opens the receipt). The attempt (exact
-    request body, basket, cash text, `sent`; `src/lib/sale-attempt.ts`) is written to this tab's
-    `sessionStorage` BEFORE the first request leaves, under `shopkeeper.sale.<user id>.<business id>`
+    request body, basket, cash text, `sent`, save time; `src/lib/sale-attempt.ts`) is written to
+    `localStorage` BEFORE the first request leaves, under `shopkeeper.sale.<user id>.<business id>`
     (validated on restore with the generated `saleCreateSchema` plus basket limits; invalid: key removed).
     From then on **no status code unlocks the till**. After any send that may have left (or on opening
     with a stored attempt, or when the phone comes back online, or on "Check again") the till asks
@@ -90,13 +90,13 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 - **Storage (ADR-0086):** `localStorage` holds the session token, the chosen business id,
   the not-secret fresh-sign-in flag and the install hint's own record
   (`pwa-kit.install.shopkeeper`: a yes or no, two counts and two times; written first when a
-  sale completes, never at sign-in; a snooze must outlive the tab). `sessionStorage` holds
-  the sign-in attempt (verifier, state) for the round trip only and the possibly-recorded
-  sale. The access token stays in memory. Nothing in IndexedDB, a
+  sale completes, never at sign-in; a snooze must outlive the tab). The possibly-recorded
+  sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; dropped when older than 24 hours, on a definite server answer and on sign-out, #3778). `sessionStorage` holds
+  the sign-in attempt (verifier, state) for the round trip only. The access token stays in memory. Nothing in IndexedDB, a
   service-worker cache or a URL. `src/components/shop-app.test.tsx` covers the storage split.
   `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`). Stock and device data (later
   slices) need their own decision before they are stored on the phone. The one selling exception is the
-  possibly-recorded sale above (tab-only `sessionStorage`).
+  possibly-recorded sale above (`localStorage`, per person and business, 24 hours, swept on sign-out).
 - Everything stays static: no server actions, no route handlers, no API
   logic in the app. Backend logic goes in FastAPI (`src/commerce/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`

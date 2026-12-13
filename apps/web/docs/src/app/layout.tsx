@@ -21,8 +21,8 @@ export const metadata: Metadata = {
   // Absolute base for share-preview links; set per environment at build time.
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
   title: {
-    template: "%s - GMS Documentation",
-    default: "GMS Documentation",
+    template: "%s - Barrels Documentation",
+    default: "Barrels Documentation",
   },
   icons: {
     icon: [

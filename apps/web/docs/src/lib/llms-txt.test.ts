@@ -16,7 +16,7 @@ describe("docs llms.txt", () => {
   const text = buildLlmsText(SITE, pages);
 
   it("starts with the llmstxt.org header", () => {
-    expect(text.startsWith("# GMS Documentation\n\n> ")).toBe(true);
+    expect(text.startsWith("# Barrels Documentation\n\n> ")).toBe(true);
   });
 
   it("links every page the sitemap lists, with its description", () => {

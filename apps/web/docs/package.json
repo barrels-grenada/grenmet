@@ -12,7 +12,7 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
-    "test": "content-collections build && vitest run && node --test scripts/pages-headers.test.mjs scripts/serve-out.test.mjs scripts/static-export.test.mjs scripts/runtime-guards.test.mjs",
+    "test": "content-collections build && vitest run && node --test scripts/pages-headers.test.mjs scripts/redirects.test.mjs scripts/serve-out.test.mjs scripts/static-export.test.mjs scripts/runtime-guards.test.mjs",
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && content-collections build && tsc --noEmit"
   },
   "type": "module",

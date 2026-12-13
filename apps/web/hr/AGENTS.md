@@ -68,6 +68,7 @@ src/app/
   [orgSlug]/me/timesheets/page.tsx ← own timesheets (`GET /hr/timesheets/me`, no organisation filter; read only)
   [orgSlug]/me/documents/page.tsx ← own documents (`GET /hr/documents?organisation_id=`); each Download link goes to `[documentId]/download/route.ts`, which asks `GET /hr/documents/{id}/download` with the session token and redirects to the short-lived storage link (404 for every refusal, never a standing link)
   [orgSlug]/me/payslips/page.tsx ← own payslips (`GET /hr/payroll/me/payslips`, no organisation filter; needs a two-step-verified session, 403 explains that and shows no amounts); each PDF link goes to `[payslipId]/pdf/route.ts`, which streams `GET /hr/payroll/payslips/{id}/pdf` with the session token (private, no-store, nosniff; 404 for refusals, 429 passed through)
+  [orgSlug]/roster/page.tsx ← read-only roster (#3844): departments from `GET /hr/departments?organisation_id=`, periods `GET /hr/rosters/periods`, shifts `GET /hr/rosters/assignments?scope=department` as a person-by-day grid (`components/roster-grid.tsx`); `?department=&period=` are plain links. FastAPI applies SELF/DEPARTMENT/ALL scope and hides drafts from non-managers; a 403 on departments (no `roster.view`) shows the person's own shifts (`scope=me`) instead. Edit and publish are #3845 (seam: the period header and `allowed_actions`)
   [orgSlug]/advanced/page.tsx ← advanced settings, each linking to its portal screen (GAA_ADMIN_APP_URL; slice 8)
   signin/page.tsx          ← hand-off to auth; `sign_in=expired` says so
   auth/start|callback|logout

@@ -5,13 +5,38 @@ import {
   localStorageOutboxStore,
   type PunchOutbox,
 } from "@barrelsgd/pwa-kit/lib/punch-outbox";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { punchSender } from "@/lib/me-source";
 import type { JanitorSession } from "@/lib/session";
 
 /** Wipes every queued punch on this phone (they wait in localStorage, per person, so they survive closing the app). */
 export function clearQueuedPunches(): void {
   clearAllPunchOutboxes();
+}
+
+const PUNCH_KEY_PREFIX = "pwa-kit.punches.";
+
+/**
+ * Removes every stored punch queue except this person's: on a shared phone, a
+ * queue left by someone whose session ended while the app was closed must not
+ * outlive the next person's sign-in.
+ */
+function clearOthersPunches(personId: string): void {
+  try {
+    const keep = `${PUNCH_KEY_PREFIX}${personId}`;
+    const stale: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(PUNCH_KEY_PREFIX) && key !== keep) {
+        stale.push(key);
+      }
+    }
+    for (const key of stale) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // A phone that refuses storage has nothing to clear.
+  }
 }
 
 /**
@@ -24,7 +49,6 @@ export function usePunchOutbox(
   session: JanitorSession | null,
   personId: string | null
 ): PunchOutbox | null {
-  const lastPerson = useRef<string | null>(null);
   const outbox = useMemo(() => {
     if (session === null || personId === null) {
       return null;
@@ -36,18 +60,14 @@ export function usePunchOutbox(
     });
   }, [session, personId]);
 
-  // A different person on this phone starts with nothing queued. This runs in
-  // an effect, not while rendering, so a discarded render never wipes storage.
+  // Another person's queue on this phone is removed, also when it was left by an
+  // earlier load of the app. This runs in an effect, not while rendering, so a
+  // discarded render never wipes storage.
   useEffect(() => {
-    if (outbox === null || personId === null) {
-      return;
+    if (personId !== null) {
+      clearOthersPunches(personId);
     }
-    if (lastPerson.current !== null && lastPerson.current !== personId) {
-      clearQueuedPunches();
-      outbox.clear();
-    }
-    lastPerson.current = personId;
-  }, [outbox, personId]);
+  }, [personId]);
 
   useEffect(() => {
     if (session === null) {

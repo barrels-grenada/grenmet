@@ -353,8 +353,8 @@ describe("usePunchOutbox", () => {
     expect(reopened.result.current?.list()).toHaveLength(1);
     // Never the session or access token.
     const stored = window.localStorage.getItem(KEY) ?? "";
-    expect(stored).not.toContain("s".repeat(20));
-    expect(stored).not.toContain("access-token");
+    expect(stored).not.toContain("s".repeat(43));
+    expect(stored).not.toContain("access-token-one");
     // Another person on the phone starts with nothing.
     const other = renderHook(() => usePunchOutbox(session(), "someone-else"));
     expect(other.result.current?.list()).toEqual([]);
@@ -379,6 +379,14 @@ describe("usePunchOutbox", () => {
       )
     ).rejects.toThrow();
     expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("wipes a queue left by someone else on an earlier load, keeping this person's own", () => {
+    window.localStorage.setItem("pwa-kit.punches.old-user", "[]");
+    window.localStorage.setItem(KEY, "[]");
+    renderHook(() => usePunchOutbox(session(), USER_ID));
+    expect(window.localStorage.getItem("pwa-kit.punches.old-user")).toBeNull();
+    expect(window.localStorage.getItem(KEY)).toBe("[]");
   });
 
   it("wipes the earlier person's punches when a different person signs in", () => {

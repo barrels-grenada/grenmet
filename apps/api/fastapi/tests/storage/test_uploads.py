@@ -495,9 +495,9 @@ async def test_authorised_link_refuses_a_purpose_outside_the_allowlist(
 
 
 async def test_authorised_link_writes_one_audit_entry_per_issued_link(
-    db_async: AsyncSession, store: FakeStore
+    db_async: AsyncSession,
 ):
-    """#3727: who opened which proof photo is on record; a refused link writes nothing."""
+    """#3727: who opened a proof photo is on record; a refused link writes nothing."""
     user, org = await _owner(db_async)
     row = OrgUpload(
         organisation_id=org.id,

@@ -2339,7 +2339,7 @@ test("the fixed privacy bar offsets by the safe-area insets", () => {
 const LEGAL_PAGES = ["terms/index.html", "privacy/index.html"];
 const LEGAL_UPDATED = {
   "terms/index.html": "Last updated 1 December 2026",
-  "privacy/index.html": "Last updated 11 December 2026",
+  "privacy/index.html": "Last updated 13 December 2026",
 };
 const FOOTER = /<footer class="site-footer">[\s\S]*?<\/footer>/u;
 const LOCAL_LINK = /\s(?:href|src)="(\/[^"#?]*)(?:[#?][^"]*)?"/gu;

@@ -352,7 +352,7 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret="",
         scope="app",
         # Owner decision 14 Dec 2026 (#3630): the 12-hour cap is lifted to at most
-        # 24 hours absolute (the NIST AAL2 ceiling) with a 4-hour idle timeout.
+        # 24 hours absolute (the owner's ceiling) with a 4-hour idle timeout.
         max_session_hours=SHARED_PHONE_SESSION_HOURS,
         max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
         # ADR-0086 step 2 (#3749): a public client for the PKCE handoff.

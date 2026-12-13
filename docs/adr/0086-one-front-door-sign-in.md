@@ -45,7 +45,7 @@ decided that one front door is worth it.
 3. **Session length and "Continue as"** (built in later steps, not here): phone
    apps keep people signed in instead of ending with the tab: Salesbus like everyday
    apps (30 days absolute, 14 days idle), Janitor and Shop Keeper for at most 24 hours
-   from sign-in and 4 hours unused (NIST SP 800-63B-4 AAL2 ceiling; owner decision on
+   from sign-in and 4 hours unused (a product limit, not an AAL2 claim; owner decision on
    #3630, 14 Dec 2026); the Events Scanner stays at 12 hours
    (privileged); registered tills keep device sign-in (ADR-0063);
    `auth.barrels.gd` offers "Continue as <name>" for everyday apps, while staff

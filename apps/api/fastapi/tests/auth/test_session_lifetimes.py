@@ -79,7 +79,7 @@ def test_shared_phone_apps_get_a_day_at_most_and_four_hours_idle(app_name):
     policy = session_policy.session_policy(app_name)
     assert policy.absolute == timedelta(hours=24)
     assert policy.idle == timedelta(hours=4)
-    # NIST SP 800-63B-4 AAL2 ceiling for the absolute lifetime (#3630).
+    # Owner ceiling: never more than a day (#3630).
     assert policy.absolute <= timedelta(hours=24)
 
 

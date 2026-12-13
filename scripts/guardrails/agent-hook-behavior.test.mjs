@@ -35,6 +35,7 @@ import {
   findBlockedPattern as findBlockedPatternWithLookups,
   findUnfinishedRequiredCheck,
   lookupHeadChecks,
+  lookupLiveRequiredChecks,
   lookupMergeBase,
   lookupMergeBody,
   lookupMergeFiles,
@@ -81,6 +82,7 @@ const allGreen = () => REQUIRED_CHECKS.map((name, id) => passing(name, id + 1));
 const findBlockedPattern = (command, lookups = {}) =>
   findBlockedPatternWithLookups(command, {
     lookupChecks: allGreen,
+    lookupRequired: () => REQUIRED_CHECKS,
     required: REQUIRED_CHECKS,
     ...lookups,
   });
@@ -2140,6 +2142,7 @@ const checkedWith = (checks, extra = {}) =>
   findBlockedPatternWithLookups(MERGE_COMMAND, {
     ...baseIs("dev"),
     lookupChecks: () => checks,
+    lookupRequired: () => REQUIRED_CHECKS,
     required: REQUIRED_CHECKS,
     ...extra,
   });
@@ -2159,6 +2162,7 @@ test("merge: allowed when every required check passed on the head", () => {
       {
         ...baseIs("dev"),
         lookupChecks: allGreen,
+        lookupRequired: () => REQUIRED_CHECKS,
         required: REQUIRED_CHECKS,
       }
     ),
@@ -2248,5 +2252,65 @@ test("lookupHeadChecks reads the check runs of the head commit", () => {
   assert.equal(
     lookupHeadChecks(["3279"], HEAD_SHA, () => ({ status: 1, stdout: "" })),
     null
+  );
+});
+
+test("merge: a check GitHub requires but this checkout's snapshot lacks still blocks", () => {
+  // An old or edited worktree snapshot cannot shorten the list.
+  const hit = checkedWith(allGreen(), {
+    lookupRequired: () => [...REQUIRED_CHECKS, "Brand New Gate"],
+    required: REQUIRED_CHECKS.slice(0, 2),
+  });
+  assert.match(hit, NOT_PASSED);
+  assert.match(hit, /Brand New Gate \(not started\)/u);
+});
+
+test("merge: refused when GitHub's live required checks cannot be read", () => {
+  assert.match(
+    checkedWith(allGreen(), { lookupRequired: () => null }),
+    /could not be read from GitHub/u
+  );
+});
+
+test("lookupLiveRequiredChecks reads the active branch rules for dev", () => {
+  const calls = [];
+  const spawn = (command, args) => {
+    calls.push([command, ...args]);
+    return { status: 0, stdout: "CI Success\nApply risk tier\n" };
+  };
+  assert.deepEqual(
+    lookupLiveRequiredChecks(["3279", "--repo", "Marcus100/grenmet"], spawn),
+    ["CI Success", "Apply risk tier"]
+  );
+  assert.match(calls[0][2], /repos\/Marcus100\/grenmet\/rules\/branches\/dev/u);
+  assert.equal(
+    lookupLiveRequiredChecks(["3279"], () => ({ status: 1, stdout: "" })),
+    null
+  );
+  assert.equal(
+    lookupLiveRequiredChecks(["3279"], () => ({ status: 0, stdout: "" })),
+    null
+  );
+});
+
+test("merge: --disable-auto only on a PR into dev, and alone", () => {
+  const disable = "gh pr merge 3279 --repo Marcus100/grenmet --disable-auto";
+  assert.equal(
+    findBlockedPatternWithLookups(disable, baseIs("dev")),
+    undefined
+  );
+  for (const base of ["staging", "main", null]) {
+    assert.match(
+      findBlockedPatternWithLookups(disable, baseIs(base)),
+      /agents may disarm only PRs into dev/u
+    );
+  }
+  assert.match(
+    findBlockedPatternWithLookups(`${disable} --merge`, baseIs("dev")),
+    /disarm on its own/u
+  );
+  assert.match(
+    findBlockedPatternWithLookups(`${disable} --delete-branch`, baseIs("dev")),
+    /disarm on its own/u
   );
 });

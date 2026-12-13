@@ -404,6 +404,30 @@ export function requiredCheckNames(file = RULESETS_FILE) {
 }
 
 /**
+ * The check names GitHub itself requires on dev right now (the active
+ * branch rules), not the copy in this checkout: a worktree on an old base can
+ * hold a shorter list. null when GitHub can't say.
+ */
+export function lookupLiveRequiredChecks(args, spawn = spawnSync) {
+  const { prRef, repo } = parseMergeTarget(args);
+  const slug = repo ?? PR_URL.exec(prRef ?? "")?.[1] ?? "{owner}/{repo}";
+  const result = spawn(
+    "gh",
+    [
+      "api",
+      `repos/${slug}/rules/branches/dev`,
+      "--paginate",
+      "--jq",
+      '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context',
+    ],
+    { encoding: "utf8", timeout: GH_LOOKUP_TIMEOUT_MS }
+  );
+  if (result.status !== 0 || typeof result.stdout !== "string") return null;
+  const names = result.stdout.split("\n").filter((line) => line.trim() !== "");
+  return names.length > 0 ? names : null;
+}
+
+/**
  * Every check run on a commit, as [{name, status, conclusion, id,
  * started_at}], so the merge hook can read required checks by name (a
  * `--required` filter omits contexts that have not started); null when GitHub
@@ -694,6 +718,7 @@ function parsePrMerge(words) {
   let repo;
   let sha;
   let disableAuto = false;
+  let mergeFlag = false;
   for (let index = 0; index < words.length; index++) {
     const word = words[index];
     if (REDIRECT.test(word)) {
@@ -701,7 +726,10 @@ function parsePrMerge(words) {
       if (REDIRECT_WITHOUT_TARGET.test(word)) index++;
       continue;
     }
-    if (["--merge", "-m", "--delete-branch", "-d"].includes(word)) continue;
+    if (["--merge", "-m", "--delete-branch", "-d"].includes(word)) {
+      mergeFlag = true;
+      continue;
+    }
     if (word === "--disable-auto") {
       disableAuto = true;
       continue;
@@ -722,7 +750,7 @@ function parsePrMerge(words) {
       return { problem: word };
     }
   }
-  return { disableAuto, ref, repo, sha };
+  return { disableAuto, mergeFlag, ref, repo, sha };
 }
 
 /**
@@ -735,7 +763,8 @@ function parsePrMerge(words) {
 function findBlockedPrMerge(words, whole, lookups) {
   const hit = findUnsafeMergeContext(whole);
   if (hit) return hit;
-  const { disableAuto, problem, ref, repo, sha } = parsePrMerge(words);
+  const { disableAuto, mergeFlag, problem, ref, repo, sha } =
+    parsePrMerge(words);
   if (problem !== undefined) {
     return `gh pr merge with '${problem}' (agents may only run: gh pr merge <number> --repo Marcus100/grenmet --merge --match-head-commit <full sha>)`;
   }
@@ -753,12 +782,21 @@ function findBlockedPrMerge(words, whole, lookups) {
     if (named !== undefined) {
       return `gh pr merge in '${named}' (only ${ALLOWED_REPOS.join(" or ")} merges are authorized)`;
     }
+    if (mergeFlag) {
+      return "gh pr merge --disable-auto with --merge or --delete-branch (disarm on its own)";
+    }
     if (sha !== undefined) {
       return "gh pr merge --disable-auto with --match-head-commit (disarm on its own)";
     }
-    return ref && (PR_NUMBER.test(ref) || PR_URL.test(ref))
+    if (!(ref && (PR_NUMBER.test(ref) || PR_URL.test(ref)))) {
+      return "gh pr merge without a PR number or URL (the PR must be named in the command)";
+    }
+    // Only a PR into dev: turning off auto-merge on a staging or main PR
+    // would stall the release train.
+    const base = lookups.lookupBase([ref, "--repo", repo]);
+    return ALLOWED_MERGE_BASES.has(base)
       ? undefined
-      : "gh pr merge without a PR number or URL (the PR must be named in the command)";
+      : `gh pr merge --disable-auto on a PR into '${base ?? "unknown base"}' (agents may disarm only PRs into dev)`;
   }
   return findBlockedMergeTarget({ ref, repo, sha }, lookups);
 }
@@ -785,7 +823,15 @@ function findUnsafeMergeContext(whole) {
  */
 function findBlockedMergeTarget(
   { ref, repo, sha },
-  { lookupBase, lookupFiles, lookupBody, lookupHead, lookupChecks, required }
+  {
+    lookupBase,
+    lookupFiles,
+    lookupBody,
+    lookupHead,
+    lookupChecks,
+    lookupRequired,
+    required,
+  }
 ) {
   // Both the --repo flag and the repository inside a PR URL must be ours.
   for (const named of [repo, PR_URL.exec(ref ?? "")?.[1]]) {
@@ -819,10 +865,18 @@ function findBlockedMergeTarget(
   // required check has already passed on this head.
   // (A caller that only classifies paths passes `required: []` and no check
   // lookup is made.)
-  const unfinished = findUnfinishedRequiredCheck(
-    required,
-    required?.length === 0 ? [] : lookupChecks(lookupArgs, sha)
-  );
+  const classifyOnly = required?.length === 0;
+  // The list is the union of GitHub's live rule and this checkout's snapshot:
+  // an old or edited snapshot can add nothing less than what GitHub requires.
+  // If the live rule cannot be read the merge is refused.
+  const live = classifyOnly || required === null ? [] : lookupRequired(lookupArgs);
+  const unfinished =
+    live === null
+      ? "the required checks could not be read from GitHub (the live rules for dev)"
+      : findUnfinishedRequiredCheck(
+          required === null ? null : [...new Set([...required, ...live])],
+          classifyOnly ? [] : lookupChecks(lookupArgs, sha)
+        );
   if (unfinished !== undefined) {
     return `gh pr merge while required checks have not passed on ${sha}: ${unfinished} (wait for green; a merge now would arm auto-merge, which agents never do)`;
   }
@@ -1289,6 +1343,7 @@ export function findBlockedPattern(
     lookupBody,
     lookupHead,
     lookupChecks = lookupHeadChecks,
+    lookupRequired = lookupLiveRequiredChecks,
     required = requiredCheckNames(),
     lookupTargets = lookupPushTargets,
     cwd,
@@ -1307,6 +1362,7 @@ export function findBlockedPattern(
     lookupBody: lookupBody ?? ((args) => pull(args)?.body ?? null),
     lookupFiles,
     lookupChecks,
+    lookupRequired,
     required,
     allowedRestMerges: { count: 0 },
   };

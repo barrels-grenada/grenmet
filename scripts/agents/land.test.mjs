@@ -201,6 +201,9 @@ function fakeGh({
   mergedHead,
   queuedHead,
   headChecks,
+  liveRequired,
+  updatedAts,
+  armedBefore = false,
 } = {}) {
   const calls = [];
   const state = { enqueued: false, merged: false, polls: 0, views: 0 };
@@ -222,11 +225,16 @@ function fakeGh({
     if (
       group === "pr" &&
       action === "view" &&
-      args.includes("autoMergeRequest")
+      args.some((arg) => arg.startsWith("autoMergeRequest"))
     )
       return ok({
+        updatedAt:
+          updatedAts?.length > 1
+            ? updatedAts.shift()
+            : (updatedAts?.[0] ?? "2026-12-13T09:00:00Z"),
         autoMergeRequest:
-          !state.disarmed && (armed || (state.enqueued && queue?.armed))
+          !state.disarmed &&
+          (armedBefore || armed || (state.enqueued && queue?.armed))
             ? { enabledAt: MERGED_AT }
             : null,
       });
@@ -302,10 +310,15 @@ function fakeGh({
         },
       });
     }
+    if (group === "api" && action.includes("/rules/branches/dev")) {
+      if (liveRequired === null)
+        return { status: 1, stderr: "502", stdout: "" };
+      return ok((liveRequired ?? requiredCheckNames()).join("\n"));
+    }
     if (group === "api" && action.includes("/check-runs")) {
       // The required checks by name on the head: all passing unless a test says.
       const runs =
-        headChecks ??
+        (typeof headChecks === "function" ? headChecks(state) : headChecks) ??
         requiredCheckNames().map((name, id) => passRun(name, id + 1));
       return ok(runs.map((run) => JSON.stringify(run)).join("\n"));
     }
@@ -1466,4 +1479,73 @@ test("a merge command that only armed auto-merge is disarmed, never left armed",
   assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
   assert.match(text, ARMED_NOT_MERGED);
   assert.equal(disables.length, 1);
+});
+
+const NEW_RUN = (name, id, done) => ({
+  ...passRun(name, id),
+  started_at: "2026-12-13T10:31:00Z",
+  ...(done ? {} : { conclusion: null, status: "in_progress" }),
+});
+
+test("--merge waits for the run a body edit re-triggered, then re-checks before merging", () => {
+  const names = requiredCheckNames();
+  let reads = 0;
+  const { exitCode, text, merges, waits } = land(["7", "--merge"], {
+    // The PR was edited at 10:30, after the green runs started at 10:00; the
+    // new run is not there yet, then pending, then green.
+    updatedAts: ["2026-12-13T10:30:00Z"],
+    headChecks: () => {
+      reads++;
+      const old = names.map((name, id) => passRun(name, id + 1));
+      if (reads <= 2) return old;
+      const [first, ...rest] = old;
+      return [first, ...rest, NEW_RUN(names[0], 99, reads > 4)];
+    },
+  });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, MERGED);
+  assert.ok(waits.length >= 2, "waited for the edit's run");
+  assert.equal(merges.length, 1);
+});
+
+test("--merge refuses when the re-triggered run fails, and merges nothing", () => {
+  const names = requiredCheckNames();
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    updatedAts: ["2026-12-13T10:30:00Z"],
+    headChecks: () => [
+      ...names.map((name, id) => passRun(name, id + 1)),
+      { ...NEW_RUN(names[0], 99, true), conclusion: "failure" },
+    ],
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /\(failed\)/u);
+  assert.deepEqual(merges, []);
+});
+
+test("--merge refuses and disarms a PR that is already armed for auto-merge", () => {
+  const { exitCode, text, merges, calls } = land(["7", "--merge"], {
+    armedBefore: true,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /armed for auto-merge/u);
+  assert.deepEqual(merges, []);
+  assert.ok(calls.some((call) => call.includes("--disable-auto")));
+});
+
+test("--merge also requires checks that only GitHub's live rule lists", () => {
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    liveRequired: [...requiredCheckNames(), "Brand New Gate"],
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /Brand New Gate \(not started\)/u);
+  assert.deepEqual(merges, []);
+});
+
+test("--merge refuses when the live required checks cannot be read", () => {
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    liveRequired: null,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, /could not be read from GitHub/u);
+  assert.deepEqual(merges, []);
 });

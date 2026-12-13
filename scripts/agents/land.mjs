@@ -41,6 +41,7 @@ import {
   findBlockedPattern,
   findUnfinishedRequiredCheck,
   lookupHeadChecks,
+  lookupLiveRequiredChecks,
   requiredCheckNames,
   lookupMergeFiles,
   missingReviewLines,
@@ -81,6 +82,11 @@ const QUEUE_POLL_SECONDS = 30;
 // Right after the command GitHub can lag before it shows the queue entry.
 const QUEUE_GRACE_POLLS = 2;
 const QUEUE_GRACE_SECONDS = 3;
+// Before the merge command: wait for a check run a body edit re-triggered
+// ("Apply risk tier" runs again on every edit) to start and finish.
+const SETTLE_POLL_SECONDS = 15;
+const SETTLE_MAX_POLLS = 20;
+const SETTLE_GRACE_POLLS = 4;
 const GH_TIMEOUT_MS = 60_000;
 const GH_MAX_BUFFER = 64 * 1024 * 1024;
 // GitHub works out a PR's merge state on first request and answers UNKNOWN
@@ -846,12 +852,99 @@ function gateFor(report, gate) {
 }
 
 /**
+ * Required checks by name on this head: the union of GitHub's live rule and
+ * this checkout's snapshot; a problem line when either cannot be read.
+ */
+function readRequired(gh, target, head) {
+  const local = requiredCheckNames();
+  const live = lookupLiveRequiredChecks(target, (_command, ghArgs) =>
+    gh(ghArgs)
+  );
+  const checks = lookupHeadChecks(target, head, (_command, ghArgs) =>
+    gh(ghArgs)
+  );
+  if (live === null)
+    return { problem: "the required checks could not be read from GitHub" };
+  const required = local === null ? null : [...new Set([...local, ...live])];
+  return {
+    checks,
+    problem: findUnfinishedRequiredCheck(required, checks),
+    required,
+  };
+}
+
+/** The newest start time (ms) among the required check runs. */
+function newestRequiredStart(required, checks) {
+  let newest = 0;
+  for (const check of checks ?? [])
+    if (required?.includes(check.name))
+      newest = Math.max(newest, Date.parse(check.started_at) || 0);
+  return newest;
+}
+
+/**
+ * Waits until the required checks on the head have all passed and nothing a
+ * body edit re-triggered is still to come; null when settled, else the
+ * refusing line. attest.mjs edits the PR body just before the merge, which
+ * re-runs "Apply risk tier": a merge in the gap would see the old green run
+ * while GitHub sees the new pending one, and arm auto-merge. Also refuses (and
+ * disarms) a PR that is already armed.
+ */
+function settleChecks(report, gh, wait) {
+  const target = [String(report.number), "--repo", report.repo];
+  for (let poll = 0; ; poll++) {
+    const view = gh([
+      "pr",
+      "view",
+      ...target,
+      "--json",
+      "autoMergeRequest,updatedAt",
+    ]);
+    let pr;
+    try {
+      pr = JSON.parse(view.stdout);
+    } catch {
+      pr = null;
+    }
+    if (view.status !== 0 || pr === null)
+      return {
+        exitCode: EXIT.BLOCKED,
+        line: "REFUSED: could not re-read the PR before merging; nothing was changed",
+      };
+    if (pr.autoMergeRequest)
+      return {
+        exitCode: EXIT.BLOCKED,
+        line: `REFUSED: the PR is armed for auto-merge (a later push would merge unreviewed); ${disarm(gh, report)}; wait for green checks, run land again`,
+      };
+    const { checks, problem, required } = readRequired(gh, target, report.head);
+    const unreadable =
+      problem !== undefined &&
+      (!Array.isArray(checks) ||
+        !Array.isArray(required) ||
+        /could not be read/u.test(problem));
+    const edited =
+      poll < SETTLE_GRACE_POLLS &&
+      Date.parse(pr.updatedAt) > newestRequiredStart(required, checks);
+    const failed = problem !== undefined && /\(failed\)/u.test(problem);
+    if (problem === undefined && !edited) return null;
+    if (unreadable || failed || poll >= SETTLE_MAX_POLLS)
+      return {
+        exitCode: EXIT.BLOCKED,
+        line: `REFUSED: required checks have not passed on ${report.head}: ${clean(problem ?? "a check run started by an edit is still to come")}; nothing was changed`,
+      };
+    wait(SETTLE_POLL_SECONDS * 1000);
+  }
+}
+
+/**
  * Merges a READY PR pinned to its head, then confirms it from GitHub. Base
  * and head are read again immediately before the merge command; any change
  * since the report stops it.
  */
 export function merge(report, gh = defaultGh, wait = pause) {
   const target = [String(report.number), "--repo", report.repo];
+  const settled = settleChecks(report, gh, wait);
+  if (settled !== null) return settled;
   let now;
   try {
     now = ghJson(
@@ -877,10 +970,8 @@ export function merge(report, gh = defaultGh, wait = pause) {
   // `gh pr checks` omits a required check that has not started, and with a
   // merge queue a merge before the checks pass arms auto-merge: read the
   // required checks by name on this head, as the merge hook does.
-  const unfinished = findUnfinishedRequiredCheck(
-    requiredCheckNames(),
-    lookupHeadChecks(target, report.head, (_command, ghArgs) => gh(ghArgs))
-  );
+  // The same read again, immediately before the merge command.
+  const { problem: unfinished } = readRequired(gh, target, report.head);
   if (unfinished !== undefined)
     return {
       exitCode: EXIT.BLOCKED,

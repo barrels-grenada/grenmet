@@ -168,6 +168,10 @@ capped at two rounds; a third failed head prints "stop and report", exit 7);
 `attest.mjs` writes the `Security review:` line. A PR that changes a covered web
 app also needs the CI bot's UI smoke comment to say `passed` for that head
 (`--no-ui-check "<reason>"` overrides it).
+Merge only through `land.mjs --merge`: before the merge command it waits for the
+check run a body edit (such as `attest.mjs`) re-triggers, and re-reads GitHub's
+live required checks; a raw `gh pr merge` has no such wait. The hook allows
+`--disable-auto` only on a PR into dev.
 
 **Landing checklist** (lessons from the Sprint 2 framework review):
 

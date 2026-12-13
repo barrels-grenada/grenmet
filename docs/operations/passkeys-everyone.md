@@ -26,18 +26,21 @@ Check first, on a real iPhone and a real Android phone, on staging:
 
 1. Sign in with an emailed code on `auth.staging.barrels.gd`. The prompt appears.
 2. "Not now" goes on to the app; signing in again on that browser does not ask again.
-3. In a private tab, accept: the device asks for Face ID or the screen lock, the
-   recovery codes appear, and the next sign-in offers the passkey.
+3. In a private tab, accept: the device asks for Face ID or the screen lock and the next sign-in
+   offers the passkey. Recovery codes appear only for staff who are not
+   superusers; ordinary accounts and the owner see none, which is correct.
 4. Remove the passkey in the account site; the emailed code still signs in.
 
 Then, in `admin.barrels.gd` > Flags:
 
-1. `passkeys`: audience `everyone`, restricted to the `production` environment,
-   enabled (it opens the routes; it should already be on for the pilot).
+1. `passkeys`: audience `everyone`, enabled, in the `staging` environment for the
+   phone checks above and in `production` for the real switch (it opens the routes; it should already be on for the pilot).
 2. `passkeys-pilot`: set the audience to `everyone` and enable it. This ends the
    pilot: every account is offered a passkey at its next code sign-in.
 
-Switch it off again by disabling `passkeys-pilot` (back to the pilot) or
+Switch it off again by disabling `passkeys-pilot` (back to the pilot; ordinary
+accounts that already registered a passkey can no longer sign in with it and get a
+generic error, the passkey still shows in their account, and the emailed code still works) or
 `passkeys` (routes answer 404 and the prompt disappears). No deploy is needed;
 flag changes take effect within the flag cache time.
 

@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-
 import { selectApiTests } from "./select-api-tests.mjs";
+import { apiMatrix } from "./select-images.mjs";
 
 const API = "apps/api/fastapi";
 
@@ -95,4 +95,26 @@ test("routes, schemas and migrations keep the fuzz entry", () => {
 
 test("an unsafe path never reaches the target list", () => {
   assert.equal(run(["tests/st ores/test_x.py"]).targets, null);
+});
+
+test("the full matrix is eight shards plus the fuzz entry", () => {
+  for (const matrix of [apiMatrix("", true), apiMatrix("", false)]) {
+    assert.deepEqual(
+      matrix.map((leg) => leg.id),
+      [...Array.from({ length: 8 }, (_, i) => `shard-${i + 1}`), "fuzz"]
+    );
+    assert.equal(matrix[7].pytest, "-m 'not fuzz' --shard 8/8");
+    assert.equal(matrix[8].pytest, "-m fuzz");
+  }
+});
+
+test("a narrowed matrix is shard 1 with the fuzz leg only when asked", () => {
+  assert.deepEqual(
+    apiMatrix("tests/hr", false).map((leg) => leg.id),
+    ["shard-1"]
+  );
+  assert.deepEqual(
+    apiMatrix("tests/hr", true).map((leg) => leg.id),
+    ["shard-1", "fuzz"]
+  );
 });

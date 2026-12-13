@@ -184,7 +184,7 @@ jobs:
   # queue run, 13 Dec 2026), so eight slices cut each to about 6 minutes.
   # A targeted pull request run (api_targets set) gets a matrix of shard-1 with
   # the selected paths only, plus the fuzz entry when the diff can change routes
-  # or schema (select-images.mjs apiMatrix, which also builds the `-m fuzz` leg). The coverage floor and endpoint
+  # or schema (select-images.mjs apiMatrix. The coverage floor and endpoint
   # ledger (whole-suite gates) wait for the merge queue.
   test-shard:
     needs: [image-selection]
@@ -276,7 +276,6 @@ jobs:
         run: uv run --frozen --package fast-back python -m scripts.fetch_iwxxm_schemas
 
       - name: Test database isolation contract
-        # The fuzz leg (`-m fuzz`, from apiMatrix) owns the migration smoke steps.
         if: matrix.id == 'fuzz'
         run: uv run --frozen --package fast-back python -m unittest tests.test_database_target
 

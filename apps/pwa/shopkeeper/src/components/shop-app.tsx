@@ -276,8 +276,7 @@ export function ShopApp({
 type Setter = (screen: Screen) => void;
 
 /**
- * Loads the businesses. On a fresh load (`resume`) a business chosen earlier in
- * this tab opens straight away. Any ended session returns to sign-in.
+ * Loads the businesses. On a fresh load (`resume`) a business chosen earlier opens straight away. Any ended session returns to sign-in.
  */
 async function openBusinesses(
   session: ShopSession,

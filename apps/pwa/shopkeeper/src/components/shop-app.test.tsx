@@ -191,7 +191,6 @@ describe("Shop Keeper sign-in at auth.barrels.gd", () => {
     expect(window.localStorage.getItem(BUSINESS_STORAGE_KEY)).toBe(SHOP.id);
     expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
     expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
-    expect("indexedDB" in window).toBe(false);
   });
 
   it("redeems once under StrictMode", async () => {

@@ -246,3 +246,21 @@ describe("ShopSession with two instances on one phone", () => {
     expect(session.hasSession()).toBe(true);
   });
 });
+
+describe("ShopSession after another instance signed out", () => {
+  it("does not refresh a session whose stored token was removed", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    storage.map.delete(SESSION_STORAGE_KEY);
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+    });
+
+    await expect(session.refresh(null)).rejects.toThrow();
+
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(false);
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  });
+});

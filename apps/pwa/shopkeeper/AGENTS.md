@@ -93,7 +93,7 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   sale completes, never at sign-in; a snooze must outlive the tab). `sessionStorage` holds
   the sign-in attempt (verifier, state) for the round trip only and the possibly-recorded
   sale. The access token stays in memory. Nothing in IndexedDB, a
-  service-worker cache or a URL. `src/components/shop-app.test.tsx` proves it.
+  service-worker cache or a URL. `src/components/shop-app.test.tsx` covers the storage split.
   `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`). Stock and device data (later
   slices) need their own decision before they are stored on the phone. The one selling exception is the
   possibly-recorded sale above (tab-only `sessionStorage`).

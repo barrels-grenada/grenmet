@@ -73,6 +73,7 @@ class FakeAppGateway:
         self.portal_calls: list[dict[str, Any]] = []
         self.portal_error: Exception | None = None
         self.expired: list[str] = []
+        self.expire_error: Exception | None = None
 
     def create_billing_portal_session(self, **kwargs: Any) -> str:
         self.portal_calls.append(kwargs)
@@ -108,6 +109,8 @@ class FakeAppGateway:
         )
 
     def expire_app_subscription_checkout(self, *, session_id: str) -> None:
+        if self.expire_error is not None:
+            raise self.expire_error
         self.expired.append(session_id)
         self.session_status[session_id] = "expired"
 
@@ -164,7 +167,7 @@ async def plan_seed(db_async: AsyncSession) -> AsyncGenerator[None]:
     )
     db_async.add(PlanPrice(plan_key=PLAN, currency="XCD", amount_minor=3000))
     await db_async.commit()
-    yield
+    return
 
 
 async def _org(
@@ -1310,6 +1313,66 @@ def test_retrieve_refuses_a_live_key_before_any_call(
         gateway.get_app_subscription_checkout(session_id="cs_live_1")
 
 
+def _expiring_client(
+    monkeypatch: pytest.MonkeyPatch, seen: list[str], error: Exception | None
+) -> None:
+    class Sessions:
+        def expire(self, session_id: str) -> None:
+            if error is not None:
+                raise error
+            seen.append(session_id)
+
+    def client(*_args: object, **_kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(
+            v1=SimpleNamespace(checkout=SimpleNamespace(sessions=Sessions()))
+        )
+
+    monkeypatch.setattr(stripe, "StripeClient", client)
+
+
+def test_expire_calls_stripe_with_the_session_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[str] = []
+    _expiring_client(monkeypatch, seen, None)
+    gateway = StripeSdkGateway(
+        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=TEST_KEY)
+    )
+
+    gateway.expire_app_subscription_checkout(session_id="cs_open_1")
+
+    assert seen == ["cs_open_1"]
+
+
+def test_expire_turns_a_stripe_error_into_a_provider_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.billing.exceptions import BillingProviderError
+
+    _expiring_client(monkeypatch, [], stripe.APIConnectionError("network down"))
+    gateway = StripeSdkGateway(
+        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=TEST_KEY)
+    )
+
+    with pytest.raises(BillingProviderError):
+        gateway.expire_app_subscription_checkout(session_id="cs_open_1")
+
+
+def test_expire_refuses_a_live_key_before_any_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def must_not_be_called(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("a live key reached the Stripe client")
+
+    monkeypatch.setattr(stripe, "StripeClient", must_not_be_called)
+    gateway = StripeSdkGateway(
+        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=LIVE_KEY)
+    )
+
+    with pytest.raises(BillingLiveModeRefusedError):
+        gateway.expire_app_subscription_checkout(session_id="cs_live_1")
+
+
 # --- Transition table (no database) ------------------------------------------------
 
 
@@ -1488,6 +1551,41 @@ def test_checkout_session_column_is_added_and_removed(
     assert has_column()
     checkout.module.downgrade()
     assert not has_column()
+
+
+BOUGHT_LOGINS_REVISION = "billingboughtlogins20261215"
+BOUGHT_LOGINS_CHECK = "app_subscription_bought_logins_min_check"
+
+
+def test_bought_logins_revision_round_trips(before_migration: Any) -> None:
+    """#3460: upgrade, downgrade, upgrade again; the check keeps its model name."""
+    connection, base = before_migration
+    base.upgrade()
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    mine = scripts.get_revision(BOUGHT_LOGINS_REVISION)
+    assert mine is not None
+    # Only the revisions that touch the table; the others in between do not matter here.
+    checkout = scripts.get_revision(CHECKOUT_REVISION)
+    assert checkout is not None
+    checkout.module.upgrade()
+    mine.module.upgrade()
+
+    def check_exists() -> bool:
+        return bool(
+            connection.execute(
+                text(
+                    "SELECT 1 FROM pg_constraint WHERE conname = :n AND conrelid = "
+                    "'billing.app_subscription'::regclass"
+                ),
+                {"n": BOUGHT_LOGINS_CHECK},
+            ).scalar()
+        )
+
+    assert check_exists()
+    mine.module.downgrade()
+    assert not check_exists()
+    mine.module.upgrade()
+    assert check_exists()
 
 
 # --- Live-mode switch (ADR-0065 "Going live") ---------------------------------------
@@ -1771,6 +1869,12 @@ async def test_checkout_bills_extra_logins_as_quantity_and_premium_flat(
         {"price": price, "quantity": quantity} for price, quantity in items
     ]
     assert ("premium" in params["metadata"]) is premium
+    stored = await db_async.scalar(
+        select(AppSubscription.bought_logins).where(
+            AppSubscription.organisation_id == org.id
+        )
+    )
+    assert stored == logins
     if logins > 1:
         assert params["metadata"]["extra_logins"] == str(logins - 1)
     else:
@@ -2045,6 +2149,68 @@ async def test_a_trial_has_the_base_plan_but_not_premium(
 
 
 @pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_premium_is_granted_only_by_active_never_by_past_due(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+
+    # Trial, then the first charge fails: past_due never paid, so no Premium (#3536).
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    trial = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_pd_1",
+        now,
+        price_ids=both,
+        status="trialing",
+    )
+    unpaid = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_pd_2",
+        now + 10,
+        price_ids=both,
+        status="past_due",
+    )
+    assert (trial, unpaid) == (False, False)
+    # Dunning ends with a payment: active grants it.
+    granted = await _send(
+        async_client, db_async, row_id, "evt_pd_3", now + 20, price_ids=both
+    )
+    assert granted is True
+
+    # A paying business that falls into past_due keeps what it had.
+    kept = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_pd_4",
+        now + 30,
+        price_ids=both,
+        status="past_due",
+    )
+    assert kept is True
+    # But dropping the item while past_due still clears it.
+    dropped = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_pd_5",
+        now + 40,
+        price_ids=(PRICE_ID,),
+        status="past_due",
+    )
+    assert dropped is False
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
 async def test_a_same_second_tie_keeps_the_stored_flag(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
@@ -2120,3 +2286,120 @@ async def test_invoice_events_never_change_the_flag(
     )
     assert response.status_code == 200
     assert (await _fresh(db_async, row_id)).premium is True
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+@pytest.mark.parametrize(
+    "stripe_status",
+    ["canceled", "unpaid", "paused", "incomplete", "trialing"],
+)
+async def test_only_active_keeps_premium_through_a_status_that_is_not_paying(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+    stripe_status: str,
+) -> None:
+    """Every status except ``active`` and a dunning ``past_due`` clears Premium, even
+    while the Premium item is still on the subscription (#2898, #3536)."""
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    assert await _send(async_client, db_async, row_id, "evt_st_1", now, price_ids=both)
+    cleared = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_st_2",
+        now + 10,
+        price_ids=both,
+        status=stripe_status,
+    )
+    assert cleared is False
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_deleting_a_subscription_clears_premium_even_with_the_item(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    assert await _send(
+        async_client, db_async, row_id, "evt_del_p1", now, price_ids=both
+    )
+    obj = _subscription(row_id, sub_id="sub_premium_1", status="canceled")
+    obj["items"] = _items(*both)
+    response = await _post_event(
+        async_client,
+        _event(
+            "evt_del_p2",
+            "customer.subscription.deleted",
+            obj,
+            created=now + 10,
+        ),
+    )
+    assert response.status_code == 200
+    fresh = await _fresh(db_async, row_id)
+    assert (fresh.status, fresh.premium) == ("canceled", False)
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_a_refused_active_event_on_a_canceled_row_does_not_grant_premium(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    """A canceled row is terminal: the transition table refuses a later ``active``
+    event, and the stored Premium flag must not be turned on by that refused event."""
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    await _send(async_client, db_async, row_id, "evt_term_1", now, price_ids=both)
+    await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_term_2",
+        now + 10,
+        price_ids=both,
+        status="canceled",
+    )
+    refused = await _send(
+        async_client, db_async, row_id, "evt_term_3", now + 20, price_ids=both
+    )
+    fresh = await _fresh(db_async, row_id)
+    assert (fresh.status, refused) == ("canceled", False)
+
+
+@pytest.mark.usefixtures("plan_seed", "seat_prices")
+async def test_repeat_checkout_when_expiring_fails_keeps_the_pending_row(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    fake_gateway: FakeAppGateway,
+) -> None:
+    from src.billing.exceptions import BillingProviderError
+
+    user, org = await _org(db_async, MembershipRole.OWNER)
+    headers = headers_for(user, org.id)
+    first = await async_client.post(
+        f"{API}/checkout", json={"plan_key": PLAN}, headers=headers
+    )
+    fake_gateway.expire_error = BillingProviderError()
+    second = await async_client.post(
+        f"{API}/checkout",
+        json={"plan_key": PLAN, "staff_logins": 5},
+        headers=headers,
+    )
+
+    assert second.status_code == 502
+    assert len(fake_gateway.calls) == 1
+    old = await _fresh(db_async, uuid.UUID(first.json()["id"]))
+    assert old.status == "incomplete"

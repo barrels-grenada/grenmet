@@ -39,12 +39,13 @@ from src.exceptions import AuthenticationError
 from src.rate_limit import connecting_address, limiter
 from src.request_context import bind_organisation_id, reset_organisation_id
 
-from . import api_key_scopes, api_keys, service
+from . import api_key_scopes, api_keys, grants, service
 from .dependencies import ORGANISATION_HEADER, resolve_org_caller, resolve_org_context
 from .exceptions import (
     ApiKeyInvalidError,
     ApiKeyRateLimitedError,
     ApiKeyScopeMissingError,
+    OrganisationPermissionError,
     OrganisationSuspendedError,
 )
 from .models import ApiKey, MembershipRole, OrganisationStatus, PlatformOrganisation
@@ -198,6 +199,7 @@ def org_or_key(
     minimum_role: MembershipRole = MembershipRole.MEMBER,
     *,
     session_app: str | None = None,
+    member_permission: str | None = None,
 ) -> Callable[..., AsyncGenerator[OrgAccess]]:
     """Build a dependency for an ``org`` route that a signed-in member or an API
     key may call (ADR-0025 zones stay; ADR-0029).
@@ -210,7 +212,18 @@ def org_or_key(
 
     ``session_app`` opts the route in to the app-scoped session of that app: a JWT
     whose ``app`` claim equals it takes the member path (active account with
-    ``app.<key>.access``). Any other app's token stays 401."""
+    ``app.<key>.access``). Any other app's token stays 401.
+
+    ``member_permission`` replaces the role check on the member path with an
+    organisation key (ADR-0044, ``grants.has_org_permission``): owners and admins hold
+    every key of an entitled product, a member needs the key through a grant (403
+    otherwise). The API key path is unchanged and still needs ``scope``."""
+    if member_permission is not None and not grants.is_product_key(member_permission):
+        raise ValueError(f"Not an organisation-bound product key: {member_permission}")
+    if member_permission is not None and minimum_role is not MembershipRole.MEMBER:
+        raise ValueError(
+            "member_permission replaces minimum_role on the member path; pass one"
+        )
     # Declared, not only active: a route of a switched-off product still builds.
     if not api_key_scopes.is_declared(scope):
         raise ValueError(f"Unknown API key scope: {scope}")
@@ -254,10 +267,15 @@ def org_or_key(
             else:
                 user, _ = await resolve_org_caller(session, credentials, session_app)
             member = await resolve_org_context(session, user, organisation)
-            member.require_role(minimum_role)
+            if member_permission is None:
+                member.require_role(minimum_role)
             await service.require_app_enabled(
                 session, organisation_id=member.organisation_id, app_key=app_key
             )
+            if member_permission is not None and not await grants.has_org_permission(
+                session, membership=member.membership, permission_key=member_permission
+            ):
+                raise OrganisationPermissionError()
             access = OrgAccess(organisation=member.organisation, user=user)
         token = bind_organisation_id(access.organisation_id)
         try:

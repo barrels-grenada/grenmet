@@ -12,7 +12,7 @@ Rules:
   paid tiers online.
 - The card rail is Stripe in TEST mode only (``sk_test_`` key). Otherwise, or when
   Stripe cannot start a checkout, a manual intent is created and the organiser's
-  staff record the payment through ``POST /payments/org/intents/{id}/manual-payments``
+  staff record the payment through ``POST /events/org/orders/{order_id}/manual-payments`` (the generic payments route refuses events.order)
   (``checkout_url`` is then None).
 - When Stripe IS configured and a checkout cannot start, the claim fails with a
   retryable 503 (``EventsPaymentUnavailable``) and the hold is released; a paid

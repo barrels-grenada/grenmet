@@ -196,8 +196,9 @@ async def test_a_refused_host_records_a_generic_last_error_and_logs_the_detail(
     assert "no-such-host.invalid" not in caplog.records[0].getMessage()
 
 
+@pytest.mark.usefixtures("_allow_test_hosts")
 async def test_a_fetch_failure_records_a_generic_last_error(
-    db_async: AsyncSession, _allow_test_hosts: None
+    db_async: AsyncSession,
 ) -> None:
     su = await make_user(db_async, superuser=True)
     feed = CapFeedImport(name="GD peer", url=GOOD_FEED)

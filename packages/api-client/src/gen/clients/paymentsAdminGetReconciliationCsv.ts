@@ -11,7 +11,7 @@ import type {
 } from "../models/PaymentsAdminGetReconciliationCsv.js";
 
 /**
- * @description The reconciliation report as a spreadsheet-ready CSV download.
+ * @description Needs `payments.admin.read` (superusers hold it). The reconciliation report as a spreadsheet-ready CSV download.
  * @summary Export the reconciliation as CSV
  * {@link /api/v1/payments/admin/reconciliation.csv}
  */

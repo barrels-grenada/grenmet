@@ -83,7 +83,8 @@ async def test_invite_accept_creates_membership_and_spends_the_token(
     body = created.json()
     assert body["email"] == "guest.person@example.com"
     assert body["role"] == "member"
-    assert "token" not in body and "token_hash" not in body
+    assert "token" not in body
+    assert "token_hash" not in body
 
     # Only the hash is stored; the plain token lives only in the emailed link.
     token = await _token_for(db_async, "guest.person@example.com")
@@ -293,7 +294,8 @@ async def test_members_list_is_for_admins_and_paginated(
     page = await async_client.get(
         f"{API}/{org.id}/members?size=2&page=2", headers=headers_for(owner, org.id)
     )
-    assert len(page.json()["data"]) == 1 and page.json()["count"] == 3
+    assert len(page.json()["data"]) == 1
+    assert page.json()["count"] == 3
 
     as_member = await async_client.get(
         f"{API}/{org.id}/members", headers=headers_for(member, org.id)
@@ -348,7 +350,8 @@ async def test_admin_cannot_invite_owners_or_touch_owners(
         json={"role": "admin"},
         headers=as_admin,
     )
-    assert ok.status_code == 200 and ok.json()["role"] == "admin"
+    assert ok.status_code == 200
+    assert ok.json()["role"] == "admin"
 
     # A plain member cannot manage anyone.
     as_member = headers_for(member, org.id)

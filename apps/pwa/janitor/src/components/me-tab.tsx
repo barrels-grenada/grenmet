@@ -13,13 +13,15 @@ interface MeTabProps {
   readonly outbox: PunchOutbox;
   readonly person: Person;
   readonly session: JanitorSession;
+  /** Jobs still waiting to send; signing out drops them, so say so. */
+  readonly waiting?: number;
 }
 
 /**
  * Me: the shared Me tab of every department app (packages/pwa-kit, #2890) above
- * who is signed in and Sign out. Queued clock-in punches live in sessionStorage,
- * not localStorage: this app keeps nothing on the phone past the tab
- * (apps/pwa/janitor/AGENTS.md). They are cleared on sign-out.
+ * who is signed in and Sign out. Queued clock-in punches wait in localStorage
+ * under the signed-in person's id (no token), so closing the app does not lose
+ * them (#3822). They are cleared on sign-out.
  */
 export function MeTab({
   busy,
@@ -27,6 +29,7 @@ export function MeTab({
   outbox,
   person,
   session,
+  waiting = 0,
 }: MeTabProps) {
   const source = useMemo(() => meSource(session), [session]);
 
@@ -59,6 +62,12 @@ export function MeTab({
         source={source}
         text={{ title: "Work" }}
       />
+      {waiting > 0 ? (
+        <p className="text-pwa-bad text-lg" role="status">
+          {waiting} waiting to send. Signing out deletes it. Wait for signal
+          first.
+        </p>
+      ) : null}
       <button
         className={SECONDARY_BUTTON}
         disabled={busy}

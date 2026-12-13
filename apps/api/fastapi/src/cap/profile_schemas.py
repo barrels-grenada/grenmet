@@ -3,16 +3,16 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from src.cap import ibf
 from src.cap.levels import GmsColour
 from src.cap.models import CapCategory, CapSeverity
 from src.models import BaseModel, UtcDateTime
+from src.utils import risk_matrix as ibf
 
 # The GMS products a profile can template. "Advisory" is kept for the marine
 # Small Craft Advisory; see src/cap/levels.py.
 ProfileLevel = Literal["Outlook", "Watch", "Warning", "Advisory"]
 
-# The axes of the impact-based forecasting matrix (src/cap/ibf.py).
+# The axes of the impact-based forecasting matrix (src/utils/risk_matrix.py).
 IbfLikelihood = Literal["Very low", "Low", "Medium", "High"]
 IbfImpact = Literal["Minimal", "Minor", "Significant", "Severe"]
 

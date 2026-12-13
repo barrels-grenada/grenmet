@@ -20,7 +20,8 @@ async def test_an_erased_walk_in_loses_its_order_copies_and_a_live_one_keeps_the
     live_order = await _walk_in(events_db, shop, name="Live Walk", phone="473-555-0102")
     gone_contact_id = await _contact_id_of(events_db, gone_order)
     live_contact_id = await _contact_id_of(events_db, live_order)
-    assert gone_contact_id is not None and live_contact_id is not None
+    assert gone_contact_id is not None
+    assert live_contact_id is not None
 
     contact = await db_async.get(Contact, gone_contact_id)
     assert contact is not None
@@ -42,9 +43,11 @@ async def test_an_erased_walk_in_loses_its_order_copies_and_a_live_one_keeps_the
     db_async.expire_all()
     erased = await db_async.get(Order, gone_order)
     assert erased is not None
-    assert erased.buyer_name is None and erased.buyer_phone is None
+    assert erased.buyer_name is None
+    assert erased.buyer_phone is None
     live = await db_async.get(Order, live_order)
     assert live is not None
-    assert live.buyer_name == "Live Walk" and live.buyer_phone == "473-555-0102"
+    assert live.buyer_name == "Live Walk"
+    assert live.buyer_phone == "473-555-0102"
     assert result.contacts == 1
     assert result.copy_rows["order_rows"] == 1

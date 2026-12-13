@@ -1,6 +1,6 @@
 # GAA Admin on Cloudflare Workers: runbook
 
-**Status:** Built, additive and off; no deploy workflow on `dev`, so nothing deploys it from CI; Docker `web-gaa-admin` serves gms.barrels.gd until the owner cuts over  
+**Status:** Built, additive and off; `deploy-gaa-admin-workers.yml` deploys the staging Worker when the `staging` branch moves (first successful run 11 Dec 2026); Docker `web-gaa-admin` serves gms.barrels.gd until the owner cuts over  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
 **Last updated:** 2026-12-11  
 **Issue:** #2653 (ADR-0073 phase 3)
@@ -20,11 +20,11 @@ mechanics, Sentry on workerd, known risks); this page lists what differs.
 - Security headers: HSTS, nosniff, X-Frame-Options and Referrer-Policy come from `next.config.ts` (pages) and `public/_headers` (static files, which the platform serves before the Worker runs); a test keeps both equal to `baselineSecurityHeaders()`. The Report-Only CSP is sent by the app. Check with the commands in the Events runbook (item 2 and 3 of its cutover checklist) before cutover.
 - The MapLibre worker (`public/maplibre-gl-worker.mjs`) is copied by `build-for-workers.mjs` before `next build`, as `pnpm build` does.
 - The staging gate (Traefik basic-auth today) does not apply: create a Cloudflare Access application for `gms.staging.barrels.gd` before attaching the domain.
-- Deploy workflow: not added in this change. Until it exists, deploy by hand from `apps/web/gaa-admin` with `pnpm exec opennextjs-cloudflare deploy -- --env staging` after `pnpm run build:cf` (it sets the build placeholder itself), or ask for the workflow (copy of `deploy-gmsdash-workers.yml`; owner-merge).
+- Workflow: `.github/workflows/deploy-gaa-admin-workers.yml` (a copy of the gmsdash one: staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer; manual run from `staging` or a tag). Without the Cloudflare token the deploy step fails and changes nothing. The Sentry DSN is the optional variable `SENTRY_DSN_GAA_ADMIN` in each GitHub environment.
 
 ## Owner steps
 
-1. In the GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID` (the Events ones are fine).
+1. In the GitHub environments `staging` and `production`: secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID` (the Events ones are fine); optional variable `SENTRY_DSN_GAA_ADMIN`.
 2. Create the buckets:
    ```bash
    pnpm --dir apps/web/gaa-admin exec wrangler r2 bucket create gaa-admin-web-opennext-cache
@@ -50,6 +50,11 @@ Remove the Custom Domain from the Worker and re-create the DNS record for the ho
 
 ## Not verified
 
-**Known blocker before any deploy (also hits gmsdash, checked 2026-12-10):** `build:cf` succeeds and `preview:cf` serves static files (with the baseline headers) and the proxy's sign-in redirect, but route handlers and pages (`/api/health`, `/runtime-env.js`) answer 500 with `Dynamic require of "/.next/server/functions-config-manifest.json" is not supported`. Next 16.5's `getMiddlewareConfig` requires that file when an app has a Node `proxy.ts`, and OpenNext 1.20.18 does not inline it. Fix in `build-for-workers.mjs` or by an OpenNext/Next update (follow-up on #2653) before staging.
+**Checked 2026-12-11 (OpenNext 1.20.20, Next 16.5.0):** `pnpm run build:cf` succeeds and `opennextjs-cloudflare preview` with a placeholder `RESEND_API_KEY` answers `/api/health` 200, `/runtime-env.js` 200 and `/signin` and `/` 307 (sign-in redirect). The earlier `functions-config-manifest.json` 500 is gone. Without `RESEND_API_KEY` set at run time every page answers 500 ("Invalid environment variables"), which is why the secret in step 3 must be set before the first request.
 
 Real deploy, R2 cache population, Worker bundle size against the plan limit (this is the largest app), the PDF and print routes, MapLibre and FullCalendar on workerd, signed-in pages (needs a staff session), the origin gate for Worker calls to the API, and HSTS on the Worker host.
+
+## Secret distinctness and the Worker flag (#3329)
+
+- The deploy check that `TRUSTED_WEB_SECRET` differs from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET` (`render-env.py`) never sees a Worker's own secrets: `wrangler secret put` values are write-only and are not in GitHub. So the check is done by hand when setting them: take `TRUSTED_WEB_SECRET` from the same rendered environment value the API uses (never from `SECRET_KEY` or an SSO secret), and give this app's `*_SSO_CLIENT_SECRET` its own value from that environment. A Worker secret must never be copied from another secret. A workflow step cannot compare them without moving the secrets into GitHub, so it is not added.
+- `wrangler.jsonc` sets `BARRELS_RUNTIME=workers` (production and staging). `isCloudflareWorker()` is true when either that flag or workerd's `navigator.userAgent` says Worker, so a compatibility flag that removed `navigator` cannot make the Worker trust forwarded visitor headers. Keep the variable when editing `vars`; `packages/auth` has a test that every Worker sets it.

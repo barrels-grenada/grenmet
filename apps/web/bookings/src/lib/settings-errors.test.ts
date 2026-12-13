@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apiError } from "@/test/studio";
-import { logoUploadFailure, settingsFailure } from "./studio-errors";
+import { errorCode, logoUploadFailure, settingsFailure } from "./studio-errors";
 
 describe("settings failures", () => {
   it("maps the API's own strings", () => {
@@ -225,5 +225,30 @@ describe("logo upload failures", () => {
         })
       ).message
     ).toBe("That image did not finish uploading for this business.");
+  });
+});
+
+describe("a 403 that asks for a fresh Confirm it's you (#3618)", () => {
+  it("is its own failure, with the API's sentence", () => {
+    expect(
+      settingsFailure(
+        apiError(403, {
+          code: "recent_sign_in_required",
+          detail: "Confirm first.",
+        })
+      )
+    ).toMatchObject({ kind: "confirm_required", message: "Confirm first." });
+  });
+
+  it("any other 403 stays the role refusal", () => {
+    expect(settingsFailure(apiError(403, { detail: "No." }))).toMatchObject({
+      kind: "forbidden",
+    });
+  });
+
+  it("reads a code only when it is a string", () => {
+    expect(errorCode({ code: 3 })).toBe("");
+    expect(errorCode(null)).toBe("");
+    expect(errorCode("x")).toBe("");
   });
 });

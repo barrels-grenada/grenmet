@@ -1,11 +1,17 @@
 import uuid
 from collections.abc import Sequence
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
 from src.auth import step_up
-from src.dependencies import CurrentUser, SessionDep, TokenDep
+from src.auth.models import User
+from src.dependencies import (
+    CurrentUser,
+    SessionDep,
+    TokenDep,
+    require_global_permission,
+)
 from src.hr import organisations
 from src.hr.schemas import (
     HrMeEmploymentPublic,
@@ -98,14 +104,19 @@ async def read_my_employment(
     response_model=OrganisationPublic,
     status_code=201,
     summary="Register an HR organisation",
-    description="Superuser-only registration of an employer identity. Does not grant membership, app access or enable other modules.",
+    description="Registration of an employer identity; needs `hr.organisations.create` (superusers hold it). Does not grant membership, app access or enable other modules.",
     responses={
-        403: {"model": ApiError, "description": "Superuser required"},
+        403: {"model": ApiError, "description": "`hr.organisations.create` required"},
         409: {"model": ApiError, "description": "ID or code exists"},
     },
 )
 async def create_organisation(
-    *, session: SessionDep, current_user: CurrentUser, body: OrganisationCreate
+    *,
+    session: SessionDep,
+    current_user: Annotated[
+        User, Depends(require_global_permission("hr.organisations.create"))
+    ],
+    body: OrganisationCreate,
 ) -> OrganisationPublic:
     organisation = await organisations.create_organisation(
         session, current_user, organisation_id=body.id, code=body.code, name=body.name
@@ -170,7 +181,7 @@ async def list_departments_endpoint(
     response_model=DepartmentPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create department",
-    description="Create a department. Requires user.manage permission.",
+    description="Create a department. Requires hr.departments.manage permission.",
     responses={
         status.HTTP_201_CREATED: {"description": "Department created"},
         status.HTTP_400_BAD_REQUEST: {
@@ -195,7 +206,7 @@ async def create_department_endpoint(
     "/departments/{department_id}",
     response_model=DepartmentPublic,
     summary="Rename department",
-    description="Update a department's name. Requires user.manage permission.",
+    description="Update a department's name. Requires hr.departments.manage permission.",
     responses={
         status.HTTP_200_OK: {"description": "Department updated"},
         status.HTTP_400_BAD_REQUEST: {

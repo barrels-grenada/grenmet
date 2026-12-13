@@ -27,7 +27,7 @@ Compose service `web-gmsdash` with its own Traefik router and certificate (`gmsd
 
 ## Cloudflare Workers (ADR-0073, #2653)
 
-Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gmsdash-workers.yml`; Docker stays the live service until the owner cuts the domain over. Runbook: `docs/operations/gmsdash-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gmsdash-workers.yml`; Docker stays the live service until the owner cuts the domain over. Runbook: `docs/operations/gmsdash-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

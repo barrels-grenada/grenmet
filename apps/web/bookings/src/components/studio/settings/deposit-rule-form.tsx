@@ -191,6 +191,79 @@ function ruleProblem(
   return null;
 }
 
+function ModeChoice({
+  mode,
+  onChange,
+}: {
+  mode: "percent" | "fixed";
+  onChange: (mode: "percent" | "fixed") => void;
+}) {
+  return (
+    <div aria-label="Deposit type" className="space-y-1" role="radiogroup">
+      {[
+        { value: "percent", label: "A percentage of the price" },
+        { value: "fixed", label: "A fixed amount per booking" },
+      ].map((choice) => (
+        <Label className="min-h-11 items-center gap-3" key={choice.value}>
+          <input
+            checked={mode === choice.value}
+            className="accent-primary size-5 shrink-0"
+            name="depositMode"
+            onChange={() => onChange(choice.value as "percent" | "fixed")}
+            type="radio"
+            value={choice.value}
+          />
+          {choice.label}
+        </Label>
+      ))}
+    </div>
+  );
+}
+
+function NonRefundableNote({ business }: { business: boolean }) {
+  return (
+    <p className="text-muted-foreground text-base">
+      {business
+        ? "On: your booking page and emails tell customers the deposit is not refunded once you have confirmed the booking. Barrels never holds this money, so any refund is your own decision and you pay it back yourself."
+        : "On: once you have confirmed a booking, the deposit is kept if the customer cancels, unless you choose to refund it on that booking. A request you have not confirmed yet is refunded if it is cancelled. Off: the customer gets the deposit back when they cancel before the cancellation cutoff. Either way, a customer can move a booking until the cutoff and the deposit moves with it, and a booking you decline is always refunded."}
+    </p>
+  );
+}
+
+function DepositIntro({ business }: { business: boolean }) {
+  return (
+    <p className="text-muted-foreground text-base">
+      {business
+        ? "A deposit is paid to you directly: the customer sees the amount and your payment instructions when they book. It counts toward the price, and the customer pays the rest at the salon."
+        : "A deposit is paid online when the customer books. It counts toward the price, and the customer pays the rest at the salon."}{" "}
+      If a service has its own deposit, that amount is used instead of this
+      rule. To change a service&apos;s own deposit, edit that service under
+      Services.
+    </p>
+  );
+}
+
+/** An amount in minor units as the form's text; empty when none is stored. */
+function minorText(minor: number | null | undefined): string {
+  return minor == null ? "" : moneyInput(minor);
+}
+
+/** The rule the preview shows: the parsed one, or "no deposit" while a field is wrong. */
+function effectiveRule(
+  parsed: ReturnType<typeof depositRuleFields>,
+  minimum: ReturnType<typeof minimumPriceFields>
+): DepositRuleFields {
+  if (parsed.ok && minimum.ok) {
+    return { ...parsed.value, deposit_min_price_minor: minimum.value };
+  }
+  return {
+    deposit_mode: "none",
+    deposit_percent: null,
+    deposit_fixed_minor: null,
+    deposit_min_price_minor: null,
+  };
+}
+
 /**
  * The business-wide deposit rule: a switch that is off by default, the
  * percentage or fixed amount, and a live preview for one service. Its own form
@@ -235,14 +308,10 @@ export function DepositRuleForm({
     profile.deposit_percent == null ? "" : String(profile.deposit_percent)
   );
   const [fixedText, setFixedText] = useState(
-    profile.deposit_fixed_minor == null
-      ? ""
-      : moneyInput(profile.deposit_fixed_minor)
+    minorText(profile.deposit_fixed_minor)
   );
   const [minText, setMinText] = useState(
-    profile.deposit_min_price_minor == null
-      ? ""
-      : moneyInput(profile.deposit_min_price_minor)
+    minorText(profile.deposit_min_price_minor)
   );
   const [nonRefundable, setNonRefundable] = useState(
     profile.deposit_non_refundable === true
@@ -252,29 +321,14 @@ export function DepositRuleForm({
   const minimum = minimumPriceFields(minText);
   const errorId = "deposit-rule-error";
   const problem = ruleProblem(parsed, minimum, on);
-  const rule: DepositRuleFields =
-    parsed.ok && minimum.ok
-      ? { ...parsed.value, deposit_min_price_minor: minimum.value }
-      : {
-          deposit_mode: "none",
-          deposit_percent: null,
-          deposit_fixed_minor: null,
-          deposit_min_price_minor: null,
-        };
+  const rule = effectiveRule(parsed, minimum);
 
   return (
     <form className="space-y-5" onSubmit={keepTyped(formAction)}>
       <input name="section" type="hidden" value="deposit" />
       <fieldset className="border-border space-y-3 border-t pt-4">
         <legend className="pt-4 font-medium">Deposit for each booking</legend>
-        <p className="text-muted-foreground text-base">
-          {business
-            ? "A deposit is paid to you directly: the customer sees the amount and your payment instructions when they book. It counts toward the price, and the customer pays the rest at the salon."
-            : "A deposit is paid online when the customer books. It counts toward the price, and the customer pays the rest at the salon."}{" "}
-          If a service has its own deposit, that amount is used instead of this
-          rule. To change a service&apos;s own deposit, edit that service under
-          Services.
-        </p>
+        <DepositIntro business={business} />
         {chosenCollection !== undefined && chosenCollection !== collection ? (
           <p
             className="border-border bg-muted rounded-md border p-3 text-base font-medium"
@@ -298,33 +352,7 @@ export function DepositRuleForm({
         </Label>
         {on ? (
           <div className="space-y-3">
-            <div
-              aria-label="Deposit type"
-              className="space-y-1"
-              role="radiogroup"
-            >
-              {[
-                { value: "percent", label: "A percentage of the price" },
-                { value: "fixed", label: "A fixed amount per booking" },
-              ].map((choice) => (
-                <Label
-                  className="min-h-11 items-center gap-3"
-                  key={choice.value}
-                >
-                  <input
-                    checked={mode === choice.value}
-                    className="accent-primary size-5 shrink-0"
-                    name="depositMode"
-                    onChange={() =>
-                      setMode(choice.value as "percent" | "fixed")
-                    }
-                    type="radio"
-                    value={choice.value}
-                  />
-                  {choice.label}
-                </Label>
-              ))}
-            </div>
+            <ModeChoice mode={mode} onChange={setMode} />
             {mode === "percent" ? (
               <AmountField
                 errorId={errorId}
@@ -412,11 +440,7 @@ export function DepositRuleForm({
           />
           Non-refundable deposit
         </Label>
-        <p className="text-muted-foreground text-base">
-          {business
-            ? "On: your booking page and emails tell customers the deposit is not refunded once you have confirmed the booking. Barrels never holds this money, so any refund is your own decision and you pay it back yourself."
-            : "On: once you have confirmed a booking, the deposit is kept if the customer cancels, unless you choose to refund it on that booking. A request you have not confirmed yet is refunded if it is cancelled. Off: the customer gets the deposit back when they cancel before the cancellation cutoff. Either way, a customer can move a booking until the cutoff and the deposit moves with it, and a booking you decline is always refunded."}
-        </p>
+        <NonRefundableNote business={business} />
       </fieldset>
       <SettingsResult pending={pending} state={state} />
       <Button

@@ -4,9 +4,11 @@ import test from "node:test";
 import {
   assertStagingOnly,
   buildBody,
+  busyRuns,
   ciProblem,
   ciWaitMs,
   deps,
+  devTipTier,
   effectiveRisk,
   gate,
   main,
@@ -26,6 +28,7 @@ import {
   runCheck,
   waitForHealthy,
 } from "../ops/staging-smoke.mjs";
+import { prRiskTier } from "./risk-tier.mjs";
 
 const MERGE_SHA = "a".repeat(40);
 const logLine = (sha, parents, subject) =>
@@ -55,6 +58,10 @@ const smoke = read(".github/workflows/staging-smoke.yml");
 const JOB_LINE = /^ {2}[\w-]+:/u;
 const KEY_LINE = /^ {4}([\w-]+):\s*(.*)$/u;
 const PERM_BLOCK = /\npermissions:\n((?: {2}.*\n)+)/u;
+const STAGING_RUN_QUERY = /--branch (staging|main --event)/u;
+const CRON_LINE = /- cron:/gu;
+const SERIAL_CONCURRENCY =
+  /group: promote-staging\n {2}cancel-in-progress: false/u;
 const EDIT_FAILED = /edit failed/u;
 const STILL_ARMED = /STILL armed/u;
 const ACTION_REF = /uses: ([^\s#]+)/gu;
@@ -123,12 +130,18 @@ test("promotion is off by default and the hold switch stops it", () => {
   );
   assert.ok(promote.includes("vars.PROMOTE_STAGING_ENABLED"));
   assert.ok(promote.includes("concurrency:"));
-  // Morning cut 09:17 Grenada time (UTC-4) plus two backup slots in case
-  // GitHub drops the first (#2537), and the evening cut at 17:17.
-  assert.ok(promote.includes('cron: "17 13 * * *"'));
-  assert.ok(promote.includes('cron: "47 13 * * *"'));
-  assert.ok(promote.includes('cron: "17 14 * * *"'));
-  assert.ok(promote.includes('cron: "17 21 * * *"'));
+  // Weekday hourly cuts 08:17 to 17:17 Grenada time (UTC-4): 12:17 to 21:17 UTC
+  // Monday to Friday. The next hourly slot is the backup for a dropped one
+  // (#2537). The Cloudflare Worker numbers weekdays differently (1 = Sunday),
+  // so it uses named days.
+  assert.ok(promote.includes('cron: "17 12-21 * * 1-5"'));
+  assert.equal(promote.match(CRON_LINE).length, 1);
+  assert.ok(
+    read("infra/workers/promote-trigger/wrangler.jsonc").includes(
+      '"crons": ["17 12-21 * * MON-FRI"]'
+    )
+  );
+  assert.match(promote, SERIAL_CONCURRENCY);
 });
 
 test("workflows keep minimal permissions", () => {
@@ -528,6 +541,8 @@ function fakeGh({
   ahead = "3",
   openPr = true,
   runningPolls = 0,
+  stagingBusy = false,
+  smokeBusy = false,
   labels = [{ name: "risk:high" }],
   files = [{ filename: "docs/readme.md" }],
   logLines = [REAL_MERGE],
@@ -536,6 +551,7 @@ function fakeGh({
   const calls = [];
   let clock = 0;
   deps.now = () => clock;
+  deps.tier = (pages, expected) => prRiskTier(pages, expected).tier;
   deps.sleep = (ms) => {
     calls.push(`sleep ${ms}`);
     clock += ms;
@@ -554,6 +570,15 @@ function fakeGh({
   deps.gh = (args) => {
     const line = args.join(" ");
     calls.push(line);
+    if (line.startsWith("run list") && STAGING_RUN_QUERY.test(line)) {
+      const busy = line.includes("staging-smoke.yml") ? smokeBusy : stagingBusy;
+      // Smoke runs report head branch main, so it is queried with --branch main.
+      if (line.includes("staging-smoke.yml") && !line.includes("--branch main"))
+        return "[]";
+      return JSON.stringify(
+        busy ? [{ databaseId: 7, status: "in_progress" }] : []
+      );
+    }
     if (line.startsWith("run list")) {
       runListCalls += 1;
       // Each plan() polls three workflows; the first runningPolls rounds are
@@ -626,6 +651,46 @@ function withEnv(fn) {
     process.env = saved;
   }
 }
+
+test("a cut is skipped while a staging deploy or smoke is running", () => {
+  assert.deepEqual(
+    busyRuns("x.yml", [
+      { databaseId: 1, status: "completed" },
+      { databaseId: 2, status: "queued" },
+    ]),
+    ["x.yml run 2 is queued"]
+  );
+  const calls = fakeGh({ stagingBusy: true });
+  withEnv(() => main());
+  assert.equal(
+    calls.some((c) => c.startsWith("pr ")),
+    false
+  );
+  assert.equal(
+    calls.some((c) => c.startsWith("run list --workflow ci")),
+    false
+  );
+  const smoke = fakeGh({ smokeBusy: true });
+  withEnv(() => main());
+  assert.equal(
+    smoke.some((c) => c.startsWith("pr ")),
+    false
+  );
+  assert.ok(
+    smoke.some(
+      (c) =>
+        c.includes("staging-smoke.yml") &&
+        c.includes("--branch main --event workflow_run")
+    )
+  );
+  // Nothing new on dev: no API call at all, not even the busy check.
+  const none = fakeGh({ ahead: "0" });
+  withEnv(() => main());
+  assert.equal(none.length, 0);
+  const idle = fakeGh();
+  withEnv(() => main());
+  assert.ok(idle.some((c) => c.includes("--auto")));
+});
 
 test("happy path arms; missing security review never arms", () => {
   let calls = fakeGh();
@@ -872,4 +937,95 @@ test("a red dev CI also disarms an existing promotion PR (#3449)", () => {
       : inner(args);
   withEnv(() => main());
   assert.ok(calls.some((c) => c.includes("--disable-auto")));
+});
+
+const GH_FAILED = /gh api failed/u;
+
+test("a failed lookup in plan disarms an existing promotion PR, then fails the run (#3449)", () => {
+  const calls = fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  let failed = false;
+  deps.gh = (args) => {
+    if (!failed && args.join(" ").startsWith("run list --workflow ci")) {
+      failed = true;
+      throw new Error("gh api failed");
+    }
+    return inner(args);
+  };
+  assert.throws(() => withEnv(() => main()), GH_FAILED);
+  assert.ok(calls.some((c) => c.includes("--disable-auto")));
+});
+
+test("the tier comes from the rules at the dev tip, not from main (#3449)", () => {
+  const pages = [[{ filename: "docs/readme.md" }]];
+  const real = (file) =>
+    readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  const fakeDev = (script) => {
+    deps.git = (args) => {
+      const file = args[1].split(":")[1];
+      return file.endsWith(".mjs") ? script : real(file);
+    };
+  };
+  const saved = deps.git;
+  try {
+    fakeDev(real("scripts/guardrails/risk-tier.mjs"));
+    assert.equal(devTipTier(pages, 1), "low");
+    // A dev tip whose classifier says high wins over main's own rules.
+    fakeDev('console.log("risk-tier: high");');
+    assert.equal(devTipTier(pages, 1), "high");
+    // Unreadable or unparseable dev rules fail closed.
+    fakeDev("");
+    assert.equal(devTipTier(pages, 1), "high");
+    fakeDev('console.log("nonsense");');
+    assert.equal(devTipTier(pages, 1), "high");
+    deps.git = () => {
+      throw new Error("git show failed");
+    };
+    assert.equal(devTipTier(pages, 1), "high");
+  } finally {
+    deps.git = saved;
+  }
+});
+
+test("the dev-tip classifier runs without the token (#3449)", () => {
+  const saved = deps.git;
+  const savedToken = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = "secret-token";
+  try {
+    deps.git = (args) =>
+      args[1].endsWith(".mjs")
+        ? "console.log('risk-tier: ' + (process.env.GH_TOKEN ? 'high' : 'low'));"
+        : "{}";
+    assert.equal(devTipTier([[{ filename: "docs/a.md" }]], 1), "low");
+  } finally {
+    deps.git = saved;
+    if (savedToken === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = savedToken;
+  }
+});
+
+test("a disarm that also fails is reported, and the original error is rethrown (#3449)", () => {
+  fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  let failed = false;
+  deps.gh = (args) => {
+    const line = args.join(" ");
+    if (!failed && line.startsWith("run list --workflow ci")) {
+      failed = true;
+      throw new Error("gh api failed");
+    }
+    if (line.startsWith("pr list")) throw new Error("list failed");
+    return inner(args);
+  };
+  const logged = [];
+  const log = console.log;
+  console.log = (text) => logged.push(String(text));
+  try {
+    assert.throws(() => withEnv(() => main()), GH_FAILED);
+  } finally {
+    console.log = log;
+  }
+  assert.ok(
+    logged.some((l) => l.startsWith("::error::") && l.includes("list failed"))
+  );
 });

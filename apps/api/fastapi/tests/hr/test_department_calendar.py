@@ -5,7 +5,7 @@ may put something on the calendar, and may change their own entry; changing
 someone else's needs calendar.manage. Entries are cancelled, never deleted.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,8 +57,8 @@ def _meeting(**overrides) -> CalendarEventCreate:
     payload = {
         "title": "Monthly staff meeting",
         "kind": CalendarEventKind.MEETING,
-        "starts_at": datetime(2026, 7, 6, 9, 30),
-        "ends_at": datetime(2026, 7, 6, 10, 30),
+        "starts_at": datetime(2026, 7, 6, 9, 30, tzinfo=UTC),
+        "ends_at": datetime(2026, 7, 6, 10, 30, tzinfo=UTC),
     }
     payload.update(overrides)
     return CalendarEventCreate(**payload)
@@ -109,8 +109,8 @@ async def test_an_entry_spanning_the_window_edge_still_shows(
         payload=_meeting(
             title="Recurrent training",
             kind=CalendarEventKind.TRAINING,
-            starts_at=datetime(2026, 6, 29, 8, 0),
-            ends_at=datetime(2026, 7, 3, 16, 0),
+            starts_at=datetime(2026, 6, 29, 8, 0, tzinfo=UTC),
+            ends_at=datetime(2026, 7, 3, 16, 0, tzinfo=UTC),
         ),
     )
 
@@ -233,8 +233,8 @@ async def test_an_entry_cannot_end_before_it_starts(db_async: AsyncSession) -> N
             session=db_async,
             current_user=author,
             payload=_meeting(
-                starts_at=datetime(2026, 7, 6, 14, 0),
-                ends_at=datetime(2026, 7, 6, 9, 0),
+                starts_at=datetime(2026, 7, 6, 14, 0, tzinfo=UTC),
+                ends_at=datetime(2026, 7, 6, 9, 0, tzinfo=UTC),
             ),
         )
 

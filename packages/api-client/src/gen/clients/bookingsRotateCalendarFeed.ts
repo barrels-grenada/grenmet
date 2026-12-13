@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsRotateCalendarFeed.js";
 
 /**
- * @description Replaces the feed's address and returns the new one once. The old address stops working at once; subscribers must add the new one.
+ * @description Replaces the feed's address and returns the new one once. The old address stops working at once; subscribers must add the new one. A member needs `bookings.calendar_feed.rotate` (owners and admins hold it).
  * @summary Rotate my calendar feed address
  * {@link /api/v1/bookings/org/calendar-feed/rotate}
  */

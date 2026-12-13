@@ -2,9 +2,12 @@
 
 import { useEffect } from "react";
 import { PRIMARY_BUTTON } from "@/components/buttons";
+import { keepLabelFromPath } from "@/lib/pending-label";
 
 /** Sends this tab to the app's one address, leaving no history entry behind. */
 function openStart() {
+  // A label's `/a/<token>` is kept for Today to start the visit with.
+  keepLabelFromPath(window.location.pathname);
   window.location.replace("/");
 }
 
@@ -12,8 +15,8 @@ function openStart() {
  * Any address but "/". Janitor has one page, so the tab goes back to it.
  * The static export writes this as `404.html`, which Cloudflare Pages serves
  * for every unknown path. That includes an organisation address such as
- * `/<org>` (ADR-0079 decision 3) and an area label's `/a/<code>`: both open the
- * app until it reads them (issues #2892 and #2893). The link is for a browser
+ * `/<org>` (ADR-0079 decision 3) and an area label's `/a/<token>`: both open the
+ * app; the label is kept for Today (`pending-label.ts`, #2893). The link is for a browser
  * that does not follow.
  */
 export function BackToStart({ go = openStart }: { readonly go?: () => void }) {

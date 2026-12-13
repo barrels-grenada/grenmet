@@ -25,12 +25,13 @@ from src.auth import (
     password_add,
     service,
     step_up,
+    terms,
     totp_enrolment,
     usernames,
 )
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
-from src.auth.app_schemas import AppEmailCodeStart
+from src.auth.app_schemas import AccountEmailCodeStart
 from src.auth.confirm_identity_schemas import ConfirmIdentity, IdentityConfirmed
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
@@ -42,6 +43,8 @@ from src.auth.constants import (
 )
 from src.auth.exceptions import SuperuserByInvitationError
 from src.auth.models import AddressParish, User
+from src.auth.modern_schemas import TermsAccept, TermsStatus
+from src.auth.policy import require_permission
 from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     AccountProfilePublic,
@@ -60,9 +63,11 @@ from src.auth.schemas import (
     UserUpdateMe,
 )
 from src.dependencies import (
+    ConfirmIdentityUser,
     CurrentUser,
     OwnAccountAnyUser,
     OwnAccountUser,
+    RateLimitedConfirmIdentityUser,
     RateLimitedOwnAccountAnyUser,
     RateLimitedOwnAccountUser,
     SessionDep,
@@ -136,12 +141,14 @@ async def create_user(
     *,
     session: SessionDep,
     user_in: UserCreate,
-    current_user: Annotated[User, Depends(get_current_user_manager)],
+    current_user: CurrentUser,
     background_tasks: BackgroundTasks,
 ) -> Any:
     """
     Create new user.
     """
+    # user.accounts.create (split from user.manage, #3424); global creation stays superuser-only.
+    require_permission(current_user=current_user, permission_key="user.accounts.create")
     if not current_user.is_superuser:
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     if user_in.is_superuser:
@@ -268,6 +275,8 @@ def _account_profile(user: User) -> AccountProfilePublic:
         kid_safe_defaults=dob.kid_safe_defaults(user),
         date_of_birth_ever_set=user.date_of_birth_ever_set,
         address=_own_address(user),
+        preferred_name=user.preferred_name,
+        onboarding_skipped=user.onboarding_skipped_at is not None,
     )
 
 
@@ -303,7 +312,9 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
         "can only be moved later or removed; an earlier date, or adding one again "
         "after removal, is refused with 403 (Barrels support can do both). Null "
         "removes it. The address (line 1, optional line 2, town or village, parish) "
-        "is saved as a whole; null removes it. "
+        "is saved as a whole; null removes it. The preferred name (at most 100 characters; "
+        "blank or null removes it) is what the account app greets the person by. "
+        "`onboarding_skipped` true records that the profile set-up was skipped, on every device. "
         "Accepts an account token or the account app's session."
     ),
     responses={
@@ -349,6 +360,83 @@ async def _username_status(session: SessionDep, user: User) -> UsernameStatus:
             await usernames.suggestions(session, user) if state.state == "first" else []
         ),
     )
+
+
+async def _terms_status(session: SessionDep, user: User) -> TermsStatus:
+    row = await terms.latest(session, user.id)
+    return TermsStatus(
+        terms_version=terms.CURRENT_TERMS_VERSION,
+        privacy_version=terms.CURRENT_PRIVACY_VERSION,
+        accepted_terms_version=row.terms_version if row else None,
+        accepted_privacy_version=row.privacy_version if row else None,
+        accepted_at=row.accepted_at if row else None,
+        needs_acceptance=terms.needs_acceptance(row),
+    )
+
+
+@router.get(
+    "/me/terms",
+    response_model=TermsStatus,
+    summary="Get the current Terms versions and whether I agreed to them",
+    description=(
+        "The current Terms and Privacy Notice versions and the versions the "
+        "signed-in person last agreed to. `needs_acceptance` is true when either "
+        "version is newer than the agreement (or there is none): the sign-in page "
+        'then shows one "Agree" screen (#3419). Needs an account sign-in; a '
+        "registration awaiting staff approval is fine."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Terms status returned"},
+    },
+)
+async def read_my_terms(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
+    return await _terms_status(session, current_user)
+
+
+@router.post(
+    "/me/terms",
+    response_model=TermsStatus,
+    summary="Agree to the current Terms and Privacy Notice",
+    description=(
+        "Record that the signed-in person agrees to the current Terms and Privacy "
+        "Notice. The body names the versions the screen showed; they must be the "
+        "current ones, otherwise 409 (the page changed while it was open: reload "
+        "and agree again). Agreeing again to the versions already agreed to "
+        "records nothing new. Needs an account sign-in; a registration awaiting staff approval is fine."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Agreement recorded"},
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The versions are not the current ones",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many requests; try again later",
+        },
+    },
+)
+@limiter.limit("10/minute", key_func=account_address)
+async def accept_my_terms(
+    *,
+    request: Request,
+    session: SessionDep,
+    body: TermsAccept,
+    current_user: RateLimitedOwnAccountAnyUser,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    if (body.terms_version, body.privacy_version) != (
+        terms.CURRENT_TERMS_VERSION,
+        terms.CURRENT_PRIVACY_VERSION,
+    ):
+        raise AppException(terms.STALE_DETAIL, 409)
+    await terms.record_if_needed(
+        session, current_user.id, source=terms.SOURCE_RE_ACCEPT
+    )
+    await session.commit()
+    return await _terms_status(session, current_user)
 
 
 @router.get(
@@ -507,7 +595,7 @@ async def send_add_password_code(
     },
 )
 async def send_confirm_identity_code(
-    *, session: SessionDep, current_user: OwnAccountAnyUser
+    *, session: SessionDep, current_user: ConfirmIdentityUser
 ) -> Any:
     await confirm_identity.start_code(session=session, user=current_user)
     return Message(message=confirm_identity.CODE_SENT_MESSAGE)
@@ -543,7 +631,7 @@ async def confirm_identity_me(
     request: Request,
     session: SessionDep,
     body: ConfirmIdentity,
-    current_user: RateLimitedOwnAccountAnyUser,
+    current_user: RateLimitedConfirmIdentityUser,
     token: TokenDep,
 ) -> IdentityConfirmed:
     _ = request  # the rate limiter reads it
@@ -740,7 +828,9 @@ async def delete_user_me(
     description=(
         "Retired (#958). This never creates a password account. It answers as the "
         "emailed-code start does (the same reply for every address) and sends a "
-        "sign-in code, which creates the account on first use. Use "
+        "sign-in code. It sends no Terms version, so the code cannot create an "
+        "account (the agreement is the button, #3419); an existing account signs "
+        "in. Use "
         "/auth/email-code/start and /auth/email-code/verify. It cannot carry a "
         "Turnstile token, so while AUTH_TURNSTILE_SECRET_KEY is set it answers "
         '400 "Verification failed" and sends nothing.'
@@ -759,7 +849,7 @@ async def register_user(
     # The submitted password, names and username are discarded on purpose.
     return await app_service.account_email_code_start(
         session=session,
-        body=AppEmailCodeStart(email=user_in.email),
+        body=AccountEmailCodeStart(email=user_in.email),
         client_ip=mail_limit_address(request),
     )
 
@@ -849,6 +939,11 @@ async def update_user(
     if not db_user:
         raise NotFoundError(ERROR_USER_NOT_FOUND)
     await service.require_user_management(session, current_user, db_user)
+    if user_in.is_active is False:
+        # user.accounts.deactivate (split from user.manage, #3424); still superuser-only below.
+        require_permission(
+            current_user=current_user, permission_key="user.accounts.deactivate"
+        )
     if user_in.is_active is True:
         # Reactivation revives the console roles a deactivation left in place (#3453).
         # Read-only, before any lock or write, so a refusal changes nothing.

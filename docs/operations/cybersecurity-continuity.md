@@ -8,8 +8,8 @@
 |---|---|
 | **Version** | 1.0 |
 | **Status** | Draft |
-| **Owner** | Digital Transformation Officer |
-| **ICT review** | Manager, ISDS |
+| **Owner** | GMS digital lead |
+| **ICT review** | GAA ICT manager |
 | **Last reviewed** | June 2026 |
 
 > **Scope:** Operational cybersecurity posture and continuity procedures for GMS digital services. For the engineering-level security baseline (CORS, sessions, rate limiting, secrets) see [security.md](../security.md). For the system outage SOP see [SOP-SYS-001](./sop-index.md).
@@ -56,7 +56,7 @@ The GMS digital system maintains public trust through:
 | **Duty Forecaster** | Draft products; submit for approval; post social media |
 | **Senior Forecaster / Warning Lead** | All of the above; approve and publish warnings |
 | **Aviation MET Lead** | Draft, review, and publish aviation products; approve aviation warnings |
-| **DTO / System Administrator** | System configuration; user management; no ability to approve products unless role is also Forecaster |
+| **Digital lead / System Administrator** | System configuration; user management; no ability to approve products unless role is also Forecaster |
 | **Read-only viewer** | View dashboard and archive; no edit capability |
 | **Public API** | Read-only access to published products and feeds; no authentication required |
 
@@ -129,23 +129,23 @@ The GMS digital system maintains public trust through:
 
 | Step | Action | Who |
 |---|---|---|
-| 1 | Detect and classify incident | DTO |
-| 2 | Notify Programme Sponsor and ISDS immediately (P1/P2) | DTO |
-| 3 | Activate manual backup procedures if system is compromised (see [SOP-SYS-001](./sop-index.md)) | DTO + Forecasting Unit |
-| 4 | Isolate affected component if needed (take down system rather than serve wrong data) | DTO + ISDS |
+| 1 | Detect and classify incident | Digital lead |
+| 2 | Notify Programme Sponsor and GAA ICT immediately (P1/P2) | Digital lead |
+| 3 | Activate manual backup procedures if system is compromised (see [SOP-SYS-001](./sop-index.md)) | Digital lead + Forecasting Unit |
+| 4 | Isolate affected component if needed (take down system rather than serve wrong data) | Digital lead + GAA ICT |
 | 5 | Communicate publicly if warning availability is affected | Programme Sponsor |
-| 6 | Restore from last verified backup if data integrity is in question | DTO |
-| 7 | Document incident: timeline, impact, actions taken, resolution | DTO |
-| 8 | Post-incident review within 5 working days | DTO + ISDS |
-| 9 | Update controls and SOPs to prevent recurrence | DTO |
+| 6 | Restore from last verified backup if data integrity is in question | Digital lead |
+| 7 | Document incident: timeline, impact, actions taken, resolution | Digital lead |
+| 8 | Post-incident review within 5 working days | Digital lead + GAA ICT |
+| 9 | Update controls and SOPs to prevent recurrence | Digital lead |
 
 ### P1 contacts
 
 | Contact | Role | Purpose |
 |---|---|---|
-| DTO (Digital Transformation Officer) | Primary incident lead | All incidents |
-| Manager, ISDS | Infrastructure escalation | P1/P2 infrastructure events |
-| Manager, Meteorology | Programme Sponsor | P1 events requiring management decision |
+| Digital lead (GMS digital lead) | Primary incident lead | All incidents |
+| GAA ICT manager | Infrastructure escalation | P1/P2 infrastructure events |
+| GMS manager | Programme Sponsor | P1 events requiring management decision |
 | Director of Operations | Formal escalation | P1 events with public safety or legal exposure |
 
 ---
@@ -173,12 +173,12 @@ Backup contact lists (NDEMA, GAA, ATC, media, airlines) must be:
 
 | Test | Frequency | Owner |
 |---|---|---|
-| Backup dissemination drill (simulate website down) | Twice per year — pre-hurricane season (May) and mid-season (August) | DTO + Forecasting Unit |
-| Backup contact list verification | Quarterly | DTO |
-| Database restore verification | Monthly (automated CI check) | DTO |
-| Account access review | Quarterly | DTO |
-| Social media account access audit | Quarterly | DTO |
-| Simulated credential compromise drill | Annually | DTO + ISDS |
+| Backup dissemination drill (simulate website down) | Twice per year — pre-hurricane season (May) and mid-season (August) | Digital lead + Forecasting Unit |
+| Backup contact list verification | Quarterly | Digital lead |
+| Database restore verification | Monthly (automated CI check) | Digital lead |
+| Account access review | Quarterly | Digital lead |
+| Social media account access audit | Quarterly | Digital lead |
+| Simulated credential compromise drill | Annually | Digital lead + GAA ICT |
 
 Drill results are documented and reviewed. Failures result in SOP or control updates.
 

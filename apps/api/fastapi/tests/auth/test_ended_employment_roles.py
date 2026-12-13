@@ -275,14 +275,15 @@ async def _end(db: AsyncSession, actor, user, status: EmploymentStatus) -> None:
     )
 
 
-async def test_department_hr_admin_pauses_but_does_not_end_organisation_wide_roles(
+async def test_department_hr_admin_cannot_end_a_status_with_organisation_wide_roles(
     db_async: AsyncSession,
 ) -> None:
-    """#794: a department-scope HR admin cannot permanently strip ALL-scope grants."""
+    """#794, #3352: a department-scope HR admin is refused (403) a status change of
+    someone with ALL-scope roles; nothing changes, local roles included."""
     department = await make_department(db_async, "ended_roles_dept8")
     admin = await _hr_admin(db_async, RoleAssignmentScope.DEPARTMENT, department.id)
     user = await make_user(db_async)
-    await make_employee(db_async, user=user, department_id=department.id)
+    record = await make_employee(db_async, user=user, department_id=department.id)
     role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
     wide = await assign_role(
         db_async, user=user, role=role, scope=RoleAssignmentScope.ALL
@@ -295,14 +296,16 @@ async def test_department_hr_admin_pauses_but_does_not_end_organisation_wide_rol
         department_id=department.id,
     )
 
-    await _end(db_async, admin, user, EmploymentStatus.TERMINATED)
+    with pytest.raises(AppException) as raised:
+        await _end(db_async, admin, user, EmploymentStatus.TERMINATED)
 
+    assert raised.value.status_code == 403
+    await db_async.refresh(record)
     await db_async.refresh(wide)
     await db_async.refresh(local)
-    assert wide.effective_to is None  # paused, not ended
-    assert local.effective_to is not None
-    live = await _live_ids(db_async, user.id)
-    assert wide.id not in live and local.id not in live
+    assert record.status == EmploymentStatus.ACTIVE
+    assert wide.effective_to is None
+    assert local.effective_to is None
 
 
 async def test_organisation_wide_hr_admin_ends_organisation_wide_roles(
@@ -381,25 +384,30 @@ async def test_empty_employment_status_is_rejected(db_async: AsyncSession) -> No
     assert record.status == EmploymentStatus.ACTIVE
 
 
-async def test_department_admin_reinstating_does_not_revive_paused_organisation_roles(
+async def test_department_admin_cannot_terminate_then_reinstate_organisation_wide_holder(
     db_async: AsyncSession,
 ) -> None:
-    """A department HR admin pauses an ALL-scope role on ending; reinstating must not revive it."""
+    """#3352: both steps (TERMINATED, and ACTIVE once the record is not live) are
+    refused for a department admin; the ALL-scope role is never ended or paused."""
     department = await make_department(db_async, "ended_roles_dept13")
     admin = await _hr_admin(db_async, RoleAssignmentScope.DEPARTMENT, department.id)
     user = await make_user(db_async)
-    await make_employee(db_async, user=user, department_id=department.id)
+    record = await make_employee(db_async, user=user, department_id=department.id)
     role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
     wide = await assign_role(
         db_async, user=user, role=role, scope=RoleAssignmentScope.ALL
     )
 
-    await _end(db_async, admin, user, EmploymentStatus.TERMINATED)
-    await db_async.refresh(wide)
-    assert wide.effective_to is None  # paused while employment is ended
+    with pytest.raises(AppException) as raised:
+        await _end(db_async, admin, user, EmploymentStatus.TERMINATED)
+    assert raised.value.status_code == 403
 
-    await _end(db_async, admin, user, EmploymentStatus.ACTIVE)
+    record.status = EmploymentStatus.TERMINATED
+    db_async.add(record)
+    await db_async.commit()
+    with pytest.raises(AppException) as raised:
+        await _end(db_async, admin, user, EmploymentStatus.ACTIVE)
+    assert raised.value.status_code == 403
 
     await db_async.refresh(wide)
-    assert wide.effective_to is not None  # ended on reinstatement
-    assert wide.id not in await _live_ids(db_async, user.id)
+    assert wide.effective_to is None

@@ -50,6 +50,7 @@ from tests.hr.test_terminal_import import (
     _shifts,
     _staff,
 )
+from tests.naive_time import naive_utc
 
 PROXY = "timesheet.submit.proxy"
 
@@ -241,7 +242,7 @@ async def test_imported_attendance_carries_a_terminal_marker_and_keeps_employee_
     await _import(db_async, manager, "7 2026-07-06 14:02:00\n")
 
     [record] = await _records(db_async)
-    assert record.departed_at == datetime(2026, 7, 6, 18, 2, 0)
+    assert record.departed_at == naive_utc(2026, 7, 6, 18, 2, 0)
     assert record.notes == "Late, bus | Terminal import: main gate"
 
 
@@ -269,7 +270,7 @@ async def test_reprocess_decides_pending_rows(db_async: AsyncSession) -> None:
             department_id=DEPT,
             terminal="main gate",
             device_user_id="7",
-            punched_at=datetime(2026, 7, 6, 9, 31, 2),
+            punched_at=naive_utc(2026, 7, 6, 9, 31, 2),
             outcome=TerminalPunchOutcome.PENDING.value,
             import_id=uuid.uuid4(),
         )
@@ -319,14 +320,14 @@ async def test_terminal_departure_then_phone_departure_is_not_counted_twice(
     await _map(db_async, manager, "7", employee)
     token = await _site(db_async, manager)
     await _phone_arrival(
-        db_async, manager, employee, token, datetime(2026, 7, 6, 9, 30, 20)
+        db_async, manager, employee, token, naive_utc(2026, 7, 6, 9, 30, 20)
     )
     loaded = await _load_user_with_roles(db_async, employee.id)
     _, phone_depart, *_ = await clock_service.clock(
         session=db_async,
         current_user=loaded,
         token=token,
-        now=datetime(2026, 7, 6, 18, 0, 0),
+        now=naive_utc(2026, 7, 6, 18, 0, 0),
     )
 
     summary = await _import(db_async, manager, "7 2026-07-06 14:01:00\n")
@@ -338,7 +339,7 @@ async def test_terminal_departure_then_phone_departure_is_not_counted_twice(
         )
     assert conflict.value.status_code == 409
     [record] = await _records(db_async)
-    assert record.departed_at == datetime(2026, 7, 6, 18, 1, 0)
+    assert record.departed_at == naive_utc(2026, 7, 6, 18, 1, 0)
 
 
 async def test_departure_refused_when_attendance_is_already_submitted(
@@ -417,7 +418,7 @@ async def test_already_recorded_window_is_inclusive_at_fifteen_minutes(
     await _map(db_async, manager, "7", employee)
     token = await _site(db_async, manager)
     await _phone_arrival(
-        db_async, manager, employee, token, datetime(2026, 7, 6, 9, 30, 0)
+        db_async, manager, employee, token, naive_utc(2026, 7, 6, 9, 30, 0)
     )
 
     summary = await _import(db_async, manager, "7 2026-07-06 05:45:00\n")
@@ -435,14 +436,14 @@ async def test_a_scan_past_fifteen_minutes_after_an_arrival_is_a_departure(
     await _map(db_async, manager, "7", employee)
     token = await _site(db_async, manager)
     await _phone_arrival(
-        db_async, manager, employee, token, datetime(2026, 7, 6, 9, 30, 0)
+        db_async, manager, employee, token, naive_utc(2026, 7, 6, 9, 30, 0)
     )
 
     summary = await _import(db_async, manager, "7 2026-07-06 05:45:01\n")
 
     assert summary.outcomes[RECORDED] == 1
     [record] = await _records(db_async)
-    assert record.departed_at == datetime(2026, 7, 6, 9, 45, 1)
+    assert record.departed_at == naive_utc(2026, 7, 6, 9, 45, 1)
 
 
 async def test_non_app_exception_leaves_row_pending_and_reprocess_recovers(
@@ -491,7 +492,7 @@ async def test_roster_published_late_then_reprocess_records_the_punch(
 
     assert summary.outcomes[RECORDED] == 1
     [record] = await _records(db_async)
-    assert record.arrived_at == datetime(2026, 7, 6, 9, 31, 0)
+    assert record.arrived_at == naive_utc(2026, 7, 6, 9, 31, 0)
 
 
 async def test_older_file_imported_after_newer_keeps_hours_correct(
@@ -513,8 +514,8 @@ async def test_older_file_imported_after_newer_keeps_hours_correct(
     )
 
     [record] = await _records(db_async)
-    assert record.arrived_at == datetime(2026, 7, 6, 9, 31, 2)
-    assert record.departed_at == datetime(2026, 7, 6, 18, 2, 0)
+    assert record.arrived_at == naive_utc(2026, 7, 6, 9, 31, 2)
+    assert record.departed_at == naive_utc(2026, 7, 6, 18, 2, 0)
 
 
 async def test_missed_departure_leaves_the_open_record_and_opens_the_next_shift(
@@ -537,7 +538,7 @@ async def test_missed_departure_leaves_the_open_record_and_opens_the_next_shift(
     records = sorted(await _records(db_async), key=lambda r: r.arrived_at)
     assert len(records) == 2
     assert records[0].departed_at is None
-    assert records[1].arrived_at == datetime(2026, 7, 7, 11, 55, 0)
+    assert records[1].arrived_at == naive_utc(2026, 7, 7, 11, 55, 0)
 
 
 async def _handover_world(db: AsyncSession):
@@ -567,7 +568,7 @@ async def test_handover_scan_is_the_next_arrival_when_the_earlier_shift_is_open(
     records = sorted(await _records(db_async), key=lambda r: r.arrived_at)
     assert len(records) == 2
     assert records[0].departed_at is None
-    assert records[1].arrived_at == datetime(2026, 7, 6, 20, 3, 0)
+    assert records[1].arrived_at == naive_utc(2026, 7, 6, 20, 3, 0)
 
 
 async def test_handover_scan_after_a_recorded_departure_is_not_swallowed(
@@ -599,8 +600,8 @@ async def test_a_stray_no_shift_scan_does_not_hold_the_next_arrival(
     await _import(db_async, manager, "7 2026-07-05 18:00:00\n7 2026-07-06 05:31:00\n")
 
     by_time = {p.punched_at: p for p in await _punches(db_async)}
-    assert by_time[datetime(2026, 7, 5, 22, 0, 0)].outcome == NO_SHIFT.value
-    assert by_time[datetime(2026, 7, 6, 9, 31, 0)].outcome == RECORDED.value
+    assert by_time[naive_utc(2026, 7, 5, 22, 0, 0)].outcome == NO_SHIFT.value
+    assert by_time[naive_utc(2026, 7, 6, 9, 31, 0)].outcome == RECORDED.value
     assert len(await _records(db_async)) == 1
 
 
@@ -618,8 +619,8 @@ async def test_an_unmapped_earlier_punch_holds_a_later_arrival_until_reprocess(
     await _import(db_async, manager, "7 2026-07-06 13:40:00\n")
 
     by_time = {p.punched_at: p for p in await _punches(db_async)}
-    assert by_time[datetime(2026, 7, 6, 9, 31, 0)].outcome == UNMAPPED.value
-    held = by_time[datetime(2026, 7, 6, 17, 40, 0)]
+    assert by_time[naive_utc(2026, 7, 6, 9, 31, 0)].outcome == UNMAPPED.value
+    held = by_time[naive_utc(2026, 7, 6, 17, 40, 0)]
     assert held.outcome == NO_SHIFT.value
     assert held.detail == "an earlier punch is not decided yet"
     assert await _records(db_async) == []
@@ -688,7 +689,7 @@ async def test_reprocess_is_capped_at_one_thousand_rows_per_call(
     import uuid
 
     manager = await _manager(db_async)
-    base = datetime(2026, 7, 6, 5, 0, 0)
+    base = naive_utc(2026, 7, 6, 5, 0, 0)
     import_id = uuid.uuid4()
     db_async.add_all(
         [

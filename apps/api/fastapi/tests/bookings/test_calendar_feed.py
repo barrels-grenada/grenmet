@@ -207,7 +207,9 @@ async def test_create_returns_the_url_once_and_stores_only_a_hash(
     )
     assert response.status_code == 201, response.text
     url = response.json()["url"]
-    assert url.startswith("http") and FEED_MARKER in url and url.endswith(".ics")
+    assert url.startswith("http")
+    assert FEED_MARKER in url
+    assert url.endswith(".ics")
     token = _token_of(url)
 
     row = (

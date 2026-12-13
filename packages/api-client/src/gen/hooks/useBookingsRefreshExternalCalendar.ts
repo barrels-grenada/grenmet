@@ -61,7 +61,7 @@ export function bookingsRefreshExternalCalendarMutationOptions<
 }
 
 /**
- * @description Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute.
+ * @description Read the calendar now instead of waiting for the next 15-minute pass. 409 if it was read in the last minute. A member needs `bookings.external_calendars.refresh` (owners and admins hold it).
  * @summary Refresh an external calendar now
  * {@link /api/v1/bookings/org/external-calendars/:feed_id/refresh}
  */

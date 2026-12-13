@@ -365,7 +365,8 @@ async def test_the_csv_has_printed_numbers_only_and_neutralises_formulas(
     assert len(body) == 6
     assert [row[2] for row in body[:5]] == ["'=1+1", "'+5", "'-7", "'@SUM", "042"]
     assert {row[1] for row in body} == {"'=HYPERLINK(1)"}
-    assert body[-1][3] == "unknown" and body[-1][2] == ""
+    assert body[-1][3] == "unknown"
+    assert body[-1][2] == ""
     assert body[0][0].endswith("-04:00")  # Grenada clock
     assert {row[4] for row in body} == {"scanned"}
     for row in body:
@@ -555,7 +556,8 @@ async def test_the_page_reads_the_newest_scans_of_every_gate_phone(
         ).json()
         pages.extend(body["items"])
     times = [item["scanned_at"] for item in pages]
-    assert len(pages) == 12 and len({item["id"] for item in pages}) == 12
+    assert len(pages) == 12
+    assert len({item["id"] for item in pages}) == 12
     assert times == sorted(times, reverse=True)
 
 

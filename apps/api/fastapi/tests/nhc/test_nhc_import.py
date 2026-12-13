@@ -97,7 +97,8 @@ def test_import_retries_checks_and_corrections(weather_engine, tmp_path):
                 "SELECT retrieved_at,checked_at FROM archive_nhc_events WHERE outcome='checked_unchanged'"
             )
         ).one()
-        assert row.retrieved_at.hour == 13 and row.checked_at.hour == 14
+        assert row.retrieved_at.hour == 13
+        assert row.checked_at.hour == 14
 
 
 def test_corruption_aborts_before_writes_and_paths_are_confined(
@@ -279,11 +280,14 @@ async def test_nhc_image_import_to_authenticated_delivery(
         row = response.json()["items"][0]
         assert row["image_asset_id"] == str(asset["id"])
         assert row["has_bulletin"] is False
-        assert row["issued_at"] is None and row["nominal_time"] is None
+        assert row["issued_at"] is None
+        assert row["nominal_time"] is None
         assert row["time_basis"] == "unknown"
-        assert row["replica_state"] == "verified" and row["storage_path"] is None
+        assert row["replica_state"] == "verified"
+        assert row["storage_path"] is None
         image = await async_client.get(url)
-        assert image.status_code == 200 and image.content == raw
+        assert image.status_code == 200
+        assert image.content == raw
         assert image.headers["content-type"] == "image/png"
         (tmp_path / manifest["products"]["chart"]["source"]["raw_file"]).unlink()
         assert (await async_client.get(url)).status_code == 503

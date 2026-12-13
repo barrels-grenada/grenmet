@@ -58,7 +58,7 @@ export function contactsSetOrgContactConsentMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Appends a grant or revocation; earlier decisions are kept.
+ * @description Appends a grant or revocation; earlier decisions are kept. A consent recorded here is always sourced `manual` (staff-recorded); any `source` in the body is ignored.
  * @summary Record a consent decision
  * {@link /api/v1/contacts/org/contacts/:contact_id/consents}
  */

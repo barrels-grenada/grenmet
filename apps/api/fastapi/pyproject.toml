@@ -211,26 +211,7 @@ ignore = [
 "src/hr/attendance/terminal_parser.py" = ["DTZ007"]
 "src/models_guidance/extract.py" = ["DTZ001"]
 # Tests: hardcoded test secrets/URLs are expected.
-"tests/*.py" = [
-    "S105", "S106", "S107", "S108",
-    # TEMPORARY, owner-approved 9 Dec 2026: fix and drop each code in #3292. Hits on
-    # that date: PT018 461, DTZ001 412, RUF059 139, ARG005 50, PT011 40, ARG002 37,
-    # PT009 30, ARG001 26, PT022 17, RUF043 16, PT006 15, SIM117 14, PT019 10,
-    # DTZ011 5, PT017 5, PT012 5, PT027 3.
-    "PT018",
-    "DTZ001",
-    "PT011",
-    "PT009",
-    "PT022",
-    "RUF043",
-    "PT006",
-    "SIM117",
-    "PT019",
-    "DTZ011",
-    "PT017",
-    "PT012",
-    "PT027",
-]
+"tests/*.py" = ["S105", "S106", "S107", "S108"]
 
 [tool.ruff.lint.pyupgrade]
 # Preserve types, even if a file imports `from __future__ import annotations`.
@@ -261,6 +242,7 @@ markers = [
     "unit: no database required",
     "integration: requires Postgres",
     "real_step_up: keep the real step-up gate (ADR-0070); tests/conftest.py opens it by default",
+    "real_payment_confirmation: keep the real \"Confirm it's you\" check on Bookings payment fields and the WiPay account (tests/conftest.py opens it by default)",
     "mfa_step_up_gate: open only the step-up stamp check; keep the MFA session check (tests/conftest.py)",
     "allow_network: let this test reach real hosts (default: only the test database, Redis and loopback; #2603)",
     "fuzz: Schemathesis API fuzzing; skipped by default, CI runs it with -m fuzz",

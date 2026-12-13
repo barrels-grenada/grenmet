@@ -9,7 +9,7 @@ allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(cu
 Follow `docs/operations/release-runbook.md`. Work reaches `dev` by PR into `dev`
 that the agent merges once CI is green and the review is clean (`/commit` step
 4). Staging promotion is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
-opens and merges the staging PR at the daily cuts, 09:00 and 17:00 Grenada,
+opens and merges the staging PR at the hourly weekday cuts, 08:17 to 17:17 Grenada,
 with `staging-smoke.yml` testing the deploy (smoke and journeys on that exact commit: only a green run marks the tree verified for production, the end-to-end testing decision (#3077); re-run on the same commit with `gh run rerun <run-id> --failed`). Production follows nightly from
 21:00 with the owner's approval; automatic rollback is on. Monitor each staging
 deployment. Main merges and production publication/deployment need the owner's
@@ -37,9 +37,9 @@ memory cap). Run the `land` skill's pre-merge checklist (`pre-merge.md`), read t
 migrations first, and write the release notes while CI runs. Report findings.
 Stop and ask if anything is red.
 
-Every merge into `dev` restarts dev CI and changes an open promotion PR: land
-the last PRs back to back, then open the promotion PR, and hold further agent
-merges until the owner has merged staging.
+Merges into `dev` carry on at any time (`docs/scrum.md` → Release): the
+automatic cuts take whatever is on `dev` at each hourly cut. In a manual
+promotion, land the last PRs back to back before opening the promotion PR.
 
 **2. dev → staging**
 When the owner has asked to promote, create or reuse the promotion PR

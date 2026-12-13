@@ -21,22 +21,103 @@ export type HandoffResult =
 const APP_KEY = /^[a-z][a-z0-9-]{1,30}$/u;
 const STATE = /^[A-Za-z0-9_-]{16,200}$/u;
 
+/** PKCE S256 challenge: base64url of a SHA-256 digest, 43 characters (ADR-0086). */
+const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/u;
+const MAX_REDIRECT_URI = 500;
+
 export interface HandoffRequest {
   app: string;
+  /** Public clients (phone apps): PKCE challenge and the app's return address. */
+  codeChallenge?: string;
+  /**
+   * `prompt=login` (ADR-0086): never hand a code over on the live account
+   * session; the person signs in again first. Sent by an app after its sign-out.
+   */
+  promptLogin?: boolean;
+  redirectUri?: string;
   state: string;
 }
 
-export function parseHandoffRequest(
-  app: string | null,
-  state: string | null
-): HandoffRequest | null {
-  return app && state && APP_KEY.test(app) && STATE.test(state)
-    ? { app, state }
-    : null;
+export interface PkceParams {
+  codeChallenge: string | null;
+  /** Only `S256` is accepted; anything else makes the request invalid. */
+  codeChallengeMethod: string | null;
+  /** Only `login` has a meaning; anything else is ignored. */
+  prompt?: string | null;
+  redirectUri: string | null;
 }
 
-export function continuePath({ app, state }: HandoffRequest): Route {
-  return `/continue?${new URLSearchParams({ app, state })}`;
+/**
+ * A request is a confidential client's (app, state) or a public client's with all
+ * of challenge, method `S256` and return address. A partial or `plain` set is
+ * refused here; whether the address is registered is FastAPI's call, and the
+ * redirect always goes to the address it returns, never to this one.
+ */
+export function parseHandoffRequest(
+  app: string | null,
+  state: string | null,
+  pkce?: PkceParams
+): HandoffRequest | null {
+  if (!(app && state && APP_KEY.test(app) && STATE.test(state))) return null;
+  const promptLogin = pkce?.prompt === "login" ? { promptLogin: true } : {};
+  const given = pkce
+    ? [pkce.codeChallenge, pkce.codeChallengeMethod, pkce.redirectUri].filter(
+        Boolean
+      ).length
+    : 0;
+  if (!pkce || given === 0) return { app, state, ...promptLogin };
+  if (
+    given !== 3 ||
+    !pkce.codeChallenge ||
+    !CODE_CHALLENGE.test(pkce.codeChallenge) ||
+    pkce.codeChallengeMethod !== "S256" ||
+    !pkce.redirectUri ||
+    pkce.redirectUri.length > MAX_REDIRECT_URI
+  ) {
+    return null;
+  }
+  return {
+    app,
+    state,
+    codeChallenge: pkce.codeChallenge,
+    redirectUri: pkce.redirectUri,
+    ...promptLogin,
+  };
+}
+
+/** The same request without `prompt=login`: where a fresh sign-in returns to. */
+export function withoutPrompt(request: HandoffRequest): HandoffRequest {
+  const { promptLogin: _promptLogin, ...rest } = request;
+  return rest;
+}
+
+export function continuePath({
+  app,
+  state,
+  codeChallenge,
+  redirectUri,
+  promptLogin,
+}: HandoffRequest): Route {
+  const query = new URLSearchParams({ app, state });
+  if (promptLogin) query.set("prompt", "login");
+  if (codeChallenge && redirectUri) {
+    query.set("code_challenge", codeChallenge);
+    query.set("code_challenge_method", "S256");
+    query.set("redirect_uri", redirectUri);
+  }
+  return `/continue?${query}`;
+}
+
+/** The PKCE parameters of a query, for `parseHandoffRequest`. */
+export function pkceFromQuery(
+  read: (name: string) => string | null
+): PkceParams {
+  return {
+    codeChallenge: read("code_challenge"),
+    codeChallengeMethod: read("code_challenge_method"),
+    redirectUri: read("redirect_uri"),
+    prompt: read("prompt"),
+  };
 }
 
 const CONTINUE_PREFIX = "/continue?";
@@ -50,7 +131,11 @@ export function handoffRequestFromReturnTo(
 ): HandoffRequest | null {
   if (!returnTo?.startsWith(CONTINUE_PREFIX)) return null;
   const query = new URLSearchParams(returnTo.slice(CONTINUE_PREFIX.length));
-  return parseHandoffRequest(query.get("app"), query.get("state"));
+  return parseHandoffRequest(
+    query.get("app"),
+    query.get("state"),
+    pkceFromQuery((name) => query.get(name))
+  );
 }
 
 /** FastAPI's reply once a staff-app access request is waiting. */
@@ -99,7 +184,18 @@ export async function startHandoff(
       `/auth/apps/${request.app}/handoff`,
       appHandoffCodeSchema,
       {
-        body: { session_token: sessionToken, state: request.state, join },
+        body: {
+          session_token: sessionToken,
+          state: request.state,
+          join,
+          ...(request.codeChallenge && request.redirectUri
+            ? {
+                code_challenge: request.codeChallenge,
+                code_challenge_method: "S256",
+                redirect_uri: request.redirectUri,
+              }
+            : {}),
+        },
         method: "POST",
       }
     );
@@ -130,6 +226,7 @@ export async function startHandoff(
           label: await appLabel(request.app),
           detail: error.detail,
         };
+      case 400: // A public client's unregistered return address or challenge.
       case 404:
         return { kind: "unavailable" };
       case 409:

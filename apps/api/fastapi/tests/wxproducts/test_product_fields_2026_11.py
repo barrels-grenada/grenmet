@@ -148,7 +148,8 @@ def test_marine_sheet_prints_weather_tides_and_astronomy():
 def test_older_marine_forecast_revision_without_new_fields_renders():
     values = complete("marine-forecast") | MARINE
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    assert context["astronomy"] == [] and context["tide_tiles"] == []
+    assert context["astronomy"] == []
+    assert context["tide_tiles"] == []
     pdf = forecast_pdf.render_sheet_pdf(
         "marine-forecast", values, status="", revision="r1"
     )

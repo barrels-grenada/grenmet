@@ -31,11 +31,12 @@ from src.rewards_gamification.schemas import (
     RewardsTrailStopCreate,
 )
 from tests.factories import make_user
+from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/rewards"
 # 2026-10-20 12:00 UTC is 08:00 in Grenada (UTC-4, no daylight saving).
-NOON = datetime(2026, 10, 20, 12, 0, 30)
+NOON = naive_utc(2026, 10, 20, 12, 0, 30)
 
 
 @pytest.fixture(autouse=True)
@@ -386,7 +387,7 @@ async def test_one_check_in_per_venue_per_day_resets_at_grenada_midnight(
     await db_async.commit()
 
     # 23:59:30 in Grenada on 20 Oct is 03:59:30 UTC on 21 Oct.
-    before_midnight = datetime(2026, 10, 21, 3, 59, 30)
+    before_midnight = naive_utc(2026, 10, 21, 3, 59, 30)
     first = await _check_in(db_async, customer, venue, before_midnight)
     assert first.check_in.local_date.isoformat() == "2026-10-20"
     with pytest.raises(RewardsConflictError):
@@ -396,7 +397,7 @@ async def test_one_check_in_per_venue_per_day_resets_at_grenada_midnight(
     await db_async.rollback()
 
     # 00:00:10 Grenada time on 21 Oct is a new day.
-    after_midnight = datetime(2026, 10, 21, 4, 0, 10)
+    after_midnight = naive_utc(2026, 10, 21, 4, 0, 10)
     second = await _check_in(db_async, customer, venue, after_midnight)
     assert second.check_in.local_date.isoformat() == "2026-10-21"
     with pytest.raises(RewardsConflictError):

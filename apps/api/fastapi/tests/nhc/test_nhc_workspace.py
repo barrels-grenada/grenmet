@@ -103,11 +103,13 @@ async def test_source_editions_corrections_failures_and_history(
         )
         assert len(page.items) == 1
         old = page.items[0]
-        assert old.observed_at is None and old.valid_start is None
+        assert old.observed_at is None
+        assert old.valid_start is None
         proposal = await nhc_service.prefill(session, "outlook", [old.id])
         assert proposal.guidance.sources[0].edition_id == old.id
         fact = proposal.guidance.systems[0].facts[0]
-        assert fact.value is None and fact.source_text == "near 0 percent"
+        assert fact.value is None
+        assert fact.source_text == "near 0 percent"
         assert fact.source_edition_id == old.id
         repeated = await nhc_service.prefill(session, "outlook", [old.id])
         assert repeated.guidance.systems[0].id == proposal.guidance.systems[0].id
@@ -317,11 +319,12 @@ async def test_native_grid_sampling_prefill_retains_location_period_and_units(
             session, "marine", [edition], point_job_ids=[request.id]
         )
         fact = proposed.guidance.facts[0]
-        assert fact.value == 10 and fact.unit == "m s**-1"
-        assert (
-            fact.sample.cell_latitude == 12 and fact.sample.requested_latitude == 12.05
-        )
-        assert fact.sample.validity_time == "0600" and fact.sample.distance_km > 0
+        assert fact.value == 10
+        assert fact.unit == "m s**-1"
+        assert fact.sample.cell_latitude == 12
+        assert fact.sample.requested_latitude == 12.05
+        assert fact.sample.validity_time == "0600"
+        assert fact.sample.distance_km > 0
         validated = await nhc_service.validate_sources(session, proposed.guidance)
         assert validated.facts[0].sample == fact.sample
         forged = ProductGuidance.model_validate(proposed.guidance.model_dump())

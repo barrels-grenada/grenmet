@@ -6,7 +6,7 @@ the public organiser, and its change logged by field name only (never the value)
 Ticket mail shows "Contact the organiser" with the public email or phone."""
 
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -237,7 +237,7 @@ async def test_a_plain_member_cannot_set_links(
 
 # --- ticket mail ------------------------------------------------------------------------
 
-STARTS = datetime(2026, 12, 5, 22, 0)
+STARTS = datetime(2026, 12, 5, 22, 0, tzinfo=UTC)
 
 
 def _receipt(brand: emails.Brand):

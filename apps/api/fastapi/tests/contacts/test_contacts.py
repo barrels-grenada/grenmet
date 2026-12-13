@@ -209,7 +209,8 @@ async def test_merge_gives_an_addressless_contact_the_other_address(
     assert merged.email == email.strip()
     assert merged.name == "Walk In"
     found = await service.find_by_email(db_async, org_id, email)
-    assert found is not None and found.id == walk_in_id
+    assert found is not None
+    assert found.id == walk_in_id
 
 
 @pytest.mark.asyncio
@@ -417,7 +418,8 @@ async def test_merge_and_erase_routes(
     )
     assert erased.status_code == 200
     body = erased.json()
-    assert body["email"] is None and body["name"] is None
+    assert body["email"] is None
+    assert body["name"] is None
     assert body["erased_at"] is not None
     hidden = await async_client.get(f"{API}/org/contacts", headers=admin_h)
     assert hidden.json()["count"] == 0

@@ -1,6 +1,6 @@
 """Barrels Events API against a disposable, migrated events database."""
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 
@@ -17,6 +17,7 @@ from tests.events.support import (
     profiles,
     seed,
 )
+from tests.naive_time import naive_utc
 
 
 @pytest.mark.asyncio
@@ -146,7 +147,8 @@ async def test_connections_only_profiles_are_restricted(events_db):
     async with client_as(ALEX) as client:
         kayla = (await client.get(f"{BASE}/people/kayla")).json()
         assert kayla["restricted"] is True
-        assert kayla["bio"] is None and kayla["interests"] == []
+        assert kayla["bio"] is None
+        assert kayla["interests"] == []
 
 
 @pytest.mark.asyncio
@@ -166,7 +168,8 @@ async def test_approval_groups_hold_members_pending(events_db):
         assert detail["chat_thread_id"] is None
     async with events_db() as db:
         row = await db.get(GroupMember, (ids["group"], ALEX.id))
-        assert row is not None and row.status == "pending"
+        assert row is not None
+        assert row.status == "pending"
 
 
 @pytest.mark.asyncio
@@ -299,9 +302,9 @@ async def test_following_an_organiser_is_idempotent(events_db):
 
 def test_weekend_window_uses_grenada_dates():
     # Saturday 3 Oct 2026, 23:30 in Grenada = Sunday 03:30 UTC.
-    start, end = service.when_window("weekend", datetime(2026, 10, 4, 3, 30))
-    assert start == datetime(2026, 10, 3, 4, 0)  # Saturday 00:00 Grenada
-    assert end == datetime(2026, 10, 5, 4, 0)  # Monday 00:00 Grenada
-    wed_start, wed_end = service.when_window("weekend", datetime(2026, 9, 30, 12, 0))
-    assert wed_start == datetime(2026, 10, 2, 4, 0)
-    assert wed_end == datetime(2026, 10, 5, 4, 0)
+    start, end = service.when_window("weekend", naive_utc(2026, 10, 4, 3, 30))
+    assert start == naive_utc(2026, 10, 3, 4, 0)  # Saturday 00:00 Grenada
+    assert end == naive_utc(2026, 10, 5, 4, 0)  # Monday 00:00 Grenada
+    wed_start, wed_end = service.when_window("weekend", naive_utc(2026, 9, 30, 12, 0))
+    assert wed_start == naive_utc(2026, 10, 2, 4, 0)
+    assert wed_end == naive_utc(2026, 10, 5, 4, 0)

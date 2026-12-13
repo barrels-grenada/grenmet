@@ -118,7 +118,8 @@ async def test_staff_move_a_booking_and_the_customer_is_told(
     events = await _events(db_async, booking_id)
     last = events[-1]
     assert (last.from_status, last.to_status) == ("confirmed", "confirmed")
-    assert last.note is not None and last.note.startswith("Rescheduled from")
+    assert last.note is not None
+    assert last.note.startswith("Rescheduled from")
     assert last.note.endswith("by the business")
     assert last.actor_user_id is not None
 

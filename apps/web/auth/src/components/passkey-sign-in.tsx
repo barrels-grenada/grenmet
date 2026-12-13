@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   beginPasskeySignIn,
   finishPasskeySignIn,
@@ -42,6 +42,9 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
   // Set when the API says the account also needs an authenticator code.
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState("");
+  // Both ceremonies share one server-side token, so only the newest may finish.
+  // The button clears this before it starts its own ceremony (#3360).
+  const conditionalCurrent = useRef(true);
 
   useEffect(() => {
     let active = true;
@@ -55,14 +58,18 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
           optionsJSON: requestOptions(options),
           useBrowserAutofill: true,
         });
-        if (!active) return;
+        if (!(active && conditionalCurrent.current)) return;
         const result = await finishPasskeySignIn(credential, returnTo);
-        if (active && !result.ok) {
+        if (active && conditionalCurrent.current && !result.ok) {
           setNotice(result.error);
           if (result.needsCode) setNeedsCode(true);
         }
       } catch (error) {
-        if (active && !isCancelledCeremony(error)) {
+        if (
+          active &&
+          conditionalCurrent.current &&
+          !isCancelledCeremony(error)
+        ) {
           captureClientException(error);
           setNotice(PASSKEY_SIGN_IN_FAILED);
         }
@@ -88,6 +95,9 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
   }, [returnTo]);
 
   async function signInWithButton() {
+    // The browser drops the autofill ceremony when this one starts; make sure
+    // its late answer is never sent with the replaced token.
+    conditionalCurrent.current = false;
     setBusy(true);
     setNotice(null);
     try {

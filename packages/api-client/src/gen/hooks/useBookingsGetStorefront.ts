@@ -56,7 +56,7 @@ export function bookingsGetStorefrontQueryOptions(
 }
 
 /**
- * @description Active services and providers for a public booking page. Unknown and disabled pages both answer 404. A paused business answers 200 with `accepting_bookings: false`, its contact details and nothing to book.
+ * @description Active services and providers for a public booking page. Unknown and disabled pages both answer 404. A business's old address, for 90 days after it moved, answers with its current page: `slug` is the new address, so redirect to it. A paused business answers 200 with `accepting_bookings: false`, its contact details and nothing to book.
  * @summary Get a business's booking page
  * {@link /api/v1/bookings/public/:slug}
  */

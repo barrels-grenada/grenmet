@@ -1,11 +1,2 @@
-/**
- * True when the server runs inside Cloudflare Workers (OpenNext, ADR-0073),
- * where `NEXT_RUNTIME` still says "nodejs". workerd sets `navigator.userAgent`
- * to "Cloudflare-Workers"; Node.js 24 sets it to "Node.js/<major>".
- */
-export function isCloudflareWorker(): boolean {
-  return (
-    typeof navigator !== "undefined" &&
-    navigator.userAgent === "Cloudflare-Workers"
-  );
-}
+// One shared detection (packages/auth), so every app agrees on what a Worker is.
+export { isCloudflareWorker } from "@barrelsgd/auth/server";

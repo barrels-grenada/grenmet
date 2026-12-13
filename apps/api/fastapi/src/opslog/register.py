@@ -3,11 +3,15 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
+
+PUBLISHER = "opslog"
+ENTRY_POSTED = f"{PUBLISHER}.entry_posted"
 
 DOMAIN = Domain(
     name="opslog",
     mounts=(Mount("opslog.org", "src.opslog.router:router"),),
+    events=(EventDef(ENTRY_POSTED, "src.opslog.events:OpsLogEntryEvent"),),
     schemas=("opslog",),
     model_modules=("src.opslog.models",),
     registrations=("src.opslog.audit", "src.opslog.summary"),

@@ -26,6 +26,9 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  redirect: vi.fn((path: string) => {
+    throw new Error(`NEXT_REDIRECT ${path}`);
+  }),
 }));
 
 const SERVICE_ID = "5d6c0a52-7c12-4c53-9e0f-9d8f2b2f6c10";
@@ -77,6 +80,31 @@ beforeEach(() => {
 });
 
 describe("/[slug]", () => {
+  it("does not redirect to a value that is not a business slug", async () => {
+    vi.mocked(getStorefront).mockResolvedValue({
+      ...storefront,
+      slug: "//evil.example",
+    });
+    await expect(BusinessBookingPage(params("old-spa"))).rejects.toThrow(
+      "NEXT_NOT_FOUND"
+    );
+  });
+
+  it("redirects a released address to the business's new one, keeping the query", async () => {
+    vi.mocked(getStorefront).mockResolvedValue(storefront);
+    await expect(
+      BusinessBookingPage(params("old-spa", { service: SERVICE_ID }))
+    ).rejects.toThrow(`NEXT_REDIRECT /sea-salt-spa?service=${SERVICE_ID}`);
+    await expect(BusinessBookingPage(params("old-spa"))).rejects.toThrow(
+      "NEXT_REDIRECT /sea-salt-spa"
+    );
+    expect(
+      await generateMetadata({ params: Promise.resolve({ slug: "old-spa" }) })
+    ).toMatchObject({
+      robots: { index: false },
+    });
+  });
+
   it("shows the business name from the API and its services", async () => {
     vi.mocked(getStorefront).mockResolvedValue(storefront);
     render(await BusinessBookingPage(params("sea-salt-spa")));

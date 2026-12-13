@@ -6,6 +6,8 @@ import type {
 } from "@barrelsgd/api-client";
 import { useRef, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
+import { PhotoPicker } from "@/components/photo-picker";
+import { MAX_PHOTOS_PER_RECORD } from "@/lib/photo-store";
 import { type Problem, problemMessage } from "@/lib/problems";
 
 /** The seven kinds of problem, in the words a cleaner uses. */
@@ -26,15 +28,20 @@ const MAX_DESCRIPTION = 1000;
 const FIELD =
   "border-pwa-rule bg-pwa-background min-h-14 w-full rounded-xl border-2 px-4 text-base";
 
-/** Tell a supervisor about a problem in one of today's areas. No photo yet. */
+/** Tell a supervisor about a problem in one of today's areas, with up to 5 photos when they are set up. */
 export function ProblemForm(props: {
   readonly areas: readonly CleanerArea[];
   readonly onCancel: () => void;
-  readonly onSend: (report: {
-    areaId: number;
-    category: CleanerProblemPropertiesCategoryEnum;
-    description: string;
-  }) => Promise<Problem | null>;
+  /** Photos can be added (the company's photo proof is set up). */
+  readonly photosEnabled?: boolean;
+  readonly onSend: (
+    report: {
+      areaId: number;
+      category: CleanerProblemPropertiesCategoryEnum;
+      description: string;
+    },
+    photos: readonly File[]
+  ) => Promise<Problem | null>;
 }) {
   const [areaId, setAreaId] = useState<string>(
     props.areas.length === 1 ? String(props.areas[0]?.id) : ""
@@ -43,6 +50,7 @@ export function ProblemForm(props: {
   const [description, setDescription] = useState("");
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sending, setSending] = useState(false);
+  const [photos, setPhotos] = useState<readonly File[]>([]);
   const inFlight = useRef(false);
 
   const text = description.trim();
@@ -56,11 +64,14 @@ export function ProblemForm(props: {
     inFlight.current = true;
     setSending(true);
     setProblem(null);
-    const failure = await props.onSend({
-      areaId: Number(areaId),
-      category: chosen.id,
-      description: text,
-    });
+    const failure = await props.onSend(
+      {
+        areaId: Number(areaId),
+        category: chosen.id,
+        description: text,
+      },
+      photos
+    );
     inFlight.current = false;
     setSending(false);
     setProblem(failure);
@@ -117,9 +128,40 @@ export function ProblemForm(props: {
           value={description}
         />
       </label>
-      <p className="text-pwa-muted text-base">
-        You can add a photo later. For now, describe it in words.
-      </p>
+      {props.photosEnabled ? (
+        <div className="flex flex-col gap-2">
+          <PhotoPicker
+            label="Add a photo"
+            onPhoto={(file) => {
+              if (photos.length >= MAX_PHOTOS_PER_RECORD) {
+                return Promise.resolve("A report can have at most 5 photos.");
+              }
+              setPhotos([...photos, file]);
+              return Promise.resolve(null);
+            }}
+          />
+          {photos.length > 0 ? (
+            <p className="text-base" role="status">
+              {photos.length === 1
+                ? "1 photo will be sent with this report."
+                : `${photos.length} photos will be sent with this report.`}
+            </p>
+          ) : null}
+          {photos.length > 0 ? (
+            <button
+              className={SECONDARY_BUTTON}
+              onClick={() => setPhotos([])}
+              type="button"
+            >
+              Remove the photos
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <p className="text-pwa-muted text-base">
+          Describe the problem in words.
+        </p>
+      )}
       {problem ? (
         <p className="text-pwa-bad text-lg" role="alert">
           {problemMessage(problem)}

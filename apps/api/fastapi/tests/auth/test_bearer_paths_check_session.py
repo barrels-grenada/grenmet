@@ -144,6 +144,9 @@ def test_the_minter_requires_a_session() -> None:
     args = {arg.arg: arg for arg in minter.args.kwonlyargs}
     defaults = dict(zip(minter.args.kwonlyargs, minter.args.kw_defaults, strict=True))
     session_arg = args.get("db_session")
-    assert session_arg is not None and defaults[session_arg] is None, (
+    assert session_arg is not None, (
+        "issue_access_token_for_user must take a required db_session"
+    )
+    assert defaults[session_arg] is None, (
         "issue_access_token_for_user must take a required db_session"
     )

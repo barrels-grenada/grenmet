@@ -121,3 +121,15 @@ async def test_another_actions_key_does_not_open_the_route(
     others = [key for name, key in SPLIT.items() if name != action]
     admin = await _admin(db_async, BROAD, *others)
     assert await _call(async_client, action, admin) == 403
+
+
+@pytest.mark.parametrize("action", sorted(SPLIT))
+async def test_the_other_split_keys_alone_do_not_open_the_route(
+    async_client: AsyncClient, db_async: AsyncSession, action: str
+) -> None:
+    """Without the broad key, every split key is the only key for its own action:
+    the other two split keys open nothing."""
+    await make_department(db_async, DEPARTMENT, organisation_id="gaa")
+    others = [key for name, key in SPLIT.items() if name != action]
+    admin = await _admin(db_async, *others)
+    assert await _call(async_client, action, admin) == 403

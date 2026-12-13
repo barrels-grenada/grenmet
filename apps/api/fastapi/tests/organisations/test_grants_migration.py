@@ -84,9 +84,11 @@ def test_upgrade_creates_the_table_with_a_live_unique_index(
         "'events-door', now(), :revoked)"
     )
     connection.execute(insert, {"id": "grant_1", "revoked": None})
-    with pytest.raises(IntegrityError, match="uq_membership_grant_live"):
-        with connection.begin_nested():
-            connection.execute(insert, {"id": "grant_2", "revoked": None})
+    with (
+        pytest.raises(IntegrityError, match="uq_membership_grant_live"),
+        connection.begin_nested(),
+    ):
+        connection.execute(insert, {"id": "grant_2", "revoked": None})
     # A revoked row does not hold the slot.
     connection.execute(insert, {"id": "grant_3", "revoked": "2026-01-01"})
     migration.downgrade()

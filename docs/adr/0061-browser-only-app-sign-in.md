@@ -16,6 +16,8 @@ and compatibility rules only).
 Amended by ADR-0063 (21 Nov 2026): a registered Shop Keeper or Salesbus till
 may stay signed in (noted 21 Nov 2026).
 
+Amended by [ADR-0086](0086-one-front-door-sign-in.md) (11 Dec 2026): phone apps sign in through the handoff as public clients with PKCE.
+
 ## Context
 
 The phone apps in `apps/pwa/*` are browser-only React apps built with Vite and

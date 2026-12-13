@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsDeleteExternalCalendar.js";
 
 /**
- * @description Delete the calendar and the busy time it imported.
+ * @description Delete the calendar and the busy time it imported. A member needs `bookings.external_calendars.delete` (owners and admins hold it).
  * @summary Remove an external calendar
  * {@link /api/v1/bookings/org/external-calendars/:feed_id}
  */

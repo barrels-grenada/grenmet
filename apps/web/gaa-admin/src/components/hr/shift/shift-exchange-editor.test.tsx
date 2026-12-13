@@ -38,8 +38,8 @@ const MEMBERS = {
   data: [
     {
       user_id: "11111111-1111-4111-8111-111111111111",
-      first_name: "Gerad",
-      last_name: "Tamar",
+      first_name: "Grove",
+      last_name: "Example07",
       employee_number: "E001",
       position: "Manager",
       employment_status: "ACTIVE",

@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { noStoreHeaderRules } from "./src/lib/no-store-headers";
@@ -14,7 +15,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   // Admin is a NONCE_APPS app: src/proxy.ts sets its CSP per request with a
   // nonce, so the helper only returns Reporting-Endpoints here. Outside
-  // production it returns no headers, and Next rejects an empty rule.
+  // production it returns no headers.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "admin",
@@ -23,7 +24,11 @@ const nextConfig: NextConfig = {
       isProduction: process.env.NODE_ENV === "production",
     });
     return Promise.resolve([
-      ...(headers.length > 0 ? [{ source: "/:path*", headers }] : []),
+      // A Worker bypasses Traefik, which adds these on Docker (#3366).
+      {
+        source: "/:path*",
+        headers: [...baselineSecurityHeaders(), ...headers],
+      },
       ...noStoreHeaderRules(),
     ]);
   },

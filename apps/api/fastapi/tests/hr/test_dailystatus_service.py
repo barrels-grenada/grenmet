@@ -288,7 +288,7 @@ async def test_preview_is_pdf_and_does_not_persist(db_async: AsyncSession):
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [("arrival_time", "24:01"), ("departure_time", "9:15"), ("notes", "x" * 501)],
 )
 def test_personnel_field_validation(field, value):

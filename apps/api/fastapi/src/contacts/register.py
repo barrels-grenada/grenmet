@@ -25,5 +25,51 @@ DOMAIN = Domain(
             binding="organisation",
             entitlement="contacts",
         ),
+        # One key per organisation write action (#3424). Owners and admins hold them
+        # through the role rule; distinct from the contacts.read / contacts.write
+        # API-key scopes. Reading the book stays open to every member.
+        PermissionDef(
+            "contacts.contacts.create",
+            "Add a contact to the organisation's contact book",
+            binding="organisation",
+            entitlement="contacts",
+        ),
+        PermissionDef(
+            "contacts.contacts.update",
+            "Edit a contact's name and phone",
+            binding="organisation",
+            entitlement="contacts",
+        ),
+        PermissionDef(
+            "contacts.consents.write",
+            "Record a contact's consent decision",
+            binding="organisation",
+            entitlement="contacts",
+        ),
+        PermissionDef(
+            "contacts.contacts.merge",
+            "Merge two contact records into one",
+            binding="organisation",
+            entitlement="contacts",
+        ),
+        PermissionDef(
+            "contacts.contacts.erase",
+            "Erase a contact's personal data (irreversible)",
+            binding="organisation",
+            entitlement="contacts",
+        ),
+        PermissionDef(
+            "contacts.team.manage",
+            "Give and remove Contacts roles for other members (needed to grant any contacts key)",
+            binding="organisation",
+            entitlement="contacts",
+        ),
+        # Platform-wide (global) key (#3424): was superuser-only. A superuser holds every
+        # global key; elevated, so a holder who is not a superuser needs an MFA session.
+        PermissionDef(
+            "contacts.admin.read",
+            "List contacts across all organisations",
+            risk="elevated",
+        ),
     ),
 )

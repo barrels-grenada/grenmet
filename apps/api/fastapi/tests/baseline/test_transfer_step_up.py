@@ -24,6 +24,7 @@ from src.baseline import add_staff, employment_status
 from src.baseline import service as baseline_service
 from src.exceptions import AppException
 from src.hr import service as hr_service
+from src.hr.exceptions import HRPermissionDeniedError
 from src.hr.models import Grade
 from src.hr.schemas import EmploymentUpdate
 from src.staff.models import EmploymentStatus, StaffCredential
@@ -311,7 +312,8 @@ async def test_offboarding_someone_with_a_console_role_needs_step_up(
     assert real_gate == ["step-up"]
     db_async.expire_all()
     reloaded = await db_async.get(User, pid)
-    assert reloaded is not None and reloaded.is_active
+    assert reloaded is not None
+    assert reloaded.is_active
     assert await _live_assignments(db_async, pid) == 1
 
 
@@ -329,7 +331,8 @@ async def test_offboarding_succeeds_once_step_up_passes(
     assert passing_gate == ["step-up"]
     db_async.expire_all()
     reloaded = await db_async.get(User, pid)
-    assert reloaded is not None and not reloaded.is_active
+    assert reloaded is not None
+    assert not reloaded.is_active
 
 
 @pytest.mark.asyncio
@@ -411,7 +414,8 @@ async def test_a_past_end_date_that_stops_a_console_role_needs_step_up(
     assert real_gate == ["step-up"]
     db_async.expire_all()
     record = await employment_for(db_async, pid)
-    assert record is not None and record.end_date is None
+    assert record is not None
+    assert record.end_date is None
 
 
 @pytest.mark.asyncio
@@ -449,7 +453,8 @@ async def test_a_future_end_date_that_will_stop_a_console_role_needs_step_up(
     assert real_gate == ["step-up"]
     db_async.expire_all()
     record = await employment_for(db_async, pid)
-    assert record is not None and record.end_date is None
+    assert record is not None
+    assert record.end_date is None
 
 
 @pytest.mark.asyncio
@@ -508,11 +513,11 @@ async def test_clearing_an_end_date_needs_no_step_up(
 
 
 @pytest.mark.asyncio
-async def test_a_department_admin_status_change_checks_organisation_wide_console_roles(
+async def test_a_department_admin_status_change_of_organisation_wide_holder_is_refused(
     db_async: AsyncSession,
 ) -> None:
-    """Going not-live pauses organisation-wide (ALL) roles too, and the read-time gate
-    stops them, so the guard sees them even when the actor is department-scope."""
+    """Going not-live pauses organisation-wide (ALL) roles too, so a department-scope
+    actor is refused before the console guard or any write (#3352)."""
     _, person, _ = await _person(db_async, "tsu-ordinary")
     console_all, _ = await make_role_with_permission(
         db_async, "profile.read", role_name="console-all-tsu"
@@ -539,15 +544,16 @@ async def test_a_department_admin_status_change_checks_organisation_wide_console
     async def record(role_ids: Sequence[uuid.UUID]) -> None:
         seen.append(list(role_ids))
 
-    await hr_service.update_employment_for_user(
-        session=db_async,
-        current_user=admin,
-        target_user_id=person.id,
-        employment_update=EmploymentUpdate(status=EmploymentStatus.INACTIVE),
-        console_guard=record,
-    )
+    with pytest.raises(HRPermissionDeniedError):
+        await hr_service.update_employment_for_user(
+            session=db_async,
+            current_user=admin,
+            target_user_id=person.id,
+            employment_update=EmploymentUpdate(status=EmploymentStatus.INACTIVE),
+            console_guard=record,
+        )
 
-    assert len(seen) == 1 and console_all.id in seen[0]
+    assert seen == []
 
 
 @pytest.mark.asyncio

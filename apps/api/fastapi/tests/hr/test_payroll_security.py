@@ -144,7 +144,8 @@ async def test_separation_of_duty_and_hidden_reasons(
     )
     rows = await lines(async_client, await headers_for(db_async, reader), period_id)
     manual = [r for r in rows if r["line_kind"] == "MANUAL"]
-    assert manual and manual[0]["reason"] is None
+    assert manual
+    assert manual[0]["reason"] is None
     full = await lines(async_client, preparer, period_id)
     assert any(r["reason"] == "Recalled after the shift" for r in full)
 

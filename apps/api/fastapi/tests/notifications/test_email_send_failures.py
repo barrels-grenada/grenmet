@@ -497,7 +497,8 @@ async def test_another_handler_failure_keeps_its_traceback(
         await outbox.drain(db_async, only_topics=[topic])
 
     [error] = [r for r in caplog.records if r.levelno >= logging.ERROR]
-    assert error.exc_info and isinstance(error.exc_info[1], RuntimeError)
+    assert error.exc_info
+    assert isinstance(error.exc_info[1], RuntimeError)
     assert "a bug in a handler" in caplog.text
 
 
@@ -521,7 +522,8 @@ def test_a_wrapped_provider_error_may_quote_the_address_too() -> None:
         except resend_errors.ResendError as inner:
             raise RuntimeError("wrapped") from inner
     except RuntimeError as outer:
-        assert email_module.is_mail_provider_error(outer) is True
+        quotes_address = email_module.is_mail_provider_error(outer)
+        assert quotes_address is True
 
 
 class _Reply:
@@ -967,5 +969,6 @@ async def test_an_alert_that_fails_for_another_reason_keeps_its_traceback(
         await _alert(monkeypatch, bug)
     [record] = _loud(caplog)
     assert record.levelno == logging.ERROR
-    assert record.exc_info and isinstance(record.exc_info[1], RuntimeError)
+    assert record.exc_info
+    assert isinstance(record.exc_info[1], RuntimeError)
     assert record.__dict__["user_id"] == str(_ALERT_USER)

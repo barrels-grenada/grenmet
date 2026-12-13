@@ -128,7 +128,8 @@ async def test_title_edit_is_audited(db_async):
     )
     (row,) = await _all_rows(db_async, user.id)
     (change,) = row.changes
-    assert change["field"] == "title" and change["new"] == "DR"
+    assert change["field"] == "title"
+    assert change["new"] == "DR"
     assert change["sensitive"] is True
 
 
@@ -162,7 +163,8 @@ async def test_a_reader_without_view_sensitive_sees_the_values_masked(db_async):
     mine = [e for e in page.data if e.entity_id == str(user.id)]
     assert mine
     changes = [c for e in mine for c in e.changes]
-    assert changes and all(c.masked for c in changes)
+    assert changes
+    assert all(c.masked for c in changes)
     assert all(c.old is None and c.new is None for c in changes)
     admin = await make_user(db_async, superuser=True)
     seen = await audit_service.list_admin_entries(

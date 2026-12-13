@@ -40,11 +40,13 @@ describe("Cloudflare Pages files", () => {
     );
   });
 
-  it("enforces a policy that allows the production API and no other origin", () => {
+  it("enforces a policy that allows the production API and the photo object store, and no other origin", () => {
     const policy = rule(headers, "/*").get("Content-Security-Policy") ?? "";
     const directives = policy.split(";").map((part) => part.trim());
     expect(directives).toContain("default-src 'self'");
-    expect(directives).toContain("connect-src 'self' https://api.barrels.gd");
+    expect(directives).toContain(
+      "connect-src 'self' https://api.barrels.gd https://nyc3.digitaloceanspaces.com"
+    );
     expect(directives).toContain("object-src 'none'");
     expect(directives).toContain("base-uri 'self'");
     expect(directives).toContain("frame-ancestors 'none'");
@@ -54,6 +56,7 @@ describe("Cloudflare Pages files", () => {
     expect(sent.join("\n")).not.toContain("staging");
     expect(policy.match(/https?:\/\/[^\s;]+/gu)).toEqual([
       "https://api.barrels.gd",
+      "https://nyc3.digitaloceanspaces.com",
     ]);
   });
 

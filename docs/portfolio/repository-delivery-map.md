@@ -184,7 +184,7 @@ GMS or GAA.
 | `docs/legal` | Third-party licence notices and the proposed licence gate | Draft | Owner and lawyer review (#934) before public use |
 | `docs/testing.md` | Barrels engineering repository testing strategy | Active reference | Assign verification by runtime and delivery stage; distinguish passing checks from operational acceptance |
 | `docs/releases` | Release notes, one file per release, published as the GitHub release text | Active | Written before the release cut so the citation and review checks see them (owner decision on #2025); the published text omits the metadata header |
-| `docs/scrum.md` | Barrels engineering way of working (Scrum roles, weekly sprint rhythm, daily release train, Definition of Done) | Active | Owner confirms goal and process changes; production release decisions stay with the owner |
+| `docs/scrum.md` | Barrels engineering way of working (Scrum roles, two-week sprint rhythm, daily release train, Definition of Done) | Active | Owner confirms goal and process changes; production release decisions stay with the owner |
 | `docs/grenada-streaming-events-brief.md`, `docs/ports.md`, and `docs/troubleshooting.md` | Product option and engineering references | Mixed Explore/active reference | Follow the authority and lifecycle stated in each document |
 
 The workflow files under `.github/workflows` are one delivery

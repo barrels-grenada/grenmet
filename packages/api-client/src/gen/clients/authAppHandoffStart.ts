@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthAppHandoffStart.js";
 
 /**
- * @description Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017).
+ * @description Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.
  * @summary Start single sign-on into an app
  * {@link /api/v1/auth/apps/:app/handoff}
  */

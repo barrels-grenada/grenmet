@@ -63,6 +63,11 @@ src/app/
   [orgSlug]/staff/page.tsx ← staff list for HR admins; Add staff form (grades read first; API decides access)
   [orgSlug]/staff/[userId]/page.tsx ← one staff record, read from that org's list (no per-person route)
   [orgSlug]/me/page.tsx    ← own employment and leave balances (slug checked first)
+  [orgSlug]/me/leave/page.tsx ← own leave requests (`GET /hr/leave-requests/me`), links to the form
+  [orgSlug]/me/leave/new/page.tsx ← request leave: department from `/hr/me/employment`, Server Action posts `POST /hr/leave-requests` (days blank = `/hr/leave/working-days`); signs with the saved signature version (`/hr/signature/me`, consent box; saving one is still in the portal) and optional co-approvers from the own department (`/hr/departments/{id}/members`, `roster.view`)
+  [orgSlug]/me/timesheets/page.tsx ← own timesheets (`GET /hr/timesheets/me`, no organisation filter; read only)
+  [orgSlug]/me/documents/page.tsx ← own documents (`GET /hr/documents?organisation_id=`); each Download link goes to `[documentId]/download/route.ts`, which asks `GET /hr/documents/{id}/download` with the session token and redirects to the short-lived storage link (404 for every refusal, never a standing link)
+  [orgSlug]/advanced/page.tsx ← advanced settings, each linking to its portal screen (GAA_ADMIN_APP_URL; slice 8)
   signin/page.tsx          ← hand-off to auth; `sign_in=expired` says so
   auth/start|callback|logout
   api/health/route.ts
@@ -78,7 +83,7 @@ folders here.
 ## Not built yet
 
 - Add staff has no role choice: the role list route is superuser-only. It needs an org-zone roles read with its own key.
-- HR screens (roster, approvals, leave, timesheet, documents, setup) move here
+- Own payslips (#3789; needs two-step verification) and the HR screens (roster, approvals, timesheet entry, document upload, setup) move here
   from gaa-admin in later slices.
 - Deployment: no Dockerfile, release-scope entry, Compose service, Traefik route
   or Cloudflare origin rule. These are owner-merge deploy changes.

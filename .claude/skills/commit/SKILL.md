@@ -25,9 +25,10 @@ Claude Code fills these in; in Codex, run the commands.
    Run `pnpm verify:changed` only for work you are not pushing, or with `--full`
    before a risky merge. Review the final diff and resolve failures before
    committing. Then run
-   `node scripts/guardrails/risk-tier.mjs --base origin/dev`: for `standard` or
-   `high` risk, run a fresh-context review first (the `team-roles` skill, `code-reviewer` role) unless it
-   already ran on this diff, and fix or answer each finding. If a gate fails twice
+   `node scripts/guardrails/risk-tier.mjs --base origin/dev` for the label. Every
+   PR gets a fresh-context review first (the `team-roles` skill, `code-reviewer`
+   role, plus `security-reviewer`; `docs/scrum.md` → Definition of Done) unless
+   it already ran on this diff, and fix or answer each finding. If a gate fails twice
    on the same error, stop and report it (failure budget in `AGENTS.md`).
    For web UI changes in `gms` or `gaa-admin`, also run `pnpm e2e` (a SKIP
    means no dev server is running; say so in the recap). Tests, builds,
@@ -118,7 +119,7 @@ Claude Code fills these in; in Codex, run the commands.
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.
    Once the PR is merged into `dev`, stop: say what is now waiting on `dev`. The
    staging PR is opened and merged by `promote-staging.yml` at the daily cuts
-   (09:00 and 17:00; `docs/scrum.md`). Agents never open or merge it by hand
+   (hourly on weekdays; `docs/scrum.md`). Agents never open or merge it by hand
    and do not arm auto-merge; a manual cut happens only when the owner asks
    (`/release`).
    Main merges and production publication or deployment still require separate

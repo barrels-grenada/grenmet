@@ -30,7 +30,7 @@
 ## Institutional masterlist reconciliation
 
 The [masterlist adoption brief](../archive/gms-masterlist-adoption.md) and its
-[85-entry source inventory](../archive/gms-document-masterlist.csv) identify institutional
+85-entry source inventory (kept privately by the owner) identify institutional
 MET procedures, forms and manuals supplied on 2026-09-10. The register below
 tracks digital-workflow documentation: `Gap` or `Stub` does not establish that
 GMS lacks an existing institutional procedure. Retrieve and compare the MET

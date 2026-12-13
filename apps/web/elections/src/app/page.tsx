@@ -79,6 +79,73 @@ const LABEL = "font-semibold text-sm text-el-muted uppercase tracking-[0.07em]";
  * and the way into the history.
  */
 /** The hero photo; the updates feed skips a lead photo that repeats it. */
+type Calendar = ReturnType<typeof calendarFrom>;
+interface KeyDate {
+  label: string;
+  strong?: boolean;
+  value: string;
+}
+
+const nominationValue = (calendar: Calendar) =>
+  calendar.nominationDay
+    ? formatIsoDate(calendar.nominationDay)
+    : "To be proclaimed";
+
+/** Once polling day is set: dissolution (if any), nomination, police poll, polling. */
+function datesWithPollingDay(
+  calendar: Calendar,
+  pollingDay: string
+): KeyDate[] {
+  return [
+    ...(calendar.dissolved
+      ? [
+          {
+            label: "Parliament dissolved",
+            value: formatIsoDate(calendar.dissolved),
+          },
+        ]
+      : []),
+    { label: "Nomination day", value: nominationValue(calendar) },
+    ...(calendar.policePollingDay
+      ? [
+          {
+            label: "Police special poll",
+            value: formatIsoDate(calendar.policePollingDay),
+          },
+        ]
+      : []),
+    { label: "Polling day", strong: true, value: formatIsoDate(pollingDay) },
+  ];
+}
+
+/** Before polling day is set: dissolution or nomination, announcement, polling. */
+function datesBeforePollingDay(calendar: Calendar): KeyDate[] {
+  const first: KeyDate =
+    calendar.dissolved && !calendar.nominationDay
+      ? {
+          label: "Parliament dissolved",
+          value: formatIsoDate(calendar.dissolved),
+        }
+      : { label: "Nomination day", value: nominationValue(calendar) };
+  return [
+    first,
+    {
+      label: "Announcement expected",
+      value: formatIsoDate(calendar.announcement),
+    },
+    { label: "Polling day", value: "To be announced" },
+  ];
+}
+
+// Three or four slots: once Parliament is dissolved, that date replaces nomination
+// day until nomination day is proclaimed; once polling day is set, the
+// dissolution replaces the expected announcement.
+function keyDates(calendar: Calendar): KeyDate[] {
+  return calendar.pollingDay
+    ? datesWithPollingDay(calendar, calendar.pollingDay)
+    : datesBeforePollingDay(calendar);
+}
+
 const HERO_PHOTO: PhotoId = "parliament";
 
 export default function FrontPage() {
@@ -90,63 +157,7 @@ export default function FrontPage() {
   const house = declared ? declaredHouse(seats, declared) : seats;
   const crossed = seats.filter((s) => s.sitting.was);
 
-  // Three or four slots: once Parliament is dissolved, that date replaces nomination
-  // day until nomination day is proclaimed; once polling day is set, the
-  // dissolution replaces the expected announcement.
-  const dates: { label: string; strong?: boolean; value: string }[] =
-    calendar.pollingDay
-      ? [
-          ...(calendar.dissolved
-            ? [
-                {
-                  label: "Parliament dissolved",
-                  value: formatIsoDate(calendar.dissolved),
-                },
-              ]
-            : []),
-          {
-            label: "Nomination day",
-            value: calendar.nominationDay
-              ? formatIsoDate(calendar.nominationDay)
-              : "To be proclaimed",
-          },
-          ...(calendar.policePollingDay
-            ? [
-                {
-                  label: "Police special poll",
-                  value: formatIsoDate(calendar.policePollingDay),
-                },
-              ]
-            : []),
-          {
-            label: "Polling day",
-            strong: true,
-            value: formatIsoDate(calendar.pollingDay),
-          },
-        ]
-      : [
-          calendar.dissolved && !calendar.nominationDay
-            ? {
-                label: "Parliament dissolved",
-                value: formatIsoDate(calendar.dissolved),
-              }
-            : {
-                label: "Nomination day",
-                value: calendar.nominationDay
-                  ? formatIsoDate(calendar.nominationDay)
-                  : "To be proclaimed",
-              },
-          {
-            label: "Announcement expected",
-            value: formatIsoDate(calendar.announcement),
-          },
-          {
-            label: "Polling day",
-            value: calendar.pollingDay
-              ? formatIsoDate(calendar.pollingDay)
-              : "To be announced",
-          },
-        ];
+  const dates = keyDates(calendar);
 
   return (
     <>

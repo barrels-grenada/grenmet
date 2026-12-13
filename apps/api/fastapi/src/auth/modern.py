@@ -1,9 +1,9 @@
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from starlette.requests import Request
 
-from src.auth import app_service, step_up
+from src.auth import app_service, step_up, terms
 from src.auth import modern_service as service
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import (
@@ -15,16 +15,17 @@ from src.auth.app_schemas import AccountEmailCodeStart, AppEmailCodeVerify
 from src.auth.code_risk import code_request_risk
 from src.auth.lockout import normalised_address
 from src.auth.modern_schemas import (
+    AccountGoogleStart,
     AccountSecurityPublic,
     EmailConfirm,
     EmailRequest,
     GoogleChallengePublic,
     GoogleComplete,
     GoogleFinish,
-    GoogleStart,
     GoogleStartPublic,
     RecoveryCodesPublic,
     SecurityProof,
+    TermsVersions,
 )
 from src.auth.schemas import SessionLoginResponse
 from src.auth.superuser_invitation_schemas import (
@@ -35,10 +36,12 @@ from src.auth.superuser_invitation_schemas import (
 )
 from src.dependencies import (
     AccountUser,
+    ConfirmIdentityUser,
     OwnAccountAnyUser,
     RateLimitedOwnAccountAnyUser,
     SessionDep,
     TokenDep,
+    token_app_claim,
 )
 from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
@@ -88,6 +91,29 @@ async def email_confirm(
     return await service.email_confirm(request=request, session=session, body=body)
 
 
+@router.get(
+    "/terms/current",
+    response_model=TermsVersions,
+    summary="Current Terms and Privacy Notice versions",
+    status_code=200,
+    description=(
+        "The versions of the Terms and Privacy Notice in force. Public and the same "
+        "for everyone: the sign-in page reads it when a visitor asks for a code or "
+        "starts Google, and sends the versions back, so the API is the one source of "
+        "the current versions (#3419)."
+    ),
+    responses={429: {"model": RateLimitedBody, "description": "Rate limit exceeded"}},
+)
+@limiter.limit("60/minute")
+async def current_terms(*, request: Request, response: Response) -> TermsVersions:
+    _ = request  # the rate limiter reads it
+    response.headers["Cache-Control"] = "no-store"
+    return TermsVersions(
+        terms_version=terms.CURRENT_TERMS_VERSION,
+        privacy_version=terms.CURRENT_PRIVACY_VERSION,
+    )
+
+
 @router.post(
     "/google/start",
     response_model=GoogleStartPublic,
@@ -101,7 +127,7 @@ async def email_confirm(
 )
 @limiter.limit("10/minute")
 async def google_start(
-    *, request: Request, session: SessionDep, body: GoogleStart
+    *, request: Request, session: SessionDep, body: AccountGoogleStart
 ) -> GoogleStartPublic:
     return await service.google_start(request=request, session=session, body=body)
 
@@ -142,23 +168,47 @@ async def google_finish(
     return await service.google_finish(request=request, session=session, body=body)
 
 
+#: Sessions that see the whole ``GET /users/me/security`` answer: the account app's and
+#: an unscoped one. Any other app (on ``CONFIRM_IDENTITY_APPS`` now or later) gets the
+#: minimal answer (#3673).
+FULL_SECURITY_VIEW_APPS: frozenset[str | None] = frozenset({None, "account"})
+
+
+def gets_full_security_view(app: str | None) -> bool:
+    """True only for the account app's session or a session with no ``app`` claim."""
+    return app in FULL_SECURITY_VIEW_APPS
+
+
 @router.get(
     "/users/me/security",
     response_model=AccountSecurityPublic,
     status_code=200,
     summary="Read account security",
-    description="Show verified sign-in methods and active sessions for the current account, without exposing session secrets.",
+    description='Show verified sign-in methods and active sessions for the current account, without exposing session secrets. A Bookings Studio session gets only whether the account has a password and two-step (the proof "Confirm it\'s you" asks for): no sessions, addresses or counts.',
     responses={
         401: {"model": ApiError, "description": "Authentication required"},
         403: {"model": ApiError, "description": "Verify account email first"},
     },
 )
 async def read_account_security(
-    *, session: SessionDep, current_user: OwnAccountAnyUser, token: TokenDep
+    *, session: SessionDep, current_user: ConfirmIdentityUser, token: TokenDep
 ) -> AccountSecurityPublic:
-    return await service.account_security(
+    result = await service.account_security(
         session=session, user=current_user, token=token
     )
+    if not gets_full_security_view(token_app_claim(token)):
+        # Another app's dialog (Bookings Studio) needs only these: which proof to ask
+        # for. Session addresses, recovery-code counts and role flags stay with the
+        # account app.
+        return AccountSecurityPublic(
+            email_verified=result.email_verified,
+            google_configured=False,
+            google_linked=False,
+            totp_enabled=result.totp_enabled,
+            has_password=result.has_password,
+            sessions=[],
+        )
+    return result
 
 
 @router.post(

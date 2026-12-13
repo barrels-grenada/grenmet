@@ -101,6 +101,7 @@ async def create_session(
     mfa_verified_at: datetime | None = None,
     mfa_source_session: AuthSession | None = None,
     step_up_verified_at: datetime | None = None,
+    identity_confirmed_at: datetime | None = None,
     email_code_verified_at: datetime | None = None,
     signed_in_at: datetime | None = None,
     mfa_method: str | None = None,
@@ -211,6 +212,9 @@ async def create_session(
     db_session.mfa_method = mfa_method
     db_session.mfa_credential_id = mfa_credential_id
     db_session.step_up_credential_id = step_up_credential_id
+    # Its own stamp (#3083), never tied to the factor check: rotation carries it with
+    # its original time, so the window still counts from the confirmation (#3192).
+    db_session.identity_confirmed_at = identity_confirmed_at
     db_session.sign_in_credential_id = sign_in_credential_id
     session.add(db_session)
     if not commit:
@@ -580,6 +584,7 @@ async def rotate_session(
     (cap passed, or authenticator gone) is revoked and refused, so no access token
     can be minted from it afterwards.
     """
+    # Lock order: account, then session (docs/api/auth-decisions.md; src/auth/AGENTS.md).
     await session.refresh(user, with_for_update=True)
     # Lock the old row as well. A concurrent refresh of the same secret waits here,
     # then sees it revoked and gets the 401, so the chain cannot fork (#2193).
@@ -603,6 +608,7 @@ async def rotate_session(
         mfa_verified_at=db_session.mfa_verified_at,
         # The timestamp is unchanged, so the step-up window still counts from the code.
         step_up_verified_at=db_session.step_up_verified_at,
+        identity_confirmed_at=db_session.identity_confirmed_at,
         mfa_method=db_session.mfa_method,
         mfa_credential_id=db_session.mfa_credential_id,
         step_up_credential_id=db_session.step_up_credential_id,

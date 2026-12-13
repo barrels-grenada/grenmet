@@ -63,9 +63,35 @@ TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
 )
 
 
+# The single-action keys split from ``user.manage`` (#3424, D2). Every default role
+# holding ``user.manage`` holds them, and migration usermanagesplits20261212 copies
+# them to every existing role that holds it, so nobody gains or loses access.
+USER_MANAGE_SPLIT_KEYS: tuple[str, ...] = (
+    "user.accounts.create",
+    "user.accounts.deactivate",
+    "user.roles.assign",
+    "user.sign_in_setup.issue",
+    "hr.departments.manage",
+)
+# Account-administration keys whose holders always need an authenticator and are
+# never set up by another manager (sign-in setup ceiling, account security page).
+USER_ADMIN_KEYS: tuple[str, ...] = ("user.manage", *USER_MANAGE_SPLIT_KEYS)
+
+
 # --- Default roles -> permission bundles -----------------------------------------
 # Names and bundles are sensible starting points; adjust to taste. Superusers
 # (``User.is_superuser``) bypass all checks and need no role.
+
+# eRegister actions split from the broad keys (#3424): any register key admitted
+# the decisions, and ``eregister.send`` both hand sends, so each holder keeps them.
+EREGISTER_DECISION_KEYS = (
+    "eregister.observations.accept",
+    "eregister.observations.reject",
+    "eregister.observations.reopen",
+    "eregister.observations.review",
+    "eregister.observations.correct",
+)
+EREGISTER_SEND_KEYS = ("eregister.observations.email", "eregister.observations.publish")
 
 DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     # Admin console roles (ADR-0070). Granted to nobody on seeding; a superuser
@@ -175,6 +201,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "HR administrator: full HR + workflow management",
         (
             "user.manage",
+            *USER_MANAGE_SPLIT_KEYS,
             "auth.roles.read",
             "hr.employment.manage",
             "hr.setup.manage",
@@ -289,6 +316,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.approve",
             "cap.alert.review",
             "cap.library.manage",
+            # Split from wxproducts.systems.manage (#3424). In the default role, not
+            # LATE_BUNDLE_KEYS: the seeder would hand a late key to an existing
+            # gms-lead that an organisation had already narrowed. Existing roles got
+            # them from migration wxsystemsplits20261214, only where manage was held.
+            "wxproducts.systems.merge",
+            "wxproducts.systems.close",
         ),
     ),
     "events-member": (
@@ -313,7 +346,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "events-staff-refunds": (
         "Barrels Events staff: refunds and order cancels for any organiser's event",
-        ("app.events.access", "events.member.write", "events.ops.refunds"),
+        (
+            "app.events.access",
+            "events.member.write",
+            "events.ops.refunds",
+            "events.ops.cancel",
+        ),
     ),
     "events-staff-manager": (
         "Barrels Events staff manager: door, till, settlement and listings for any organiser's event",
@@ -328,15 +366,23 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "eregister-observer": (
         "eRegister observer: records the hourly observations",
-        ("eregister.observe",),
+        ("eregister.observe", *EREGISTER_DECISION_KEYS),
     ),
     "eregister-sender": (
         "eRegister: email observations and queue them for WIS2",
-        ("eregister.send",),
+        ("eregister.send", *EREGISTER_DECISION_KEYS, *EREGISTER_SEND_KEYS),
     ),
     "eregister-qc": (
         "eRegister QC: duty or senior forecaster who accepts observations",
-        ("eregister.qc", "eregister.send"),
+        (
+            "eregister.qc",
+            "eregister.send",
+            *EREGISTER_DECISION_KEYS,
+            *EREGISTER_SEND_KEYS,
+            "eregister.bufr.override",
+            "eregister.stations.manage",
+            "eregister.days.review",
+        ),
     ),
     "weather-member": (
         "Weather website member: granted on first sign-in",
@@ -487,6 +533,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *DEFAULT_ROLES["staff"][1],
             *DEFAULT_ROLES["hr-supervisor"][1],
             "user.manage",
+            *USER_MANAGE_SPLIT_KEYS,
             "auth.roles.read",
             "hr.employment.manage",
             "roster.manage",

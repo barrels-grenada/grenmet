@@ -358,9 +358,11 @@ def test_bundles_hold_the_printix_keys_and_printix_is_an_entitlement() -> None:
 
 
 def test_either_key_dependency_refuses_keys_from_two_products() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="Every organisation key must belong to one product"
+    ):
         require_org_any_permission(("ticketing.events.manage", "events.door.scan"))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="At least one organisation key is required"):
         require_org_any_permission(())
 
 

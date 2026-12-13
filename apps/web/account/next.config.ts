@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { signInHeaderRules } from "./src/sign-in-headers";
@@ -23,6 +24,9 @@ const nextConfig: NextConfig = {
       isProduction: process.env.NODE_ENV === "production",
     });
     return Promise.resolve([
+      // A Worker bypasses Traefik, which adds these on Docker (#3366). First, so
+      // the /signin rule below overrides its Referrer-Policy.
+      { source: "/:path*", headers: baselineSecurityHeaders() },
       // The invitation token travels in /signin?returnTo=: send no referrer.
       ...signInHeaderRules,
       ...(headers.length > 0 ? [{ source: "/:path*", headers }] : []),

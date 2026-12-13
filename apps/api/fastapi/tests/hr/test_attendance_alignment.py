@@ -1,6 +1,6 @@
 """Actual attendance remains consistent with roster, status and exchange reads."""
 
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -28,6 +28,7 @@ from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.hr.test_exchange_service import _payload
 from tests.hr.test_exchange_workflow import action, setup_exchange
 from tests.hr.test_roster_availability import rostered_employee
+from tests.naive_time import naive_utc
 
 
 async def test_recorded_attendance_preserves_assignment_and_catalogue_history(db_async):
@@ -91,7 +92,7 @@ async def test_recorded_attendance_preserves_assignment_and_catalogue_history(db
     await db_async.refresh(assignment)
     await db_async.refresh(record)
     assert assignment.shift_code == "N"
-    assert record.arrived_at == datetime(2026, 9, 27, 2, 30)
+    assert record.arrived_at == naive_utc(2026, 9, 27, 2, 30)
 
 
 async def test_d_coverage_shares_actual_evidence_and_counts_hours_once(db_async):
@@ -131,8 +132,8 @@ async def test_d_coverage_shares_actual_evidence_and_counts_hours_once(db_async)
         row = staffing.entries[0]
         assert row.roster_assignment_id == assignment.id
         assert row.attendance_id == record.id
-        assert row.arrived_at == datetime(2026, 9, 26, 12)
-        assert row.departed_at == datetime(2026, 9, 26, 20)
+        assert row.arrived_at == naive_utc(2026, 9, 26, 12)
+        assert row.departed_at == naive_utc(2026, 9, 26, 20)
         assert row.personnel_status == PersonnelStatus.UNCONFIRMED
         assert "Private attendance note" not in staffing.model_dump_json()
     week = await read_week(

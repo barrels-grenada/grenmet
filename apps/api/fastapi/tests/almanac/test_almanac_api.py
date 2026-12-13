@@ -128,7 +128,8 @@ async def test_public_astronomy_returns_days_local_times_and_phases(
     assert first["moon_phase"]
     # Principal phases: the nearest one before and after the range, plus any inside it.
     phases = body["phases"]
-    assert phases and all({"phase", "date"} <= set(p) for p in phases)
+    assert phases
+    assert all({"phase", "date"} <= set(p) for p in phases)
     assert [p["date"] for p in phases] == sorted(p["date"] for p in phases)
     assert response.headers["cache-control"].startswith("public")
 

@@ -214,9 +214,9 @@ async def test_pull_inspect_draft_preview_publish_flow(
     pdf = await async_client.post(
         path + "/preview/pdf", headers=headers, json=preview_body
     )
-    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF"), (
-        pdf.text[:200] if pdf.status_code != 200 else "invalid PDF"
-    )
+    pdf_detail = pdf.text[:200] if pdf.status_code != 200 else "invalid PDF"
+    assert pdf.status_code == 200, pdf_detail
+    assert pdf.content.startswith(b"%PDF"), pdf_detail
     # Missing preview confirmation remains a publication error.
     publish_body = {
         **payload,
@@ -234,7 +234,8 @@ async def test_pull_inspect_draft_preview_publish_flow(
     saved_pdf = await async_client.get(
         path + f"/{payload['id']}/revisions/2/pdf", headers=headers
     )
-    assert saved_pdf.status_code == 200 and saved_pdf.content.startswith(b"%PDF")
+    assert saved_pdf.status_code == 200
+    assert saved_pdf.content.startswith(b"%PDF")
     public = await async_client.get(
         "/api/v1/wxproducts/public/products/" + payload["id"]
     )

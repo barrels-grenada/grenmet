@@ -5,7 +5,7 @@ onto it. The ``GOLD_*`` strings were produced by the code before the move."""
 import hashlib
 import hmac
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -19,10 +19,11 @@ from src.janitorial.work import problems
 from src.janitorial.work import qr as area_qr
 from src.rewards_gamification import qr as venue_qr
 from src.utils import signed_token
+from tests.naive_time import naive_utc
 
 SECRET = "golden-secret-for-signed-token-tests-0001"
 BOOKING = uuid.UUID("11111111-2222-3333-4444-555555555555")
-ENDS = datetime(2026, 12, 20, 10, 0)
+ENDS = naive_utc(2026, 12, 20, 10, 0)
 VENUE = uuid.UUID("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
 
 GOLD_TICKET = "BT1.ABCDEFGHJK.fw3wrmfzXiwBnP6P"

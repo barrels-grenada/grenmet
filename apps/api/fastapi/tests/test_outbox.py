@@ -228,7 +228,7 @@ async def test_email_send_handler_logs_one_outbound_email(
 
 
 async def test_email_needs_a_body(db_async: AsyncSession) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="An email needs html or a template"):
         await outbox_handlers.enqueue_email(
             db_async,
             to_email="a@example.com",

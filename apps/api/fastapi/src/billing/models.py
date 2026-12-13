@@ -132,6 +132,9 @@ class AppSubscription(Base):
         sa.CheckConstraint(
             f"channel IN ({_values(AppSubscriptionChannel)})", name="channel"
         ),
+        sa.CheckConstraint(
+            "bought_logins IS NULL OR bought_logins >= 1", name="bought_logins_min"
+        ),
         sa.Index(
             "billing_app_subscription_organisation_id_app_key_idx",
             "organisation_id",
@@ -174,6 +177,9 @@ class AppSubscription(Base):
     #: The Stripe subscription carries the Premium add-on (#2898). Set from the
     #: subscription event, never by a request.
     premium: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    #: Staff logins the business pays for (#3460): written at Bookings checkout and by
+    #: the seat sync. Null on older rows and plans without seats.
+    bought_logins: Mapped[int | None] = mapped_column(default=None)
     #: Event time (Stripe ``created``) of the newest provider event applied here.
     last_event_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)

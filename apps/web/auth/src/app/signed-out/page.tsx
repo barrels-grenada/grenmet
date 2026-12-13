@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { unstable_noStore as noStore } from "next/cache";
-import { signOutAction } from "@/app/actions";
+import { signOutAction, signOutThisDeviceAction } from "@/app/actions";
 import { APP_GROUPS, findRequestedApp } from "@/components/app-directory";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { getAppHrefs } from "@/lib/app-links";
+import { fetchAppLabel } from "@/lib/handoff";
 import { readQueryParam } from "@/lib/return-to";
 import {
   exchangeSessionForAccessToken,
@@ -18,6 +19,7 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+const APP_KEY = /^[a-z][a-z0-9-]{1,30}$/u;
 const BUTTON =
   "rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted";
 
@@ -55,6 +57,39 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   const requested = readQueryParam(params.app);
   const everywhere = readQueryParam(params.all) === "1";
   const accountSignedIn = await accountSessionIsLive();
+  // A phone app's Sign out (ADR-0086) sends `device=1`: the phone is probably
+  // shared, so offer to end this browser's account session, which an app sign-out
+  // leaves alive.
+  const phoneApp =
+    readQueryParam(params.device) === "1" &&
+    requested &&
+    APP_KEY.test(requested)
+      ? requested
+      : null;
+
+  if (phoneApp && !everywhere && accountSignedIn) {
+    const label = (await fetchAppLabel(phoneApp, 1500)) ?? "the app";
+    return (
+      <AuthShell>
+        <AuthHeading title={`You signed out of ${label}`}>
+          This phone is still signed in to your Barrels account, so the next
+          person to open a Barrels app here could use it as you. Sign out of
+          Barrels on this phone too.
+        </AuthHeading>
+        <div className="flex flex-wrap gap-3">
+          <form action={signOutThisDeviceAction}>
+            <input name="returnTo" type="hidden" value="/signed-out?all=1" />
+            <button className={BUTTON} type="submit">
+              Sign out of Barrels on this phone
+            </button>
+          </form>
+          <a className={BUTTON} href="/">
+            Stay signed in
+          </a>
+        </div>
+      </AuthShell>
+    );
+  }
 
   if (everywhere || !accountSignedIn) {
     return (

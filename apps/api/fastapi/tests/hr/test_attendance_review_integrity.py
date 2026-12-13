@@ -342,7 +342,7 @@ async def test_generic_submit_preserves_terminal_review(
 
 
 @pytest.mark.parametrize(
-    "status,hours,linked",
+    ("status", "hours", "linked"),
     [
         (TimesheetStatus.DRAFT, Decimal("8"), False),
         (TimesheetStatus.SUBMITTED, Decimal("0"), True),
@@ -454,7 +454,8 @@ async def test_waiting_punch_rereads_committed_catalogue(
 ) -> None:
     employee, assignment = await setup_shift(db_async)
     cached = await db_async.get(ShiftCatalog, "N")
-    assert cached and cached.category == ShiftCategory.WORK
+    assert cached
+    assert cached.category == ShiftCategory.WORK
     async with AsyncSession(bind=db_async.bind, expire_on_commit=False) as editing:
         shift = await editing.scalar(
             select(ShiftCatalog).where(ShiftCatalog.code == "N").with_for_update()

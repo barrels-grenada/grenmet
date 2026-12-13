@@ -16,6 +16,7 @@ from src.auth.organisation_scope import (
 from src.auth.organisation_scope import (
     require_organisation_permission as require_organisation_permission,
 )
+from src.auth.policy import require_permission
 from src.exceptions import AppException
 from src.hr.models import (
     EmploymentRecord,
@@ -25,6 +26,7 @@ from src.hr.models import (
 from src.hr.schemas import HrMeOrganisationPublic, OrganisationPublic
 from src.organisations import service as organisations_service
 from src.organisations.models import PlatformOrganisation
+from src.utils.reserved_names import is_reserved
 from src.utils.timezones import local_today
 
 
@@ -150,8 +152,7 @@ async def resolve_organisation(
 async def create_organisation(
     session: AsyncSession, actor: User, *, organisation_id: str, code: str, name: str
 ) -> Organisation:
-    if not actor.is_superuser:
-        raise AppException("Only a superuser can register an organisation", 403)
+    require_permission(current_user=actor, permission_key="hr.organisations.create")
     audit_service.set_actor(session, actor.id)
     clean_name = name.strip()
     if not clean_name:
@@ -161,6 +162,16 @@ async def create_organisation(
             or_(Organisation.id == organisation_id, Organisation.code == code)
         )
     ):
+        raise AppException("Organisation ID or code already exists", 409)
+    # A delegated holder chooses the id, which becomes the platform id and slug
+    # (ADR-0043): refuse reserved names and never adopt an existing tenant. Seeds
+    # and renames mirror existing HR employers through `ensure_for_hr_organisation`
+    # and are not affected.
+    if is_reserved(organisation_id) or is_reserved(
+        organisations_service.slugify(organisation_id)
+    ):
+        raise AppException("That organisation ID is reserved", 422)
+    if await session.get(PlatformOrganisation, organisation_id) is not None:
         raise AppException("Organisation ID or code already exists", 409)
     organisation = Organisation(id=organisation_id, code=code, name=clean_name)
     session.add(organisation)

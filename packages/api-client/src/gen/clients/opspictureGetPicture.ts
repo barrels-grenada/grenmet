@@ -11,7 +11,7 @@ import type {
 } from "../models/OpspictureGetPicture.js";
 
 /**
- * @description Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings today. A section whose product the organisation has not switched on is returned empty.
+ * @description Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings, open incidents and the ops log. A section whose product the organisation has not switched on, or whose source module's read permission the caller lacks (the ops log), is returned empty with enabled false.
  * @summary Current operations picture
  * {@link /api/v1/opspicture/org/picture}
  */

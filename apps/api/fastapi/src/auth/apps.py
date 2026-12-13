@@ -21,6 +21,7 @@ permissions come from the app's roles. See ADR-0016.
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Literal
+from urllib.parse import urlsplit
 
 from src.auth.config import auth_settings
 from src.exceptions import AppException
@@ -33,6 +34,13 @@ if TYPE_CHECKING:
 
 SignInMethod = Literal["email_code", "password", "google", "phone"]
 Scope = Literal["app", "staff"]
+
+
+#: Janitor and Shop Keeper phones (#3630, ADR-0086): at most 24 hours from sign-in
+#: (the owner's ceiling) and 4 hours unused. The Events Scanner stays
+#: at 12 hours with the privileged 30-minute idle timeout.
+SHARED_PHONE_SESSION_HOURS = 24
+SHARED_PHONE_IDLE_MINUTES = 240
 
 
 @dataclass(frozen=True)
@@ -64,6 +72,9 @@ class AppDefinition:
     #: Longest a session of this app may last, counted from the original sign-in and
     #: carried through every refresh (ADR-0061). None keeps the normal session length.
     max_session_hours: int | None = None
+    #: Longest a session of this app may sit unused before it ends. Only ever
+    #: shortens the idle timeout the session policy gives it (ADR-0086, #3630).
+    max_idle_minutes: int | None = None
     #: Sign-in refuses a person with no enrolled authenticator (ADR-0061). A person
     #: with one still passes the authenticator check and gets ``mfa_verified_at``.
     require_authenticator: bool = False
@@ -75,6 +86,45 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: Whether this app's sign-in form shows the agreement line and sends the
+    #: terms and privacy versions (#3695). Any other app ignores versions sent to
+    #: its email-code start, so a request cannot write a consent record for a
+    #: form that never asked.
+    shows_agreement: bool = False
+    #: A public client has no server to keep a secret (a phone app, ADR-0086). It
+    #: takes part in single sign-on with PKCE (S256) instead of ``client_secret``,
+    #: and only returns to one of ``redirect_uris``, compared exactly.
+    public_client: bool = False
+    #: Exact return addresses of a public client (https, no fragment).
+    redirect_uris: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.public_client:
+            return
+        if self.client_secret:
+            raise ValueError("A public client has no client secret")
+        if self.scope != "app":
+            raise ValueError("A public client cannot be a staff app")
+        if not self.redirect_uris:
+            raise ValueError("A public client needs registered redirect URIs")
+        app_origin = urlsplit(self.url)
+        for uri in self.redirect_uris:
+            parsed = urlsplit(uri)
+            loopback = parsed.hostname in {"localhost", "127.0.0.1"}
+            if parsed.username is not None or parsed.password is not None:
+                raise ValueError(f"Redirect URI must not carry credentials: {uri}")
+            if parsed.fragment or parsed.query or not parsed.hostname:
+                raise ValueError(f"Redirect URI must be https with no query: {uri}")
+            if loopback and parsed.scheme == "http":
+                # Local development only; never registered in staging or production.
+                if auth_settings.ENVIRONMENT != "local":
+                    raise ValueError(f"Redirect URI must be https: {uri}")
+            elif parsed.scheme != "https" or (
+                (parsed.scheme, parsed.netloc) != (app_origin.scheme, app_origin.netloc)
+            ):
+                raise ValueError(
+                    f"Redirect URI must be https on the app's own origin: {uri}"
+                )
 
     async def admits(self, *, session: AsyncSession, user: User) -> bool:
         """Whether this app's own rule admits an otherwise staff-eligible user.
@@ -122,7 +172,7 @@ class AppDefinition:
 
     @property
     def sso(self) -> bool:
-        return bool(self.client_secret)
+        return bool(self.client_secret) or self.public_client
 
     @property
     def callback_url(self) -> str:
@@ -151,6 +201,38 @@ def _lookup(key: str | None) -> AppDefinition | None:
     return _apps().get(RETIRED_APP_KEYS.get(key, key))
 
 
+def _public_redirect_uris(app_url: str, dev_port: int) -> tuple[str, ...]:
+    """A phone app's exact return addresses: its own address (so staging's API names
+    the staging app) and, only when the API runs locally, the dev server. These apps
+    have one page, so the path is ``/``."""
+    uris = [f"{app_url.rstrip('/')}/"]
+    if auth_settings.ENVIRONMENT == "local":
+        uris.append(f"http://localhost:{dev_port}/")
+    return tuple(uris)
+
+
+def _ticketing_redirect_uris() -> tuple[str, ...]:
+    """The Events Scanner's exact return addresses: the organiser screens at
+    ``/organiser`` (the gate's ``/`` has no sign-in), on its own address
+    (``TICKETING_APP_URL``) and, only when the API runs locally, the dev server."""
+    uris = [f"{auth_settings.TICKETING_APP_URL.rstrip('/')}/organiser"]
+    if auth_settings.ENVIRONMENT == "local":
+        uris.append("http://localhost:3064/organiser")
+    return tuple(uris)
+
+
+def _salesbus_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.SALESBUS_APP_URL, 3030)
+
+
+def _shopkeeper_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.SHOPKEEPER_APP_URL, 3043)
+
+
+def _janitor_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.JANITOR_APP_URL, 3061)
+
+
 def _apps() -> dict[str, AppDefinition]:
     methods: set[SignInMethod] = {"email_code", "password"}
     if auth_settings.GOOGLE_CLIENT_ID and auth_settings.EVENTS_GOOGLE_REDIRECT_URI:
@@ -166,6 +248,7 @@ def _apps() -> dict[str, AppDefinition]:
         google_redirect_uri=auth_settings.EVENTS_GOOGLE_REDIRECT_URI,
         methods=frozenset(methods),
         client_secret=auth_settings.EVENTS_SSO_CLIENT_SECRET.get_secret_value(),
+        shows_agreement=True,
     )
     # Staff apps: no sign-in methods of their own; access is staff approval.
     gaa_admin = AppDefinition(
@@ -233,9 +316,12 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret=auth_settings.HR_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
-    # Printix (ADR-0060 organiser amendment, ADR-0061): browser-only, no client
-    # secret. Sign-in is by emailed code, and the enrolled authenticator is the
-    # second factor. No self sign-up: a Barrels admin gives the ticketing-member role.
+    # Events Scanner organiser (ADR-0060 organiser amendment, ADR-0061, ADR-0086): a
+    # public client (PKCE, no secret, exact return addresses) since #3753. Sign-in is at
+    # auth.barrels.gd, and the enrolled authenticator is the second factor, checked
+    # there. It stays privileged: 12-hour sessions, an authenticator required, app
+    # scope (a public client can never be staff scope). No self sign-up: a Barrels
+    # admin gives the ticketing-member role.
     ticketing = AppDefinition(
         key="ticketing",
         label="Printix",
@@ -249,10 +335,12 @@ def _apps() -> dict[str, AppDefinition]:
         max_session_hours=12,
         require_authenticator=True,
         privileged_members=True,
+        public_client=True,
+        redirect_uris=_ticketing_redirect_uris(),
     )
     # Shop Keeper (ADR-0063 section 5): browser-only, no client secret. Sign-in is by
-    # emailed code, sessions last at most 12 hours, and a Barrels admin gives the
-    # shopkeeper-member role (no self sign-up).
+    # emailed code (and, since #3750, the PKCE handoff), sessions last at most 24
+    # hours (4 hours idle, #3630), and a Barrels admin gives the shopkeeper-member role (no self sign-up).
     shopkeeper = AppDefinition(
         key="shopkeeper",
         label="Shop Keeper",
@@ -263,9 +351,17 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
+        # Owner decision 14 Dec 2026 (#3630): the 12-hour cap is lifted to at most
+        # 24 hours absolute (the owner's ceiling) with a 4-hour idle timeout.
+        max_session_hours=SHARED_PHONE_SESSION_HOURS,
+        max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
+        # ADR-0086 step 2 (#3749): a public client for the PKCE handoff.
+        public_client=True,
+        redirect_uris=_shopkeeper_redirect_uris(),
     )
-    # Salesbus (ADR-0063, #2670): the van driver's app, same rules as Shop Keeper.
+    # Salesbus (ADR-0063, #2670): the van driver's app. Since ADR-0086 step 2 (#3611) it
+    # signs in at auth.barrels.gd as a public client (PKCE, no secret, exact return
+    # addresses) and keeps everyday session lengths (30 days, 14 idle).
     salesbus = AppDefinition(
         key="salesbus",
         label="Salesbus",
@@ -276,10 +372,14 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
+        public_client=True,
+        redirect_uris=_salesbus_redirect_uris(),
     )
-    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, same rules as
-    # Salesbus. A contractor admin or a Barrels admin gives the janitor-member role.
+    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only. Since
+    # ADR-0086 step 2 (#3751) it signs in at auth.barrels.gd as a public client (PKCE, no
+    # secret, exact return addresses). Sessions last at most 24 hours with a 4-hour
+    # idle timeout (#3630), as for Shop Keeper.
+    # A contractor admin or a Barrels admin gives the janitor-member role.
     janitor = AppDefinition(
         key="janitor",
         label="Janitor",
@@ -290,7 +390,10 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
+        max_session_hours=SHARED_PHONE_SESSION_HOURS,
+        max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
+        public_client=True,
+        redirect_uris=_janitor_redirect_uris(),
     )
     sites = [
         AppDefinition(
@@ -427,7 +530,7 @@ def authenticator_required_error(
         )
     else:
         message = (
-            f"Add an authenticator at auth.barrels.gd/security to sign in to "
+            f"Add an authenticator at account.barrels.gd/security to sign in to "
             f"{app.label}."
         )
     error = AppException(message, 403)

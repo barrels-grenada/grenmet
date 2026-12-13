@@ -124,8 +124,8 @@ RECENT_SIGN_IN_MESSAGE = (
 )
 
 
-def recent_sign_in_required_error() -> AppException:
-    error = AppException(RECENT_SIGN_IN_MESSAGE, 403)
+def recent_sign_in_required_error(message: str | None = None) -> AppException:
+    error = AppException(message or RECENT_SIGN_IN_MESSAGE, 403)
     error.extra = {"code": RECENT_SIGN_IN_REQUIRED_CODE}
     return error
 
@@ -169,7 +169,9 @@ async def require_recent_sign_in(
     raise recent_sign_in_required_error()
 
 
-async def require_confirmation(session: AsyncSession, user: User, token: str) -> None:
+async def require_confirmation(
+    session: AsyncSession, user: User, token: str, *, message: str | None = None
+) -> None:
     """Refuse (403, ``recent_sign_in_required``) unless this session holds a live
     "Confirm it's you" stamp (``confirm_identity``).
 
@@ -178,7 +180,7 @@ async def require_confirmation(session: AsyncSession, user: User, token: str) ->
     two-step was set up. Turning two-step off and new recovery codes need this. Only
     ``session.identity_confirmed_at`` counts: not the admin authenticator step-up
     (``step_up_verified_at``, which a console session also holds) and not a passkey's
-    stamp."""
+    stamp. ``message`` replaces the sentence in the 403 (the code is the same)."""
     try:
         sid = decode_access_token(token).get("sid")
         session_id = uuid.UUID(str(sid)) if sid is not None else None
@@ -186,12 +188,12 @@ async def require_confirmation(session: AsyncSession, user: User, token: str) ->
         session_id = None
     login_session = await session.get(LoginSession, session_id) if session_id else None
     if login_session is None or login_session.user_id != user.id:
-        raise recent_sign_in_required_error()
+        raise recent_sign_in_required_error(message)
     from src.auth import step_up
 
     if step_up.is_fresh(login_session.identity_confirmed_at):
         return
-    raise recent_sign_in_required_error()
+    raise recent_sign_in_required_error(message)
 
 
 def has_usable_password(user: User) -> bool:

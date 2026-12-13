@@ -1,44 +1,57 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JanitorApp } from "@/components/janitor-app";
-import { SESSION_STORAGE_KEY } from "@/lib/session";
+import { FRESH_SIGN_IN_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
 import { countCalls, json, loginBody, routeFetch } from "@/test/janitor-fetch";
 
 const env = vi.hoisted(() => ({
   SITE_URL: "https://janitor.barrels.gd",
+  AUTH_URL: "https://auth.example.test",
   API_URL: "https://api.example.test" as string | null,
 }));
 vi.mock("@/env", () => ({ env }));
 
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const LOGOUT = "POST /api/v1/auth/sessions/logout";
-const AUTH_START = "POST /api/v1/auth/apps/janitor/email-code/start";
-const AUTH_VERIFY = "POST /api/v1/auth/apps/janitor/email-code/verify";
+const REDEEM = "POST /api/v1/auth/apps/janitor/handoff/redeem";
+const PENDING_KEY = "barrels:sign-in:pending";
+const RE_HAS_CODE = /code=/u;
 
 // Cleaners never read an issue number; those stay in code comments.
 const RE_ISSUE_NUMBER = /#\d/u;
 const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
-const RE_AUTHENTICATOR = /Authenticator code/u;
-const RE_AUTHENTICATOR_PROMPT = /6-digit code from your authenticator app/u;
 const RE_SESSION_ENDED = /session has ended/u;
 
-async function signIn() {
-  fireEvent.change(await screen.findByLabelText("Email"), {
-    target: { value: "cleaner@example.test" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-  fireEvent.change(await screen.findByLabelText("Code from the email"), {
-    target: { value: "123456" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+/** A sign-in attempt waiting for its return, as startSignIn leaves it. */
+function pendingAttempt(
+  state = "state-value-0123456789",
+  verifier = "v".repeat(43)
+) {
+  window.sessionStorage.setItem(
+    PENDING_KEY,
+    JSON.stringify({ state, verifier })
+  );
+  return { state, verifier };
+}
+
+function comeBackWith(query: string) {
+  window.history.replaceState(null, "", `/${query}`);
 }
 
 beforeEach(() => {
   env.API_URL = "https://api.example.test";
   window.sessionStorage.clear();
   window.localStorage.clear();
+  window.history.replaceState(null, "", "/");
 });
 
 afterEach(() => {
@@ -49,105 +62,193 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("Janitor sign-in", () => {
-  it("asks for the authenticator code, and focuses it, when the server says it is missing", async () => {
-    routeFetch({
-      [AUTH_START]: () => json(200, { ok: true }),
-      [AUTH_VERIFY]: () =>
-        json(400, {
-          detail: "Two-factor authentication code required or invalid",
-        }),
-    });
+describe("Janitor sign-in at auth.barrels.gd", () => {
+  it("shows one button and no form, and calls nothing when no one is signed in", async () => {
+    const spy = routeFetch({});
     render(<JanitorApp />);
-    await signIn();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      RE_AUTHENTICATOR_PROMPT
-    );
-    expect(screen.getByLabelText(RE_AUTHENTICATOR)).toHaveFocus();
-  });
 
-  it("sends the authenticator code with the emailed code when one is typed", async () => {
-    const spy = routeFetch({
-      [AUTH_START]: () => json(200, { ok: true }),
-      [AUTH_VERIFY]: () => json(200, loginBody({ sessionToken: "s-9" })),
-    });
-    render(<JanitorApp />);
-    fireEvent.change(await screen.findByLabelText("Email"), {
-      target: { value: "cleaner@example.test" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-    fireEvent.change(await screen.findByLabelText("Code from the email"), {
-      target: { value: "123456" },
-    });
-    fireEvent.change(screen.getByLabelText(RE_AUTHENTICATOR), {
-      target: { value: "654321" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(
-      await screen.findByRole("heading", { name: "Today" })
-    ).toBeInTheDocument();
-    const verify = spy.mock.calls.find(([request]) =>
-      request.url.endsWith("/apps/janitor/email-code/verify")
-    )?.[0];
-    expect(await verify?.clone().json()).toEqual({
-      email: "cleaner@example.test",
-      code: "123456",
-      totp_code: "654321",
-    });
-  });
-
-  it("signs in with an emailed code and opens Today, storing only the session token", async () => {
-    const spy = routeFetch({
-      [AUTH_START]: () => json(200, { ok: true }),
-      [AUTH_VERIFY]: () => json(200, loginBody({ sessionToken: "s-9" })),
-    });
-    render(<JanitorApp />);
     expect(
       await screen.findByRole("heading", { name: "Sign in to Janitor" })
     ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email")).toBeNull();
     expect(spy).not.toHaveBeenCalled();
+  });
 
-    await signIn();
+  it("sends the browser to auth with a challenge and the exact return address, and nothing secret in the link", async () => {
+    // A tracking query on the page must not leak into the registered return address.
+    window.history.replaceState(null, "", "/?utm_source=flyer");
+    const spy = routeFetch({});
+    const navigate = vi.fn();
+    render(<JanitorApp navigate={navigate} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign in with Barrels" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.origin).toBe("https://auth.example.test");
+    expect(url.pathname).toBe("/continue");
+    expect(url.searchParams.get("app")).toBe("janitor");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("code_challenge")).toHaveLength(43);
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      `${window.location.origin}/`
+    );
+    expect(url.searchParams.has("prompt")).toBe(false);
+    const stored = JSON.parse(
+      window.sessionStorage.getItem(PENDING_KEY) ?? "{}"
+    );
+    expect(url.searchParams.get("state")).toBe(stored.state);
+    expect(url.toString()).not.toContain(stored.verifier);
+    expect(spy).not.toHaveBeenCalled();
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("redeems the code with the verifier, cleans the address first, then opens Today", async () => {
+    const { state, verifier } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    let addressWhenRedeeming = "unset";
+    let redeemBody: Record<string, unknown> = {};
+    const spy = routeFetch({
+      [REDEEM]: async (request) => {
+        addressWhenRedeeming = window.location.search;
+        redeemBody = (await request.json()) as Record<string, unknown>;
+        return json(200, loginBody({ sessionToken: "s-9" }));
+      },
+    });
+    render(<JanitorApp />);
 
     expect(
       await screen.findByRole("heading", { name: "Today" })
     ).toBeInTheDocument();
-    expect(countCalls(spy, AUTH_START)).toBe(1);
-    expect(countCalls(spy, AUTH_VERIFY)).toBe(1);
-    const verify = spy.mock.calls.find(([request]) =>
-      request.url.endsWith("/apps/janitor/email-code/verify")
-    )?.[0];
-    expect(await verify?.clone().json()).toEqual({
-      email: "cleaner@example.test",
-      code: "123456",
+    expect(addressWhenRedeeming).toBe("");
+    expect(window.location.href).not.toMatch(RE_HAS_CODE);
+    expect(redeemBody).toEqual({
+      code: "one-use-code-0123456789",
+      code_verifier: verifier,
+      redirect_uri: `${window.location.origin}/`,
+      state,
     });
-    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-9");
-    expect(window.sessionStorage.length).toBe(1);
-    // The one localStorage exception: the install hint's own visit record
-    // (packages/pwa-kit, "Install hint"), never the session or the person.
-    expect(Object.keys(window.localStorage)).toEqual([
-      "pwa-kit.install.janitor",
-    ]);
-    expect(
-      window.localStorage.getItem("pwa-kit.install.janitor")
-    ).not.toContain("cleaner");
+    expect(countCalls(spy, REDEEM)).toBe(1);
+    // The session token is on the phone in localStorage (ADR-0086), the attempt is gone.
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-9");
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain(
+      "cleaner@"
+    );
     expect("indexedDB" in window).toBe(false);
   });
 
-  it("says plainly when the account has no Janitor access", async () => {
-    routeFetch({
-      [AUTH_START]: () => json(200, { ok: true }),
-      [AUTH_VERIFY]: () =>
-        json(403, { detail: "Ask the team to give you access to this app." }),
+  it("redeems once under StrictMode", async () => {
+    const { state } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    const spy = routeFetch({
+      [REDEEM]: () => json(200, loginBody({ sessionToken: "s-9" })),
     });
+    render(
+      <StrictMode>
+        <JanitorApp />
+      </StrictMode>
+    );
+    await screen.findByRole("heading", { name: "Today" });
+    expect(countCalls(spy, REDEEM)).toBe(1);
+  });
+
+  // The crafted-link tests: someone sends a signed-in cleaner a /continue link
+  // with their own challenge and this app's registered return address, so the
+  // browser lands here carrying a code nobody on this phone asked for.
+  describe("a crafted sign-in link", () => {
+    it("cannot sign in a phone that never started a sign-in: no request, no session, address cleaned", async () => {
+      comeBackWith("?code=attacker-code-0123456789&state=attackers-state-0123");
+      const spy = routeFetch({});
+      render(<JanitorApp />);
+
+      await screen.findByRole("heading", { name: "Sign in to Janitor" });
+      expect(spy).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("");
+      expect(window.location.href).not.toMatch(RE_HAS_CODE);
+      expect(window.localStorage.length).toBe(0);
+    });
+
+    it("cannot finish a different sign-in this tab started (state mismatch): no request, attempt dropped", async () => {
+      pendingAttempt();
+      comeBackWith("?code=attacker-code-0123456789&state=attackers-state-0123");
+      const spy = routeFetch({});
+      render(<JanitorApp />);
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "That sign-in did not finish"
+      );
+      expect(spy).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("");
+      expect(window.localStorage.length).toBe(0);
+      expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
+    });
+
+    it("cannot replace the session of a cleaner who is already signed in", async () => {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, "s-3");
+      const attempt = pendingAttempt();
+      comeBackWith(`?code=attacker-code-0123456789&state=${attempt.state}`);
+      const spy = routeFetch({
+        [REFRESH]: () => json(200, loginBody({ sessionToken: "s-4" })),
+      });
+      render(<JanitorApp />);
+
+      expect(
+        await screen.findByRole("heading", { name: "Today" })
+      ).toBeInTheDocument();
+      expect(countCalls(spy, REDEEM)).toBe(0);
+      expect(window.location.search).toBe("");
+      expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
+      // Only a refresh of the cleaner's own session may have changed the token.
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-4");
+    });
+
+    it("also cleans an error return, with no request", async () => {
+      pendingAttempt();
+      comeBackWith("?error=access_denied&state=state-value-0123456789");
+      const spy = routeFetch({});
+      render(<JanitorApp />);
+      await screen.findByRole("heading", { name: "Sign in to Janitor" });
+      expect(spy).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("");
+    });
+
+    it("keeps unrelated query values while removing code and state", async () => {
+      comeBackWith(
+        "?utm_source=flyer&code=attacker-code-0123456789&state=zzzz"
+      );
+      routeFetch({});
+      render(<JanitorApp />);
+      await screen.findByRole("heading", { name: "Sign in to Janitor" });
+      expect(window.location.search).toBe("?utm_source=flyer");
+    });
+  });
+
+  it("goes back to sign-in with a plain sentence when the code was refused", async () => {
+    const { state } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    routeFetch({ [REDEEM]: () => json(400, { detail: "expired" }) });
     render(<JanitorApp />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "did not finish or has expired"
+    );
+    expect(window.localStorage.length).toBe(0);
+    expect(
+      screen.getByRole("button", { name: "Sign in with Barrels" })
+    ).toBeInTheDocument();
+  });
 
-    await signIn();
-
+  it("says plainly when the account has no Janitor access", async () => {
+    const { state } = pendingAttempt();
+    comeBackWith(`?code=one-use-code-0123456789&state=${state}`);
+    routeFetch({ [REDEEM]: () => json(403, { detail: "No access" }) });
+    render(<JanitorApp />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       RE_ASK_YOUR_SUPERVISOR
     );
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.length).toBe(0);
   });
 
   it("calls nothing when the build has no API address", async () => {
@@ -158,11 +259,23 @@ describe("Janitor sign-in", () => {
     expect(await screen.findByText(RE_NOT_CONNECTED)).toBeInTheDocument();
     expect(spy).not.toHaveBeenCalled();
   });
+
+  it("never calls the old email-code routes", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+    });
+    render(<JanitorApp />);
+    await screen.findByRole("heading", { name: "Today" });
+    for (const [request] of spy.mock.calls) {
+      expect(new URL(request.url).pathname).not.toContain("email-code");
+    }
+  });
 });
 
 describe("Janitor Today", () => {
   it("asks for today's shifts and visits once signed in, with no issue numbers on screen", async () => {
-    window.sessionStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     const spy = routeFetch({
       [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
       "GET /api/v1/janitorial/me/shift-assignments": () => json(200, []),
@@ -181,12 +294,13 @@ describe("Janitor Today", () => {
 
 describe("Janitor Me", () => {
   it("shows who is signed in, lists what is coming, and signs out", async () => {
-    window.sessionStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     const spy = routeFetch({
       [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
       [LOGOUT]: () => new Response(null, { status: 204 }),
     });
-    render(<JanitorApp />);
+    const navigate = vi.fn();
+    render(<JanitorApp navigate={navigate} />);
 
     const meTab = await screen.findByRole("button", { name: "Me" });
     expect(
@@ -213,16 +327,53 @@ describe("Janitor Me", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Sign in to Janitor" })
-    ).toBeInTheDocument();
+    // Online, Sign out goes on to auth.barrels.gd, which can end the Barrels
+    // account session on this phone too.
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.origin).toBe("https://auth.example.test");
+    expect(url.pathname).toBe("/signed-out");
+    expect(url.searchParams.get("app")).toBe("janitor");
+    expect(url.searchParams.get("device")).toBe("1");
     expect(countCalls(spy, LOGOUT)).toBe(1);
-    expect(window.sessionStorage.length).toBe(0);
-    expect(screen.queryByRole("button", { name: "Me" })).toBeNull();
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(FRESH_SIGN_IN_KEY)).toBe("1");
+  });
+
+  it("asks auth for a fresh credential (prompt=login) after an offline Sign out, until the next sign-in lands", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+      [LOGOUT]: () => new Response(null, { status: 204 }),
+    });
+    const navigate = vi.fn();
+    render(<JanitorApp navigate={navigate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Me" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign in with Barrels" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    const url = new URL(navigate.mock.calls[0]?.[0] as string);
+    expect(url.searchParams.get("prompt")).toBe("login");
+
+    // The return signs in and clears the flag.
+    const attempt = JSON.parse(
+      window.sessionStorage.getItem(PENDING_KEY) ?? "{}"
+    );
+    cleanup();
+    comeBackWith(`?code=one-use-code-0123456789&state=${attempt.state}`);
+    routeFetch({
+      [REDEEM]: () => json(200, loginBody({ sessionToken: "s-9" })),
+    });
+    render(<JanitorApp />);
+    await screen.findByRole("heading", { name: "Today" });
+    expect(window.localStorage.getItem(FRESH_SIGN_IN_KEY)).toBeNull();
   });
 
   it("returns to sign-in with a notice when the kept session was ended", async () => {
-    window.sessionStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     routeFetch({ [REFRESH]: () => json(401, { detail: "no" }) });
     render(<JanitorApp />);
 
@@ -230,11 +381,11 @@ describe("Janitor Me", () => {
       await screen.findByRole("heading", { name: "Sign in to Janitor" })
     ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(RE_SESSION_ENDED);
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
   });
 
   it("offers a retry when there is no signal while resuming", async () => {
-    window.sessionStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     let offline = true;
     routeFetch({
       [REFRESH]: () =>

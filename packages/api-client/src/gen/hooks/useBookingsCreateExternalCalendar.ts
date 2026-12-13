@@ -59,7 +59,7 @@ export function bookingsCreateExternalCalendarMutationOptions<
 }
 
 /**
- * @description Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists.
+ * @description Connect a provider's ICS calendar from another booking tool. Its busy time blocks slots once the worker has read it (within about 15 minutes, or use refresh). The address is stored and never shown in full. One calendar per provider: 409 if it exists. A member needs `bookings.external_calendars.create` (owners and admins hold it).
  * @summary Add an external calendar
  * {@link /api/v1/bookings/org/external-calendars}
  */

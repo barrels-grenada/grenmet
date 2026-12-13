@@ -46,7 +46,7 @@ Use `docs/agents/skill-standard.md` → "Choose the right layer":
 | A skill's steps lead agents astray | The step in that `SKILL.md` |
 | A scorer is noisy | Its rubric |
 
-Agents may implement factory scripts, hooks, skills, agent configuration and CI.
+Agents may implement factory scripts, skills and role briefs. Agents never edit hooks, settings, `.codex`, Codex rules or CI (`.github`); write those up as a proposal for the owner.
 Changes to skills, role briefs, `docs/agents`, guardrail tests and the root `AGENTS.md` merge once the agent records a clean `security-reviewer` pass for the exact head as a line in the PR body; it then sends the owner a phone alert naming the PR and the files. A change to an enforcement file (hooks, settings, Codex rules, CI, guardrail scripts) is written up as a proposal for the owner, who edits and merges it (`docs/agents/workflow.md` → Merging into dev). Done when one file (or
 one file plus its test) is chosen.
 

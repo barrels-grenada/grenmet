@@ -11,7 +11,7 @@ import type {
 } from "../models/BookingsNoShowStudioBooking.js";
 
 /**
- * @description Moves a `confirmed` booking to `no_show`. 409 for any other status.
+ * @description Moves a `confirmed` booking to `no_show`. 409 for any other status. A member needs `bookings.bookings.no_show` (owners and admins hold it); an API key needs `bookings.write`.
  * @summary Mark a booking as a no-show
  * {@link /api/v1/bookings/org/bookings/:booking_id/no-show}
  */

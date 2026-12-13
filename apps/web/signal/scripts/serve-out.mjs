@@ -99,6 +99,97 @@ export function containerHeaderEntries(entries) {
   return entries.filter(([key]) => !SET_BY_TRAEFIK.has(key.toLowerCase()));
 }
 
+const PROJECT_ID = /^\d+$/u;
+const REPORTING_ENDPOINT = /^csp-endpoint="([^"]+)"$/u;
+
+/**
+ * The Sentry CSP report URL for a DSN (`https://<key>@<host>/<project>`), as
+ * packages/ui `sentryReporting` builds it (this runner has no node_modules).
+ * Null for a missing or malformed DSN.
+ */
+export function reportUrlFromDsn(dsn, environment) {
+  let url;
+  try {
+    url = new URL(dsn ?? "");
+  } catch {
+    return null;
+  }
+  const segments = url.pathname.split("/").filter(Boolean);
+  const projectId = segments.at(-1);
+  if (
+    url.protocol !== "https:" ||
+    !url.username ||
+    !projectId ||
+    !PROJECT_ID.test(projectId)
+  ) {
+    return null;
+  }
+  const prefix = segments
+    .slice(0, -1)
+    .map((segment) => `/${segment}`)
+    .join("");
+  const params = new URLSearchParams({ sentry_key: url.username });
+  if (environment) {
+    params.set("sentry_environment", environment);
+  }
+  return `${url.origin}${prefix}/api/${projectId}/security/?${params.toString()}`;
+}
+
+/**
+ * Points the baked CSP report endpoint at the container's own Sentry project.
+ * The image is built once with the production DSN, so `_headers` names the
+ * production project; staging must report to its own (#3372). Without a runtime
+ * DSN the report directives and the Reporting-Endpoints header are dropped.
+ */
+export function withRuntimeReporting(entries, env) {
+  const baked = entries
+    .map(([key, value]) =>
+      key.toLowerCase() === "reporting-endpoints"
+        ? REPORTING_ENDPOINT.exec(value)?.[1]
+        : undefined
+    )
+    .find(Boolean);
+  if (!baked) {
+    return entries;
+  }
+  const runtime = reportUrlFromDsn(
+    env.NEXT_PUBLIC_SENTRY_DSN,
+    env.NEXT_PUBLIC_SENTRY_ENVIRONMENT
+  );
+  const bakedOrigin = new URL(baked).origin;
+  return entries
+    .filter(
+      ([key]) => runtime !== null || key.toLowerCase() !== "reporting-endpoints"
+    )
+    .map(([key, value]) => {
+      if (key.toLowerCase() === "reporting-endpoints") {
+        return [key, `csp-endpoint="${runtime}"`];
+      }
+      if (!key.toLowerCase().startsWith("content-security-policy")) {
+        return [key, value];
+      }
+      if (runtime === null) {
+        return [key, withoutReportDirectives(value)];
+      }
+      return [
+        key,
+        value
+          .replaceAll(baked, () => runtime)
+          .replaceAll(bakedOrigin, () => new URL(runtime).origin),
+      ];
+    });
+}
+
+function withoutReportDirectives(policy) {
+  return policy
+    .split(";")
+    .filter((directive) => {
+      const name = directive.trim().split(" ")[0];
+      return name !== "report-uri" && name !== "report-to";
+    })
+    .join(";");
+}
+
 /** `/runtime-env.js`, with or without a query string. */
 export function isRuntimeEnvRequest(url) {
   return (url ?? "").split("?")[0] === "/runtime-env.js";
@@ -131,7 +222,10 @@ if (import.meta.main) {
       return "";
     }
   })();
-  const extra = containerHeaderEntries(headerEntries(headersText));
+  const extra = withRuntimeReporting(
+    containerHeaderEntries(headerEntries(headersText)),
+    process.env
+  );
 
   // The container's own environment, read once at start-up (one image serves
   // staging and production). Overrides any runtime-env.js in out/.

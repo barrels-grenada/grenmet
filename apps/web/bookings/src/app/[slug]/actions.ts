@@ -145,6 +145,28 @@ export async function loadSlots(
   }
 }
 
+type CreateBody = Parameters<typeof createBooking>[1];
+
+/** The create request: required fields always, optional ones only when set. */
+function createBody(
+  data: ReturnType<typeof bookingPublicCreateSchema.parse>
+): CreateBody {
+  return {
+    service_id: data.service_id,
+    starts_at: data.starts_at,
+    customer_name: data.customer_name,
+    customer_email: data.customer_email,
+    marketing_consent: data.marketing_consent,
+    ...(data.rebook_reminder ? { rebook_reminder: true } : {}),
+    ...(data.add_on_ids?.length ? { add_on_ids: data.add_on_ids } : {}),
+    ...(data.customer_phone ? { customer_phone: data.customer_phone } : {}),
+    ...(data.notes ? { notes: data.notes } : {}),
+    ...(data.turnstile_token ? { turnstile_token: data.turnstile_token } : {}),
+    ...(data.website ? { website: data.website } : {}),
+    ...(data.email_proof ? { email_proof: data.email_proof } : {}),
+  };
+}
+
 export async function submitBooking(
   slug: string,
   input: BookingInput
@@ -184,28 +206,7 @@ export async function submitBooking(
   try {
     const receipt = await createBooking(
       slug,
-      {
-        service_id: body.data.service_id,
-        starts_at: body.data.starts_at,
-        customer_name: body.data.customer_name,
-        customer_email: body.data.customer_email,
-        marketing_consent: body.data.marketing_consent,
-        ...(body.data.rebook_reminder ? { rebook_reminder: true } : {}),
-        ...(body.data.add_on_ids?.length
-          ? { add_on_ids: body.data.add_on_ids }
-          : {}),
-        ...(body.data.customer_phone
-          ? { customer_phone: body.data.customer_phone }
-          : {}),
-        ...(body.data.notes ? { notes: body.data.notes } : {}),
-        ...(body.data.turnstile_token
-          ? { turnstile_token: body.data.turnstile_token }
-          : {}),
-        ...(body.data.website ? { website: body.data.website } : {}),
-        ...(body.data.email_proof
-          ? { email_proof: body.data.email_proof }
-          : {}),
-      },
+      createBody(body.data),
       input.idempotencyKey,
       await accessTokenIfSignedIn()
     );

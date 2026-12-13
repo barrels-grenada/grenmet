@@ -15,6 +15,7 @@ from src.contacts import service as contacts_service
 from src.organisations.models import MembershipRole
 from tests.bookings.booking_day import MONDAY, utc_at, utc_iso
 from tests.factories import make_user
+from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/bookings"
@@ -269,7 +270,7 @@ async def test_database_refuses_overlapping_active_bookings(
     service_id, provider_id = await _configure(
         async_client, owner, org_id, f"salon-{uuid.uuid4().hex[:6]}"
     )
-    start = datetime(2027, 1, 4, 14, 0)
+    start = naive_utc(2027, 1, 4, 14, 0)
     await _booking(
         db_async,
         org_id=org_id,

@@ -28,7 +28,7 @@ from tests.storage.test_uploads import FakeStore
 def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStore]:
     fake = FakeStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 class Airport:

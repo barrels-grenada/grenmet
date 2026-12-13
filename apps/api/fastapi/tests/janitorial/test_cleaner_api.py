@@ -219,9 +219,11 @@ async def test_scanning_a_signed_code_records_a_visit_with_server_time(
         again = await client.post(f"{BASE}/me/visits/{visit['id']}/complete")
         listed = (await client.get(f"{BASE}/me/visits")).json()
     assert started.status_code == 201
-    assert visit["areaId"] == 10 and visit["completedAt"] is None
+    assert visit["areaId"] == 10
+    assert visit["completedAt"] is None
     assert visit["startedAt"].startswith(str(TODAY.year))
-    assert done.status_code == 200 and done.json()["completedAt"] is not None
+    assert done.status_code == 200
+    assert done.json()["completedAt"] is not None
     assert again.json()["completedAt"] == done.json()["completedAt"]
     assert [row["id"] for row in listed] == [visit["id"]]
 
@@ -240,7 +242,8 @@ async def test_a_start_retried_with_the_same_key_returns_the_first_visit(
         wrong = await client.post(f"{BASE}/me/visits", json={**body, "qrToken": other})
         listed = (await client.get(f"{BASE}/me/visits")).json()
     assert first.status_code == again.status_code == 201, again.text
-    assert again.json()["id"] == first.json()["id"] and done.status_code == 200
+    assert again.json()["id"] == first.json()["id"]
+    assert done.status_code == 200
     assert wrong.status_code == 409
     assert len(listed) == 1  # no second visit, even after the first was finished
 
@@ -484,7 +487,8 @@ async def test_a_cleaner_clocks_in_with_server_time(
         )
     assert sent.status_code == 201, sent.text
     body = sent.json()
-    assert body["shiftAssignmentId"] == shift and body["duplicate"] is False
+    assert body["shiftAssignmentId"] == shift
+    assert body["duplicate"] is False
     assert body["clockedInAt"].startswith(str(TODAY.year))
 
 
@@ -532,7 +536,8 @@ async def test_another_cleaners_shift_is_refused_and_nothing_is_written(
         mine = await client.post(_clock_path(marias), json={})
     assert stolen.status_code == unknown.status_code == 404
     # Nothing was recorded for Maria by Sam's attempt: hers is a first clock-in.
-    assert mine.status_code == 201 and mine.json()["duplicate"] is False
+    assert mine.status_code == 201
+    assert mine.json()["duplicate"] is False
 
 
 @pytest.mark.parametrize(

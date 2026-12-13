@@ -521,6 +521,14 @@ def render(config, environment, notices=None):
     runtime_user = config.get("FASTAPI_DB_USER", "")
     if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", runtime_user) or runtime_user in {values["POSTGRES_USER"], "postgres", "app", "gms_cms", "wxwatch", "wxproducts", "transport", "janitorial"}:
         raise ValueError("FASTAPI_DB_USER must be a dedicated non-administrator role")
+    # The API and worker reach the weather database as the runtime login, never its owner (#3420).
+    if runtime_user == config["WXPRODUCTS_DB_USER"]:
+        raise ValueError("FASTAPI_DB_USER must differ from WXPRODUCTS_DB_USER")
+    values["WXPRODUCTS_RUNTIME_DB_URL"] = "postgresql://{}:{}@db:5432/{}".format(
+        quote(runtime_user, safe=""),
+        quote(environment["FASTAPI_DB_PASSWORD"], safe=""),
+        quote(config["WXPRODUCTS_DB_NAME"], safe=""),
+    )
     values.update(core_postgres(config, environment))
     redis_image = environment.get("CORE_REDIS_IMAGE", "")
     if not re.fullmatch(r"redis:7-alpine@sha256:[0-9a-f]{64}", redis_image):

@@ -9,7 +9,7 @@ also checks that the token never reaches a log line, a stored reason or a URL.
 
 import logging
 from collections.abc import Callable, Iterator
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -37,6 +37,7 @@ from src.content_distribution.outbox_handlers import post_facebook, post_instagr
 from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
 from src.outbox import Outbox
+from tests.naive_time import naive_utc
 
 _URL = "/api/v1/content-distribution/internal/posts"
 _STAFF_URL = "/api/v1/content-distribution/admin/posts"
@@ -48,7 +49,7 @@ FB_POST = f"{PAGE_ID}_555000111"
 IMAGE = "https://gms.example.test/images/week.jpg"
 TOPIC_FB = "social.post.facebook"
 TOPIC_IG = "social.post.instagram"
-DUE = datetime(2026, 10, 2, 9)
+DUE = naive_utc(2026, 10, 2, 9)
 MAX_ATTEMPTS = outbox.MAX_ATTEMPTS
 
 Answer = Callable[[httpx.Request], httpx.Response]
@@ -56,7 +57,8 @@ Answer = Callable[[httpx.Request], httpx.Response]
 
 def test_the_post_handlers_are_registered_with_the_outbox() -> None:
     # Importing the module registers both topics; the worker relies on that.
-    assert post_facebook is not None and post_instagram is not None
+    assert post_facebook is not None
+    assert post_instagram is not None
     assert {TOPIC_FB, TOPIC_IG} <= set(outbox.registered_topics())
 
 
@@ -150,7 +152,7 @@ async def _intake_and_release(
     )
     assert resp.status_code == 202, resp.text
     for row in await _rows(db, slug):
-        row.publish_at = datetime(2026, 10, 1, 9)
+        row.publish_at = naive_utc(2026, 10, 1, 9)
     await db.commit()
     await service.release_due(db, now=DUE)
     await db.commit()
@@ -581,7 +583,7 @@ async def test_an_attempt_that_crashed_after_sending_is_given_up_not_sent_again(
         async_client, db_async, cms_secret, "crashed", ["facebook"], image=False
     )
     row = await _one(db_async, "crashed", "facebook")
-    row.publish_started_at = datetime(2026, 10, 2, 8, 59)
+    row.publish_started_at = naive_utc(2026, 10, 2, 8, 59)
     await db_async.commit()
 
     assert await _drain(db_async, TOPIC_FB) == 1

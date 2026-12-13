@@ -51,7 +51,8 @@ async def test_the_connection_goes_to_the_checked_address_and_keeps_the_host_nam
     assert request.url.host == "93.184.216.34"  # the address we checked
     assert request.url.port == 8443
     assert request.url.path == "/cap.xml"
-    assert request.url.params["x"] == "1" and request.url.params["y"] == "two"
+    assert request.url.params["x"] == "1"
+    assert request.url.params["y"] == "two"
     assert (
         request.headers["host"] == "feeds.example.test:8443"
     )  # the name, for the Host header
@@ -155,7 +156,8 @@ async def test_a_not_modified_feed_is_reported_without_a_body() -> None:
             max_bytes=1024,
             headers={"If-None-Match": "etag-1"},
         )
-    assert fetched.status == 304 and fetched.body == b""
+    assert fetched.status == 304
+    assert fetched.body == b""
     assert transport.requests[0].headers["if-none-match"] == "etag-1"
 
 

@@ -5,8 +5,11 @@
 Accepted 8 Dec 2026 (owner decision; parent plan #1259). The owner chose to
 **gate releases**: a production release waits for green staging journeys on the
 exact commit being shipped. "Where we are" is the 8 Dec 2026 baseline. Built
-since (checked 11 Dec 2026): every slice in the table below except `@smoke` per
-PR (#3067) and the nightly Schemathesis run (#3074), both still open; the release
+since (checked 12 Dec 2026): every slice in the table below. Pull requests run
+the affected apps' `@smoke` journeys, salesbus included (`e2e.yml`, #3550,
+#3554, #3562); the nightly write-method Schemathesis run is `fuzz-writes.yml`
+(#3074, closed 11 Dec). Issue #3067 stays open until its last piece, the
+guardrail that every journey app has a `@smoke` spec (#3591), lands. The release
 gate is `staging-smoke.yml` (`verify` job) and `pipeline-prod.yml`.
 
 ## What a full-journey test is

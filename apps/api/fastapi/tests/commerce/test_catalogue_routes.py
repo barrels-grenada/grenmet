@@ -269,19 +269,23 @@ async def test_database_refuses_negative_amount_and_other_currency(
     product = Product(organisation_id=org.id, name="Salt", base_unit="kg")
     db_async.add(product)
     await db_async.flush()
+
+    async def add_price(amount: int, currency: str) -> None:
+        async with db_async.begin_nested():
+            db_async.add(
+                Price(
+                    organisation_id=org.id,
+                    product_id=product.id,
+                    amount_minor=amount,
+                    currency=currency,
+                    effective_from=utc_now(),
+                )
+            )
+            await db_async.flush()
+
     for amount, currency in ((-5, "XCD"), (5, "USD")):
         with pytest.raises(IntegrityError):
-            async with db_async.begin_nested():
-                db_async.add(
-                    Price(
-                        organisation_id=org.id,
-                        product_id=product.id,
-                        amount_minor=amount,
-                        currency=currency,
-                        effective_from=utc_now(),
-                    )
-                )
-                await db_async.flush()
+            await add_price(amount, currency)
     await db_async.rollback()
 
 

@@ -108,7 +108,8 @@ async def test_slugs_stay_unique_when_titles_collide(
         first = (await client.post(MANAGE, json=_payload())).json()["slug"]
         second = (await client.post(MANAGE, json=_payload())).json()["slug"]
     assert first == "harbour-lights-fete"
-    assert second.startswith("harbour-lights-fete-") and second != first
+    assert second.startswith("harbour-lights-fete-")
+    assert second != first
 
 
 @pytest.mark.asyncio

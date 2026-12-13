@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import { changedPaths } from "./changed-paths.mjs";
 import { promotionVerified } from "./promotion-verified.mjs";
+import { queueVerified } from "./queue-verified.mjs";
 import { releaseScope, weatherImages, webImages } from "./release-scope.mjs";
 import {
   narrowJobs,
@@ -307,6 +308,34 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(
       verified
         ? `Reusing dev checks: ${result.reason}.`
+        : `Running every check: ${result.reason}`
+    );
+  }
+  // A dev push whose commit the merge queue already tested reuses that result
+  // (scripts/ci/queue-verified.mjs, #3286). No-op until the queue is on.
+  if (
+    requestedMode === "affected" &&
+    process.env.GITHUB_EVENT_NAME === "push" &&
+    process.env.GITHUB_REF === "refs/heads/dev"
+  ) {
+    const result = queueVerified({
+      git: (args) =>
+        execFileSync("git", args, {
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+        }),
+      gh: (args) =>
+        execFileSync("gh", args, {
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+        }),
+      repository,
+      sha: process.env.GITHUB_SHA,
+    });
+    verified = result.verified;
+    console.log(
+      verified
+        ? `Reusing the merge queue's checks: ${result.reason}.`
         : `Running every check: ${result.reason}`
     );
   }

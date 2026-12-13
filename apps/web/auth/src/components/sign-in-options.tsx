@@ -1,21 +1,28 @@
 import type { Route } from "next";
 import Link from "next/link";
+import { AgreementLine } from "@/components/agreement-line";
 import { secondaryButtonClass, textLinkClass } from "@/components/form-styles";
 import { signInPath } from "@/lib/sign-in-links";
 
+const GOOGLE_LABEL = "Continue with Google";
+
 /**
- * "Continue with Google". A plain link: /google/start redirects to Google, so a
+ * "Continue with Google", with the agreement line above it (#3419): continuing is
+ * the agreement. A plain link: /google/start redirects to Google, so a
  * client-side navigation would fetch a cross-origin redirect (it fails
  * connect-src and CORS rejects it). A full page load goes straight to Google.
  */
 export function GoogleSignInLink({ returnTo }: { returnTo: string | null }) {
   return (
-    <a
-      className={secondaryButtonClass}
-      href={signInPath("/google/start", { returnTo })}
-    >
-      Continue with Google
-    </a>
+    <div className="space-y-3">
+      <AgreementLine />
+      <a
+        className={secondaryButtonClass}
+        href={signInPath("/google/start", { returnTo })}
+      >
+        {GOOGLE_LABEL}
+      </a>
+    </div>
   );
 }
 

@@ -14,6 +14,7 @@ vi.mock("@opennextjs/cloudflare", () => ({
 describe("isCloudflareWorker", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("is false on Node.js", () => {
@@ -23,6 +24,17 @@ describe("isCloudflareWorker", () => {
   it("is true when workerd reports its user agent", () => {
     vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
     expect(isCloudflareWorker()).toBe(true);
+  });
+
+  it("is true on the explicit flag even when navigator is gone", () => {
+    vi.stubGlobal("navigator", undefined);
+    vi.stubEnv("BARRELS_RUNTIME", "workers");
+    expect(isCloudflareWorker()).toBe(true);
+  });
+
+  it("is false for any other flag value", () => {
+    vi.stubEnv("BARRELS_RUNTIME", "node");
+    expect(isCloudflareWorker()).toBe(false);
   });
 });
 

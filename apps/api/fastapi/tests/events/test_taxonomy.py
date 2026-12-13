@@ -110,7 +110,8 @@ async def test_category_tree_has_seed_children_and_counts(
     tree = (await _public("/public/categories")).json()["data"]
     slugs = [node["slug"] for node in tree]
     assert slugs[0] == "parties-fetes"
-    assert len(slugs) == 9 and "wellness" not in slugs  # inactive is hidden
+    assert len(slugs) == 9
+    assert "wellness" not in slugs
     parties = tree[0]
     assert parties["listing_count"] == 2
     boat = next(c for c in parties["children"] if c["slug"] == "boat-fete")
@@ -396,7 +397,7 @@ def test_link_normalisation_and_vendor_host():
         "ftp://a.example",
         "",
     ):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="The link"):
             normalise_https_url(bad)
 
 

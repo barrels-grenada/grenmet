@@ -184,7 +184,9 @@ async def test_admin_still_active_after_lock_wait_can_remove_a_member(
 async def test_actor_must_be_given_or_superuser_flag(db_async: AsyncSession):
     a, b, _, org = await _three_owners(db_async)
     target = await _membership(db_async, org.id, b.id)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="Pass actor_membership_id or actor_may_grant_owner"
+    ):
         await members.apply_removal(db_async, org.id, target.id, actor_id=a.id)
 
 

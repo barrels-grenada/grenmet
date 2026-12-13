@@ -18,10 +18,12 @@ Ops picture: a per-organisation read model kept up to date by integration events
 - An end event (cancelled, expired) sets `active` false; an issue never reopens it, so an end that
   arrives first stays ended. The read also hides items past `valid_until`.
 - An unknown or new event name is ignored (logged at info), never an error.
-  `aviationmet.*_amended` (#2884) needs a handler and a `consumes` entry once it is declared.
+  `aviationmet.*_amended` (#3492): the handler adds the new item and ends the one in `supersedes_id`; only the `consumes` entry waits for the publisher to declare it (add `"amended"` to `_STEPS` in `register.py`).
 - A section whose product the organisation has not switched on is returned empty with
   `enabled: false`. Rows hold titles and times only, no personal details.
-- Not yet: ops log and incident sections, pruning of old rows, catch-up replay (#2887 slices 2 to 4).
+- Incidents section (#2887 slice 2): `incidents.incident_opened`/`incident_closed` feed it through `on_incident` (an opening never reopens a closed item; a reopening publishes nothing yet; exercises publish nothing).
+- The ops log section (#2887 slice 3): `opslog.entry_posted` (published for non-private entries only, key = entry id) becomes one item titled with the entry text cut to 200 characters. A section that shows another module's free text needs that module's read key too (`READ_KEYS` in `service.py`: `opslog.entries.read`); without it the section is returned `enabled: false` and empty.
+- Not yet: pruning of old rows, catch-up replay (#2887 slice 4).
 
 ## Tests
 

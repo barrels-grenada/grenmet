@@ -93,7 +93,8 @@ def test_without_schemas_the_document_is_kept_and_its_validity_is_null(
 ) -> None:
     monkeypatch.setattr(iwxxm, "schemas_installed", lambda: False)
     stored = encode()
-    assert stored["xml"] is not None and "<iwxxm:METAR" in stored["xml"]
+    assert stored["xml"] is not None
+    assert "<iwxxm:METAR" in stored["xml"]
     assert stored["valid"] is None
     assert stored["errors"] == []
     assert stored["note"] == iwxxm.SCHEMAS_MISSING_NOTE

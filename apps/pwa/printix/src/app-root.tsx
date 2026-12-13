@@ -10,7 +10,7 @@ import { isOrganiserPath } from "@/organiser/routing";
  */
 export function ScannerRoot({ pathname }: { readonly pathname: string }) {
   return isOrganiserPath(pathname) ? (
-    <OrganiserApp apiOrigin={env.VITE_API_URL} />
+    <OrganiserApp apiOrigin={env.VITE_API_URL} authOrigin={env.VITE_AUTH_URL} />
   ) : (
     <GateApp />
   );

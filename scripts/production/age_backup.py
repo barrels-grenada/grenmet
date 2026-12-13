@@ -54,11 +54,11 @@ def is_age_file(path):
         return source.read(len(AGE_MAGIC)) == AGE_MAGIC
 
 
-def encrypt_file(source, destination, path=None):
+def encrypt_file(source, destination, path=None, allow_empty=False):
     """Encrypt ``source`` to ``destination``; the plaintext is left for the caller."""
     recipients = require_age(path)
     source, destination = Path(source), Path(destination)
-    if not source.is_file() or not source.stat().st_size:
+    if not source.is_file() or (not allow_empty and not source.stat().st_size):
         raise AgeError("Nothing to encrypt: the dump is missing or empty")
     partial = destination.with_name(destination.name + ".partial")
     partial.unlink(missing_ok=True)

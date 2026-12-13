@@ -397,7 +397,8 @@ async def test_a_recovery_stamp_is_dropped_on_rotation_once_the_passkey_is_gone(
     rotated, _secret = await sessions.rotate_session(
         session=db_async, db_session=session.row, user=person.user
     )
-    assert rotated.mfa_verified_at is None and rotated.mfa_method is None
+    assert rotated.mfa_verified_at is None
+    assert rotated.mfa_method is None
 
 
 # --- Superusers keep the authenticator app --------------------------------------------------
@@ -745,7 +746,8 @@ async def test_every_stamped_session_records_how_it_passed_two_step(
         session=db_async, user=user, mfa_verified_at=utc_now()
     )
     # An authenticator-less account's stamp is dropped, so the method goes with it.
-    assert stamped.mfa_verified_at is None and stamped.mfa_method is None
+    assert stamped.mfa_verified_at is None
+    assert stamped.mfa_method is None
 
 
 async def test_rotation_and_handoff_carry_the_passkey_stamp_and_credential(

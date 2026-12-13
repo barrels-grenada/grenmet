@@ -26,7 +26,10 @@ const DISPLAY_FIELD = /display: "([^"]+)"/u;
 const ICON_SRC = /src: "([^"]+)"/gu;
 const URL_FIELD = /url: "([^"]+)"/u;
 const PRINTIX_INSTALL = /(printix: \{[^}]*?install: )"pwa"/su;
-const CONNECT_SRC = /connect-src 'self' (https:\/\/[^\s;]+);/u;
+const CONNECT_SRC = /connect-src 'self'((?: https:\/\/[^\s;]+)+);/u;
+// Janitor's photo upload goes to the object store (presigned PUT, #2893); no
+// other PWA may name an origin besides the API.
+const OBJECT_STORE = "https://nyc3.digitaloceanspaces.com";
 const ENTRY_BLOCK = (id) =>
   new RegExp(`^ {2}"?${id}"?: \\{$(.*?)^ {2}\\},?$`, "msu");
 
@@ -145,9 +148,17 @@ export function installProblems({
       if (!headers.includes("manifest-src 'self'")) {
         problems.push(`${where}: _headers does not allow manifest-src 'self'`);
       }
-      if (CONNECT_SRC.exec(headers)?.[1] !== "https://api.barrels.gd") {
+      const origins = CONNECT_SRC.exec(headers)?.[1]?.trim().split(" ") ?? [];
+      if (origins[0] !== "https://api.barrels.gd") {
         problems.push(
           `${where}: _headers connect-src must be the production API https://api.barrels.gd`
+        );
+      }
+      const extra = origins.slice(1);
+      const allowed = id === "janitor" ? [OBJECT_STORE] : [];
+      if (JSON.stringify(extra) !== JSON.stringify(allowed)) {
+        problems.push(
+          `${where}: _headers connect-src may name only the API${allowed.length > 0 ? ` and ${allowed.join(", ")}` : ""}`
         );
       }
     }
@@ -253,6 +264,23 @@ const FIXTURES = [
       return { ...s, files };
     },
     expect: /shopkeeper .*icon \/icons\/icon-512\.png is not in/u,
+  },
+  {
+    name: "a PWA other than Janitor that names the object store",
+    edit: (s) => {
+      const path = "apps/pwa/shopkeeper/public/_headers";
+      return {
+        ...s,
+        files: {
+          ...s.files,
+          [path]: s.files[path].replace(
+            "https://api.barrels.gd",
+            "https://api.barrels.gd https://nyc3.digitaloceanspaces.com"
+          ),
+        },
+      };
+    },
+    expect: /shopkeeper .*connect-src may name only the API/u,
   },
   {
     name: "a headers file that names another API",

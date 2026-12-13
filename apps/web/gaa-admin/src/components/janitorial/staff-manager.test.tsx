@@ -105,6 +105,18 @@ describe("StaffManager", () => {
     );
   });
 
+  it("shows which organisation each contractor is linked to", () => {
+    const [first] = staffList.contractors;
+    renderManager([
+      { ...first, organisationSlug: "cleanco" },
+      { ...first, id: "c2", name: "Other Ltd", organisationSlug: null },
+    ] as typeof staffList.contractors);
+    expect(screen.getByText("Organisation: cleanco")).toBeInTheDocument();
+    expect(
+      screen.getByText("No organisation linked (photos need one)")
+    ).toBeInTheDocument();
+  });
+
   it("links a contractor to its organisation with the revision just saved", async () => {
     renderManager();
 

@@ -1,0 +1,44 @@
+import {
+  expect,
+  host,
+  signInWithPassword,
+  test,
+  watchPageErrors,
+} from "./staging";
+
+const AUTH_HOST_URL = /^https:\/\/auth\./u;
+const ADMIN_HOST_URL = /^https:\/\/admin\./u;
+const OVERVIEW_HEADING = /^overview$/iu;
+const ERROR_BOUNDARY = /something went wrong/iu;
+
+/**
+ * Read-only journey (#2902): the admin console's sign-in. A signed-out visitor
+ * is handed to the Barrels sign-in; an admin comes back to the console
+ * overview. Skipped, with a reason, until STAGING_ADMIN_EMAIL and
+ * STAGING_ADMIN_PASSWORD are set (owner step, see the pull request).
+ */
+test.describe("Admin console, sign-in", {
+  tag: "@journey-admin-sign-in",
+}, () => {
+  test("an admin signs in through the auth hand-off and reaches the overview", async ({
+    page,
+    adminAccount,
+    stagingDomain,
+  }) => {
+    test.skip(
+      !adminAccount,
+      "STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are not set"
+    );
+    if (!adminAccount) return;
+    const errors = watchPageErrors(page);
+    await page.goto(host(stagingDomain, "admin"));
+    await expect(page).toHaveURL(AUTH_HOST_URL);
+    await signInWithPassword(page, adminAccount);
+    await expect(page).toHaveURL(ADMIN_HOST_URL, { timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { level: 1, name: OVERVIEW_HEADING })
+    ).toBeVisible();
+    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});

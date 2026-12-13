@@ -48,6 +48,7 @@ export type Problem =
   | { readonly kind: "export-timed-out" }
   | { readonly kind: "export-unavailable" }
   | { readonly kind: "typed-numbers-refused" }
+  | { readonly kind: "sign-in-expired" }
   | { readonly kind: "email-code-wrong" }
   | { readonly kind: "authenticator-wrong" }
   | { readonly kind: "not-set-up" }
@@ -246,6 +247,14 @@ function httpProblem(error: HttpError): Problem {
  * signal.
  */
 export function problemOf(error: unknown): Problem {
+  if (hasName(error, ["RedeemError"]) && "status" in (error as object)) {
+    // A refused sign-in redeem (ADR-0086): only the status is known.
+    const status = (error as { status: number }).status;
+    if (status === 429) {
+      return { kind: "rate-limited", retryAfterSeconds: 60 };
+    }
+    return status === 403 ? { kind: "forbidden" } : { kind: "sign-in-expired" };
+  }
   if (hasName(error, ["SessionEndedError"])) {
     return { kind: "session-ended" };
   }
@@ -311,6 +320,8 @@ export function problemMessage(problem: Problem): string {
       return "Only an organiser can allow typed numbers on a gate code. Turn that off and try again.";
     case "rejected":
       return "Check what you typed, then try again.";
+    case "sign-in-expired":
+      return "That sign-in did not finish or has expired. Try again.";
     case "email-code-wrong":
       return "That email code is wrong or has expired. Send a new code and try again.";
     case "authenticator-wrong":
@@ -318,7 +329,7 @@ export function problemMessage(problem: Problem): string {
     case "not-set-up":
       return "This account is not set up for Printix yet. Ask Barrels to give you access.";
     case "no-authenticator":
-      return "Add an authenticator at auth.barrels.gd/security first, then sign in here again.";
+      return "Add an authenticator at account.barrels.gd/security first, then sign in here again.";
     case "authenticator-session":
       return "This sign-in did not pass the authenticator check. Sign out, then sign in again with your authenticator code.";
     case "forbidden":

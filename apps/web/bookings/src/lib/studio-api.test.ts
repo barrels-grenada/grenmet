@@ -17,6 +17,7 @@ import {
   cancelBooking,
   clearProviderOffer,
   confirmBooking,
+  confirmIdentity,
   declineBooking,
   findOrganisation,
   getAgenda,
@@ -24,6 +25,7 @@ import {
   getBookingByAddress,
   getBusinessProfile,
   getBusinessTimezone,
+  getConfirmNeeds,
   listClosures,
   listCustomers,
   listMyOrganisations,
@@ -31,6 +33,7 @@ import {
   listWaitlist,
   markCompleted,
   markNoShow,
+  sendConfirmCode,
   setProviderOffer,
 } from "./studio-api";
 
@@ -554,5 +557,41 @@ describe("provider offers API wrappers", () => {
     expect(page.truncated).toBe(true);
     expect(page.entries).toHaveLength(10_000);
     expect(fetch).toHaveBeenCalledTimes(20);
+  });
+});
+
+describe("confirm it's you (#3618)", () => {
+  it("reads which proof to ask for, with the Studio token", async () => {
+    const seen = stubFetch(200, {
+      has_password: false,
+      totp_enabled: true,
+      email_verified: true,
+      google_configured: false,
+      google_linked: false,
+      sessions: [],
+    });
+    expect(await getConfirmNeeds("tok")).toEqual({
+      hasPassword: false,
+      twoStep: true,
+    });
+    expect(seen[0]?.auth).toBe("Bearer tok");
+    expect(seen[0]?.url).toContain("/auth/users/me/security");
+  });
+
+  it("sends the code email and the proof", async () => {
+    const seen = stubFetch(200, { message: "ok", expires_at: "2026-12-11" });
+    await sendConfirmCode("tok");
+    await confirmIdentity("tok", { password: "pw", code: "123456" });
+    expect(seen[0]?.url).toContain("/auth/users/me/confirm/code");
+    expect(seen[1]?.url.endsWith("/auth/users/me/confirm")).toBe(true);
+  });
+
+  it("rejects with a redacted error when the API refuses", async () => {
+    stubFetch(400, { detail: "no" });
+    await expect(confirmIdentity("tok", { password: "pw" })).rejects.toThrow();
+    stubFetch(400, { detail: "no" });
+    await expect(sendConfirmCode("tok")).rejects.toThrow();
+    stubFetch(401, { detail: "no" });
+    await expect(getConfirmNeeds("tok")).rejects.toThrow();
   });
 });

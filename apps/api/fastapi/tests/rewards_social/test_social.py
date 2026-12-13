@@ -267,7 +267,8 @@ async def test_board_hides_small_cohorts_then_lists_only_opted_in_people(
         headers=headers_for(tenth),
         json={"display_alias": "Nutmeg"},
     )
-    assert opted.status_code == 200 and opted.json()["active"] is True
+    assert opted.status_code == 200
+    assert opted.json()["active"] is True
     # Two visitors who never opted in must never appear.
     lurker = await make_user(db_async)
     await _visit(db_async, lurker, venue_a)
@@ -283,16 +284,19 @@ async def test_board_hides_small_cohorts_then_lists_only_opted_in_people(
         ("Nutmeg", 3),
         ("Anonymous explorer", 2),
     ]
-    assert board["my_rank"] == 1 and board["my_score"] == 3
+    assert board["my_rank"] == 1
+    assert board["my_score"] == 3
     assert board["rows"][0]["is_me"] is True
     text = str(board)
     for user in [lurker, *members, tenth]:
-        assert str(user.id) not in text and user.email not in text
+        assert str(user.id) not in text
+        assert user.email not in text
         assert user.first_name not in text.replace("Anonymous explorer", "")
 
     # The lurker has no rank because they are not on the board.
     lurk = (await async_client.get(url, headers=headers_for(lurker))).json()
-    assert lurk["my_rank"] is None and lurk["my_score"] is None
+    assert lurk["my_rank"] is None
+    assert lurk["my_score"] is None
 
     # Withdrawal takes effect at once and drops the cohort below the minimum.
     gone = await async_client.delete(
@@ -301,7 +305,8 @@ async def test_board_hides_small_cohorts_then_lists_only_opted_in_people(
     )
     assert gone.status_code == 204
     after = (await async_client.get(url, headers=headers_for(members[0]))).json()
-    assert after["available"] is False and after["rows"] == []
+    assert after["available"] is False
+    assert after["rows"] == []
     listing = await async_client.get(
         f"{API}/me/leaderboard-opt-ins", headers=headers_for(tenth)
     )
@@ -393,7 +398,8 @@ async def test_ranking_counts_actions_never_spend(
     url = f"{API}/me/leaderboards/organisation/{org.id}"
     board = (await async_client.get(url, headers=headers_for(big_spender))).json()
     assert board["my_score"] == 0  # spending counts for nothing
-    assert board["rows"][0]["is_me"] is False and board["rows"][0]["score"] == 1
+    assert board["rows"][0]["is_me"] is False
+    assert board["rows"][0]["score"] == 1
     assert len(board["rows"]) == 1  # zero-score people are not listed
     # Events attended counts admissions only, not payments either.
     events = (
@@ -452,7 +458,8 @@ async def test_events_attended_board_and_organisation_isolation(
             url, headers=headers_for(members[0]), params={"metric": "events_attended"}
         )
     ).json()
-    assert events["my_score"] == 1 and events["my_rank"] == 1
+    assert events["my_score"] == 1
+    assert events["my_rank"] == 1
     visits = (await async_client.get(url, headers=headers_for(members[0]))).json()
     assert [r["score"] for r in visits["rows"]] == [
         1
@@ -462,7 +469,8 @@ async def test_events_attended_board_and_organisation_isolation(
     own = await async_client.get(
         f"{API}/org/leaderboard", headers=headers_for(admin_a, org_a.id)
     )
-    assert own.status_code == 200 and own.json()["scope_id"] == org_a.id
+    assert own.status_code == 200
+    assert own.json()["scope_id"] == org_a.id
     assert own.json()["my_rank"] is None
     # ... and cannot name another organisation.
     foreign = await async_client.get(
@@ -524,7 +532,8 @@ async def test_challenge_progress_is_computed_aggregate_and_marks_completion(
     )
     assert created.status_code == 201, created.text
     challenge_id = created.json()["id"]
-    assert created.json()["total"] == 0 and created.json()["completed"] is False
+    assert created.json()["total"] == 0
+    assert created.json()["completed"] is False
     # Totals cannot be set by hand.
     assert (
         await async_client.post(
@@ -548,7 +557,8 @@ async def test_challenge_progress_is_computed_aggregate_and_marks_completion(
     me = headers_for(visitors[0])
     listing = (await async_client.get(f"{API}/me/challenges", headers=me)).json()
     mine = next(c for c in listing if c["id"] == challenge_id)
-    assert mine["total"] == 2 and mine["completed"] is False
+    assert mine["total"] == 2
+    assert mine["completed"] is False
     # Aggregate only: no identity field, no identity value anywhere.
     assert set(mine) == {
         "id", "organisation_id", "name", "description", "metric", "target_total",
@@ -556,7 +566,8 @@ async def test_challenge_progress_is_computed_aggregate_and_marks_completion(
         "completed", "completed_at",
     }  # fmt: skip
     for visitor in visitors:
-        assert str(visitor.id) not in str(listing) and visitor.email not in str(listing)
+        assert str(visitor.id) not in str(listing)
+        assert visitor.email not in str(listing)
 
     await _visit(db_async, visitors[2], venue)
     done = next(
@@ -564,7 +575,9 @@ async def test_challenge_progress_is_computed_aggregate_and_marks_completion(
         for c in (await async_client.get(f"{API}/me/challenges", headers=me)).json()
         if c["id"] == challenge_id
     )
-    assert done["total"] == 3 and done["completed"] is True and done["completed_at"]
+    assert done["total"] == 3
+    assert done["completed"] is True
+    assert done["completed_at"]
     # The marker is stable: a later look returns the same completion time.
     again = next(
         c
@@ -682,8 +695,10 @@ async def test_gift_is_a_souvenir_and_never_touches_the_ledger(
     )
     assert sent.status_code == 201, sent.text
     gift = sent.json()
-    assert gift["kind"] == "passport_stamp" and gift["venue_name"] == "Fort"
-    assert gift["counterpart_name"] == "Test U." and gift["reversible_until"]
+    assert gift["kind"] == "passport_stamp"
+    assert gift["venue_name"] == "Fort"
+    assert gift["counterpart_name"] == "Test U."
+    assert gift["reversible_until"]
 
     # No ledger row, no balance change for either person, no redeemable value.
     assert await _ledger_snapshot(db_async) == before
@@ -814,7 +829,8 @@ async def test_gift_caps_and_reversal_window(
     made = [await gift(venues[i], receivers[0]) for i in range(3)]
     assert [r.status_code for r in made] == [201, 201, 201]
     capped = await gift(venues[3], receivers[1])
-    assert capped.status_code == 409 and "Daily" in capped.json()["detail"]
+    assert capped.status_code == 409
+    assert "Daily" in capped.json()["detail"]
     # Reversing does not free the daily allowance.
     await async_client.post(
         f"{API}/me/gifts/{made[0].json()['id']}/reverse", headers=headers
@@ -825,7 +841,8 @@ async def test_gift_caps_and_reversal_window(
     monkeypatch.setattr(rewards_settings, "GIFT_DAILY_CAP_PER_SENDER", 50)
     monkeypatch.setattr(rewards_settings, "GIFT_LIFETIME_CAP_PER_RECIPIENT", 3)
     over = await gift(venues[4], receivers[0])
-    assert over.status_code == 409 and "receive" in over.json()["detail"]
+    assert over.status_code == 409
+    assert "receive" in over.json()["detail"]
     assert (await gift(venues[4], receivers[1])).status_code == 201
 
     # Reversal window: after 24 hours the sender can no longer take it back.
@@ -870,7 +887,8 @@ def test_banned_mechanics_have_no_route_or_source() -> None:
         "open" in key or "login" in key for key in sources.QUALIFYING_SOURCES
     )
     # A gift is its own table, never a ledger entry.
-    assert Gift.__table__.name == "gift" and Gift.__table__.name != Entry.__table__.name
+    assert Gift.__table__.name == "gift"
+    assert Gift.__table__.name != Entry.__table__.name
     assert "Entry" not in inspect.getsource(social.create_gift)
 
 

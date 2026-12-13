@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from src.audit.models import AuditEntry
 from src.auth import app_service, modern_service
-from src.auth.app_schemas import AppEmailCodeStart
+from src.auth.app_schemas import AccountEmailCodeStart
 from src.auth.lockout import LoginLockout, normalised_address
 from src.auth.modern_service import drain_setup_emails
 from tests.auth.test_account_lifecycle import make_self_signup_user
@@ -146,7 +146,7 @@ async def test_per_address_ip_cap_stops_a_burst_from_one_client(db_async, monkey
     for index in range(4):
         await app_service.account_email_code_start(
             session=db_async,
-            body=AppEmailCodeStart(email=f"burst{index}@example.com"),
+            body=AccountEmailCodeStart(email=f"burst{index}@example.com"),
             client_ip="203.0.113.9",
         )
     assert len(issued) == 2
@@ -503,7 +503,8 @@ async def test_google_finish_retires_everything_a_squatter_held(
     db_async.expire_all()
     user = await db_async.get(User, user_id)
     assert user.email_verified_at is not None
-    assert user.totp_enabled is False and user.totp_secret is None
+    assert user.totp_enabled is False
+    assert user.totp_secret is None
     assert user.mfa_recovery_hashes == []
     assert user.known_device_keys == []
     assert user.password_setup_pending is True

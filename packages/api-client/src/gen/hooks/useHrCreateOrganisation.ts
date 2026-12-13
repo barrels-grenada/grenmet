@@ -52,7 +52,7 @@ export function hrCreateOrganisationMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Superuser-only registration of an employer identity. Does not grant membership, app access or enable other modules.
+ * @description Registration of an employer identity; needs `hr.organisations.create` (superusers hold it). Does not grant membership, app access or enable other modules.
  * @summary Register an HR organisation
  * {@link /api/v1/hr/organisations}
  */

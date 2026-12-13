@@ -95,7 +95,8 @@ async def test_an_erase_racing_a_notes_save_keeps_the_person_without_notes(
         )
         assert versions == 0
         contact = await check.get(Contact, contact_id)
-        assert contact is not None and contact.erased_at is not None
+        assert contact is not None
+        assert contact.erased_at is not None
 
 
 async def _pause_the_save_until(
@@ -142,7 +143,8 @@ async def test_a_merge_racing_a_notes_save_does_not_deadlock(
     drop_contact = await db_async.scalar(
         select(Customer.contact_id).where(Customer.id == drop_customer)
     )
-    assert keep_contact is not None and drop_contact is not None
+    assert keep_contact is not None
+    assert drop_contact is not None
 
     merge_task: asyncio.Task[None] | None = None
 
@@ -204,7 +206,8 @@ async def test_a_clear_after_a_save_that_committed_while_it_waited_clears_it(
     actor = await make_user(db_async)
     await db_async.commit()
     stale = await db_async.get(Customer, customer_id)
-    assert stale is not None and stale.staff_notes is None
+    assert stale is not None
+    assert stale.staff_notes is None
 
     async with async_session_factory() as other:
         await customers.set_notes(
@@ -317,7 +320,8 @@ async def test_a_save_on_a_customer_a_merge_folded_away_is_not_found(
     keep_contact = await db_async.scalar(
         select(Customer.contact_id).where(Customer.id == kept)
     )
-    assert drop_contact is not None and keep_contact is not None
+    assert drop_contact is not None
+    assert keep_contact is not None
     raced = False
 
     async def merge_the_two_contacts() -> None:

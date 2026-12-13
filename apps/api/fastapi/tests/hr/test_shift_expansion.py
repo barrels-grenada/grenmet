@@ -4,13 +4,14 @@ Shift times mirror the seeded Met Office catalog: M 0530-1400, D 0800-1600,
 E 1400-2230, N 2230-0600 (ends next day).
 """
 
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 
 import pytest
 
 from src.hr.roster.expansion import expand_shift, shift_hours
 from src.hr.roster.models import ShiftCatalog, ShiftCategory
+from tests.naive_time import naive_utc
 
 
 def _shift(
@@ -34,21 +35,21 @@ def _shift(
 
 def test_morning_shift_expands_same_day() -> None:
     interval = expand_shift(date(2026, 7, 1), _shift("M", "05:30", "14:00"))
-    assert interval == (datetime(2026, 7, 1, 5, 30), datetime(2026, 7, 1, 14, 0))
+    assert interval == (naive_utc(2026, 7, 1, 5, 30), naive_utc(2026, 7, 1, 14, 0))
 
 
 def test_night_shift_ends_next_day() -> None:
     interval = expand_shift(
         date(2026, 7, 1), _shift("N", "22:30", "06:00", ends_next_day=True)
     )
-    assert interval == (datetime(2026, 7, 1, 22, 30), datetime(2026, 7, 2, 6, 0))
+    assert interval == (naive_utc(2026, 7, 1, 22, 30), naive_utc(2026, 7, 2, 6, 0))
 
 
 def test_night_shift_crosses_month_boundary() -> None:
     interval = expand_shift(
         date(2026, 7, 31), _shift("N", "22:30", "06:00", ends_next_day=True)
     )
-    assert interval == (datetime(2026, 7, 31, 22, 30), datetime(2026, 8, 1, 6, 0))
+    assert interval == (naive_utc(2026, 7, 31, 22, 30), naive_utc(2026, 8, 1, 6, 0))
 
 
 def test_codes_without_times_expand_to_none() -> None:

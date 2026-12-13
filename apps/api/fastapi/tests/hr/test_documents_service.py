@@ -281,7 +281,8 @@ async def test_department_filter_cannot_widen_scope_or_counts(
     rows, total = await list_documents(
         session=db_async, current_user=supervisor, department_id=other_dept.id
     )
-    assert rows == [] and total == 0
+    assert rows == []
+    assert total == 0
     with pytest.raises(HRPermissionDeniedError):
         await list_documents(
             session=db_async, current_user=supervisor, user_id=outsider.id
@@ -296,7 +297,8 @@ async def test_department_filter_cannot_widen_scope_or_counts(
         department_id=dept.id,
         user_id=supervisor.id,
     )
-    assert rows == [] and total == 0
+    assert rows == []
+    assert total == 0
 
 
 async def test_department_listing_requires_permission(db_async: AsyncSession) -> None:

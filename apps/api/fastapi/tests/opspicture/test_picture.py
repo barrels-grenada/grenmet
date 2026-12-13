@@ -77,9 +77,14 @@ async def _org(db: AsyncSession, *apps: str) -> tuple[str, User, User, User]:
 
 
 async def test_the_manifest_follows_the_six_declared_warning_events() -> None:
-    assert {c.event for c in DOMAIN.consumes} == set(EVENT_NAMES.values())
+    warnings = [
+        c for c in DOMAIN.consumes if c.handler.endswith(":on_aviationmet_warning")
+    ]
+    assert {c.event for c in warnings} == set(EVENT_NAMES.values())
     assert {c.handler for c in DOMAIN.consumes} == {
-        "src.opspicture.handlers:on_aviationmet_warning"
+        "src.opspicture.handlers:on_aviationmet_warning",
+        "src.opspicture.handlers:on_incident",
+        "src.opspicture.handlers:on_opslog_entry",
     }
 
 
@@ -134,7 +139,7 @@ async def test_an_end_that_arrives_before_its_issue_keeps_the_item_ended(
 @pytest.mark.parametrize(
     "name",
     [
-        "aviationmet.aerodrome_warning_amended",
+        "aviationmet.aerodrome_warning_superseded",
         "aviationmet.something_new_happened",
         "wxwatch.warning_issued",
     ],
@@ -206,8 +211,7 @@ async def test_a_reader_gets_the_active_warnings_in_one_call(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["organisation_id"] == org
-    [section] = body["sections"]
-    assert section["key"] == "aviationmet"
+    section = {s["key"]: s for s in body["sections"]}["aviationmet"]
     assert section["enabled"] is True
     assert [i["id"] for i in section["items"]] == ["live"]
     assert section["items"][0]["title"] == "Aerodrome warning TGPY: heavy rain"
@@ -239,7 +243,9 @@ async def test_a_switched_off_module_leaves_its_section_empty(
     response = await async_client.get(URL, headers=headers_for(owner, org))
     assert response.status_code == 200, response.text
     assert response.json()["sections"] == [
-        {"key": "aviationmet", "enabled": False, "items": []}
+        {"key": "aviationmet", "enabled": False, "items": []},
+        {"key": "incidents", "enabled": False, "items": []},
+        {"key": "opslog", "enabled": False, "items": []},
     ]
 
 
@@ -251,7 +257,8 @@ async def test_another_organisations_items_never_appear(
     await _add(db_async, other, "theirs")
     await _add(db_async, mine, "mine")
     response = await async_client.get(URL, headers=headers_for(owner, mine))
-    ids = [i["id"] for i in response.json()["sections"][0]["items"]]
+    sections = {s["key"]: s for s in response.json()["sections"]}
+    ids = [i["id"] for i in sections["aviationmet"]["items"]]
     assert ids == ["mine"]
 
 

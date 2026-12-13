@@ -119,7 +119,8 @@ async def test_a_right_code_stamps_the_session_and_is_audited(
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["step_up_verified_at"] and body["expires_at"]
+    assert body["step_up_verified_at"]
+    assert body["expires_at"]
     assert await stamp(db_async, admin) is not None
     assert "step_up" in await audit_actions(db_async, admin.user)
 
@@ -261,7 +262,9 @@ async def test_a_stepped_up_session_of_another_app_is_not_enough(
     db_async: AsyncSession,
 ) -> None:
     admin = await make_admin(db_async, app_name="auth", stepped_up=True)
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(
+        Exception, match="Sign in again with your authenticator or recovery code"
+    ) as caught:
         await step_up.require_step_up(
             db_async, admin.user, admin.headers["Authorization"][7:]
         )
@@ -574,18 +577,19 @@ async def test_superuser_on_other_apps_and_sid_less_tokens_needs_step_up(
 async def test_delegated_manager_is_never_asked_for_step_up(
     async_client, db_async: AsyncSession, kind: str
 ) -> None:
-    # ADR-0070 section 6: delegated user.manage assignment is unchanged.
+    # ADR-0070 section 6: delegated assignment (user.roles.assign, split from
+    # user.manage in #3424) is unchanged.
     admin = await make_admin(
         db_async, app_name=None if kind == "sid-less" else kind, superuser=False
     )
     role = Role(name=f"UM_{uuid.uuid4().hex[:8].upper()}")
     role.permissions.append(
         Permission(
-            key="user.manage",
-            action="manage",
-            entity="user",
+            key="user.roles.assign",
+            action="assign",
+            entity="user.roles",
             access="all",
-            description="Manage user accounts",
+            description="Grant ordinary staff roles",
         )
     )
     await db_async.refresh(admin.user, attribute_names=["roles"])
@@ -656,7 +660,11 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
     check against the real gate (the conftest fixture otherwise opens it)."""
     from src.main import app
 
-    gates = {"get_step_up_superuser", "require_console_step_up"}
+    gates = {
+        "get_step_up_superuser",
+        "require_console_step_up",
+        "require_holder_step_up",
+    }
     listed = [(m, p) for m, p, _ in ROUTES]
     gated = {
         (method, path)
@@ -735,7 +743,11 @@ GATED_IN_SERVICE = {("POST", "/api/v1/auth/access-reviews/{}")}
 def _gated_routes() -> set[tuple[str, str]]:
     from src.main import app
 
-    gates = {"get_step_up_superuser", "require_console_step_up"}
+    gates = {
+        "get_step_up_superuser",
+        "require_console_step_up",
+        "require_holder_step_up",
+    }
     return GATED_IN_SERVICE | {
         (method, _template(path))
         for path, route in _api_routes(app.routes, "")
@@ -912,9 +924,11 @@ async def test_console_role_writes_through_the_legacy_routes_demand_step_up(
     db_async.expire_all()
     assert await db_async.scalar(select(Role.id).where(Role.name == new_name)) is None
     kept = await db_async.get(Role, console_id)
-    assert kept is not None and kept.description == description
+    assert kept is not None
+    assert kept.description == description
     plain = await db_async.get(Role, ordinary_id)
-    assert plain is not None and plain.name == ordinary_name
+    assert plain is not None
+    assert plain.name == ordinary_name
     role_actions = ("role_create", "role_update", "role_delete")
     assert (
         await db_async.scalar(

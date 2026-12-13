@@ -140,3 +140,7 @@ Compose service `web-admin` (image `barrelsgd-web-admin`, port 3012, health
 environment secret, same value for the API and this app; empty keeps sign-in
 off). Host runbook, DNS and rollback: `docs/deployment.md`, "Admin
 host move". Still open: a Sentry DSN for the app and an availability monitor.
+
+## Cloudflare Workers (ADR-0073, #2654)
+
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf` on port 3012; `src/lib/wrangler-vars.test.ts` keeps observability off and the vars right). Docker `web-admin` stays the live service until the owner cuts the domain over; `.github/workflows/deploy-admin-workers.yml` deploys it. Workers observability stays off: staff pages and redirects carry user ids, emails and organisation ids. Secrets are `BARRELS_ADMIN_SSO_CLIENT_SECRET` and `TRUSTED_WEB_SECRET`. Runbook: `docs/operations/admin-on-workers.md`.

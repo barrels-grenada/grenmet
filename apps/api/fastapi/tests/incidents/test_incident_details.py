@@ -268,7 +268,8 @@ async def test_reopen_alert_and_who_is_not_alerted(
             Notification.entity_id == incident["id"],
         )
     )
-    assert body is not None and "Private detail" not in body
+    assert body is not None
+    assert "Private detail" not in body
     assert await alerts(responder) == []
 
 

@@ -11,7 +11,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.models import AuditEntry
 from src.auth import service, superuser_invitation, totp
 from src.auth.config import auth_settings
 from src.auth.exceptions import LastSuperuserError
@@ -249,9 +249,11 @@ async def test_offboard_uses_employment_changed_while_it_waited(
     assert (await db_async.get(User, target_id)).is_active is False
     audits = await db_async.scalar(
         select(func.count())
-        .select_from(SetupAudit)
+        .select_from(AuditEntry)
         .where(
-            SetupAudit.subject_id == target_id, SetupAudit.action == "staff.offboard"
+            AuditEntry.entity_type == "setup",
+            AuditEntry.entity_id == str(target_id),
+            AuditEntry.record_type == "staff.offboard",
         )
     )
     assert audits == 1

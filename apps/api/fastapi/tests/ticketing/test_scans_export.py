@@ -25,6 +25,7 @@ from src.rate_limit import limiter
 from src.ticketing import analytics as analytics_module
 from src.ticketing import export_slots
 from src.ticketing.models import TicketingEvent, TicketingPairing, TicketingScanLog
+from tests.naive_time import naive_utc
 from tests.test_stream_releases_session import Sent, get, watch
 
 from .org_support import ORG, _org_header, _organiser, _sign_in
@@ -34,7 +35,7 @@ pytestmark = pytest.mark.usefixtures("db_async")
 
 HEADER = "time,gate,printed_number,outcome,entry,offline\r\n"
 #: 26 December 2026, 22:00 UTC: 18:00 on the Grenada clock.
-T0 = datetime(2026, 12, 26, 22, 0, 0)
+T0 = naive_utc(2026, 12, 26, 22, 0, 0)
 
 GOLDEN = (
     HEADER

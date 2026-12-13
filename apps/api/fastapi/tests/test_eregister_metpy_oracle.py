@@ -220,7 +220,8 @@ def test_knot_factors_match_pint(ours: float, metpy_factor: float) -> None:
 
 def test_committed_metpy_fixtures_are_current() -> None:
     spec = importlib.util.spec_from_file_location("metpy_fixtures", FIXTURE_SCRIPT)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     for path, document in module.build_fixtures().items():

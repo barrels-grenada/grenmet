@@ -58,7 +58,7 @@ export function bookingsReplaceWorkingHoursMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Send the whole week. Several periods on one day make breaks between them; a day with no periods is a day off.
+ * @description Send the whole week. Several periods on one day make breaks between them; a day with no periods is a day off. A member needs `bookings.hours.replace` (owners and admins hold it).
  * @summary Replace a provider's weekly hours
  * {@link /api/v1/bookings/org/providers/:provider_id/hours}
  */

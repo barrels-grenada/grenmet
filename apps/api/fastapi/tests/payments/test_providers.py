@@ -24,6 +24,7 @@ from src.payments.providers import stripe as stripe_module
 from src.payments.providers.base import EventKind
 from src.payments.providers.manual import ManualProvider
 from src.payments.providers.stripe import StripeProvider, verify_signature
+from tests.naive_time import naive_utc
 from tests.payments.conftest import (
     WEBHOOK_SIGNING_KEY,
     StripeStub,
@@ -202,7 +203,7 @@ async def test_create_payment_can_end_the_checkout_at_a_time(
 ) -> None:
     intent = _intent(provider_ref=None)
     # Naive UTC, as every stored time is; Stripe takes Unix seconds.
-    await StripeProvider().create_payment(intent, expires_at=datetime(2026, 11, 27, 9))
+    await StripeProvider().create_payment(intent, expires_at=naive_utc(2026, 11, 27, 9))
     assert stripe_env.form()["expires_at"] == str(
         int(datetime(2026, 11, 27, 9, tzinfo=UTC).timestamp())
     )

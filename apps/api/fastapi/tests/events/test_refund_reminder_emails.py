@@ -433,7 +433,8 @@ async def test_a_suppressed_address_gets_no_reminder_but_still_gets_a_receipt(
 
     _, user_id = await _rsvp_shop(db_async, events_db, NOW + timedelta(hours=10))
     user = await db_async.get(User, user_id)
-    assert user is not None and user.email
+    assert user is not None
+    assert user.email
     email = user.email
     db_async.add(
         EmailSuppression(
@@ -487,7 +488,8 @@ async def test_erasing_a_contact_removes_the_reminder_queued_to_them(
 
     shop, user_id = await _rsvp_shop(db_async, events_db, NOW + timedelta(hours=10))
     user = await db_async.get(User, user_id)
-    assert user is not None and user.email
+    assert user is not None
+    assert user.email
     contact = await contacts.upsert_contact(
         db_async,
         shop.organisation_id,
@@ -538,7 +540,8 @@ async def test_an_unlinked_organiser_reminder_has_no_organisation_and_is_left_al
         )
         await events.commit()
     user = await db_async.get(User, ticket.user_id)
-    assert user is not None and user.email
+    assert user is not None
+    assert user.email
     contact = await contacts.upsert_contact(
         db_async,
         shop.organisation_id,

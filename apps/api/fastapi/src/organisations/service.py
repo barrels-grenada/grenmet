@@ -256,6 +256,9 @@ async def add_member(
     )
     session.add(membership)
     await session.flush()
+    await grants.ensure_default_grants(
+        session, organisation_id=organisation_id, membership_id=membership.id
+    )
     return membership
 
 
@@ -313,6 +316,7 @@ async def set_app_enabled(
     if enabled:
         for bundled in entitlements.BUNDLED_WITH.get(app_key, ()):
             await _ensure_enabled(session, organisation_id, bundled, source)
+        await grants.ensure_default_grants(session, organisation_id=organisation_id)
     return row
 
 

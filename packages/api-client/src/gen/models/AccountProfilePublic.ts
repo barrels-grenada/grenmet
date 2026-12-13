@@ -30,4 +30,10 @@ export type AccountProfilePublic = {
    */
   date_of_birth_ever_set?: boolean;
   address?: GrenadaAddress | null;
+  preferred_name?: string | null;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  onboarding_skipped?: boolean;
 };

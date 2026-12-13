@@ -1,9 +1,17 @@
+import { EVENTS_ACCESS_USE } from "./access-headers";
 import { brokenImages, expect, host, test, watchPageErrors } from "./staging";
 
 // Read-only journeys for Barrels Events and Barrels Bookings: the public pages
 // render with no page errors, and a missing page is a clear "not found" that
 // search engines are told not to index. Paid orders and deposits need sign-in
 // and test payments, so they are not covered here.
+//
+// The Events site sits behind Cloudflare Access, so this file carries the service
+// token (access-headers.ts, routeEventsRequest). Its options are set at file
+// level, where Playwright allows trace and screenshot settings: no trace,
+// screenshot or video is recorded for any test here, Bookings included, which read
+// public pages only.
+test.use(EVENTS_ACCESS_USE);
 
 const EVENTS_HOME = /find your people/iu;
 const WHATS_ON = /what.s on/iu;

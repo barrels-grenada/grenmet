@@ -35,12 +35,13 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   - `me-tab.tsx`, with `lib/punch-outbox.ts` and `lib/punch-location.ts`: the
     shared Me tab (ADR-0079 decision 2, #2890). The host passes loaders that call
     `@barrelsgd/api-client`; a section with no loader says "Not available yet";
-    contractor workers get no payslip section. The outbox is per person (`ownerId`); the host makes one per sign-in and MUST call `outbox.clear()` and `clearAllPunchOutboxes()` on sign-out. Queued punches expire (12 h pending, 24 h refused). Punches go through an offline outbox
-    (idempotency key, device time, accuracy; replayed on `online`, sent once).
+    contractor workers get no payslip section. The outbox is per person (`ownerId`); the host makes one per sign-in and MUST call `outbox.clear()`, stop it (the function `start()` returned) and call `clearAllPunchOutboxes()` on sign-out: the last reaches localStorage only, not a queue held in memory after a storage failure. Queued punches expire (12 h pending, 24 h refused). Punches go through an offline outbox
+    (idempotency key, device time, accuracy; replayed on `online`, sent once). `MeTab` takes `clock` (default `true`; `false` hides clock-in for a host whose people cannot clock in through it). `useOutboxReplay(outbox)` (same file) starts replay above the tabs so a punch queued offline still sends after the person leaves the Me tab; it is safe next to the Me tab's own replay (the outbox counts starts). Known gap: a send in flight when `clear()` runs writes an empty list back under `pwa-kit.punches.<id>` (harmless, no punch).
+- `lib/sign-in-client.ts`: framework-free sign-in through auth.barrels.gd with PKCE (ADR-0086, #3611): `createChallenge`, `startSignIn`, `readCallback` (state check, one use), `redeemCode`. No app uses it yet.
 - `lib/work-outbox.ts`: a generic offline job queue (ADR-0079 offline amendment) for
   staff work other than punches: ordered, one run at a time, stops at the first job
   that cannot be decided, `retry` may carry a new payload (a job remembers a finished
-  step), refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
+  step); `skip` leaves a job for the next run without holding the jobs behind it (a photo), and may carry `retryAfterMs`: the started outbox then runs again after that wait (clamped to 1 s to 1 h, earliest ask wins, cancelled on `clear()` or when the last `start()` stops); after `clear()` `isClosed()` is true and a late `enqueue` writes nothing; refused jobs stay until dismissed, expiry 12 h pending and 24 h refused. The
   host injects `send` and a store (`webStorageWorkStore`, per person; the host picks session or local storage) and calls
   `clear()` on sign-out. Used by Janitor (`apps/pwa/janitor`).
 - `src/styles/base.css`: the colour names below, body defaults and the

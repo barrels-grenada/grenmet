@@ -19,7 +19,7 @@ const EDGE_CACHE =
 const STAFF_NO_STORE = "private, no-store, no-transform";
 const STAFF_PATHS = ["/desk", "/desk/:path*", "/auth/:path*"];
 
-// CSP is Report-Only until a clean report window (docs/security.md). Outside
+// CSP is enforced (ENFORCED_APPS, #2348) and reported (docs/security.md). Outside
 // production the helper returns no headers, so the rule is left out.
 const CSP_HEADERS = contentSecurityPolicyHeaders({
   app: "cap",

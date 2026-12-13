@@ -2,6 +2,8 @@
 
 import unittest
 
+import pytest
+
 from tests.database_target import (
     configure_database,
     database_target,
@@ -17,25 +19,25 @@ class DatabaseTargetTests(unittest.TestCase):
             for run in ("a" * 32, "b" * 32)
             for worker in ("", "gw0", "gw1")
         }
-        self.assertEqual(len(names), 6)
-        self.assertTrue(all(len(name) <= 63 for name in names))
+        assert len(names) == 6
+        assert all(len(name) <= 63 for name in names)
 
     def test_worker_inherits_base_without_appending_twice(self):
         env = {"POSTGRES_DB": "app"}
         controller = configure_database(env)
         worker_env = {**env, "PYTEST_XDIST_WORKER": "gw0"}
         worker = configure_database(worker_env)
-        self.assertEqual(worker, controller + "_gw0")
-        self.assertEqual(configure_database(worker_env), worker)
+        assert worker == controller + "_gw0"
+        assert configure_database(worker_env) == worker
         require_owned_database(worker, worker_env)
-        with self.assertRaises(RuntimeError):
+        with pytest.raises(RuntimeError):
             require_owned_database(controller, worker_env)
 
     def test_rejects_other_targets(self):
         env = {"POSTGRES_DB": "app"}
         owned = configure_database(env)
         for target in ("app", "app_prod", "app_staging", "app_test", owned + "_backup"):
-            with self.subTest(target=target), self.assertRaises(RuntimeError):
+            with self.subTest(target=target), pytest.raises(RuntimeError):
                 require_owned_database(target, env)
 
     def test_rejects_unsafe_identifiers(self):
@@ -46,7 +48,7 @@ class DatabaseTargetTests(unittest.TestCase):
         ):
             with (
                 self.subTest(base=base, run=run, worker=worker),
-                self.assertRaises(ValueError),
+                pytest.raises(ValueError, match="Invalid test"),
             ):
                 database_target(base, run, worker)
 
@@ -69,15 +71,15 @@ class WriteFuzzTargetTests(unittest.TestCase):
 
     def test_refuses_a_shared_database_name(self):
         for name in ("app", "app_staging", "postgres", "", None):
-            with self.subTest(name=name), self.assertRaises(RuntimeError):
+            with self.subTest(name=name), pytest.raises(RuntimeError):
                 self._call(name=name)
 
     def test_refuses_a_remote_or_unset_host(self):
         for host in ("db.staging.internal", "10.0.0.5", "", None):
-            with self.subTest(host=host), self.assertRaises(RuntimeError):
+            with self.subTest(host=host), pytest.raises(RuntimeError):
                 self._call(host=host)
 
     def test_refuses_staging_production_and_unset(self):
         for deployment in ("staging", "production", "", None):
-            with self.subTest(deployment=deployment), self.assertRaises(RuntimeError):
+            with self.subTest(deployment=deployment), pytest.raises(RuntimeError):
                 self._call(deployment=deployment)

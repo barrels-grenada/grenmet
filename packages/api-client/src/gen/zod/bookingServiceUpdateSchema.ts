@@ -12,9 +12,15 @@ export const bookingServiceUpdateSchema = z.object({
   duration_min: z.union([z.int().min(5).max(720), z.null()]).optional(),
   buffer_before_min: z.union([z.int().min(0).max(240), z.null()]).optional(),
   buffer_after_min: z.union([z.int().min(0).max(240), z.null()]).optional(),
-  price_minor: z.union([z.int().min(0).max(100000000), z.null()]).optional(),
+  price_minor: z
+    .union([z.int().min(0).max(100000000), z.null()])
+    .optional()
+    .describe("Leave it out to keep it; null is refused (422)."),
   price_varies: z.union([z.boolean(), z.null()]).optional(),
-  deposit_minor: z.union([z.int().min(0).max(100000000), z.null()]).optional(),
+  deposit_minor: z
+    .union([z.int().min(0).max(100000000), z.null()])
+    .optional()
+    .describe("Leave it out to keep it; null is refused (422)."),
   active: z.union([z.boolean(), z.null()]).optional(),
   sort_order: z.union([z.int().min(0).max(10000), z.null()]).optional(),
   is_add_on: z.union([z.boolean(), z.null()]).optional(),

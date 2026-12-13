@@ -614,13 +614,15 @@ describe("nonce apps (admin, account, auth)", () => {
   const scriptSources = (policy: string) =>
     NONCE_SCRIPT.exec(policy)?.[1]?.split(" ") ?? [];
 
-  it("lists admin, account, auth, bookings and gmsdash in NONCE_APPS", () => {
+  it("lists admin, account, auth, bookings, gaa-admin, gmsdash and hr in NONCE_APPS", () => {
     expect([...NONCE_APPS].sort()).toEqual([
       "account",
       "admin",
       "auth",
       "bookings",
+      "gaa-admin",
       "gmsdash",
+      "hr",
     ]);
   });
 
@@ -650,6 +652,28 @@ describe("nonce apps (admin, account, auth)", () => {
       }).map((h) => h.key)
     ).toEqual(["Reporting-Endpoints"]);
   });
+
+  it.each(["gaa-admin", "hr"] as const)(
+    "%s sends a nonced Report-Only policy only, until it is enforced",
+    (app) => {
+      expect(ENFORCED_APPS.has(app)).toBe(false);
+      const headers = contentSecurityPolicyNonceHeaders({
+        app,
+        dsn: DSN,
+        isProduction: true,
+        nonce: "abc123==",
+      });
+      expect(headers.map((h) => h.key)).toEqual([
+        "Content-Security-Policy-Report-Only",
+      ]);
+      const policy = headers[0]?.value ?? "";
+      const sources = scriptSources(policy);
+      expect(sources).toContain("'nonce-abc123=='");
+      expect(sources).toContain("'strict-dynamic'");
+      expect(sources).not.toContain("'unsafe-inline'");
+      expect(policy).not.toContain("'unsafe-eval'");
+    }
+  );
 
   it("sends bookings a nonced Report-Only policy only, until it is enforced", () => {
     // Slice 4 of #2348: enforcing waits for a clean 7-day report window.
@@ -733,9 +757,9 @@ describe("nonce apps (admin, account, auth)", () => {
 
   it("sends only Report-Only, still nonced, for an app not in ENFORCED_APPS", () => {
     // The rollback path: removing admin from ENFORCED_APPS has this effect.
-    expect(ENFORCED_APPS.has("cap")).toBe(false);
+    expect(ENFORCED_APPS.has("hr")).toBe(false);
     const headers = contentSecurityPolicyNonceHeaders({
-      app: "cap",
+      app: "hr",
       isProduction: true,
       nonce: "n1",
     });
@@ -793,8 +817,8 @@ describe("scriptNonceFromHeaders", () => {
   );
 
   it("reads the Report-Only header on the rollback path", () => {
-    // cap is not enforced: its nonce headers are Report-Only only.
-    expect(scriptNonceFromHeaders(nonceHeaders("cap", "bjE="))).toBe("bjE=");
+    // hr is not enforced: its nonce headers are Report-Only only.
+    expect(scriptNonceFromHeaders(nonceHeaders("hr", "bjE="))).toBe("bjE=");
   });
 
   it("returns undefined without a policy or without a nonce", () => {
@@ -832,12 +856,38 @@ describe("the enforcing apps send an enforcing policy", () => {
       .filter((directive) => !directive.startsWith("report-"))
       .join("; ");
 
-  it("lists admin, account and auth in ENFORCED_APPS", () => {
-    expect([...ENFORCED_APPS].sort()).toEqual(["account", "admin", "auth"]);
+  it("lists the enforced apps in ENFORCED_APPS", () => {
+    expect([...ENFORCED_APPS].sort()).toEqual([
+      "account",
+      "admin",
+      "auth",
+      "cap",
+      "events",
+    ]);
   });
 
+  it.each(["cap", "events"] as const)(
+    "%s enforces its static policy and keeps Report-Only with reporting",
+    (app) => {
+      const headers = contentSecurityPolicyHeaders({
+        app,
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      });
+      const enforcing = headers.find(
+        (h) => h.key === "Content-Security-Policy"
+      );
+      expect(enforcing?.value).toBeDefined();
+      expect(enforcing?.value).not.toContain("report-");
+      expect(
+        headers.some((h) => h.key === "Content-Security-Policy-Report-Only")
+      ).toBe(true);
+    }
+  );
+
   it("enforces script-src without unsafe-inline on every enforced app", () => {
-    for (const app of ENFORCED_APPS) {
+    for (const app of [...ENFORCED_APPS].filter((a) => NONCE_APPS.has(a))) {
       const enforcing = contentSecurityPolicyNonceHeaders({
         app,
         isProduction: true,

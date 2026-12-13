@@ -13,6 +13,15 @@ vi.mock("@/lib/modern-auth", () => ({
   modernCookieOptions: {},
 }));
 
+vi.mock("@/lib/terms-versions", () => ({
+  currentTermsVersions: vi.fn().mockResolvedValue({
+    privacy_version: "2031-02-03",
+    terms_version: "2031-01-02",
+  }),
+}));
+
+import { googleStart } from "@/lib/modern-auth";
+import { currentTermsVersions } from "@/lib/terms-versions";
 import { GET } from "./route";
 
 afterEach(() => vi.clearAllMocks());
@@ -42,4 +51,25 @@ it("drops an off-site return address", async () => {
     expect.anything()
   );
   expect(jar.delete).toHaveBeenCalledWith("google_return");
+});
+
+it("sends the versions the API reports with the start, not any of its own", async () => {
+  await GET(new NextRequest("https://auth.barrels.gd/google/start"));
+  expect(googleStart).toHaveBeenCalledWith(
+    expect.objectContaining({
+      privacy_version: "2031-02-03",
+      terms_version: "2031-01-02",
+    })
+  );
+});
+
+it("still starts Google sign-in, with no versions, when the API cannot give them", async () => {
+  vi.mocked(currentTermsVersions).mockResolvedValueOnce({});
+  const response = await GET(
+    new NextRequest("https://auth.barrels.gd/google/start")
+  );
+  expect(response.status).toBe(307);
+  expect(googleStart).toHaveBeenCalledWith({
+    browser_binding: expect.any(String),
+  });
 });

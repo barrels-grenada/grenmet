@@ -168,6 +168,9 @@ async def add(
         existing.invited_by_user_id = actor.id
         membership = existing
         await session.flush()
+        await grants.ensure_default_grants(
+            session, organisation_id=organisation_id, membership_id=membership.id
+        )
     await _cancel_pending_invitations(session, organisation_id, user)
     await _record(
         session,

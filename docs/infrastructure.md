@@ -132,6 +132,8 @@ Implemented backup behavior:
 - Keeps the local `.dump.age` files for `BACKUP_RETENTION_DAYS=30`.
 - Restore: download the `.age` object, decrypt it with the owner-held key (`age -d -i <key file> -o <name>.dump <name>.dump.age`) and restore as described in [the restore runbook](operations/restore-drill.md#encrypted-backups). Objects written before 2026-12-10 are plain `.dump` files until the 30-day lifecycle rule expires them.
 
+**Open gap (#3486 follow-up):** Elasticsearch snapshots and MinIO object copies in the weather backup are not age-encrypted yet. They hold weather data, not credentials. Follow-up issue text is in the #3675 hand-off.
+
 ### Hosts that need `age` (#2356)
 
 Every host that runs a backup needs the `age` binary, because each backup stops before any dump when it is missing and never uploads plaintext:
@@ -141,6 +143,8 @@ Every host that runs a backup needs the `age` binary, because each backup stops 
 | Production core runner (`self-hosted, production`) | `backup-database.yml` (daily), pre-deploy `backup-core.py` |
 | Staging core runner | `backup-core.py` before a staging deploy and the staging monitoring backups |
 | Both weather droplets (staging and production) | `weather-backup.py`, run by `scripts/production/weather.py` before every weather deploy |
+| Hosts that run object backups (`core.sh backup`, or the `grenmet-files-backup@objects` timer) | `backup-files.py` (objects) |
+| The Sutron edge host | `backup-files.py` (Sutron SQLite and handoff files, `grenmet-files-backup@sutron` timer): needs `age` too, or its backup stops |
 
 On each host, once, as a sudo user (Ubuntu package, no unpinned download), then check it:
 
@@ -166,7 +170,7 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 | Daily dump files on the runner | 30 days (`BACKUP_RETENTION_DAYS`) in `/var/backups/grenmet` | None | Same |
 | Core backup sets (`backup-core.py`) | `production/core/<batch>/` with a `success.json` per set. The script refuses to run unless an enabled 30-day expiration rule covers the prefix, so 30 days. Runs only when started by hand (`core.sh backup`, or a manual monitoring-maintenance dispatch) | `staging/core/<batch>/`, 30 days, enforced the same way. Daily at 02:17 UTC by monitoring-maintenance, only once `MONITORING_MAINTENANCE_ENABLED=true` in `staging-backup` | Replaced by base backups |
 | Core set files on the host | 30 days under `/var/backups/grenmet/production/` | 30 days under `/var/backups/grenmet/staging/` | Same |
-| Object, Sutron and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/` and `production/weather/`; each script refuses to run without a 30-day expiration rule, so 30 days. Objects and Sutron with `core.sh backup` (by hand); weather before each weather deploy | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
+| Object, Sutron and weather snapshots (`backup-files.py`, `weather-backup.py`) | `production/objects/`, `production/sutron/` and `production/weather/`; each script refuses to run without a 30-day expiration rule, so 30 days. Objects and Sutron with `core.sh backup` (by hand); weather before each weather deploy. Archives are age-encrypted before upload (#3486), see [restore drill](operations/restore-drill.md#file-sutron-and-weather-archives-3486). Gap: the weather batch's Elasticsearch snapshot and MinIO object copies are still uploaded unencrypted (weather data, no credentials); follow-up below. Old plaintext archives from before 2026-12-11 stay in the bucket until the 30-day rule expires them | Same prefixes under `staging/`, 30 days | Weekly, keep 5 weeks (media tier) |
 | Weekly full base backup (WAL-G) | Not built | Not built | Keep 5 weeks |
 | Continuous write-ahead logs | Not built | Not built | Keep from the oldest kept base backup to now |
 | Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |

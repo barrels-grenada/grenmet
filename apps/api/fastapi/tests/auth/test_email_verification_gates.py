@@ -177,7 +177,8 @@ async def test_staff_role_needs_a_verified_email(db_async: AsyncSession) -> None
             session=db_async, assignment_in=payload
         )
     except AppException as error:
-        assert not error.message.startswith(ERROR_CODE)
+        refused_by_gate = error.message.startswith(ERROR_CODE)
+        assert not refused_by_gate
         raise
     assert created.user_id == target.id
 

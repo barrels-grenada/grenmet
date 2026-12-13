@@ -1,8 +1,7 @@
 """Terminal export parser (ADR-0040, Decision 4). Pure: no database."""
 
-from datetime import datetime
-
 from src.hr.attendance.terminal_parser import parse_export
+from tests.naive_time import naive_utc
 
 
 def test_attlog_tab_separated_with_ignored_columns() -> None:
@@ -16,7 +15,7 @@ def test_attlog_tab_separated_with_ignored_columns() -> None:
     assert punch.line == 1
     assert punch.device_user_id == "1"
     # Grenada is UTC-4 with no daylight saving.
-    assert punch.punched_at == datetime(2026, 7, 6, 9, 31, 2)
+    assert punch.punched_at == naive_utc(2026, 7, 6, 9, 31, 2)
 
 
 def test_attlog_space_separated_and_minimal_columns() -> None:
@@ -24,13 +23,13 @@ def test_attlog_space_separated_and_minimal_columns() -> None:
 
     [punch] = result.punches
     assert punch.device_user_id == "42"
-    assert punch.punched_at == datetime(2026, 7, 6, 22, 0, 0)
+    assert punch.punched_at == naive_utc(2026, 7, 6, 22, 0, 0)
 
 
 def test_attlog_local_late_evening_rolls_into_next_utc_day() -> None:
     result = parse_export("7\t2026-07-06 23:30:00\n")
 
-    assert result.punches[0].punched_at == datetime(2026, 7, 7, 3, 30, 0)
+    assert result.punches[0].punched_at == naive_utc(2026, 7, 7, 3, 30, 0)
 
 
 def test_bad_attlog_lines_are_reported_and_do_not_stop_the_file() -> None:
@@ -58,8 +57,8 @@ def test_csv_with_header_parses_iso_separator_and_space() -> None:
     assert result.format == "CSV"
     assert result.errors == []
     assert [(p.device_user_id, p.punched_at) for p in result.punches] == [
-        ("12", datetime(2026, 7, 6, 9, 31, 2)),
-        ("13", datetime(2026, 7, 6, 9, 32, 0)),
+        ("12", naive_utc(2026, 7, 6, 9, 31, 2)),
+        ("13", naive_utc(2026, 7, 6, 9, 32, 0)),
     ]
 
 

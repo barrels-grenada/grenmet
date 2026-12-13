@@ -3,11 +3,16 @@
 // time are loaded here (totp, accounts, data, storage-state).
 import assert from "node:assert/strict";
 import { mkdtemp, readdir } from "node:fs/promises";
+import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { accountForWorker, accountPool } from "../../tests/kit/accounts.ts";
 import { createDataFactory, newRunId } from "../../tests/kit/data.ts";
+import {
+  hasJourneyMarker,
+  requireJourneyStack,
+} from "../../tests/kit/journey-guard.ts";
 import {
   createMailbox,
   extractCode,
@@ -18,6 +23,8 @@ import {
   sessionStorageState,
 } from "../../tests/kit/storage-state.ts";
 import { claimTotp, totpCode } from "../../tests/kit/totp.ts";
+
+register(new URL("../../tests/kit/extensionless-hook.mjs", import.meta.url));
 
 const NOT_BASE32 = /not base32/u;
 const FIVE_BITS = /.{1,5}/gu;
@@ -302,4 +309,125 @@ test("the mailbox falls back to the body, waits for mail and refuses a remote ca
     () => createMailbox("https://mail.example.com"),
     NOT_LOCAL_MAIL
   );
+});
+
+// The journey guard (tests/kit/journey-guard.ts): a sign-in or an emailed-code
+// request is allowed only on the browser-journeys stack, so a developer's own API
+// never receives a credential from a journey.
+const JOURNEY_TITLE = "<title>Barrels Grenada (browser journeys)</title>";
+const PLAIN_TITLE = "<title>Barrels Grenada</title>";
+const API_PATH = /\/api\/v1/u;
+const NOT_JOURNEY_API = /is not the browser-journeys API/u;
+
+function scalarPage(html, { ok = true } = {}) {
+  const calls = [];
+  const fetchImpl = (url) => {
+    calls.push(String(url));
+    return Promise.resolve(new Response(html, { status: ok ? 200 : 503 }));
+  };
+  return { calls, fetchImpl };
+}
+
+test("requireJourneyStack resolves on the journey stack and reads its /scalar page", async () => {
+  const { calls, fetchImpl } = scalarPage(`<html>${JOURNEY_TITLE}</html>`);
+  await requireJourneyStack("http://127.0.0.1:8000/api/v1", fetchImpl);
+  assert.deepEqual(calls, ["http://127.0.0.1:8000/scalar"]);
+});
+
+test("requireJourneyStack refuses a developer API before anything else is sent", async () => {
+  const { fetchImpl } = scalarPage(`<html>${PLAIN_TITLE}</html>`);
+  await assert.rejects(
+    requireJourneyStack("http://127.0.0.1:8000/api/v1", fetchImpl),
+    (error) =>
+      error.message.startsWith("Refusing to sign in: http://127.0.0.1:8000 ") &&
+      error.message.includes("is not the browser-journeys API") &&
+      !API_PATH.test(error.message)
+  );
+});
+
+test("requireJourneyStack refuses an unreachable API and a failed reference page", async () => {
+  const unreachable = () => Promise.reject(new TypeError("fetch failed"));
+  await assert.rejects(
+    requireJourneyStack("http://127.0.0.1:8000/api/v1", unreachable),
+    NOT_JOURNEY_API
+  );
+  const { fetchImpl } = scalarPage(`<html>${JOURNEY_TITLE}</html>`, {
+    ok: false,
+  });
+  await assert.rejects(
+    requireJourneyStack("http://127.0.0.1:8000/api/v1", fetchImpl),
+    NOT_JOURNEY_API
+  );
+});
+
+test("the marker counts only in the title, not in the page body", async () => {
+  const { fetchImpl } = scalarPage(
+    "<html><body>(browser journeys)</body></html>"
+  );
+  assert.equal(
+    await hasJourneyMarker("http://127.0.0.1:8000/api/v1", fetchImpl),
+    false
+  );
+});
+
+// signInViaApi (tests/kit/session.ts) must refuse before it sends any credential:
+// the fake API records every call, and a refusal leaves only the marker read.
+const SIGN_IN_API = "http://127.0.0.1:8000/api/v1";
+const SCALAR = "http://127.0.0.1:8000/scalar";
+const ACCOUNT = { email: "tester@example.com", password: "not-a-real-secret" };
+const REFUSED = /Refusing to sign in/u;
+
+function fakeApi({ title, unreachable = false }) {
+  const calls = [];
+  const fetchImpl = (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? "GET" });
+    if (unreachable) {
+      return Promise.reject(new TypeError("fetch failed"));
+    }
+    if (String(url) === SCALAR) {
+      return Promise.resolve(
+        new Response(`<html>${title}</html>`, { status: 200 })
+      );
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          session_token: "session-token",
+          session_expires_at: "2027-01-01T00:00:00Z",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )
+    );
+  };
+  return { calls, fetchImpl };
+}
+
+test("signInViaApi refuses a developer API and sends no credential", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const { calls, fetchImpl } = fakeApi({ title: PLAIN_TITLE });
+  await assert.rejects(signInViaApi(SIGN_IN_API, ACCOUNT, fetchImpl), REFUSED);
+  assert.deepEqual(calls, [{ url: SCALAR, method: "GET" }]);
+});
+
+test("signInViaApi refuses an unreachable API and sends no credential", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const { calls, fetchImpl } = fakeApi({ title: "", unreachable: true });
+  await assert.rejects(signInViaApi(SIGN_IN_API, ACCOUNT, fetchImpl), REFUSED);
+  assert.equal(
+    calls.some((call) => call.method === "POST"),
+    false
+  );
+});
+
+test("signInViaApi signs in on the journey stack after the marker check", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const { calls, fetchImpl } = fakeApi({ title: JOURNEY_TITLE });
+  const session = await signInViaApi(SIGN_IN_API, ACCOUNT, fetchImpl);
+  assert.equal(session.sessionToken, "session-token");
+  assert.deepEqual(
+    calls.map((call) => call.method),
+    ["GET", "POST"]
+  );
+  assert.equal(calls[0].url, SCALAR);
+  assert.equal(calls[1].url, `${SIGN_IN_API}/auth/sessions`);
 });

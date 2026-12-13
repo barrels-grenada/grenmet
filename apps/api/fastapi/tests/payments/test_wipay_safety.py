@@ -146,7 +146,8 @@ async def test_a_new_environment_clears_the_approval_and_a_new_secret_resets_bot
     )
     assert live.status_code == 200, live.text
     row = await _row(db_async, org.id)
-    assert row.live_approved_at is None and row.sandbox_verified_at is not None
+    assert row.live_approved_at is None
+    assert row.sandbox_verified_at is not None
 
     # live -> sandbox -> live again needs a new approval.
     back = await async_client.put(
@@ -173,7 +174,8 @@ async def test_a_new_environment_clears_the_approval_and_a_new_secret_resets_bot
         },
     )
     row = await _row(db_async, org.id)
-    assert row.live_approved_at is None and row.sandbox_verified_at is None
+    assert row.live_approved_at is None
+    assert row.sandbox_verified_at is None
 
 
 # --- C: webhook limits -----------------------------------------------------------------

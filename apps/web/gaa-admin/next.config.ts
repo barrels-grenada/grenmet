@@ -19,8 +19,9 @@ const nextConfig: NextConfig = {
   }),
   // HSTS, nosniff, X-Frame-Options and Referrer-Policy: Traefik sends them on
   // Docker, a Worker has no Traefik (#3366); static files get them from
-  // public/_headers. CSP is Report-Only until a clean report window
-  // (docs/security.md); outside production its helper returns none.
+  // public/_headers. The CSP is set per request by src/proxy.ts (nonce,
+  // Report-Only until a clean report window, docs/security.md); this rule keeps
+  // only the Reporting-Endpoints header.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "gaa-admin",

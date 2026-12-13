@@ -1,0 +1,323 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { AGE_STUB } from "./age-stub.mjs";
+
+// #3486: file and weather archives are age-encrypted before upload, like the database dumps.
+const ROOT = new URL("../../", import.meta.url).pathname;
+const hasAge =
+  spawnSync("age", ["--version"]).status === 0 &&
+  spawnSync("age-keygen", ["--version"]).status === 0;
+const AGE_HEADER = "age-encryption.org/v1\n";
+const SECRET = "wipay-test-credential-01";
+const INSTALL_HINT = /apt-get install -y age/u;
+const PLAINTEXT_UNLINK =
+  /\(root \/ f"\{name\}\.tar\.gz"\)\.unlink\(missing_ok=True\)/u;
+const PUBLIC_KEY = /Public key: (age1\S+)/u;
+
+const FAKE_AWS = `#!/bin/bash
+if [[ "$1" == s3api && "$2" == get-bucket-lifecycle-configuration ]]; then
+  echo '{"Rules":[{"Status":"Enabled","Expiration":{"Days":30},"Filter":{"Prefix":""}}]}'
+elif [[ "$1" == s3 && "$2" == cp ]]; then
+  mkdir -p "$BUCKET/$(dirname "\${4#s3://*/}")"; cp "$3" "$BUCKET/\${4#s3://*/}"
+elif [[ "$1" == s3api && "$2" == head-object ]]; then
+  key=$(printf '%s\\n' "$@" | grep -A1 -x -- --key | tail -1)
+  echo "{\\"ContentLength\\": $(stat -c %s "$BUCKET/$key")}"
+fi
+`;
+
+const PYTHON = `
+import importlib.util, json, os, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("files", "scripts/production/backup-files.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module.age_backup.RECIPIENTS = Path(os.environ["RECIPIENTS"])
+try:
+    module.backup(json.loads(os.environ["CONFIG"]))
+except module.age_backup.AgeError as error:
+    print(error, file=sys.stderr)
+    sys.exit(1)
+`;
+
+const walk = (dir, prefix = "") =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? walk(join(dir, entry.name), `${prefix}${entry.name}/`)
+      : [`${prefix}${entry.name}`]
+  );
+
+function sutronRun({ ageOnPath, real }) {
+  const work = mkdtempSync(join(tmpdir(), "files-backup-"));
+  try {
+    const bin = join(work, "bin");
+    const bucket = join(work, "bucket");
+    mkdirSync(bin);
+    mkdirSync(bucket);
+    writeFileSync(join(bin, "aws"), FAKE_AWS, { mode: 0o755 });
+    for (const tool of [
+      "bash",
+      "env",
+      "cat",
+      "mkdir",
+      "cp",
+      "stat",
+      "grep",
+      "tail",
+      "dirname",
+      "printf",
+      "head",
+      "chmod",
+      "mv",
+      "rm",
+      "python3",
+    ]) {
+      for (const dir of ["/usr/bin", "/bin"]) {
+        if (existsSync(join(dir, tool)) && !existsSync(join(bin, tool))) {
+          symlinkSync(join(dir, tool), join(bin, tool));
+        }
+      }
+    }
+    const identity = join(work, "identity.txt");
+    let recipient = "age1stubrecipient";
+    if (ageOnPath && real) {
+      for (const tool of ["age", "age-keygen"]) {
+        symlinkSync(
+          spawnSync("which", [tool]).stdout.toString().trim(),
+          join(bin, tool)
+        );
+      }
+      const keygen = spawnSync("age-keygen", ["-o", identity], {
+        encoding: "utf8",
+      });
+      recipient = PUBLIC_KEY.exec(keygen.stderr)[1];
+    } else if (ageOnPath) {
+      writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o700 });
+      writeFileSync(identity, "stub-identity\n");
+    }
+    const recipients = join(work, "recipients.txt");
+    writeFileSync(recipients, `${recipient}\n`);
+    const handoff = join(work, "handoff");
+    mkdirSync(handoff);
+    writeFileSync(join(handoff, "obs.csv"), `${SECRET},1\n`);
+    const sqlite = join(work, "live.sqlite");
+    spawnSync("python3", [
+      "-c",
+      `import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute("create table t(v text)"); c.execute("insert into t values('${SECRET}')"); c.commit()`,
+      sqlite,
+    ]);
+    const config = {
+      environment: "staging",
+      kind: "sutron",
+      sqlite,
+      handoff_directory: handoff,
+    };
+    const run = spawnSync(join(bin, "python3"), ["-I", "-c", PYTHON], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env: {
+        PATH: bin,
+        BUCKET: bucket,
+        RECIPIENTS: recipients,
+        CONFIG: JSON.stringify(config),
+        DO_SPACES_BUCKET: "b",
+        DO_SPACES_ENDPOINT: "https://example.test",
+      },
+    });
+    const keys = walk(bucket);
+    const bodies = Object.fromEntries(
+      keys.map((key) => [key, readFileSync(join(bucket, key))])
+    );
+    let decrypted = null;
+    if (ageOnPath && real) {
+      const archive = keys.find((key) => key.endsWith("archive.sqlite.age"));
+      if (archive) {
+        const out = join(work, "restored.sqlite");
+        const dec = spawnSync(
+          join(bin, "age"),
+          ["-d", "-i", identity, "-o", out, join(bucket, archive)],
+          { encoding: "utf8" }
+        );
+        decrypted = { status: dec.status, body: readFileSync(out) };
+      }
+    }
+    return { run, keys, bodies, decrypted };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+test("sutron backup uploads only age objects, never plaintext", () => {
+  const { run, keys, bodies } = sutronRun({ ageOnPath: true, real: hasAge });
+  assert.equal(run.status, 0, run.stderr);
+  const archives = keys.filter((key) => !key.endsWith(".json"));
+  assert.deepEqual(archives.map((key) => key.split("/").pop()).sort(), [
+    "archive.sqlite.age",
+    "handoff.tar.gz.age",
+  ]);
+  for (const key of archives) {
+    assert.equal(
+      bodies[key].subarray(0, AGE_HEADER.length).toString(),
+      AGE_HEADER,
+      key
+    );
+  }
+  // The stand-in age used without the real binary is not a cipher.
+  if (hasAge) {
+    assert.ok(!archives.some((key) => bodies[key].includes(SECRET)));
+  }
+  const marker = JSON.parse(
+    bodies[keys.find((key) => key.endsWith("latest-success.json"))]
+  );
+  assert.ok(
+    marker.artifacts.every(
+      (item) => item.key.endsWith(".age") && item.encrypted
+    )
+  );
+});
+
+test("sutron backup stops without uploading when age is missing", () => {
+  const { run, keys } = sutronRun({ ageOnPath: false, real: false });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, INSTALL_HINT);
+  assert.deepEqual(keys, []);
+});
+
+test("restore round trip: a throwaway key decrypts the uploaded archive", {
+  skip: hasAge ? false : "age and age-keygen are not installed",
+}, () => {
+  const { run, decrypted } = sutronRun({ ageOnPath: true, real: true });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(decrypted.status, 0);
+  assert.ok(decrypted.body.includes(SECRET));
+});
+
+test("an empty source object (a Spaces folder marker) encrypts only when allowed", () => {
+  const work = mkdtempSync(join(tmpdir(), "age-empty-"));
+  try {
+    const bin = join(work, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o700 });
+    for (const tool of ["bash", "head", "tail", "grep", "cat"]) {
+      symlinkSync(`/usr/bin/${tool}`, join(bin, tool));
+    }
+    const recipients = join(work, "recipients.txt");
+    writeFileSync(recipients, "age1stubrecipient\n");
+    writeFileSync(join(work, "empty"), "");
+    const result = spawnSync(
+      "python3",
+      [
+        "-I",
+        "-c",
+        `
+import importlib.util, os
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("a", "scripts/production/age_backup.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+r, e = Path(os.environ["RECIPIENTS"]), Path(os.environ["EMPTY"])
+try:
+    m.encrypt_file(e, e.with_name("x.age"), r)
+except m.AgeError:
+    pass
+else:
+    raise AssertionError("empty dump accepted")
+out = m.encrypt_file(e, e.with_name("y.age"), r, allow_empty=True)
+assert m.is_age_file(out)
+`,
+      ],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: {
+          PATH: `${bin}:/usr/bin`,
+          RECIPIENTS: recipients,
+          EMPTY: join(work, "empty"),
+        },
+      }
+    );
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("weather backup: encryption failure still restarts stopped services", () => {
+  const source = readFileSync(
+    join(ROOT, "scripts/production/weather-backup.py"),
+    "utf8"
+  );
+  const stop = source.indexOf('"docker", "stop"');
+  const encrypt = source.indexOf("age_backup.encrypt_file(");
+  const finallyBlock = source.indexOf("finally:", encrypt + 200);
+  const restart = source.indexOf('["docker", "start"]');
+  assert.ok(stop > 0 && encrypt > stop && finallyBlock > encrypt);
+  assert.ok(restart > finallyBlock);
+  assert.ok(
+    source.lastIndexOf("try:", stop) > source.indexOf('repository = "')
+  );
+});
+
+test("weather backup encrypts every tar archive and deletes the plaintext", () => {
+  const source = readFileSync(
+    join(ROOT, "scripts/production/weather-backup.py"),
+    "utf8"
+  );
+  const tarWrite = source.indexOf('(root / f"{name}.tar.gz").open("wb")');
+  const encrypt = source.indexOf(
+    'encrypt_file(root / f"{name}.tar.gz", root / f"{name}.tar.gz.age")'
+  );
+  const sync = source.indexOf('"s3", "sync", str(root)');
+  assert.ok(tarWrite > 0 && encrypt > tarWrite && sync > encrypt);
+  assert.match(source, PLAINTEXT_UNLINK);
+});
+
+test("freshness check rejects a plaintext archive and a missing encrypted one", () => {
+  const result = spawnSync(
+    "python3",
+    [
+      "-I",
+      "-c",
+      `
+import datetime, importlib.util
+spec = importlib.util.spec_from_file_location("age", "scripts/production/check-backup-age.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+now = datetime.datetime.now(datetime.timezone.utc)
+def weather(names):
+    return {"environment": "production", "completed_at": now.isoformat(), "stores": sorted(m.WEATHER_STORES), "artifacts": [{"key": "production/weather/b/" + n} for n in names]}
+good = [n + ".tar.gz.age" for n in sorted(m.FILE_ARCHIVES)] + ["surface.dump.age", "minio-buckets.json"]
+m.check_marker(weather(good), "production", "weather", now)
+m.check_marker(weather(good + ["minio/bucket/export.tar.gz"]), "production", "weather", now)
+for bad in [good[:-3] + good[-2:], [n for n in good if n != "surface.dump.age"], [n.removesuffix(".age") if n.startswith("grafana") else n for n in good]]:
+    try:
+        m.check_marker(weather(bad), "production", "weather", now)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted")
+sutron = {"environment": "production", "kind": "sutron", "completed_at": now.isoformat(), "tables": ["t"], "artifacts": [{"key": "production/sutron/b/archive.sqlite.age"}, {"key": "production/sutron/b/handoff.tar.gz.age"}]}
+m.check_marker(sutron, "production", "sutron", now)
+sutron["artifacts"][0]["key"] = "production/sutron/b/archive.sqlite"
+try:
+    m.check_marker(sutron, "production", "sutron", now)
+except ValueError:
+    pass
+else:
+    raise AssertionError("plaintext sutron accepted")
+`,
+    ],
+    { cwd: ROOT, encoding: "utf8" }
+  );
+  assert.equal(result.status, 0, result.stderr);
+});

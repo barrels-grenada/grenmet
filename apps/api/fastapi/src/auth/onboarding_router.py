@@ -16,7 +16,7 @@ from src.auth.onboarding_schemas import (
     VerificationResend,
 )
 from src.auth.schemas import UserPublic
-from src.dependencies import CurrentUser, MfaAdminUser, MfaUserManager, SessionDep
+from src.dependencies import CurrentUser, MfaAdminUser, MfaSignInSetupIssuer, SessionDep
 from src.models import ApiError, Message
 from src.rate_limit import limiter
 
@@ -115,7 +115,7 @@ async def revoke(
     operation_id="authIssueSignInSetup",
     summary="Issue a one-use sign-in setup link",
     description=(
-        "Manager with `user.manage` in scope (or a superuser) and an MFA-verified session "
+        "Holder of `user.sign_in_setup.issue` in scope (or a superuser) and an MFA-verified session "
         "issues a 24-hour one-use link. The person opens it and chooses a password; the "
         "administrator never sees the password. Replaces earlier sign-in links. Never "
         "verifies email, grants roles or app access. Refused for the caller's own account, "
@@ -153,7 +153,7 @@ async def issue_sign_in_setup(
     request: Request,
     response: Response,
     session: SessionDep,
-    manager: MfaUserManager,
+    manager: MfaSignInSetupIssuer,
     user_id: uuid.UUID,
     body: SignInSetupIssue,
 ) -> ActivationLink:
@@ -169,7 +169,7 @@ async def issue_sign_in_setup(
     status_code=204,
     operation_id="authRevokeSignInSetup",
     summary="Revoke a sign-in setup link",
-    description="Manager with `user.manage` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.",
+    description="Holder of `user.sign_in_setup.issue` in scope and an MFA-verified session cancels outstanding sign-in setup links for an account.",
     responses={
         403: {
             "model": ApiError,
@@ -182,7 +182,7 @@ async def issue_sign_in_setup(
     },
 )
 async def revoke_sign_in_setup(
-    *, session: SessionDep, manager: MfaUserManager, user_id: uuid.UUID
+    *, session: SessionDep, manager: MfaSignInSetupIssuer, user_id: uuid.UUID
 ) -> None:
     await sign_in_setup.revoke(session, manager, user_id)
 

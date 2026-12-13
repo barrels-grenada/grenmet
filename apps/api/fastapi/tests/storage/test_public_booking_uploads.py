@@ -29,7 +29,7 @@ from tests.storage.test_upload_sweep import FakeStore, _upload
 def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeStore]:
     fake = FakeStore()
     monkeypatch.setattr(storage, "storage_service", fake)
-    yield fake
+    return fake
 
 
 def _public(upload_id: uuid.UUID) -> str:

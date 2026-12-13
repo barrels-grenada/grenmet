@@ -22,7 +22,7 @@ type Handler = Callable[[httpx.Request], httpx.Response]
 
 
 @pytest.fixture(autouse=True)
-def _no_mail_and_count_codes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+def mailed_codes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(app_service, "send_email", lambda **_: None)
     issued: list[str] = []
     real = app_service._issue_code
@@ -57,7 +57,7 @@ def _enable(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.asyncio
 async def test_no_secret_skips_the_check(
-    async_client, db_async, monkeypatch, _no_mail_and_count_codes
+    async_client, db_async, monkeypatch, mailed_codes
 ):
     _ = db_async
     monkeypatch.setattr(turnstile.turnstile_settings, "AUTH_TURNSTILE_SECRET_KEY", None)
@@ -67,12 +67,12 @@ async def test_no_secret_skips_the_check(
 
     assert response.status_code == 200
     assert tokens == []
-    assert _no_mail_and_count_codes == ["free@example.com"]
+    assert mailed_codes == ["free@example.com"]
 
 
 @pytest.mark.asyncio
 async def test_global_form_switch_does_not_turn_on_the_sign_in_check(
-    async_client, db_async, monkeypatch, _no_mail_and_count_codes
+    async_client, db_async, monkeypatch, mailed_codes
 ):
     """The contact-form switch stays separate: sign-in needs its own secret."""
     _ = db_async
@@ -83,13 +83,13 @@ async def test_global_form_switch_does_not_turn_on_the_sign_in_check(
     response = await async_client.post(START, json={"email": "forms@example.com"})
 
     assert response.status_code == 200
-    assert _no_mail_and_count_codes == ["forms@example.com"]
+    assert mailed_codes == ["forms@example.com"]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("body_extra", [{}, {"turnstile_token": ""}])
 async def test_secret_set_refuses_a_missing_token(
-    async_client, db_async, monkeypatch, _no_mail_and_count_codes, body_extra
+    async_client, db_async, monkeypatch, mailed_codes, body_extra
 ):
     _ = db_async
     _enable(monkeypatch)
@@ -102,12 +102,12 @@ async def test_secret_set_refuses_a_missing_token(
     assert response.status_code == 400
     assert response.json()["detail"] == "Verification failed"
     assert tokens == []
-    assert _no_mail_and_count_codes == []
+    assert mailed_codes == []
 
 
 @pytest.mark.asyncio
 async def test_secret_set_refuses_a_rejected_token_generically(
-    async_client, db_async, monkeypatch, _no_mail_and_count_codes
+    async_client, db_async, monkeypatch, mailed_codes
 ):
     """Known and unknown addresses get the same refusal: nothing is revealed."""
     _ = db_async
@@ -124,12 +124,12 @@ async def test_secret_set_refuses_a_rejected_token_generically(
     assert [reply.status_code for reply in replies] == [400, 400]
     assert replies[0].json() == replies[1].json()
     assert tokens == ["forged", "forged"]
-    assert _no_mail_and_count_codes == []
+    assert mailed_codes == []
 
 
 @pytest.mark.asyncio
 async def test_secret_set_accepts_a_valid_token(
-    async_client, db_async, monkeypatch, _no_mail_and_count_codes
+    async_client, db_async, monkeypatch, mailed_codes
 ):
     _ = db_async
     _enable(monkeypatch)
@@ -141,12 +141,12 @@ async def test_secret_set_accepts_a_valid_token(
 
     assert response.status_code == 200
     assert tokens == ["good"]
-    assert _no_mail_and_count_codes == ["human@example.com"]
+    assert mailed_codes == ["human@example.com"]
 
 
 @pytest.mark.asyncio
 async def test_secret_set_closes_the_retired_signup_route(
-    async_client, db_async, monkeypatch, _no_mail_and_count_codes
+    async_client, db_async, monkeypatch, mailed_codes
 ):
     """The retired sign-up also sends a code and cannot carry a token."""
     _ = db_async
@@ -165,13 +165,12 @@ async def test_secret_set_closes_the_retired_signup_route(
     )
 
     assert response.status_code == 400
-    assert _no_mail_and_count_codes == []
+    assert mailed_codes == []
 
 
 @pytest.mark.asyncio
-async def test_app_scoped_start_is_not_affected(
-    async_client, db_async, monkeypatch, _no_mail_and_count_codes
-):
+@pytest.mark.usefixtures("mailed_codes")
+async def test_app_scoped_start_is_not_affected(async_client, db_async, monkeypatch):
     """Per-app sign-in (Events) keeps its own flow; the check is the account's."""
     _ = db_async
     _enable(monkeypatch)

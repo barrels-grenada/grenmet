@@ -50,6 +50,7 @@ from tests.bookings.test_public_bookings import (
 )
 from tests.email_payload import payload_html
 from tests.factories import make_user
+from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for
 
 GRENADA = zone("America/Grenada")
@@ -613,7 +614,7 @@ async def test_the_leave_link_closes_the_entry_and_only_that_link(
         entry_id,
         expires,
         purpose=PURPOSE_WAITLIST_LEAVE,
-        valid_until=datetime(2020, 1, 1),
+        valid_until=naive_utc(2020, 1, 1),
     )
     assert (
         await async_client.post(f"{API}/public/waitlist/{expired}/leave")
@@ -667,7 +668,7 @@ async def test_a_closed_entry_is_kept_for_thirty_days(
     await _waitlist_on(async_client, studio)
     await _join(db_async, async_client, studio, _email("recent"))
     (entry,) = await _entries(db_async, studio)
-    closed = datetime(2026, 12, 1, 12, 0)
+    closed = naive_utc(2026, 12, 1, 12, 0)
     await db_async.execute(
         update(WaitlistEntry)
         .where(WaitlistEntry.id == entry.id)
@@ -820,16 +821,16 @@ async def test_an_unreachable_cloudflare_does_not_let_a_signed_in_payer_skip_the
 def test_a_closed_entry_does_not_reopen() -> None:
     entry = WaitlistEntry(status=WaitlistStatus.LEFT.value)
     with pytest.raises(WaitlistMoveError):
-        move_entry(entry, WaitlistStatus.ACTIVE, now=datetime(2026, 12, 1))
+        move_entry(entry, WaitlistStatus.ACTIVE, now=naive_utc(2026, 12, 1))
     with pytest.raises(WaitlistMoveError):
-        move_entry(entry, WaitlistStatus.REMOVED, now=datetime(2026, 12, 1))
+        move_entry(entry, WaitlistStatus.REMOVED, now=naive_utc(2026, 12, 1))
     assert entry.status == WaitlistStatus.LEFT.value
 
 
 def test_the_notice_span_counts_from_today_not_from_the_range_start() -> None:
     tz = zone("America/Grenada")
-    starts = datetime(2020, 1, 1, 12, 0)
-    ends = datetime(2030, 1, 1, 12, 0)
+    starts = naive_utc(2020, 1, 1, 12, 0)
+    ends = naive_utc(2030, 1, 1, 12, 0)
     today = date(2026, 12, 1)
     assert waitlist._span(starts, ends, tz, today) == (today, date(2030, 1, 1))
     assert waitlist._span(starts, starts, tz, today) is None
@@ -1130,9 +1131,13 @@ async def test_a_switch_off_waits_for_the_notices_it_races(
     assert await waitlist.notify_opened(db_async, message) == 1
     async with async_session_factory() as other:
         await other.execute(text("SET lock_timeout = '300ms'"))
-        with pytest.raises(DBAPIError):
+
+        async def disable_and_commit() -> None:
             await waitlist.set_enabled(other, studio.org_id, False)
             await other.commit()
+
+        with pytest.raises(DBAPIError):
+            await disable_and_commit()
     await db_async.rollback()
 
 
@@ -1212,7 +1217,7 @@ async def test_a_removal_of_a_range_ending_in_year_9999_stops_at_the_horizon(
         studio.org_id,
         provider_id=uuid.UUID(studio.provider_ids[0]),
         starts_at=utc_now() + timedelta(hours=1),
-        ends_at=datetime(9999, 12, 31, 23, 0),
+        ends_at=naive_utc(9999, 12, 31, 23, 0),
         service_id=None,
         event_key=f"forever-{uuid.uuid4()}",
     )

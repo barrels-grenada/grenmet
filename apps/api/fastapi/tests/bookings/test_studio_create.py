@@ -287,7 +287,8 @@ async def test_an_email_links_the_contact_without_recording_consent(
     walk_in_contact = await db_async.get(Contact, walk_in_customer.contact_id)
     assert walk_in_contact is not None
     # No address, so nothing to match on: its own contact, never merged by name.
-    assert walk_in_contact.email is None and walk_in_contact.email_hash is None
+    assert walk_in_contact.email is None
+    assert walk_in_contact.email_hash is None
     assert walk_in_contact.id != emailed_contact_id
 
 

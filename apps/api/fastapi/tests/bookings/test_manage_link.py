@@ -3,17 +3,18 @@
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from pydantic import SecretStr
 
 from src.auth.config import auth_settings
 from src.bookings import email_code, manage_link
+from tests.naive_time import naive_utc
 
 BOOKING = uuid.UUID("6f1d2c3b-4a59-4e7f-8a6b-0c1d2e3f4a5b")
 OTHER = uuid.UUID("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
-ENDS = datetime(2027, 1, 5, 14, 30)  # naive UTC, as the database holds it
+ENDS = naive_utc(2027, 1, 5, 14, 30)  # naive UTC, as the database holds it
 GRACE_DAYS = timedelta(days=7)
 
 

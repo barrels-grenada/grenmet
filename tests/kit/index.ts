@@ -24,3 +24,8 @@ export {
   sessionStorageState,
 } from "./storage-state";
 export { claimTotp, freshTotp, totpCode } from "./totp";
+export {
+  addVirtualAuthenticator,
+  type VirtualAuthenticator,
+  type VirtualAuthenticatorOptions,
+} from "./virtual-authenticator";

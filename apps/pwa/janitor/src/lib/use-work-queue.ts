@@ -6,6 +6,7 @@ import { useEffect, useMemo } from "react";
 import type { JanitorSession } from "@/lib/session";
 import {
   clearQueuedWork,
+  purgeExpiredWork,
   type WorkPayload,
   workSender,
   workStore,
@@ -31,6 +32,11 @@ export function useWorkQueue(
       store: workStore(personId),
     });
   }, [session, personId]);
+
+  // Old waiting work of anyone is dropped when the app starts.
+  useEffect(() => {
+    purgeExpiredWork(new Date());
+  }, []);
 
   // Another person's waiting work, left on the phone, is wiped when this one signs in.
   useEffect(() => {

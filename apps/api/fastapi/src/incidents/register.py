@@ -3,11 +3,19 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
+
+PUBLISHER = "incidents"
+OPENED = f"{PUBLISHER}.incident_opened"
+CLOSED = f"{PUBLISHER}.incident_closed"
+EVENTS = tuple(
+    EventDef(name, "src.incidents.events:IncidentEvent") for name in (OPENED, CLOSED)
+)
 
 DOMAIN = Domain(
     name="incidents",
     mounts=(Mount("incidents.org", "src.incidents.router:router"),),
+    events=EVENTS,
     schemas=("incidents",),
     model_modules=("src.incidents.models",),
     registrations=(

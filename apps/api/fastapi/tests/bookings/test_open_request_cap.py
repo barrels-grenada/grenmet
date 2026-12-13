@@ -302,7 +302,8 @@ async def test_a_refused_request_leaves_the_contact_exactly_as_it_was(
         after.user_id,
         after.updated_at,
     ) == was
-    assert after.name is None and after.phone is None
+    assert after.name is None
+    assert after.phone is None
     assert await _consents_for(db_async, after.id) == consents_before
 
 

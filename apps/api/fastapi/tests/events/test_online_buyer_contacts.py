@@ -110,7 +110,8 @@ async def test_a_paid_claim_links_the_buyer_while_the_order_is_pending(
     contact_id = await _contact_of(events_db, response.json()["id"])
     assert contact_id is not None
     contact = await db_async.get(Contact, contact_id)
-    assert contact is not None and contact.user_id == buyer.id
+    assert contact is not None
+    assert contact.user_id == buyer.id
 
 
 @pytest.mark.asyncio
@@ -122,7 +123,8 @@ async def test_the_same_account_reuses_its_contact(
     buyer = await make_verified_user(db_async)
     first = await claim(buyer, shop, 1, key=_idem("repeat"))
     second = await claim(buyer, shop, 1, key=_idem("repeat"))
-    assert first.status_code == 201 and second.status_code == 201
+    assert first.status_code == 201
+    assert second.status_code == 201
 
     assert await _contact_of(events_db, first.json()["id"]) == await _contact_of(
         events_db, second.json()["id"]
@@ -171,7 +173,8 @@ async def test_a_legacy_organiser_claim_gets_no_contact(
     assert await _contact_of(events_db, response.json()["id"]) is None
     async with events_db() as events:
         organiser = await events.scalar(select(Organiser))
-        assert organiser is not None and organiser.organisation_id is None
+        assert organiser is not None
+        assert organiser.organisation_id is None
 
 
 @pytest.mark.asyncio
@@ -193,12 +196,14 @@ async def test_erasing_an_online_buyer_contact_keeps_the_order_clean(
     await db_async.commit()
 
     await db_async.refresh(contact)
-    assert contact.email is None and contact.erased_at is not None
+    assert contact.email is None
+    assert contact.erased_at is not None
     assert contact.user_id is None
     async with events_db() as events:
         row = await events.get(Order, uuid.UUID(response.json()["id"]))
         assert row is not None
-        assert row.buyer_name is None and row.buyer_phone is None
+        assert row.buyer_name is None
+        assert row.buyer_phone is None
         assert row.contact_id == contact_id
 
 
@@ -236,11 +241,13 @@ async def test_the_same_email_in_two_organisations_makes_two_contacts(
 
     order_a = await claim(buyer, shop_a, 1, key=_idem("two-orgs"))
     order_b = await claim(buyer, shop_b, 1, key=_idem("two-orgs"))
-    assert order_a.status_code == 201 and order_b.status_code == 201
+    assert order_a.status_code == 201
+    assert order_b.status_code == 201
 
     contact_a = await _contact_of(events_db, order_a.json()["id"])
     contact_b = await _contact_of(events_db, order_b.json()["id"])
-    assert contact_a is not None and contact_b is not None
+    assert contact_a is not None
+    assert contact_b is not None
     assert contact_a != contact_b
     assert len(await _contacts_of(db_async, shop_a.organisation_id)) == 1
     assert len(await _contacts_of(db_async, shop_b.organisation_id)) == 1
@@ -258,7 +265,8 @@ async def test_a_replayed_claim_creates_no_second_contact(
     first = await claim(buyer, shop, 1, key=same)
     replay = await claim(buyer, shop, 1, key=same)
 
-    assert first.status_code == 201 and replay.status_code == 201
+    assert first.status_code == 201
+    assert replay.status_code == 201
     assert replay.json()["id"] == first.json()["id"]
     assert len(await _contacts_of(db_async, shop.organisation_id)) == 1
 

@@ -8,7 +8,8 @@
 # `prepare` runs the same prestart script the API container runs (migrations,
 # the sign-in catalogue, the first superuser) and then the Babydoll bookings
 # seed, the two HR accounts (scripts/seed_e2e_hr.py), the CAP approval policy
-# (scripts/seed_e2e_cap.py) and the eRegister register database
+# (scripts/seed_e2e_cap.py), the journey account name and the Janitor cleaner
+# (scripts/seed_e2e_account.py, scripts/seed_e2e_janitor.py) and the eRegister register database
 # (scripts/e2e_wis2.py), so the journeys use the repository's own seed data and
 # nothing else.
 # Values already in the environment win. The defaults are placeholders for a
@@ -82,7 +83,12 @@ fi
 EREGISTER_DATABASE_URL="$register_default"
 WIS2BOX_INCOMING_DIR="$drop_default"
 EREGISTER_DB_NAME=barrels_e2e_eregister
-export EREGISTER_DATABASE_URL WIS2BOX_INCOMING_DIR EREGISTER_DB_NAME
+# The Janitor Today journey's own janitorial database (apps/pwa/janitor), made by
+# scripts/seed_e2e_janitor.py create-database and migrated by prestart. Fixed to the
+# throwaway name: an inherited URL is replaced, never used.
+JANITORIAL_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_SERVER}:${POSTGRES_PORT}/barrels_e2e_janitorial"
+JANITORIAL_DB_NAME=barrels_e2e_janitorial
+export EREGISTER_DATABASE_URL WIS2BOX_INCOMING_DIR EREGISTER_DB_NAME JANITORIAL_DATABASE_URL JANITORIAL_DB_NAME
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
   REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST SMTP_PORT SMTP_TLS ACCOUNT_SSO_CLIENT_SECRET ACCOUNT_APP_URL \
@@ -143,6 +149,7 @@ case "${1:-}" in
   prepare)
     # The register database must exist before prestart migrates it.
     "${run[@]}" python scripts/e2e_wis2.py create-database
+    "${run[@]}" python scripts/seed_e2e_janitor.py create-database
     "${run[@]}" bash scripts/prestart.sh
     "${run[@]}" python -m src.bookings.seed
     # The gate scanner journey's event, ticket and pairing (#3073).
@@ -151,6 +158,12 @@ case "${1:-}" in
     "${run[@]}" python scripts/seed_e2e_hr.py
     # The CAP approval policy the warning desk needs (apps/web/gaa-admin/e2e).
     "${run[@]}" python scripts/seed_e2e_cap.py
+    # The journey account's real name (tests/journeys/account).
+    "${run[@]}" python scripts/seed_e2e_account.py
+    # The cleaner, contractor organisation and today's shift (tests/journeys/janitor).
+    "${run[@]}" python scripts/seed_e2e_janitor.py
+    # The passkey flags (local only) of the passkey journey (apps/web/auth/e2e).
+    "${run[@]}" python scripts/seed_e2e_passkeys.py
     ;;
   reset-wis2)
     # Empties the register's observations and the send log (the eRegister journey).

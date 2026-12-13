@@ -22,9 +22,11 @@ Port **3009**. Package: `@barrelsgd/web-events`. Design lane:
   Pure helpers (date windows, filter parsing) stay in `src/data/discovery.ts`.
   Never hand-write API types; use `@barrelsgd/api-client` and `lib/api.ts`
   (`apiOptions` gives a per-request client carrying the member's token).
-- Sign-in is app-scoped (ADR-0016): email code via `/auth/email-code/*` route
-  handlers, host-only `events_session` cookie, no shared domain or SSO with
-  other apps. `lib/session.ts` `getSession()` exchanges it for an Events token;
+- Sign-in is the one front door (ADR-0017, ADR-0086): `/sign-in` and
+  `/auth/start` send people to auth.barrels.gd and `/auth/callback` redeems the
+  handoff with the client secret; Events has no sign-in form or email-code route
+  of its own. The session is app-scoped (ADR-0016): host-only `events_session`
+  cookie, no shared domain. `lib/session.ts` `getSession()` exchanges it for an Events token;
   `data/viewer.ts` gives `getViewer()` (guest stand-in when signed out; cached per request, so the console shell and the page share one read) and
   `requireViewer(returnTo)` for member pages.
 - Client components run writes through `useMemberAction`; visitors are sent to

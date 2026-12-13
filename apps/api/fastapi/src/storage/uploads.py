@@ -35,6 +35,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
 from src.auth import apps as auth_apps
 from src.database import async_session_factory
 from src.exceptions import AppException, NotFoundError
@@ -424,8 +425,19 @@ async def private_read_url(
     return row
 
 
+# Purposes a domain may sign a link for through `authorised_private_link` (#3727). A new
+# caller adds its purpose here on purpose, so a purpose cannot be signed by accident.
+AUTHORISED_LINK_PURPOSES = frozenset({"janitorial-photo"})
+
+
 async def authorised_private_link(
-    file_id: uuid.UUID, *, organisation_id: str, purpose: str
+    file_id: uuid.UUID,
+    *,
+    organisation_id: str,
+    purpose: str,
+    session: AsyncSession,
+    actor_id: uuid.UUID,
+    subject: str,
 ) -> str:
     """Presigned GET for a completed private file whose reader the *caller* has
     already authorised, else 404.
@@ -433,12 +445,20 @@ async def authorised_private_link(
     For a domain that decides who may see its own records' files (janitorial problem and
     visit photos: a supervisor with building access is not a member of the contractor's
     organisation). It skips the organisation-membership and ``read_key`` checks of
-    ``private_read_url`` and nothing else: the file must belong to ``organisation_id``,
-    be of ``purpose`` and be complete, and the caller must have checked access to the
-    record that holds the reference first. Never call it with a file id from a client.
+    ``private_read_url`` and nothing else: the purpose must be in
+    ``AUTHORISED_LINK_PURPOSES`` (a ``ValueError`` otherwise: a programming error, not a
+    client one), the file must belong to ``organisation_id``, be of ``purpose`` and be
+    complete, and the caller must have checked access to the record that holds the
+    reference first. Never call it with a file id from a client.
+
+    Every issued link stages one audit entry on the caller's ``session`` (who, which
+    file, which purpose, and ``subject``, a short label of the record such as
+    ``janitorial.visit:<id>``); the caller commits it.
     """
-    async with async_session_factory() as session:
-        row = await session.get(OrgUpload, file_id)
+    if purpose not in AUTHORISED_LINK_PURPOSES:
+        raise ValueError(f"No authorised private link for purpose {purpose!r}")
+    async with async_session_factory() as lookup:
+        row = await lookup.get(OrgUpload, file_id)
     if (
         row is None
         or row.organisation_id != organisation_id
@@ -447,9 +467,21 @@ async def authorised_private_link(
     ):
         raise NotFoundError("File not found")
     _require_configured()
-    return storage.storage_service.presigned_download_url(
+    url = storage.storage_service.presigned_download_url(
         row.object_key, expires_in=PRIVATE_READ_SECONDS
     )
+    audit_service.stage_entry(
+        session,
+        entity_type="storage.upload",
+        entity_id=str(file_id),
+        record_type=purpose,
+        record_id=str(file_id),
+        action="link_issued",
+        changes=[{"field": "subject", "old": None, "new": subject, "sensitive": False}],
+        organisation_id=organisation_id,
+        actor_user_id=actor_id,
+    )
+    return url
 
 
 async def public_read_url(session: AsyncSession, file_id: uuid.UUID) -> str:

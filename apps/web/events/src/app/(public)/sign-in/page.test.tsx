@@ -14,7 +14,6 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect:${url}`);
   },
 }));
-vi.mock("./sign-in-form", () => ({ SignInForm: () => <form /> }));
 
 import SignInPage from "./page";
 
@@ -47,8 +46,12 @@ describe("Events sign-in page", () => {
     ).toBe("/auth/start?returnTo=%2Fme");
   });
 
-  it("keeps the local email-code form when single sign-on is off", async () => {
+  it("has no sign-in form of its own when single sign-on is off", async () => {
     expect(await show()).toBeNull();
     expect(screen.queryByRole("link", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(
+      screen.getByText("Sign-in is not switched on here yet.")
+    ).toBeTruthy();
   });
 });

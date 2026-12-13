@@ -264,7 +264,7 @@ Run from `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen
   3. invite the person with a role bundle (`ticketing-organiser` or `ticketing-gate-lead`);
   4. grant the `ticketing-member` role (`app.ticketing.access`) to the person's account. This
      is a separate step: the organisation invitation does not grant app access;
-  5. the person adds an authenticator on auth.barrels.gd/security (the account app has no security page yet) (required for every organiser route);
+  5. the person adds an authenticator at account.barrels.gd/security (required for every organiser route);
   6. they sign in at scan.barrels.gd (the `ticketing` app, email code).
   Steps 3 and 4 are one action now (`onboarding.py`, #1554): `PUT
   /admin/organisations/{id}/members/{membership_id}/access` and `POST

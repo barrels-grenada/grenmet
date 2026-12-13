@@ -23,7 +23,6 @@
     "nhc/router.py -> wxwatch",
     "nhc/worker.py -> wxwatch",
     "wxproducts/advisories.py -> cap",
-    "wxproducts/forecast_pdf.py -> cap",
     "wxproducts/forecast_pdf.py -> nhc",
     "wxproducts/guidance.py -> nhc",
     "wxproducts/guidance.py -> wxwatch",

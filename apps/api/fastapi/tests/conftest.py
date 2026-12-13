@@ -464,6 +464,30 @@ async def db_async(test_database: None) -> AsyncGenerator[AsyncSession]:
 
 
 @pytest.fixture(autouse=True)
+def _open_payment_confirmation(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Let tests that save a studio's payment fields (#3618) or the business's WiPay
+    account (#3672) reach the route's own logic: each would otherwise need a session
+    that confirmed it's you. A test of the check carries
+    ``@pytest.mark.real_payment_confirmation``
+    (``tests/bookings/test_profile_payment_confirmation.py``,
+    ``tests/payments/test_merchant_account_confirmation.py``)."""
+    if request.node.get_closest_marker("real_payment_confirmation"):
+        return
+
+    async def confirmed(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(
+        "src.bookings.confirmation.require_payment_settings_confirmation", confirmed
+    )
+    monkeypatch.setattr(
+        "src.payments.confirmation.require_merchant_account_confirmation", confirmed
+    )
+
+
+@pytest.fixture(autouse=True)
 def _open_step_up_gate(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[None]:

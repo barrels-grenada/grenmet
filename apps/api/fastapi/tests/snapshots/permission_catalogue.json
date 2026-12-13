@@ -984,6 +984,46 @@
       "audit_reads": false,
       "description": "API key: change Barrels Contacts data"
     },
+    "eregister.bufr.override": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Let a failed BUFR check of another observer's observation be sent anyway"
+    },
+    "eregister.days.review": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark every observation of a station day as reviewed at once"
+    },
+    "eregister.observations.accept": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Accept a register observation (acceptance sends it to WIS2 and email)"
+    },
+    "eregister.observations.correct": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Save a correction that supersedes a register observation"
+    },
+    "eregister.observations.email": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Email a register observation by hand"
+    },
     "eregister.observations.export": {
       "binding": "global",
       "entitlement": "eregister",
@@ -992,13 +1032,45 @@
       "audit_reads": false,
       "description": "Download register observations as CSV or JSON for a date range (no observer initials)"
     },
+    "eregister.observations.publish": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Queue a register observation for WIS2 by hand"
+    },
+    "eregister.observations.reject": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reject a register observation"
+    },
+    "eregister.observations.reopen": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reopen an accepted or rejected register observation"
+    },
+    "eregister.observations.review": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a review of another observer's register observation"
+    },
     "eregister.observe": {
       "binding": "global",
       "entitlement": "eregister",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record, approve and correct register observations and read the register; approving sends the observation to WIS2 and email (the observer)"
+      "description": "Record register observations and read the register (the observer)"
     },
     "eregister.qc": {
       "binding": "global",
@@ -1006,7 +1078,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Accept, reject or reopen a register observation and change station settings (QC; reviewing another observer's record is optional)"
+      "description": "Read the register and review a whole day at once (QC)"
     },
     "eregister.send": {
       "binding": "global",
@@ -1014,7 +1086,15 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Email a register observation or queue it for WIS2 by hand (approval sends it automatically)"
+      "description": "Read the register and its send history (hand sends need the email and publish keys)"
+    },
+    "eregister.stations.manage": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add and edit register stations and change their pressure settings"
     },
     "events.door.scan": {
       "binding": "organisation",
@@ -1064,6 +1144,14 @@
       "audit_reads": false,
       "description": "Review reports and resident event suggestions"
     },
+    "events.ops.cancel": {
+      "binding": "global",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Staff: cancel orders for any organiser's event; a cancel that refunds money also needs events.ops.refunds (needs two-step sign-in)"
+    },
     "events.ops.door": {
       "binding": "global",
       "entitlement": "events",
@@ -1086,7 +1174,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Staff: refund and cancel orders for any organiser's event (needs two-step sign-in)"
+      "description": "Staff: refund orders for any organiser's event, including the refund of an order cancel (with events.ops.cancel) or of an event cancel with paid online sales (with events.ops.listings) (needs two-step sign-in)"
     },
     "events.ops.settlement": {
       "binding": "global",
@@ -1110,7 +1198,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Cancel the organisation's ticket orders"
+      "description": "Cancel the organisation's ticket orders; a cancel that refunds money also needs events.refunds.issue"
     },
     "events.organiser.manage": {
       "binding": "global",
@@ -1134,7 +1222,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record manual refunds of outlet tickets (cancelling an order is events.orders.cancel)"
+      "description": "Record manual refunds of outlet tickets and refund online orders, including the refund of an order cancel (cancelling an order is events.orders.cancel)"
     },
     "events.settlement.view": {
       "binding": "organisation",
@@ -1191,6 +1279,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department"
+    },
+    "hr.departments.manage": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create and rename departments in the organisation you administer"
     },
     "hr.document.create": {
       "binding": "global",
@@ -1479,6 +1575,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "View the janitorial admin portal"
+    },
+    "janitorial.visit_photos.open": {
+      "binding": "global",
+      "entitlement": "janitorial",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Open the photos cleaners attach to area visits, in granted buildings"
     },
     "janitorial.work": {
       "binding": "global",
@@ -2192,6 +2296,22 @@
       "audit_reads": false,
       "description": "View the bus admin portal"
     },
+    "user.accounts.create": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create an account for a person (with Add staff, in the organisation you administer); global account creation stays superuser-only"
+    },
+    "user.accounts.deactivate": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Deactivate an account; still superuser-only until an organisation route uses it"
+    },
     "user.date_of_birth.override": {
       "binding": "global",
       "entitlement": "user",
@@ -2223,6 +2343,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "List people across every organisation in the admin console (name, email, organisations, roles and status; every read is logged)"
+    },
+    "user.roles.assign": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Grant and revoke ordinary staff roles in your scope, never above your own access"
+    },
+    "user.sign_in_setup.issue": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Issue or cancel a one-use sign-in setup link for an account in your scope (needs a two-step session)"
     },
     "user.support.manage": {
       "binding": "global",
@@ -2522,6 +2658,7 @@
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
+        "hr.departments.manage",
         "hr.document.create",
         "hr.document.read.department",
         "hr.employment.manage",
@@ -2543,7 +2680,11 @@
         "timesheet.read.department",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
+        "user.roles.assign",
+        "user.sign_in_setup.issue",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -2557,6 +2698,7 @@
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
+        "hr.departments.manage",
         "hr.document.create",
         "hr.document.read.department",
         "hr.employment.manage",
@@ -2578,7 +2720,11 @@
         "timesheet.read.department",
         "timesheet.submit.proxy",
         "timesheet.submit.self",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
+        "user.roles.assign",
+        "user.sign_in_setup.issue",
         "workflow.instance.action",
         "workflow.instance.view"
       ]
@@ -2592,19 +2738,41 @@
     "eregister-observer": {
       "description": "eRegister observer: records the hourly observations",
       "keys": [
+        "eregister.observations.accept",
+        "eregister.observations.correct",
+        "eregister.observations.reject",
+        "eregister.observations.reopen",
+        "eregister.observations.review",
         "eregister.observe"
       ]
     },
     "eregister-qc": {
       "description": "eRegister QC: duty or senior forecaster who accepts observations",
       "keys": [
+        "eregister.bufr.override",
+        "eregister.days.review",
+        "eregister.observations.accept",
+        "eregister.observations.correct",
+        "eregister.observations.email",
+        "eregister.observations.publish",
+        "eregister.observations.reject",
+        "eregister.observations.reopen",
+        "eregister.observations.review",
         "eregister.qc",
-        "eregister.send"
+        "eregister.send",
+        "eregister.stations.manage"
       ]
     },
     "eregister-sender": {
       "description": "eRegister: email observations and queue them for WIS2",
       "keys": [
+        "eregister.observations.accept",
+        "eregister.observations.correct",
+        "eregister.observations.email",
+        "eregister.observations.publish",
+        "eregister.observations.reject",
+        "eregister.observations.reopen",
+        "eregister.observations.review",
         "eregister.send"
       ]
     },
@@ -2655,6 +2823,7 @@
       "keys": [
         "app.events.access",
         "events.member.write",
+        "events.ops.cancel",
         "events.ops.refunds"
       ]
     },
@@ -2703,6 +2872,7 @@
         "calendar.manage",
         "calendar.view",
         "hr.catalogue.apply",
+        "hr.departments.manage",
         "hr.document.create",
         "hr.document.manage",
         "hr.document.read.department",
@@ -2726,7 +2896,11 @@
         "timesheet.approve",
         "timesheet.read.department",
         "timesheet.submit.proxy",
+        "user.accounts.create",
+        "user.accounts.deactivate",
         "user.manage",
+        "user.roles.assign",
+        "user.sign_in_setup.issue",
         "workflow.instance.action",
         "workflow.instance.view",
         "workflow.template.manage",
@@ -2985,6 +3159,7 @@
     "events.ops.door",
     "events.ops.till",
     "events.ops.refunds",
+    "events.ops.cancel",
     "events.ops.settlement",
     "events.ops.listings"
   ],
@@ -3014,6 +3189,11 @@
     "hr.training.read.department",
     "calendar.manage",
     "user.manage",
+    "user.accounts.create",
+    "user.accounts.deactivate",
+    "user.roles.assign",
+    "user.sign_in_setup.issue",
+    "hr.departments.manage",
     "auth.roles.read",
     "hr.employment.manage",
     "roster.manage",

@@ -16,7 +16,7 @@ run-name: Staging Smoke ${{ github.event.workflow_run.head_sha }}
 # the production pipeline promotes. It needs the smoke AND the journeys job green on
 # this commit; a red or aborted run leaves the tree unverified (production then
 # refuses it) and never blocks the next
-# 09:00/17:00 cut. Re-run on the same commit: `gh run rerun <run> --failed`.
+# hourly weekday cut. Re-run on the same commit: `gh run rerun <run> --failed`.
 # There is no override: a red night means fix and re-run (owner decision, 9 Dec 2026).
 
 on:
@@ -156,6 +156,10 @@ jobs:
           # Base32 authenticator secret of the test account, which keeps two-step
           # verification on so the code step is tested too (#2899).
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
+          # Events sits behind Cloudflare Access on staging. The journeys send
+          # this service token to events.staging.* only (tests/staging/staging.ts).
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           # The commit under test: the run aborts untested if the API ready
           # response reports another release, and fails as "staging changed" if
           # it changes mid-run (tests/staging/global-setup.mjs, global-teardown.mjs).

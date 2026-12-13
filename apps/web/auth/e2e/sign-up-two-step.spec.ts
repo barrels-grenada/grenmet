@@ -23,7 +23,7 @@ const ACCOUNT_APP = "http://localhost:3018";
 const AUTH_ORIGIN = "http://localhost:3000";
 const ACCOUNT_STUB = "http://account.e2e.test/";
 
-const CONTINUE = /^agree and create account$/iu;
+const CONTINUE = /^continue$/iu;
 const SET_UP = /^set up$/iu;
 const TURN_ON = /^turn on$/iu;
 const SAVED_CODES = /^i've saved my codes$/iu;

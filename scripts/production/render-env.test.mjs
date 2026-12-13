@@ -340,7 +340,10 @@ test("staging and production pass integrations to the intended services", () => 
       // The worker runs the Bookings seat sync (#2898) and gets exactly the billing
       // variables it needs: key, prices, live switch and the seat-sync switch.
       const worker = model.services.worker.environment;
-      assert.equal(worker.BILLING_STRIPE_SECRET_KEY, api.BILLING_STRIPE_SECRET_KEY);
+      assert.equal(
+        worker.BILLING_STRIPE_SECRET_KEY,
+        api.BILLING_STRIPE_SECRET_KEY
+      );
       assert.equal(worker.BILLING_STRIPE_PRICES, api.BILLING_STRIPE_PRICES);
       assert.equal(
         worker.BILLING_STRIPE_LIVE_ENABLED,
@@ -812,6 +815,13 @@ function render(change = {}) {
 }
 
 const ORG_KEYS_NAME = /ORG_SECRET_ENCRYPTION_KEYS/u;
+const WX_SERVICE_SPLIT = /\n {2}(?=[a-z0-9-]+:\n)/u;
+const WX_OWNER_URL = /WXPRODUCTS_DATABASE_URL: \$\{WXPRODUCTS_DB_URL:\?/u;
+const WX_RUNTIME_URL =
+  /WXPRODUCTS_DATABASE_URL: \$\{WXPRODUCTS_RUNTIME_DB_URL:\?/u;
+const WX_GRANT_MOUNT =
+  /grant-wxproducts-runtime\.sh:\/opt\/grenmet\/grant-wxproducts-runtime\.sh:ro/u;
+const WX_GRANT_CALL = /grant-wxproducts-runtime\.sh/u;
 const GENERATED_LINE = (output, name) =>
   output.split("\n").find((line) => line.startsWith(`${name}=`));
 
@@ -2612,6 +2622,67 @@ test("an unset PostHog host renders empty, so the apps fall back to the default 
       rendered.includes('NEXT_PUBLIC_POSTHOG_KEY="phc_test_project_key_01"')
     );
     assert.ok(rendered.includes('NEXT_PUBLIC_POSTHOG_HOST=""'));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("the API reaches the weather database as the runtime login, prestart as its owner (#3420)", () => {
+  const directory = mkdtempSync(join(tmpdir(), "delivery-env-wx-"));
+  try {
+    const { env, config, destination } = fixture(directory);
+    execFileSync(
+      "python3",
+      ["scripts/production/render-env.py", config, destination],
+      { env }
+    );
+    const rendered = readFileSync(destination, "utf8");
+    const runtime = JSON.parse(
+      GENERATED_LINE(rendered, "WXPRODUCTS_RUNTIME_DB_URL")
+        .split("=")
+        .slice(1)
+        .join("=")
+    ).replaceAll("$$", "$");
+    assert.equal(new URL(runtime).username, "app_runtime");
+    assert.equal(new URL(runtime).pathname, "/wxproducts");
+    assert.equal(
+      decodeURIComponent(new URL(runtime).password),
+      env.FASTAPI_DB_PASSWORD
+    );
+    assert.ok(GENERATED_LINE(rendered, "WXPRODUCTS_DB_URL"));
+
+    const compose = readFileSync(
+      "infra/docker/docker-compose.deploy.yml",
+      "utf8"
+    );
+    const service = (name) =>
+      compose
+        .split(WX_SERVICE_SPLIT)
+        .find((block) => block.startsWith(`${name}:`));
+    assert.match(service("prestart"), WX_OWNER_URL);
+    assert.match(service("api"), WX_RUNTIME_URL);
+    assert.match(compose, WX_GRANT_MOUNT);
+    assert.match(
+      readFileSync("scripts/production/core.sh", "utf8"),
+      WX_GRANT_CALL
+    );
+
+    writeFileSync(
+      config,
+      readFileSync(config, "utf8").replace(
+        "WXPRODUCTS_DB_USER=wxproducts",
+        "WXPRODUCTS_DB_USER=app_runtime"
+      )
+    );
+    assert.notEqual(
+      spawnSync(
+        "python3",
+        ["scripts/production/render-env.py", config, destination],
+        { env }
+      ).status,
+      0,
+      "the runtime login must not be the weather owner"
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

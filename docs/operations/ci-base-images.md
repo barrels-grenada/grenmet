@@ -80,7 +80,7 @@ The mirror must hold an image before anything builds from it. Merge in this orde
    Manage Actions access, and add this repository with the Write role.
 3. **Dockerfiles** (agent merge). Re-run the pull request's checks; its builds now
    pull from the mirror. Merge into `dev`. Open Dependabot pull requests that touch
-   `FROM` lines will conflict; Dependabot rebases or recreates them.
+   `FROM` lines will conflict; Dependabot rebases or recreates them. Digest bumps arrive as one weekly `docker-images` pull request.
 4. **Workflows** (owner merge): service containers, BuildKit builder image and the
    repository guard test point at the mirror. Merge after step 3 is green on `dev`.
 5. Promote `dev` to `staging` and `main` as usual. The nightly schedule starts once the

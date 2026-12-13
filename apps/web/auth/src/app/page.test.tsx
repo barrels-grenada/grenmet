@@ -115,7 +115,7 @@ it("is one screen for a new and a returning person: email, Google, more ways", a
     "/dashboard"
   );
   expect(
-    screen.getByRole("link", { name: "Agree and continue with Google" })
+    screen.getByRole("link", { name: "Continue with Google" })
   ).toBeInTheDocument();
   // No separate sign-up path: the same code creates the account.
   expect(screen.queryByRole("link", { name: "Create an account" })).toBeNull();
@@ -142,7 +142,7 @@ it("keeps the password route behind 'More ways to sign in', after the code and G
     "/?app=gaa-admin&method=password&returnTo=%2Fdashboard"
   );
   const google = screen.getByRole("link", {
-    name: "Agree and continue with Google",
+    name: "Continue with Google",
   });
   const controls = Array.from(document.querySelectorAll("a, summary"));
   expect(controls.indexOf(google)).toBeLessThan(controls.indexOf(more));

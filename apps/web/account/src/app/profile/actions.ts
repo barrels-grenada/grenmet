@@ -21,6 +21,8 @@ import {
   PHONE_FIELDS,
   PHONE_HELP,
   type PhoneFormState,
+  PREFERRED_NAME_FIELDS,
+  type PreferredNameFormState,
   readField,
   SIGN_IN_AGAIN,
   TOO_MANY_CHANGES,
@@ -99,9 +101,54 @@ export async function saveNameAction(
   // Inside the first-sign-in flow (#3427) go on to the next step; the target is fixed.
   redirect(
     readField(formData, "onboarding")
-      ? "/welcome?step=phone"
+      ? "/welcome?step=preferred"
       : "/profile?saved=name"
   );
+}
+
+/**
+ * Save or remove the preferred name (what the account greets them by). Blank
+ * removes it. Only the onboarding step posts here, so it goes on to the phone
+ * step. The value is never reported.
+ */
+export async function savePreferredNameAction(
+  _previous: PreferredNameFormState,
+  formData: FormData
+): Promise<PreferredNameFormState> {
+  const values = { preferred_name: readField(formData, "preferred_name") };
+  if (values.preferred_name.length > NAME_LIMIT) {
+    return {
+      fieldErrors: { preferred_name: `Use ${NAME_LIMIT} characters or fewer.` },
+      formError: null,
+      values,
+    };
+  }
+
+  const session = await requireSession("/welcome?step=preferred");
+  try {
+    await updateMyProfile(session.accessToken, {
+      preferred_name: values.preferred_name || null,
+    });
+  } catch (error) {
+    const fieldErrors = apiFieldErrors(error, PREFERRED_NAME_FIELDS);
+    if (Object.keys(fieldErrors).length > 0) {
+      return { fieldErrors, formError: null, values };
+    }
+    if (isRateLimited(error)) {
+      return { fieldErrors: {}, formError: TOO_MANY_CHANGES, values };
+    }
+    if (isSignedOut(error)) {
+      return { fieldErrors: {}, formError: SIGN_IN_AGAIN, values };
+    }
+    reportError(error, "account-profile-preferred-name");
+    return {
+      fieldErrors: {},
+      formError: "That could not be saved. Try again.",
+      values,
+    };
+  }
+  revalidateProfilePages();
+  redirect("/welcome?step=phone");
 }
 
 /**

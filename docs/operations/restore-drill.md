@@ -63,6 +63,35 @@ the newest `.age` object of `app_prod`, decrypt it with `age -d -i`, and run
 afterwards. If this ever fails, the backups are unreadable: stop and raise it at once.
 Losing the private key loses every encrypted backup, so keep two offline copies.
 
+### File, Sutron and weather archives (#3486)
+
+The same recipients file and helper (`scripts/production/age_backup.py`) now cover the
+non-database archives; no new key, secret or variable name is introduced. Encrypted before
+upload, with no plaintext fallback: object snapshots (`objects/<n>.age`), the Sutron SQLite
+copy and handoff archive (`archive.sqlite.age`, `handoff.tar.gz.age`), and all seven weather
+state archives (`<name>.tar.gz.age`, including `wis2box-auth`, `mosquitto-config` and
+`grafana`). `backup-files.py` and `weather-backup.py` stop before reading sources or
+stopping services when `age` is missing. The manifest checksums are of the encrypted
+objects, so `restore-files.py` still verifies the download; it does not decrypt. Decrypt
+afterwards, on the key holder's machine:
+
+```bash
+python3 scripts/production/restore-files.py success.json ./restored-batch   # verifies size and SHA-256
+age -d -i ~/path/to/age-key.txt -o handoff.tar.gz restored-batch/handoff.tar.gz.age
+```
+
+The freshness check (`check-backup-age.py`) now fails a marker that lists any plaintext
+`.tar.gz`, `.sqlite` or `.dump` artifact or lacks an expected `.age` archive. Objects and
+Sutron and weather markers from before this change fail it until the next encrypted backup runs.
+
+Old plaintext archives (`wis2box-auth`, `mosquitto-config`, `grafana` and the rest, under
+`production/weather/`, `production/objects/` and `production/sutron/` batches written before
+2026-12-11) stay in the bucket for up to 30 days. They may hold credentials: the owner should
+delete those batches or let the 30-day rule rotate them out.
+
+Known gap: Elasticsearch snapshots and MinIO object copies in the weather batch are still
+uploaded unencrypted (weather data, not credentials). A follow-up issue covers them.
+
 Rotating the key: add the new recipient line to `infra/backups/age-recipients.txt`
 (age encrypts to every line), keep the old key until the last backup made only for it has
 expired (30 days), then remove the old line.

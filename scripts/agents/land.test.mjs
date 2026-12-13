@@ -100,6 +100,7 @@ const OWNER_LIST = /const OWNER_ONLY_PATHS = \[\n([\s\S]*?)\n\];/u;
 const SAFETY_LIST = /const SAFETY_PATHS = \[\n([\s\S]*?)\n\];/u;
 const PATTERN_LINE = /^\s*\/(.+)\/([a-z]*),$/u;
 const HEAD_ROW = /^Head: {5}a{40}$/mu;
+const STALE_ROW = /stale: Trivy/u;
 const CHECKS_ROW = /^Checks: {3}2 pass \(2 total\)$/mu;
 const RISK_ROW = /^Risk: {5}label risk:standard/mu;
 const PENDING_ROW = /^ {10}pending: Build Web Apps$/mu;
@@ -422,6 +423,57 @@ test("WAIT: checks still running, and --merge refuses", () => {
   assert.equal(merge.exitCode, EXIT.WAIT);
   assert.match(merge.text, REFUSED);
   assert.deepEqual(merge.merges, []);
+});
+
+test("READY: a non-required check queued for over 45 minutes is STALE, not WAIT (#3508)", () => {
+  const NOW = Date.parse("2026-12-11T12:00:00Z");
+  const queued = (startedAt) => ({
+    ...check("Trivy", "pending"),
+    startedAt,
+  });
+  const old = summariseChecks([...GREEN, queued("2026-12-11T04:22:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(old.pending, []);
+  assert.deepEqual(old.stale, ["Trivy"]);
+  const fresh = summariseChecks([...GREEN, queued("2026-12-11T11:50:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(fresh.pending, ["Trivy"]);
+  // GitHub's zero start date (a queued run) is never stale.
+  const zero = summariseChecks([...GREEN, queued("0001-01-01T00:00:00Z")], {
+    now: NOW,
+  });
+  assert.deepEqual(zero.pending, ["Trivy"]);
+  assert.deepEqual(zero.stale, []);
+  // A required check never goes stale, however long it has run.
+  const required = summariseChecks(
+    [
+      check("CI Success", "pass"),
+      {
+        ...check("Build Web Apps", "pending"),
+        startedAt: "2026-12-11T04:22:00Z",
+      },
+    ],
+    { now: NOW }
+  );
+  assert.deepEqual(required.pending, ["Build Web Apps"]);
+  // Unknown required list: nothing is judged stale.
+  const unknown = summariseChecks([queued("2026-12-11T04:22:00Z")], {
+    now: NOW,
+    required: null,
+  });
+  assert.deepEqual(unknown.pending, ["Trivy"]);
+});
+
+test("READY: evaluate does not wait on a long-queued non-required check", () => {
+  const stuck = {
+    ...check("Trivy", "pending"),
+    startedAt: "2020-01-01T00:00:00Z",
+  };
+  const { exitCode, text } = land(["7"], { checks: [...GREEN, stuck] });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, STALE_ROW);
 });
 
 test("WAIT: no checks have reported yet", () => {
@@ -1260,6 +1312,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     ".husky/pre-commit",
     "package.json",
     "scripts/guardrails/risk-tier.mjs",
+    "infra/backups/age-recipients.txt",
     "scripts/verification/receipt.mjs",
     ".claude/skills/land/SKILL.md",
     ".agents/rules/ultracite.mdc",

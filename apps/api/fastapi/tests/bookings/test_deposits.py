@@ -582,13 +582,16 @@ async def test_the_studio_can_override_the_policy(
 ) -> None:
     studio, inside = await _paid_booking(db_async, async_client)
     booking = await _booking_for(db_async, inside)
-    monkeypatch.setattr(
-        "src.bookings.studio.utc_now", lambda: booking.starts_at - timedelta(hours=2)
-    )
-    forced = await _cancel(async_client, studio, inside, refund_deposit=True)
+    with monkeypatch.context() as clock:
+        # A context, not ``monkeypatch.undo()``: undo would also drop the suite's
+        # autouse confirmation bypass (#3618) that the next studio set-up needs.
+        clock.setattr(
+            "src.bookings.studio.utc_now",
+            lambda: booking.starts_at - timedelta(hours=2),
+        )
+        forced = await _cancel(async_client, studio, inside, refund_deposit=True)
     assert forced.json()["deposit_refunded_minor"] == DEPOSIT
 
-    monkeypatch.undo()
     other, outside = await _paid_booking(db_async, async_client)
     kept = await _cancel(async_client, other, outside, refund_deposit=False)
     assert kept.json()["deposit_refunded_minor"] == 0

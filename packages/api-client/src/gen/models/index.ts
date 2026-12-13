@@ -9761,6 +9761,18 @@ export type {
   JanitorialUpdateZoneStatus422,
   JanitorialUpdateZoneStatus503,
 } from "./JanitorialUpdateZone.js";
+export type {
+  JanitorialVisitPhotoLinkOptions,
+  JanitorialVisitPhotoLinkPath,
+  JanitorialVisitPhotoLinkResponse,
+  JanitorialVisitPhotoLinkResponses,
+  JanitorialVisitPhotoLinkStatus200,
+  JanitorialVisitPhotoLinkStatus401,
+  JanitorialVisitPhotoLinkStatus403,
+  JanitorialVisitPhotoLinkStatus404,
+  JanitorialVisitPhotoLinkStatus422,
+  JanitorialVisitPhotoLinkStatus503,
+} from "./JanitorialVisitPhotoLink.js";
 export type { JanitorialZone } from "./JanitorialZone.js";
 export type { JobFreshness } from "./JobFreshness.js";
 export type { JsonValue } from "./JsonValue.js";
@@ -11562,6 +11574,7 @@ export type { RequisitionUpdate } from "./RequisitionUpdate.js";
 export type { ReviewAssignment } from "./ReviewAssignment.js";
 export type { ReviewDayRequest } from "./ReviewDayRequest.js";
 export type { ReviewDayResult } from "./ReviewDayResult.js";
+export type { ReviewDaySeen } from "./ReviewDaySeen.js";
 export type { ReviewInput } from "./ReviewInput.js";
 export type { ReviewInputPropertiesDecisionEnum } from "./ReviewInputPropertiesDecisionEnum.js";
 export { reviewInputPropertiesDecisionEnum } from "./ReviewInputPropertiesDecisionEnum.js";

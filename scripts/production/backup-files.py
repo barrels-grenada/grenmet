@@ -3,6 +3,7 @@
 import argparse
 import datetime
 import hashlib
+import importlib.util
 import json
 import os
 import sqlite3
@@ -12,6 +13,17 @@ import tarfile
 import tempfile
 from pathlib import Path
 from uuid import uuid4
+
+
+def load_age_backup():
+    """Load the sibling helper by path, so this works from any working directory."""
+    spec = importlib.util.spec_from_file_location("age_backup", Path(__file__).with_name("age_backup.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+age_backup = load_age_backup()
 
 
 def run(args, **kwargs):
@@ -43,6 +55,8 @@ def backup(config):
         raise ValueError("Invalid backup environment/kind")
     if os.environ.get("DEPLOY_ENV") and environment != os.environ["DEPLOY_ENV"]:
         raise ValueError("Backup environment does not match the release target")
+    # Stop before reading any source if the archives cannot be encrypted (#3486).
+    age_backup.require_age()
     endpoint, bucket = os.environ["DO_SPACES_ENDPOINT"], os.environ["DO_SPACES_BUCKET"]
     prefix = f"{environment}/{kind}/"
     lifecycle = json.loads(run(["aws", "s3api", "get-bucket-lifecycle-configuration", "--bucket", bucket, "--endpoint-url", endpoint], capture_output=True, text=True).stdout)
@@ -51,6 +65,20 @@ def backup(config):
     cutoff = datetime.datetime.now(datetime.UTC)
     prefix += cutoff.strftime("%Y%m%dT%H%M%SZ") + "-" + uuid4().hex[:8] + "/"
     manifest = {"environment": environment, "kind": kind, "snapshot_at": cutoff.isoformat(), "artifacts": []}
+
+    def upload_encrypted(path, key, allow_empty=False):
+        """Encrypt to <key>.age, delete the plaintext, upload only the ciphertext."""
+        encrypted = path.with_name(path.name + ".age")
+        try:
+            age_backup.encrypt_file(path, encrypted, allow_empty=allow_empty)
+        finally:
+            path.unlink(missing_ok=True)
+        try:
+            artifact = upload(encrypted, key + ".age")
+        finally:
+            encrypted.unlink(missing_ok=True)
+        artifact["encrypted"] = True
+        return artifact
 
     def upload(path, key):
         run(["aws", "s3", "cp", str(path), f"s3://{bucket}/{key}", "--endpoint-url", endpoint, "--only-show-errors"])
@@ -66,7 +94,7 @@ def backup(config):
         if kind == "sutron":
             snapshot = root / "archive.sqlite"
             manifest["tables"] = sqlite_copy(config["sqlite"], snapshot)
-            manifest["artifacts"].append(upload(snapshot, prefix + snapshot.name))
+            manifest["artifacts"].append(upload_encrypted(snapshot, prefix + snapshot.name))
             files = Path(config["handoff_directory"]).resolve(strict=True)
             if not files.is_dir():
                 raise ValueError("Missing Sutron handoff directory")
@@ -75,7 +103,7 @@ def backup(config):
                 for file in sorted(files.iterdir()):
                     if file.is_file() and not file.is_symlink() and file.suffix in {".csv", ".asc"}:
                         target.add(file, arcname=file.name, recursive=False)
-            manifest["artifacts"].append(upload(archive, prefix + archive.name))
+            manifest["artifacts"].append(upload_encrypted(archive, prefix + archive.name))
         else:
             source_bucket, source_endpoint = config["source_bucket"], config["source_endpoint"]
             if os.environ.get("STORAGE_BUCKET") and source_bucket != os.environ["STORAGE_BUCKET"]:
@@ -96,7 +124,7 @@ def backup(config):
                     continue
                 destination = root / "object"
                 run(["aws", "s3api", "get-object", "--bucket", source_bucket, "--key", key, "--version-id", version["version"], "--endpoint-url", source_endpoint, str(destination)], env=credentials, stdout=subprocess.DEVNULL)
-                artifact = upload(destination, prefix + f"objects/{index}")
+                artifact = upload_encrypted(destination, prefix + f"objects/{index}", allow_empty=True)
                 artifact["original_key"] = key
                 manifest["artifacts"].append(artifact)
             if selected != versions_at(source_api("list-object-versions"), cutoff):
@@ -115,6 +143,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         backup(json.loads(Path(args.config).read_text()))
+    except age_backup.AgeError as error:
+        print(f"File backup failed: {error}", file=sys.stderr)
+        sys.exit(1)
     except (KeyError, ValueError, OSError, sqlite3.Error, subprocess.SubprocessError):
         print("File backup failed; no new verified completion marker recorded", file=sys.stderr)
         sys.exit(1)

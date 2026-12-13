@@ -491,7 +491,7 @@ it("signs a desk card with the author's name and initials, with their picture", 
       status: "ok",
       articles: [
         post({
-          authorName: "Eugine Whint",
+          authorName: "Example Admin",
           imageUrl: "https://weather.barrels.gd/media/rain-map.png",
           imageAlt: "Rain map for tonight",
         }),
@@ -499,15 +499,15 @@ it("signs a desk card with the author's name and initials, with their picture", 
     },
   });
   render(await ForecastDesk());
-  expect(screen.getByText("Eugine Whint")).toBeInTheDocument();
-  expect(screen.getByText("EW")).toBeInTheDocument();
+  expect(screen.getByText("Example Admin")).toBeInTheDocument();
+  expect(screen.getByText("EA")).toBeInTheDocument();
   expect(screen.queryByText("The forecasters")).not.toBeInTheDocument();
   expect(screen.getByAltText("Rain map for tonight")).toBeInTheDocument();
 });
 
 it("makes avatar initials from a name, and falls back to GMS", () => {
-  expect(avatarInitials("Eugine Whint")).toBe("EW");
-  expect(avatarInitials("eugine.whint")).toBe("EW");
+  expect(avatarInitials("Example Admin")).toBe("EA");
+  expect(avatarInitials("example.admin")).toBe("EA");
   expect(avatarInitials("forecaster")).toBe("FO");
   expect(avatarInitials(null)).toBe("GMS");
   expect(avatarInitials("  ")).toBe("GMS");

@@ -7,11 +7,13 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   reviewDay: vi.fn(),
+  access: vi.fn(),
 }));
 
 vi.mock("@barrelsgd/api-client", () => ({
   eregisterListRegisterObservations: mocks.list,
   eregisterReviewRegisterDay: mocks.reviewDay,
+  useAuthGetEffectiveAccess: () => ({ data: mocks.access() }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -56,6 +58,10 @@ describe("MonthWorkbook", () => {
     mocks.replace.mockReset();
     mocks.push.mockReset();
     mocks.reviewDay.mockReset();
+    mocks.access.mockReturnValue({
+      is_superuser: false,
+      permission_keys: ["eregister.days.review"],
+    });
   });
 
   it("loads the local month range and shows recorded and missing hours", async () => {
@@ -143,6 +149,7 @@ describe("MonthWorkbook", () => {
             date: "2026-10-14",
             note: null,
             outcome: "reviewed",
+            seen: [{ id: "o1", updated_at: "2026-10-14T16:05:00Z" }],
             station_id: "78958",
           },
         })
@@ -151,6 +158,44 @@ describe("MonthWorkbook", () => {
     expect(
       await screen.findByText(
         "20 records marked reviewed. 3 left for someone else: you recorded them. 1 already reviewed."
+      )
+    ).toBeTruthy();
+  });
+
+  it("hides the day review without eregister.days.review", async () => {
+    mocks.list.mockResolvedValue(listing([observation({})]));
+    mocks.access.mockReturnValue({
+      is_superuser: false,
+      permission_keys: ["eregister.observations.review"],
+    });
+    render(
+      <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
+    );
+    await screen.findByText("Historical");
+    expect(
+      screen.queryByRole("button", { name: "Review this day" })
+    ).toBeNull();
+  });
+
+  it("reports records saved since the day was opened", async () => {
+    mocks.list.mockResolvedValue(listing([observation({})]));
+    mocks.reviewDay.mockResolvedValue({
+      data: {
+        reviewed: 0,
+        skipped_already: 0,
+        skipped_changed: 2,
+        skipped_own: 0,
+      },
+      response: new Response(null, { status: 200 }),
+    });
+    render(
+      <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
+    );
+    await screen.findByText("Historical");
+    fireEvent.click(screen.getByRole("button", { name: "Review this day" }));
+    expect(
+      await screen.findByText(
+        "0 records marked reviewed. 2 saved since you opened the day, so not marked: reload the page and review again."
       )
     ).toBeTruthy();
   });

@@ -131,9 +131,15 @@ app. Own-account routes admit it; every other app's token gets 401.
   employed, and it needs a sign-in from the last 10 minutes: `recent_sign_in_required`) and `GET`/`PUT /notifications/preferences` (#2272 slice 4). For full tokens these
   keep every `CurrentUser` check (active, staff-approved, privileged MFA).
 - `OwnAccountAnyUser` / `RateLimitedOwnAccountAnyUser`: `/auth/users/me` GET, the staff
-  request, `/auth/access/me`, `/auth/users/me/security` and its sessions, recovery codes,
+  request, `/auth/access/me`, `/auth/users/me/security/sessions`, recovery codes,
   password, two-step setup, activate and disable, and the rewards `/me` routes. For full
   tokens they match `AccountUser`.
+- `ConfirmIdentityUser` / `RateLimitedConfirmIdentityUser` (#3618): `GET /auth/users/me/security`,
+  `POST /auth/users/me/confirm/code` and `POST /auth/users/me/confirm` only. Same eligibility
+  as `OwnAccountAnyUser`, but `CONFIRM_IDENTITY_APPS = ("account", "bookings")` so a Bookings
+  Studio session can confirm before saving payment settings; `OWN_ACCOUNT_APPS` stays
+  `("account",)`. A bookings session reads a minimal `/security` (password and two-step
+  flags, no sessions or counts).
 - `OwnAccountUser` applies the privileged-MFA gate to the account-app token too (#2303).
   The handoff copies the sign-in session's MFA time, so staff who signed in with their
   authenticator pass and staff without one get 403, as with a full token.

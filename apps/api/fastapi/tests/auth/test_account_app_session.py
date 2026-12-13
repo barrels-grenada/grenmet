@@ -284,8 +284,11 @@ ACCOUNT_APP_ROUTES = [
     ("GET", PROFILE, None),
     ("PATCH", PROFILE, {}),
     ("GET", PHOTO, None),
-    ("GET", "/api/v1/auth/users/me/security", None),
     ("PATCH", "/api/v1/auth/users/me/password", {}),
+    ("GET", "/api/v1/auth/users/me/terms", None),
+    ("GET", "/api/v1/auth/users/me/username", None),
+    ("POST", "/api/v1/auth/users/me/password/code", None),
+    ("POST", "/api/v1/auth/passkeys/register/options", {}),
     ("POST", "/api/v1/auth/users/me/security/recovery-codes", {}),
     ("DELETE", f"/api/v1/auth/users/me/security/sessions/{SOME_ID}", None),
     ("POST", "/api/v1/auth/users/me/security/2fa/setup", {}),
@@ -351,6 +354,52 @@ async def test_bookings_session_is_refused_on_every_account_route(
         kwargs.setdefault("json", {"session_token": secret})
     response = await async_client.request(method, path, **kwargs)
     assert response.status_code == 401, (method, path, response.text)
+
+
+# The only own-account routes the Bookings Studio may call (owner decision,
+# 11 Dec 2026, #3618): "Confirm it's you" and the read that tells the dialog which
+# proof to ask for. ``CONFIRM_IDENTITY_APPS`` is separate from ``OWN_ACCOUNT_APPS``.
+CONFIRM_ROUTES = [
+    ("GET", "/api/v1/auth/users/me/security", None),
+    ("POST", "/api/v1/auth/users/me/confirm/code", None),
+    ("POST", "/api/v1/auth/users/me/confirm", {}),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("method", "path", "body"), CONFIRM_ROUTES)
+async def test_account_session_reaches_the_confirm_routes(
+    async_client, db_async, seeded, method, path, body
+):
+    # The Bookings Studio's own session is proved end to end, with a real
+    # organisation, in tests/bookings/test_profile_payment_confirmation.py.
+    _ = seeded
+    secret = await _session(db_async, "account", email="confirm-account@example.com")
+    joined = await async_client.post(
+        f"{BASE}/account/join", json={"session_token": secret}
+    )
+    assert joined.status_code == 200, joined.text
+    headers = await _bearer(async_client, secret)
+    kwargs: dict = {"headers": headers}
+    if body is not None:
+        kwargs["json"] = body
+    response = await async_client.request(method, path, **kwargs)
+    assert response.status_code not in (401, 403), (path, response.text)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("method", "path", "body"), CONFIRM_ROUTES)
+async def test_other_apps_are_refused_on_the_confirm_routes(
+    async_client, db_async, seeded, method, path, body
+):
+    _ = seeded
+    secret = await _session(db_async, "events", email="confirm-events@example.com")
+    headers = await _direct_token(db_async, secret, "events")
+    kwargs: dict = {"headers": headers}
+    if body is not None:
+        kwargs["json"] = body
+    response = await async_client.request(method, path, **kwargs)
+    assert response.status_code == 401, (path, response.text)
 
 
 @pytest.mark.asyncio

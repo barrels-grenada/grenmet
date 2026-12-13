@@ -9,6 +9,9 @@ import "server-only";
 import {
   type AppSubscriptionCheckoutPublic,
   type AppSubscriptionListPublic,
+  authConfirmIdentityMe,
+  authGetAccountSecurity,
+  authSendConfirmIdentityCode,
   type BillingPortalSessionPublic,
   type BookingAgenda,
   type BookingAgendaItem,
@@ -737,6 +740,36 @@ export function saveProfile(
     client: studioClient(accessToken, organisationId),
     body,
   })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** What "Confirm it's you" asks this account for (#3618): a password and/or a code. */
+export function getConfirmNeeds(
+  accessToken: string
+): Promise<{ hasPassword: boolean; twoStep: boolean }> {
+  return authGetAccountSecurity({ client: studioClient(accessToken) })
+    .unwrap()
+    .then((security) => ({
+      hasPassword: security.has_password,
+      twoStep: security.totp_enabled,
+    }))
+    .catch(redactRequest);
+}
+
+/** Emails the 6-digit code an account with no password confirms with. */
+export function sendConfirmCode(accessToken: string): Promise<unknown> {
+  return authSendConfirmIdentityCode({ client: studioClient(accessToken) })
+    .unwrap()
+    .catch(redactRequest);
+}
+
+/** "Confirm it's you": stamps this session for AUTH_STEP_UP_MAX_AGE_MINUTES. */
+export function confirmIdentity(
+  accessToken: string,
+  body: { password?: string; email_code?: string; code?: string }
+): Promise<unknown> {
+  return authConfirmIdentityMe({ client: studioClient(accessToken), body })
     .unwrap()
     .catch(redactRequest);
 }

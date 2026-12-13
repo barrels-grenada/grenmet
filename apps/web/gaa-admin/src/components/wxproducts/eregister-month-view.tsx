@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { useEregisterCan } from "./eregister-access";
 import {
   cellText,
   columnTitle,
@@ -297,7 +298,16 @@ function SearchBox({
   );
 }
 
-function DayReview({ day, onDone }: { day: string; onDone: () => void }) {
+function DayReview({
+  day,
+  onDone,
+  seen,
+}: {
+  day: string;
+  onDone: () => void;
+  /** The records and versions on screen; the server skips any saved since. */
+  seen: { id: string; updated_at: string }[];
+}) {
   const [outcome, setOutcome] = useState<"reviewed" | "query">("reviewed");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -312,6 +322,7 @@ function DayReview({ day, onDone }: { day: string; onDone: () => void }) {
         date: day,
         note: note.trim() || null,
         outcome,
+        seen,
         station_id: STATION_ID,
       },
       throwOnError: false,
@@ -325,7 +336,8 @@ function DayReview({ day, onDone }: { day: string; onDone: () => void }) {
       setMessage("The day could not be reviewed. Try again.");
       return;
     }
-    const { reviewed, skipped_already, skipped_own } = result.data;
+    const { reviewed, skipped_already, skipped_changed, skipped_own } =
+      result.data;
     const parts = [
       `${reviewed} ${reviewed === 1 ? "record" : "records"} marked ${outcome === "query" ? "as a query" : "reviewed"}.`,
     ];
@@ -336,6 +348,11 @@ function DayReview({ day, onDone }: { day: string; onDone: () => void }) {
     }
     if (skipped_already) {
       parts.push(`${skipped_already} already reviewed.`);
+    }
+    if (skipped_changed) {
+      parts.push(
+        `${skipped_changed} saved since you opened the day, so not marked: reload the page and review again.`
+      );
     }
     setMessage(parts.join(" "));
     setNote("");
@@ -395,6 +412,7 @@ function DayReview({ day, onDone }: { day: string; onDone: () => void }) {
 
 export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
   const router = useRouter();
+  const can = useEregisterCan();
   const [state, setState] = useState<LoadState>("loading");
   const [observations, setObservations] = useState<Observation[]>([]);
   const [complete, setComplete] = useState(true);
@@ -659,8 +677,21 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
               : ` · showing ${visible.length} after filters`}
           </p>
 
-          {day && isDay(day, month) ? (
-            <DayReview day={day} onDone={refresh} />
+          {day && isDay(day, month) && can("eregister.days.review") ? (
+            <DayReview
+              day={day}
+              onDone={refresh}
+              seen={scoped.flatMap((row) =>
+                row.observation
+                  ? [
+                      {
+                        id: row.observation.id,
+                        updated_at: row.observation.updated_at,
+                      },
+                    ]
+                  : []
+              )}
+            />
           ) : null}
 
           {visible.length === 0 ? (

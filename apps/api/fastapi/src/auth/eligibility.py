@@ -21,6 +21,22 @@ async def has_effective_permission(
     return await can(session, user, permission_key, role_source="effective")
 
 
+async def holds_user_admin_key(session: AsyncSession, user: User) -> bool:
+    """Superuser, or holder of ``user.manage`` or a key split from it (#3424).
+
+    These accounts always need an authenticator (account security, onboarding)."""
+    from src.auth.permissions import USER_ADMIN_KEYS
+
+    if user.is_superuser:
+        return True
+    for key in USER_ADMIN_KEYS:
+        if await has_effective_permission(
+            session=session, user=user, permission_key=key
+        ):
+            return True
+    return False
+
+
 async def request_staff_access(*, session: AsyncSession, user: User) -> User:
     """Put an account in the staff approval queue (idempotent)."""
     if user.registration_pending and user.staff_access_requested_at is None:

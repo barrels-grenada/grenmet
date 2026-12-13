@@ -57,7 +57,7 @@ export function bookingsCreateServiceMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request.
+ * @description A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request. Such a change also needs a fresh "Confirm it's you" on the session (403 `recent_sign_in_required` otherwise).
  * @summary Add a service
  * {@link /api/v1/bookings/org/services}
  */

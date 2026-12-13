@@ -115,7 +115,7 @@ async def valid_delegated_assignments(
         ):
             continue
         keys = permission_keys(source_role)
-        if "user.manage" not in keys or not permission_keys(role).issubset(keys):
+        if "user.roles.assign" not in keys or not permission_keys(role).issubset(keys):
             continue
         if source.scope == RoleAssignmentScope.ALL or (
             source.scope == RoleAssignmentScope.DEPARTMENT

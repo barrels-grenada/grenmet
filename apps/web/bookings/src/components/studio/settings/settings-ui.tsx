@@ -8,6 +8,7 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import Link from "next/link";
 import { type FormEvent, startTransition, useEffect, useRef } from "react";
 import type { ActionState } from "@/lib/studio-action-state";
+import { StudioConfirmItsYou } from "./confirm-its-you";
 
 /**
  * Said about a service that is offered to customers but that no active person is
@@ -115,15 +116,27 @@ export function SettingsResult({
   }, [state]);
 
   if (state.status === "error") {
+    const confirming = state.kind === "confirm_required";
     return (
-      <div
-        className="border-destructive/40 bg-destructive/10 space-y-1 rounded-lg border p-3"
-        ref={ref}
-        role="alert"
-        tabIndex={-1}
-      >
-        <p className="font-semibold">{state.message}</p>
-        <p className="text-muted-foreground">{state.nextStep}</p>
+      <div className="space-y-3" ref={ref} tabIndex={-1}>
+        <div
+          className="border-destructive/40 bg-destructive/10 space-y-1 rounded-lg border p-3"
+          role="alert"
+        >
+          <p className="font-semibold">{state.message}</p>
+          <p className="text-muted-foreground">{state.nextStep}</p>
+        </div>
+        {confirming ? (
+          <StudioConfirmItsYou
+            key={state.message}
+            onConfirmed={() =>
+              // The save the person already asked for goes ahead; nothing is retyped.
+              startTransition(() =>
+                ref.current?.closest("form")?.requestSubmit()
+              )
+            }
+          />
+        ) : null}
       </div>
     );
   }

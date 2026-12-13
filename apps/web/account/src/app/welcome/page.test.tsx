@@ -17,6 +17,7 @@ vi.mock("@/app/profile/actions", () => ({
   saveDateOfBirthAction: vi.fn(),
   savePhoneAction: vi.fn(),
   saveNameAction: vi.fn(),
+  savePreferredNameAction: vi.fn(),
 }));
 vi.mock("./actions", () => ({ finishOnboardingAction: vi.fn() }));
 vi.mock("@/components/profile-photo/profile-photo-panel", () => ({
@@ -52,6 +53,8 @@ import WelcomePage from "./page";
 
 const EARLIER = /cannot move it earlier/u;
 const ADD_AGAIN = /cannot add one again/u;
+const NICKNAME = /nickname or the name you go by/u;
+const ONLY_YOU = /Only you see it/u;
 const PURPOSE = /Businesses you book with see it/u;
 const NEW = {
   email: "kezia@example.com",
@@ -84,13 +87,23 @@ describe("WelcomePage", () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveValue("");
     expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 6")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 7")).toBeInTheDocument();
     expect(screen.getByText(PURPOSE)).toBeInTheDocument();
   });
 
   it("skips a step with a plain link to the next one", async () => {
     render(await open("name"));
 
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=preferred");
+    expect(screen.getByRole("link", { name: "Skip" })).toHaveAttribute(
+      "href",
+      "/welcome?step=preferred"
+    );
+    cleanup();
+
+    render(await open("preferred"));
     expect(
       screen.getByRole("link", { name: "Skip this step" })
     ).toHaveAttribute("href", "/welcome?step=phone");
@@ -107,6 +120,16 @@ describe("WelcomePage", () => {
     expect(
       screen.getByRole("button", { name: "Skip setup, go to my account" })
     ).toBeInTheDocument();
+  });
+
+  it("shows the preferred-name step with its purpose beside the field", async () => {
+    getMyProfile.mockResolvedValue({ ...NEW, preferred_name: "Zoë" });
+    render(await open("preferred"));
+
+    const field = screen.getByLabelText("Preferred name (optional)");
+    expect(field).toHaveValue("Zoë");
+    expect(field).toHaveAccessibleDescription(NICKNAME);
+    expect(screen.getByText(ONLY_YOU)).toBeInTheDocument();
   });
 
   it("shows the phone, photo and preferences steps", async () => {

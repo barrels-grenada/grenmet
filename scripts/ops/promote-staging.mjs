@@ -63,6 +63,47 @@ export function ciWaitMs(env) {
   return Math.min(minutes, 35) * 60_000;
 }
 
+// Staging Smoke is a workflow_run workflow: its runs report the default branch
+// (main) as head branch, not staging; the pipeline is a push run on staging.
+const STAGING_WORKFLOWS = [
+  { workflow: "pipeline-staging.yml", args: ["--branch", BASE] },
+  {
+    workflow: "staging-smoke.yml",
+    args: ["--branch", "main", "--event", "workflow_run"],
+  },
+];
+
+/**
+ * Names the staging workflow runs still queued or running. A cut waits for them
+ * (the next hourly slot picks it up) so deploys never pile up or race.
+ */
+export function busyRuns(workflow, runs) {
+  return runs
+    .filter((run) => run.status !== "completed")
+    .map((run) => `${workflow} run ${run.databaseId} is ${run.status}`);
+}
+
+function stagingBusy() {
+  const busy = [];
+  for (const { workflow, args } of STAGING_WORKFLOWS) {
+    const runs = JSON.parse(
+      gh([
+        "run",
+        "list",
+        "--workflow",
+        workflow,
+        ...args,
+        "--json",
+        "databaseId,status",
+        "--limit",
+        "10",
+      ])
+    );
+    busy.push(...busyRuns(workflow, runs));
+  }
+  return busy;
+}
+
 /** Decides whether to run. The switch and hold are always honoured. */
 export function gate(env) {
   if (env.PROMOTE_STAGING_ENABLED !== "true") {
@@ -620,6 +661,25 @@ function disarmAfterFailedLookup() {
   }
 }
 
+/** True (and says why) when this slot has nothing to do or must wait. */
+function skipIdleSlot() {
+  // Git-only check first: most hourly slots find nothing new, and need no API call.
+  git(["fetch", "--quiet", "origin", BASE, HEAD]);
+  const range = `origin/${BASE}..origin/${HEAD}`;
+  if (Number(git(["rev-list", "--count", range])) === 0) {
+    summary("Promotion skipped: dev is not ahead of staging.");
+    return true;
+  }
+  const busy = stagingBusy();
+  if (busy.length > 0) {
+    summary(
+      `Promotion skipped: a staging deploy or smoke is still running; the next slot retries.\n- ${busy.join("\n- ")}`
+    );
+    return true;
+  }
+  return false;
+}
+
 function main() {
   assertStagingOnly();
   const decision = gate(process.env);
@@ -631,6 +691,9 @@ function main() {
     throw new Error(
       "PROMOTE_STAGING_TOKEN is missing. Add a fine-grained token as that repository secret (see docs/operations/staging-promotion-automation.md)."
     );
+  }
+  if (process.env.DRY_RUN !== "true" && skipIdleSlot()) {
+    return;
   }
   let first;
   try {

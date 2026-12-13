@@ -14,8 +14,8 @@ offline converter profile (scripts/gms-roster/profiles/gms.json):
 - hr.employment_record.grade_id — the band this person holds.
 - hr.employment_record.roster_name — what the printed roster prints for this
   person, which is not always their personnel initial + surname (the GMS roster
-  prints "J. Charles" for Jude Andre Charles and "K. Bedeau" for Kenrick
-  Dieonne Bedeau). Null means "derive it from the personnel record".
+  prints "A. Example01" for Alder Birch Example01 and "B. Example02" for Briar Cedar
+  Example02). Null means "derive it from the personnel record".
 
 Schema-only; hr.grade rows and the per-person backfill are applied by
 scripts/seed_department.py, which is idempotent and profile-driven.

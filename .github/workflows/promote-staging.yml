@@ -1,6 +1,6 @@
 name: Promote Staging
 
-# Twice-daily dev -> staging promotion, then auto-merge so the Staging Pipeline deploys
+# Hourly (weekdays) dev -> staging promotion, then auto-merge so the Staging Pipeline deploys
 # without a click. STAGING ONLY: the script refuses any other base, and nothing
 # here touches main, tags or production. Off until the repository variable
 # PROMOTE_STAGING_ENABLED is "true". Hold it with PROMOTE_STAGING_HOLD=true.
@@ -8,14 +8,13 @@ name: Promote Staging
 
 on:
   schedule:
-    # Grenada is UTC-4 all year (no daylight saving). Production goes out from
-    # 21:00 (docs/scrum.md, daily release train).
-    - cron: "17 13 * * *" # 09:17 America/Grenada, morning cut (off the :00 peak, which GitHub drops)
-    # Backup morning slots (#2537): GitHub sometimes drops a slot. Later runs are
-    # safe no-ops: dev not ahead of staging skips, an open PR is updated, never duplicated.
-    - cron: "47 13 * * *" # 09:47 America/Grenada, first backup
-    - cron: "17 14 * * *" # 10:17 America/Grenada, second backup
-    - cron: "17 21 * * *" # 17:17 America/Grenada, evening cut for tonight's release
+    # Grenada is UTC-4 all year (no daylight saving). Weekday cuts at :17 (off the
+    # :00 peak, which GitHub drops) from 08:17 to 17:17 Grenada, 10 a day, so the last
+    # cut has time to deploy and be smoke-tested before production goes out from 21:00 (docs/scrum.md, daily release train). The next hourly slot
+    # is the backup for a dropped one (#2537). Every slot is a safe no-op when dev is
+    # not ahead of staging, a staging deploy or smoke is running, or the hold is set;
+    # an open PR is updated, never duplicated.
+    - cron: "17 12-21 * * 1-5" # 08:17 to 17:17 America/Grenada, Monday to Friday
   workflow_dispatch:
     inputs:
       dry_run:

@@ -61,6 +61,11 @@ export const SIGN_IN_AGAIN =
 export const NAME_FIELDS = ["first_name", "last_name"] as const;
 export type NameFormState = ProfileFormState<(typeof NAME_FIELDS)[number]>;
 
+export const PREFERRED_NAME_FIELDS = ["preferred_name"] as const;
+export type PreferredNameFormState = ProfileFormState<
+  (typeof PREFERRED_NAME_FIELDS)[number]
+>;
+
 export const PHONE_FIELDS = ["phone"] as const;
 export type PhoneFormState = ProfileFormState<(typeof PHONE_FIELDS)[number]>;
 

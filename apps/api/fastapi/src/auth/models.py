@@ -142,6 +142,13 @@ class User(Base):
     address_line_2: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address_town: Mapped[str | None] = mapped_column(String(100), nullable=True)
     address_parish: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    # What the account app greets the person by (#3427). Own data: shown only to the
+    # person; never public and never in telemetry. Cleared when the account is deleted.
+    preferred_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Set when the person skipped the profile set-up, so it holds on every device.
+    onboarding_skipped_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     email_verification_required: Mapped[bool] = mapped_column(default=False)
     password_setup_pending: Mapped[bool] = mapped_column(default=False)
     registration_pending: Mapped[bool] = mapped_column(default=False)

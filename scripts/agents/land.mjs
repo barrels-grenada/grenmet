@@ -44,9 +44,10 @@ import {
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import { baseChangeProblem } from "../lib/base-change.mjs";
-import { newestChecks } from "../lib/newest-checks.mjs";
+import { newestChecks, startOf } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
+import { requiredContexts } from "./pr-queue.mjs";
 import {
   checkRiskTier,
   classifyPath,
@@ -108,6 +109,8 @@ const BUCKETS = ["pass", "fail", "cancel", "pending", "skipping"];
 const TEXT_LIMIT = 120;
 const REVIEW_LINE_LIMIT = 200;
 const NAMES_SHOWN = 12;
+/** A non-required check pending longer than this is STALE and does not block (#3508). */
+const STALE_MINUTES = 45;
 const COMMENTS_SHOWN = 20;
 const PATHS_SHOWN = 10;
 const LABEL_WIDTH = 10;
@@ -292,9 +295,19 @@ function bucketOf(check) {
  * run of each check of a workflow counts: a rerun, or a new push or label event
  * that cancelled the run before it, leaves older runs that say nothing (#3522).
  */
-export function summariseChecks(rawChecks) {
+export function summariseChecks(
+  rawChecks,
+  { required = requiredContexts(), now = Date.now() } = {}
+) {
   const counts = Object.fromEntries(BUCKETS.map((bucket) => [bucket, 0]));
-  const names = { cancel: [], fail: [], pending: [] };
+  const names = { cancel: [], fail: [], pending: [], stale: [] };
+  // Only a check that is known not to be required can go stale; with no
+  // required list nothing does, so an unreadable file keeps the old behaviour.
+  const isStale = (check) => {
+    if (required === null || required.has(check.name)) return false;
+    const started = startOf(check, now);
+    return started !== null && now - started > STALE_MINUTES * 60_000;
+  };
   const checks = newestChecks(
     rawChecks,
     (check) => `${check.workflow ?? ""}\n${check.name}`
@@ -302,13 +315,16 @@ export function summariseChecks(rawChecks) {
   for (const check of checks) {
     const bucket = bucketOf(check);
     counts[bucket]++;
-    if (bucket in names) names[bucket].push(clean(check.name));
+    if (bucket === "pending" && isStale(check)) {
+      names.stale.push(clean(check.name));
+    } else if (bucket in names) names[bucket].push(clean(check.name));
   }
   const unique = (list) => [...new Set(list)].sort();
   return {
     counts,
     failing: unique([...names.fail, ...names.cancel]),
     pending: unique(names.pending),
+    stale: unique(names.stale),
     total: checks.length,
   };
 }
@@ -663,6 +679,12 @@ function checkLines(checks) {
     lines.push(more(`failing: ${shown(checks.failing).join(", ")}`));
   if (checks.pending.length > 0)
     lines.push(more(`pending: ${shown(checks.pending).join(", ")}`));
+  if (checks.stale.length > 0)
+    lines.push(
+      more(
+        `stale: ${shown(checks.stale).join(", ")} (not required, pending over ${STALE_MINUTES} min; ignored)`
+      )
+    );
   return lines;
 }
 

@@ -99,6 +99,10 @@ jobs:
         working-directory: apps/web/bookings
         env:
           NEXT_PUBLIC_RELEASE: sha-${{ github.sha }}
+          # Source maps go to the matching Sentry project; the build plugin
+          # skips the upload with a warning when the token is absent (forks).
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_PROJECT: ${{ startsWith(github.ref, 'refs/tags/v') && 'grenmet-production' || 'grenmet-staging' }}
         run: pnpm exec opennextjs-cloudflare build
 
       - name: Deploy the Worker

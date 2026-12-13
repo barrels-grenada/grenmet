@@ -44,6 +44,7 @@ from src.auth.constants import (
 from src.auth.exceptions import SuperuserByInvitationError
 from src.auth.models import AddressParish, User
 from src.auth.modern_schemas import TermsAccept, TermsStatus
+from src.auth.policy import require_permission
 from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     AccountProfilePublic,
@@ -62,9 +63,11 @@ from src.auth.schemas import (
     UserUpdateMe,
 )
 from src.dependencies import (
+    ConfirmIdentityUser,
     CurrentUser,
     OwnAccountAnyUser,
     OwnAccountUser,
+    RateLimitedConfirmIdentityUser,
     RateLimitedOwnAccountAnyUser,
     RateLimitedOwnAccountUser,
     SessionDep,
@@ -138,12 +141,14 @@ async def create_user(
     *,
     session: SessionDep,
     user_in: UserCreate,
-    current_user: Annotated[User, Depends(get_current_user_manager)],
+    current_user: CurrentUser,
     background_tasks: BackgroundTasks,
 ) -> Any:
     """
     Create new user.
     """
+    # user.accounts.create (split from user.manage, #3424); global creation stays superuser-only.
+    require_permission(current_user=current_user, permission_key="user.accounts.create")
     if not current_user.is_superuser:
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     if user_in.is_superuser:
@@ -270,6 +275,8 @@ def _account_profile(user: User) -> AccountProfilePublic:
         kid_safe_defaults=dob.kid_safe_defaults(user),
         date_of_birth_ever_set=user.date_of_birth_ever_set,
         address=_own_address(user),
+        preferred_name=user.preferred_name,
+        onboarding_skipped=user.onboarding_skipped_at is not None,
     )
 
 
@@ -305,7 +312,9 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
         "can only be moved later or removed; an earlier date, or adding one again "
         "after removal, is refused with 403 (Barrels support can do both). Null "
         "removes it. The address (line 1, optional line 2, town or village, parish) "
-        "is saved as a whole; null removes it. "
+        "is saved as a whole; null removes it. The preferred name (at most 100 characters; "
+        "blank or null removes it) is what the account app greets the person by. "
+        "`onboarding_skipped` true records that the profile set-up was skipped, on every device. "
         "Accepts an account token or the account app's session."
     ),
     responses={
@@ -586,7 +595,7 @@ async def send_add_password_code(
     },
 )
 async def send_confirm_identity_code(
-    *, session: SessionDep, current_user: OwnAccountAnyUser
+    *, session: SessionDep, current_user: ConfirmIdentityUser
 ) -> Any:
     await confirm_identity.start_code(session=session, user=current_user)
     return Message(message=confirm_identity.CODE_SENT_MESSAGE)
@@ -622,7 +631,7 @@ async def confirm_identity_me(
     request: Request,
     session: SessionDep,
     body: ConfirmIdentity,
-    current_user: RateLimitedOwnAccountAnyUser,
+    current_user: RateLimitedConfirmIdentityUser,
     token: TokenDep,
 ) -> IdentityConfirmed:
     _ = request  # the rate limiter reads it
@@ -930,6 +939,11 @@ async def update_user(
     if not db_user:
         raise NotFoundError(ERROR_USER_NOT_FOUND)
     await service.require_user_management(session, current_user, db_user)
+    if user_in.is_active is False:
+        # user.accounts.deactivate (split from user.manage, #3424); still superuser-only below.
+        require_permission(
+            current_user=current_user, permission_key="user.accounts.deactivate"
+        )
     if user_in.is_active is True:
         # Reactivation revives the console roles a deactivation left in place (#3453).
         # Read-only, before any lock or write, so a refusal changes nothing.

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-12
 
 The one home of the merge procedure, the review records, the file groups, the
 blast-radius gate and the hooks. Other docs link here and do not restate it.
@@ -53,7 +53,8 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   a tool without symlinks: create worktrees inside WSL.
 - A clean worktree may back another live session. Removal rules:
   [worktree-cleanup.md](worktree-cleanup.md) (`land.mjs --merge` removes the
-  merged PR's worktree when safe; `worktree-clean.mjs --merged` sweeps older ones).
+  merged PR's worktree when safe; nothing else is automatic, so merged worktrees
+  pile up until someone runs the `worktree-clean.mjs --merged` sweep).
 
 ## Before you push
 
@@ -95,7 +96,7 @@ with the commit trailer `API-Contract: unchanged` (CI still regenerates).
 | A FastAPI route or schema | `api-change` skill: regen `openapi.json` → `pnpm generate:api-client` → `pnpm check:drift` → `pnpm generate:api-routes`; `docs/api/contracts.md` only when the check names a reason; every web consumer |
 | A SQLAlchemy model | Alembic revision for the right database (main or `src/<domain>/alembic.ini`); seeds; `openapi.json` if it surfaces in a schema |
 | A permission key | `src/auth/permissions.py` catalogue; UI gating in gaa-admin |
-| Auth behaviour (`packages/auth`) | every app using it plus delegating apps (docs, gms via `AUTH_API_URL`) |
+| Auth behaviour (`packages/auth`) | every app that depends on `@barrelsgd/auth` (`grep -l '"@barrelsgd/auth"' apps/*/*/package.json`) |
 | `src/<domain>/migrations/drizzle-history.json` | never edit it; new schema work is a new Alembic revision |
 | A consolidated admin route | the other folded modules in gaa-admin |
 | A `@barrelsgd/ui` primitive | every app importing it |
@@ -160,12 +161,35 @@ Every PR, in this order:
    recap. A run never ends leaving an open PR nobody was told about (#1990).
 
 Helpers (headers document the details): `land.mjs <num> --gate` gives the verdict
-(`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) and `--merge` merges when ready;
+(`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) and `--merge` merges when ready (a non-required check pending over 45 min is
+reported `stale` and does not block, #3508);
 `land-flow.mjs <num> [--dry-run]` runs the whole routine in code (CI repair is
 capped at two rounds; a third failed head prints "stop and report", exit 7);
 `attest.mjs` writes the `Security review:` line. A PR that changes a covered web
 app also needs the CI bot's UI smoke comment to say `passed` for that head
 (`--no-ui-check "<reason>"` overrides it).
+
+**Landing checklist** (lessons from the Sprint 2 framework review):
+
+- Every PR gets a `security-reviewer` pass, not only `risk:high`: see step 2
+  above. The gate cannot check it for other PRs, so the lead must.
+- The review-gate record is a PR comment from a separate reviewer agent in this
+  format: `**Fresh-context review**`, `Reviewer: <code-reviewer|security-reviewer>`,
+  `Head: <40-char sha>`, the findings, then `Verdict: ...`. The lead never
+  writes its own review record.
+- The risk tier comes from paths and is broader than the label. For example
+  `apps/web/hr` and `opspicture` come out `risk:high`, so they need the `risk:high`
+  security review set in [roles.md](roles.md).
+- Attesting edits the PR body and re-runs "Apply risk tier". Wait for the
+  "Apply risk tier" run on the head to finish, then rerun the review gate
+  (`scripts/agents/review-gate.mjs`) before merging.
+- Builders check `origin/dev` before building, so slices that are already
+  merged are not rebuilt.
+- New permission keys have three parts (`area.resource.action`, enforced by
+  `tests/test_permission_key_naming.py`). A bulk action gets its own key,
+  copied only from the old key's holders, never a key that more roles hold.
+- Owner-merge PRs: `land.mjs` prints `OWNER-MERGE` and refuses. Give the owner
+  `gh pr merge <n> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>`.
 
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
@@ -174,7 +198,16 @@ Unattended routines do the same from their own `agent/<n>-<slug>` branch
 
 ### Staging and production
 
-`promote-staging.yml` cuts `dev → staging` at 09:17 and 17:17 Grenada
+`promote-staging.yml` cuts `dev → staging` on a schedule. This section is the
+one home for that schedule. Scheduled workflows run from the default branch,
+`main`, so the times that run are those in `main`'s copy of the file:
+
+| Copy | Schedule (Grenada, UTC-4) | Runs today? |
+| --- | --- | --- |
+| `main` | 09:17 cut, 09:47 and 10:17 backups, 17:17 cut; every day | Yes |
+| `dev` | Hourly at :17, 08:17 to 17:17, Monday to Friday | From the next production release |
+
+Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
 While it is on, agents never open, update or merge that PR by hand and never arm
 auto-merge; only when the owner has turned it off or held it and asks for a
@@ -215,7 +248,8 @@ proof; the backstop is the rulesets, which agents cannot edit.
 
 **Rulesets.** `infra/github/rulesets.json` is the committed copy of the branch
 rulesets (`dev`, `staging`, `main` each require a PR and the same required
-checks). `pnpm guardrails:rulesets` and `rulesets-drift.yml` compare it with
+checks, and `dev` also requires `Apply risk tier`; the file is the list).
+`pnpm guardrails:rulesets` and `rulesets-drift.yml` compare it with
 GitHub; after a ruleset change run `node scripts/guardrails/github-rulesets.mjs
 --snapshot` and commit. The review worker's statuses are advisory
 ([review-worker.md](review-worker.md)).
@@ -258,8 +292,8 @@ pinned to the PR head.
   Codex-authored one): advisory since 3 Dec 2026, never blocks (the Codex GitHub
   app is not connected, #1991). Run `node scripts/agents/codex-pr-review.mjs
   <num> --model gpt-6-luna` (owner, 9 Dec 2026: Luna at high effort, only
-  `risk:high` and agent-rules PRs, one at a time; the script default is still
-  `gpt-6-sol`); its header documents the sandbox, model, effort and exit codes. Exit 0
+  `risk:high` and agent-rules PRs, one at a time; the script default is the same);
+  its header documents the sandbox, model, effort and exit codes. Exit 0
   is evidence, not a gate. Scan its output for secrets and never paste it raw
   into this public repo. A directory kept with `--keep` holds the copied Codex
   login (`codex-home/auth.json`): delete it when done; redaction catches exact
@@ -293,8 +327,10 @@ environments do not, so there the author posts the block `pnpm agents:handoff`
 prints as a PR comment ([roles.md](roles.md)). `SESSION_LOG.md` (main checkout
 root, gitignored, shared by every worktree) is large: read the newest entries,
 which the `SessionStart` hook shows, never the whole file. After meaningful work
-append one entry (timestamp, tool, summary, files, friction issues, next step,
-newest at the top, as the `session-log` skill says). A read-only reviewer appends nothing; the author records
+append one entry at the top of the file: a line starting
+`- YYYY-MM-DD ~HH:MM UTC (tool, role).`, then summary, files, friction issues and
+next step. The hook orders entries by that date and time, so an entry without
+them sorts as midnight of its day. A read-only reviewer appends nothing; the author records
 the review outcome. If you worked around anything, run the `file-friction`
 skill. Tool switches: [tool-usage.md](tool-usage.md).
 

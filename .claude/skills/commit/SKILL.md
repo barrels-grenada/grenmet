@@ -119,7 +119,7 @@ Claude Code fills these in; in Codex, run the commands.
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.
    Once the PR is merged into `dev`, stop: say what is now waiting on `dev`. The
    staging PR is opened and merged by `promote-staging.yml` at the daily cuts
-   (09:17 and 17:17; `docs/scrum.md`). Agents never open or merge it by hand
+   (hourly on weekdays; `docs/scrum.md`). Agents never open or merge it by hand
    and do not arm auto-merge; a manual cut happens only when the owner asks
    (`/release`).
    Main merges and production publication or deployment still require separate

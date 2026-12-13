@@ -31,7 +31,8 @@ DEPT = "dept_add_staff"
 GRADE = "GRADE_ADD_STAFF"
 ALL_KEYS = (
     "hr.employment.manage",
-    "user.manage",
+    "user.accounts.create",
+    "user.roles.assign",
     "hr.setup.manage",
     "hr.staff.approve_registration",
 )

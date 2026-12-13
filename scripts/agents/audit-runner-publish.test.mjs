@@ -108,7 +108,8 @@ function fakeGh(issues) {
 
 const ENV = {
   GITHUB_REPOSITORY: GRENMET_REPO,
-  GITHUB_REPOSITORY_OWNER: "Marcus100",
+  // The organisation, as on GitHub: not the user that opened the issues.
+  GITHUB_REPOSITORY_OWNER: "barrels-grenada",
   GITHUB_SHA: COMMIT,
 };
 

@@ -19,6 +19,7 @@ import {
 } from "@/lib/work-queue";
 import {
   countCalls,
+  type Handler,
   json,
   loginBody,
   ORIGIN,
@@ -85,7 +86,7 @@ function stored() {
   };
 }
 
-function routes(overrides: Record<string, () => Response> = {}) {
+function routes(overrides: Record<string, Handler> = {}) {
   return {
     [SHIFTS]: () => json(200, [shift]),
     [VISITS]: () => json(200, [visit]),
@@ -381,5 +382,26 @@ describe("photo proof", () => {
     );
     clearQueuedWork(undefined, undefined, photos);
     await waitFor(async () => expect(await photos.all()).toEqual([]));
+  });
+});
+
+describe("closing the tab", () => {
+  it("drops a refresh that answers after the tab has closed", async () => {
+    let answerShifts: (response: Response) => void = () => undefined;
+    const spy = routeFetch(
+      routes({
+        [SHIFTS]: () =>
+          new Promise<Response>((resolve) => {
+            answerShifts = resolve;
+          }),
+      })
+    );
+    setup();
+    await waitFor(() => expect(countCalls(spy, SHIFTS)).toBe(1));
+    cleanup();
+    answerShifts(json(200, [shift]));
+    // Let the late answer settle: the photo set-up is never asked for.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(countCalls(spy, SETUP)).toBe(0);
   });
 });

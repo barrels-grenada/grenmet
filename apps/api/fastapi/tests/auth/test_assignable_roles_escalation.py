@@ -1,6 +1,6 @@
 """Granting a role is bounded by the grantor's own keys (#3424, #3526).
 
-A grantor with ``user.manage`` but without every key of ``staff`` must be refused
+A grantor with ``user.roles.assign`` but without every key of ``staff`` must be refused
 the grant: a role is delegable only from one source that covers all its keys. The
 organisation check refuses a grant to someone employed by another employer.
 """
@@ -71,7 +71,7 @@ async def _grant_staff(db: AsyncSession, grantor, target) -> None:
 async def test_a_grantor_without_the_staff_keys_cannot_grant_staff(
     db_async: AsyncSession,
 ) -> None:
-    grantor, target = await _grantor(db_async, "user.manage", "auth.roles.read")
+    grantor, target = await _grantor(db_async, "user.roles.assign", "auth.roles.read")
     with pytest.raises(AppException) as refused:
         await _grant_staff(db_async, grantor, target)
     assert refused.value.status_code == 403
@@ -81,7 +81,7 @@ async def test_the_same_grantor_with_the_staff_keys_can_grant_staff(
     db_async: AsyncSession,
 ) -> None:
     """The control: the refusal above is the missing keys, not the setup."""
-    grantor, target = await _grantor(db_async, "user.manage", *STAFF_KEYS)
+    grantor, target = await _grantor(db_async, "user.roles.assign", *STAFF_KEYS)
     await _grant_staff(db_async, grantor, target)
 
 
@@ -94,7 +94,7 @@ async def test_keys_split_across_two_grantor_sources_do_not_grant_staff(
     await make_employee(db_async, user=grantor, department_id=department.id)
     half = len(STAFF_KEYS) // 2
     for keys in (STAFF_KEYS[:half], STAFF_KEYS[half:]):
-        role, _ = await make_role_with_permission(db_async, "user.manage", *keys)
+        role, _ = await make_role_with_permission(db_async, "user.roles.assign", *keys)
         await assign_role(
             db_async,
             user=grantor,
@@ -113,7 +113,7 @@ async def test_keys_split_across_two_grantor_sources_do_not_grant_staff(
 async def test_a_grantor_cannot_grant_to_someone_employed_by_another_employer(
     db_async: AsyncSession,
 ) -> None:
-    grantor, _target = await _grantor(db_async, "user.manage", *STAFF_KEYS)
+    grantor, _target = await _grantor(db_async, "user.roles.assign", *STAFF_KEYS)
     db_async.add(Organisation(id="escalation_other", code="ESCOTHER", name="Other"))
     await db_async.commit()
     other_department = await make_department(

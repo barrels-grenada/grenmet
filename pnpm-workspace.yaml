@@ -128,7 +128,7 @@ catalog:
   "@tanstack/react-table": "^9.3.1"
 
   # Animation — motion (successor to framer-motion); import from "motion/react"
-  motion: ^14.14.0
+  motion: ^15.0.2
 
   # Types
   "@types/node": ^26.6.11

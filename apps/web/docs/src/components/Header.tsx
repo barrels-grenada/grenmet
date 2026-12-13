@@ -2,15 +2,12 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import { motion, useScroll, useTransform } from "motion/react";
 import type { Route } from "next";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Button } from "@/components/Button";
 import { Logo } from "@/components/Logo";
 import { MobileNavigation } from "@/components/MobileNavigation";
 import {
   useIsInsideMobileNavigation,
   useMobileNavigationStore,
 } from "@/components/mobile-navigation-store";
-import { getNavigationSection } from "@/components/Navigation";
 import { MobileSearch, Search } from "@/components/Search";
 
 function TopLevelNavItem({
@@ -43,8 +40,6 @@ export function Header({
   const { isOpen: mobileNavIsOpen, close: closeMobileNav } =
     useMobileNavigationStore();
   const isInsideMobileNavigation = useIsInsideMobileNavigation();
-  const showEmergencyContacts =
-    getNavigationSection(usePathname()) === "hurricane";
 
   const { scrollY } = useScroll();
   const bgOpacityLight = useTransform(scrollY, [0, 72], ["50%", "90%"]);
@@ -87,22 +82,11 @@ export function Header({
       <div className="flex items-center gap-5">
         <nav className="hidden md:block">
           <ul className="flex items-center gap-8">
-            <TopLevelNavItem href="/">All documents</TopLevelNavItem>
-            <TopLevelNavItem href="/quickstart">Staff guide</TopLevelNavItem>
-            <TopLevelNavItem href="/hurricane-plan">
-              Hurricane plan
-            </TopLevelNavItem>
+            <TopLevelNavItem href="/">Documentation</TopLevelNavItem>
           </ul>
         </nav>
         <div className="hidden md:block md:h-5 md:w-px md:bg-zinc-900/10 md:dark:bg-white/15" />
         <MobileSearch />
-        {showEmergencyContacts && (
-          <div className="hidden min-[416px]:contents">
-            <Button href="/appendix/emergency-personnel">
-              Emergency contacts
-            </Button>
-          </div>
-        )}
       </div>
     </motion.div>
   );

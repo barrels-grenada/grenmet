@@ -576,7 +576,12 @@ Assess migration compatibility before reverting application code.
 
 ## Docs static export (Cloudflare Pages)
 
-`apps/web/docs` (docs.barrels.gd) is a static export (`output: "export"`), like Elections.
+`apps/web/docs` (docs.barrels.gd) is the one docs host and carries Barrels documentation
+only (#2908). The GAA and GMS documents (hurricane plan, department checklists, staff guides)
+are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `public/_redirects`
+sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
+keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
+The docs app is a static export (`output: "export"`), like Elections.
 Cloudflare Pages builds it; the DigitalOcean `web-docs` container keeps serving the same
 `out/` until its removal release.
 
@@ -1012,7 +1017,7 @@ the end of this section after a host change.
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | GMS Dashboard (`apps/web/gmsdash`) | 3013 | https://gmsdash.barrels.gd | https://gmsdash.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
-| Docs (`apps/web/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
+| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean | Live: 200; staging 401 |
 | MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | DigitalOcean | Live: 200; staging 401 |
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |

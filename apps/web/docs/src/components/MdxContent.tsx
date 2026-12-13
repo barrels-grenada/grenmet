@@ -6,9 +6,7 @@ import {
   CodeGroup,
   Pre as pre,
 } from "@/components/Code";
-import { Guides } from "@/components/Guides";
 import { HeroPattern } from "@/components/HeroPattern";
-import { Libraries } from "@/components/Libraries";
 import {
   a,
   Col,
@@ -19,7 +17,6 @@ import {
   Row,
   wrapper,
 } from "@/components/mdx";
-import { Resources } from "@/components/Resources";
 
 const components = {
   a,
@@ -34,10 +31,7 @@ const components = {
   Col,
   Properties,
   Property,
-  Guides,
   HeroPattern,
-  Libraries,
-  Resources,
 };
 
 export function MdxContent({ code }: { code: string }) {

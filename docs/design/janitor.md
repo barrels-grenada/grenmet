@@ -52,7 +52,8 @@ with the reason, and an offline banner ("No connection") above the screen.
 
 ## Storage
 
-Only this tab's `sessionStorage` (the session token), plus the install hint's
-own record in `localStorage` (`pwa-kit.install.janitor`). Offline visits go
-through the pwa-kit outbox when #2893 adds them; that needs its own decision on
-what is stored on the phone.
+The session token and the not-secret fresh-sign-in flag in `localStorage`
+(ADR-0086), the install hint's record (`pwa-kit.install.janitor`), the waiting
+work queue and the queued clock-in punches (per person, no token), wiped on
+sign-out. `sessionStorage` holds the sign-in attempt for the round trip only.
+Waiting photos are blobs in IndexedDB. `apps/pwa/janitor/AGENTS.md` lists every key.

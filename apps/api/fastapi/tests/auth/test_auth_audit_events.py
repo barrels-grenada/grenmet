@@ -15,8 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.audit.models import AuditEntry
-from src.auth import app_service, service, totp
-from src.auth.audit_events import PASSWORD_RESET, record_auth_event
+from src.auth import app_service, audit_events, service, totp
+from src.auth.audit_events import (
+    PASSWORD_RESET,
+    record_auth_event,
+    record_failed_sign_in,
+)
 from src.auth.config import auth_settings
 from src.auth.lockout import factor_lockout, login_address_lockout, login_lockout
 from src.auth.models import User
@@ -294,3 +298,25 @@ async def test_record_auth_event_leaves_the_callers_transaction_usable(
 
     await db_async.refresh(user)
     assert user.first_name == "Changed"
+
+
+async def test_a_failed_audit_lookup_never_logs_the_address(
+    db_async, monkeypatch, caplog
+):
+    """A database error quotes its bound parameters, the looked-up email included."""
+    address = "lookup.victim@example.test"
+
+    async def broken(*_args, **_kwargs):
+        raise RuntimeError(f"connection lost [parameters: ('{address}',)]")
+
+    monkeypatch.setattr(audit_events, "get_user_by_email", broken)
+
+    with caplog.at_level("WARNING"):
+        await record_failed_sign_in(db_async, address, method="password")
+
+    assert "Audit lookup failed for an auth event" in caplog.text
+    assert address not in caplog.text
+    assert all(
+        address not in str(record.exc_info) and record.exc_text is None
+        for record in caplog.records
+    )

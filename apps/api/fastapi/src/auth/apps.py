@@ -518,7 +518,7 @@ def authenticator_required_error(
         )
     else:
         message = (
-            f"Add an authenticator at auth.barrels.gd/security to sign in to "
+            f"Add an authenticator at account.barrels.gd/security to sign in to "
             f"{app.label}."
         )
     error = AppException(message, 403)

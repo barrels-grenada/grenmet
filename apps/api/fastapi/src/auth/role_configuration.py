@@ -1,7 +1,7 @@
 """Which permission keys each role bundle grants: the superuser review and edit (#2873).
 
 Moved from baseline. The HR Setup screen calls these through
-``/hr/setup/roles``; every edit is logged in ``SetupAudit``.
+``/hr/setup/roles``; every edit is logged in the change history (``audit_entry``, entity ``setup``).
 """
 
 import uuid
@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.audit.models import SetupAudit
+from src.audit.service import stage_setup_entry
 from src.auth.access import require_admin
 from src.auth.models import Permission, Role, User
 from src.auth.permissions import ORGANISATION_BOUND_KEYS
@@ -68,12 +68,11 @@ async def update_role_configuration(
         raise AppException("Unknown permission key", 400)
     role.permissions = selected
     session.add(role)
-    session.add(
-        SetupAudit(
-            actor_id=current_user.id,
-            action="role.permissions",
-            details={"role_id": str(role_id), **body.model_dump()},
-        )
+    stage_setup_entry(
+        session,
+        actor_id=current_user.id,
+        action="role.permissions",
+        details={"role_id": str(role_id), **body.model_dump()},
     )
     await session.commit()
     return RoleConfiguration(

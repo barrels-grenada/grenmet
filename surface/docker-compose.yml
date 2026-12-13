@@ -45,7 +45,7 @@ services:
     # A ./data/postgresql made by the old pg13 image will not start: dump and
     # restore it, or remove it if it holds nothing worth keeping. The image runs
     # as uid 1000: `sudo chown -R 1000:1000 data/postgresql` before first start.
-    image: timescale/timescaledb-ha:pg17.11-ts2.31.0@sha256:3f0b3f6bdf4912878444a36e6113a18346309583c4d1a61d81a0c511342a1afd
+    image: timescale/timescaledb-ha:pg17.11-ts2.31.0@sha256:13da447e61af81b7c37eefcd320a0146c86f3f0e363994258bfdc18dafa35d09
     shm_size: 4g
     restart: unless-stopped
     env_file:

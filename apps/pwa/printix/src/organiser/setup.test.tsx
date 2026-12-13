@@ -154,7 +154,9 @@ function storedText(): string {
 async function openEvent(routes: Routes) {
   window.sessionStorage.setItem(SESSION_STORAGE_KEY, "u".repeat(43));
   const spy = routeFetch(routes);
-  render(<OrganiserApp apiOrigin={ORIGIN} />);
+  render(
+    <OrganiserApp apiOrigin={ORIGIN} authOrigin="https://auth.example.test" />
+  );
   fireEvent.click(await screen.findByRole("button", { name: NIGHT_MARKET }));
   await screen.findByText("of 400 issued");
   return spy;
@@ -222,7 +224,9 @@ describe("role gating", () => {
   it("hides New event from a gate lead on the events list", async () => {
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, "u".repeat(43));
     routeFetch(baseRoutes(GATE_LEAD));
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin="https://auth.example.test" />
+    );
     await screen.findByRole("button", { name: NIGHT_MARKET });
     expect(screen.queryByRole("button", { name: "New event" })).toBeNull();
   });
@@ -244,7 +248,9 @@ describe("create event", () => {
         [CREATE_EVENT]: () => json(201, SUMMARY.event),
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin="https://auth.example.test" />
+    );
     fireEvent.click(await screen.findByRole("button", { name: "New event" }));
 
     const eventDate = addDays(utcToday(), 30);
@@ -307,7 +313,9 @@ describe("create event", () => {
           }),
       })
     );
-    render(<OrganiserApp apiOrigin={ORIGIN} />);
+    render(
+      <OrganiserApp apiOrigin={ORIGIN} authOrigin="https://auth.example.test" />
+    );
     fireEvent.click(await screen.findByRole("button", { name: "New event" }));
     fireEvent.change(screen.getByLabelText("Event name"), {
       target: { value: "Night market" },

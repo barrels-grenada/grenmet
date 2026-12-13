@@ -78,7 +78,7 @@ jobs:
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "Checking migration heads of $ref"
 
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.pick.outputs.ref }}
 
@@ -126,7 +126,7 @@ jobs:
 
       # The release under test: its commit selects the API image for the optional API
       # check. The drill tooling does not come from here (see the next step).
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.heads.outputs.ref }}
 
@@ -134,7 +134,7 @@ jobs:
       # on, not from the release tag. Otherwise a fix to the drill (for example the
       # PostgreSQL 18 start) could not be tried until the next release, and the drill
       # would keep running the old script.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: drill-tooling

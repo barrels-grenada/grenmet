@@ -33,7 +33,7 @@ import {
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
-import { requiredContextsFrom } from "./pr-queue.mjs";
+import { requiredContextsFrom } from "../lib/required-contexts.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
 
 export const REPO = GRENMET_REPO;

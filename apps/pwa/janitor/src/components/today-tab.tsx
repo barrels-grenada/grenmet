@@ -169,7 +169,7 @@ function ClockInRow(props: {
 /**
  * Today: the signed-in cleaner's shifts and areas, scanning an area's label to
  * record a visit, and reporting a problem. With no signal a scan, a "done" and a
- * report wait in the work queue (sessionStorage) and go out once on reconnect. A failed load says so with "Try again" and never shows sample data.
+ * report wait in the work queue (localStorage) and go out once on reconnect. A failed load says so with "Try again" and never shows sample data.
  */
 export function TodayTab(props: {
   readonly now?: () => Date;

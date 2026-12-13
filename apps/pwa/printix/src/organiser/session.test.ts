@@ -352,7 +352,8 @@ describe("refresh", () => {
       { session_token: OLD_SESSION },
       { session_token: NEW_SESSION },
     ]);
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(session.needsFreshCredential()).toBe(true);
     expect(session.hasSession()).toBe(false);
   });
 });
@@ -374,7 +375,8 @@ describe("sign-out", () => {
     expect(countCalls(spy, LOGOUT)).toBe(1);
     const body = await spy.mock.calls[0]?.[0].json();
     expect(body).toEqual({ session_token: NEW_SESSION });
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(session.needsFreshCredential()).toBe(true);
     expect(session.hasSession()).toBe(false);
     expect(session.authorisation()).toEqual({});
   });
@@ -394,7 +396,8 @@ describe("sign-out", () => {
 
     await session.signOut();
 
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(session.needsFreshCredential()).toBe(true);
     expect(session.hasSession()).toBe(false);
     expect(reported).toHaveBeenCalledTimes(1);
     window.removeEventListener("pwa:error", reported);
@@ -413,7 +416,8 @@ describe("sign-out", () => {
 
     await session.signOut();
 
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(session.needsFreshCredential()).toBe(true);
     expect(session.hasSession()).toBe(false);
   });
 });

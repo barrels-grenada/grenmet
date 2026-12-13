@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "@/env";
+import { authOriginOf, parseEnv } from "@/env";
 
 describe("parseEnv API origin", () => {
   it("is empty when unset, so the scanner refuses to check tickets", () => {
@@ -24,5 +24,22 @@ describe("parseEnv API origin", () => {
 
   it("refuses a value that is not a URL", () => {
     expect(parseEnv({ VITE_API_URL: "api" }).VITE_API_URL).toBe("");
+  });
+});
+
+describe("parseEnv sign-in origin", () => {
+  it("defaults to auth.barrels.gd and refuses an unsafe or unreadable value", () => {
+    expect(parseEnv({}).VITE_AUTH_URL).toBe("https://auth.barrels.gd");
+    expect(authOriginOf("http://auth.barrels.gd")).toBe(
+      "https://auth.barrels.gd"
+    );
+    expect(authOriginOf("not a url")).toBe("https://auth.barrels.gd");
+  });
+
+  it("accepts the staging address and a local one", () => {
+    expect(authOriginOf("https://auth.staging.barrels.gd/x")).toBe(
+      "https://auth.staging.barrels.gd"
+    );
+    expect(authOriginOf("http://localhost:3000")).toBe("http://localhost:3000");
   });
 });

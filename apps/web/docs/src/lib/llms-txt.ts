@@ -1,4 +1,4 @@
-// llms.txt (llmstxt.org) for GMS Documentation: every content page the
+// llms.txt (llmstxt.org) for Barrels Documentation: every content page the
 // sitemap lists, with its title and description.
 
 import { llmsText } from "@barrelsgd/ui/lib/llms-txt";
@@ -16,9 +16,8 @@ export function buildLlmsText(
   pages: readonly LlmsDocPage[]
 ): string {
   return llmsText({
-    name: "GMS Documentation",
-    summary:
-      "The hurricane preparedness plan for airport meteorological operations in Grenada: actions before, during and after a storm, by team, with contacts, appendices and staff guides.",
+    name: "Barrels Documentation",
+    summary: "Documentation for Barrels Grenada products and services.",
     sections: [
       {
         heading: "Pages",

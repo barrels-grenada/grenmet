@@ -63,10 +63,10 @@ export default async function Page({ params }: PageProps) {
     <>
       <JsonLd
         data={websiteJsonLd({
-          name: "GMS Documentation",
+          name: "Barrels Documentation",
           siteUrl: env.NEXT_PUBLIC_SITE_URL,
           description:
-            "Documentation for the Grenada Meteorological Service systems.",
+            "Documentation for Barrels Grenada products and services.",
         })}
       />
       <MdxContent code={page.body} />

@@ -22,7 +22,14 @@ test("every docs navigation destination has content", () => {
 
 test("the homepage is Barrels-only and points GMS readers to the portal (#2908)", () => {
   const home = read("src/content/index.mdx");
-  assert.ok(home.includes("https://gms.barrels.gd/docs"));
+  const links = [...home.matchAll(/\]\((https:\/\/[^)\s]+)\)/gu)].map(
+    (m) => new URL(m[1])
+  );
+  assert.ok(
+    links.some(
+      (url) => url.host === "gms.barrels.gd" && url.pathname === "/docs"
+    )
+  );
   assert.deepEqual([...routes], ["/"]);
   for (const file of [
     "src/components/Header.tsx",

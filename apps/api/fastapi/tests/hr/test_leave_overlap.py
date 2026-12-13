@@ -1,11 +1,14 @@
 """A person cannot hold two pending or approved leave requests on the same dates (#3866)."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
+import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.utils import create_access_token
+from src.exceptions import AppException
 from src.hr.exceptions import LeaveOverlapError
 from src.hr.leave.models import LeaveRequest, LeaveType
 from src.hr.leave.schemas import LeaveRequestCreate, LeaveRequestSubmit
@@ -22,6 +25,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.hr.test_returned_state import _return, _submitted_leave
 from tests.hr.test_workflow import _setup_leave_template
 
 
@@ -160,3 +164,73 @@ async def test_submit_is_refused_when_dates_were_taken_meanwhile(
     stored = await db_async.get(LeaveRequest, draft.id)
     assert stored is not None
     assert stored.status == RequestStatus.DRAFT
+
+
+async def test_resubmitting_a_returned_request_over_held_dates_is_refused(
+    db_async: AsyncSession,
+):
+    dept = await make_department(db_async, "dept_ovl_returned")
+    requester, supervisor, leave = await _submitted_leave(db_async, dept.id)
+    await _return(db_async, supervisor, leave.workflow_instance_id, "Fix the dates")
+    await db_async.refresh(leave)
+    assert leave.status == RequestStatus.RETURNED
+    # RETURNED holds nothing, so the dates can be taken again meanwhile.
+    await _create(db_async, requester, dept.id, leave.start_date, leave.end_date)
+
+    with pytest.raises(LeaveOverlapError):
+        await submit_leave_request(
+            session=db_async,
+            current_user=requester,
+            leave_request_id=leave.id,
+            payload=LeaveRequestSubmit(),
+        )
+
+
+async def test_workflow_route_cannot_submit_a_draft_leave_instance(
+    db_async: AsyncSession,
+):
+    from src.hr.workflow.models import WorkflowAction
+    from src.hr.workflow.schemas import WorkflowActionRequest
+    from src.hr.workflow.service import apply_workflow_action
+
+    user, dept = await _requester(db_async, "dept_ovl_wf_guard")
+    role, _ = await make_role_with_permission(
+        db_async, "workflow.instance.action", "workflow.instance.view"
+    )
+    await assign_role(db_async, user=user, role=role)
+    draft = await _create(db_async, user, dept.id, JULY_6, JULY_7, draft=True)
+    assert draft.workflow_instance_id is not None
+
+    with pytest.raises(AppException, match="Submit through the form"):
+        await apply_workflow_action(
+            session=db_async,
+            current_user=user,
+            workflow_instance_id=draft.workflow_instance_id,
+            action_in=WorkflowActionRequest(action=WorkflowAction.SUBMIT),
+        )
+
+
+async def test_api_answers_409_with_the_overlap_code(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    user, dept = await _requester(db_async, "dept_ovl_api")
+    await _create(db_async, user, dept.id, JULY_6, JULY_7)
+    token = create_access_token(user.id, expires_delta=timedelta(minutes=5))
+
+    response = await async_client.post(
+        "/api/v1/hr/leave-requests",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "department_id": dept.id,
+            "leave_type": "VACATION",
+            "start_date": "2026-07-07",
+            "end_date": "2026-07-08",
+            "days_requested": "1",
+            "as_draft": False,
+        },
+    )
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "leave_overlap"
+    assert "2026-07-06" in body["detail"]

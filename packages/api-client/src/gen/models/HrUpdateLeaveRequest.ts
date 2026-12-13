@@ -44,6 +44,12 @@ export type HrUpdateLeaveRequestStatus403 = ApiError;
 export type HrUpdateLeaveRequestStatus404 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type HrUpdateLeaveRequestStatus409 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -64,6 +70,7 @@ export type HrUpdateLeaveRequestResponses = {
   "401": HrUpdateLeaveRequestStatus401;
   "403": HrUpdateLeaveRequestStatus403;
   "404": HrUpdateLeaveRequestStatus404;
+  "409": HrUpdateLeaveRequestStatus409;
   "422": HrUpdateLeaveRequestStatus422;
 };
 

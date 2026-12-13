@@ -162,6 +162,11 @@ async def validate_days_within_range(
 DATE_HOLDING_STATUSES = (RequestStatus.SUBMITTED, RequestStatus.APPROVED)
 
 
+async def lock_person(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Serialise one person's leave writes on their user row (#3866)."""
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+
 async def validate_no_overlap(
     *,
     session: AsyncSession,
@@ -176,7 +181,7 @@ async def validate_no_overlap(
     APPROVED requests hold dates, whatever their leave type. The person's row
     is locked first so two concurrent requests cannot both pass.
     """
-    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+    await lock_person(session, user_id)
     query = (
         select(LeaveRequest.start_date, LeaveRequest.end_date)
         .where(
@@ -369,6 +374,10 @@ async def submit_leave_request(
     )
     if leave_request.user_id != current_user.id:
         raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
+    # Lock, then reload: the status and dates checked below are the committed
+    # ones, not a read taken before a concurrent submit of the same person.
+    await lock_person(session, leave_request.user_id)
+    await session.refresh(leave_request)
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 
@@ -467,6 +476,10 @@ async def update_leave_request(
     )
     if leave_request.user_id != current_user.id:
         raise HRPermissionDeniedError(ERROR_LEAVE_REQUEST_ACTION_NOT_ALLOWED)
+    # Lock, then reload: the status and dates checked below are the committed
+    # ones, not a read taken before a concurrent submit of the same person.
+    await lock_person(session, leave_request.user_id)
+    await session.refresh(leave_request)
     if leave_request.status not in EDITABLE_STATUSES:
         raise HRValidationError(ERROR_LEAVE_REQUEST_NOT_DRAFT)
 

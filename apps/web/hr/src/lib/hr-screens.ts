@@ -30,7 +30,7 @@ export const FORM_LINKS: readonly HubLink[] = [
   },
   {
     label: "Daily status report",
-    description: "Airport observation sign-off. Filed as a record.",
+    description: "Daily status sign-off. Filed as a record.",
     portalPath: "/hr/status",
   },
   {

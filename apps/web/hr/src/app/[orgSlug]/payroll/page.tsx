@@ -1,6 +1,7 @@
 import type { PayPeriodPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { env } from "@/env";
@@ -59,7 +60,11 @@ export default async function PayrollPage({ params }: PayrollProps) {
         </p>
       </MyScreenHeader>
       {load.ok ? (
-        <Periods periods={load.periods} />
+        <Periods
+          orgSlug={organisation.slug}
+          periods={load.periods}
+          total={load.total}
+        />
       ) : (
         <Unavailable notGranted={load.reason === "not-granted"} />
       )}
@@ -106,7 +111,15 @@ function Unavailable({ notGranted }: { notGranted: boolean }) {
   );
 }
 
-function Periods({ periods }: { periods: PayPeriodPublic[] }) {
+function Periods({
+  orgSlug,
+  periods,
+  total,
+}: {
+  orgSlug: string;
+  periods: PayPeriodPublic[];
+  total: number;
+}) {
   return (
     <section aria-labelledby="periods-heading" className="space-y-3">
       <h2 className="text-lg font-semibold" id="periods-heading">
@@ -135,12 +148,27 @@ function Periods({ periods }: { periods: PayPeriodPublic[] }) {
                     {period.calendar_name}
                   </p>
                 </div>
-                <Badge variant={status.variant}>{status.label}</Badge>
+                <div className="flex items-center gap-3">
+                  <Badge variant={status.variant}>{status.label}</Badge>
+                  <Link
+                    aria-label={`Open pay period ${formatRecordDate(period.start_date)} to ${formatRecordDate(period.end_date)}`}
+                    className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+                    href={`/${orgSlug}/payroll/${period.id}` as Route}
+                  >
+                    Open
+                  </Link>
+                </div>
               </li>
             );
           })}
         </ul>
       )}
+      {total > periods.length ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          Showing the newest {periods.length} of {total} pay periods. Older
+          periods are in the staff portal.
+        </p>
+      ) : null}
     </section>
   );
 }

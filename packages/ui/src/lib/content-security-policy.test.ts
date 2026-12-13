@@ -866,6 +866,26 @@ describe("the enforcing apps send an enforcing policy", () => {
     ]);
   });
 
+  it.each(["cap", "events"] as const)(
+    "%s enforces its static policy and keeps Report-Only with reporting",
+    (app) => {
+      const headers = contentSecurityPolicyHeaders({
+        app,
+        dsn: DSN,
+        environment: "production",
+        isProduction: true,
+      });
+      const enforcing = headers.find(
+        (h) => h.key === "Content-Security-Policy"
+      );
+      expect(enforcing?.value).toBeDefined();
+      expect(enforcing?.value).not.toContain("report-");
+      expect(
+        headers.some((h) => h.key === "Content-Security-Policy-Report-Only")
+      ).toBe(true);
+    }
+  );
+
   it("enforces script-src without unsafe-inline on every enforced app", () => {
     for (const app of [...ENFORCED_APPS].filter((a) => NONCE_APPS.has(a))) {
       const enforcing = contentSecurityPolicyNonceHeaders({

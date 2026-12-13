@@ -12,6 +12,7 @@ const MAX_RETRY_SECONDS = 3600;
 export type Problem =
   | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number }
   | { readonly kind: "wrong-code" }
+  | { readonly kind: "sign-in-expired" }
   | { readonly kind: "authenticator-needed" }
   | { readonly kind: "forbidden" }
   | { readonly kind: "no-access" }
@@ -92,6 +93,28 @@ function retryAfterSeconds(response: Response): number {
   return Math.min(value, MAX_RETRY_SECONDS);
 }
 
+/** What a refused sign-in redeem means: only the status is known. */
+function redeemProblem(status: number): Problem {
+  switch (status) {
+    case 429:
+      return { kind: "rate-limited", retryAfterSeconds: DEFAULT_RETRY_SECONDS };
+    case 403:
+      return { kind: "no-access" };
+    default:
+      return { kind: "sign-in-expired" };
+  }
+}
+
+/** The problem for an error the app raises itself (a refused redeem, an ended session). */
+function namedProblem(error: unknown): Problem | null {
+  if (hasName(error, ["RedeemError"]) && "status" in (error as object)) {
+    return redeemProblem((error as { status: number }).status);
+  }
+  return hasName(error, ["SessionEndedError"])
+    ? { kind: "session-ended" }
+    : null;
+}
+
 /**
  * Maps any thrown value to a Problem. An unexpected error is also reported, so
  * the screen can show a plain fallback without losing the error.
@@ -138,8 +161,9 @@ export function problemOf(
       return { kind: "unavailable" };
     }
   }
-  if (hasName(error, ["SessionEndedError"])) {
-    return { kind: "session-ended" };
+  const named = namedProblem(error);
+  if (named) {
+    return named;
   }
   if (
     error instanceof TypeError ||
@@ -171,6 +195,8 @@ export function problemMessage(problem: Problem): string {
       return "Enter the code from your authenticator app (or a recovery code), as well as the code from the email.";
     case "wrong-code":
       return "That code is wrong or has expired. Check the email and try again.";
+    case "sign-in-expired":
+      return "That sign-in did not finish or has expired. Try again.";
     case "no-access":
       return "This account doesn't have access to Shop Keeper yet. Ask the business owner to add you.";
     case "forbidden":

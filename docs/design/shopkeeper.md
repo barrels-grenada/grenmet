@@ -64,6 +64,8 @@ header once signed in.
 
 ## Storage
 
-Only this tab's `sessionStorage` is used (the session token and the chosen
-business id). Nothing goes in `localStorage`, IndexedDB, a service-worker cache or
-a URL. A test in `apps/pwa/shopkeeper` proves this.
+The session token and the chosen business id are in `localStorage` (ADR-0086), so a
+restart of the home-screen app keeps the person signed in until the server ends the
+session; the access token stays in memory. This tab's `sessionStorage` holds the sign-in
+attempt for the round trip and the sale in flight. Nothing goes in IndexedDB, a
+service-worker cache or a URL. A test in `apps/pwa/shopkeeper` proves this.

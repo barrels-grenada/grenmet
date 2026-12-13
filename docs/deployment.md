@@ -791,11 +791,12 @@ How a build gets its environment:
 
 - **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).
   Unset, the app opens as "not connected" and calls nothing.
-- **Sign-in address (Salesbus, ADR-0086).** Salesbus signs in at auth.barrels.gd and
-  returns to its own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
-  `https://auth.staging.barrels.gd` in `barrels-salesbus-staging` (unset, a build signs in
-  at `https://auth.barrels.gd`), and make sure the API's `SALESBUS_APP_URL` names the same
-  environment's Salesbus address (`https://salesbus.staging.barrels.gd` on staging): the
+- **Sign-in address (Salesbus and Shop Keeper, ADR-0086).** Both sign in at auth.barrels.gd and
+  return to their own address. Owner steps for the switch: set `NEXT_PUBLIC_AUTH_URL` =
+  `https://auth.staging.barrels.gd` in `barrels-salesbus-staging` and
+  `barrels-shopkeeper-staging` (unset, a build signs in at `https://auth.barrels.gd`), and
+  make sure the API's `SALESBUS_APP_URL` and `SHOPKEEPER_APP_URL` name the same
+  environment's app address (`https://shopkeeper.staging.barrels.gd` on staging): the
   API registers that address plus `/` as the only return address. Real-phone check on an
   iPhone and an Android home-screen install before production.
 - **Content-Security-Policy.** `public/_headers` allows the production API in `connect-src`

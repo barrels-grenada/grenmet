@@ -37,8 +37,8 @@ interface PageProps {
 }
 
 /** Signing in is the confirmation: coming back from it never asks "Continue as". */
-function confirmedPath(request: HandoffRequest): string {
-  return `${continuePath(request)}&continue=1`;
+function confirmedPath(request: HandoffRequest): Route {
+  return `${continuePath(request)}&continue=1` as Route;
 }
 
 function signInPath(request: HandoffRequest, reauth = false): Route {

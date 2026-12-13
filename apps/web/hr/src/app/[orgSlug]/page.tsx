@@ -106,6 +106,27 @@ export default async function OrganisationHomePage({
           View my employment and leave balances
         </Link>
       </section>
+      <section aria-labelledby="payroll-forms-heading" className="space-y-2">
+        <h2 className="text-lg font-semibold" id="payroll-forms-heading">
+          Payroll, forms and reports
+        </h2>
+        <ul className="space-y-1">
+          {[
+            ["payroll", "Payroll"],
+            ["forms", "HR forms"],
+            ["reports", "HR reports"],
+          ].map(([path, label]) => (
+            <li key={path}>
+              <Link
+                className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+                href={`/${organisation.slug}/${path}` as Route}
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section aria-labelledby="modules-heading" className="space-y-2">
         <h2 className="text-lg font-semibold" id="modules-heading">
           HR work

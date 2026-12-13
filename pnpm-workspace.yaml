@@ -162,7 +162,7 @@ catalog:
   "@kubb/plugin-zod": 5.8.3
 
   # Repository tooling
-  "@biomejs/biome": "2.6.8"
+  "@biomejs/biome": "2.6.10"
   turbo: "^2.11.14"
   ultracite: "8.2.1"
   husky: "^9.1.7"

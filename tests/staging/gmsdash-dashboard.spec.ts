@@ -20,7 +20,7 @@ const ERROR_BOUNDARY = /something went wrong/iu;
 test.describe("GMS Dashboard home", {
   tag: "@journey-gmsdash-dashboard",
 }, () => {
-  test("a signed-in member opens the dashboard and sees their organisations", async ({
+  test("a signed-in member opens the dashboard and sees the organisations section", async ({
     page,
     account,
     requireAccount,

@@ -526,3 +526,9 @@ WX_PERMISSIONS_STRICT_MAP = True  # set False in prod if you’re worried
 
 # surface version
 APP_VERSION_LABEL = str(os.getenv('SURFACE_CDMS_VERSION'))
+# Django 5.2.19 added gis.W001: GDAL older than 3.9 cannot block file and
+# network access from untrusted spatial references. The image is Debian 12
+# (GDAL 3.6.2) and SURFACE only reads geometries from its own database and
+# staff-entered station coordinates. Remove with the move to a base image that
+# ships GDAL 3.9 or newer (#2352).
+SILENCED_SYSTEM_CHECKS = ['gis.W001']

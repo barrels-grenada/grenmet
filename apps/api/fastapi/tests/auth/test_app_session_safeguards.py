@@ -807,10 +807,9 @@ def test_salesbus_is_a_public_client_with_everyday_session_lengths():
     }
     assert session_policy("salesbus").absolute == timedelta(days=30)
     assert session_policy("salesbus").idle == timedelta(days=14)
-    # Janitor and the scanner are not switched yet.
-    for key in ("janitor", "ticketing"):
-        assert apps.get_app(key).public_client is False
-        assert apps.get_app(key).max_session_hours == 12
+    # The scanner is not switched yet.
+    assert apps.get_app("ticketing").public_client is False
+    assert apps.get_app("ticketing").max_session_hours == 12
 
 
 def test_shopkeeper_is_a_public_client_that_keeps_its_cap_until_the_app_switches():
@@ -839,6 +838,35 @@ def test_shopkeeper_return_address_follows_its_own_url_and_local_is_dev_only(
     )
     assert apps.get_app("shopkeeper").redirect_uris == (
         "https://shopkeeper.staging.barrels.gd/",
+    )
+
+
+def test_janitor_is_a_public_client_that_keeps_its_cap_until_the_owner_lifts_it():
+    """#3751 (ADR-0086 step 2): a public client with exact return addresses; the
+    12-hour cap stays until the owner lifts it."""
+    janitor = apps.get_app("janitor")
+    assert janitor.public_client is True
+    assert janitor.sso is True
+    assert janitor.client_secret == ""
+    assert janitor.scope == "app"
+    assert janitor.max_session_hours == 12
+    assert set(janitor.redirect_uris) == {
+        "https://janitor.barrels.gd/",
+        "http://localhost:3061/",
+    }
+
+
+def test_janitor_return_address_follows_its_own_url_and_local_is_dev_only(
+    monkeypatch,
+):
+    from src.auth.config import auth_settings
+
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        auth_settings, "JANITOR_APP_URL", "https://janitor.staging.barrels.gd"
+    )
+    assert apps.get_app("janitor").redirect_uris == (
+        "https://janitor.staging.barrels.gd/",
     )
 
 

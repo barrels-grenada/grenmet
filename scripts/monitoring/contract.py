@@ -46,8 +46,12 @@ SIGN_IN_PATH = "/api/v1/auth/sessions"
 APP_SIGN_IN_PATH = "/api/v1/auth/apps/{app}/login"
 SIGN_OUT_PATH = "/api/v1/auth/sessions/logout"
 REFRESH_PATH = "/api/v1/auth/sessions/access-token"
-# Session access tokens live 15 minutes; a long sweep swaps its token at 10.
+# Session access tokens live 15 minutes; a long sweep swaps an app token at 10.
 REFRESH_SECONDS = 600
+# Staff routes accept an account session only within 10 minutes of its sign-in
+# (#3842), and a refresh keeps the sign-in time: the account session signs in again
+# at 9 minutes instead.
+SIGN_IN_AGAIN_SECONDS = 540
 ORGANISATION_HEADER = "X-Barrels-Organisation"
 BEARER_SCHEMES = {"OAuth2PasswordBearer", "HTTPBearer"}
 AUTH_REFUSALS = {401, 403}
@@ -429,6 +433,19 @@ def refresh(origin, session, transport):
     return bool(session.token)
 
 
+def sign_in_again(spec, origin, creds, held, transport):
+    """Replace an ageing account session with a new sign-in. False on failure.
+
+    The old session is signed out either way, so a run never leaves one behind."""
+    fresh = sign_in(spec, origin, creds, transport)
+    if fresh.problems:
+        sign_out(origin, fresh, transport)
+        return False
+    sign_out(origin, held[0], transport)
+    held[0] = fresh
+    return True
+
+
 def sign_out(origin, session, transport):
     """Revoke the session so scheduled runs never pile up sessions. Best effort."""
     if not session.secret:
@@ -742,8 +759,14 @@ def run_sweep(
                         continue
                     check = dict(check, expectStatus=expect)
                 key = app if session else ""
-                if session and clock() - held[key][1] > REFRESH_SECONDS:
-                    if not refresh(origin, held[key][0], transport):
+                renew_after = REFRESH_SECONDS if key else SIGN_IN_AGAIN_SECONDS
+                if session and clock() - held[key][1] > renew_after:
+                    renewed = (
+                        refresh(origin, held[key][0], transport)
+                        if key
+                        else sign_in_again(spec, origin, creds, held[key], transport)
+                    )
+                    if not renewed:
                         entry["stopped"] = "the access token could not be renewed"
                         break
                     held[key][1] = clock()

@@ -187,12 +187,16 @@ Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
    has aged. The refusal is a 403 with the stable code `fresh_login_required`;
    `auth.barrels.gd` answers it by sending the person to sign in again (the same
    `reauth` screen as the second-step case) and back to `/continue`. The
-   check guards the handoff only: it is made where the app session is minted,
-   and the screen only makes it convenient. **Known gap:** a copied account-session
-   cookie can still be refreshed into an account access token that staff routes
-   accept, without a handoff. Closing it (refuse account tokens on staff routes, or
-   check `auth_time` there) is a separate change; CMS, which is not staff scope,
-   has no freshness check yet and is an owner policy question. Everyday apps keep
+   check is made where the app session is minted, and the screen only makes it
+   convenient. Staff routes (`CurrentUser`) check `auth_time` themselves too
+   (#3842): an account session (the hub's, a password sign-in's, anything that is
+   not a staff app's own session) is accepted there only while its sign-in is
+   under 10 minutes old, so a copied account-session cookie refreshed into an
+   access token no longer opens staff routes; the refusal is the same 403
+   `fresh_login_required`. A staff app's own session was fresh at its handoff and
+   lives its normal length; the caller's-own-account routes are unaffected. CMS,
+   which is not staff scope, has no freshness check yet and is an owner policy
+   question (follow-up issue). Everyday apps keep
    "Continue as <name>" (decision 3). Built for staff apps and the scanner (#3630).
 3. **Sign-out depends on the device (decision e, not built).**
    - *Shared device* (a till, a cleaner's phone): signing out ends the shared

@@ -547,6 +547,17 @@ def fresh_login_required_error(app: AppDefinition) -> AppException:
     return error
 
 
+def staff_fresh_login_error() -> AppException:
+    """403 when an account session's sign-in is too old for a staff route (#3842).
+
+    The same stable ``code`` as the handoff refusal, so a client signs in again."""
+    error = AppException(
+        "Sign in again to use staff tools: they ask for a fresh sign-in.", 403
+    )
+    error.extra = {"code": FRESH_LOGIN_REQUIRED_CODE}
+    return error
+
+
 def authenticator_required_error(
     app: AppDefinition, *, verify_again: bool = False
 ) -> AppException:

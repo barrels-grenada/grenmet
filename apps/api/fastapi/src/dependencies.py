@@ -21,6 +21,7 @@ Usage Example:
 
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from datetime import timedelta
 from typing import Annotated, Any, cast
 
 import sentry_sdk
@@ -33,7 +34,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.auth import superuser_mfa
-from src.auth.apps import get_app, is_registered
+from src.auth.apps import (
+    FRESH_LOGIN_SECONDS,
+    find_app,
+    get_app,
+    is_registered,
+    staff_fresh_login_error,
+)
 from src.auth.config import auth_settings
 from src.auth.constants import (
     ERROR_INACTIVE_USER,
@@ -48,6 +55,7 @@ from src.database import async_session_factory
 from src.exceptions import AuthenticationError, AuthorizationError
 from src.models import TokenPayload
 from src.rate_limit import remember_account
+from src.utils.datetime import utc_now
 
 # OAuth2 scheme for token extraction
 # This extracts the Bearer token from the Authorization header
@@ -157,6 +165,32 @@ async def require_live_token_session(session: AsyncSession, token: str) -> None:
     await end_session_past_lifetime(session=session, db_session=login_session)
 
 
+async def require_fresh_account_session(session: AsyncSession, token: str) -> None:
+    """Staff routes check the account session's sign-in time themselves (#3842).
+
+    Staff tools open only through a handoff that needs a sign-in in the last
+    ``FRESH_LOGIN_SECONDS`` (ADR-0086 amendment, item 2). A copied account-session
+    cookie can still be refreshed into a token with no ``app`` claim, so a staff
+    route accepts an account session (the hub's, a password sign-in's, any name that
+    is not a registered staff app) only while its ``auth_time`` (``signed_in_at``,
+    carried through every refresh) is that recent. A staff app's own session was
+    fresh at its handoff and lives its normal length. Run after
+    ``require_live_token_session``; a token with no ``sid`` cannot be minted in
+    ``src`` (``issue_access_token_for_user``) and is left to that check."""
+    session_id, _ = _token_session_claims(token)
+    if session_id is None:
+        return
+    login_session = await session.get(LoginSession, session_id)
+    if login_session is None:
+        raise _unauthorized(ERROR_SESSION_ENDED)
+    app = find_app(login_session.app_name)
+    if app is not None and app.scope == "staff":
+        return
+    auth_time = login_session.signed_in_at or login_session.created_at
+    if utc_now() > auth_time + timedelta(seconds=FRESH_LOGIN_SECONDS):
+        raise staff_fresh_login_error()
+
+
 def _token_app(token: str) -> str | None:
     """The ``app`` claim of a token already validated by ``_token_user_id``."""
     try:
@@ -181,6 +215,7 @@ async def get_current_user(session: SessionDep, token: TokenDep) -> User:
     chained dependencies without additional database queries."""
     user_id = _token_user_id(token)
     await require_live_token_session(session, token)
+    await require_fresh_account_session(session, token)
     user = await get_authenticated_user(session, user_id)
     from src.auth.privileged_mfa import require_privileged_mfa
 

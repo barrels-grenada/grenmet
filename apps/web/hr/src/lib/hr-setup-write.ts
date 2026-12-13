@@ -1,0 +1,50 @@
+import "server-only";
+
+import { isAuthApiError } from "@barrelsgd/auth";
+import { reportError } from "@/lib/report-error";
+
+/**
+ * How a setup write ended. A refusal the person can act on (400, 403, 404,
+ * 409) carries the API's own sentence and is not reported; a body the schema
+ * rejects is `invalid`; anything else is `unavailable` and goes to Sentry
+ * under `scope` (never with names or dates).
+ */
+export type WriteOutcome<T> =
+  | { ok: true; value: T }
+  | { ok: false; reason: "refused"; message: string }
+  | { ok: false; reason: "invalid" }
+  | { ok: false; reason: "unavailable" };
+
+export async function runWrite<T>(
+  scope: string,
+  call: () => Promise<T>
+): Promise<WriteOutcome<T>> {
+  try {
+    return { ok: true, value: await call() };
+  } catch (error) {
+    if (isAuthApiError(error)) {
+      if (error.status === 422) {
+        return { ok: false, reason: "invalid" };
+      }
+      if ([400, 403, 404, 409].includes(error.status)) {
+        return { ok: false, reason: "refused", message: error.detail };
+      }
+    }
+    reportError(error, scope);
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+/** The sentence a form shows for a failed write. */
+export function writeFailureMessage(
+  outcome: Exclude<WriteOutcome<unknown>, { ok: true }>,
+  noun: string
+): string {
+  if (outcome.reason === "refused") {
+    return outcome.message;
+  }
+  if (outcome.reason === "invalid") {
+    return `Check the ${noun} details and try again.`;
+  }
+  return `We could not save this ${noun} just now. Try again.`;
+}

@@ -7,7 +7,17 @@ import {
   loadRosterPeriods,
   loadRosterWindow,
 } from "@/lib/hr-roster";
+import { loadAssignableShifts, loadRosterPeople } from "@/lib/hr-roster-edit";
 import RosterPage from "./page";
+
+vi.mock("./actions", () => ({
+  movePeriodAction: vi.fn(),
+  saveAssignmentsAction: vi.fn(),
+}));
+vi.mock("@/lib/hr-roster-edit", () => ({
+  loadAssignableShifts: vi.fn(),
+  loadRosterPeople: vi.fn(),
+}));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
@@ -135,6 +145,10 @@ beforeEach(() => {
     ] as never,
   });
   vi.mocked(loadMyRoster).mockResolvedValue({ ok: true, value: [] });
+  vi.mocked(loadAssignableShifts)
+    .mockReset()
+    .mockResolvedValue({ ok: false, reason: "not-granted" });
+  vi.mocked(loadRosterPeople).mockReset();
 });
 
 afterEach(() => {
@@ -342,5 +356,57 @@ describe("roster (/<orgSlug>/roster)", () => {
     ).toBeInTheDocument();
     expect(loadRosterDepartments).not.toHaveBeenCalled();
     expect(loadMyRoster).not.toHaveBeenCalled();
+  });
+
+  it("shows no edit, publish or close controls to a viewer", async () => {
+    vi.mocked(loadRosterPeriods).mockResolvedValue({
+      ok: true,
+      value: [period({ allowed_actions: ["edit", "close"] })],
+    });
+    render(await RosterPage(props("gaa")));
+    expect(screen.queryByText("Edit shifts")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Close period" })
+    ).not.toBeInTheDocument();
+    expect(loadRosterPeople).not.toHaveBeenCalled();
+  });
+
+  it("offers edit and publish on a draft to a manager", async () => {
+    vi.mocked(loadRosterPeriods).mockResolvedValue({
+      ok: true,
+      value: [
+        period({ status: "DRAFT", allowed_actions: ["edit", "publish"] }),
+      ],
+    });
+    vi.mocked(loadAssignableShifts).mockResolvedValue({
+      ok: true,
+      value: [{ code: "D", label: "Day", is_active: true }] as never,
+    });
+    vi.mocked(loadRosterPeople).mockResolvedValue({
+      ok: true,
+      value: [{ name: "Alex Example", userId: "user-a" }],
+    });
+    render(await RosterPage(props("gaa")));
+    expect(screen.getByText("Edit shifts")).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Alex Example" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Publish roster" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Close period" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("says so when the edit check fails, rather than hiding it", async () => {
+    vi.mocked(loadAssignableShifts).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    render(await RosterPage(props("gaa")));
+    expect(screen.getByRole("alert", { name: "" })).toHaveTextContent(
+      "could not check"
+    );
   });
 });

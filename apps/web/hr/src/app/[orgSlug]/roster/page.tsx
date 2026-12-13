@@ -7,6 +7,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { RosterEdit, RosterMove } from "@/components/roster-edit";
 import { RosterGrid } from "@/components/roster-grid";
 import {
   loadMyRoster,
@@ -14,6 +15,7 @@ import {
   loadRosterPeriods,
   loadRosterWindow,
 } from "@/lib/hr-roster";
+import { loadAssignableShifts, loadRosterPeople } from "@/lib/hr-roster-edit";
 import { formatRecordDate } from "@/lib/my-record-format";
 import {
   addDays,
@@ -54,7 +56,8 @@ const CURRENT_LINK_CLASS = `${LINK_CLASS} bg-primary text-primary-foreground`;
  * departments and periods they may see (assignment scope SELF, DEPARTMENT or
  * ALL; drafts only for roster managers). A person without roster viewing sees
  * their own upcoming shifts instead. Department and period are plain query
- * links, so the page works with scripts off. Editing and publishing are #3845.
+ * links, so the page works with scripts off. Editing, publishing and closing
+ * (#3845) are forms with Server Actions under the grid; FastAPI decides who may.
  */
 export default async function RosterPage({
   params,
@@ -212,6 +215,12 @@ async function periodView({
     start: window.start,
     end: window.end,
   });
+  const changes = await periodChanges({
+    accessToken,
+    department,
+    orgSlug,
+    period,
+  });
   const range = `${formatRecordDate(period.period_start)} to ${formatRecordDate(period.period_end)}`;
 
   return (
@@ -245,7 +254,74 @@ async function periodView({
         load={shifts}
         window={window}
       />
+      {changes}
     </>
+  );
+}
+
+/**
+ * Edit, publish and close controls for one period. `allowed_actions` comes
+ * from the status alone, so edit is also offered only to a person whose
+ * `roster.manage` read of the shift list succeeds; publish and close show for
+ * the statuses that allow them and the API answers 403 to anyone without the
+ * key (drafts are hidden from everyone without `roster.manage` anyway).
+ */
+async function periodChanges({
+  accessToken,
+  department,
+  orgSlug,
+  period,
+}: {
+  accessToken: string;
+  department: DepartmentPublic;
+  orgSlug: string;
+  period: RosterPeriodPublic;
+}) {
+  const actions = period.allowed_actions ?? [];
+  const scope = {
+    departmentId: department.id,
+    orgSlug,
+    periodId: period.id,
+  };
+  const shifts = await loadAssignableShifts(accessToken);
+  if (!shifts.ok) {
+    return shifts.reason === "unavailable" ? (
+      <p className="text-muted-foreground text-sm" role="alert">
+        We could not check whether you can change this roster. Refresh the page
+        to try again.
+      </p>
+    ) : null;
+  }
+  const people = actions.includes("edit")
+    ? await loadRosterPeople(accessToken, department.id)
+    : null;
+  return (
+    <section aria-labelledby="roster-changes" className="space-y-4">
+      <h3 className="text-base font-semibold" id="roster-changes">
+        Change this roster
+      </h3>
+      {people?.ok ? (
+        <RosterEdit
+          people={people.value}
+          periodEnd={period.period_end}
+          periodStart={period.period_start}
+          scope={scope}
+          shifts={shifts.value}
+        />
+      ) : null}
+      {people && !people.ok ? (
+        <p className="text-muted-foreground text-sm" role="alert">
+          We could not load the department's people. Refresh the page to try
+          again.
+        </p>
+      ) : null}
+      {actions.includes("publish") ? (
+        <RosterMove move="publish" scope={scope} />
+      ) : null}
+      {actions.includes("close") ? (
+        <RosterMove move="close" scope={scope} />
+      ) : null}
+    </section>
   );
 }
 

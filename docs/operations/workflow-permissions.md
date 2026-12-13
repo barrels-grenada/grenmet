@@ -1,6 +1,6 @@
 # Workflow permissions and required checks
 
-Owner: Barrels Grenada. Decision: #3630 (b), 14 Dec 2026.
+Owner: Barrels Grenada. Decision: #3630 (b), owner decision on #3630.
 
 ## Why
 

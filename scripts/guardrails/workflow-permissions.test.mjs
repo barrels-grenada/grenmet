@@ -19,14 +19,15 @@ const WORKFLOWS = new URL(".github/workflows/", ROOT);
 const FILES = readdirSync(WORKFLOWS).filter((name) => /\.ya?ml$/u.test(name));
 
 const FORBIDDEN = new Set(["checks", "statuses"]);
-const KEY = /^(\s*)(permission-)?([\w-]+):\s*(\S.*?)?\s*(?:#.*)?$/u;
+const KEY = /^(\s*)["']?([\w-]+)["']?:\s*(\S.*?)?\s*(?:#.*)?$/u;
+const unquote = (value) => value.replace(/^["']|["']$/gu, "");
 
 // File, job-level scope, and why. Smokeshow posts its coverage link as a commit
 // status named "smokeshow", which is not a required context of any ruleset
 // (asserted below). The workflow runs only for pushes to main, from a
 // branch-locked environment.
 export const ALLOWED_FORBIDDEN = new Map([
-  ["smokeshow.yml", new Set(["statuses"])],
+  ["smokeshow.yml", new Set(["statuses"])], // job level only: see below
 ]);
 
 // Top-level (workflow-wide) scopes above read access that exist today. A new
@@ -48,15 +49,22 @@ export function permissionBlocks(text) {
     if (!match) continue;
     const indent = match[1].length;
     const scopes = new Map();
-    if (match[2]) {
-      scopes.set("*", match[2].replace(/^["']|["']$/gu, ""));
+    const inline = match[2] ? unquote(match[2]) : "";
+    if (inline.startsWith("{") && inline !== "{}") {
+      // Flow style: permissions: { checks: write, contents: read }
+      for (const pair of inline.replace(/^\{|\}$/gu, "").split(",")) {
+        const [key, value = ""] = pair.split(":");
+        if (key.trim()) scopes.set(unquote(key.trim()), unquote(value.trim()));
+      }
+    } else if (inline) {
+      scopes.set("*", inline);
     }
     for (let next = index + 1; next < lines.length; next += 1) {
       const line = lines[next];
       if (!line.trim() || line.trim().startsWith("#")) continue;
       const child = KEY.exec(line);
       if (!child || child[1].length <= indent) break;
-      scopes.set(child[3], child[4] ?? "");
+      scopes.set(child[2], unquote(child[3] ?? ""));
     }
     blocks.push({ level: indent === 0 ? "workflow" : "job", scopes });
   }
@@ -67,7 +75,7 @@ export function permissionBlocks(text) {
 export function appTokenScopes(text) {
   const found = [];
   for (const line of text.split("\n")) {
-    const match = /^\s*permission-([\w-]+):\s*(\w+)/u.exec(line);
+    const match = /^\s*permission-([\w-]+):\s*(\S+)/u.exec(line);
     if (match) found.push([match[1], match[2]]);
   }
   return found;
@@ -88,9 +96,12 @@ test("no workflow uses write-all or leaves a permissions block empty", () => {
     for (const block of permissionBlocks(
       readFileSync(new URL(name, WORKFLOWS), "utf8")
     )) {
-      assert.notEqual(block.scopes.get("*"), "write-all", `${name}: write-all`);
       assert.ok(
-        block.scopes.size > 0 || block.scopes.get("*") === "{}",
+        [undefined, "read-all", "{}"].includes(block.scopes.get("*")),
+        `${name}: permissions must be a map, read-all or {} (got ${block.scopes.get("*")})`
+      );
+      assert.ok(
+        block.scopes.size > 0,
         `${name}: an empty permissions: block`
       );
     }
@@ -105,7 +116,7 @@ test("no workflow requests checks: write or statuses: write", () => {
       for (const [scope, level] of block.scopes) {
         if (!FORBIDDEN.has(scope) || level === "read" || level === "none") continue;
         assert.ok(
-          allowed.has(scope),
+          block.level === "job" && allowed.has(scope),
           `${name} requests ${scope}: ${level}; it could forge a required check or status (#3630)`
         );
       }
@@ -164,4 +175,14 @@ test("CODEOWNERS routes workflow files to the owner", () => {
   };
   assert.deepEqual(owned(".github/workflows/ci-web.yml"), ["@Marcus100"]);
   assert.match(codeowners, /^\/\.github\/workflows\/\s+@Marcus100$/mu);
+});
+
+test("the parser reads flow-style, quoted and nested permission blocks", () => {
+  const [flow] = permissionBlocks("permissions: { checks: write, contents: read }\n");
+  assert.equal(flow.scopes.get("checks"), "write");
+  const [quoted] = permissionBlocks('permissions:\n  "statuses": "write"\n  contents: read\n');
+  assert.equal(quoted.scopes.get("statuses"), "write");
+  const blocks = permissionBlocks("permissions: {}\njobs:\n  a:\n    permissions:\n      checks: write\n");
+  assert.deepEqual(blocks.map((b) => b.level), ["workflow", "job"]);
+  assert.equal(blocks[1].scopes.get("checks"), "write");
 });

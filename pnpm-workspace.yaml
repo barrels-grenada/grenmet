@@ -281,6 +281,17 @@ overrides:
   # postcss-selector-parser < 6.1.5 (medium, quadratic parsing):
   # @tailwindcss/typography 0.5.20 pins 6.0.10 exactly. Remove once it moves.
   "@tailwindcss/typography>postcss-selector-parser": "6.1.5"
+  # qs <= 6.16.0 is affected (Dependabot #360 to #363); 6.17.1 is already in
+  # the lockfile. typed-rest-client 2.3.1 pins 6.15.1 exactly (dev tooling for
+  # vsce). Remove once it moves on.
+  "typed-rest-client>qs": "6.17.1"
+  # terser < 5.51.3 is affected (Dependabot #285). @node-minify/terser 10.5.0
+  # pins 5.46.0 exactly. Remove once it moves on.
+  "@node-minify/terser>terser": "5.51.4"
+  # minimatch < 11.0.8 is affected (Dependabot #267, #283). @stryker-mutator/core
+  # 10.1.1 pins 10.2.6 exactly (mutation testing, developer machines only).
+  # Remove once it moves on.
+  "@stryker-mutator/core>minimatch": "11.0.10"
 
 # Accepted `pnpm audit --prod --audit-level high` findings, so only a NEW
 # advisory fails the daily CVE watch (issue #563). Empty: toml and

@@ -253,7 +253,7 @@ export function parseSetCookie(
   if (domain) {
     const host = new URL(requestUrl).hostname;
     const bare = domain.replace(/^\./u, "").toLowerCase();
-    if (!((host === bare || host.endsWith(".")) && bare.includes("."))) {
+    if (!((host === bare || host.endsWith("." + bare)) && bare.includes("."))) {
       return null;
     }
   }

@@ -438,8 +438,10 @@ async def publish_roster_period(
     on the published revision and in the override log."""
     from . import rule_service
 
+    require_permission(current_user=current_user, permission_key="roster.manage")
     require_permission(current_user=current_user, permission_key="roster.publish")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
+    await require_roster_manage_scope(session, current_user, period.department_id)
     await require_roster_manage_scope(
         session, current_user, period.department_id, "roster.publish"
     )
@@ -521,8 +523,10 @@ async def publish_roster_period(
 async def close_roster_period(
     *, session: AsyncSession, current_user: User, period_id: uuid.UUID
 ) -> RosterPeriod:
+    require_permission(current_user=current_user, permission_key="roster.manage")
     require_permission(current_user=current_user, permission_key="roster.close")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
+    await require_roster_manage_scope(session, current_user, period.department_id)
     await require_roster_manage_scope(
         session, current_user, period.department_id, "roster.close"
     )

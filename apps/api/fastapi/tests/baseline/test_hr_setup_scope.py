@@ -526,3 +526,41 @@ async def test_setup_move_of_an_organisation_wide_role_holder_needs_hr_authority
     assert allowed.status_code != 403, allowed.text
     await db_async.refresh(wide)
     assert wide.effective_to is not None
+
+
+@pytest.mark.asyncio
+async def test_setup_department_move_needs_the_transfer_key(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """#3424 D3: the staff-setup route moves a person too, so it needs the key."""
+    await _seed(db_async)
+    await make_department(db_async, "dept_setup_dest2", organisation_id=OWN_ORG)
+    db_async.add(
+        Grade(
+            id="GRADE_SETUP_DEST2",
+            department_id="dept_setup_dest2",
+            code="E",
+            label="E",
+            rank=1,
+        )
+    )
+    await db_async.commit()
+    admin = await _setup_admin(db_async)
+    colleague = await _own_colleague(db_async)
+    move = {"department_id": "dept_setup_dest2", "grade_id": "GRADE_SETUP_DEST2"}
+    without, _ = await make_role_with_permission(db_async, "hr.employment.manage")
+    await assign_role(db_async, user=admin, role=without, scope=RoleAssignmentScope.ALL)
+
+    refused = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=move
+    )
+    assert refused.status_code == 403
+
+    with_key, _ = await make_role_with_permission(db_async, "hr.employment.transfer")
+    await assign_role(
+        db_async, user=admin, role=with_key, scope=RoleAssignmentScope.ALL
+    )
+    allowed = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=move
+    )
+    assert allowed.status_code != 403, allowed.text

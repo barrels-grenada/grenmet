@@ -11,7 +11,7 @@ from src.auth import service as auth_service
 from src.auth.exceptions import LastSuperuserError
 from src.auth.models import Role, User, UserImage, UserRoleAssignment
 from src.auth.models import Session as LoginSession
-from src.auth.organisation_scope import department_for
+from src.auth.organisation_scope import department_for, require_organisation_permission
 from src.baseline import employment_status
 from src.baseline.console_guard import TRUSTED, ConsoleCheck, check_console_roles
 from src.baseline.models import ApprovalPolicy
@@ -441,6 +441,14 @@ async def save_staff(
         and employment.department_id != body.department_id
     )
     if moved_department:
+        # A department move has its own key (#3424, D3), at the destination.
+        await require_organisation_permission(
+            session,
+            actor,
+            employment.organisation_id,
+            "hr.employment.transfer",
+            body.department_id,
+        )
         if (
             not actor.is_superuser
             and not await auth_assignments.has_organisation_wide_hr_authority(

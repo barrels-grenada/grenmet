@@ -77,7 +77,7 @@ class PermissionDef:
     * ``grant_only``: never part of the implicit owner/admin set (ADR-0069). The
       resolver does not read it before slice S5; no key sets it yet.
     * ``audit_reads``: each read through the key writes an audit row (slice S7);
-      no key sets it yet.
+      only ``hr.staff.read`` sets it so far (#3899), written by its routes, not generically.
     """
 
     key: str

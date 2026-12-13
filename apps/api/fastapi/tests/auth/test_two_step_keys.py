@@ -88,11 +88,12 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
     }
 
 
-def test_no_key_is_grant_only_or_audited_yet() -> None:
-    """Both fields are declared for S5 and S7; setting one now would claim a
-    behaviour nothing implements."""
+def test_only_the_staff_read_key_is_audited_and_none_is_grant_only() -> None:
+    """``grant_only`` is declared for S5; setting it now would claim a behaviour
+    nothing implements. ``audit_reads`` is implemented per route: add a key here
+    only with the route that writes the row (staff reads: #3899)."""
     assert not [p.key for p in DECLARED_PERMISSIONS if p.grant_only]
-    assert not [p.key for p in DECLARED_PERMISSIONS if p.audit_reads]
+    assert [p.key for p in DECLARED_PERMISSIONS if p.audit_reads] == ["hr.staff.read"]
 
 
 def test_a_risky_key_is_never_organisation_bound() -> None:

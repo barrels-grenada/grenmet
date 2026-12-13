@@ -42,6 +42,7 @@ DOMAIN = Domain(
         PermissionDef(
             "hr.staff.read",
             "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)",
+            audit_reads=True,
         ),
         PermissionDef(
             "hr.catalogue.apply",

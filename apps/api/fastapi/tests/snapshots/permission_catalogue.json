@@ -1445,7 +1445,7 @@
       "entitlement": "hr",
       "risk": "standard",
       "grant_only": false,
-      "audit_reads": false,
+      "audit_reads": true,
       "description": "View the staff list and staff records of the organisation you administer (names, work email, employee number, department, grade, supervisor, service and probation dates, account status flags)"
     },
     "hr.training.manage": {

@@ -822,7 +822,15 @@ test("owner-only files are reviewed but never auto-merged", () => {
     "infra/github/rulesets.json",
   ])
     assert.equal(ownerMergeRequired([file]), true, file);
-  assert.equal(ownerMergeRequired(["scripts/agents/review-worker.mjs"]), false);
+  // Paths the old private list missed (#3715): the hook's list is the source.
+  for (const file of [
+    "scripts/agents/review-worker.mjs",
+    "infra/backups/restore.sh",
+    "pnpm-lock.yaml",
+  ])
+    assert.equal(ownerMergeRequired([file]), true, file);
+  assert.equal(ownerMergeRequired(["apps/web/account/page.tsx"]), false);
+  assert.equal(ownerMergeRequired(["README.md"]), false);
 
   const { api, calls } = fake({ files: ["infra/github/rulesets.json"] });
   const result = processPull(588, { merge: true }, api, CI);

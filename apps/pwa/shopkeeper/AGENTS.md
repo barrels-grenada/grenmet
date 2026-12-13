@@ -90,7 +90,7 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 - **Storage (ADR-0086):** `localStorage` holds the session token, the chosen business id,
   the not-secret fresh-sign-in flag and the install hint's own record
   (`pwa-kit.install.shopkeeper`: a yes or no, two counts and two times; written first when a
-  sale completes, never at sign-in; a snooze must outlive the tab). the possibly-recorded
+  sale completes, never at sign-in; a snooze must outlive the tab). The possibly-recorded
   sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; dropped when older than 24 hours, on a definite server answer and on sign-out, #3778). `sessionStorage` holds
   the sign-in attempt (verifier, state) for the round trip only. The access token stays in memory. Nothing in IndexedDB, a
   service-worker cache or a URL. `src/components/shop-app.test.tsx` covers the storage split.

@@ -807,10 +807,39 @@ def test_salesbus_is_a_public_client_with_everyday_session_lengths():
     }
     assert session_policy("salesbus").absolute == timedelta(days=30)
     assert session_policy("salesbus").idle == timedelta(days=14)
-    # Janitor and the scanner are not switched yet.
-    for key in ("janitor", "ticketing"):
-        assert apps.get_app(key).public_client is False
-        assert apps.get_app(key).max_session_hours == 12
+    # The scanner is switched below (#3753).
+
+
+def test_the_scanner_is_a_public_client_that_stays_privileged():
+    """#3753 (ADR-0086 step 2): a public client with exact return addresses, and
+    every privileged rule kept: 12 hours, an authenticator, app scope (a public
+    client can never be staff scope: test_public_client_registration_rules)."""
+    scanner = apps.get_app("ticketing")
+    assert scanner.public_client is True
+    assert scanner.sso is True
+    assert scanner.client_secret == ""
+    assert scanner.scope == "app"
+    assert scanner.max_session_hours == 12
+    assert scanner.require_authenticator is True
+    assert scanner.privileged_members is True
+    assert set(scanner.redirect_uris) == {
+        "https://scan.barrels.gd/organiser",
+        "http://localhost:3064/organiser",
+    }
+
+
+def test_scanner_return_address_follows_its_own_url_and_local_is_dev_only(
+    monkeypatch,
+):
+    from src.auth.config import auth_settings
+
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        auth_settings, "TICKETING_APP_URL", "https://scan.staging.barrels.gd"
+    )
+    assert apps.get_app("ticketing").redirect_uris == (
+        "https://scan.staging.barrels.gd/organiser",
+    )
 
 
 def test_shopkeeper_is_a_public_client_that_keeps_its_cap_until_the_app_switches():
@@ -842,6 +871,35 @@ def test_shopkeeper_return_address_follows_its_own_url_and_local_is_dev_only(
     )
 
 
+def test_janitor_is_a_public_client_that_keeps_its_cap_until_the_owner_lifts_it():
+    """#3751 (ADR-0086 step 2): a public client with exact return addresses; the
+    12-hour cap stays until the owner lifts it."""
+    janitor = apps.get_app("janitor")
+    assert janitor.public_client is True
+    assert janitor.sso is True
+    assert janitor.client_secret == ""
+    assert janitor.scope == "app"
+    assert janitor.max_session_hours == 12
+    assert set(janitor.redirect_uris) == {
+        "https://janitor.barrels.gd/",
+        "http://localhost:3061/",
+    }
+
+
+def test_janitor_return_address_follows_its_own_url_and_local_is_dev_only(
+    monkeypatch,
+):
+    from src.auth.config import auth_settings
+
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        auth_settings, "JANITOR_APP_URL", "https://janitor.staging.barrels.gd"
+    )
+    assert apps.get_app("janitor").redirect_uris == (
+        "https://janitor.staging.barrels.gd/",
+    )
+
+
 def test_salesbus_return_address_follows_its_own_url_and_local_is_dev_only(
     monkeypatch,
 ):
@@ -854,3 +912,59 @@ def test_salesbus_return_address_follows_its_own_url_and_local_is_dev_only(
     assert apps.get_app("salesbus").redirect_uris == (
         "https://salesbus.staging.barrels.gd/",
     )
+
+
+@pytest.mark.usefixtures("roles")
+async def test_scanner_handoff_needs_pkce_and_an_authenticator_checked_at_sign_in(
+    async_client, db_async
+):
+    """#3753: the public scanner still needs a sign-in that showed an authenticator
+    code, even with the PKCE exchange (the second factor is checked at auth.barrels.gd)."""
+    import base64
+    import hashlib
+
+    user = await make_user(db_async)
+    await grant_role(db_async, user, "ticketing-member")
+    await enrol_authenticator(db_async, user)
+    redirect = "https://scan.barrels.gd/organiser"
+    verifier = "v" * 64
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+        .rstrip(b"=")
+        .decode()
+    )
+
+    async def exchange(secret: str):
+        started = await async_client.post(
+            f"{TICKETING_BASE}/handoff",
+            json={
+                "session_token": secret,
+                "state": STATE,
+                "join": True,
+                "redirect_uri": redirect,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+            },
+        )
+        assert started.status_code == 200, started.text
+        return await async_client.post(
+            f"{TICKETING_BASE}/handoff/redeem",
+            json={
+                "code": started.json()["code"],
+                "state": STATE,
+                "redirect_uri": redirect,
+                "code_verifier": verifier,
+            },
+        )
+
+    unverified = await account_session(db_async, user)
+    refused = await exchange(unverified)
+    assert refused.status_code == 403
+    assert refused.json()["code"] == SIGN_IN_REFUSAL
+
+    verified = await account_session(db_async, user, mfa_verified_at=utc_now())
+    ok = await exchange(verified)
+    assert ok.status_code == 200, ok.text
+    row = await stored(db_async, ok.json()["session_token"])
+    assert row.app_name == "ticketing"
+    assert row.expires_at - row.created_at <= timedelta(hours=12, minutes=1)

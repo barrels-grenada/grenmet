@@ -17,14 +17,31 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 
 ## What exists (scaffold, #2891)
 
-- **Sign in** (`sign-in-screen.tsx`, `src/lib/janitor-api.ts`): a work email and
-  an emailed code through `/auth/apps/janitor/email-code/*`. The account needs the
-  `janitor-member` role (sign-in only; janitorial roles and building grants are
-  separate). An account switcher comes later (#2925); keep room for it.
-- **Session** (`src/lib/session.ts`, `JanitorSession`): the Salesbus rules
-  (ADR-0061). Access token in memory and renewed before it ends; session token in
-  `sessionStorage` under `janitor.session`; a refused refresh returns to sign-in;
-  sign-out revokes on the server, then clears the tab even if that call fails.
+- **Sign in** (`sign-in-screen.tsx`, `janitor-app.tsx`, `src/lib/janitor-api.ts`): one
+  "Sign in with Barrels" button that starts the PKCE handoff to `auth.barrels.gd`
+  (ADR-0086, #3751) through `startSignIn` in `packages/pwa-kit`. The app is a public
+  client with no secret; its return address is its own origin plus `/` and nothing
+  else. The account needs the `janitor-member` role (sign-in only; janitorial roles and
+  building grants are separate). An account switcher comes later (#2925); keep room for it.
+  - **The return address is scrubbed** (`readCallback` with a `replaceUrl` callback)
+    before any request or error report. A return is redeemed only when this tab holds a
+    sign-in attempt whose state matches (checked and cleared once); a crafted or replayed
+    link (no attempt, wrong state, or a cleaner already signed in) makes no request, signs
+    nobody in and is only cleaned. Tests in `janitor-app.test.tsx` ("a crafted sign-in link").
+  - **Sign out** ends the app session, then (online) opens
+    `auth.barrels.gd/signed-out?app=janitor&device=1` so the person can end this phone's
+    Barrels account session; `janitor.fresh-sign-in` (a not-secret flag in `localStorage`)
+    makes the next sign-in send `prompt=login` until a sign-in lands (the offline fallback).
+  - **Session length:** the API still caps Janitor at 12 hours (`max_session_hours` in
+    `src/auth/apps.py`); lifting it for the everyday 30 days / 14 idle is a one-line owner
+    decision, as for Shop Keeper (#3750).
+- **Session** (`src/lib/session.ts`, `JanitorSession`): the Salesbus and Shop Keeper rules
+  (ADR-0061, ADR-0086). Access token in memory and renewed before it ends; session token in
+  `localStorage` under `janitor.session`; each refresh replaces it, one refresh at a time
+  across tabs (Web Locks) with the newest stored token; a removed stored token (another
+  tab signed out) ends the session rather than refreshing from memory; a refused refresh
+  returns to sign-in; sign-out revokes on the server, then clears the phone even if that
+  call fails.
 - **Today** (`today-tab.tsx`, `src/lib/cleaner-api.ts`): today's shifts and their
   areas (`GET /janitorial/me/shift-assignments`, `/me/visits`), each area Done, open
   ("Mark done") or not visited; "No shift today"; a failed load says so with "Try
@@ -63,7 +80,11 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 
 ## Rules
 
-- **Storage: `sessionStorage`** (the session token, and `janitor.label` for a moment), plus two `localStorage` keys (and IndexedDB for waiting photos only): the install hint's
+- **Storage (ADR-0086):** `localStorage` holds the session token (`janitor.session`) and the
+  not-secret fresh-sign-in flag (`janitor.fresh-sign-in`). `sessionStorage` holds the sign-in
+  attempt (verifier, state) for the round trip only, `janitor.label` for a moment and the queued
+  clock-in punches. The access token stays in memory. IndexedDB holds waiting photos only. The other
+  `localStorage` keys are the install hint's
   record (`pwa-kit.install.janitor`) and the waiting-work queue
   (`janitor.work.<user id>`, ids only, no email). Nothing else in
   `localStorage`, IndexedDB, a service-worker cache or a URL

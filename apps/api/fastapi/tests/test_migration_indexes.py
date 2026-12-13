@@ -101,3 +101,44 @@ def test_repair_leaves_a_valid_index_alone(probe: Connection):
         text("SELECT oid FROM pg_class WHERE relname = :n"), {"n": INDEX}
     )
     assert after == before
+
+
+@pytest.fixture
+async def schema_probe(probe: Connection) -> AsyncIterator[Connection]:
+    """The same table in a non-default schema, as ``hr`` and ``bookings`` are."""
+    probe.execute(text("DROP SCHEMA IF EXISTS ccnew_other CASCADE"))
+    probe.execute(text("CREATE SCHEMA ccnew_other"))
+    probe.execute(text(f"CREATE TABLE ccnew_other.{TABLE} (c integer)"))
+    probe.execute(text("INSERT INTO ccnew_other.ccnew_probe VALUES (1), (1)"))
+    try:
+        yield probe
+    finally:
+        probe.execute(text("DROP SCHEMA IF EXISTS ccnew_other CASCADE"))
+
+
+def test_repair_works_in_another_schema(schema_probe: Connection):
+    connection = schema_probe
+    for name in (INDEX, f"{INDEX}_ccnew"):
+        with pytest.raises((DBAPIError, OperationalError)):
+            connection.execute(
+                text(
+                    f"CREATE UNIQUE INDEX CONCURRENTLY {name} ON ccnew_other.{TABLE} (c)"
+                )
+            )
+    connection.execute(
+        text(
+            "DELETE FROM ccnew_other.ccnew_probe "
+            "WHERE ctid = (SELECT max(ctid) FROM ccnew_other.ccnew_probe)"
+        )
+    )
+
+    repair_invalid_index(connection, TABLE, INDEX, schema="ccnew_other")
+
+    rows = connection.execute(
+        text(
+            "SELECT c.relname, i.indisvalid FROM pg_index i "
+            "JOIN pg_class c ON c.oid = i.indexrelid "
+            "WHERE c.relnamespace = 'ccnew_other'::regnamespace"
+        )
+    )
+    assert dict(rows.all()) == {INDEX: True}

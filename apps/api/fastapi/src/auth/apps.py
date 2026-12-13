@@ -76,6 +76,11 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: Whether this app's sign-in form shows the agreement line and sends the
+    #: terms and privacy versions (#3695). Any other app ignores versions sent to
+    #: its email-code start, so a request cannot write a consent record for a
+    #: form that never asked.
+    shows_agreement: bool = False
     #: A public client has no server to keep a secret (a phone app, ADR-0086). It
     #: takes part in single sign-on with PKCE (S256) instead of ``client_secret``,
     #: and only returns to one of ``redirect_uris``, compared exactly.
@@ -196,12 +201,26 @@ def _public_redirect_uris(app_url: str, dev_port: int) -> tuple[str, ...]:
     return tuple(uris)
 
 
+def _ticketing_redirect_uris() -> tuple[str, ...]:
+    """The Events Scanner's exact return addresses: the organiser screens at
+    ``/organiser`` (the gate's ``/`` has no sign-in), on its own address
+    (``TICKETING_APP_URL``) and, only when the API runs locally, the dev server."""
+    uris = [f"{auth_settings.TICKETING_APP_URL.rstrip('/')}/organiser"]
+    if auth_settings.ENVIRONMENT == "local":
+        uris.append("http://localhost:3064/organiser")
+    return tuple(uris)
+
+
 def _salesbus_redirect_uris() -> tuple[str, ...]:
     return _public_redirect_uris(auth_settings.SALESBUS_APP_URL, 3030)
 
 
 def _shopkeeper_redirect_uris() -> tuple[str, ...]:
     return _public_redirect_uris(auth_settings.SHOPKEEPER_APP_URL, 3043)
+
+
+def _janitor_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.JANITOR_APP_URL, 3061)
 
 
 def _apps() -> dict[str, AppDefinition]:
@@ -219,6 +238,7 @@ def _apps() -> dict[str, AppDefinition]:
         google_redirect_uri=auth_settings.EVENTS_GOOGLE_REDIRECT_URI,
         methods=frozenset(methods),
         client_secret=auth_settings.EVENTS_SSO_CLIENT_SECRET.get_secret_value(),
+        shows_agreement=True,
     )
     # Staff apps: no sign-in methods of their own; access is staff approval.
     gaa_admin = AppDefinition(
@@ -286,9 +306,12 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret=auth_settings.HR_SSO_CLIENT_SECRET.get_secret_value(),
         scope="staff",
     )
-    # Printix (ADR-0060 organiser amendment, ADR-0061): browser-only, no client
-    # secret. Sign-in is by emailed code, and the enrolled authenticator is the
-    # second factor. No self sign-up: a Barrels admin gives the ticketing-member role.
+    # Events Scanner organiser (ADR-0060 organiser amendment, ADR-0061, ADR-0086): a
+    # public client (PKCE, no secret, exact return addresses) since #3753. Sign-in is at
+    # auth.barrels.gd, and the enrolled authenticator is the second factor, checked
+    # there. It stays privileged: 12-hour sessions, an authenticator required, app
+    # scope (a public client can never be staff scope). No self sign-up: a Barrels
+    # admin gives the ticketing-member role.
     ticketing = AppDefinition(
         key="ticketing",
         label="Printix",
@@ -302,10 +325,12 @@ def _apps() -> dict[str, AppDefinition]:
         max_session_hours=12,
         require_authenticator=True,
         privileged_members=True,
+        public_client=True,
+        redirect_uris=_ticketing_redirect_uris(),
     )
     # Shop Keeper (ADR-0063 section 5): browser-only, no client secret. Sign-in is by
-    # emailed code, sessions last at most 12 hours, and a Barrels admin gives the
-    # shopkeeper-member role (no self sign-up).
+    # emailed code (and, since #3750, the PKCE handoff), sessions last at most 12
+    # hours, and a Barrels admin gives the shopkeeper-member role (no self sign-up).
     shopkeeper = AppDefinition(
         key="shopkeeper",
         label="Shop Keeper",
@@ -317,8 +342,9 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret="",
         scope="app",
         max_session_hours=12,
-        # ADR-0086 step 2 (#3749): registered for the PKCE handoff ahead of the app
-        # switching (#3750); the 12-hour cap goes when the app itself switches.
+        # ADR-0086 step 2 (#3749): a public client for the PKCE handoff. The app
+        # switched in #3750; the 12-hour cap stays until the owner lifts it (drop
+        # `max_session_hours` for the everyday 30 days / 14 idle).
         public_client=True,
         redirect_uris=_shopkeeper_redirect_uris(),
     )
@@ -338,8 +364,10 @@ def _apps() -> dict[str, AppDefinition]:
         public_client=True,
         redirect_uris=_salesbus_redirect_uris(),
     )
-    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only with
-    # an emailed code and a 12-hour cap (Salesbus left these rules in ADR-0086 step 2).
+    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only. Since
+    # ADR-0086 step 2 (#3751) it signs in at auth.barrels.gd as a public client (PKCE, no
+    # secret, exact return addresses). The 12-hour cap stays until the owner lifts it
+    # (drop `max_session_hours` for the everyday 30 days / 14 idle), as for Shop Keeper.
     # A contractor admin or a Barrels admin gives the janitor-member role.
     janitor = AppDefinition(
         key="janitor",
@@ -352,6 +380,8 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret="",
         scope="app",
         max_session_hours=12,
+        public_client=True,
+        redirect_uris=_janitor_redirect_uris(),
     )
     sites = [
         AppDefinition(

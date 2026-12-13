@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.service import stage_setup_entry
 from src.auth.models import User
 from src.baseline import service, setup_hooks
 from src.baseline.models import ApprovalPolicy
@@ -131,12 +131,11 @@ async def apply(
         or before.missing_policy_keys
         or before.missing_workflow_types
     ):
-        session.add(
-            SetupAudit(
-                actor_id=actor.id,
-                action="catalogue.import",
-                details=before.model_dump(),
-            )
+        stage_setup_entry(
+            session,
+            actor_id=actor.id,
+            action="catalogue.import",
+            details=before.model_dump(),
         )
     await session.commit()
     return await preview(session, actor, department_id, service.HR_CATALOGUE_APPLY_KEY)

@@ -83,6 +83,23 @@ describe("problemOf", () => {
   });
 });
 
+describe("problemOf for a refused sign-in redeem", () => {
+  it("says no access for 403, rate limited for 429, otherwise that the sign-in did not finish", () => {
+    const redeem = (status: number) =>
+      Object.assign(new Error("redeem"), { name: "RedeemError", status });
+    expect(problemOf(redeem(403), "x", "verify")).toEqual({
+      kind: "no-access",
+    });
+    expect(problemOf(redeem(429), "x", "verify").kind).toBe("rate-limited");
+    expect(problemOf(redeem(400), "x", "verify")).toEqual({
+      kind: "sign-in-expired",
+    });
+    expect(problemMessage({ kind: "sign-in-expired" })).toContain(
+      "did not finish or has expired"
+    );
+  });
+});
+
 describe("problemMessage", () => {
   it("states the wait in seconds for a rate limit", () => {
     expect(

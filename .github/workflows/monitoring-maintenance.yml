@@ -65,7 +65,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/monitoring-owners"
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
           echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: steps.target.outputs.enabled == 'true'
         with:
           ref: ${{ steps.target.outputs.revision }}

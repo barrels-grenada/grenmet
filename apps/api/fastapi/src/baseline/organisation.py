@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.audit.models import SetupAudit
+from src.audit.service import stage_setup_entry
 from src.auth.access import require_admin
 from src.auth.models import User
 from src.baseline.schemas import OrganisationCatalogue as OrganisationCatalogue
@@ -148,16 +148,15 @@ async def apply(session: AsyncSession, actor: User) -> OrganisationPreview:
             position.reports_to_position_id = position_spec.reports_to_position_id
             position.additional_connection_id = position_spec.additional_connection_id
     if before.missing_units or before.missing_positions or before.missing_departments:
-        session.add(
-            SetupAudit(
-                actor_id=actor.id,
-                action="organisation.import",
-                details={
-                    "version": CATALOGUE.version,
-                    "units": before.missing_units,
-                    "positions": before.missing_positions,
-                },
-            )
+        stage_setup_entry(
+            session,
+            actor_id=actor.id,
+            action="organisation.import",
+            details={
+                "version": CATALOGUE.version,
+                "units": before.missing_units,
+                "positions": before.missing_positions,
+            },
         )
     await session.commit()
     logging.getLogger(__name__).info(

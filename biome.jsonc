@@ -47,7 +47,8 @@
         "noProcessEnv": "error",
         "useImportsFirst": "off", // adopt separately
         "useNamedCaptureGroup": "off", // adopt separately
-        "useDomQuerySelector": "off" // adopt separately
+        "useDomQuerySelector": "off", // adopt separately
+        "noDescendingSpecificity": "off" // arrived in Biome 2.6.10; adopt separately
       },
       "performance": {
         "noAwaitInLoops": "off",

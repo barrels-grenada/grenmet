@@ -374,7 +374,11 @@ async def photo_link(
         photo.file_id,
         organisation_id=photo.organisation_id,
         purpose=photos_module.PURPOSE,
+        session=session,
+        actor_id=user.id,
+        subject=f"janitorial.problem:{problem_id}",
     )
+    await session.commit()
     return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)
 
 
@@ -408,5 +412,9 @@ async def visit_photo_link(
         photo.file_id,
         organisation_id=photo.organisation_id,
         purpose=photos_module.PURPOSE,
+        session=session,
+        actor_id=user.id,
+        subject=f"janitorial.visit:{visit_id}",
     )
+    await session.commit()
     return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)

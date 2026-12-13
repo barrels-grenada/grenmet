@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.audit.models import AuditEntry
 from src.auth.utils import create_access_token
+from src.exceptions import NotFoundError
 from src.organisations.models import MembershipRole, OrganisationApp
 from src.storage import dependencies as storage_deps
 from src.storage import service as storage
@@ -476,3 +477,72 @@ async def test_events_token_caller_is_the_audit_actor(db_async: AsyncSession):
     )
     assert entry is not None
     assert entry.actor_user_id == user.id
+
+
+async def test_authorised_link_refuses_a_purpose_outside_the_allowlist(
+    db_async: AsyncSession,
+):
+    """#3727: a caller cannot sign a link for any purpose it likes."""
+    with pytest.raises(ValueError, match="opslog-photo"):
+        await uploads.authorised_private_link(
+            uuid.uuid4(),
+            organisation_id="org",
+            purpose="opslog-photo",
+            session=db_async,
+            actor_id=uuid.uuid4(),
+            subject="x",
+        )
+
+
+async def test_authorised_link_writes_one_audit_entry_per_issued_link(
+    db_async: AsyncSession, store: FakeStore
+):
+    """#3727: who opened which proof photo is on record; a refused link writes nothing."""
+    user, org = await _owner(db_async)
+    row = OrgUpload(
+        organisation_id=org.id,
+        app="janitorial",
+        purpose="janitorial-photo",
+        object_key=f"org/{org.id}/janitorial/janitorial-photo/{uuid.uuid4()}.png",
+        content_type="image/png",
+        size_bytes=10,
+        status="complete",
+        expires_at=utc_now(),
+        completed_at=utc_now(),
+    )
+    db_async.add(row)
+    await db_async.commit()
+
+    url = await uploads.authorised_private_link(
+        row.id,
+        organisation_id=org.id,
+        purpose="janitorial-photo",
+        session=db_async,
+        actor_id=user.id,
+        subject="janitorial.visit:42",
+    )
+    await db_async.commit()
+    assert url
+    with pytest.raises(NotFoundError):
+        await uploads.authorised_private_link(
+            row.id,
+            organisation_id="another-org",
+            purpose="janitorial-photo",
+            session=db_async,
+            actor_id=user.id,
+            subject="janitorial.visit:42",
+        )
+    await db_async.commit()
+
+    entries = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.entity_id == str(row.id))
+        )
+    ).all()
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry.actor_user_id == user.id
+    assert entry.record_type == "janitorial-photo"
+    assert entry.action == "link_issued"
+    assert entry.organisation_id == org.id
+    assert entry.changes[0]["new"] == "janitorial.visit:42"

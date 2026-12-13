@@ -792,7 +792,9 @@ async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
         )
     served: list[tuple[UUID, str, str]] = []
 
-    async def link(file_id: UUID, *, organisation_id: str, purpose: str) -> str:
+    async def link(
+        file_id: UUID, *, organisation_id: str, purpose: str, **_audit: object
+    ) -> str:
         served.append((file_id, organisation_id, purpose))
         return f"https://files.example.test/{file_id}"
 
@@ -864,7 +866,9 @@ async def test_a_supervisor_with_the_building_can_fetch_its_visit_photo(
         photo["tower"] = sent.json()["id"]
     served: list[tuple[UUID, str, str]] = []
 
-    async def link(file_id: UUID, *, organisation_id: str, purpose: str) -> str:
+    async def link(
+        file_id: UUID, *, organisation_id: str, purpose: str, **_audit: object
+    ) -> str:
         served.append((file_id, organisation_id, purpose))
         return f"https://files.example.test/{file_id}"
 

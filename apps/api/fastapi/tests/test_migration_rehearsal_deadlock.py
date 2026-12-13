@@ -1,6 +1,7 @@
 """A rehearsal that deadlocks with another connection is retried, not failed (#3849)."""
 
 import threading
+import time
 
 import pytest
 from sqlalchemy import text
@@ -47,16 +48,33 @@ def test_a_deadlock_with_another_connection_is_retried(caplog):
 
     attempts: list[int] = []
 
+    def release_when_drop_waits() -> None:
+        deadline = time.monotonic() + 10
+        with engine.connect() as probe:
+            while time.monotonic() < deadline:
+                waiting = probe.execute(
+                    text(
+                        "SELECT 1 FROM pg_stat_activity "
+                        "WHERE datname = current_database() "
+                        "AND wait_event_type = 'Lock' AND query LIKE 'DROP TABLE%'"
+                    )
+                ).first()
+                probe.rollback()
+                if waiting:
+                    break
+                time.sleep(0.05)
+        go.set()
+
     def setup(connection) -> None:
         attempts.append(1)
         connection.execute(text("UPDATE zz_rehearsal_b SET n = n + 1"))
         if len(attempts) == 1:
             thread.start()
             assert other_holds_lock.wait(10)
-            # The DROP below blocks on the other connection's lock first; half a
-            # second later the other connection's UPDATE closes the cycle. The
-            # statement that waited longest detects it, so the rehearsal is the victim.
-            threading.Timer(0.5, go.set).start()
+            # The DROP below blocks on the other connection's lock first; the other
+            # connection's UPDATE is released only once the database shows the DROP
+            # waiting, so it closes the cycle and the rehearsal is the victim.
+            threading.Thread(target=release_when_drop_waits, daemon=True).start()
         connection.execute(text("DROP TABLE zz_rehearsal_a"))
 
     thread = threading.Thread(target=other_connection)

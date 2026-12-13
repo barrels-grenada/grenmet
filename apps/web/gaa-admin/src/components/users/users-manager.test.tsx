@@ -64,19 +64,19 @@ const USERS = {
   data: [
     {
       id: "u-1",
-      email: "gtamar@example.com",
-      username: "gtamar",
-      first_name: "Gerard",
-      last_name: "Tamar",
+      email: "gexample07@example.com",
+      username: "gexample07",
+      first_name: "Grove",
+      last_name: "Example07",
       is_active: true,
       is_superuser: false,
     },
     {
       id: "u-2",
-      email: "ewhint@example.com",
-      username: "ewhint",
-      first_name: "Eugine",
-      last_name: "Whint",
+      email: "admin@example.com",
+      username: "admin",
+      first_name: "Example",
+      last_name: "Admin",
       is_active: true,
       is_superuser: true,
     },
@@ -174,7 +174,7 @@ function renderUsers() {
 describe("UsersManager", () => {
   it("shows a desktop table and a phone card list, without bulk checkboxes in the cards", async () => {
     renderUsers();
-    await screen.findAllByText("Gerard Tamar");
+    await screen.findAllByText("Grove Example07");
     const cards = screen.getByRole("list", { name: "Results" });
     expect(cards.className).toContain("md:hidden");
     const tableWrapper = screen.getByRole("table").closest(".hidden");
@@ -186,7 +186,7 @@ describe("UsersManager", () => {
   it("hides global account creation for scoped managers", async () => {
     actor.is_superuser = false;
     renderUsers();
-    await screen.findAllByText("Gerard Tamar");
+    await screen.findAllByText("Grove Example07");
     expect(
       screen.queryByRole("button", { name: NEW_USER_LABEL })
     ).not.toBeInTheDocument();
@@ -198,9 +198,9 @@ describe("UsersManager", () => {
     renderUsers();
 
     expect(
-      (await screen.findAllByText("Gerard Tamar")).at(0)
+      (await screen.findAllByText("Grove Example07")).at(0)
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Eugine Whint").at(0)).toBeInTheDocument();
+    expect(screen.getAllByText("Example Admin").at(0)).toBeInTheDocument();
     expect(screen.getAllByText("superuser").at(0)).toBeInTheDocument();
 
     // Roles are joined client-side from the role-assignments query.
@@ -212,10 +212,10 @@ describe("UsersManager", () => {
     expect(screen.getAllByText("Deactivated").at(0)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Search users"), {
-      target: { value: "tamar" },
+      target: { value: "example07" },
     });
-    expect(screen.getAllByText("Gerard Tamar").at(0)).toBeInTheDocument();
-    expect(screen.queryByText("Eugine Whint")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Grove Example07").at(0)).toBeInTheDocument();
+    expect(screen.queryByText("Example Admin")).not.toBeInTheDocument();
   });
 
   it("onboards a user: account, roles (baseline + suggested), employment", async () => {
@@ -228,7 +228,7 @@ describe("UsersManager", () => {
       http.post(`${BASE}/api/v1/auth/users`, async ({ request }) => {
         posted.users.push(await request.json());
         return HttpResponse.json(
-          { ...USERS.data[0], id: "u-new", username: "tclovey" },
+          { ...USERS.data[0], id: "u-new", username: "texample20" },
           { status: 201 }
         );
       }),
@@ -267,20 +267,20 @@ describe("UsersManager", () => {
     );
 
     renderUsers();
-    await screen.findAllByText("Gerard Tamar");
+    await screen.findAllByText("Grove Example07");
 
     fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
     fireEvent.change(await screen.findByLabelText("First name"), {
-      target: { value: "Tavon" },
+      target: { value: "Tessa" },
     });
     fireEvent.change(screen.getByLabelText("Last name"), {
-      target: { value: "Clovey" },
+      target: { value: "Example20" },
     });
     fireEvent.change(screen.getByLabelText("Username"), {
-      target: { value: "tclovey" },
+      target: { value: "texample20" },
     });
     fireEvent.change(screen.getByLabelText("Email"), {
-      target: { value: "tclovey@example.com" },
+      target: { value: "texample20@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Temporary password"), {
       target: { value: "changeme123" },
@@ -327,10 +327,10 @@ describe("toUserRows", () => {
   const users = [
     {
       id: "u-1",
-      email: "gtamar@example.com",
-      username: "gtamar",
-      first_name: "Gerard",
-      last_name: "Tamar",
+      email: "gexample07@example.com",
+      username: "gexample07",
+      first_name: "Grove",
+      last_name: "Example07",
       full_name: "",
       is_active: true,
       is_superuser: false,
@@ -339,11 +339,11 @@ describe("toUserRows", () => {
     },
     {
       id: "u-2",
-      email: "ewhint@example.com",
-      username: "ewhint",
-      first_name: "Eugine",
-      last_name: "Whint",
-      full_name: "Eugine Whint",
+      email: "admin@example.com",
+      username: "admin",
+      first_name: "Example",
+      last_name: "Admin",
+      full_name: "Example Admin",
       is_active: false,
       is_superuser: true,
       created_at: "2023-03-15T14:45:00+0000",
@@ -359,17 +359,17 @@ describe("toUserRows", () => {
   it("joins roles, maps status, and falls back to first+last for the name", () => {
     const rows = toUserRows(users, roles, assignments);
 
-    const gerard = rows.find((r) => r.user.id === "u-1");
-    expect(gerard?.name).toBe("Gerard Tamar"); // full_name empty → fallback
-    expect(gerard?.roles).toEqual(["staff", "hr-admin"]);
-    expect(gerard?.status).toBe("Active");
-    expect(gerard?.joinedAt).toBeGreaterThan(0);
+    const grove = rows.find((r) => r.user.id === "u-1");
+    expect(grove?.name).toBe("Grove Example07"); // full_name empty → fallback
+    expect(grove?.roles).toEqual(["staff", "hr-admin"]);
+    expect(grove?.status).toBe("Active");
+    expect(grove?.joinedAt).toBeGreaterThan(0);
 
-    const eugine = rows.find((r) => r.user.id === "u-2");
-    expect(eugine?.name).toBe("Eugine Whint");
-    expect(eugine?.roles).toEqual([]); // no assignments
-    expect(eugine?.status).toBe("Deactivated");
-    expect(eugine?.isSuperuser).toBe(true);
+    const adminRow = rows.find((r) => r.user.id === "u-2");
+    expect(adminRow?.name).toBe("Example Admin");
+    expect(adminRow?.roles).toEqual([]); // no assignments
+    expect(adminRow?.status).toBe("Deactivated");
+    expect(adminRow?.isSuperuser).toBe(true);
   });
 
   it("derives filter options from the live role list", () => {
@@ -410,7 +410,7 @@ it("closes creation after an account is saved but its role assignment fails", as
     })
   );
   renderUsers();
-  await screen.findAllByText("Gerard Tamar");
+  await screen.findAllByText("Grove Example07");
   fireEvent.click(screen.getByRole("button", { name: NEW_USER_LABEL }));
   await screen.findByLabelText("First name");
   await screen.findByRole("option", { name: "Forecaster (Senior Supervisor)" });
@@ -477,7 +477,7 @@ it("shows a recoverable error instead of an empty directory when loading fails",
   );
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(
-    (await screen.findAllByText("Gerard Tamar")).at(0)
+    (await screen.findAllByText("Grove Example07")).at(0)
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: NEW_USER_LABEL })).toBeEnabled();
 });

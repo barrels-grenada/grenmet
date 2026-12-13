@@ -81,6 +81,15 @@ _SIGN_IN: dict[int | str, dict[str, Any]] = {
     503: {"description": "Sign-in method not available"},
 }
 
+# A phone app's own email-code routes can be switched off (ADR-0086 step 5, #3777).
+_EMAIL_CODE: dict[int | str, dict[str, Any]] = {
+    **_SIGN_IN,
+    410: {
+        "model": ApiError,
+        "description": "A phone app's own email-code sign-in was removed; sign in at auth.barrels.gd",
+    },
+}
+
 
 @router.get(
     "",
@@ -105,7 +114,7 @@ async def get_app_sign_in_options(*, app: AppDep) -> AppPublic:
     status_code=status.HTTP_200_OK,
     summary="Send an email sign-in code",
     description="Send a 6-digit code. The reply is the same for every address and never waits on mail. A request past the limits gets the same reply and sends nothing.",
-    responses=_SIGN_IN,
+    responses=_EMAIL_CODE,
 )
 @limiter.limit("5/minute")
 async def app_email_code_start(
@@ -129,7 +138,7 @@ async def app_email_code_start(
     status_code=status.HTTP_200_OK,
     summary="Sign in with an email code",
     description="Verify the code and create an app-scoped session; creates the account on first sign-in when the app allows sign-up.",
-    responses=_SIGN_IN,
+    responses=_EMAIL_CODE,
 )
 @limiter.limit("10/minute")
 async def app_email_code_verify(

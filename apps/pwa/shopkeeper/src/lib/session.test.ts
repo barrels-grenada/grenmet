@@ -264,3 +264,17 @@ describe("ShopSession after another instance signed out", () => {
     expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
   });
 });
+
+describe("ShopSession with storage blocked", () => {
+  it("keeps refreshing from memory when the browser gives it no storage", async () => {
+    const session = sessionWith(null);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+    });
+
+    await session.refresh(null);
+
+    expect(session.hasSession()).toBe(true);
+  });
+});

@@ -376,6 +376,7 @@ export class ShopSession {
     this.access = null;
     this.email = null;
     this.user = null;
+    this.persisted = false;
     this.pending = null;
     this.refreshMayBeLost = false;
     try {

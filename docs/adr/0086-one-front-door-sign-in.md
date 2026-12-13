@@ -180,9 +180,9 @@ Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
 `max_age`, `prompt=login`) and Google's passkey guidance.
 
 1. **Session lengths are set per app.** Janitor and Shop Keeper: at most 24 hours
-   from sign-in (the AAL2 ceiling) and 4 hours unused (`max_session_hours`,
+   from sign-in (the owner's ceiling) and 4 hours unused (`max_session_hours`,
    `max_idle_minutes`). The Events Scanner stays at 12 hours and the privileged
-   30-minute idle timeout. Salesbus keeps the everyday lengths. Built in #3832 (open at the time of writing).
+   30-minute idle timeout. Salesbus keeps the everyday lengths. Built in #3832.
 2. **Step-up is checked by the privileged tool itself.** A staff tool or the Events
    Scanner never opens on a long-lived account session just because one exists.
    The account session's `auth_time` is when its credential was presented

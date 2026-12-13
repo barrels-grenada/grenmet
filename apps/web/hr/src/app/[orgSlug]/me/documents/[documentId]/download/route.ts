@@ -54,7 +54,20 @@ export async function GET(
 
   const location = response.headers.get("location");
   if (response.status === 307 && location) {
-    const redirect = NextResponse.redirect(location, 307);
+    let target: URL;
+    try {
+      target = new URL(location);
+    } catch (error) {
+      reportError(error, "hr-document-download");
+      return NextResponse.json(
+        { detail: "Download unavailable" },
+        { status: 503 }
+      );
+    }
+    if (target.protocol !== "https:" && target.protocol !== "http:") {
+      return notFound();
+    }
+    const redirect = NextResponse.redirect(target, 307);
     redirect.headers.set("Cache-Control", "private, no-store");
     return redirect;
   }

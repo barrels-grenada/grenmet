@@ -20,7 +20,8 @@ interface MyPayslipsProps {
 
 /**
  * The signed-in person's own issued payslips at `/<orgSlug>/me/payslips`
- * (read only). Payslips need a two-step verified session; without one the page
+ * (read only). The API has no organisation filter, so this lists the person's
+ * payslips from every organisation. Payslips need a two-step verified session; without one the page
  * says so instead of showing an empty list. Downloads stay in the portal for
  * now, where the verification step lives.
  */

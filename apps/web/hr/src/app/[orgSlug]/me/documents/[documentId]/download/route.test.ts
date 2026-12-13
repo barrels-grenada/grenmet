@@ -81,6 +81,12 @@ describe("document download route", () => {
     expect(seen[0]?.headers.get("authorization")).toBe("Bearer tok-1");
   });
 
+  it("answers 503 when the API sends a relative Location", async () => {
+    reply = () =>
+      new Response(null, { status: 307, headers: { location: "/relative" } });
+    expect((await call("gaa", DOC_ID)).status).toBe(503);
+  });
+
   it("answers 401 when signed out, without calling the API", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     expect((await call("gaa", DOC_ID)).status).toBe(401);

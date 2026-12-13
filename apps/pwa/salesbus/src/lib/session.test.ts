@@ -229,3 +229,52 @@ describe("VanSession with two instances on one phone", () => {
     expect(session.hasSession()).toBe(true);
   });
 });
+
+describe("VanSession after another instance signed out", () => {
+  it("does not refresh a session whose stored token was removed", async () => {
+    const storage = fakeStorage();
+    const session = sessionWith(storage);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const reasons: EndReason[] = [];
+    session.onEnded((reason) => reasons.push(reason));
+    storage.map.delete(SESSION_STORAGE_KEY);
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+    });
+
+    await expect(session.refresh(null)).rejects.toThrow();
+
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(false);
+    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+    expect(reasons).toEqual(["expired"]);
+  });
+
+  it("does not refresh a session restored on load once its token is removed", async () => {
+    const storage = fakeStorage();
+    storage.map.set(SESSION_STORAGE_KEY, "s-1");
+    const session = sessionWith(storage);
+    storage.map.delete(SESSION_STORAGE_KEY);
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+    });
+
+    await expect(session.refresh(null)).rejects.toThrow();
+
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(false);
+  });
+
+  it("still refreshes from memory where storage is blocked", async () => {
+    const session = sessionWith(null);
+    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
+    const spy = routeFetch({
+      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+    });
+
+    await session.refresh(null);
+
+    expect(countCalls(spy, REFRESH)).toBe(1);
+    expect(session.hasSession()).toBe(true);
+  });
+});

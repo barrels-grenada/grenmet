@@ -81,6 +81,8 @@ export class VanSession {
   private token: string | null;
   private access: AccessToken | null = null;
   private email: string | null = null;
+  /** True once the session token was written to storage (or read from it). */
+  private persisted = false;
   private pending: Promise<void> | null = null;
   /** Set when a refresh answer was lost; cleared on a good answer or sign-out. */
   private refreshMayBeLost = false;
@@ -96,6 +98,7 @@ export class VanSession {
     this.storage = options.storage;
     this.now = options.now ?? Date.now;
     this.token = this.readStoredToken();
+    this.persisted = this.token !== null;
   }
 
   /** Whether this tab holds a session token (possibly from before a reload). */
@@ -202,6 +205,7 @@ export class VanSession {
     try {
       this.storage?.removeItem(FRESH_SIGN_IN_KEY);
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
+      this.persisted = this.storage !== null;
     } catch (error) {
       // The session still works in memory; only a reload would lose it.
       reportError(error, "salesbus-storage");
@@ -297,6 +301,11 @@ export class VanSession {
     const stored = this.readStoredToken();
     if (stored !== null) {
       this.token = stored;
+    } else if (this.persisted) {
+      // The stored token was removed: another instance signed out (or was
+      // refused). Do not bring a signed-out session back from memory.
+      this.end(epoch);
+      throw sessionEnded();
     }
     const sessionToken = this.token;
     if (sessionToken === null) {

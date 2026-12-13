@@ -1968,14 +1968,6 @@
       "audit_reads": false,
       "description": "API key: change Barrels Rewards data"
     },
-    "roster.close": {
-      "binding": "global",
-      "entitlement": "roster",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "Close a published roster period"
-    },
     "roster.import": {
       "binding": "global",
       "entitlement": "roster",
@@ -1992,7 +1984,15 @@
       "audit_reads": false,
       "description": "Create and manage rosters"
     },
-    "roster.publish": {
+    "roster.period.close": {
+      "binding": "global",
+      "entitlement": "roster",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Close a published roster period"
+    },
+    "roster.period.publish": {
       "binding": "global",
       "entitlement": "roster",
       "risk": "standard",
@@ -2703,10 +2703,10 @@
         "parking.permit.create",
         "parking.permit.issue",
         "parking.permit.read.department",
-        "roster.close",
         "roster.import",
         "roster.manage",
-        "roster.publish",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.view",
         "shift_swap.request.action",
         "shift_swap.request.create.self",
@@ -2747,10 +2747,10 @@
         "parking.permit.create",
         "parking.permit.issue",
         "parking.permit.read.department",
-        "roster.close",
         "roster.import",
         "roster.manage",
-        "roster.publish",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.view",
         "shift_swap.request.action",
         "shift_swap.request.create.self",
@@ -2929,10 +2929,10 @@
         "notifications.manage",
         "parking.permit.issue",
         "parking.permit.read.department",
-        "roster.close",
         "roster.import",
         "roster.manage",
-        "roster.publish",
+        "roster.period.close",
+        "roster.period.publish",
         "roster.rules.manage",
         "roster.view",
         "shift_swap.request.action",
@@ -3243,8 +3243,8 @@
     "hr.employment.transfer",
     "hr.employment.end",
     "roster.manage",
-    "roster.publish",
-    "roster.close",
+    "roster.period.publish",
+    "roster.period.close",
     "roster.import",
     "hr.training.manage"
   ]

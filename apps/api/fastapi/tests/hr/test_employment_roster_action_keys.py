@@ -164,7 +164,7 @@ async def test_publish_and_close_need_their_own_keys(db_async: AsyncSession) -> 
     assert period.status == RosterPeriodStatus.DRAFT
 
     publisher = await _manager(
-        db_async, department.id, "roster.manage", "roster.publish"
+        db_async, department.id, "roster.manage", "roster.period.publish"
     )
     await roster_service.publish_roster_period(
         session=db_async, current_user=publisher, period_id=period.id
@@ -178,7 +178,9 @@ async def test_publish_and_close_need_their_own_keys(db_async: AsyncSession) -> 
         )
     assert refused.value.status_code == 403
 
-    closer = await _manager(db_async, department.id, "roster.manage", "roster.close")
+    closer = await _manager(
+        db_async, department.id, "roster.manage", "roster.period.close"
+    )
     await roster_service.close_roster_period(
         session=db_async, current_user=closer, period_id=period.id
     )

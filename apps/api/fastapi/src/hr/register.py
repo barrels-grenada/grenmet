@@ -78,8 +78,10 @@ DOMAIN = Domain(
         PermissionDef("roster.view", "View rosters"),
         PermissionDef("roster.manage", "Create and manage rosters"),
         # Split from roster.manage (#3424, D4); every holder gets them.
-        PermissionDef("roster.publish", "Publish a draft roster period to staff"),
-        PermissionDef("roster.close", "Close a published roster period"),
+        PermissionDef(
+            "roster.period.publish", "Publish a draft roster period to staff"
+        ),
+        PermissionDef("roster.period.close", "Close a published roster period"),
         PermissionDef("roster.import", "Import rosters from CSV"),
         PermissionDef("roster.rules.manage", "Edit roster rules and union coverage"),
         # HR — timesheet

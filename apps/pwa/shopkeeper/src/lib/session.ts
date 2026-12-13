@@ -20,6 +20,7 @@ import {
 } from "@barrelsgd/api-client";
 import { invalidResponse, isHttpError, sessionEnded } from "@/lib/problems";
 import { reportError } from "@/lib/report-error";
+import { clearSaleAttempts } from "@/lib/sale-attempt";
 
 /** The only localStorage key for the session token. */
 export const SESSION_STORAGE_KEY = "shopkeeper.session";
@@ -41,6 +42,9 @@ const LOGOUT_TIMEOUT_MS = 10_000;
 /** The part of Web Storage the session needs; tests pass a Map-backed fake. */
 export interface SessionStorageLike {
   getItem: (key: string) => string | null;
+  /** Optional: only the sign-out sweep of stored sales needs to list keys. */
+  key?: (index: number) => string | null;
+  readonly length?: number;
   removeItem: (key: string) => void;
   setItem: (key: string, value: string) => void;
 }
@@ -285,6 +289,8 @@ export class ShopSession {
       reportError(error, "shopkeeper-sign-out");
     } finally {
       this.clear();
+      // A shared phone keeps nothing of the last person's sale (#3778).
+      clearSaleAttempts(this.storage);
       try {
         this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
       } catch (error) {

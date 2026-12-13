@@ -123,6 +123,12 @@ trip and is removed on the first read of any return. Shop Keeper, Janitor and
 the Events Scanner follow the same rule when they switch, except the Events
 Scanner, which stays at 12 hours (privileged) and keeps `sessionStorage`.
 
+Shop Keeper's possibly-recorded sale (request body, basket, cash typed; no token, no customer
+details) is also in `localStorage`, under `shopkeeper.sale.<user>.<business>` (owner decision,
+14 Dec 2026, #3778): an app restart must not lose the record that lets the till ask the server
+about the same idempotency key. It expires after 24 hours and is removed on a definite server
+answer and on sign-out (same exposure class as the session token above).
+
 ## Sign-out on a shared phone: `prompt=login`
 
 Sign out in a phone app ends only that app's session, but `auth.barrels.gd`

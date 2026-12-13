@@ -11,6 +11,8 @@ Codex byte budget.
 All three default off, so no existing app changes. Tests: `tests/auth/test_app_session_safeguards.py`
 and `tests/auth/test_app_handoff.py`.
 
+- **`max_idle_minutes`** (idle limit, #3630). `session_policy` takes the shorter of the
+  policy idle timeout and this; it never lengthens one. Janitor and Shop Keeper: 240.
 - **`max_session_hours`** (session cap). `sessions.create_session` sets
   `expires_at = min(normal expiry, signed_in_at + cap)` for every new session of the app.
   `rotate_session` carries `signed_in_at` through each refresh. `session.signed_in_at`

@@ -36,6 +36,13 @@ SignInMethod = Literal["email_code", "password", "google", "phone"]
 Scope = Literal["app", "staff"]
 
 
+#: Janitor and Shop Keeper phones (#3630, ADR-0086): at most 24 hours from sign-in
+#: (the owner's ceiling) and 4 hours unused. The Events Scanner stays
+#: at 12 hours with the privileged 30-minute idle timeout.
+SHARED_PHONE_SESSION_HOURS = 24
+SHARED_PHONE_IDLE_MINUTES = 240
+
+
 @dataclass(frozen=True)
 class AppDefinition:
     key: str
@@ -65,6 +72,9 @@ class AppDefinition:
     #: Longest a session of this app may last, counted from the original sign-in and
     #: carried through every refresh (ADR-0061). None keeps the normal session length.
     max_session_hours: int | None = None
+    #: Longest a session of this app may sit unused before it ends. Only ever
+    #: shortens the idle timeout the session policy gives it (ADR-0086, #3630).
+    max_idle_minutes: int | None = None
     #: Sign-in refuses a person with no enrolled authenticator (ADR-0061). A person
     #: with one still passes the authenticator check and gets ``mfa_verified_at``.
     require_authenticator: bool = False
@@ -329,8 +339,8 @@ def _apps() -> dict[str, AppDefinition]:
         redirect_uris=_ticketing_redirect_uris(),
     )
     # Shop Keeper (ADR-0063 section 5): browser-only, no client secret. Sign-in is by
-    # emailed code (and, since #3750, the PKCE handoff), sessions last at most 12
-    # hours, and a Barrels admin gives the shopkeeper-member role (no self sign-up).
+    # emailed code (and, since #3750, the PKCE handoff), sessions last at most 24
+    # hours (4 hours idle, #3630), and a Barrels admin gives the shopkeeper-member role (no self sign-up).
     shopkeeper = AppDefinition(
         key="shopkeeper",
         label="Shop Keeper",
@@ -341,10 +351,11 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
-        # ADR-0086 step 2 (#3749): a public client for the PKCE handoff. The app
-        # switched in #3750; the 12-hour cap stays until the owner lifts it (drop
-        # `max_session_hours` for the everyday 30 days / 14 idle).
+        # Owner decision 14 Dec 2026 (#3630): the 12-hour cap is lifted to at most
+        # 24 hours absolute (the owner's ceiling) with a 4-hour idle timeout.
+        max_session_hours=SHARED_PHONE_SESSION_HOURS,
+        max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
+        # ADR-0086 step 2 (#3749): a public client for the PKCE handoff.
         public_client=True,
         redirect_uris=_shopkeeper_redirect_uris(),
     )
@@ -366,8 +377,8 @@ def _apps() -> dict[str, AppDefinition]:
     )
     # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, browser-only. Since
     # ADR-0086 step 2 (#3751) it signs in at auth.barrels.gd as a public client (PKCE, no
-    # secret, exact return addresses). The 12-hour cap stays until the owner lifts it
-    # (drop `max_session_hours` for the everyday 30 days / 14 idle), as for Shop Keeper.
+    # secret, exact return addresses). Sessions last at most 24 hours with a 4-hour
+    # idle timeout (#3630), as for Shop Keeper.
     # A contractor admin or a Barrels admin gives the janitor-member role.
     janitor = AppDefinition(
         key="janitor",
@@ -379,7 +390,8 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset({"email_code"}),
         client_secret="",
         scope="app",
-        max_session_hours=12,
+        max_session_hours=SHARED_PHONE_SESSION_HOURS,
+        max_idle_minutes=SHARED_PHONE_IDLE_MINUTES,
         public_client=True,
         redirect_uris=_janitor_redirect_uris(),
     )

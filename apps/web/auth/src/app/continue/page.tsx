@@ -36,8 +36,13 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+/** Signing in is the confirmation: coming back from it never asks "Continue as". */
+function confirmedPath(request: HandoffRequest): string {
+  return `${continuePath(request)}&continue=1`;
+}
+
 function signInPath(request: HandoffRequest, reauth = false): Route {
-  return `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(request), ...(reauth ? { reauth: "1" } : {}) })}`;
+  return `/?${new URLSearchParams({ app: request.app, returnTo: confirmedPath(request), ...(reauth ? { reauth: "1" } : {}) })}`;
 }
 
 function Notice({ title, children }: { title: string; children: string }) {
@@ -71,6 +76,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
     );
   }
 
+  const confirmed = readQueryParam(params.continue) === "1";
   const sessionToken = await readSessionCookie();
   if (!sessionToken) redirect(signInPath(withoutPrompt(request)));
 
@@ -120,7 +126,10 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const agree =
     request.app === ACCOUNT_APP
       ? null
-      : await agreeDestinationForSession(sessionToken, continuePath(request));
+      : await agreeDestinationForSession(
+          sessionToken,
+          confirmed ? confirmedPath(request) : continuePath(request)
+        );
   if (agree) redirect(agree);
 
   // An everyday phone app asks "Continue as <name>" first, so a shared phone
@@ -132,7 +141,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
     appKey &&
     FRONT_DOOR_APPS[appKey].continueAs &&
     request.codeChallenge &&
-    readQueryParam(params.continue) !== "1"
+    !confirmed
   ) {
     let name: string;
     try {

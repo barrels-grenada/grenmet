@@ -52,7 +52,7 @@ describe("signInAgain (prompt=login)", () => {
     expect(logoutSession).toHaveBeenCalledWith("account-session");
     expect(clearSessionCookie).toHaveBeenCalled();
     const returnTo = new URL(`https://x${target}`).searchParams.get("returnTo");
-    expect(returnTo).toBe(`/continue?app=salesbus&state=${STATE}`);
+    expect(returnTo).toBe(`/continue?app=salesbus&state=${STATE}&continue=1`);
   });
 
   it("still clears the cookie when the upstream session is already gone", async () => {

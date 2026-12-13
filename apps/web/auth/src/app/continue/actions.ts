@@ -82,6 +82,6 @@ export async function signInAgain(formData: FormData): Promise<void> {
   }
   await clearSessionCookie();
   redirect(
-    `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(withoutPrompt(request)) })}` as Route
+    `/?${new URLSearchParams({ app: request.app, returnTo: `${continuePath(withoutPrompt(request))}&continue=1` })}` as Route
   );
 }

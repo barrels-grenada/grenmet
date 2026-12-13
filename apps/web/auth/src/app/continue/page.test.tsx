@@ -225,7 +225,7 @@ describe("/continue", () => {
     readSessionCookie.mockResolvedValue(null);
     expect(await redirectedTo({ app: "events", state: STATE })).toBe(
       `/?app=events&returnTo=${encodeURIComponent(
-        `/continue?app=events&state=${STATE}`
+        `/continue?app=events&state=${STATE}&continue=1`
       )}`
     );
     expect(startHandoff).not.toHaveBeenCalled();
@@ -322,7 +322,7 @@ it("offers an explicit fresh challenge while preserving the handoff", async () =
   const target = new URL(href ?? "", "https://auth.example.com");
   expect(target.searchParams.get("reauth")).toBe("1");
   expect(target.searchParams.get("returnTo")).toBe(
-    `/continue?app=gaa-admin&state=${STATE}`
+    `/continue?app=gaa-admin&state=${STATE}&continue=1`
   );
 });
 
@@ -384,6 +384,16 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
     });
     expect(await redirectedTo({ ...phone, continue: "1" })).toBe(
       "https://salesbus.barrels.gd/?code=c&state=s"
+    );
+  });
+
+  it("keeps the confirmation through the Agree screen", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    await redirectedTo({ ...phone, continue: "1" });
+    expect(agreeDestinationForSession).toHaveBeenCalledWith(
+      "account-session",
+      `/continue?app=salesbus&state=${STATE}&continue=1`
     );
   });
 

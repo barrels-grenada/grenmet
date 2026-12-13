@@ -213,6 +213,9 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const result = await startHandoff(request, sessionToken);
   if (result.kind === "redirect") redirect(result.url);
   if (result.kind === "sign-in") redirect(signInPath(request));
+  // Staff tools and the scanner never open on an old sign-in (ADR-0086 f): sign in
+  // again, then this page runs again on the new session and the code is issued.
+  if (result.kind === "reauth") redirect(signInPath(request, true));
   switch (result.kind) {
     case "mfa-enrol":
       return (

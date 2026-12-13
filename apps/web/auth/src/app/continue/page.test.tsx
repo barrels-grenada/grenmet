@@ -326,6 +326,19 @@ it("offers an explicit fresh challenge while preserving the handoff", async () =
   );
 });
 
+it("sends a staff tool or the scanner to a fresh sign-in, then back to the handoff (ADR-0086 f)", async () => {
+  readSessionCookie.mockResolvedValue("old-account-session");
+  startHandoff.mockResolvedValue({ kind: "reauth" });
+  const target = new URL(
+    `https://auth.example.com${await redirectedTo({ app: "gaa-admin", state: STATE })}`
+  );
+  expect(target.searchParams.get("reauth")).toBe("1");
+  expect(target.searchParams.get("app")).toBe("gaa-admin");
+  expect(target.searchParams.get("returnTo")).toBe(
+    `/continue?app=gaa-admin&state=${STATE}&continue=1`
+  );
+});
+
 it("offers the passkey second step and returns to the same handoff", async () => {
   readSessionCookie.mockResolvedValue("code-only-session");
   startHandoff.mockResolvedValue({ kind: "mfa-sign-in" });

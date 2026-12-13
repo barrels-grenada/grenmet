@@ -45,6 +45,7 @@ from src.auth.app_schemas import (
 from src.auth.apps import (
     AppDefinition,
     authenticator_required_error,
+    fresh_login_required_error,
     is_registered,
     registered_apps,
     require_method,
@@ -1056,6 +1057,22 @@ def _pkce_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
+def _require_fresh_login(
+    app: AppDefinition, source: LoginSession, *, slack: timedelta = timedelta(0)
+) -> None:
+    """Step-up (ADR-0086 decision f): the privileged app checks ``auth_time`` itself.
+
+    ``auth_time`` is when the account session's credential was presented
+    (``signed_in_at``; a refresh carries it, a fresh sign-in makes a new session). It
+    is read here, on the server, never from anything the app or browser sends."""
+    max_age = app.fresh_login_seconds
+    if max_age is None:
+        return
+    auth_time = source.signed_in_at or source.created_at
+    if utc_now() > auth_time + timedelta(seconds=max_age) + slack:
+        raise fresh_login_required_error(app)
+
+
 async def handoff_start(
     *, session: AsyncSession, app: AppDefinition, body: AppHandoffStart
 ) -> AppHandoffCode:
@@ -1069,6 +1086,7 @@ async def handoff_start(
     if app.public_client:
         pkce = _public_client_binding(app, body)
     account, user = await _account_session_user(session, body.session_token)
+    _require_fresh_login(app, account)
     join_on_redeem = False
     if app.scope == "staff":
         if not await app.admits(session=session, user=user):
@@ -1204,6 +1222,8 @@ async def handoff_redeem(
     # The app session counts from the account session's original sign-in, so a
     # handoff never restarts the cap (ADR-0061).
     original_sign_in = source.signed_in_at or source.created_at
+    # Checked again at redeem: the code lives a minute, so allow for that.
+    _require_fresh_login(app, source, slack=timedelta(minutes=HANDOFF_TTL_MINUTES))
     if app.authenticator_required_of(user) and source.mfa_verified_at is None:
         raise authenticator_required_error(app, verify_again=True)
     # The app's absolute lifetime counts from the account sign-in (#2915). Past it the

@@ -416,7 +416,7 @@ export interface Media {
    */
   alt: string;
   /**
-   * Who made or supplied it, e.g. "GMS / J. Pryce" or "NOAA".
+   * Who made or supplied it, e.g. "GMS / A. Example" or "NOAA".
    */
   credit?: string | null;
   updatedAt: string;

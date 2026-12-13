@@ -7,7 +7,10 @@ import { requestLeaveAction } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "22222222-2222-4222-8222-222222222222",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -22,16 +25,25 @@ const TRY_AGAIN_RE = /Try again/u;
 const NO_WORKING_DAYS_RE = /no working days/u;
 
 const IDLE = { status: "idle" as const, message: "" };
+const SELF = "22222222-2222-4222-8222-222222222222";
+const VERSION = "55555555-5555-4555-8555-555555555555";
+const COLLEAGUE = "66666666-6666-4666-8666-666666666666";
+const OTHER = "77777777-7777-4777-8777-777777777777";
 const VALID = {
   leave_type: "VACATION",
   start_date: "2026-12-21",
   end_date: "2026-12-24",
+  signature_version: VERSION,
+  sign_consent: "on",
 };
 
-function form(values: Record<string, string>) {
+function form(values: Record<string, string>, coApprovers: string[] = []) {
   const data = new FormData();
   for (const [key, value] of Object.entries(values)) {
     data.set(key, value);
+  }
+  for (const id of coApprovers) {
+    data.append("co_approver_user_ids", id);
   }
   return data;
 }
@@ -84,11 +96,13 @@ describe("requestLeaveAction", () => {
     });
     expect(loadMyEmployment).toHaveBeenCalledWith("tok-1", "org-1");
     expect(submitLeaveRequest).toHaveBeenCalledWith("tok-1", {
+      coApproverUserIds: [],
       daysRequested: null,
       departmentId: "dept-1",
       endDate: "2026-12-24",
       leaveType: "VACATION",
       note: "Family trip",
+      signatureVersion: VERSION,
       startDate: "2026-12-21",
     });
     expect(revalidatePath).toHaveBeenCalledWith("/gaa/me/leave");
@@ -193,5 +207,62 @@ describe("requestLeaveAction", () => {
     expect(
       (await requestLeaveAction("gaa", IDLE, form(VALID))).message
     ).toMatch(TRY_AGAIN_RE);
+  });
+
+  it("sends the signature version and the co-approvers once each", async () => {
+    vi.mocked(submitLeaveRequest).mockResolvedValue({
+      ok: true,
+      request: {} as never,
+    });
+    await requestLeaveAction(
+      "gaa",
+      IDLE,
+      form(VALID, [COLLEAGUE, OTHER, COLLEAGUE])
+    );
+    expect(submitLeaveRequest).toHaveBeenCalledWith(
+      "tok-1",
+      expect.objectContaining({
+        coApproverUserIds: [COLLEAGUE, OTHER],
+        signatureVersion: VERSION,
+      })
+    );
+  });
+
+  it("refuses without a signature, without consent, or with bad co-approvers, sending nothing", async () => {
+    const cases: [Record<string, string>, string[], string][] = [
+      [
+        { ...VALID, signature_version: "" },
+        [],
+        "Save your signature before you send a leave request.",
+      ],
+      [
+        { ...VALID, sign_consent: "" },
+        [],
+        "Tick the box to sign this request with your saved signature.",
+      ],
+      [
+        { ...VALID, signature_version: "not-a-version" },
+        [],
+        "Tick the box to sign this request with your saved signature.",
+      ],
+      [VALID, ["someone"], "Choose co-approvers from the list."],
+      [VALID, [SELF], "You cannot co-approve your own request."],
+      [
+        VALID,
+        Array.from(
+          { length: 11 },
+          (_, index) =>
+            `66666666-6666-4666-8666-${String(index).padStart(12, "0")}`
+        ),
+        "Choose at most 10 co-approvers.",
+      ],
+    ];
+    for (const [values, coApprovers, message] of cases) {
+      expect(
+        await requestLeaveAction("gaa", IDLE, form(values, coApprovers))
+      ).toEqual({ status: "error", message });
+    }
+    expect(loadMyEmployment).not.toHaveBeenCalled();
+    expect(submitLeaveRequest).not.toHaveBeenCalled();
   });
 });

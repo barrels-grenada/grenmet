@@ -50,8 +50,8 @@ Coverage HTML output: `apps/api/fastapi/htmlcov/index.html`
 
 ```bash
 docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back mypy src
-docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back ruff check src scripts
-docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back ruff format src scripts --check
+docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back ruff check src scripts tests
+docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back ruff format src scripts tests --check
 ```
 
 ### Local (non-container) fallback
@@ -62,7 +62,7 @@ If you run tools locally instead of in the container:
 uv sync --frozen --package fast-back
 uv run --frozen --package fast-back pytest
 uv run --frozen --package fast-back mypy src
-uv run --frozen --package fast-back ruff check src scripts
+uv run --frozen --package fast-back ruff check src scripts tests
 ```
 
 ## Migration Safety Checks

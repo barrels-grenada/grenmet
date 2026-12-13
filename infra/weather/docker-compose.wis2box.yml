@@ -16,7 +16,7 @@ services:
       - "traefik.http.services.wis2box.loadbalancer.server.port=80"
       - "traefik.http.services.wis2box.loadbalancer.healthcheck.path=/oapi/collections"
   minio:
-    image: ghcr.io/world-meteorological-organization/wis2box-minio@sha256:b3ab3152a2eb335f7772f8eea609ca8edd345625ff63f9f1ac8a531c614e330d
+    image: ghcr.io/world-meteorological-organization/wis2box-minio@sha256:b1ac44532f90a45c605f53ce00c7f16cf0254fe3dfdcf2b81950c9d8c84cabfa
     ports: !reset []
   elasticsearch-exporter:
     image: ${WIS2BOX_ES_EXPORTER_IMAGE:?Set the reviewed immutable exporter image}

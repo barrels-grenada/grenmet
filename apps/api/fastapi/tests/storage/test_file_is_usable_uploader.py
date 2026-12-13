@@ -89,17 +89,21 @@ async def test_an_authorised_link_still_needs_the_owning_organisation_and_purpos
         "presigned_download_url",
         lambda key, expires_in: f"https://files.example.test/{key}?e={expires_in}",
     )
+    audit = {"session": db_async, "actor_id": owner.id, "subject": "test"}
     link = await uploads.authorised_private_link(
-        upload_id, organisation_id=org.id, purpose="janitorial-photo"
+        upload_id, organisation_id=org.id, purpose="janitorial-photo", **audit
     )
     assert link.startswith("https://files.example.test/org/")
-    for wrong in (
-        {"organisation_id": "org-else", "purpose": "janitorial-photo"},
-        {"organisation_id": org.id, "purpose": "incident-photo"},
-    ):
-        with pytest.raises(NotFoundError):
-            await uploads.authorised_private_link(upload_id, **wrong)
     with pytest.raises(NotFoundError):
         await uploads.authorised_private_link(
-            uuid.uuid4(), organisation_id=org.id, purpose="janitorial-photo"
+            upload_id, organisation_id="org-else", purpose="janitorial-photo", **audit
+        )
+    # A purpose outside the allowlist is a programming error, refused before any lookup.
+    with pytest.raises(ValueError, match="incident-photo"):
+        await uploads.authorised_private_link(
+            upload_id, organisation_id=org.id, purpose="incident-photo", **audit
+        )
+    with pytest.raises(NotFoundError):
+        await uploads.authorised_private_link(
+            uuid.uuid4(), organisation_id=org.id, purpose="janitorial-photo", **audit
         )

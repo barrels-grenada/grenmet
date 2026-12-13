@@ -32,9 +32,21 @@ export function apiOriginOf(value: string | undefined): string | null {
   }
 }
 
+const DEFAULT_AUTH_URL = "https://auth.barrels.gd";
+
+/**
+ * The sign-in site's origin (ADR-0086): https, or plain http on this machine for
+ * development. A bad or missing value falls back to the production address.
+ */
+export function authOriginOf(value: string | undefined): string {
+  return apiOriginOf(value) ?? DEFAULT_AUTH_URL;
+}
+
 export interface AppEnv {
   /** Origin of the FastAPI service, or null when not connected. */
   readonly API_URL: string | null;
+  /** Origin of auth.barrels.gd, where people sign in. */
+  readonly AUTH_URL: string;
   /** Public origin of the app, used for page metadata. Fixed: not configurable. */
   readonly SITE_URL: string;
 }
@@ -43,6 +55,7 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
   return {
     SITE_URL: originOf(undefined, DEFAULT_SITE_URL),
     API_URL: apiOriginOf(source.API_URL),
+    AUTH_URL: authOriginOf(source.AUTH_URL),
   };
 }
 
@@ -50,4 +63,5 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
 // property access, so the name must stay literal here.
 export const env = parseEnv({
   API_URL: process.env.NEXT_PUBLIC_API_URL,
+  AUTH_URL: process.env.NEXT_PUBLIC_AUTH_URL,
 });

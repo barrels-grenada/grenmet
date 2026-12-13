@@ -37,6 +37,27 @@ export async function joinApp(formData: FormData): Promise<void> {
 }
 
 /**
+ * "Continue as <name>" (#3755): the person confirmed this account for a phone app.
+ * Comes back to /continue marked as confirmed; the hand-off itself still runs
+ * there with every check (terms, staff scope, approval).
+ */
+export async function continueAsAccount(formData: FormData): Promise<void> {
+  const request = parseHandoffRequest(
+    String(formData.get("app") ?? ""),
+    String(formData.get("state") ?? ""),
+    pkceFromQuery((name) => {
+      const value = formData.get(name);
+      return typeof value === "string" ? value : null;
+    })
+  );
+  if (!request) redirect("/");
+  // No session: /continue sends the person to sign in, as it does for any request.
+  const sessionToken = await readSessionCookie();
+  const back = continuePath(withoutPrompt(request));
+  redirect((sessionToken ? `${back}&continue=1` : back) as Route);
+}
+
+/**
  * "Sign in again" (`prompt=login`): ends this browser's account session, then
  * signs in from scratch and returns to /continue without the prompt, so the
  * next code is issued only after a fresh credential. Other devices keep theirs.
@@ -61,6 +82,6 @@ export async function signInAgain(formData: FormData): Promise<void> {
   }
   await clearSessionCookie();
   redirect(
-    `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(withoutPrompt(request)) })}` as Route
+    `/?${new URLSearchParams({ app: request.app, returnTo: `${continuePath(withoutPrompt(request))}&continue=1` })}` as Route
   );
 }

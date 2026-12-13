@@ -19,6 +19,7 @@ from tests.organisations.support import make_org
 # slice S6, with its own review, and updates this list on purpose.
 TWO_STEP_KEYS = {
     "janitorial.scope.manage",  # elevated for #2926 (the organisation link)
+    "janitorial.visit_photos.open",  # elevated: opens cleaners' visit photos
     "user.manage",
     "cap.alert.approve",
     "cap.alert.review",
@@ -68,6 +69,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "cap.alert.publish_emergency": "elevated",
         "cap.library.manage": "elevated",
         "janitorial.scope.manage": "elevated",
+        "janitorial.visit_photos.open": "elevated",
         "user.date_of_birth.read": "privileged",
         "user.date_of_birth.override": "privileged",
         "webhooks.admin.read": "elevated",

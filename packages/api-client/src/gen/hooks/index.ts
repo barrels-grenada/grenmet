@@ -3714,6 +3714,11 @@ export {
   useJanitorialUpdateZone,
 } from "./useJanitorialUpdateZone.js";
 export {
+  janitorialVisitPhotoLinkQueryKey,
+  janitorialVisitPhotoLinkQueryOptions,
+  useJanitorialVisitPhotoLink,
+} from "./useJanitorialVisitPhotoLink.js";
+export {
   modelsCreateAccessRequestMutationKey,
   modelsCreateAccessRequestMutationOptions,
   useModelsCreateAccessRequest,

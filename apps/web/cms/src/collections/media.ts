@@ -53,7 +53,7 @@ export const Media: CollectionConfig = {
       maxLength: 120,
       admin: {
         description:
-          'Who made or supplied it, e.g. "GMS / J. Pryce" or "NOAA".',
+          'Who made or supplied it, e.g. "GMS / A. Example" or "NOAA".',
       },
     },
   ],

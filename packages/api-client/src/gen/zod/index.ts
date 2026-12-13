@@ -449,6 +449,7 @@ export {
   authAppEmailCodeStartStatus400Schema,
   authAppEmailCodeStartStatus403Schema,
   authAppEmailCodeStartStatus404Schema,
+  authAppEmailCodeStartStatus410Schema,
   authAppEmailCodeStartStatus422Schema,
   authAppEmailCodeStartStatus429Schema,
   authAppEmailCodeStartStatus503Schema,
@@ -463,6 +464,7 @@ export {
   authAppEmailCodeVerifyStatus400Schema,
   authAppEmailCodeVerifyStatus403Schema,
   authAppEmailCodeVerifyStatus404Schema,
+  authAppEmailCodeVerifyStatus410Schema,
   authAppEmailCodeVerifyStatus422Schema,
   authAppEmailCodeVerifyStatus429Schema,
   authAppEmailCodeVerifyStatus503Schema,
@@ -9818,6 +9820,19 @@ export {
   janitorialUpdateZoneStatus422Schema,
   janitorialUpdateZoneStatus503Schema,
 } from "./janitorialUpdateZoneSchema.js";
+export {
+  janitorialVisitPhotoLinkErrorSchema,
+  janitorialVisitPhotoLinkPathPhotoIdSchema,
+  janitorialVisitPhotoLinkPathSchema,
+  janitorialVisitPhotoLinkPathVisitIdSchema,
+  janitorialVisitPhotoLinkResponseSchema,
+  janitorialVisitPhotoLinkStatus200Schema,
+  janitorialVisitPhotoLinkStatus401Schema,
+  janitorialVisitPhotoLinkStatus403Schema,
+  janitorialVisitPhotoLinkStatus404Schema,
+  janitorialVisitPhotoLinkStatus422Schema,
+  janitorialVisitPhotoLinkStatus503Schema,
+} from "./janitorialVisitPhotoLinkSchema.js";
 export { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./jobFreshnessSchema.js";
 export { jsonValueSchema } from "./jsonValueSchema.js";

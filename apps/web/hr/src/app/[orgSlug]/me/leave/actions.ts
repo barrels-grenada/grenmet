@@ -7,8 +7,10 @@ import { loadMyEmployment } from "@/lib/hr-me-employment";
 import {
   checkLeaveDates,
   FORM_LEAVE_TYPES,
+  isUuid,
   type LeaveRequestState,
   NOTE_MAX_LENGTH,
+  parseCoApprovers,
   parseDaysRequested,
 } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
@@ -25,8 +27,11 @@ function text(data: FormData, key: string): string {
 /**
  * Request leave from My leave. The organisation comes from the slug and is
  * checked against the person's own list; the department comes from their own
- * employment read again here, never from the form. The API decides every rule
- * beyond the dates being in order.
+ * employment read again here, never from the form. The person must tick the
+ * signing consent, which sends the saved signature version the page showed; the
+ * API refuses it if the signature changed since. Co-approvers are user IDs; the
+ * API checks each is an active employee of the organisation. The API decides
+ * every rule beyond these shapes.
  */
 export async function requestLeaveAction(
   orgSlug: string,
@@ -64,6 +69,29 @@ export async function requestLeaveAction(
     };
   }
 
+  const signatureVersion = text(data, "signature_version");
+  if (!signatureVersion) {
+    return {
+      status: "error",
+      message: "Save your signature before you send a leave request.",
+    };
+  }
+  if (!isUuid(signatureVersion) || data.get("sign_consent") !== "on") {
+    return {
+      status: "error",
+      message: "Tick the box to sign this request with your saved signature.",
+    };
+  }
+  const coApprovers = parseCoApprovers(
+    data
+      .getAll("co_approver_user_ids")
+      .filter((value): value is string => typeof value === "string"),
+    session.userId
+  );
+  if (!coApprovers.ok) {
+    return { status: "error", message: coApprovers.message };
+  }
+
   const employment = await loadMyEmployment(
     session.accessToken,
     access.organisation.id
@@ -90,11 +118,13 @@ export async function requestLeaveAction(
   }
 
   const outcome = await submitLeaveRequest(session.accessToken, {
+    coApproverUserIds: coApprovers.userIds,
     daysRequested: days,
     departmentId,
     endDate,
     leaveType: leaveType.data,
     note,
+    signatureVersion,
     startDate,
   });
   if (outcome.ok) {

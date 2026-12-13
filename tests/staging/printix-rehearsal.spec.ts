@@ -1,4 +1,4 @@
-import { readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import {
   type Browser,
   type BrowserContext,
@@ -8,17 +8,16 @@ import {
   type Page,
   webkit,
 } from "@playwright/test";
-import { fillSecret } from "./secret-fill";
-import { expect, freshTotp, host, test } from "./staging";
+import { expect, host, signInWithPassword, test } from "./staging";
 
 /**
  * Staging rehearsal of the Printix printed-ticket flow (#2802, part of #2538).
- * Skipped unless PRINTIX_REHEARSAL=1. It cannot run unattended: sign-in needs
- * the code Barrels emails, which a coordinator writes to the file named by
- * PRINTIX_EMAIL_CODE_FILE once the test logs "WAITING FOR EMAIL CODE".
+ * Skipped unless PRINTIX_REHEARSAL=1. The organiser signs in through the
+ * auth.barrels.gd round trip (ADR-0086, #3753): "Sign in with Barrels", then the
+ * staging account's password and authenticator code on the auth host, then back
+ * to the organiser. Nothing needs a person at a keyboard or an emailed code.
  *
  *   PRINTIX_REHEARSAL=1
- *   PRINTIX_EMAIL_CODE_FILE=<path the coordinator writes the 6 digits to>
  *   PRINTIX_TOTP_FILE=<path to the file holding the base32 authenticator secret>
  *   STAGING_BASIC_AUTH=<user:password>
  *   STAGING_E2E_EMAIL=<organiser email> STAGING_E2E_PASSWORD=<password>
@@ -35,12 +34,7 @@ import { expect, freshTotp, host, test } from "./staging";
 
 const ORGANISATION = "Rehearsal";
 const TICKET_COUNT = 50;
-const EMAIL_CODE_TIMEOUT_MS = 10 * 60_000;
-const EMAIL_CODE_POLL_MS = 2000;
 const SAME_TICKET_WAIT_MS = 7000;
-const SIX_DIGITS = /\d{6}/u;
-const CODE_FIELD = /^Code from the email$/u;
-const TOTP_FIELD = /^Code from your authenticator app$/u;
 const READING_WITH = /Reading with/u;
 const LIST_FROM = /Ticket list from/u;
 const OFFLINE_OFF = /Offline checking will be off/u;
@@ -53,22 +47,6 @@ test.use({ trace: "off", screenshot: "off" });
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** Polls the file for 6 digits, deletes it after reading, and returns the digits. */
-async function waitForEmailCode(file: string): Promise<string> {
-  process.stdout.write("WAITING FOR EMAIL CODE\n");
-  const deadline = Date.now() + EMAIL_CODE_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    const text = await readFile(file, "utf8").catch(() => "");
-    const found = SIX_DIGITS.exec(text);
-    if (found) {
-      await rm(file, { force: true });
-      return found[0];
-    }
-    await sleep(EMAIL_CODE_POLL_MS);
-  }
-  throw new Error("No emailed code arrived within 10 minutes.");
 }
 
 /** The stand-in camera and barcode reader. A scan sets window.__rehearsalBarcode. */
@@ -208,7 +186,7 @@ test("Printix printed-ticket flow on staging", async ({
 }) => {
   test.skip(
     !printixRehearsal,
-    "PRINTIX_REHEARSAL is not 1, or a file is unset"
+    "PRINTIX_REHEARSAL is not 1, or PRINTIX_TOTP_FILE is unset"
   );
   if (!printixRehearsal) {
     return;
@@ -217,10 +195,10 @@ test("Printix printed-ticket flow on staging", async ({
     throw new Error("Set STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD.");
   }
   test.setTimeout(45 * 60_000);
-  // The whole run may wait minutes for the emailed code, but no single click or
-  // fill should: fail fast instead of hanging on a missing control.
+  // No single click or fill should wait long: fail fast instead of hanging on a
+  // missing control.
   page.setDefaultTimeout(30_000);
-  const { emailCodeFile, totpFile, secondGateBrowser } = printixRehearsal;
+  const { totpFile, secondGateBrowser } = printixRehearsal;
 
   // host() ends with "/" (it is `https://scan.<domain>/`); paths below add their own.
   const scanUrl = host(stagingDomain, "scan").replace(TRAILING_SLASHES, "");
@@ -239,32 +217,15 @@ test("Printix printed-ticket flow on staging", async ({
 
   await test.step("sign in as the organiser", async () => {
     await page.goto(`${scanUrl}/organiser`);
-    await fillSecret(
-      page.getByLabel("Email address"),
-      account.email,
-      "the email field"
-    );
-    // A code left from an earlier, interrupted run must not be read as this one.
-    await rm(emailCodeFile, { force: true });
     await page
-      .getByRole("button", { name: "Send the code", exact: true })
+      .getByRole("button", { name: "Sign in with Barrels", exact: true })
       .click();
-    await expect(page.getByLabel(CODE_FIELD)).toBeVisible();
-    const emailed = await waitForEmailCode(emailCodeFile);
-    const authenticator = await freshTotp(
-      (await readFile(totpFile, "utf8")).trim()
-    );
-    await fillSecret(
-      page.getByLabel(CODE_FIELD),
-      emailed,
-      "the emailed code field"
-    );
-    await fillSecret(
-      page.getByLabel(TOTP_FIELD),
-      authenticator,
-      "the authenticator code field"
-    );
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL((url) => url.hostname.startsWith("auth."));
+    await signInWithPassword(page, {
+      ...account,
+      totpSecret: (await readFile(totpFile, "utf8")).trim(),
+    });
+    await page.waitForURL((url) => url.hostname.startsWith("scan."));
     await expect(page.getByText("Printix organiser").first()).toBeVisible();
     await expect(
       page.getByText(`Signed in as ${account.email}`).first()

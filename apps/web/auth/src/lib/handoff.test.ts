@@ -259,3 +259,17 @@ it.each([
     expect(authApiFetch).toHaveBeenCalledTimes(1);
   }
 );
+
+it("maps the fresh-sign-in refusal to a reauthentication, never to access denied", async () => {
+  authApiFetch.mockRejectedValueOnce(
+    new AuthApiError(
+      403,
+      "Sign in again to open GAA Admin: it asks for a fresh sign-in.",
+      [],
+      "fresh_login_required"
+    )
+  );
+  expect(
+    await startHandoff({ app: "gaa-admin", state: STATE }, "account-session")
+  ).toEqual({ kind: "reauth" });
+});

@@ -447,6 +447,7 @@ export type {
   AuthAppEmailCodeStartStatus400,
   AuthAppEmailCodeStartStatus403,
   AuthAppEmailCodeStartStatus404,
+  AuthAppEmailCodeStartStatus410,
   AuthAppEmailCodeStartStatus422,
   AuthAppEmailCodeStartStatus429,
   AuthAppEmailCodeStartStatus503,
@@ -461,6 +462,7 @@ export type {
   AuthAppEmailCodeVerifyStatus400,
   AuthAppEmailCodeVerifyStatus403,
   AuthAppEmailCodeVerifyStatus404,
+  AuthAppEmailCodeVerifyStatus410,
   AuthAppEmailCodeVerifyStatus422,
   AuthAppEmailCodeVerifyStatus429,
   AuthAppEmailCodeVerifyStatus503,
@@ -9761,6 +9763,18 @@ export type {
   JanitorialUpdateZoneStatus422,
   JanitorialUpdateZoneStatus503,
 } from "./JanitorialUpdateZone.js";
+export type {
+  JanitorialVisitPhotoLinkOptions,
+  JanitorialVisitPhotoLinkPath,
+  JanitorialVisitPhotoLinkResponse,
+  JanitorialVisitPhotoLinkResponses,
+  JanitorialVisitPhotoLinkStatus200,
+  JanitorialVisitPhotoLinkStatus401,
+  JanitorialVisitPhotoLinkStatus403,
+  JanitorialVisitPhotoLinkStatus404,
+  JanitorialVisitPhotoLinkStatus422,
+  JanitorialVisitPhotoLinkStatus503,
+} from "./JanitorialVisitPhotoLink.js";
 export type { JanitorialZone } from "./JanitorialZone.js";
 export type { JobFreshness } from "./JobFreshness.js";
 export type { JsonValue } from "./JsonValue.js";

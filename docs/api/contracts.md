@@ -720,7 +720,7 @@ Session lifetimes (#2915): privileged sessions (superusers, holders of a privile
 permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
 with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
-shorten the absolute limit (Shop Keeper and Janitor: 12 hours; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
+shorten the absolute limit (Shop Keeper and Janitor: 24 hours, and `max_idle_minutes` ends them after 4 hours unused; Salesbus since ADR-0086 keeps the everyday 30 days and 14 idle), so clients must not assume
 30 days for every app. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
@@ -1675,7 +1675,7 @@ format are provisional settings (`docs/env.md`).
 minute per address) is the one source of the Bookings price, in XCD minor units:
 `base_monthly_minor` (2000), `extra_login_monthly_minor` (1000, for every staff login
 beyond the first, front-desk logins included), `premium_monthly_minor` (3000, flat),
-`premium_messages_included` (200 a month) and `premium_features` (new features only: `text_whatsapp_reminders`, `full_branding`, `locations`, `marketing`). Cacheable (`Cache-Control` public, 5 minutes in the browser, an hour at the edge). With
+`premium_messages_included` (200 a month) and `premium_features` (new features only: `text_whatsapp_reminders`, `full_branding`, `locations`, `marketing`) and `premium_features_available` (the built subset, empty until a Premium feature ships; the plan page words the rest as coming soon). Cacheable (`Cache-Control` public, 5 minutes in the browser, an hour at the edge). With
 `staff_logins` (1 to 100, else 422) and optionally `premium` (422 without `staff_logins`), `quote` holds the worked
 monthly total; otherwise it is null. Clients render these values and never hard-code a
 price. Premium features and keys may be added (additive).
@@ -2353,6 +2353,8 @@ department; transfers and supervisors across organisations are rejected.
 
 `approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
 
+Since #3424 (D3, D4) a department transfer on that route also needs `hr.employment.transfer` (at the destination too), a status change or end-date change needs `hr.employment.end`, and `PATCH /api/v1/hr/rosters/periods/{period_id}/publish` and `/close` need `roster.period.publish` and `roster.period.close` (a grid import with `publish: true` needs `roster.period.publish` before anything is written); each is held with the broad key by every default role and copied to existing roles by migration `hremploymentrostersplits20261217`.
+
 `PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; a change that makes the record live again, by clearing or moving a past end date forward or setting status back to ACTIVE, is checked too when a console role would come back into effect (#3347); a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
 
 ### CAP hazard profiles
@@ -2379,7 +2381,7 @@ Creating a draft never publishes it; its assessment remains Unknown.
 
 The colour of a warning is read from a 4x4 grid of likelihood (Very low, Low,
 Medium, High; about 10, 30, 60 and 80 per cent) against impact (Minimal, Minor,
-Significant, Severe). The standard grid lives once in `src/cap/ibf.py`; a hazard
+Significant, Severe). The standard grid lives once in `src/utils/risk_matrix.py`; a hazard
 profile may carry its own `matrix` (16 colours, which must never get milder as
 likelihood or impact rises). A subtype that sets any of `impact_levels` (impacts
 and thresholds per impact), `colour_responses` (what to do at each of the four
@@ -3245,7 +3247,7 @@ anyone else only on granted buildings (none by default).
 | `POST /janitorial/public/problems` | public | Report through an area's QR label: body `qrToken`, `category`, `description`, `turnstileToken`; no personal data, no reporter stored. Turnstile, 5/minute and 30/hour per address, 10 public reports per area per hour (429); any unusable label is the same 422 (no area enumeration). Answers 202 `{received}` |
 | `GET /janitorial/problems?status&buildingId&limit&offset`, `POST /janitorial/problems/{id}/resolve` | `janitorial.shifts.manage` + building in scope | Supervisor list (SQL-filtered to granted buildings, newest first) and one-way resolve with an optional note; out-of-scope is a 404, a second resolve is 409 |
 | `GET /janitorial/me/photo-upload` | `janitorial.work` + own active staff record | `ready` and the contractor's organisation id (send as `X-Organisation` when uploading `janitorial-photo`); not ready when the contractor has no organisation recorded |
-| `POST /janitorial/me/visits/{id}/photos`, `POST /janitorial/me/problems/{id}/photos` | `janitorial.work` + own record | Attach a finished `janitorial-photo` upload owned by the contractor's organisation (at most 5 per record); another cleaner's record 404, no organisation recorded 409 `PHOTO_PROOF_UNAVAILABLE`, an upload storage does not accept 422. A cleaner's problem list shows each photo's id and time, not the image: only the contractor's organisation (`janitorial.photos.read`, through `GET /storage/files/{id}`) and building supervisors (through the problem's photo link route) open photos |
+| `POST /janitorial/me/visits/{id}/photos`, `POST /janitorial/me/problems/{id}/photos` | `janitorial.work` + own record | Attach a finished `janitorial-photo` upload owned by the contractor's organisation (at most 5 per record); another cleaner's record 404, no organisation recorded 409 `PHOTO_PROOF_UNAVAILABLE`, an upload storage does not accept 422. A cleaner's problem list shows each photo's id and time, not the image: only the contractor's organisation (`janitorial.photos.read`, through `GET /storage/files/{id}`) and building supervisors (`janitorial.shifts.manage` plus the building in scope through `GET /janitorial/problems/{id}/photos/{photoId}/link`; for a visit, `GET /janitorial/visits/{id}/photos/{photoId}/link` needs `janitorial.visit_photos.open` instead (granted to no role by default) plus the building; no key 403, else 404) open photos |
 
 ### Approved timestamp/input corrections
 

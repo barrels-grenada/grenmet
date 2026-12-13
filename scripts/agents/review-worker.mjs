@@ -22,6 +22,7 @@ import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { claimLock, releaseLock } from "./claim-issue.mjs";
 import { run as runReview } from "./codex-review.mjs";
+import { classifyPath } from "./review-gate.mjs";
 import {
   acquireReviewLock,
   parseReview,
@@ -44,21 +45,11 @@ const SHA = /^[a-f0-9]{40}$/u;
 const APP_BOT_LOGIN = /^[a-z0-9-]+\[bot\]$/u;
 const FACTORY_PATH =
   /^(?:\.(?:claude|codex|agents|github|husky)\/|docs\/agents\/|scripts\/(?:agents|guardrails|verification|ci|production)\/|infra\/github\/)|(?:^|\/)AGENTS\.md$/u;
-const OWNER_MERGE_PATHS = [
-  /^\.claude\//u,
-  /^\.codex\//u,
-  /^\.agents\//u,
-  /^\.husky\//u,
-  /^\.github\//u,
-  /^infra\/github\//u,
-  /^scripts\/(?:guardrails|verification)\//u,
-  /^package\.json$/u,
-  /^docs\/agents\/routines\.md$/u,
-  /^apps\/api\/fastapi\/src\/auth\/permissions\.py$/u,
-  /(?:^|\/)AGENTS\.md$/u,
-];
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const COMMAND_TIMEOUT_MS = 60_000;
+// land.mjs waits up to 9 minutes for the merge queue.
+const LAND_TIMEOUT_MS = 20 * 60_000; // gate + settle polls + queue wait
+const LAND_QUEUED = 4;
 const MERGE_CONFLICT = /conflict|not mergeable/iu;
 const MAX_TRUSTED_INSTRUCTIONS = 128 * 1024;
 
@@ -74,11 +65,21 @@ export function securityRequired(files, labels = []) {
   );
 }
 
-export function ownerMergeRequired(files) {
+// Any path the merge hook would not wave through as ordinary (owner-only or
+// agent-rules) means the owner merges. The hook is the single source of truth
+// (classifyPath asks it), so this list cannot drift from land.mjs or the gate.
+const CLASSIFY_HEAD = "0".repeat(40);
+// Kept on top of the hook's answer so this change only ever widens the set:
+// the hook treats these as ordinary files (they are gated by risk tier).
+const EXTRA_OWNER_PATHS =
+  /^apps\/api\/fastapi\/src\/auth\/permissions\.py$|(?:^|\/)AGENTS\.md$/u;
+
+export function ownerMergeRequired(files, classify = classifyPath) {
   return files.some(
     (file) =>
       typeof file === "string" &&
-      OWNER_MERGE_PATHS.some((pattern) => pattern.test(file))
+      (EXTRA_OWNER_PATHS.test(file) ||
+        classify(file, CLASSIFY_HEAD) !== "ordinary")
   );
 }
 
@@ -642,17 +643,33 @@ export function services(root = ROOT, spawn = spawnSync, env = process.env) {
         { head, context, state, description, number },
         spawn
       ),
-    merge: (number, head) =>
-      gh([
-        "pr",
-        "merge",
-        String(number),
-        "--repo",
-        REPO,
-        "--merge",
-        "--match-head-commit",
-        head,
-      ]),
+    // The only merge path is land.mjs: it re-runs the review gate, waits for
+    // required checks, enqueues into the merge queue and pins the exact head.
+    merge: (number, head) => {
+      const result = spawn(
+        process.execPath,
+        [
+          join(root, "scripts", "agents", "land.mjs"),
+          String(number),
+          "--repo",
+          REPO,
+          "--head",
+          head,
+          "--merge",
+        ],
+        {
+          cwd: root,
+          encoding: "utf8",
+          timeout: LAND_TIMEOUT_MS,
+          maxBuffer: 16 * 1024 * 1024,
+        }
+      );
+      // 4 = still queued: GitHub merges it when the queue's checks pass.
+      if (result.status !== 0 && result.status !== LAND_QUEUED)
+        throw new Error(
+          `land.mjs refused or could not confirm the merge (exit ${result.status}); no merge is assumed.`
+        );
+    },
   };
 }
 

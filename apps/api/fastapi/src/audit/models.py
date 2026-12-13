@@ -49,9 +49,10 @@ class AuditEntry(Base):
 class SetupAudit(Base):
     """One administrator change to staff, access or HR setup (who, whom, what).
 
-    Written by staff setup, role permission edits, product access, HR workflow
-    settings and leave balance setup. The table keeps its first name,
-    ``baseline_audit`` (#2873).
+    Read-only since #3243: new setup changes go to ``audit_entry`` (entity
+    ``setup``) through ``audit.service.stage_setup_entry``. Existing rows stay
+    here until a reader needs them and the owner approves retiring the table. The
+    table keeps its first name, ``baseline_audit`` (#2873).
     """
 
     __tablename__ = "baseline_audit"

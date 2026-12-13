@@ -4,6 +4,11 @@ import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
 import { signOutAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
+import {
+  AppIdentity,
+  FRONT_DOOR_APPS,
+  frontDoorKey,
+} from "@/components/front-door-apps";
 import { accountPageHref } from "@/lib/account-links";
 import {
   continuePath,
@@ -14,9 +19,13 @@ import {
   withoutPrompt,
 } from "@/lib/handoff";
 import { readQueryParam } from "@/lib/return-to";
-import { readSessionCookie } from "@/lib/session";
+import {
+  exchangeSessionForAccessToken,
+  isAuthApiError,
+  readSessionCookie,
+} from "@/lib/session";
 import { agreeDestinationForSession } from "@/lib/terms-api";
-import { joinApp, signInAgain } from "./actions";
+import { continueAsAccount, joinApp, signInAgain } from "./actions";
 
 const ACCOUNT_APP = "account";
 
@@ -27,8 +36,13 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+/** Signing in is the confirmation: coming back from it never asks "Continue as". */
+function confirmedPath(request: HandoffRequest): Route {
+  return `${continuePath(request)}&continue=1` as Route;
+}
+
 function signInPath(request: HandoffRequest, reauth = false): Route {
-  return `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(request), ...(reauth ? { reauth: "1" } : {}) })}`;
+  return `/?${new URLSearchParams({ app: request.app, returnTo: confirmedPath(request), ...(reauth ? { reauth: "1" } : {}) })}`;
 }
 
 function Notice({ title, children }: { title: string; children: string }) {
@@ -62,6 +76,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
     );
   }
 
+  const confirmed = readQueryParam(params.continue) === "1";
   const sessionToken = await readSessionCookie();
   if (!sessionToken) redirect(signInPath(withoutPrompt(request)));
 
@@ -111,8 +126,86 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const agree =
     request.app === ACCOUNT_APP
       ? null
-      : await agreeDestinationForSession(sessionToken, continuePath(request));
+      : await agreeDestinationForSession(
+          sessionToken,
+          confirmed ? confirmedPath(request) : continuePath(request)
+        );
   if (agree) redirect(agree);
+
+  // An everyday phone app asks "Continue as <name>" first, so a shared phone
+  // never opens the app as the last account by accident (#3755). A person who
+  // confirmed comes back with `continue=1`. Staff tools and the scanner are not
+  // in this list, and `prompt=login` was handled above.
+  const appKey = frontDoorKey(request.app);
+  if (
+    appKey &&
+    FRONT_DOOR_APPS[appKey].continueAs &&
+    request.codeChallenge &&
+    !confirmed
+  ) {
+    let name: string;
+    try {
+      const { user } = await exchangeSessionForAccessToken(sessionToken);
+      name = user.full_name.trim() || user.email;
+    } catch (error) {
+      // Only a dead session means "sign in"; an outage must not look like one.
+      if (isAuthApiError(error) && error.status === 401) {
+        redirect(signInPath(request));
+      }
+      throw error;
+    }
+    return (
+      <AuthShell>
+        <AppIdentity appKey={appKey} />
+        <AuthHeading title={`Continue as ${name}`}>
+          Open {FRONT_DOOR_APPS[appKey].label} with this Barrels account, or use
+          a different one.
+        </AuthHeading>
+        <form action={continueAsAccount} className="grid gap-3">
+          <input name="app" type="hidden" value={request.app} />
+          <input name="state" type="hidden" value={request.state} />
+          <input
+            name="code_challenge"
+            type="hidden"
+            value={request.codeChallenge}
+          />
+          <input name="code_challenge_method" type="hidden" value="S256" />
+          <input
+            name="redirect_uri"
+            type="hidden"
+            value={request.redirectUri}
+          />
+          <button
+            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium"
+            type="submit"
+          >
+            Continue as {name}
+          </button>
+        </form>
+        <form action={signInAgain} className="grid gap-3">
+          <input name="app" type="hidden" value={request.app} />
+          <input name="state" type="hidden" value={request.state} />
+          <input
+            name="code_challenge"
+            type="hidden"
+            value={request.codeChallenge}
+          />
+          <input name="code_challenge_method" type="hidden" value="S256" />
+          <input
+            name="redirect_uri"
+            type="hidden"
+            value={request.redirectUri}
+          />
+          <button
+            className="border-border hover:bg-muted inline-flex h-10 items-center justify-center rounded-lg border text-sm font-medium"
+            type="submit"
+          >
+            Use another account
+          </button>
+        </form>
+      </AuthShell>
+    );
+  }
 
   // A self-service app needs no question: the API hands the code over and the
   // app's own callback (which checks `state`) does the joining (#3081). Only a
@@ -120,6 +213,9 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const result = await startHandoff(request, sessionToken);
   if (result.kind === "redirect") redirect(result.url);
   if (result.kind === "sign-in") redirect(signInPath(request));
+  // Staff tools and the scanner never open on an old sign-in (ADR-0086 f): sign in
+  // again, then this page runs again on the new session and the code is issued.
+  if (result.kind === "reauth") redirect(signInPath(request, true));
   switch (result.kind) {
     case "mfa-enrol":
       return (

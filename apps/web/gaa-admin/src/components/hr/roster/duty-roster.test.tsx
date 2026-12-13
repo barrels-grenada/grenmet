@@ -70,16 +70,16 @@ const MEMBERS = {
   data: [
     {
       user_id: "11111111-1111-4111-8111-111111111111",
-      first_name: "Gerad",
-      last_name: "Tamar",
+      first_name: "Grove",
+      last_name: "Example07",
       employee_number: "E001",
       position: "Manager",
       employment_status: "ACTIVE",
     },
     {
       user_id: "22222222-2222-4222-8222-222222222222",
-      first_name: "Jill",
-      last_name: "Charles",
+      first_name: "Alder",
+      last_name: "Example01",
       employee_number: "E002",
       position: "Observer",
       employment_status: "ACTIVE",
@@ -191,7 +191,7 @@ describe("DutyRoster (wired)", () => {
       name: "Roster rule warnings",
     });
     expect(warnings).toHaveTextContent("1 roster rule warning");
-    expect(warnings).toHaveTextContent("G. Tamar");
+    expect(warnings).toHaveTextContent("G. Example07");
     expect(warnings).toHaveTextContent("Short rest between shifts");
     expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
   });
@@ -247,13 +247,13 @@ describe("DutyRoster (wired)", () => {
       )
     );
     renderRoster();
-    await screen.findByText("G. Tamar");
+    await screen.findByText("G. Example07");
     fireEvent.click(screen.getByRole("button", { name: "Publish" }));
     const confirm = await screen.findByRole("dialog");
     fireEvent.click(within(confirm).getByRole("button", { name: "Publish" }));
 
     const warnings = await screen.findByRole("list", { name: "Rule warnings" });
-    expect(warnings).toHaveTextContent("G. Tamar");
+    expect(warnings).toHaveTextContent("G. Example07");
     expect(warnings).toHaveTextContent("Too many consecutive shifts");
     const publishAnyway = screen.getByRole("button", {
       name: "Publish anyway",
@@ -302,7 +302,7 @@ describe("DutyRoster (wired)", () => {
 
   it("names every grid cell and month arrow for screen readers", async () => {
     renderRoster();
-    expect(await screen.findByText("G. Tamar")).toBeInTheDocument();
+    expect(await screen.findByText("G. Example07")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Previous month" })
     ).toBeInTheDocument();
@@ -319,7 +319,7 @@ describe("DutyRoster (wired)", () => {
 
   it("offers a phone week view: one week at a time, picked by day", async () => {
     renderRoster();
-    expect(await screen.findByText("G. Tamar")).toBeInTheDocument();
+    expect(await screen.findByText("G. Example07")).toBeInTheDocument();
     const picker = screen.getByRole("group", { name: "Choose a day" });
     const days = within(picker).getAllByRole("button");
     expect(days.length).toBeGreaterThanOrEqual(1);
@@ -346,14 +346,14 @@ describe("DutyRoster (wired)", () => {
   it("renders members, legend from the catalog, and saved assignments", async () => {
     renderRoster();
 
-    expect(await screen.findByText("G. Tamar")).toBeInTheDocument();
-    expect(screen.getByText("J. Charles")).toBeInTheDocument();
+    expect(await screen.findByText("G. Example07")).toBeInTheDocument();
+    expect(screen.getByText("A. Example01")).toBeInTheDocument();
     expect(await screen.findByText("0530–1400 hrs")).toBeInTheDocument();
     expect(screen.getByText("Vacation")).toBeInTheDocument();
     expect(await screen.findByText("DRAFT")).toBeInTheDocument();
 
-    const row = screen.getByText("G. Tamar").closest("tr");
-    if (!row) throw new Error("Expected a roster row for G. Tamar");
+    const row = screen.getByText("G. Example07").closest("tr");
+    if (!row) throw new Error("Expected a roster row for G. Example07");
     await waitFor(() => {
       const cells = within(row).getAllByRole("button");
       expect(cells[1]?.textContent).toBe("E");
@@ -373,8 +373,8 @@ describe("DutyRoster (wired)", () => {
     );
     renderRoster();
 
-    const row = (await screen.findByText("G. Tamar")).closest("tr");
-    if (!row) throw new Error("Expected a roster row for G. Tamar");
+    const row = (await screen.findByText("G. Example07")).closest("tr");
+    if (!row) throw new Error("Expected a roster row for G. Example07");
     const firstCell = nth(within(row).getAllByRole("button"));
 
     expect(firstCell.textContent).toBe("");
@@ -402,8 +402,8 @@ describe("DutyRoster (wired)", () => {
   it("discards pending edits without touching server state", async () => {
     renderRoster();
 
-    const row = (await screen.findByText("G. Tamar")).closest("tr");
-    if (!row) throw new Error("Expected a roster row for G. Tamar");
+    const row = (await screen.findByText("G. Example07")).closest("tr");
+    if (!row) throw new Error("Expected a roster row for G. Example07");
     const firstCell = nth(within(row).getAllByRole("button"));
 
     fireEvent.click(firstCell);

@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { plannedRewrites } from "./src/lib/planned-routes";
@@ -29,6 +30,9 @@ const nextConfig: NextConfig = {
   rewrites: async () => plannedRewrites(),
   // Storm mode: alert pages are cacheable so the CDN can serve the last good copy.
   headers: async () => [
+    // Traefik adds these four on Docker; a Worker has no Traefik (#3366, #3370).
+    // Static assets get them from public/_headers instead.
+    { source: "/:path*", headers: baselineSecurityHeaders() },
     {
       source: "/alerts/:path*",
       headers: [{ key: "Cache-Control", value: STORM_CACHE_CONTROL }],

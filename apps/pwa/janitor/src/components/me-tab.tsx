@@ -19,9 +19,9 @@ interface MeTabProps {
 
 /**
  * Me: the shared Me tab of every department app (packages/pwa-kit, #2890) above
- * who is signed in and Sign out. Queued clock-in punches live in sessionStorage,
- * not localStorage: this app keeps nothing on the phone past the tab
- * (apps/pwa/janitor/AGENTS.md). They are cleared on sign-out.
+ * who is signed in and Sign out. Queued clock-in punches wait in localStorage
+ * under the signed-in person's id (no token), so closing the app does not lose
+ * them (#3822). They are cleared on sign-out.
  */
 export function MeTab({
   busy,

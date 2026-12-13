@@ -384,7 +384,10 @@ async def test_pairing_for_an_expiry_in_the_future_is_accepted(
     db_async: AsyncSession,
 ) -> None:
     event = await make_event(db_async)
-    soon = in_hours(2).isoformat() + "Z"
+    # One timestamp, so a test that runs across the top of an hour compares the
+    # answer with what it sent, not with a second clock reading.
+    sent = in_hours(2)
+    soon = sent.isoformat() + "Z"
 
     response = await async_client.post(
         f"{ADMIN}/events/{event.id}/pairings",
@@ -393,4 +396,4 @@ async def test_pairing_for_an_expiry_in_the_future_is_accepted(
     )
 
     assert response.status_code == 201
-    assert response.json()["expires_at"].startswith(in_hours(2).isoformat()[:13])
+    assert response.json()["expires_at"].startswith(sent.isoformat()[:13])

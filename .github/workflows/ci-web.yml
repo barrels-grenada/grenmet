@@ -14,6 +14,10 @@ on:
     branches: [dev]
   pull_request:
     branches: [main, staging, dev]
+  # The merge queue on dev tests each group of queued PRs on top of dev
+  # (#3268). Required checks must report here or the queue waits forever.
+  merge_group:
+    types: [checks_requested]
   workflow_call:
     inputs:
       deployment-builds:
@@ -53,7 +57,7 @@ jobs:
       storage: ${{ steps.select.outputs.storage }}
       webchecks: ${{ steps.select.outputs.webchecks }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -61,7 +65,7 @@ jobs:
       - name: Select affected images (full set when comparison is unavailable)
         id: select
         env:
-          IMAGE_BUILD_MODE: ${{ inputs.deployment-builds && 'deployment' || ((github.event_name == 'push' && github.ref == 'refs/heads/dev' || github.event_name == 'pull_request' && github.base_ref == 'dev') && 'affected' || (github.event_name == 'pull_request' && 'promotion' || 'full')) }}
+          IMAGE_BUILD_MODE: ${{ inputs.deployment-builds && 'deployment' || ((github.event_name == 'push' && github.ref == 'refs/heads/dev' || github.event_name == 'merge_group' || github.event_name == 'pull_request' && github.base_ref == 'dev') && 'affected' || (github.event_name == 'pull_request' && 'promotion' || 'full')) }}
           # Promotion mode reads the dev commit's check-runs (#1239).
           GH_TOKEN: ${{ github.token }}
           # off | shadow | on; unset means shadow (docs/operations/release-runbook.md).
@@ -77,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node
@@ -98,10 +102,10 @@ jobs:
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
       # Signed remote cache on trusted events only; pull requests keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -129,7 +133,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js with pnpm (strict peers)
         uses: ./.github/actions/setup-node
@@ -157,7 +161,7 @@ jobs:
     steps:
       - name: Check out the dev tip's guardrail script (never the PR head)
         if: github.event_name == 'pull_request'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: dev
           persist-credentials: false
@@ -222,7 +226,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -278,8 +282,16 @@ jobs:
           --base "${{ github.event.before }}"
           --head "${{ github.sha }}"
 
+      # A merge group is the queued PRs on top of dev: check everything they add.
+      - name: Check merge group range
+        if: github.event_name == 'merge_group'
+        run: >-
+          pnpm guardrails
+          --base "${{ github.event.merge_group.base_sha }}"
+          --head "${{ github.event.merge_group.head_sha }}"
+
       - name: Check manually dispatched range
-        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        if: github.event_name != 'pull_request' && github.event_name != 'push' && github.event_name != 'merge_group'
         run: |
           base="$(git rev-parse "${GITHUB_SHA}^")" || {
             echo "Unable to determine a base commit for the manual guardrail run." >&2
@@ -296,7 +308,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node
@@ -327,10 +339,10 @@ jobs:
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
       # Signed remote cache on trusted events only; pull requests keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -369,10 +381,10 @@ jobs:
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
       # Signed remote cache on trusted events only; pull requests keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -407,7 +419,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.image-selection.outputs.coverage) }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js with pnpm
         # Turbo's task cache is not used: vitest runs directly so the coverage
@@ -477,7 +489,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.image-selection.outputs.web) }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Log in to Docker Hub for base images
         # Fork and Dependabot PRs cannot access repository Actions secrets.
         if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -532,7 +544,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: ghcr.io/barrels-grenada/base/postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f
+        image: ghcr.io/barrels-grenada/base/postgis/postgis:18-3.7@sha256:d15ce49573815bae77db4299ef43571efe5cb334eb9002a761492b6ce3f21269
         env:
           POSTGRES_USER: storage_test
           POSTGRES_PASSWORD: test-only-password
@@ -542,7 +554,7 @@ jobs:
           --health-cmd "pg_isready -U storage_test -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-node
       - name: Ensure PostgreSQL client for runtime privilege checks
         # GitHub's Ubuntu image ships psql; apt is a fallback only, because the
@@ -577,7 +589,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.image-selection.outputs.weather) }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Log in to Docker Hub for base images
         # Fork and Dependabot PRs cannot access repository Actions secrets.
         if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)

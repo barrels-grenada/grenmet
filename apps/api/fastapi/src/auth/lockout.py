@@ -22,6 +22,14 @@ logger = logging.getLogger(__name__)
 STORE_SOURCE = "auth lockouts"
 
 
+def _log_store_failure(message: str, exc: Exception) -> None:
+    """Warn with the exception type only (#3767).
+
+    No ``exc_info``: the lockout keys embed the sign-in address, and a store error
+    can quote the key or command that failed."""
+    logger.warning("%s (%s)", message, type(exc).__name__)
+
+
 class LoginLockout:
     def __init__(
         self,
@@ -68,8 +76,8 @@ class LoginLockout:
             if client is None:
                 return False
             locked = bool(await client.exists(self._lock_key(identifier)))
-        except Exception:
-            logger.warning("Login lockout check failed; allowing login", exc_info=True)
+        except Exception as exc:
+            _log_store_failure("Login lockout check failed; allowing login", exc)
             report_store_unavailable(STORE_SOURCE)
             return False
         store_recovered(STORE_SOURCE)
@@ -96,8 +104,8 @@ class LoginLockout:
                         self._lock_key(identifier), "1", ex=self._lock_ttl, nx=True
                     )
                 )
-        except Exception:
-            logger.warning("Login lockout record failed", exc_info=True)
+        except Exception as exc:
+            _log_store_failure("Login lockout record failed", exc)
             report_store_unavailable(STORE_SOURCE)
             return False
         store_recovered(STORE_SOURCE)
@@ -122,9 +130,9 @@ class LoginLockout:
                 pipe.set(key, 0, nx=True, ex=self._window)
                 pipe.incr(key)
                 _, count = await pipe.execute()
-        except Exception:
+        except Exception as exc:
             # Fail open: a broken store must not block requests.
-            logger.warning("Rate limit check failed; allowing request", exc_info=True)
+            _log_store_failure("Rate limit check failed; allowing request", exc)
             report_store_unavailable(STORE_SOURCE)
             return True
         store_recovered(STORE_SOURCE)
@@ -138,8 +146,8 @@ class LoginLockout:
             if client is None:
                 return
             await client.delete(self._fail_key(identifier), self._lock_key(identifier))
-        except Exception:
-            logger.warning("Login lockout reset failed", exc_info=True)
+        except Exception as exc:
+            _log_store_failure("Login lockout reset failed", exc)
             report_store_unavailable(STORE_SOURCE)
             return
         store_recovered(STORE_SOURCE)

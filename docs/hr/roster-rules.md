@@ -1,9 +1,9 @@
-# Roster rules (union roster terms)
+# Roster rules
 
 **Owner:** GAA/GMS (the rules and their values); Barrels Grenada engineering (the engine)
 **Last updated:** 2026-10-31
 **Status:** Built (issue #380). The owner confirmed the rules on 2026-10-31 and asked
-that they be enforced as fully as possible. Source: the GAA staff union memorandum, roster and overtime articles, from the controlled copy kept privately by the owner (see [policy-rules.md](policy-rules.md)). This page holds no agreement text.
+that they be enforced as fully as possible. Source: the client's agreed roster and overtime terms, held by the client and the owner as a controlled document outside this repository (see [policy-rules.md](policy-rules.md)). This page holds no agreement text.
 
 ## Rules and defaults
 
@@ -21,7 +21,7 @@ limit switches that rule off.
 | 4 | A change to a published roster for a date less than 7 days away is warned | 7 | `SHORT_NOTICE` |
 | 5 | Overtime hours by rate band (hours only; no pay): rates per the agreement (private) for weekday, Saturday, Sunday, public holiday and rostered day off, with a minimum rate after midnight | as listed | bands on attendance and timesheets |
 | 6 | No minimum-rest rule | — | (the old `MIN_REST` check was removed) |
-| 7 | Coverage: each employee has a "covered by union agreement" flag, on by default. Uncovered staff are never checked and get no bands | on | `employment_record.union_covered` |
+| 7 | Coverage: each employee has a "covered by the agreed terms" flag, on by default. Uncovered staff are never checked and get no bands | on | `employment_record.union_covered` |
 
 Worker type: the rule set says whether its staff are shift workers or non-shift staff;
 an employee can override it (`employment_record.rule_worker_type`). Coverage and

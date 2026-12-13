@@ -90,6 +90,43 @@ def stage_entry(
     )
 
 
+SETUP_ENTITY = "setup"
+
+
+def stage_setup_entry(
+    session: AsyncSession,
+    *,
+    actor_id: uuid.UUID,
+    action: str,
+    details: dict[str, Any],
+    subject_id: uuid.UUID | None = None,
+) -> None:
+    """Add one administrator setup change to the caller's transaction (#3243).
+
+    Replaces the ``baseline_audit`` row: entity ``setup`` (id: the person the change
+    is about, else ``global``), record type the action, one ``details`` change.
+    The details are stored sensitive, so only readers with ``audit.view_sensitive``
+    see them."""
+    subject = str(subject_id) if subject_id else "global"
+    stage_entry(
+        session,
+        entity_type=SETUP_ENTITY,
+        entity_id=subject,
+        record_type=action,
+        record_id=subject,
+        action="update",
+        actor_user_id=actor_id,
+        changes=[
+            {
+                "field": "details",
+                "old": None,
+                "new": json_value(details),
+                "sensitive": True,
+            }
+        ],
+    )
+
+
 async def record_change(
     session: AsyncSession,
     *,

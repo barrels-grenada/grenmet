@@ -127,7 +127,7 @@ services:
     # Same image digest and flags as production (CORE_REDIS_IMAGE and the redis
     # service in infra/docker/docker-compose.deploy.yml), so a write production
     # refuses at 96 MB is refused here too (#2970).
-    image: redis:7-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: grenmet-redis
     restart: unless-stopped
     command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning --maxmemory 96mb --maxmemory-policy noeviction

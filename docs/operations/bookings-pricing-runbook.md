@@ -87,7 +87,7 @@ subscription has the Premium price (`bookings-monthly-premium:XCD`) as an item, 
 new features (text and WhatsApp reminders, full branding, locations, marketing) do
 not exist yet; each must call `src.bookings.premium.require_premium` (402
 `PREMIUM_REQUIRED`) when built. Email reminders, brand colour and the waitlist stay
-in the base plan. When the owner moves old subscriptions to the new items, the next
+in the base plan. The plan page words every Premium feature as "(coming soon)" until it is in `PREMIUM_FEATURES_AVAILABLE` (`src/billing/bookings_pricing.py`, served as `premium_features_available`); a feature joins that tuple in the same change that makes it call `require_premium`. When the owner moves old subscriptions to the new items, the next
 subscription event sets the flag correctly.
 
 ## Seats follow logins (built)

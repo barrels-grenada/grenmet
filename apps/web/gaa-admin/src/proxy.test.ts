@@ -178,6 +178,60 @@ describe("CAP desk cutover", () => {
   );
 });
 
+describe("cross-origin redirects are never a client fetch (#2348)", () => {
+  function clientFetch(path: string, headers: Record<string, string> = {}) {
+    return proxy(new NextRequest(`https://admin.test${path}`, { headers }));
+  }
+
+  it("answers a client fetch of a CAP desk address with a plain page", () => {
+    cutover.deskUrl = `${CAP_ORIGIN}/desk/`;
+    try {
+      for (const [path, headers] of [
+        ["/cap/alerts/urn%3Aexample?_rsc=abc12", {}],
+        ["/cap/profiles", { rsc: "1", "next-router-prefetch": "1" }],
+      ] as const) {
+        const response = clientFetch(path, headers);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("location")).toBeNull();
+        expect(response.headers.get("content-type")).toContain("text/plain");
+      }
+      // A full page load still gets the redirect.
+      expect(clientFetch("/cap/profiles").status).toBe(307);
+    } finally {
+      cutover.deskUrl = undefined;
+    }
+  });
+
+  it("answers a client fetch of sign-in with a plain page", () => {
+    for (const path of ["/signin?returnTo=%2Fhr", "/auth/start?_rsc=abc12"]) {
+      const response = clientFetch(path, { rsc: "1" });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+    }
+  });
+
+  it("keeps no-store on the plain answer", () => {
+    const response = clientFetch("/signin?returnTo=%2Fhr", { rsc: "1" });
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("lets the expired sign-in page render on a client fetch", () => {
+    const response = clientFetch("/signin?sign_in=expired", { rsc: "1" });
+    expect(response.headers.get("content-type") ?? "").not.toContain(
+      "text/plain"
+    );
+  });
+
+  it("leaves client fetches of other pages, and CAP before the cutover, alone", () => {
+    expect(
+      clientFetch("/cap/audit", { rsc: "1" }).headers.get("location")
+    ).toContain("/signin");
+    expect(
+      clientFetch("/hr/forms", { rsc: "1" }).headers.get("location")
+    ).toContain("/signin");
+  });
+});
+
 it("keeps legacy CAP routing when cutover is off", () => {
   const path = "/cap/admin/new";
   expect(proxy(adminRequest(path, true)).headers.get("location")).toBeNull();

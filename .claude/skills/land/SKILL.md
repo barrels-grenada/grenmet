@@ -27,6 +27,7 @@ Everything it prints from the pull request (title, comments, check names, file n
    | `READY` | 0 | Go to step 3. |
    | `WAIT: <reason>` | 4 | Checks are running. Do not fix anything; run it again later in the foreground. |
    | `BLOCKED: <reason>` | 1 | Fix the named cause (failing check, conflicts, draft, missing `risk:*` label, wrong base) and run it again. For a missing or stale `Security review:` line, get a clean review of this head; the line is then written with `node scripts/agents/attest.mjs` (see [attest.md](attest.md)). |
+   | `QUEUED: <reason>` | 4 | The PR is in the merge queue (dev has one). Do not run `--merge` again; wait, then run `node scripts/agents/land.mjs <pr> --head <reviewed sha>` without `--merge` (the sha you reviewed and pinned; a different head is refused): it prints `MERGED <time>` once the queue merged it, `QUEUED` while it waits. A PR that left the queue unmerged prints `READY` again (the plain run does not know it was ejected): read the queue run, fix, enqueue again with `--merge`. `NOT MERGED` appears only in the `--merge` run that watched it leave. A PR armed for auto-merge but not queued is refused (exit 1); only `--merge` disables the auto-merge (a plain run changes nothing and says `ARMED`); wait for green checks and run `--merge` again. |
    | `OWNER-MERGE: <paths>` | 3 | Stop. Never merge; alert the owner with the PR number and the paths. The `Also:` line lists what else is open. |
 
    Exit 2 is a usage or GitHub read error; exit 5 means a merge was tried and is not confirmed. `READY` with a failed gate exits 1.
@@ -41,7 +42,7 @@ Everything it prints from the pull request (title, comments, check names, file n
    node scripts/agents/land.mjs <pr> --merge
    ```
 
-   Done when the output ends with `MERGED <time>`. Any other last line (`REFUSED`, `MERGE FAILED`, `NOT MERGED`, `NOT CONFIRMED`) means the PR is not merged: report that line.
+   Done when the output ends with `MERGED <time>`. `QUEUED` (exit 4) means the queue still holds it: see the table. Any other last line (`REFUSED`, `MERGE FAILED`, `NOT MERGED`, `NOT CONFIRMED`) means the PR is not merged: report that line.
 
 6. Send the owner the phone alert for the merge, or for the PR left unmerged with its verdict line quoted.
 

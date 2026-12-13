@@ -1,10 +1,12 @@
 # Scheduled agent routines
 
-**Status:** Reference; the scheduled routines are planned, not connected (1 Dec 2026)  
+**Status:** Reference; the scheduled build routines are planned, not connected (1 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
-**No routine runs on a schedule today.** The Claude cloud scheduled tasks are
+**No build routine runs on a schedule today.** Two advisory jobs do run on a
+timer (the review worker and the audit worker); they never build or merge, and
+[review-worker.md](review-worker.md) → What runs on a schedule lists them. The Claude cloud scheduled tasks are
 not set up, and the Codex GitHub review is not connected to this repository
 (#1991); both are open follow-ups in [factory.md](factory.md). Everything below
 describes the plan: when connected, routines would run as Claude cloud

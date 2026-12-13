@@ -33,7 +33,7 @@ export const IBF_COLOUR_MEANING: Record<GmsColour, string> = {
 
 /**
  * The standard WMO grid, offered as a starting point only. Copied from
- * `WMO_MATRIX` in apps/api/fastapi/src/cap/ibf.py; ibf-matrix.test.ts fails
+ * `WMO_MATRIX` in apps/api/fastapi/src/utils/risk_matrix.py; ibf-matrix.test.ts fails
  * if the two drift apart. FastAPI validates
  * every saved grid and GMS must review it before the library entry is approved.
  */

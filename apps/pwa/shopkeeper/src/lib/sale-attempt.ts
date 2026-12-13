@@ -49,6 +49,16 @@ export interface SaleAttempt {
   readonly sent: boolean;
 }
 
+/** True when a record saved at `savedAt` is still within its 24 hours (and not from the future). */
+function isFresh(savedAt: unknown, now: number): boolean {
+  return (
+    typeof savedAt === "number" &&
+    Number.isFinite(savedAt) &&
+    savedAt <= now &&
+    now - savedAt <= ATTEMPT_MAX_AGE_MS
+  );
+}
+
 function whole(value: unknown, max: number): value is number {
   return (
     Number.isInteger(value) &&
@@ -95,13 +105,8 @@ export function parseAttempt(
   }
   const row = value as Record<string, unknown>;
   const body = saleCreateSchema.safeParse(row.body);
-  const savedAt = row.savedAt;
   if (
-    typeof savedAt !== "number" ||
-    !Number.isFinite(savedAt) ||
-    savedAt > now ||
-    now - savedAt > ATTEMPT_MAX_AGE_MS ||
-    !body.success ||
+    !(isFresh(row.savedAt, now) && body.success) ||
     typeof row.cashText !== "string" ||
     typeof row.sent !== "boolean" ||
     !Array.isArray(row.cart) ||
@@ -195,6 +200,9 @@ export function saleSlot(
   );
 }
 
+/** Every void key starts with this. */
+export const VOID_KEY_PREFIX = "shopkeeper.void.";
+
 /** A void that may have left the phone: the client id it was sent under. */
 export interface VoidAttempt {
   readonly voidId: string;
@@ -202,16 +210,24 @@ export interface VoidAttempt {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-function parseVoid(text: string): VoidAttempt | null {
+/** A stored void, or null when the id is not a UUID or the record is older than 24 hours. */
+function parseVoid(text: string, now: number = Date.now()): VoidAttempt | null {
   const value: unknown = JSON.parse(text);
-  const id =
-    typeof value === "object" && value !== null
-      ? (value as Record<string, unknown>).voidId
-      : null;
-  return typeof id === "string" && UUID.test(id) ? { voidId: id } : null;
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  const id = row.voidId;
+  return typeof id === "string" && UUID.test(id) && isFresh(row.savedAt, now)
+    ? { voidId: id }
+    : null;
 }
 
-/** The void attempt of this person for one sale. */
+/**
+ * The void attempt of this person for one sale: kept in localStorage with a save
+ * time and the same 24 hour expiry as the sale attempt (#3881), so a void in
+ * flight survives an app restart and the till can ask the server about it.
+ */
 export function voidSlot(
   storage: SessionStorageLike | null,
   userId: string | null,
@@ -222,17 +238,24 @@ export function voidSlot(
     storage,
     userId === null
       ? null
-      : `shopkeeper.void.${userId}.${businessId}.${saleId}`,
-    parseVoid
+      : `${VOID_KEY_PREFIX}${userId}.${businessId}.${saleId}`,
+    (text) => parseVoid(text),
+    (attempt) => JSON.stringify({ ...attempt, savedAt: Date.now() })
   );
 }
 
-/**
- * Removes every stored sale attempt (any person, any business). Run on sign-out
- * so a shared phone keeps nothing of the last person's sale. Storage that cannot
- * be listed is left alone.
- */
-export function clearSaleAttempts(storage: SessionStorageLike | null): void {
+function isAttemptKey(key: string | null): key is string {
+  return (
+    key !== null &&
+    (key.startsWith(ATTEMPT_KEY_PREFIX) || key.startsWith(VOID_KEY_PREFIX))
+  );
+}
+
+/** Removes the stored sale and void keys that `drop` accepts. Storage that cannot be listed is left alone. */
+function sweep(
+  storage: SessionStorageLike | null,
+  drop: (key: string, text: string | null) => boolean
+): void {
   try {
     if (!storage || typeof storage.length !== "number" || !storage.key) {
       return;
@@ -240,7 +263,7 @@ export function clearSaleAttempts(storage: SessionStorageLike | null): void {
     const keys: string[] = [];
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
-      if (key?.startsWith(ATTEMPT_KEY_PREFIX)) {
+      if (isAttemptKey(key) && drop(key, storage.getItem(key))) {
         keys.push(key);
       }
     }
@@ -250,4 +273,35 @@ export function clearSaleAttempts(storage: SessionStorageLike | null): void {
   } catch (error) {
     reportError(error, "shopkeeper-storage");
   }
+}
+
+/**
+ * Removes every stored sale attempt and void (any person, any business). Run on
+ * sign-out so a shared phone keeps nothing of the last person's sale.
+ */
+export function clearSaleAttempts(storage: SessionStorageLike | null): void {
+  sweep(storage, () => true);
+}
+
+/**
+ * Removes stored sale and void records that are older than 24 hours, have no
+ * save time or cannot be read. Run at app start: a session the server ended
+ * leaves its records behind, and on a shared phone they must not linger.
+ */
+export function sweepExpiredAttempts(
+  storage: SessionStorageLike | null,
+  now: number = Date.now()
+): void {
+  sweep(storage, (_key, text) => {
+    try {
+      const value: unknown = text === null ? null : JSON.parse(text);
+      return (
+        typeof value !== "object" ||
+        value === null ||
+        !isFresh((value as Record<string, unknown>).savedAt, now)
+      );
+    } catch {
+      return true;
+    }
+  });
 }

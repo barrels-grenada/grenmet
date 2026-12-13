@@ -76,6 +76,11 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: Whether this app's sign-in form shows the agreement line and sends the
+    #: terms and privacy versions (#3695). Any other app ignores versions sent to
+    #: its email-code start, so a request cannot write a consent record for a
+    #: form that never asked.
+    shows_agreement: bool = False
     #: A public client has no server to keep a secret (a phone app, ADR-0086). It
     #: takes part in single sign-on with PKCE (S256) instead of ``client_secret``,
     #: and only returns to one of ``redirect_uris``, compared exactly.
@@ -233,6 +238,7 @@ def _apps() -> dict[str, AppDefinition]:
         google_redirect_uri=auth_settings.EVENTS_GOOGLE_REDIRECT_URI,
         methods=frozenset(methods),
         client_secret=auth_settings.EVENTS_SSO_CLIENT_SECRET.get_secret_value(),
+        shows_agreement=True,
     )
     # Staff apps: no sign-in methods of their own; access is staff approval.
     gaa_admin = AppDefinition(

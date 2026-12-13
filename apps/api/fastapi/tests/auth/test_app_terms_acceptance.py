@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from src.auth import app_service, terms
 from src.auth.models import TermsAcceptance, User
+from src.models import Message
 from tests.auth.agreed import AGREED
 
 BASE = "/api/v1/auth/apps/events"
@@ -86,3 +87,27 @@ async def test_no_row_before_the_second_factor_passes(async_client, db_async):
     )
     assert refused.status_code != 200
     assert len(await _rows(db_async)) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("app_key", "passed"), [("events", True), ("shopkeeper", False)]
+)
+async def test_only_a_form_with_the_agreement_line_passes_versions_on(
+    async_client, monkeypatch, app_key, passed
+):
+    """Another person's start request cannot write a consent record for an app
+    whose form never shows the agreement line (#3695)."""
+    seen = {}
+
+    async def fake_start(**kwargs):
+        seen["agreement"] = kwargs["agreement"]
+        return Message(message="sent")
+
+    monkeypatch.setattr(app_service, "email_code_start", fake_start)
+    response = await async_client.post(
+        f"/api/v1/auth/apps/{app_key}/email-code/start",
+        json={"email": EMAIL, **AGREED},
+    )
+    assert response.status_code == 200, response.text
+    assert (seen["agreement"] is not None) is passed

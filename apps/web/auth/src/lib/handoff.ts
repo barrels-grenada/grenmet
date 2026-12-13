@@ -15,6 +15,8 @@ export type HandoffResult =
   | { kind: "denied"; label: string; detail: string }
   | { kind: "mfa-enrol" }
   | { kind: "mfa-sign-in" }
+  /** A staff tool or the scanner wants a sign-in from the last few minutes (ADR-0086 f). */
+  | { kind: "reauth" }
   | { kind: "sign-in" }
   | { kind: "unavailable" };
 
@@ -209,6 +211,7 @@ export async function startHandoff(
       case 401:
         return { kind: "sign-in" };
       case 403:
+        if (error.code === "fresh_login_required") return { kind: "reauth" };
         if (error.detail.startsWith("Set up two-step verification"))
           return { kind: "mfa-enrol" };
         if (

@@ -54,6 +54,9 @@ after all required review comments are complete. `--retry` bypasses the cache.
 
 The legacy `--merge` mode remains available for manual use and retains its
 status-App, required-CI, up-to-date branch, and owner-only merge safeguards.
+It has no merge path of its own: it runs `node scripts/agents/land.mjs <pr>
+--merge --head <sha>`, which re-runs the review gate, waits for the required
+checks, enqueues into the merge queue and pins `--match-head-commit`.
 Draft review must be explicitly selected with `--include-draft`. Legacy merge
 mode skips a failed head through its trusted status. API-key login is refused
 and inherited API keys are stripped. No additional API spending is enabled.

@@ -53,7 +53,7 @@ export function hrClosePeriodMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/hr/rosters/periods/{period_id}/close`
- * @description Close a published roster period. Requires roster.manage permission.
+ * @description Close a published roster period. Requires roster.period.close permission.
  * @summary Close roster period
  */
 export function useHrClosePeriod<TContext>(

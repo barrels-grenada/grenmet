@@ -36,6 +36,10 @@ SignInMethod = Literal["email_code", "password", "google", "phone"]
 Scope = Literal["app", "staff"]
 
 
+#: Staff tools and the scanner: a handoff needs a sign-in this recent (10 minutes).
+FRESH_LOGIN_SECONDS = 600
+FRESH_LOGIN_REQUIRED_CODE = "fresh_login_required"
+
 #: Janitor and Shop Keeper phones (#3630, ADR-0086): at most 24 hours from sign-in
 #: (the owner's ceiling) and 4 hours unused. The Events Scanner stays
 #: at 12 hours with the privileged 30-minute idle timeout.
@@ -72,6 +76,12 @@ class AppDefinition:
     #: Longest a session of this app may last, counted from the original sign-in and
     #: carried through every refresh (ADR-0061). None keeps the normal session length.
     max_session_hours: int | None = None
+    #: Step-up (ADR-0086 amendment, item 2, OIDC ``max_age``): the account session that hands
+    #: off to this app must have been signed in with a credential this recently
+    #: (``auth_time``). None keeps the "Continue as" convenience. Staff-scope apps
+    #: default to ``FRESH_LOGIN_SECONDS``, see ``fresh_login_seconds``.
+    fresh_login_max_age_seconds: int | None = None
+
     #: Longest a session of this app may sit unused before it ends. Only ever
     #: shortens the idle timeout the session policy gives it (ADR-0086, #3630).
     max_idle_minutes: int | None = None
@@ -165,6 +175,18 @@ class AppDefinition:
         return self.require_authenticator or (
             self.access_key is not None and not user.is_superuser
         )
+
+    @property
+    def fresh_login_seconds(self) -> int | None:
+        """How recent the credential check behind a handoff must be, or None.
+
+        Staff tools and any app that sets ``fresh_login_max_age_seconds`` (the Events
+        Scanner) never open on a long-lived account session: the person signs in
+        again first. This is the app side of the check; the sign-in page only makes
+        it convenient."""
+        if self.fresh_login_max_age_seconds is not None:
+            return self.fresh_login_max_age_seconds
+        return FRESH_LOGIN_SECONDS if self.scope == "staff" else None
 
     @property
     def access_permission(self) -> str:
@@ -333,6 +355,7 @@ def _apps() -> dict[str, AppDefinition]:
         client_secret="",
         scope="app",
         max_session_hours=12,
+        fresh_login_max_age_seconds=FRESH_LOGIN_SECONDS,
         require_authenticator=True,
         privileged_members=True,
         public_client=True,
@@ -512,6 +535,16 @@ def find_app(key: str | None) -> AppDefinition | None:
 
 #: Stable ``code`` in the 403 body when an app requires an authenticator (ADR-0061).
 AUTHENTICATOR_REQUIRED_CODE = "authenticator_required"
+
+
+def fresh_login_required_error(app: AppDefinition) -> AppException:
+    """403 when the account session's sign-in is older than the app allows. The stable
+    ``code`` lets auth.barrels.gd send the person to sign in again."""
+    error = AppException(
+        f"Sign in again to open {app.label}: it asks for a fresh sign-in.", 403
+    )
+    error.extra = {"code": FRESH_LOGIN_REQUIRED_CODE}
+    return error
 
 
 def authenticator_required_error(

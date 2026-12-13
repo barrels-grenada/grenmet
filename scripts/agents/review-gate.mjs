@@ -616,6 +616,8 @@ export function classifyPath(path, head, find = findBlockedPattern) {
       lookupBody: () => "",
       lookupFiles: () => [path],
       lookupHead: () => head,
+      // Only the path is classified here, not the state of the checks.
+      required: [],
     }
   );
   if (message === undefined) return "ordinary";

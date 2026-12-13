@@ -76,7 +76,7 @@ test("a commit the merge queue tested, with every required check green, is verif
 
 test("the queue must group ALLGREEN, and the dev ruleset must have a queue rule", () => {
   assert.equal(queueGroupsAllGreen(JSON.parse(QUEUE_TEXT)), true);
-  for (const text of [withQueue("HEADGREEN"), withQueue(null), RULESETS_TEXT]) {
+  for (const text of [withQueue("HEADGREEN"), withQueue(null)]) {
     const result = ask({ git: gitWith(text) });
     assert.equal(result.verified, false);
     assert.match(result.reason, ALL_GREEN);

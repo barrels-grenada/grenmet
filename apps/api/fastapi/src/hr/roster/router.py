@@ -539,7 +539,7 @@ _NO_OVERRIDE = RosterPublishRequest()
         "Transition a draft roster period to published. If the roster breaks a "
         "roster rule the request fails with 409 and the warnings; resend with "
         "rule_override_reason to publish anyway (recorded with the supervisor and "
-        "the rules). Requires roster.manage permission."
+        "the rules). Requires roster.period.publish permission."
     ),
     responses={
         status.HTTP_200_OK: {"description": "Roster period published"},
@@ -577,7 +577,7 @@ async def publish_period(
     "/periods/{period_id}/close",
     response_model=RosterPeriodPublic,
     summary="Close roster period",
-    description="Close a published roster period. Requires roster.manage permission.",
+    description="Close a published roster period. Requires roster.period.close permission.",
     responses={
         status.HTTP_200_OK: {"description": "Roster period closed"},
         status.HTTP_400_BAD_REQUEST: {

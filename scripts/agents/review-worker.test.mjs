@@ -1476,3 +1476,32 @@ test("dry-run reports every candidate and performs no claims or model calls", ()
   );
   assert.equal(JSON.parse(lines.at(-1)).ready, 2);
 });
+
+test("legacy --merge goes through land.mjs, never a raw gh pr merge", () => {
+  const calls = [];
+  const api = services("/repo", (name, args) => {
+    calls.push([name, ...args]);
+    return { status: 0, stdout: "" };
+  });
+  api.merge(588, HEAD);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], process.execPath);
+  assert.ok(calls[0][1].endsWith("scripts/agents/land.mjs"));
+  assert.deepEqual(calls[0].slice(2), [
+    "588",
+    "--repo",
+    GRENMET_REPO,
+    "--head",
+    HEAD,
+    "--merge",
+  ]);
+  assert.ok(!calls.some((call) => call.includes("gh")));
+});
+
+test("a refused or unconfirmed land.mjs merge is not treated as merged", () => {
+  const exit = (status) =>
+    services("/repo", () => ({ status, stdout: "" })).merge(588, HEAD);
+  assert.doesNotThrow(() => exit(0));
+  assert.doesNotThrow(() => exit(4));
+  for (const status of [1, 3, 5]) assert.throws(() => exit(status));
+});

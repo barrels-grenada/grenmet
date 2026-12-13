@@ -28,7 +28,7 @@ type HrPublishPeriodResponses = {
 
 /**
  * `PATCH /api/v1/hr/rosters/periods/{period_id}/publish`
- * @description Transition a draft roster period to published. If the roster breaks a roster rule the request fails with 409 and the warnings; resend with rule_override_reason to publish anyway (recorded with the supervisor and the rules). Requires roster.manage permission.
+ * @description Transition a draft roster period to published. If the roster breaks a roster rule the request fails with 409 and the warnings; resend with rule_override_reason to publish anyway (recorded with the supervisor and the rules). Requires roster.period.publish permission.
  * @summary Publish roster period
  */
 export function hrPublishPeriod<ThrowOnError extends boolean = true>(

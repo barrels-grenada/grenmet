@@ -23,6 +23,7 @@
 //   gates   not a draft, base dev, review record and `Security review:` line
 //           name the head (land.mjs verdict, then its review gate)
 //   merge   `gh pr merge <n> --merge --match-head-commit <sha>` via land.mjs
+//           (enqueues the PR when dev has a merge queue; waits for the queue)
 //   record  after the merge, post or update one PR run record comment (head,
 //           rounds, wall time, browser check, tokens and model per role from
 //           --tokens-file; absent means "not recorded", never zero). See
@@ -170,6 +171,9 @@ export function parseArgs(argv) {
   if (!REPO_SLUG.test(options.repo)) throw new Error("--repo takes owner/name");
   return { ...options, number };
 }
+
+// Later dev commits to search for a run when a queued PR's own commit has none.
+const LATER_COMMITS = 20;
 
 function json(gh, args) {
   const result = gh(args);
@@ -501,22 +505,48 @@ function codeScanning(gh, repo, number, head) {
     );
 }
 
+function devRunsAt(gh, options, sha) {
+  return json(gh, [
+    "run",
+    "list",
+    "--repo",
+    options.repo,
+    "--branch",
+    "dev",
+    "--commit",
+    sha,
+    "--json",
+    "databaseId,status,conclusion,name",
+  ]);
+}
+
+/**
+ * The dev runs that cover a merge commit. A merge queue lands a group of PRs as
+ * one push: only the newest merge commit gets a dev push run, so an earlier
+ * entry has none of its own. Then use the first later dev commit that has runs
+ * (those runs build a tree that contains the PR).
+ */
+function devRunsCovering(gh, options, sha) {
+  const own = devRunsAt(gh, options, sha);
+  if (Array.isArray(own) && own.length > 0) return own;
+  const compare = json(gh, [
+    "api",
+    `repos/${options.repo}/compare/${sha}...dev`,
+  ]);
+  const later = Array.isArray(compare?.commits) ? compare.commits : [];
+  for (const commit of later.slice(0, LATER_COMMITS)) {
+    if (!FULL_SHA.test(commit?.sha ?? "")) continue;
+    const runs = devRunsAt(gh, options, commit.sha);
+    if (Array.isArray(runs) && runs.length > 0) return runs;
+  }
+  return own;
+}
+
 /** Dev run of the merge commit: wait (bounded), then pass, fail or timeout. */
 export function waitForDev(gh, options, sha, { wait, now }) {
   const deadline = now() + options.waitMinutes * MINUTE * MS;
   while (true) {
-    const runs = json(gh, [
-      "run",
-      "list",
-      "--repo",
-      options.repo,
-      "--branch",
-      "dev",
-      "--commit",
-      sha,
-      "--json",
-      "databaseId,status,conclusion,name",
-    ]);
+    const runs = devRunsCovering(gh, options, sha);
     if (
       Array.isArray(runs) &&
       runs.length > 0 &&
@@ -944,13 +974,16 @@ export function run(
   if (options.dryRun) {
     say(
       "merge",
-      `would run: gh pr merge ${options.number} --repo ${options.repo} --merge --match-head-commit ${head}`
+      `would run: gh pr merge ${options.number} --repo ${options.repo} --merge --match-head-commit ${head} (joins the merge queue when dev has one)`
     );
     say("dev", "would wait for the dev run of the merge commit");
     say("clean", `would clean ${options.worktree} if the dev run is clean`);
     return finish(code, "would-merge");
   }
   say("merge", clean(lines.at(-1) ?? "", LINE_LIMIT));
+  // Still in the merge queue: nothing merged yet, so no record or dev wait.
+  if (code === EXIT.WAIT && lines.at(-1)?.startsWith("QUEUED"))
+    return finish(code, "queued");
   if (code !== EXIT.READY) return finish(code, "not-merged");
 
   // 5: the run record on the PR, then the dev run of the merge commit.

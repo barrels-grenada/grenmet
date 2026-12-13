@@ -168,6 +168,56 @@ re-reads the stored token under a Web Lock before it refreshes and follows
 end the session as a reuse. A pasted `?code=` or `?error=` while signed in is
 ignored: the session stays and the address is cleaned.
 
+## Amendment, 14 Dec 2026 (owner decisions on #3630, after an industry-practice check)
+
+Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
+`max_age`, `prompt=login`) and Google's passkey guidance.
+
+1. **Session lengths are set per app.** Janitor and Shop Keeper: at most 24 hours
+   from sign-in (the AAL2 ceiling) and 4 hours unused (`max_session_hours`,
+   `max_idle_minutes`). The Events Scanner stays at 12 hours and the privileged
+   30-minute idle timeout. Salesbus keeps the everyday lengths. Built in #3832 (open at the time of writing).
+2. **Step-up is checked by the privileged tool itself.** A staff tool or the Events
+   Scanner never opens on a long-lived account session just because one exists.
+   The account session's `auth_time` is when its credential was presented
+   (`signed_in_at`; a refresh carries it, a new sign-in makes a new session).
+   `handoff_start` refuses when it is older than the app's
+   `fresh_login_seconds` (10 minutes for staff-scope apps and the scanner), and
+   `handoff_redeem` checks again, so a code cannot be redeemed after the sign-in
+   has aged. The refusal is a 403 with the stable code `fresh_login_required`;
+   `auth.barrels.gd` answers it by sending the person to sign in again (the same
+   `reauth` screen as the second-step case) and back to `/continue`. The
+   check guards the handoff only: it is made where the app session is minted,
+   and the screen only makes it convenient. **Known gap:** a copied account-session
+   cookie can still be refreshed into an account access token that staff routes
+   accept, without a handoff. Closing it (refuse account tokens on staff routes, or
+   check `auth_time` there) is a separate change; CMS, which is not staff scope,
+   has no freshness check yet and is an owner policy question. Everyday apps keep
+   "Continue as <name>" (decision 3). Built for staff apps and the scanner (#3630).
+3. **Sign-out depends on the device (decision e, not built).**
+   - *Shared device* (a till, a cleaner's phone): signing out ends the shared
+     account session everywhere on that device, so the next person cannot open any
+     Barrels app as the last one.
+   - *Personal device*: signing out of an app ends only that app's session, with an
+     "Also sign out everywhere" choice (what the "Sign out of Barrels too" step in
+     the sign-out round 2 already offers).
+   - Back-channel logout (the account session ending tells each app) is wanted for
+     both and stays a later step.
+   - **Open design choice: how does the device say which it is?** Options:
+     (a) *per app default*: Janitor, Shop Keeper and the Scanner are shared,
+     Salesbus, Events and the account are personal. Simple and predictable, wrong
+     for a cleaner who owns the phone; (b) *the person says so* at sign-in ("This
+     is a shared phone", kept in the app's storage): honest but one more tap and a
+     person can pick wrong; (c) *infer it* (several accounts seen on the device,
+     user agent): unreliable and surprising; (d) *register the device* as in
+     ADR-0063 tills: strongest, heaviest. Recommendation: (a) with (b) as the
+     override. Skipped until the owner chooses, because it changes what sign-out
+     means for people who never asked.
+4. **Passkeys are offered to everyone** with "Not now" and a 90-day cooldown; the
+   offer is already built behind `passkeys` and `passkeys-pilot` (ADR-0082
+   decision 10) and is switched on by the owner after phone checks. Recovery codes
+   and the emailed code stay (#3756).
+
 ## Consequences
 
 - One sign-in look, method order and second step for every app; a passkey added

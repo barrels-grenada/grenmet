@@ -57,10 +57,11 @@ runs:
         key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
         restore-keys: turbo-${{ runner.os }}-${{ github.job }}-
 
-    # Trusted events only: a Vercel policy per branch (dev, staging) decides who
+    # Trusted events only (never a pull request or a merge group, which run queued
+    # code before it is on dev): a Vercel policy per branch (dev, staging) decides who
     # may exchange a GitHub OIDC token for a cache-only access token, so a
     # pull-request run cannot obtain one even if its workflow asks.
-    - if: inputs.turbo-remote-cache == 'true' && github.event_name != 'pull_request' && inputs.turbo-team != ''
+    - if: inputs.turbo-remote-cache == 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group' && inputs.turbo-team != ''
       continue-on-error: true
       uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
       with:

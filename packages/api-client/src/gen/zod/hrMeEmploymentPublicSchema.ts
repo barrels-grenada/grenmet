@@ -7,6 +7,7 @@ import * as z from "zod";
 import { employmentStatusSchema } from "./employmentStatusSchema.js";
 import { employmentTypeSchema } from "./employmentTypeSchema.js";
 import { hrMeLeaveBalancePublicSchema } from "./hrMeLeaveBalancePublicSchema.js";
+import { leaveTypeSchema } from "./leaveTypeSchema.js";
 
 export const hrMeEmploymentPublicSchema = z
   .object({
@@ -19,6 +20,7 @@ export const hrMeEmploymentPublicSchema = z
     start_date: z.union([z.iso.date(), z.null()]).optional(),
     end_date: z.union([z.iso.date(), z.null()]).optional(),
     leave_balances: z.array(hrMeLeaveBalancePublicSchema),
+    leave_note_required_types: z.array(leaveTypeSchema),
   })
   .describe(
     "The caller's own live employment in one organisation.\n\nLeave balances are held per person, not per organisation. A person has at\nmost one employment record, so the balances are those of this employment.\nThey are returned only while the caller has live employment in the\nrequested organisation."

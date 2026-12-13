@@ -2328,8 +2328,9 @@ HR operations continue to enforce their own permissions.
 
 `GET /api/v1/hr/me/employment?organisation_id=<id>` returns the caller's own live
 employment in that organisation: `status`, `position`, `department_id`, `department_name`,
-`employment_type`, `start_date`, `end_date` and `leave_balances` (`leave_type`,
-`balance_days`, for every type with a ledger entry). No permission key applies
+`employment_type`, `start_date`, `end_date`, `leave_balances` (`leave_type`,
+`balance_days`, for every type with a ledger entry) and `leave_note_required_types`
+(the leave types that need a reason, so staff forms read the rule from the API, #3725). No permission key applies
 because only the caller's record is read; there is no user parameter, and
 superusers get no shortcut. Leave balances are held per person, not per
 organisation. Each person has at most one employment record, so the balances

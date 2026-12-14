@@ -161,9 +161,11 @@ def backup(config, lock_held=False):
             # archive and no second copy of the snapshot on disk.
             for tree in ("elasticsearch", "minio"):
                 if not (root / tree).is_dir():
+                    if tree != "minio":
+                        raise ValueError("Elasticsearch snapshot copy is missing")
                     # Empty buckets leave no minio/ directory: ship an empty encrypted archive
                     # so the freshness check can always require the file.
-                    print(f"Weather backup: no {tree}/ copy found; archiving an empty directory")
+                    print("Weather backup: no minio/ copy found; archiving an empty directory")
                     (root / tree).mkdir()
                 age_backup.encrypt_tree(root / tree, root / f"{tree}.tar.gz.age")
                 shutil.rmtree(root / tree)

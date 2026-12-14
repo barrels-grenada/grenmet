@@ -401,9 +401,10 @@ def run(args, **kwargs):
     if "pg_dump" in " ".join(args):
         kwargs["stdout"].write(b"dump" + secret)
     elif args[:2] == ["docker", "cp"]:
-        target = Path(args[3])
-        target.mkdir()
-        (target / "index-0").write_bytes(secret)
+        if os.environ["NO_ES"] != "1":
+            target = Path(args[3])
+            target.mkdir()
+            (target / "index-0").write_bytes(secret)
     elif args[:3] == ["aws", "s3api", "list-buckets"]:
         return SimpleNamespace(stdout=json.dumps({"Buckets": [{"Name": "bucket1"}]}))
     elif args[:3] == ["aws", "s3", "sync"] and args[3].startswith("s3://bucket1"):
@@ -432,7 +433,7 @@ with patch.object(module, "run", run), patch.object(module, "inspect", inspect),
     module.backup(config, lock_held=True)
 `;
 
-function weatherRun(emptyBuckets) {
+function weatherRun(emptyBuckets, noEs = false) {
   const work = mkdtempSync(join(tmpdir(), "weather-e2e-"));
   try {
     const bin = join(work, "bin");
@@ -469,6 +470,7 @@ function weatherRun(emptyBuckets) {
         SOURCE: source,
         SECRET,
         EMPTY_BUCKETS: emptyBuckets ? "1" : "0",
+        NO_ES: noEs ? "1" : "0",
       },
     });
     const keys = existsSync(capture) ? walk(capture) : [];
@@ -504,4 +506,92 @@ test("weather backup with no MinIO objects ships an empty encrypted archive", ()
   assert.match(run.stdout, /no minio\/ copy found/u);
   assert.ok(keys.includes("minio.tar.gz.age"));
   assert.ok(!keys.some((key) => key.startsWith("minio/")));
+});
+
+test("weather backup fails when the elasticsearch copy is missing", () => {
+  const { run, keys } = weatherRun(false, true);
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /Elasticsearch snapshot copy is missing/u);
+  assert.deepEqual(keys, []);
+});
+
+function treeFailure({ failTar }) {
+  const work = mkdtempSync(join(tmpdir(), "age-tree-fail-"));
+  try {
+    const bin = join(work, "bin");
+    mkdirSync(bin);
+    for (const tool of ["bash", "head", "tail", "grep", "cat", "python3"]) {
+      symlinkSync(`/usr/bin/${tool}`, join(bin, tool));
+    }
+    writeFileSync(
+      join(bin, "age"),
+      failTar ? AGE_STUB : "#!/bin/bash\ncat >/dev/null\nexit 1\n",
+      { mode: 0o700 }
+    );
+    writeFileSync(
+      join(bin, "tar"),
+      failTar ? "#!/bin/bash\nexit 2\n" : "#!/bin/bash\necho data\n",
+      { mode: 0o700 }
+    );
+    const recipients = join(work, "recipients.txt");
+    writeFileSync(recipients, "age1stubrecipient\n");
+    mkdirSync(join(work, "tree"));
+    const result = spawnSync(
+      join(bin, "python3"),
+      [
+        "-I",
+        "-c",
+        `
+import importlib.util, os
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("a", "scripts/production/age_backup.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+work = Path(os.environ["WORK"])
+try:
+    m.encrypt_tree(work / "tree", work / "tree.tar.gz.age", Path(os.environ["RECIPIENTS"]))
+except m.AgeError:
+    pass
+else:
+    raise AssertionError("failure accepted")
+`,
+      ],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: { PATH: bin, WORK: work, RECIPIENTS: recipients },
+      }
+    );
+    return { result, files: readdirSync(work).filter((f) => f.startsWith("tree.")) };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+test("encrypt_tree raises and leaves no output when tar exits non-zero", () => {
+  const { result, files } = treeFailure({ failTar: true });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(files, []);
+});
+
+test("encrypt_tree raises and leaves no output when age exits non-zero", () => {
+  const { result, files } = treeFailure({ failTar: false });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(files, []);
+});
+
+test("the age stub refuses to encrypt when the input argument is dropped", () => {
+  const work = mkdtempSync(join(tmpdir(), "age-stub-drop-"));
+  try {
+    const stub = join(work, "age");
+    writeFileSync(stub, AGE_STUB, { mode: 0o700 });
+    writeFileSync(join(work, "r.txt"), "age1stubrecipient\n");
+    const dropped = spawnSync(
+      stub,
+      ["-R", join(work, "r.txt"), "-o", join(work, "o.age")],
+      { stdio: ["ignore", "pipe", "pipe"] }
+    );
+    assert.notEqual(dropped.status, 0);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 });

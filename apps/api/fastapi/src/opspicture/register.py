@@ -17,7 +17,11 @@ _WARNING_EVENTS = tuple(
 _OPSLOG_ENTRY_POSTED = "opslog.entry_posted"
 
 #: The incidents events the picture follows (``src.incidents.register``).
-_INCIDENT_EVENTS = ("incidents.incident_opened", "incidents.incident_closed")
+_INCIDENT_EVENTS = (
+    "incidents.incident_opened",
+    "incidents.incident_closed",
+    "incidents.incident_reopened",
+)
 
 DOMAIN = Domain(
     name="opspicture",

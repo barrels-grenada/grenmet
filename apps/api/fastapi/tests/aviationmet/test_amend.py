@@ -1,6 +1,6 @@
 """Amending an issued warning: a new draft that supersedes it (#2884, ADR-0079)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -353,3 +353,56 @@ async def test_only_a_draft_is_discarded_and_it_needs_the_write_key(
         f"{API}/warnings/{draft}", headers=world.h(world.forecaster), json=_body()
     )
     assert edit.status_code == 409, edit.text
+
+
+async def test_an_amendment_of_a_long_running_warning_starts_now_not_in_the_past(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """#3888: the copy must not keep a valid_from hours in the past, or the first
+    edit would be refused by the 10-minute past tolerance."""
+    world = await _world(db_async)
+    old_id = await _issued(async_client, world)
+    stored = await db_async.get(AviationWarning, old_id)
+    assert stored is not None
+    stored.valid_from = utc_now() - timedelta(hours=3)
+    stored.valid_to = utc_now() + timedelta(hours=1)
+    original_to = stored.valid_to
+    await db_async.commit()
+
+    made = await _amend(async_client, world, old_id)
+    assert made.status_code == 201, made.text
+    draft = made.json()
+    # Reset to now (not the original's past start); the end is kept.
+    start = datetime.fromisoformat(draft["valid_from"]).replace(tzinfo=None)
+    assert abs(start - utc_now()) < timedelta(minutes=1)
+    end = datetime.fromisoformat(draft["valid_to"]).replace(tzinfo=None)
+    assert end == original_to.replace(microsecond=0)
+
+    # Editing the draft with its own window is accepted.
+    edited = await async_client.put(
+        f"{API}/warnings/{draft['id']}",
+        headers=world.h(world.forecaster),
+        json=_body(
+            remarks="Updated",
+            valid_from=draft["valid_from"],
+            valid_to=draft["valid_to"],
+        ),
+    )
+    assert edited.status_code == 200, edited.text
+
+
+async def test_an_amendment_of_a_future_start_warning_keeps_its_start(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    old_id = await _issued(async_client, world)
+    stored = await db_async.get(AviationWarning, old_id)
+    assert stored is not None
+    stored.valid_from = utc_now() + timedelta(hours=2)
+    stored.valid_to = utc_now() + timedelta(hours=6)
+    expected = stored.valid_from
+    await db_async.commit()
+
+    draft = (await _amend(async_client, world, old_id)).json()
+    start = datetime.fromisoformat(draft["valid_from"]).replace(tzinfo=None)
+    assert start == expected.replace(microsecond=0)

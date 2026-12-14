@@ -31,7 +31,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - **Amendment** (`POST .../amend`, key `aviationmet.warnings.amend`, held by every
   bundle that holds issue; a test enforces it): only an issued warning that has not
   ended; it creates a draft copy (`supersedes_id`) owned by the caller, one open
-  amendment per warning (409; a partial unique index backs it), kind and aerodrome fixed.
+  amendment per warning (409; a partial unique index backs it), kind and aerodrome fixed; its `valid_from` is the later of the original's and now (the end is kept), so it never starts in the past.
   Check and issue are unchanged (two-person rule). Issuing it locks the amendment, then
   the old warning, marks the old `superseded` and publishes `…_amended` (key
   `<new id>:amend`, `supersedes_id` in the payload) instead of `…_issued`; if the old

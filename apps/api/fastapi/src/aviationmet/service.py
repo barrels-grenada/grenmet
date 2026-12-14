@@ -341,6 +341,10 @@ async def amend_warning(
     )
     if open_one is not None:
         raise WarningConflictError("This warning already has an amendment in progress")
+    # The copy starts now when the original began earlier (a draft may start at most
+    # 10 minutes ago, and the original may have run for hours); the end is kept.
+    # A start still in the future is kept as it is.
+    start = max(old.valid_from, utc_now())
     warning = AviationWarning(
         organisation_id=organisation_id,
         status=WarningStatus.DRAFT.value,
@@ -356,9 +360,10 @@ async def amend_warning(
         wind_direction_deg=old.wind_direction_deg,
         runway=old.runway,
         remarks=old.remarks,
-        valid_from=old.valid_from,
+        valid_from=start,
         valid_to=old.valid_to,
     )
+    _require_window(warning)
     session.add(warning)
     await session.flush()
     return warning

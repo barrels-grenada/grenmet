@@ -92,7 +92,7 @@ ${renderSharedHeaderHtml({
   navHtml:
     '<nav aria-label="Main"><ul class="nav-list"><li><a href="/#search">Search apps</a></li><li><a href="/work-with-us/">Work with us</a></li><li><a href="/contact/">Contact</a></li></ul></nav>',
   signInHref: "https://account.barrels.gd",
-})}`;
+})}\n<script src="/shared-header.mjs" type="module"></script>`;
 const publicUrls = [];
 const indexablePages = [];
 for (const page of PAGES) {
@@ -250,6 +250,7 @@ const BRAND_ASSETS = [
 for (const file of [
   "style.css",
   "store.mjs",
+  "shared-header.mjs",
   "analytics.mjs",
   "forms.mjs",
   "form-logic.mjs",

@@ -151,10 +151,16 @@ footer {
   color: inherit;
 }
 /* The shared header (ADR-0087): the grid button and Sign in sit at the end of
-   the row. The grid is a native details, so it works with scripts off. */
+   the row. The grid is a native details, so it works with scripts off. Spacing
+   steps are the 4px scale (0.25rem each). */
+.shared-header-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
 .shared-header-actions {
   display: flex;
-  gap: var(--font-size-micro);
+  gap: var(--barrels-space-1);
   align-items: center;
 }
 .shared-header-grid {
@@ -164,10 +170,8 @@ footer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--line-height-heading-lg);
-  min-width: 2.75rem;
-  height: var(--line-height-heading-lg);
-  min-height: 2.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
   cursor: pointer;
   list-style: none;
   border-radius: 50%;
@@ -175,7 +179,8 @@ footer {
 .shared-header-grid summary::-webkit-details-marker {
   display: none;
 }
-.shared-header-grid summary:hover {
+.shared-header-grid summary:hover,
+.shared-header-signin:hover {
   background: var(--barrels-mist);
 }
 .shared-header-grid summary:focus-visible {
@@ -183,40 +188,53 @@ footer {
   outline-offset: 2px;
 }
 .shared-header-grid-icon {
-  width: var(--line-height-nav);
-  height: var(--line-height-nav);
+  width: 1.5rem;
+  height: 1.5rem;
   fill: currentColor;
 }
 .shared-header-grid-list {
   position: absolute;
-  top: 100%;
+  top: calc(100% + var(--barrels-space-2));
   right: 0;
   z-index: 10;
-  width: max-content;
-  min-width: 12rem;
-  max-width: calc(100vw - 2rem);
-  padding: var(--font-size-caption);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--barrels-space-1);
+  width: min(21rem, calc(100vw - 2rem));
+  max-height: min(24rem, 70vh);
+  padding: var(--barrels-space-2);
   margin: 0;
+  overflow-y: auto;
   list-style: none;
-  background: var(--barrels-ground);
+  background: var(--barrels-mist);
   border: thin solid var(--barrels-line);
-  border-radius: var(--font-size-caption);
+  border-radius: var(--barrels-space-3);
+  box-shadow:
+    var(--brand-shadow-card),
+    0 var(--barrels-space-2) var(--barrels-space-4) var(--barrels-line);
 }
 .shared-header-grid-list a {
   display: flex;
   align-items: center;
-  min-height: 2.75rem;
-  padding-inline: var(--font-size-caption);
+  justify-content: center;
+  min-height: 4rem;
+  padding: var(--barrels-space-2);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  text-align: center;
+  text-decoration: none;
+  border-radius: var(--barrels-space-2);
+}
+.shared-header-grid-list a:hover {
+  background: var(--barrels-ground);
 }
 .shared-header-signin {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  padding-inline: var(--line-height-caption);
+  padding-block: 0;
+  padding-inline: var(--barrels-space-4);
   border-radius: 999px;
-}
-.shared-header-signin:hover {
-  background: var(--barrels-mist);
 }
 .nav-list {
   display: flex;
@@ -641,23 +659,30 @@ html:has(.privacy-card:not([hidden])) {
     position: relative;
     row-gap: 0;
   }
-  /* The grid button and Sign in are out of the flow, so the brand keeps its
-     room: their width plus the gap, in rem so it grows with the text. If
-     enlarged text still needs more, the word drops under the mark, not under
-     them. */
+  /* Row one: the brand, then the grid button and Sign in on the same line;
+     row two: the links. */
   .site-header .brand {
-    flex-wrap: wrap;
+    flex: 1 1 0;
     min-width: 0;
-    min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
-    padding-inline-end: 7.5rem;
+    min-height: 2.75rem;
   }
   .shared-header-actions {
-    position: absolute;
-    top: 0;
-    right: 0;
+    order: 2;
+  }
+  /* The panel is placed against the header, not the button, so it stays on
+     the screen whatever the button's place. */
+  .shared-header-grid {
+    position: static;
+  }
+  .shared-header-grid-list {
+    top: 3.25rem;
+    right: var(--barrels-space-4);
+    left: var(--barrels-space-4);
+    width: auto;
   }
   .site-header nav {
     flex-basis: 100%;
+    order: 3;
   }
   .site-header .nav-list {
     gap: 0 var(--line-height-caption);

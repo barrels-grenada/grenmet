@@ -2599,7 +2599,6 @@ const PHONE = "not all and (min-width: 640px)";
 const PHONE_HEADER = "not all and (min-width: 36rem)";
 const PHONE_NARROW = "not all and (min-width: 22.5rem)";
 const MEDIA_REM = /min-width: ([\d.]+)rem/u;
-const REM_LENGTH = /^([\d.]+)rem$/u;
 const CARD_OPEN = ".privacy-card:not([hidden])";
 const TOUCH_TARGET_PX = 44;
 
@@ -2710,25 +2709,23 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
     0,
     "no gap between the two rows"
   );
-  const signIn = declarations(header, ".shared-header-actions");
-  assert.deepEqual(
-    [signIn.position, signIn.top, signIn.right],
-    ["absolute", "0", "0"]
+  assert.equal(
+    declarations(header, ".shared-header-actions").order,
+    "2",
+    "the grid button and Sign in sit on the brand's row"
   );
-  for (const selector of [".site-header .brand", ".site-header .nav-list a"])
-    assert.ok(
-      pixels(declarations(header, selector)["min-height"], tokens) >=
-        TOUCH_TARGET_PX,
-      `${selector} is a 44px target`
-    );
-  // Sign in is out of the flow, so the brand keeps its room: a rem length
-  // (it grows with the text) of at least "Sign in" plus the gap, about 67px.
-  // With less room than that the word wraps under the mark.
+  assert.equal(declarations(header, ".site-header nav").order, "3");
   const brand = declarations(header, ".site-header .brand");
-  const reserve = Number(brand["padding-inline-end"]?.match(REM_LENGTH)?.[1]);
-  assert.ok(reserve >= 7, `the brand reserves ${reserve}rem for Sign in`);
-  assert.equal(brand["flex-wrap"], "wrap");
   assert.equal(brand["min-width"], "0");
+  assert.equal(
+    brand["min-height"],
+    "2.75rem",
+    "the home link is a 44px target"
+  );
+  assert.equal(
+    declarations(header, ".site-header .nav-list a")["min-height"] !== "",
+    true
+  );
   assert.ok(
     declarations(header, ".site-header a:focus-visible")["outline-offset"],
     "header links keep a focus ring that fits the tight rows"

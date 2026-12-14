@@ -73,8 +73,8 @@ export function AccountShell({
         }
         apps={menu ? null : <AccountLauncher />}
         brand={{ kind: "account" }}
-        renderLink={({ children, className, href, label }) => (
-          <Link aria-label={label} className={className} href={href}>
+        renderLink={({ children, className, label }) => (
+          <Link aria-label={label} className={className} href="/">
             {children}
           </Link>
         )}

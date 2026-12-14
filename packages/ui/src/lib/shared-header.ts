@@ -118,7 +118,7 @@ export function renderSharedHeaderHtml(
 ${options.navHtml ?? ""}
 <div class="shared-header-actions">
 <details class="shared-header-grid">
-<summary aria-label="Barrels apps">${GRID_ICON}</summary>
+<summary aria-label="Barrels apps" title="Barrels apps">${GRID_ICON}</summary>
 <ul class="shared-header-grid-list">${links}</ul>
 </details>
 <a class="shared-header-signin" href="${escapeHtml(options.signInHref)}">${SIGN_IN_LABEL}</a>

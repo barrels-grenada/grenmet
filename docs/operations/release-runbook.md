@@ -17,6 +17,13 @@ owner makes the go or no-go call from 21:00 every night (owner, 1 and 2 Dec
 production publication or deployment require separate explicit authorization
 (see `AGENTS.md`).
 
+Before anyone asks the owner for a release, run the readiness check
+(`node scripts/ops/release-readiness.mjs --version vX.Y.Z`, #3971). It confirms
+staging has something new, the blog post and release notes are there, CI and the
+`Staging Smoke` run (smoke and journeys) are green on that exact commit and no
+incident is open. The request quotes its report and the run link; a failing
+check means no request.
+
 Branch flow: `task → (PR) → dev → (PR) → staging → (PR) → main → (release vX.Y.Z) → prod`.
 Integrate current `origin/dev` into the task branch and validate before opening
 the PR; if `dev` advances, integrate and revalidate. Never force-push or bypass

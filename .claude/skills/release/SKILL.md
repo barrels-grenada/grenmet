@@ -24,6 +24,15 @@ signed-in checks. Hold it (`PROMOTE_STAGING_HOLD=true`) or turn it off per
 when the owner has turned the automation off or held it and asks for a manual
 promotion.
 
+**0. Readiness check, before any release request**
+Never ask the owner for a release until this passes (Sprint 2 retro, #3971):
+`node scripts/ops/release-readiness.mjs --version vX.Y.Z [--sha <staging sha>]`.
+It checks staging has commits production lacks, the Commit blog post and
+`docs/releases/vX.Y.Z.md` are on staging, CI is green, the `Staging Smoke` run for
+that exact sha passed smoke, journeys and verify, and no `incident` issue is open.
+Exit 0 means ready. The release request quotes its report and the Staging Smoke
+run link. On a failure, fix it first; do not ask.
+
 **1. Pre-flight**
 Start from the current `origin/dev`; never push `dev` yourself. See
 `docs/agents/workflow.md` → Merging into dev.

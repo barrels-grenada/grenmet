@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed 6 December 2026 (#2704); the owner accepts it. When accepted it
+Accepted 14 December 2026 (proposed 6 December 2026, #2704). Owner note: the
+owner accepted this record on 14 December 2026. It
 supersedes ADR-0045 (analytics stays on free external tools; first-party
 analytics deferred). Uses ADR-0033 (data ownership), ADR-0037 (monitoring
 vendors), ADR-0044 (organisation-scoped permissions) and ADR-0072 (Barrels ID)

@@ -5,8 +5,6 @@ import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
 import { SETUP_GROUPS, type SetupSection } from "@/lib/setup-sections";
@@ -140,25 +138,12 @@ function SectionLink({
   orgSlug: string;
   section: SetupSection;
 }) {
-  const className =
-    "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline";
-  if (section.nativePath) {
-    return (
-      <Link
-        className={className}
-        href={`/${orgSlug}/${section.nativePath}` as Route}
-      >
-        {section.label}
-      </Link>
-    );
-  }
-  const href = portalHref(env.GAA_ADMIN_APP_URL, section.portalPath ?? "");
-  if (!href) {
-    return <span className="font-medium">{section.label}</span>;
-  }
   return (
-    <a className={className} href={href}>
-      {section.label} (opens in the staff portal)
-    </a>
+    <Link
+      className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+      href={`/${orgSlug}/${section.nativePath}` as Route}
+    >
+      {section.label}
+    </Link>
   );
 }

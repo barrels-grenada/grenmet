@@ -2,7 +2,11 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { BackLink, SetupLoadProblem } from "@/components/setup-screen";
+import {
+  BackLink,
+  SetupLoadProblem,
+  SharedCatalogueNote,
+} from "@/components/setup-screen";
 import { ShiftForm } from "@/components/shift-form";
 import { loadShiftTypes } from "@/lib/hr-setup-shifts";
 
@@ -41,6 +45,7 @@ export default async function SetupShiftsPage({ params }: ShiftsProps) {
       </MyScreenHeader>
       {load.ok ? (
         <>
+          <SharedCatalogueNote noun="Shift types" />
           <ShiftForm orgSlug={organisation.slug} />
           {load.shifts.length === 0 ? (
             <p className="text-muted-foreground">No shift types yet.</p>
@@ -66,7 +71,7 @@ export default async function SetupShiftsPage({ params }: ShiftsProps) {
           )}
         </>
       ) : (
-        <SetupLoadProblem noun="Shift types" reason={load.reason} />
+        <SetupLoadProblem noun="Shift types" reason={load.reason} shared />
       )}
     </OrganisationPage>
   );

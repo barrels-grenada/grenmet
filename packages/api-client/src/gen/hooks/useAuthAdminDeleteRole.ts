@@ -56,7 +56,7 @@ export function authAdminDeleteRoleMutationOptions<TContext = unknown>(
 
 /**
  * `DELETE /api/v1/auth/admin/roles/{role_id}`
- * @description Fails while anyone still holds the role. Superuser with an authenticator only. Audited as role_delete.
+ * @description Fails while anyone still holds the role. Needs auth.roles.delete and a recent step-up (a superuser holds it). Audited as role_delete.
  * @summary Delete a role definition
  */
 export function useAuthAdminDeleteRole<TContext>(

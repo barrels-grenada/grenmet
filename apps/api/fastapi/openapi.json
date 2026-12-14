@@ -4035,7 +4035,7 @@
           "admin-roles"
         ],
         "summary": "Create a role definition",
-        "description": "Superuser with an authenticator only. Audited as role_create.",
+        "description": "Needs auth.roles.create and a recent step-up (a superuser holds it). Audited as role_create.",
         "operationId": "authAdminCreateRole",
         "security": [
           {
@@ -4179,7 +4179,7 @@
           "admin-roles"
         ],
         "summary": "Update a role definition",
-        "description": "Rename a role or change its description. Superuser with an authenticator only. Audited as role_update.",
+        "description": "Rename a role or change its description. Needs auth.roles.update and a recent step-up (a superuser holds it). Audited as role_update.",
         "operationId": "authAdminUpdateRole",
         "security": [
           {
@@ -4266,7 +4266,7 @@
           "admin-roles"
         ],
         "summary": "Delete a role definition",
-        "description": "Fails while anyone still holds the role. Superuser with an authenticator only. Audited as role_delete.",
+        "description": "Fails while anyone still holds the role. Needs auth.roles.delete and a recent step-up (a superuser holds it). Audited as role_delete.",
         "operationId": "authAdminDeleteRole",
         "security": [
           {

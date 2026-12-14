@@ -51,6 +51,10 @@ TWO_STEP_KEYS = {
     "organisations.sites.manage",
     "organisations.api_keys.read",
     "organisations.api_keys.revoke",
+    # Role definition writes, were superuser-only (#3424 B3).
+    "auth.roles.create",
+    "auth.roles.update",
+    "auth.roles.delete",
 }
 
 
@@ -71,6 +75,9 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "organisations.sites.manage": "elevated",
         "organisations.api_keys.read": "elevated",
         "organisations.api_keys.revoke": "elevated",
+        "auth.roles.create": "elevated",
+        "auth.roles.update": "elevated",
+        "auth.roles.delete": "elevated",
         "app.barrels-admin.access": "privileged",
         "cap.alert.approve": "elevated",
         "cap.alert.review": "elevated",

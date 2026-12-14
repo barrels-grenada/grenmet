@@ -771,6 +771,34 @@ request as every new CMS migration, including "if reverted". Never edit an appli
 migration. A destructive CMS migration needs the backup gate above and a verified
 CMS dump first (the nightly backup covers `gms_cms` only when it is provisioned).
 
+## Minimum release age
+
+New package versions are not installed until they have aged, so a hijacked or
+broken release is usually pulled before we resolve it.
+
+| Ecosystem | Setting | Effective value |
+| --- | --- | --- |
+| Python (uv) | `exclude-newer = "7 days"` under `[tool.uv]` in the root `pyproject.toml` | 7 days, relative to the moment of each resolve |
+| npm (pnpm 12) | `minimumReleaseAge` is unset in `pnpm-workspace.yaml`, so the pnpm default applies | 1440 minutes (1 day) for pnpm 11 and later (read from the installed pnpm 12.18 source) |
+
+`uv lock --check` passes with the relative form, and a re-lock never picks a
+release younger than 7 days. The relative form is re-evaluated on each resolve,
+so `uv.lock` keeps the exact versions already locked; only an upgrade or a new
+dependency is held back.
+
+**Bypass for a security fix.** When an advisory's fixed release is younger than
+the minimum age:
+
+1. npm: add the exact version to `minimumReleaseAgeExclude` in
+   `pnpm-workspace.yaml` (for example `"pkg@1.2.3"`), install, and remove the
+   entry once the release is old enough.
+2. Python: re-lock with `uv lock --upgrade-package <name> --exclude-newer "<now as an RFC 3339 timestamp>"`
+   for that one package, or pin the fixed version exactly in the owning
+   `pyproject.toml` and re-lock. Never delete `exclude-newer` for the whole
+   project to fix one package.
+3. Say in the pull request that the release is younger than the minimum age and
+   link the advisory.
+
 ## Dependabot pull requests
 
 Version updates already target `dev` (`target-branch` in `.github/dependabot.yml`).

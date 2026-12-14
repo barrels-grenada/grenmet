@@ -5,12 +5,16 @@ flag. Each now needs one global key; a superuser holds every one, so nothing cha
 for them, and an administrator can be given a single action through a role.
 """
 
+from datetime import UTC
+
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import service, step_up, totp
 from src.auth.permissions import ALL_PERMISSION_KEYS, DEFAULT_ROLES
 from src.organisations.models import MembershipRole
+from src.utils.datetime import utc_now
 from tests.auth.test_sign_in_setup import encryption_keys as encryption_keys
 from tests.auth.test_sign_in_setup import mfa_headers
 from tests.factories import make_role_with_permission, make_user
@@ -177,3 +181,67 @@ def test_the_new_keys_are_declared_and_console_admin_holds_them() -> None:
     assert {PLATFORM_READ, SITES} <= set(ALL_PERMISSION_KEYS)
     _, keys = DEFAULT_ROLES["console-admin"]
     assert {PLATFORM_READ, SITES, PLATFORM_MANAGE, KEYS_REVOKE} <= set(keys)
+
+
+async def _stepped_up_headers(db: AsyncSession, *keys: str) -> dict[str, str]:
+    """A non-superuser holding ``keys`` on a barrels-admin session with MFA and a fresh step-up."""
+    user = await make_user(db)
+    role, _ = await make_role_with_permission(db, *keys)
+    user.roles = [role]
+    user.totp_secret = totp.encrypt_secret(totp.generate_secret())
+    user.totp_enabled = True
+    await db.commit()
+    now = utc_now()
+    stored, _ = await service.create_session(
+        session=db,
+        user=user,
+        app_name=step_up.STEP_UP_APP_KEY,
+        enforce_approval=False,
+        mfa_verified_at=now,
+        step_up_verified_at=now.replace(tzinfo=UTC),
+    )
+    token, _ = service.issue_access_token_for_user(user=user, db_session=stored)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.real_step_up
+@pytest.mark.usefixtures("encryption_keys")
+async def test_platform_manage_holder_cannot_write_members(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Member writes stay superuser-only (require_superuser_mfa), whatever the key."""
+    member = await make_user(db_async)
+    owner = await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Roster Co",
+        members=((owner, MembershipRole.OWNER), (member, MembershipRole.MEMBER)),
+    )
+    headers = await _stepped_up_headers(db_async, PLATFORM_MANAGE)
+    membership_id = "missing"
+    calls = (
+        (
+            "POST",
+            f"{BASE}/{org.id}/admin/members",
+            {"email": "x@example.com", "reason": "Support request"},
+        ),
+        (
+            "PATCH",
+            f"{BASE}/{org.id}/admin/members/{membership_id}",
+            {"role": "admin", "reason": "Support request"},
+        ),
+        (
+            "DELETE",
+            f"{BASE}/{org.id}/admin/members/{membership_id}",
+            {"reason": "Support request"},
+        ),
+    )
+    for method, path, body in calls:
+        response = await async_client.request(method, path, headers=headers, json=body)
+        assert response.status_code == 403, (method, response.text)
+        # Past the router's step-up gate: the refusal is the handler's superuser check.
+        assert response.json().get("code") != "step_up_required", (
+            method,
+            response.text,
+        )
+        assert "Only a superuser can do this" in response.text, (method, response.text)

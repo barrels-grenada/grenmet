@@ -10,7 +10,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
 export type PayPeriodsLoad =
-  | { ok: true; periods: PayPeriodPublic[] }
+  | { ok: true; periods: PayPeriodPublic[]; total: number }
   /**
    * FastAPI refused: no payroll permission in this organisation, or the
    * organisation is not one the person may see. Expected, not reported.
@@ -39,7 +39,7 @@ export async function loadPayPeriods(
       },
       { accessToken }
     );
-    return { ok: true, periods: list.data };
+    return { ok: true, periods: list.data, total: list.count };
   } catch (error) {
     if (isAuthApiError(error) && [403, 404].includes(error.status)) {
       return { ok: false, reason: "not-granted" };

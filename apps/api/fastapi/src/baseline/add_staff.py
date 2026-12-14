@@ -301,6 +301,7 @@ async def _add(
         session,
         actor_id=actor.id,
         subject_id=user.id,
+        organisation_id=employment.organisation_id,
         action="staff.added",
         details={
             "department_id": body.department_id,

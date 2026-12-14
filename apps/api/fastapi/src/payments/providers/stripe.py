@@ -126,6 +126,37 @@ def verify_signature(
         raise InvalidCallbackError()
 
 
+def verify_event(
+    headers: Mapping[str, str],
+    body: bytes,
+    secret: str,
+    *,
+    tolerance_seconds: int,
+    now: float,
+) -> dict[str, Any]:
+    """The one Stripe webhook check: signature, tolerance window, then the JSON object.
+
+    Every Stripe endpoint (platform, Connect, and billing's once it moves, #3800)
+    verifies through here; the caller supplies its own endpoint secret and decides
+    what the event means. Raises ``InvalidCallbackError`` for a bad or stale
+    signature or a body that is not a JSON object.
+    """
+    verify_signature(
+        _header(headers, "stripe-signature"),
+        body,
+        secret,
+        tolerance_seconds=tolerance_seconds,
+        now=now,
+    )
+    try:
+        event = json.loads(body)
+    except ValueError:
+        raise InvalidCallbackError() from None
+    if not isinstance(event, dict):
+        raise InvalidCallbackError()
+    return event
+
+
 def _intent_uuid(value: object) -> uuid.UUID | None:
     if not isinstance(value, str):
         return None
@@ -455,19 +486,13 @@ class StripeProvider:
         if not secret or not secret.startswith(WHSEC_PREFIX):
             logger.error("Stripe webhook secret is missing or malformed")
             raise ProviderUnavailableError("Stripe webhooks are not configured")
-        verify_signature(
-            _header(headers, "stripe-signature"),
+        event = verify_event(
+            headers,
             body,
             secret,
             tolerance_seconds=self._config.WEBHOOK_TOLERANCE_SECONDS,
             now=_now(),
         )
-        try:
-            event = json.loads(body)
-        except ValueError:
-            raise InvalidCallbackError() from None
-        if not isinstance(event, dict):
-            raise InvalidCallbackError()
         return normalise_event(event)
 
     async def refund(

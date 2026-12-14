@@ -49,6 +49,7 @@ describe("payroll (/<orgSlug>/payroll)", () => {
           status: "IN_REVIEW",
         },
       ] as never,
+      total: 1,
     });
     render(await PayrollPage(params("gaa")));
     expect(loadPayPeriods).toHaveBeenCalledWith("tok-1", GAA.id);
@@ -60,7 +61,11 @@ describe("payroll (/<orgSlug>/payroll)", () => {
   });
 
   it("says plainly when there are none", async () => {
-    vi.mocked(loadPayPeriods).mockResolvedValue({ ok: true, periods: [] });
+    vi.mocked(loadPayPeriods).mockResolvedValue({
+      ok: true,
+      periods: [],
+      total: 0,
+    });
     render(await PayrollPage(params("gaa")));
     expect(screen.getByText("No pay periods yet.")).toBeInTheDocument();
   });
@@ -95,5 +100,17 @@ describe("payroll (/<orgSlug>/payroll)", () => {
       screen.getByText("No access to this organisation")
     ).toBeInTheDocument();
     expect(loadPayPeriods).not.toHaveBeenCalled();
+  });
+
+  it("says when the list is cut at the API limit", async () => {
+    vi.mocked(loadPayPeriods).mockResolvedValue({
+      ok: true,
+      periods: [],
+      total: 73,
+    });
+    render(await PayrollPage(params("gaa")));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Showing the newest 0 of 73 pay periods"
+    );
   });
 });

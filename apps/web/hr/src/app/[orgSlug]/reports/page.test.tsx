@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("reports (/<orgSlug>/reports)", () => {
-  it("lists the forms for an organisation of the person", async () => {
+  it("lists the reports for an organisation of the person", async () => {
     render(await ReportsPage({ params: Promise.resolve({ orgSlug: "gaa" }) }));
     expect(screen.getByRole("list", { name: "HR reports" })).toHaveTextContent(
       "Roster"

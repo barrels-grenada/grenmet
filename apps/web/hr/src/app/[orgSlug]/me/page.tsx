@@ -111,6 +111,12 @@ export default async function MyRecordPage({ params }: MyRecordProps) {
           >
             View my payslips
           </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/deductions` as Route}
+          >
+            View my deductions
+          </Link>
         </div>
       </header>
       <RecordState load={load} />

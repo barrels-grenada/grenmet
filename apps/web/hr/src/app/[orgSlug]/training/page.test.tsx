@@ -28,6 +28,7 @@ const GAA = {
   scope: "ALL" as const,
 };
 const ADA_NAME = /Ada Lovelace/u;
+const NEWEST_NOTICE = /Showing the newest 0 of 150/u;
 const NEEDS_ACCESS = /open only to people given training/u;
 const ADA = "33333333-3333-4333-8333-333333333333";
 
@@ -123,6 +124,17 @@ describe("Training (/<orgSlug>/training)", () => {
 
     expect(screen.getByText("No training records found.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Course")).not.toBeInTheDocument();
+  });
+
+  it("says when the history is longer than the page", async () => {
+    vi.mocked(loadTrainingEmployees).mockResolvedValue(employees(true));
+    vi.mocked(loadTrainingRecords).mockResolvedValue({
+      ok: true,
+      value: { data: [], count: 150, page: 1, size: 100, can_create: false },
+    });
+    render(await TrainingPage(props({ person: ADA })));
+
+    expect(screen.getByText(NEWEST_NOTICE)).toBeInTheDocument();
   });
 
   it("ignores a person id that is not a uuid", async () => {

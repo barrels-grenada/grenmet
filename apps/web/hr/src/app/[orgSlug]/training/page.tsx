@@ -301,6 +301,13 @@ function History({
               ))}
             </ul>
           )}
+          {records.value.count > records.value.data.length ? (
+            <p className="text-muted-foreground text-sm">
+              Showing the newest {records.value.data.length} of{" "}
+              {records.value.count} records. Older records are in the staff
+              portal.
+            </p>
+          ) : null}
           <p className="text-muted-foreground text-sm">
             To archive a wrong record, use the staff portal.
             {portal ? (
@@ -321,7 +328,7 @@ function History({
         </p>
       )}
       {canCreate ? (
-        <AddTrainingRecord orgSlug={slug} userId={personId} />
+        <AddTrainingRecord key={personId} orgSlug={slug} userId={personId} />
       ) : null}
     </section>
   );

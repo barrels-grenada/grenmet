@@ -734,6 +734,16 @@ def _block_real_network(request: pytest.FixtureRequest) -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+async def _close_weather_engine() -> AsyncGenerator[None]:
+    """Account deletion reaches the weather database (#3423); its cached engine
+    is bound to one test's event loop, so drop it after every test."""
+    yield
+    from src.wxproducts import database as weather_database
+
+    await weather_database.close_engine()
+
+
+@pytest.fixture(autouse=True)
 def outbound_email_calls() -> list[EmailSendCall]:
     return []
 

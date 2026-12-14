@@ -18,6 +18,8 @@ DOMAIN = Domain(
         "src.wxproducts.aerodrome_reports",
         "src.wxproducts.newsletter_source",
     ),
+    # Clears the name older aviation drafts kept for the person (#3423).
+    account_deletion=("src.wxproducts.account_deletion:on_account_deleted",),
     permissions=(
         # GMS tropical systems: renaming or linking, merging, and closing or reopening a
         # tracked system, one key each (owner decision 29 Nov 2026; split #3424).

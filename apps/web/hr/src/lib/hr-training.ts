@@ -101,9 +101,9 @@ export type TrainingCreateOutcome =
   | { ok: false; reason: "unavailable" };
 
 /**
- * Add a training record (`POST /hr/training-records`). The person and the
- * organisation are checked by the caller against the live lists; the API
- * checks the permission for that person's department.
+ * Add a training record (`POST /hr/training-records`). The API enforces that
+ * the person belongs to the organisation and that the caller may add training
+ * for that person's department; this function only validates the body shape.
  */
 export async function createTrainingRecord(
   accessToken: string,

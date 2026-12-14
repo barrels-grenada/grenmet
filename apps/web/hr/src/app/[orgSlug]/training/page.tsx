@@ -4,6 +4,8 @@ import Link from "next/link";
 import { AddTrainingRecord } from "@/components/add-training-record";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { env } from "@/env";
+import { portalHref } from "@/lib/advanced-links";
 import {
   loadTrainingEmployees,
   loadTrainingRecords,
@@ -62,6 +64,7 @@ export default async function TrainingPage({
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
+  const portal = portalHref(env.GAA_ADMIN_APP_URL, "/hr/training");
   const search = (query.search ?? "").trim().slice(0, 100);
   const page = pickPage(query.page);
   const people = await loadTrainingEmployees(
@@ -135,6 +138,7 @@ export default async function TrainingPage({
               personName={
                 people.value.data.find((p) => p.user_id === personId)?.name
               }
+              portal={portal}
               query={{ page: query.page, search: query.search }}
               records={records}
               slug={organisation.slug}
@@ -242,6 +246,7 @@ function History({
   canCreate,
   personId,
   personName,
+  portal,
   query,
   records,
   slug,
@@ -250,6 +255,7 @@ function History({
   canCreate: boolean;
   personId: string;
   personName: string | undefined;
+  portal: string | undefined;
   records: Awaited<ReturnType<typeof loadTrainingRecords>>;
   query: { page?: string; search?: string };
   slug: string;
@@ -297,6 +303,14 @@ function History({
           )}
           <p className="text-muted-foreground text-sm">
             To archive a wrong record, use the staff portal.
+            {portal ? (
+              <>
+                {" "}
+                <a className="underline underline-offset-4" href={portal}>
+                  Open training in the staff portal
+                </a>
+              </>
+            ) : null}
           </p>
         </>
       ) : (

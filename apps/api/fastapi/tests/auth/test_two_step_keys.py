@@ -55,6 +55,7 @@ TWO_STEP_KEYS = {
     "auth.roles.create",
     "auth.roles.update",
     "auth.roles.delete",
+    "auth.permissions.create",
 }
 
 
@@ -78,6 +79,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "auth.roles.create": "elevated",
         "auth.roles.update": "elevated",
         "auth.roles.delete": "elevated",
+        "auth.permissions.create": "elevated",
         "app.barrels-admin.access": "privileged",
         "cap.alert.approve": "elevated",
         "cap.alert.review": "elevated",

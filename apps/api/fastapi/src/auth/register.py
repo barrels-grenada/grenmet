@@ -92,6 +92,11 @@ DOMAIN = Domain(
             "Delete an unused role definition in the admin console (needs two-step sign-in and a fresh step-up)",
             risk="elevated",
         ),
+        PermissionDef(
+            "auth.permissions.create",
+            "Define a new permission key in the admin console (needs two-step sign-in and a fresh step-up)",
+            risk="elevated",
+        ),
         # Date of birth (ADR-0085 s5, #3425): global keys, one action each.
         PermissionDef(
             "user.date_of_birth.read",

@@ -3427,7 +3427,7 @@
           "permissions"
         ],
         "summary": "Create permission",
-        "description": "Create a permission (superuser only, on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`).",
+        "description": "Create a permission. Needs auth.permissions.create (a superuser holds it) on an admin console session that stepped up in the last few minutes; otherwise 403 `step_up_required`.",
         "operationId": "authCreatePermission",
         "security": [
           {

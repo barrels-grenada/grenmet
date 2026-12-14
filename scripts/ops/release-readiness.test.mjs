@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   checkCi,
+  latestPerName,
   checkFiles,
   checkIncidents,
   checkNew,
@@ -95,7 +96,7 @@ test("run wires the gh calls and treats a missing file as not present", () => {
     const text = args.join(" ");
     if (text.startsWith("release list")) return '[{"tagName":"v1.0.0"}]';
     if (text.includes("/compare/")) return '{"ahead_by":2}';
-    if (text.includes("/contents/")) throw new Error("404");
+    if (text.includes("/contents/")) throw new Error("gh: Not Found (HTTP 404)");
     if (text.includes("/check-runs"))
       return '{"check_runs":[{"name":"a","status":"completed","conclusion":"success"}]}';
     if (text.startsWith("run list"))
@@ -111,4 +112,69 @@ test("run wires the gh calls and treats a missing file as not present", () => {
   );
   assert.throws(() => run({ version: "1.0", sha: SHA, gh }), /version/u);
   assert.throws(() => run({ version: "v1.0.1", sha: "abc", gh }), /sha/u);
+});
+
+test("a re-run that went green replaces the failed attempt of the same name", () => {
+  const runs = [
+    { id: 1, name: "a", status: "completed", conclusion: "failure" },
+    { id: 2, name: "a", status: "completed", conclusion: "success" },
+  ];
+  assert.equal(latestPerName(runs).length, 1);
+  assert.equal(checkCi(runs).ok, true);
+  assert.equal(checkCi([...runs].reverse()).ok, true);
+  assert.equal(
+    checkCi([
+      { id: 3, name: "a", status: "completed", conclusion: "success" },
+      { id: 4, name: "a", status: "completed", conclusion: "failure" },
+    ]).ok,
+    false
+  );
+});
+
+function fakeGh({ checkRunPages, contents }) {
+  return (args) => {
+    const text = args.join(" ");
+    if (text.startsWith("release list")) return '[{"tagName":"v1.0.0"}]';
+    if (text.includes("/compare/")) return '{"ahead_by":2}';
+    if (text.includes("/contents/")) return contents();
+    if (text.includes("/check-runs")) {
+      const page = Number(/&page=(\d+)/u.exec(text)[1]);
+      return JSON.stringify({ check_runs: checkRunPages(page) });
+    }
+    if (text.startsWith("run list")) return "[]";
+    if (text.startsWith("issue list")) return "[]";
+    throw new Error(`unexpected ${text}`);
+  };
+}
+
+test("check runs are read across every page and an API error fails closed", () => {
+  const ok = (id) => ({ id, name: `c${id}`, status: "completed", conclusion: "success" });
+  const seen = [];
+  const pages = (page) => {
+    seen.push(page);
+    if (page === 1) return Array.from({ length: 100 }, (_, i) => ok(i + 1));
+    return [{ id: 999, name: "late", status: "completed", conclusion: "failure" }];
+  };
+  const { checks } = run({
+    version: "v1.0.1",
+    sha: SHA,
+    gh: fakeGh({ checkRunPages: pages, contents: () => "{}" }),
+  });
+  assert.deepEqual(seen, [1, 2]);
+  assert.equal(checks[2].ok, false, "a failure on page 2 is seen");
+  assert.throws(
+    () =>
+      run({
+        version: "v1.0.1",
+        sha: SHA,
+        gh: fakeGh({ checkRunPages: () => [], contents: () => { throw new Error("HTTP 500 boom"); } }),
+      }),
+    /could not read/u
+  );
+});
+
+test("a version that is not newer than the latest release is refused", () => {
+  const gh = fakeGh({ checkRunPages: () => [], contents: () => "{}" });
+  assert.throws(() => run({ version: "v1.0.0", sha: SHA, gh }), /not newer/u);
+  assert.throws(() => run({ version: "v0.9.0", sha: SHA, gh }), /not newer/u);
 });

@@ -26,6 +26,7 @@ const SMOKE_JOBS = [
   "Staging journeys",
   "Record staging-verified images",
 ];
+const NOT_FOUND = /HTTP 404|Not Found/u;
 const PASSING = new Set(["success", "skipped", "neutral"]);
 
 export function postPath(version) {
@@ -62,8 +63,19 @@ export function checkFiles(version, present) {
   );
 }
 
+// A re-run adds a new check run with the same name: only the latest attempt
+// (highest id) of each name counts.
+export function latestPerName(checkRuns) {
+  const latest = new Map();
+  for (const run of checkRuns ?? []) {
+    const known = latest.get(run.name);
+    if (!known || (run.id ?? 0) > (known.id ?? 0)) latest.set(run.name, run);
+  }
+  return [...latest.values()];
+}
+
 export function checkCi(checkRuns) {
-  const runs = checkRuns ?? [];
+  const runs = latestPerName(checkRuns);
   const bad = runs.filter(
     (run) => run.status !== "completed" || !PASSING.has(run.conclusion)
   );
@@ -139,19 +151,29 @@ export function run({ version, sha, gh, repo = GRENMET_REPO }) {
       (item) => item.tagName
     )
   );
+  if (tag && (version === tag || latestReleaseTag([tag, version]) !== version))
+    throw new Error(`${version} is not newer than the latest release ${tag}`);
   const compare = tag ? api(`repos/${repo}/compare/${tag}...${sha}`) : null;
   const present = new Set();
   for (const path of [postPath(version), notesPath(version)]) {
     try {
       api(`repos/${repo}/contents/${path}?ref=${sha}`);
       present.add(path);
-    } catch {
-      // A 404 means the file is not on that commit.
+    } catch (error) {
+      // Only a 404 means the file is not on that commit; anything else must
+      // not read as "missing" or "present", so fail closed.
+      if (!NOT_FOUND.test(`${error?.message} ${error?.stderr}`))
+        throw new Error(`could not read ${path} on ${sha}: ${error?.message}`);
     }
   }
-  const checkRuns = api(
-    `repos/${repo}/commits/${sha}/check-runs?per_page=100`
-  ).check_runs;
+  const checkRuns = [];
+  for (let page = 1; ; page += 1) {
+    const batch = api(
+      `repos/${repo}/commits/${sha}/check-runs?per_page=100&page=${page}`
+    ).check_runs;
+    checkRuns.push(...batch);
+    if (batch.length < 100) break;
+  }
   const smokeRuns = JSON.parse(
     gh([
       "run",
@@ -193,7 +215,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const sha =
     values.sha ??
     JSON.parse(gh(["api", `repos/${GRENMET_REPO}/commits/staging`])).sha;
-  const { checks, report } = run({ version: values.version ?? "", sha, gh });
-  console.log(report);
-  process.exitCode = checks.every((check) => check.ok) ? 0 : 1;
+  try {
+    const { checks, report } = run({ version: values.version ?? "", sha, gh });
+    console.log(report);
+    process.exitCode = checks.every((check) => check.ok) ? 0 : 1;
+  } catch (error) {
+    console.log(`Release readiness: NOT READY (check failed closed): ${error.message}`);
+    process.exitCode = 1;
+  }
 }

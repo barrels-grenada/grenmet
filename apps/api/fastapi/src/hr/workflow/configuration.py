@@ -11,6 +11,7 @@ from src.auth.access import require_admin
 from src.auth.models import Role, User
 from src.baseline.models import ApprovalPolicy
 from src.exceptions import AppException
+from src.staff.models import Department
 
 from .models import WorkflowStepTemplate, WorkflowTemplate
 from .schemas import (
@@ -111,6 +112,7 @@ async def save(
             )
         )
     template.name = body.name
+    department = await session.get(Department, template.department_id)
     key = f"hr:{template.department_id}:{template.workflow_type.value}"
     policy = await session.get(ApprovalPolicy, key)
     if policy is None:
@@ -121,6 +123,7 @@ async def save(
     stage_setup_entry(
         session,
         actor_id=actor.id,
+        organisation_id=department.organisation_id if department else None,
         action="workflow.configure",
         details={
             "template_id": str(template_id),

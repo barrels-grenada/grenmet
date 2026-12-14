@@ -66,7 +66,7 @@ printf '%s\\n' "$*" >> "$TEST_LOG"
 if [[ "$*" == *"pg_dump"* && "$*" == *"gms_cms"* && "$TEST_SCENARIO" == "CMS dump failure" ]]; then exit 1; fi
 if [[ "$*" == *"pg_dump"* && "$*" == *"eregister"* && "$TEST_SCENARIO" == "eRegister dump failure" ]]; then exit 1; fi
 if [[ "$*" == *"pg_restore"* && "$TEST_SCENARIO" == "restore failure" ]]; then exit 1; fi
-if [[ "$1" == cp && "$2" == grenmet-db-1:/tmp/backup.dump ]]; then echo dump > "$3"; fi
+if [[ "$*" == *"pg_dump"* ]]; then echo dump; fi
 if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
 `,
         { mode: 0o700 }

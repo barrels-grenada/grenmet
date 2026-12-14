@@ -1978,7 +1978,8 @@ const BAND_GEOMETRY = [
   'height="10" rx="5" width="28" x="10" y="32" />',
 ];
 const ICON_TRANSFORM = /translate\((\d+) (\d+)\) scale\((\d+)\)/u;
-const SITE_HEADER = /<header class="site-header">[\s\S]*?<\/header>/u;
+const SITE_HEADER =
+  /<header class="site-header shared-header">[\s\S]*?<\/header>/u;
 const MARK_BAR_CLASS = /class="brand-mark-bar"/gu;
 const MARK_BAND_CLASS = /class="brand-mark-band"/gu;
 const MARK_BAR_RULE = /\.brand-mark-bar \{\s*fill: var\(--barrels-mark-bar\);/u;
@@ -2211,29 +2212,21 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
       header.includes('<span class="wordmark">Barrels</span'),
       `${page} wordmark`
     );
-    assert.ok(header.includes("Grenada, West Indies"), `${page} location`);
+    assert.ok(
+      header.includes('class="shared-header-grid"'),
+      `${page} shared header app grid`
+    );
+    assert.ok(
+      header.includes(
+        '<a class="shared-header-signin" href="https://account.barrels.gd">Sign in</a>'
+      ),
+      `${page} shared header Sign in`
+    );
   }
   // The bars follow the theme: outer bars the text colour, middle the blue.
   assert.match(css, MARK_BAR_RULE);
   assert.match(css, MARK_BAND_RULE);
   assert.match(css, WORDMARK_RULE);
-});
-
-const LOCATION_NOWRAP = /\.location \{[^}]*white-space: nowrap;/u;
-const LOCATION_HIDDEN_BELOW_48REM =
-  /@media \(max-width: 48rem\) \{\s*\.location,\s*\.brand-divider \{\s*display: none;/u;
-
-test("the header label stays on one line and steps aside below 48rem; the search field uses the brand tokens", () => {
-  const css = read("style.css");
-  assert.match(css, LOCATION_NOWRAP);
-  assert.match(css, LOCATION_HIDDEN_BELOW_48REM);
-  const field = declarationsFor(css, ".store-search input");
-  const value = (prop) => field.find((d) => d.prop === prop)?.value;
-  // Native search styling is off, so the field is not a bare browser box.
-  assert.equal(value("appearance"), "none");
-  assert.equal(value("color-scheme"), "light dark");
-  assert.equal(value("background-color"), "var(--barrels-ground)");
-  assert.equal(value("color"), "var(--barrels-ink)");
 });
 
 test("keyboard focus stays visible on links, buttons and fields", () => {
@@ -2704,6 +2697,7 @@ test("prompt buttons are 44px targets, equal in weight, with a focus ring", () =
 
 // Phone header (#2695): brand and Sign in on the first row, the other links
 // in one row beneath, and no empty band before the page.
+const MAIN_NAV = /<nav aria-label="Main">[\s\S]*?<\/nav>/u;
 const NAV_LINK = /<li><a href="[^"]+">([^<]+)<\/a><\/li>/gu;
 
 test("phone header is two tight rows with Sign in drawn at the top right", () => {
@@ -2716,7 +2710,7 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
     0,
     "no gap between the two rows"
   );
-  const signIn = declarations(header, ".site-header .nav-list li:last-child");
+  const signIn = declarations(header, ".shared-header-actions");
   assert.deepEqual(
     [signIn.position, signIn.top, signIn.right],
     ["absolute", "0", "0"]
@@ -2732,7 +2726,7 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
   // With less room than that the word wraps under the mark.
   const brand = declarations(header, ".site-header .brand");
   const reserve = Number(brand["padding-inline-end"]?.match(REM_LENGTH)?.[1]);
-  assert.ok(reserve >= 4, `the brand reserves ${reserve}rem for Sign in`);
+  assert.ok(reserve >= 7, `the brand reserves ${reserve}rem for Sign in`);
   assert.equal(brand["flex-wrap"], "wrap");
   assert.equal(brand["min-width"], "0");
   assert.ok(
@@ -2741,12 +2735,12 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
   );
   // The rule relies on Sign in being the last link, on every page.
   for (const page of PAGES) {
-    const names = [...read(page).match(SITE_HEADER)[0].matchAll(NAV_LINK)].map(
-      ([, name]) => name
-    );
+    const names = [
+      ...read(page).match(SITE_HEADER)[0].match(MAIN_NAV)[0].matchAll(NAV_LINK),
+    ].map(([, name]) => name);
     assert.deepEqual(
       names,
-      ["Search apps", "Work with us", "Contact", "Sign in"],
+      ["Search apps", "Work with us", "Contact"],
       `${page} header links`
     );
   }
@@ -2758,7 +2752,8 @@ test("phone header is two tight rows with Sign in drawn at the top right", () =>
   assert.ok(
     !elsewhere.some(
       (rule) =>
-        rule.selector.includes(".nav-list li:last-child") ||
+        (rule.selector.includes(".shared-header-actions") &&
+          rule.body.includes("position")) ||
         (rule.selector.includes(".brand") &&
           rule.body.includes("padding-inline-end"))
     ),
@@ -2771,9 +2766,9 @@ test("the narrowest phones step the second header row down to the 14px body size
   const rules = cssRules(read("style.css"));
   const links = declarations(
     mediaRules(rules, PHONE_NARROW),
-    ".site-header .nav-list li:not(:last-child) a"
+    ".site-header .nav-list a"
   );
-  // Only the size changes, and Sign in (the last link) is left out.
+  // Only the size changes.
   assert.deepEqual(Object.keys(links), ["font-size"]);
   const size = pixels(links["font-size"], tokens);
   assert.equal(size, pixels("var(--font-size-body)", tokens));

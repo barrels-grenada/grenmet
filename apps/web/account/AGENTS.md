@@ -88,6 +88,10 @@ src/app/
   error.tsx, global-error.tsx, not-found.tsx
 ```
 
+## Header
+
+`AccountShell` draws the shared header from `@barrelsgd/ui/components/shared-header` (brand `account`, `AccountLauncher`, `AvatarMenu`); the lockup lives in `@barrelsgd/ui/components/barrels-lockup`. Do not draw a local header (ADR-0087, #3970).
+
 ## Finish your profile
 
 `ProfileChecklist` (email, username, name, phone, address, photo; `src/lib/profile-checklist.ts`; home only, renders nothing when complete) reads `GET /auth/users/me/profile`; the API decides `name_is_placeholder`. The phone is a contact number (`user.contact_phone`), not the sign-in number; the UI says nothing about verification. Actions report failures with no typed value. States and copy: `docs/design/account.md`.

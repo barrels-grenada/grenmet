@@ -1,11 +1,11 @@
 import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
+import { SharedHeader } from "@barrelsgd/ui/components/shared-header";
 import { ChevronLeft } from "@barrelsgd/ui/lib/icons";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AccountLauncher } from "@/components/account-launcher";
 import { AccountNav } from "@/components/account-nav";
 import { AvatarMenu } from "@/components/avatar-menu";
-import { BarrelsLockup } from "@/components/barrels-lockup";
 import { type AccountSection, FOOTER_LINKS } from "@/lib/account-sections";
 
 function FooterLinks({ className }: { readonly className?: string }) {
@@ -67,23 +67,18 @@ export function AccountShell({
 }: AccountShellProps) {
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col">
-      <header className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6">
-        <Link
-          className="focus-visible:ring-ring text-foreground inline-flex min-h-11 items-center gap-2 rounded-md text-lg font-semibold tracking-tight focus-visible:ring-2 focus-visible:outline-none"
-          href="/"
-        >
-          <BarrelsLockup />
-          <span className="text-muted-foreground font-medium">account</span>
-        </Link>
-        <div className="flex items-center gap-1">
-          {menu ?? (
-            <>
-              <AccountLauncher />
-              <AvatarMenu email={email} name={name} photoSrc={photoSrc} />
-            </>
-          )}
-        </div>
-      </header>
+      <SharedHeader
+        account={
+          menu ?? <AvatarMenu email={email} name={name} photoSrc={photoSrc} />
+        }
+        apps={menu ? null : <AccountLauncher />}
+        brand={{ kind: "account" }}
+        renderLink={({ children, className, href, label }) => (
+          <Link aria-label={label} className={className} href={href}>
+            {children}
+          </Link>
+        )}
+      />
       <div className="flex flex-1 gap-6 px-4 pb-8 lg:px-6">
         <aside className="hidden w-64 shrink-0 lg:flex lg:flex-col lg:justify-between lg:pb-4">
           <AccountNav current={current} />

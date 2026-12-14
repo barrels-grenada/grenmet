@@ -31,6 +31,13 @@ export async function loadCatalogue() {
   };
 }
 
+// The shared header module (packages/ui `lib/shared-header.ts`) imports
+// nothing, so its types are stripped and it loads as it is.
+export async function loadSharedHeader() {
+  const stripped = stripTypeScriptTypes(source("shared-header.ts"));
+  return await import(`data:text/javascript,${encodeURIComponent(stripped)}`);
+}
+
 // Tile colours: the launcher's semantic colour per app (`launcherAppMeta` in
 // app-launcher.ts, which imports React icons and cannot be loaded here), read
 // from its source and mapped onto the Barrels lane tokens in style.css.
